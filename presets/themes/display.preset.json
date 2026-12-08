@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "display",
   "label": "Anzeige",
   "beschreibung": "Widget, das Werte anderer Klassen anzeigt.",
@@ -11,11 +11,13 @@
   "funktionen": [
     "ui_bind",
     "ui_status",
-    "ui_warn"
+    "ui_warn",
+    "ui_debug"
   ],
   "standardAktiv": [
     "ui_bind",
-    "consume"
+    "consume",
+    "ui_debug"
   ],
   "empfohleneModule": [
     "consume"

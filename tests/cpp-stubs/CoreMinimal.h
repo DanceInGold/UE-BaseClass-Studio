@@ -69,6 +69,7 @@ inline void BcsLogStub(Args&&...) {}
 struct FCString
 {
 	static float Atof(const TCHAR*) { return 0.f; }
+	static int32 Atoi(const TCHAR*) { return 0; }
 };
 
 struct FNumberFormattingOptions
@@ -142,11 +143,15 @@ struct FColor
 	static const FColor Red;
 	static const FColor Green;
 	static const FColor Orange;
+	static const FColor White;
+	static const FColor Yellow;
 };
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
 inline const FColor FColor::Green;
 inline const FColor FColor::Orange;
+inline const FColor FColor::White;
+inline const FColor FColor::Yellow;
 
 struct FMath
 {

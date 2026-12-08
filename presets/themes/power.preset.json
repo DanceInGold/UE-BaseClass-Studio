@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "power",
   "label": "Energie",
   "beschreibung": "Energiekern mit Leistung, Verbraucher-Last und Überlast-Abschaltung.",
@@ -11,12 +11,14 @@
   "funktionen": [
     "p_out",
     "p_load",
-    "p_over"
+    "p_over",
+    "p_debug"
   ],
   "standardAktiv": [
     "sys_state",
     "p_out",
-    "p_load"
+    "p_load",
+    "p_debug"
   ],
   "empfohleneModule": [],
   "multiplayer": {

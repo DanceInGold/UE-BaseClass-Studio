@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { catalog, exampleProject, exampleWorkspace, project, SNAPSHOTS } from './helpers.js';
-import { generateProject, listSources, listValueOptions, floatLiteral } from '../src/generator.js';
+import { generateProject, listSources, listValueOptions, floatLiteral, isDebugFeature } from '../src/generator.js';
+import { classNames } from '../src/names.js';
 import { createClass, enableFeature, disableFeature, setParam } from '../src/rules.js';
 import { buildMatrixProject } from '../src/matrix.js';
 import { BASE_TYPES } from '../src/types.js';
@@ -225,6 +226,201 @@ describe('Preset Turmsystem liest das Erfassungssystem', () => {
     for (const cmd of ['List', 'Fire', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Aim.${cmd}")`);
     expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
     expect(file(r.files, 'Generated/AimComponentBase.h')).toContain('void LogTurret() const;');
+  });
+});
+
+/** Zeilen mit Konsolenbefehl oder CVar, die nicht in einem `#if !UE_BUILD_SHIPPING` stehen. */
+function unguardedConsoleLines(cpp: string): string[] {
+  const stack: boolean[] = [];
+  const out: string[] = [];
+  for (const line of cpp.split('\n')) {
+    const t = line.trim();
+    if (t.startsWith('#if')) stack.push(t.includes('!UE_BUILD_SHIPPING'));
+    else if (t.startsWith('#else')) stack[stack.length - 1] = false;
+    else if (t.startsWith('#endif')) stack.pop();
+    else if (/FAutoConsoleCommand|TAutoConsoleVariable/.test(t) && !stack.includes(true)) out.push(t);
+  }
+  return out;
+}
+
+/** Hilfetexte aller Konsolenbefehle einer Datei, z. B. `bcs.Drive.Fuel <Amount> [ActorFilter]: …`. */
+const commandHelps = (cpp: string): string[] => [...cpp.matchAll(/TEXT\("(bcs\.\w+\.\w+[^"]*?): /g)].map((m) => m[1]!);
+
+describe('Debug-Konvention für alle Presets (Projektanweisung)', () => {
+  const allOn = (presetId: string, base?: Parameters<typeof createClass>[3]) => {
+    let spec = createClass(catalog, presetId, 'ProbeComponent', base);
+    for (const id of catalog.presetById.get(presetId)!.funktionen) {
+      const r = enableFeature(catalog, spec, id);
+      if (!r.blocked) spec = r.spec;
+    }
+    for (const id of ['sys_state', 'sys_power', 'sys_health']) {
+      const r = enableFeature(catalog, spec, id);
+      if (!r.blocked) spec = r.spec;
+    }
+    return spec;
+  };
+  const generated = (spec: ReturnType<typeof createClass>) => {
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    const n = classNames(spec.name, spec.baseType);
+    return { short: n.short, h: file(r.files, `Generated/${n.baseFile}.h`), cpp: file(r.files, `Generated/${n.baseFile}.cpp`) };
+  };
+
+  for (const p of catalog.presets) {
+    describe(`Preset ${p.label}`, () => {
+      const spec = createClass(catalog, p.id, 'ProbeComponent');
+
+      it('hat einen Debug-Baustein in der Standardauswahl', () => {
+        expect(Object.keys(spec.features).filter(isDebugFeature)).toHaveLength(1);
+      });
+
+      it('hat List-Befehl, CVar Debug und eine BlueprintCallable Log-Funktion', () => {
+        const { short, h, cpp } = generated(spec);
+        expect(cpp).toContain(`TEXT("bcs.${short}.List")`);
+        expect(cpp).toContain(`TEXT("bcs.${short}.Debug")`);
+        expect(h).toMatch(/UFUNCTION\(BlueprintCallable, Category="Debug"\)\s+void Log\w+\(\) const;/);
+      });
+
+      it('baut Befehle und CVar nur außerhalb von Shipping, auch mit allen Funktionen', () => {
+        for (const s of [spec, allOn(p.id)]) {
+          const { cpp } = generated(s);
+          expect(unguardedConsoleLines(cpp)).toEqual([]);
+        }
+      });
+
+      it('nimmt bei jedem Befehl einen optionalen Filter an', () => {
+        const { short, cpp } = generated(allOn(p.id));
+        const helps = commandHelps(cpp);
+        expect(helps.length).toBeGreaterThan(0);
+        for (const help of helps) {
+          expect(help.startsWith(`bcs.${short}.`)).toBe(true);
+          expect(help).toMatch(/\[(Actor)?Filter\]$/);
+        }
+      });
+    });
+  }
+
+  it('schließt mehrere Debug-Bausteine in einer Klasse aus, damit kein Befehl doppelt registriert wird', () => {
+    for (const p of catalog.presets) {
+      const spec = createClass(catalog, p.id);
+      const own = Object.keys(spec.features).find(isDebugFeature)!;
+      if (own !== 'debug') expect(enableFeature(catalog, spec, 'debug').blocked, p.id).toBeTruthy();
+    }
+  });
+
+  it('meldet gleiche Kurznamen auch, wenn nur Debug-Befehle sie brauchen', () => {
+    const a = disableFeature(catalog, createClass(catalog, 'power', 'CoreComponent'), 'p_out').spec;
+    const b = { ...createClass(catalog, 'nav', 'CoreActor', 'Actor') };
+    const r = generateProject(catalog, project(a, b));
+    expect(r.issues.some((i) => i.code === 'name' && i.message.includes('Kurzname Core'))).toBe(true);
+  });
+});
+
+describe('Preset Antrieb, Debug', () => {
+  const gen = (ids: string[] = [], off: string[] = []) => {
+    let spec = createClass(catalog, 'drive', 'MainDriveComponent');
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { h: file(r.files, 'Generated/MainDriveComponentBase.h'), cpp: file(r.files, 'Generated/MainDriveComponentBase.cpp') };
+  };
+
+  it('setzt Gashebel, Treibstoff, Boost und Zustand per Konsole', () => {
+    const { cpp, h } = gen(['d_boost']);
+    for (const cmd of ['List', 'Throttle', 'Fuel', 'Boost', 'State', 'Debug']) expect(cpp).toContain(`TEXT("bcs.MainDrive.${cmd}")`);
+    expect(cpp).toContain('Item.SetThrottle(Value);');
+    expect(cpp).toContain('Item.Fuel = FMath::Clamp(Amount, 0.f, Item.FuelCapacity);');
+    expect(h).toContain('void LogDrive() const;');
+  });
+
+  it('lässt Befehle weg, deren Funktion fehlt', () => {
+    const { cpp } = gen([], ['d_fuel', 'sys_state']);
+    expect(cpp).not.toContain('bcs.MainDrive.Fuel');
+    expect(cpp).not.toContain('bcs.MainDrive.Boost');
+    expect(cpp).not.toContain('bcs.MainDrive.State');
+    expect(cpp).not.toContain('EShipSystemState');
+    expect(gen([], ['d_debug']).cpp).not.toContain('bcs.MainDrive');
+  });
+});
+
+describe('Preset Navigation, Debug', () => {
+  const gen = (ids: string[] = []) => {
+    let spec = createClass(catalog, 'nav', 'HelmComponent');
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { h: file(r.files, 'Generated/HelmComponentBase.h'), cpp: file(r.files, 'Generated/HelmComponentBase.cpp') };
+  };
+
+  it('schaltet Wegpunkte, Autopilot und Zustand per Konsole und zeichnet Wegpunkte und Kollisionsstrahl', () => {
+    const { cpp, h } = gen(['n_auto', 'n_warn']);
+    for (const cmd of ['List', 'Next', 'Add', 'Clear', 'Autopilot', 'State', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Helm.${cmd}")`);
+    expect(cpp).toContain('DrawDebugSphere(GetWorld(), Waypoints[Index], AcceptRadius');
+    expect(cpp).toContain('bCollisionWarning ? FColor::Red : FColor::Cyan');
+    expect(h).toContain('void LogNavigation() const;');
+    expect(gen().cpp).not.toContain('bcs.Helm.Autopilot');
+  });
+});
+
+describe('Preset Energie, Debug', () => {
+  it('ändert die Last per Konsole und zeigt Leistung und Last an', () => {
+    let spec = createClass(catalog, 'power', 'ReactorComponent');
+    spec = enableFeature(catalog, spec, 'p_over').spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/ReactorComponentBase.cpp');
+    for (const cmd of ['List', 'Load', 'ResetLoad', 'State', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Reactor.${cmd}")`);
+    expect(cpp).toContain('Item.RegisterLoad(Delta);');
+    expect(cpp).toContain('OVERLOADED');
+    expect(file(r.files, 'Generated/ReactorComponentBase.h')).toContain('void LogPower() const;');
+  });
+});
+
+describe('Preset Anzeige, Debug', () => {
+  const build = (ids: string[] = []) => {
+    let spec = createClass(catalog, 'display', 'HudWidget');
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    spec = setParam(spec, 'consume', 'source', 'gen:ShipDetectionComponent');
+    spec = setParam(spec, 'consume', 'fields', ['DetectionStatus']);
+    const det = createClass(catalog, 'detection', 'ShipDetectionComponent');
+    const r = generateProject(catalog, { ...project(det), classes: [det, spec] });
+    expect(errors(r)).toEqual([]);
+    return { h: file(r.files, 'Generated/HudWidgetBase.h'), cpp: file(r.files, 'Generated/HudWidgetBase.cpp') };
+  };
+
+  it('loggt Quelle und Bindungen und setzt Status und Warnung per Konsole', () => {
+    const { cpp, h } = build(['ui_status', 'ui_warn']);
+    for (const cmd of ['List', 'Status', 'Warn', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Hud.${cmd}")`);
+    expect(cpp).toContain('TEXT("  source UShipDetectionComponentBase: %s")');
+    expect(cpp).toContain('TEXT("  DetectionStatusText: %s"), DetectionStatusText ? TEXT("bound") : TEXT("NOT BOUND")');
+    expect(cpp).toContain('Item->GetOwningPlayerPawn()');
+    expect(h).toContain('void LogDisplay() const;');
+    expect(build().cpp).not.toContain('bcs.Hud.Warn');
+  });
+});
+
+describe('Allgemeine Debug-Anzeige (Preset Leer und Klassen ohne eigenen Debug-Baustein)', () => {
+  const gen = (ids: string[] = [], base?: Parameters<typeof createClass>[3]) => {
+    let spec = createClass(catalog, 'none', 'Station', base);
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { h: file(r.files, 'Generated/StationBase.h'), cpp: file(r.files, 'Generated/StationBase.cpp') };
+  };
+
+  it('braucht keine Zielsuche mehr und loggt Zustand und Lebenspunkte', () => {
+    const { cpp, h } = gen(['sys_health']);
+    for (const cmd of ['List', 'State', 'Damage', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Station.${cmd}")`);
+    expect(cpp).toContain('Item.ApplySystemDamage(Amount);');
+    expect(cpp).not.toContain('ScanRadius');
+    expect(h).toContain('void LogState() const;');
+  });
+
+  it('zeichnet mit Zielsuche weiter Suchradius und Linie zum Ziel', () => {
+    const { cpp } = gen(['finder']);
+    expect(cpp).toContain('DrawDebugSphere(GetWorld(), GetActorLocation(), ScanRadius');
+    expect(cpp).toContain('targets within %.0f cm');
   });
 });
 

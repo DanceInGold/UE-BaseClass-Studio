@@ -675,6 +675,11 @@ function generateClass(
   };
 }
 
+/** Bausteine, die Konsolenbefehle und CVar unter bcs.<Kurzname> anlegen (Konvention aus der Projektanweisung). */
+export function isDebugFeature(id: string): boolean {
+  return id === 'debug' || id.endsWith('_debug');
+}
+
 function checkProject(catalog: Catalog, project: Project, models: ClassModel[], workspace: Workspace | undefined): Issue[] {
   const issues: Issue[] = [];
   if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(project.module)) {
@@ -690,7 +695,8 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
     for (const n of [names.user, names.base]) {
       if (existing.has(n)) issues.push({ severity: 'error', code: 'name', className: spec.name, message: `${n} gibt es im Projekt schon.` });
     }
-    const needsShort = m.provides || 'decide' in spec.features || ['debug', 'e_debug', 't_debug', 'h_debug'].some((id) => id in spec.features);
+    // Debug-Bausteine (`debug` und `<x>_debug`) registrieren Konsolenbefehle bcs.<Kurzname>.*, die dürfen nicht doppelt sein.
+    const needsShort = m.provides || 'decide' in spec.features || Object.keys(spec.features).some(isDebugFeature);
     if (needsShort) {
       const other = seenShort.get(names.short);
       if (other && other !== spec.name) {

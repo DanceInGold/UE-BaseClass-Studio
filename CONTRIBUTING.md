@@ -37,4 +37,6 @@ Ein Preset ist eine Datei mit Funktionsbausteinen. Bevor du eins schreibst, lies
 4. in `meta=(Units=…)` nur Einheiten aus der geprüften Liste (`packages/core/src/uht.ts`), sonst die Einheit in den `ToolTip`,
 5. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `pnpm build:matrix` mit Unreal.
 
+Jedes Preset bringt außerdem einen Debug-Baustein `<präfix>_debug` in der Standardauswahl mit (oder nutzt den allgemeinen `debug`). Konvention: Konsolenbefehle `bcs.<Kurzname>.<Befehl> [ActorFilter]`, CVar `bcs.<Kurzname>.Debug`, eine `BlueprintCallable` `Log…()`-Funktion, alles in `#if !UE_BUILD_SHIPPING`. Er schließt `debug` aus, damit kein Befehl doppelt registriert wird. Die Tests in `packages/core/test/generator.test.ts` („Debug-Konvention für alle Presets“) prüfen das für jedes Preset.
+
 Schritt für Schritt: [Ein neues Preset hinzufügen](docs/11-entwicklung.md#ein-neues-preset-hinzufügen).

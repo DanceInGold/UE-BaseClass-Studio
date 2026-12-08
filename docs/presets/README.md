@@ -112,7 +112,7 @@ In jedem Preset nutzbar, soweit der Grundtyp passt.
 | **Werte lesen von …** `consume` | alle | | Quelle (aus Workspace), Quelle finden (gleicher Actor, Tag, Klasse, Referenz), Felder | Referenz auf die Quelle, Bindung an deren Event oder Timer, `Last<Quelle>Data`, Event `On<Quelle>DataReceived` |
 | **Entscheidung nach Werten** `decide` | alle | | Wert (eigene Ausgabe oder gelesener Wert), Vergleich, Schwelle | Enum `E<Name>Mode` (Idle, Active), `Mode`, `EvaluateDecision`, Event `OnModeChanged`. Andere Bausteine wie „Ausrichten“ oder „Feuern“ prüfen den Modus |
 | **Replikation** `rep` | alle außer Widget | | | `bReplicates` bzw. `SetIsReplicatedByDefault`, `GetLifetimeReplicatedProps` mit allen als repliziert markierten Properties, `OnRep_State`. Zielsuche nur auf dem Server |
-| **Debug-Anzeige und Konsolenbefehle** `debug` | alle außer Widget | Ziele finden | Anzeige beim Start an | `bDrawDebug`, Suchradius und Linie zum Ziel per `DrawDebug*`, `LogTargets`, Konsolenbefehl `bcs.<Kurzname>.List` und CVar `bcs.<Kurzname>.Debug`. Nicht in Shipping-Builds. Die Presets Erfassungssystem, Turmsystem und Lebenspunkte bringen eigene Debug-Bausteine mit, die diesen ersetzen |
+| **Debug-Anzeige und Konsolenbefehle** `debug` | alle außer Widget | | Anzeige beim Start an | `bDrawDebug`, Name, Zustand und Lebenspunkte im Viewport, mit *Ziele finden* auch Suchradius und Linie zum Ziel, `LogState`, Konsolenbefehle `bcs.<Kurzname>.List`, `.State`, `.Damage` und CVar `bcs.<Kurzname>.Debug`. Nicht in Shipping-Builds. Jedes Themen-Preset außer Leer bringt einen eigenen Debug-Baustein mit, der diesen ersetzt |
 
 ```mermaid
 flowchart LR
