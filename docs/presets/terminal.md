@@ -103,6 +103,29 @@ Pro Instanz gibt es das Häkchen `bDrawDebug` im Details-Panel und das Loggen au
 
 Ein typischer Test im Editor: Schiff mit Erfassungssystem und Turmsystem (mit *Ausrichtungspunkt von außen*) spielen, Terminal anzeigen, dann `bcs.Terminal.List` (sind alle Quellen da?), `bcs.Terminal.Select Pirat`, `bcs.Turret.List` (Ausrichtungspunkt gesetzt?).
 
+## Im Editor testen (kleinste Testszene)
+
+Die Karte zeichnet sich nur in einem laufenden Spiel und nur, wenn es eine Instanz des Terminals gibt. Die generierte Klasse ist abstrakt, man braucht also einen Widget-Blueprint, der von ihr erbt, und der muss auf dem Bildschirm sein. Ohne ihn gibt es nichts zu sehen, und auch die `bcs.Terminal.*`-Befehle finden nichts, weil sie nur über vorhandene Terminals laufen. `pnpm build:matrix` prüft nur, ob der Code kompiliert.
+
+1. **Klassen anlegen und bauen.** In der App drei Klassen mit Standardauswahl anlegen: Erfassungssystem `DetectionComponent`, Turmsystem `TurretComponent` (zusätzlich *Ausrichtungspunkt von außen* einschalten) und Terminal `TerminalWidget`. Ins Projekt schreiben, in der `.Build.cs` des Moduls `UMG`, `Slate`, `SlateCore` und `InputCore` ergänzen, den Editor schließen und *Development Editor* bauen (Visual Studio oder Rider). Live Coding reicht für neue Klassen nicht.
+2. **Schiff.** Blueprint `BP_TestShip` mit Elternklasse *Pawn* anlegen, die Komponenten `DetectionComponent` und `TurretComponent` hinzufügen, einen sichtbaren Würfel als Rumpf dazu. In die Karte setzen und im Details-Panel *Auto Possess Player* auf *Player 0* stellen.
+3. **Kontakte.** Drei oder vier Würfel (*Cube* aus *Place Actors*) im Umkreis von 80 m um das Schiff verteilen (Standard-Suchradius 8000 cm) und jedem unter *Actor › Tags* den Tag `Enemy` geben.
+4. **Widget.** Im Content Browser *User Interface › Widget Blueprint* anlegen, als Elternklasse `TerminalWidget` wählen, Name `WBP_Terminal`. Im Designer ein *Canvas Panel*, darin ein *Size Box* mit 400 × 400 namens `ContactMap` und ein *Text* namens `ContactListText`. Die Namen müssen genau stimmen, sonst bleibt die Stelle leer. Ohne `ContactMap` wird über das ganze Widget gezeichnet.
+5. **Anzeigen.** Im Level Blueprint an *Event BeginPlay*: *Create Widget* (Class `WBP_Terminal`, Owning Player *Get Player Controller 0*) → *Add to Viewport*, danach am Player Controller *Set Show Mouse Cursor* an und *Set Input Mode Game And UI*.
+6. **Spielen (PIE).** Zu sehen sein sollen zwei grüngraue Ringe mit einem Kreuz, in der Mitte das Schiff als kleiner cyan Kreis mit einem Strich nach oben (Bug) und die Würfel als orange Rauten. Die Würfel liegen anfangs nah an der Mitte, weil die Karte 500 m Radius hat: Mausrad über der Karte oder `bcs.Terminal.Zoom 100` zoomt auf 100 m. Ein Klick auf eine Raute macht sie größer und rot, ein Ring zeigt, dass sie an das Turmsystem übergeben wurde. Die Textliste markiert die Wahl mit `>`.
+
+Hilfreiche Befehle in der Konsole (Taste `^` bzw. `` ` ``):
+
+| Befehl | Was man sieht |
+|---|---|
+| `bcs.Terminal.Debug 1` | Statuszeile oben links (Actor, Anzahl Kontakte, Radius, Auswahl, Turm) und grüne Klickkreise um jede Raute |
+| `bcs.Terminal.List` | im Output Log: gefundene Quellen, jeder Kontakt mit Entfernung und Kartenposition |
+| `bcs.Terminal.Select Cube` | wählt den ersten Würfel wie ein Klick |
+| `bcs.Turret.List` | zeigt `aim point …`, also ob die Übergabe angekommen ist |
+| `bcs.Detection.List` | zeigt, was das Erfassungssystem selbst erfasst |
+
+Wenn nichts erscheint: Zeigt die Statuszeile `no actor`, ist das Schiff nicht possessed (Schritt 2). Steht dort `contacts 0`, findet das Erfassungssystem nichts: Tag und Abstand prüfen, dann `bcs.Detection.List`. Erscheinen Rauten, aber Klicks wirken nicht, fehlt der Mauszeiger bzw. der Eingabemodus (Schritt 5), oder das Widget steht nicht auf *Visible*.
+
 ## Ideen für später
 
 - Server-RPC für Auswahl und Übergabe, damit das Terminal auch auf Clients steuert.
