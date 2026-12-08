@@ -1,6 +1,6 @@
 # UE BaseClass Studio
 
-**Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Radar, Waffe, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
+**Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Erfassungssystem, Turmsystem, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
 
 > **Status:** Meilenstein 1 fertig. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Das Unreal-Plugin folgt mit [Meilenstein 2](docs/10-roadmap.md).
 
@@ -16,7 +16,7 @@ pnpm dev                 # App im Browser: http://localhost:1420
 Ohne Oberfläche, über die Kommandozeile:
 
 ```bash
-pnpm bcs new radar ShipRadarComponent --out ship.bcsproj
+pnpm bcs new detection ShipDetectionComponent --out ship.bcsproj
 pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems
 ```
 
@@ -46,11 +46,11 @@ flowchart LR
 
 | Bereich | Kurz |
 |---|---|
-| **Themen-Presets** | Radar, Waffe, Navigation, Antrieb, Energie, Anzeige, Leer. Jedes mit einem breit vorgedachten Funktionskatalog, alles einzeln aktivierbar. |
+| **Themen-Presets** | Erfassungssystem, Turmsystem, Navigation, Antrieb, Energie, Anzeige, Lebenspunkte und Schaden, Leer. Jedes mit einem breit vorgedachten Funktionskatalog, alles einzeln aktivierbar. |
 | **Grundtypen** | Actor, Actor Component, Scene Component, User Widget. |
 | **Systembasis** | Zustand mit Event, Energiebedarf, Schaden für jedes Schiffssystem. |
 | **Allgemeine Bausteine** | Ziele mit Tag finden, auf Ziel ausrichten, Werte aus anderen Klassen lesen, Entscheidung nach Werten, Replikation, Debug-Anzeige. |
-| **Schnittstellen** | Jede Klasse mit Ausgaben bekommt eine Daten-Struct, ein Event und einen Getter. Andere Klassen lesen davon (z. B. Radar → Radar-Display). |
+| **Schnittstellen** | Jede Klasse mit Ausgaben bekommt eine Daten-Struct, ein Event und einen Getter. Andere Klassen lesen davon (z. B. Erfassungssystem → Anzeige oder Turmsystem). |
 | **Workspace-Analyse** | Findet Blueprints, Components, Widgets, Tags, Level und lesbare C++-Properties im Projekt. |
 | **Sicheres Neu-Generieren** | Pro Klasse eine generierte Base (gehört dem Tool) und eine eigene Unterklasse (gehört dir). |
 

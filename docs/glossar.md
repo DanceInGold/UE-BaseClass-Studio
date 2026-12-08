@@ -18,7 +18,7 @@
 | **Mock-Plugin** | Node-Server, der das Plugin-Protokoll mit Beispieldaten nachspielt. |
 | **Plan** | Liste der Aktionen, die das Plugin ausführen würde. Muss bestätigt werden. |
 | **Plugin** | Unreal-Editor-Plugin `BaseClassStudio`, Gegenstück zur App. |
-| **Preset** | Thematische Zusammenstellung von Bausteinen mit Standardauswahl, z. B. Radar. |
+| **Preset** | Thematische Zusammenstellung von Bausteinen mit Standardauswahl, z. B. Erfassungssystem. |
 | **Schnappschuss** | Stand der Workspace-Analyse als Daten, den die App nutzt. |
 | **Slot** | Stelle in der generierten Klasse, an die ein Baustein Code liefert (Properties, BeginPlay, Tick …). |
 | **Subobject Data Subsystem** | Unreal-Editor-API zum Lesen und Ändern des Component-Baums eines Blueprints. |

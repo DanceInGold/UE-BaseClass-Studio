@@ -44,7 +44,8 @@ classDiagram
         min / max
     }
     class Ausgabe {
-        typ : bool | int32 | float | FVector | …
+        typ : bool | int32 | float | FVector | Enum | TObjectPtr<A…> | TArray<F…> | …
+        standard : Anfangswert in der Struct
         name : string
         ausdruck : string
     }
@@ -169,12 +170,13 @@ Regeln werden in `@bcs/core` geprüft, nicht in der Oberfläche. So gelten sie a
 
 ```mermaid
 flowchart LR
-    finder[Ziele mit Tag finden]
-    r_contacts[Radar: Kontakte erfassen] --> finder
-    r_iff[Radar: Freund-Feind-Kennung] --> finder
-    rotate[Auf Ziel ausrichten] --> finder
+    finder[Ziele finden]
+    e_contacts[Erfassung: Kontakte erfassen] --> finder
+    e_list[Erfassung: Erfassungsliste und Auswahl] --> finder
+    e_iff[Erfassung: Freund-Feind-Kennung] --> finder
+    e_debug[Erfassung: Debug und Konsolenbefehle] --> e_list
     debug[Debug-Anzeige] --> finder
-    w_reload[Waffe: Nachladen] --> w_ammo[Waffe: Munition]
+    t_reload[Turmsystem: Nachladen] --> t_ammo[Turmsystem: Munition]
     p_over[Energie: Überlast-Abschaltung] --> p_load[Energie: Verbraucher-Last]
     p_over --> p_out[Energie: Leistung]
     ui_bind[Anzeige: Gelesene Werte anzeigen] --> consume[Werte lesen von …]
@@ -196,35 +198,39 @@ Unbekannte Platzhalter sind ein Fehler, kein leerer Text. Tippfehler im Katalog 
 
 | Platzhalter | Bedeutung | Beispiel |
 |---|---|---|
-| `{{Class}}` | voller Klassenname der Base | `URadarComponentBase` |
-| `{{Short}}` | Kurzname ohne Präfix und Suffix | `Radar` |
+| `{{Class}}` | voller Klassenname der Base | `UDetectionComponentBase` |
+| `{{Short}}` | Kurzname ohne Präfix und Suffix | `Detection` |
 | `{{Api}}` | Export-Makro des Moduls | `SPACEGAME_API` |
 | `{{Location}}` | Position je nach Grundtyp | `GetComponentLocation()` oder `GetActorLocation()` |
 | `{{Owner}}` | Besitzer-Actor je nach Grundtyp | `GetOwner()` oder `this` |
 | `{{HasAuthority}}` | Authority-Prüfung je nach Grundtyp | `GetOwner()->HasAuthority()` |
-| `{{UserClass}}` | eigene Klasse des Nutzers | `URadarComponent` |
+| `{{UserClass}}` | eigene Klasse des Nutzers | `UDetectionComponent` |
 | `{{Forward}}` | Blickrichtung je nach Grundtyp | `GetForwardVector()` |
-| `{{ModeEnum}}` | Enum der Entscheidung | `ERadarMode` |
-| `{{DataStruct}}` | Daten-Struct der Klasse | `FRadarData` |
+| `{{ModeEnum}}` | Enum der Entscheidung | `EDetectionMode` |
+| `{{DataStruct}}` | Daten-Struct der Klasse | `FDetectionData` |
 | `{{param.key}}` | Wert eines Parameters dieses Bausteins, fertig formatiert | `5000.f`, `120`, `true`, `Enemy` |
 | `{{params.finder.radius}}` | Parameter eines anderen aktiven Bausteins | `8000.f` |
 | `{{#if has.sys_state}}…{{/if}}` | nur wenn Baustein aktiv | |
 | `{{#if base.scene}}…{{/if}}` | nur bei Grundtyp (`actor`, `actorComponent`, `scene`, `widget`, `transform`) | |
 | `{{#if provides}}` | Klasse hat Ausgaben, also eine Daten-Struct | |
-| `{{src.type}}`, `{{src.var}}`, `{{src.short}}`, `{{src.include}}`, `{{src.event}}`, `{{src.dataStruct}}` | gewählte Quelle von „Werte lesen von …“ | `UShipRadarComponentBase`, `ShipRadarSource` |
+| `{{#if flag.finder.useClass}}` | Bool-Parameter eines aktiven Bausteins als echter Wahrheitswert (`{{param.x}}` ist Text und deshalb immer „wahr“) | |
+| `{{#if flag.rotate.targetFrom.input}}` | Enum-Parameter: je Option ein Wahrheitswert | |
+| `{{OwnerName}}`, `{{ItemOwnerName}}` | Name des Besitzer-Actors als `FString`, im Klassenkörper bzw. in einer Lambda über `Item` (Konsolenbefehle) | `GetOwner()->GetName()` |
+| `{{aim.expr}}` | Ziel für „Auf Ziel ausrichten“: eigene Zielsuche oder gelesenes Ziel | `GetBestTarget()`, `LastShipDetectionData.SelectedTarget.Get()` |
+| `{{src.type}}`, `{{src.var}}`, `{{src.short}}`, `{{src.include}}`, `{{src.event}}`, `{{src.dataStruct}}` | gewählte Quelle von „Werte lesen von …“ | `UShipDetectionComponentBase`, `ShipDetectionSource` |
 | `{{#if src.valid}}`, `{{#if src.generated}}`, `{{#if src.polled}}`, `{{#if src.isActor}}`, `{{#if findByTag}}` | Art der Quelle und wie sie gefunden wird | |
 | `{{#each fields}}` | gelesene Werte mit `name`, `type`, `expr`, `init`, `textExpr` | |
-| `{{decide.expr}}`, `{{decide.label}}` | Ausdruck und Name des Werts für die Entscheidung | `static_cast<float>(LastShipRadarData.HostileCount)` |
+| `{{decide.expr}}`, `{{decide.label}}` | Ausdruck und Name des Werts für die Entscheidung | `static_cast<float>(LastShipDetectionData.HostileCount)` |
 | `{{#each repProps}}` | alle replizierten Properties der Klasse | `State`, `Ammo`, `Data` |
 
 Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` als ganze Zahl, `bool` als `true`/`false`. Texte und Tags werden auf ASCII ohne Anführungszeichen gebracht (`Pirat "böse"` wird zu `Piratboese`), damit der erzeugte Code immer kompiliert und keine Kodierungsprobleme mit MSVC bekommt.
 
-### Beispiel: Baustein „Waffe: Munition“
+### Beispiel: Baustein „Turmsystem: Munition“
 
 ```json
 {
   "$schema": "../schema/baustein.schema.json",
-  "id": "w_ammo",
+  "id": "t_ammo",
   "label": "Munition",
   "beschreibung": "Magazin mit Maximum und Verbrauch.",
   "gruppe": "thema",
@@ -241,11 +247,11 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
   ],
   "slots": {
     "publicProperties": [
-      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Weapon\", meta=(ClampMin=\"0\"))\nint32 MaxAmmo = {{param.maxAmmo}};",
-      "UPROPERTY({{#if has.rep}}Replicated, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"Weapon\")\nint32 Ammo = {{param.maxAmmo}};"
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Turret\", meta=(ClampMin=\"0\"))\nint32 MaxAmmo = {{param.maxAmmo}};",
+      "UPROPERTY({{#if has.rep}}Replicated, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"Turret\")\nint32 Ammo = {{param.maxAmmo}};"
     ],
     "publicFunctions": [
-      "UFUNCTION(BlueprintCallable, Category=\"Weapon\")\nbool ConsumeAmmo(int32 Count = 1);"
+      "UFUNCTION(BlueprintCallable, Category=\"Turret\")\nbool ConsumeAmmo(int32 Count = 1);"
     ],
     "definitions": [
       "bool {{Class}}::ConsumeAmmo(int32 Count)\n{\n\tif (Ammo < Count)\n\t{\n\t\treturn false;\n\t}\n\tAmmo -= Count;\n\treturn true;\n}"
@@ -255,17 +261,17 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
 }
 ```
 
-### Beispiel: Preset „Waffe“
+### Beispiel: Preset „Turmsystem“
 
 ```json
 {
   "$schema": "../schema/preset.schema.json",
-  "id": "weapon",
-  "label": "Waffe",
-  "version": 1,
+  "id": "turret",
+  "label": "Turmsystem",
+  "version": 2,
   "standardGrundtyp": "SceneComponent",
-  "funktionen": ["w_ammo", "w_rate", "w_heat", "w_range", "w_reload"],
-  "standardAktiv": ["sys_state", "sys_power", "w_ammo", "w_rate"],
+  "funktionen": ["t_ammo", "t_rate", "t_heat", "t_range", "t_reload", "t_debug"],
+  "standardAktiv": ["sys_state", "sys_power", "t_ammo", "t_rate", "t_debug"],
   "empfohleneModule": ["finder", "rotate"],
   "multiplayer": { "status": "eingeschraenkt", "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt." }
 }

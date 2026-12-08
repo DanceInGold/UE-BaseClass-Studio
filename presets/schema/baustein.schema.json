@@ -65,9 +65,14 @@
       "required": ["typ", "name", "ausdruck"],
       "additionalProperties": false,
       "properties": {
-        "typ": { "enum": ["bool", "int32", "float", "double", "FVector", "FRotator", "FName"] },
+        "typ": {
+          "type": "string",
+          "pattern": "^(bool|int32|float|double|FVector|FRotator|FName|E[A-Z][A-Za-z0-9]*|TObjectPtr<A[A-Za-z0-9]+>|TArray<F[A-Za-z0-9]+>)$",
+          "description": "Einfacher Typ, ein Enum (E…), ein Actor-Zeiger (TObjectPtr<A…>) oder eine Liste von Structs (TArray<F…>). Eigene Typen kommen über den Slot sharedTypes in die gemeinsame Header-Datei."
+        },
         "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
-        "ausdruck": { "type": "string", "description": "C++-Ausdruck, darf Platzhalter enthalten." }
+        "ausdruck": { "type": "string", "description": "C++-Ausdruck, darf Platzhalter enthalten." },
+        "standard": { "type": "string", "description": "C++-Anfangswert in der Daten-Struct, z. B. EDetectionStatus::Offline. Nötig für Enums." }
       }
     },
     "slots": {

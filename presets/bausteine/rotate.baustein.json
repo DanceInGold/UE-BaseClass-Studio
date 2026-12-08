@@ -1,24 +1,38 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "rotate",
   "label": "Auf Ziel ausrichten",
-  "beschreibung": "Dreht sich zum besten Ziel, mit Drehgeschwindigkeit und Gier-Limit relativ zur Ruhelage.",
+  "beschreibung": "Dreht sich zum Ziel, mit Drehgeschwindigkeit und Gier-Limit relativ zur Ruhelage. Das Ziel kommt aus der eigenen Zielsuche oder aus einer gelesenen Ausgabe, z. B. dem gewählten Ziel eines Erfassungssystems.",
   "gruppe": "allgemein",
   "reihenfolge": 20,
   "grundtypen": [
     "Actor",
     "SceneComponent"
   ],
-  "benoetigt": [
-    "finder"
-  ],
+  "benoetigt": [],
   "multiplayer": {
     "status": "ja",
     "hinweis": "Der Server dreht, die Rotation kommt über die Component-Replikation."
   },
   "parameter": [
+    {
+      "key": "targetFrom",
+      "label": "Ziel",
+      "typ": "enum",
+      "standard": "own",
+      "optionen": [
+        {
+          "wert": "own",
+          "label": "Eigene Zielsuche (Ziele finden)"
+        },
+        {
+          "wert": "input",
+          "label": "Gelesenes Ziel (Werte lesen von …, z. B. SelectedTarget)"
+        }
+      ]
+    },
     {
       "key": "turnSpeed",
       "label": "Drehgeschwindigkeit",
@@ -58,7 +72,7 @@
       "UpdateAim(DeltaTime);"
     ],
     "definitions": [
-      "void {{Class}}::UpdateAim(float DeltaTime)\n{\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\treturn;\n\t}\n{{/if}}{{#if has.decide}}\tif (Mode != {{ModeEnum}}::Active)\n\t{\n\t\treturn; // only aim while the decision says active\n\t}\n{{/if}}\tAActor* Target = GetBestTarget();\n\tif (!Target)\n\t{\n\t\treturn;\n\t}\n\n\tFRotator Desired = (Target->GetActorLocation() - {{Location}}).Rotation();\n{{#if base.scene}}\t// Convert into the parent space (e.g. a turret mount) so the limit moves with the ship\n\tif (const USceneComponent* Parent = GetAttachParent())\n\t{\n\t\tDesired = Parent->GetComponentTransform().InverseTransformRotation(Desired.Quaternion()).Rotator();\n\t}\n{{/if}}\tconst float DeltaYaw = FRotator::NormalizeAxis(Desired.Yaw - RestRotation.Yaw);\n\tDesired.Yaw = RestRotation.Yaw + FMath::Clamp(DeltaYaw, -MaxYawFromRest, MaxYawFromRest);\n\tDesired.Roll = 0.f;\n\n{{#if base.scene}}\tSetRelativeRotation(FMath::RInterpConstantTo(GetRelativeRotation(), Desired, DeltaTime, TurnSpeed));{{else}}\tSetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Desired, DeltaTime, TurnSpeed));{{/if}}\n}",
+      "void {{Class}}::UpdateAim(float DeltaTime)\n{\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\treturn;\n\t}\n{{/if}}{{#if has.decide}}\tif (Mode != {{ModeEnum}}::Active)\n\t{\n\t\treturn; // only aim while the decision says active\n\t}\n{{/if}}\tAActor* Target = {{aim.expr}};\n\tif (!Target)\n\t{\n\t\treturn;\n\t}\n\n\tFRotator Desired = (Target->GetActorLocation() - {{Location}}).Rotation();\n{{#if base.scene}}\t// Convert into the parent space (e.g. a turret mount) so the limit moves with the ship\n\tif (const USceneComponent* Parent = GetAttachParent())\n\t{\n\t\tDesired = Parent->GetComponentTransform().InverseTransformRotation(Desired.Quaternion()).Rotator();\n\t}\n{{/if}}\tconst float DeltaYaw = FRotator::NormalizeAxis(Desired.Yaw - RestRotation.Yaw);\n\tDesired.Yaw = RestRotation.Yaw + FMath::Clamp(DeltaYaw, -MaxYawFromRest, MaxYawFromRest);\n\tDesired.Roll = 0.f;\n\n{{#if base.scene}}\tSetRelativeRotation(FMath::RInterpConstantTo(GetRelativeRotation(), Desired, DeltaTime, TurnSpeed));{{else}}\tSetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Desired, DeltaTime, TurnSpeed));{{/if}}\n}",
       "bool {{Class}}::IsAimedAt(const AActor* Target, float ToleranceDeg) const\n{\n\tif (!Target)\n\t{\n\t\treturn false;\n\t}\n\tconst FVector Direction = (Target->GetActorLocation() - {{Location}}).GetSafeNormal();\n\treturn FVector::DotProduct({{Forward}}, Direction) >= FMath::Cos(FMath::DegreesToRadians(ToleranceDeg));\n}"
     ]
   },

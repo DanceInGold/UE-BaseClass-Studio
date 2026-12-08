@@ -18,8 +18,8 @@ flowchart TB
         sys_health[Schaden]
     end
     subgraph THEMEN["Themen-Presets"]
-        radar[Radar<br/><i>Scene Component</i>]
-        weapon[Waffe<br/><i>Scene Component</i>]
+        detection[Erfassungssystem<br/><i>Scene Component</i>]
+        turret[Turmsystem<br/><i>Scene Component</i>]
         nav[Navigation<br/><i>Actor Component</i>]
         drive[Antrieb<br/><i>Actor Component</i>]
         power[Energie<br/><i>Actor Component</i>]
@@ -28,12 +28,12 @@ flowchart TB
         none[Leer<br/><i>Actor</i>]
     end
     subgraph MOD["Allgemeine Bausteine"]
-        finder[Ziele mit Tag finden]
+        finder[Ziele finden]
         rotate[Auf Ziel ausrichten]
         consume[Werte lesen von …]
         decide[Entscheidung nach Werten]
         rep[Replikation]
-        debug[Debug-Anzeige]
+        debug[Debug-Anzeige und Konsolenbefehle]
     end
     SYS --- THEMEN
     THEMEN --- MOD
@@ -41,8 +41,8 @@ flowchart TB
 
 | Preset | Standard-Grundtyp | Funktionen | Empfohlene Bausteine | Multiplayer | Seite |
 |---|---|---|---|---|---|
-| Radar | Scene Component | Kontakte, Freund-Feind, Sweep, Störbarkeit | Ziele finden | 🟢 ja | [radar.md](radar.md) |
-| Waffe | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen | Ziele finden, Ausrichten | 🟡 eingeschränkt | [waffe.md](waffe.md) |
+| Erfassungssystem | Scene Component | Liste in Reichweite (Tag oder Klasse, nach Entfernung), Auswahl, Status, Kontakte, Freund-Feind, Abtastwinkel, Störbarkeit | Ziele finden | 🟢 ja | [erfassung.md](erfassung.md) |
+| Turmsystem | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen, richtet sich auf das Ziel des Erfassungssystems aus | Ausrichten, Werte lesen | 🟡 eingeschränkt | [turm.md](turm.md) |
 | Navigation | Actor Component | Wegpunkte, Kurs, Autopilot, Kollisionswarnung | | 🟢 ja | [navigation.md](navigation.md) |
 | Antrieb | Actor Component | Schub, Treibstoff, Boost | | 🟡 eingeschränkt | [antrieb.md](antrieb.md) |
 | Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
@@ -61,7 +61,7 @@ Multiplayer ist vorerst nicht geplant. Damit später klar ist, was ohne Umbau ge
 | 🔴 nein | Nicht für Multiplayer gedacht. Im aktuellen Katalog gibt es keinen. |
 | ⚪ lokal | Läuft nur auf dem eigenen Rechner (Widgets, Debug). Verträgt sich mit Multiplayer. |
 
-Was für 🟡 fehlt, ist überall dasselbe Muster: Der Client ruft eine Funktion auf, die auf dem Server laufen muss. Das wird später ein allgemeiner Baustein „Server-Aufrufe“, der für markierte Funktionen einen `UFUNCTION(Server, Reliable)`-Wrapper erzeugt. Damit würden Waffe und Navigation-Autopilot 🟢. Der Antrieb bleibt 🟡, weil flüssige Bewegung im Netz Vorhersage auf dem Client braucht; das übernimmt besser eine Movement Component.
+Was für 🟡 fehlt, ist überall dasselbe Muster: Der Client ruft eine Funktion auf, die auf dem Server laufen muss. Das wird später ein allgemeiner Baustein „Server-Aufrufe“, der für markierte Funktionen einen `UFUNCTION(Server, Reliable)`-Wrapper erzeugt. Damit würden Turmsystem und Navigation-Autopilot 🟢. Der Antrieb bleibt 🟡, weil flüssige Bewegung im Netz Vorhersage auf dem Client braucht; das übernimmt besser eine Movement Component.
 
 | Baustein | Status | Hinweis |
 |---|---|---|
@@ -94,12 +94,12 @@ stateDiagram-v2
     Damaged --> Online: Reparatur (SetState)
     note right of Online
         Andere Bausteine prüfen IsOnline():
-        Waffe feuert nicht, Antrieb schiebt nicht,
+        Turmsystem feuert nicht, Antrieb schiebt nicht,
         Energie liefert 0
     end note
 ```
 
-**Ideen für später:** Reparatur über Zeit, Wartungsintervall und Verschleiß, Abhängigkeit von anderem System („Waffe braucht Energiekern online“), Hitze als gemeinsame Größe aller Systeme, Crew-Besetzung.
+**Ideen für später:** Reparatur über Zeit, Wartungsintervall und Verschleiß, Abhängigkeit von anderem System („Turmsystem braucht Energiekern online“), Hitze als gemeinsame Größe aller Systeme, Crew-Besetzung.
 
 ## Allgemeine Bausteine
 
@@ -107,12 +107,12 @@ In jedem Preset nutzbar, soweit der Grundtyp passt.
 
 | Baustein | Grundtypen | Benötigt | Parameter | Erzeugt |
 |---|---|---|---|---|
-| **Ziele mit Tag finden** `finder` | alle außer Widget | | Ziel-Tag (aus Workspace), Radius, Intervall | `TargetTag`, `ScanRadius`, `ScanInterval`, Timer mit `ScanForTargets`, `GetBestTarget` (nächstes Ziel) |
-| **Auf Ziel ausrichten** `rotate` | Actor, Scene Component | Ziele finden | Drehgeschwindigkeit, max. Gier aus Ruhelage | `TurnSpeed`, `MaxYawFromRest`, `UpdateAim` im Tick, `IsAimedAt`. Bei Scene Components im Raum des Eltern-Components, damit das Limit mit dem Schiff mitfährt |
+| **Ziele finden** `finder` | alle außer Widget | | Nach Tag filtern, Ziel-Tag (aus Workspace), nach Klasse filtern, Radius, Intervall | `TargetTag` und/oder `TargetClass`, `ScanRadius`, `ScanInterval`, Timer mit `ScanForTargets` (Besitzer ausgenommen, nach Entfernung sortiert), `GetBestTarget` (gewähltes, sonst nächstes Ziel), `GetNearestTarget` |
+| **Auf Ziel ausrichten** `rotate` | Actor, Scene Component | | Ziel (eigene Zielsuche oder gelesenes Ziel), Drehgeschwindigkeit, max. Gier aus Ruhelage | `TurnSpeed`, `MaxYawFromRest`, `UpdateAim` im Tick, `IsAimedAt`. Bei Scene Components im Raum des Eltern-Components, damit das Limit mit dem Schiff mitfährt |
 | **Werte lesen von …** `consume` | alle | | Quelle (aus Workspace), Quelle finden (gleicher Actor, Tag, Klasse, Referenz), Felder | Referenz auf die Quelle, Bindung an deren Event oder Timer, `Last<Quelle>Data`, Event `On<Quelle>DataReceived` |
 | **Entscheidung nach Werten** `decide` | alle | | Wert (eigene Ausgabe oder gelesener Wert), Vergleich, Schwelle | Enum `E<Name>Mode` (Idle, Active), `Mode`, `EvaluateDecision`, Event `OnModeChanged`. Andere Bausteine wie „Ausrichten“ oder „Feuern“ prüfen den Modus |
 | **Replikation** `rep` | alle außer Widget | | | `bReplicates` bzw. `SetIsReplicatedByDefault`, `GetLifetimeReplicatedProps` mit allen als repliziert markierten Properties, `OnRep_State`. Zielsuche nur auf dem Server |
-| **Debug-Anzeige** `debug` | alle außer Widget | Ziele finden | | `bDrawDebug`, Suchradius und Linie zum Ziel per `DrawDebug*`, nur in Builds mit `ENABLE_DRAW_DEBUG` |
+| **Debug-Anzeige und Konsolenbefehle** `debug` | alle außer Widget | Ziele finden | Anzeige beim Start an | `bDrawDebug`, Suchradius und Linie zum Ziel per `DrawDebug*`, `LogTargets`, Konsolenbefehl `bcs.<Kurzname>.List` und CVar `bcs.<Kurzname>.Debug`. Nicht in Shipping-Builds. Die Presets Erfassungssystem, Turmsystem und Lebenspunkte bringen eigene Debug-Bausteine mit, die diesen ersetzen |
 
 ```mermaid
 flowchart LR

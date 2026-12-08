@@ -6,10 +6,10 @@ const ids = (spec: { features: Record<string, unknown> }) => Object.keys(spec.fe
 
 describe('Preset anwenden (FR-P03)', () => {
   it('übernimmt Grundtyp und Standardauswahl', () => {
-    const radar = createClass(catalog, 'radar');
-    expect(radar.baseType).toBe('SceneComponent');
-    expect(radar.name).toBe('RadarComponent');
-    expect(ids(radar)).toEqual(['finder', 'r_contacts', 'sys_power', 'sys_state']);
+    const detection = createClass(catalog, 'detection');
+    expect(detection.baseType).toBe('SceneComponent');
+    expect(detection.name).toBe('DetectionComponent');
+    expect(ids(detection)).toEqual(['e_contacts', 'e_debug', 'e_list', 'finder', 'sys_power', 'sys_state']);
   });
 
   it('erzeugt für jedes Preset eine regelkonforme Klasse', () => {
@@ -19,20 +19,18 @@ describe('Preset anwenden (FR-P03)', () => {
 
 describe('Abhängigkeiten (FR-P06)', () => {
   it('schaltet benötigte Bausteine mit ein und sagt warum', () => {
-    const spec = createClass(catalog, 'weapon');
-    const r = enableFeature(catalog, spec, 'rotate');
+    const spec = disableFeature(catalog, createClass(catalog, 'detection'), 'finder').spec;
+    const r = enableFeature(catalog, spec, 'e_list');
     expect(ids(r.spec)).toContain('finder');
-    expect(r.changes.find((c) => c.featureId === 'finder')?.reason).toBe('Auf Ziel ausrichten benötigt Ziele mit Tag finden.');
+    expect(r.changes.find((c) => c.featureId === 'finder')?.reason).toBe('Erfassungsliste und Auswahl benötigt Ziele finden.');
   });
 
   it('schaltet abhängige Bausteine mit aus, rekursiv', () => {
-    let spec = createClass(catalog, 'weapon');
-    spec = enableFeature(catalog, spec, 'rotate').spec;
-    spec = enableFeature(catalog, spec, 'debug').spec;
+    const spec = createClass(catalog, 'detection');
     const r = disableFeature(catalog, spec, 'finder');
-    expect(ids(r.spec)).not.toContain('rotate');
-    expect(ids(r.spec)).not.toContain('debug');
-    expect(r.changes.map((c) => c.featureId).sort()).toEqual(['debug', 'finder', 'rotate']);
+    expect(ids(r.spec)).not.toContain('e_list');
+    expect(ids(r.spec)).not.toContain('e_debug');
+    expect(r.changes.map((c) => c.featureId).sort()).toEqual(['e_contacts', 'e_debug', 'e_list', 'finder']);
   });
 
   it('schaltet Ketten über zwei Stufen ein', () => {
@@ -59,7 +57,7 @@ describe('Grundtyp (FR-P07)', () => {
   });
 
   it('schaltet beim Wechsel ab, was nicht mehr passt', () => {
-    let spec = createClass(catalog, 'weapon');
+    let spec = createClass(catalog, 'turret');
     spec = enableFeature(catalog, spec, 'rotate').spec;
     const r = setBaseType(catalog, spec, 'ActorComponent');
     expect(ids(r.spec)).not.toContain('rotate');
@@ -67,8 +65,8 @@ describe('Grundtyp (FR-P07)', () => {
   });
 
   it('sperrt Themen-Bausteine anderer Presets', () => {
-    const spec = createClass(catalog, 'radar');
-    expect(enableFeature(catalog, spec, 'w_ammo').blocked).toBe('Gehört zu einem anderen Preset.');
+    const spec = createClass(catalog, 'detection');
+    expect(enableFeature(catalog, spec, 't_ammo').blocked).toBe('Gehört zu einem anderen Preset.');
   });
 
   it('bietet allgemeine Bausteine in jedem Preset an (FR-P10)', () => {
@@ -87,20 +85,20 @@ describe('Ausschlüsse (FR-P08)', () => {
     };
     const debug = catalog.featureById.get('debug')!;
     local.featureById.set('debug', { ...debug, schliesstAus: ['rep'] });
-    let spec = createClass(local, 'radar');
+    let spec = createClass(local, 'nav');
     spec = enableFeature(local, spec, 'rep').spec;
     const r = enableFeature(local, spec, 'debug');
-    expect(r.blocked).toBe('Debug-Anzeige verträgt sich nicht mit Replikation.');
+    expect(r.blocked).toBe('Debug-Anzeige und Konsolenbefehle verträgt sich nicht mit Replikation.');
     expect(r.spec).toBe(spec);
   });
 });
 
 describe('Multiplayer-Status (FR-P15)', () => {
   it('ist der schlechteste der aktiven Bausteine', () => {
-    expect(classMultiplayer(catalog, createClass(catalog, 'radar')).status).toBe('ja');
-    const weapon = classMultiplayer(catalog, createClass(catalog, 'weapon'));
+    expect(classMultiplayer(catalog, createClass(catalog, 'detection')).status).toBe('ja');
+    const weapon = classMultiplayer(catalog, createClass(catalog, 'turret'));
     expect(weapon.status).toBe('eingeschraenkt');
-    expect(weapon.limitedBy).toEqual(['w_rate']);
+    expect(weapon.limitedBy).toEqual(['t_rate']);
     expect(classMultiplayer(catalog, createClass(catalog, 'display')).status).toBe('lokal');
   });
 
@@ -115,11 +113,11 @@ describe('Multiplayer-Status (FR-P15)', () => {
 describe('Regelprüfung beim Laden', () => {
   it('meldet fehlende Abhängigkeiten, falsche Grundtypen und Parameter', () => {
     const issues = checkRules(catalog, {
-      name: 'X', preset: 'radar', baseType: 'ActorComponent',
-      features: { r_contacts: {}, rotate: {}, finder: { radius: 'weit', foo: 1 } },
+      name: 'X', preset: 'detection', baseType: 'ActorComponent',
+      features: { e_contacts: {}, rotate: {}, finder: { radius: 'weit', foo: 1 } },
     });
     const codes = issues.map((i) => i.code).sort();
     expect(codes).toEqual(['locked', 'param', 'param']);
-    expect(checkRules(catalog, { name: 'X', preset: 'radar', baseType: 'SceneComponent', features: { r_contacts: {} } })[0]?.code).toBe('requires');
+    expect(checkRules(catalog, { name: 'X', preset: 'detection', baseType: 'SceneComponent', features: { e_contacts: {} } })[0]?.code).toBe('requires');
   });
 });

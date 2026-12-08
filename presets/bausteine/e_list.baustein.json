@@ -1,0 +1,112 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "e_list",
+  "label": "Erfassungsliste und Auswahl",
+  "beschreibung": "Führt die Actors in Reichweite als Liste, nach Entfernung sortiert, und wählt einen davon aus: automatisch den nächsten oder von Hand. Liste, Auswahl und Status stehen in der Daten-Struct, damit Turmsystem, Anzeige oder ein Terminal sie lesen können.",
+  "gruppe": "thema",
+  "benoetigt": [
+    "finder"
+  ],
+  "schliesstAus": [],
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Suche und Auswahl laufen auf dem Server. Liste, Auswahl und Status stehen in der replizierten Daten-Struct, Clients lesen sie dort."
+  },
+  "parameter": [
+    {
+      "key": "maxEntries",
+      "label": "Maximale Länge der Liste",
+      "typ": "int",
+      "standard": 16,
+      "min": 1,
+      "max": 256
+    },
+    {
+      "key": "autoSelect",
+      "label": "Nächsten Actor automatisch wählen",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "EDetectionStatus",
+      "name": "DetectionStatus",
+      "ausdruck": "GetStatus()",
+      "standard": "EDetectionStatus::Offline"
+    },
+    {
+      "typ": "TObjectPtr<AActor>",
+      "name": "SelectedTarget",
+      "ausdruck": "GetSelectedTarget()"
+    },
+    {
+      "typ": "float",
+      "name": "SelectedDistance",
+      "ausdruck": "GetSelectedDistance()"
+    },
+    {
+      "typ": "TArray<FDetectedActor>",
+      "name": "DetectedActors",
+      "ausdruck": "GetDetectedActors()"
+    },
+    {
+      "typ": "float",
+      "name": "ScanRadius",
+      "ausdruck": "ScanRadius"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "EDetectionStatus",
+        "code": "UENUM(BlueprintType)\nenum class EDetectionStatus : uint8\n{\n\tOffline UMETA(DisplayName=\"Offline\"),\n\tJammed UMETA(DisplayName=\"Jammed\"),\n\tSearching UMETA(DisplayName=\"Searching\"),\n\tDetected UMETA(DisplayName=\"Detected\"),\n\tTracking UMETA(DisplayName=\"Tracking\")\n};"
+      },
+      {
+        "key": "FDetectedActor",
+        "code": "class AActor;\n\n/** One detected actor, shaped so that a terminal can list it. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FDetectedActor\n{\n\tGENERATED_BODY()\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Detection\")\n\tTObjectPtr<AActor> Actor = nullptr;\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Detection\")\n\tFName Name;\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Detection\", meta=(Units=\"cm\"))\n\tfloat Distance = 0.f;\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Detection\")\n\tbool bSelected = false;\n\n\t/** Distances count as changed from 10 cm on, so the list is not sent again on every tiny movement. */\n\tbool operator==(const FDetectedActor& Other) const\n\t{\n\t\treturn Actor == Other.Actor && bSelected == Other.bSelected && FMath::IsNearlyEqual(Distance, Other.Distance, 10.f);\n\t}\n\n\tbool operator!=(const FDetectedActor& Other) const\n\t{\n\t\treturn !(*this == Other);\n\t}\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** Maximum length of the list, nearest first. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Detection\", meta=(ClampMin=\"1\"))\nint32 MaxEntries = {{param.maxEntries}};",
+      "/** On: the nearest actor is selected unless one was chosen by hand. Off: only what SelectTarget or SelectNext chose is selected. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Detection\")\nbool bAutoSelect = {{param.autoSelect}};"
+    ],
+    "publicFunctions": [
+      "/** The detected actors, nearest first. Empty while the system is offline or jammed. */\nUFUNCTION(BlueprintPure, Category=\"Detection\")\nTArray<FDetectedActor> GetDetectedActors() const;",
+      "/** The selected actor, or null. */\nUFUNCTION(BlueprintPure, Category=\"Detection\")\nAActor* GetSelectedTarget() const;",
+      "/** Distance to the selected actor in cm, -1 without a selection. */\nUFUNCTION(BlueprintPure, Category=\"Detection\")\nfloat GetSelectedDistance() const;",
+      "UFUNCTION(BlueprintPure, Category=\"Detection\")\nEDetectionStatus GetStatus() const;",
+      "/** Selects a detected actor by hand. Returns false if it is not in range. */\nUFUNCTION(BlueprintCallable, Category=\"Detection\")\nbool SelectTarget(AActor* Actor);",
+      "/** Selects the next entry of the list, the first one after the last. */\nUFUNCTION(BlueprintCallable, Category=\"Detection\")\nvoid SelectNext();",
+      "/** Releases the manual selection. With automatic selection the nearest actor is selected again. */\nUFUNCTION(BlueprintCallable, Category=\"Detection\")\nvoid ClearSelection();",
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Detection\")\nvoid OnSelectedTargetChanged(AActor* NewTarget);"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTArray<FDetectedActor> DetectedList;",
+      "TWeakObjectPtr<AActor> SelectedActor;",
+      "bool bManualSelection = false;"
+    ],
+    "protectedFunctions": [
+      "bool CanDetect() const;",
+      "void RefreshDetection();"
+    ],
+    "definitions": [
+      "bool {{Class}}::CanDetect() const\n{\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\treturn false;\n\t}\n{{/if}}{{#if has.e_jam}}\tif (bJammed)\n\t{\n\t\treturn false;\n\t}\n{{/if}}\treturn true;\n}",
+      "void {{Class}}::RefreshDetection()\n{\n\tAActor* Previous = SelectedActor.Get();\n\n\t// A manual choice stays until the actor leaves the range\n\tif (bManualSelection && !Targets.Contains(SelectedActor))\n\t{\n\t\tbManualSelection = false;\n\t\tSelectedActor = nullptr;\n\t}\n\tif (!bManualSelection)\n\t{\n\t\tSelectedActor = bAutoSelect ? GetNearestTarget() : nullptr;\n\t}\n\n\tDetectedList.Reset();\n\tconst FVector Origin = {{Location}};\n\tfor (const TWeakObjectPtr<AActor>& Target : Targets)\n\t{\n\t\tif (DetectedList.Num() >= MaxEntries)\n\t\t{\n\t\t\tbreak;\n\t\t}\n\t\tif (AActor* Actor = Target.Get())\n\t\t{\n\t\t\tFDetectedActor Entry;\n\t\t\tEntry.Actor = Actor;\n\t\t\tEntry.Name = Actor->GetFName();\n\t\t\tEntry.Distance = FVector::Dist(Origin, Actor->GetActorLocation());\n\t\t\tEntry.bSelected = Actor == SelectedActor.Get();\n\t\t\tDetectedList.Add(Entry);\n\t\t}\n\t}\n\n\tif (SelectedActor.Get() != Previous)\n\t{\n\t\tOnSelectedTargetChanged(SelectedActor.Get());\n\t}\n}",
+      "TArray<FDetectedActor> {{Class}}::GetDetectedActors() const\n{\n\treturn CanDetect() ? DetectedList : TArray<FDetectedActor>();\n}",
+      "AActor* {{Class}}::GetSelectedTarget() const\n{\n\treturn CanDetect() ? SelectedActor.Get() : nullptr;\n}",
+      "float {{Class}}::GetSelectedDistance() const\n{\n\tconst AActor* Selected = GetSelectedTarget();\n\treturn Selected ? FVector::Dist({{Location}}, Selected->GetActorLocation()) : -1.f;\n}",
+      "EDetectionStatus {{Class}}::GetStatus() const\n{\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\treturn EDetectionStatus::Offline;\n\t}\n{{/if}}{{#if has.e_jam}}\tif (bJammed)\n\t{\n\t\treturn EDetectionStatus::Jammed;\n\t}\n{{/if}}\tif (GetSelectedTarget())\n\t{\n\t\treturn EDetectionStatus::Tracking;\n\t}\n\treturn DetectedList.Num() > 0 ? EDetectionStatus::Detected : EDetectionStatus::Searching;\n}",
+      "bool {{Class}}::SelectTarget(AActor* Actor)\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn false;\n\t}\n{{/if}}\tif (!Actor || !CanDetect() || !Targets.Contains(Actor))\n\t{\n\t\treturn false;\n\t}\n\tSelectedActor = Actor;\n\tbManualSelection = true;\n\tRefreshDetection();\n\treturn true;\n}",
+      "void {{Class}}::SelectNext()\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\tif (!CanDetect() || DetectedList.Num() == 0)\n\t{\n\t\treturn;\n\t}\n\tint32 Next = 0;\n\tfor (int32 Index = 0; Index < DetectedList.Num(); ++Index)\n\t{\n\t\tif (DetectedList[Index].Actor == SelectedActor.Get())\n\t\t{\n\t\t\tNext = (Index + 1) % DetectedList.Num();\n\t\t\tbreak;\n\t\t}\n\t}\n\tSelectTarget(DetectedList[Next].Actor);\n}",
+      "void {{Class}}::ClearSelection()\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\tbManualSelection = false;\n\tSelectedActor = nullptr;\n\tRefreshDetection();\n}"
+    ]
+  }
+}

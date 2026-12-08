@@ -5,7 +5,7 @@ import { MpBadge } from './Badges';
 const BASE_HINT: Record<string, string> = {
   Actor: 'Eigenständiges Objekt mit Position, z. B. eine Station.',
   ActorComponent: 'Logik ohne Position, z. B. Energie oder Antrieb.',
-  SceneComponent: 'Logik mit Position, z. B. Radar-Mast oder Geschütz.',
+  SceneComponent: 'Logik mit Position, z. B. Mast eines Erfassungssystems oder Turm.',
   UserWidget: 'Anzeige und HUD.',
 };
 

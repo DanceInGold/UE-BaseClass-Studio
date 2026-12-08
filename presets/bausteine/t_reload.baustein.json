@@ -1,0 +1,58 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "t_reload",
+  "label": "Nachladen",
+  "beschreibung": "Füllt das Magazin nach einer Ladezeit.",
+  "gruppe": "thema",
+  "benoetigt": [
+    "t_ammo"
+  ],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Nachladen vom Client braucht einen Server-RPC."
+  },
+  "parameter": [
+    {
+      "key": "reloadTime",
+      "label": "Ladezeit",
+      "typ": "float",
+      "standard": 2.5,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bReloading",
+      "ausdruck": "bReloading"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Turret\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat ReloadTime = {{param.reloadTime}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Turret\")\nbool bReloading = false;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Turret\")\nvoid Reload();"
+    ],
+    "protectedProperties": [
+      "FTimerHandle ReloadTimer;"
+    ],
+    "definitions": [
+      "void {{Class}}::Reload()\n{\n\tif (bReloading || Ammo == MaxAmmo)\n\t{\n\t\treturn;\n\t}\n\tbReloading = true;\n\tGetWorld()->GetTimerManager().SetTimer(ReloadTimer, FTimerDelegate::CreateWeakLambda(this, [this]()\n\t{\n\t\tAmmo = MaxAmmo;\n\t\tbReloading = false;\n\t}), ReloadTime, false);\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "schliesstAus": []
+}

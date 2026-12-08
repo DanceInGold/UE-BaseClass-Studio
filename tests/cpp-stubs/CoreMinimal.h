@@ -25,7 +25,10 @@ typedef char16_t TCHAR;
 #define WITH_EDITOR 1
 #define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
-#define UE_LOG(Category, Verbosity, Format, ...) ((void)(Format), ((void)(__VA_ARGS__)))
+/** Wertet die Argumente aus, ohne dass ein Komma-Ausdruck mit unbenutzten Werten entsteht. */
+template <typename... Args>
+inline void BcsIgnoreLogArgs(const Args&...) {}
+#define UE_LOG(Category, Verbosity, Format, ...) BcsIgnoreLogArgs(Format __VA_OPT__(,) __VA_ARGS__)
 
 struct FLogCategory {};
 inline FLogCategory LogTemp;
@@ -145,6 +148,7 @@ struct FMath
 	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
 	template <typename T> static T Square(T A) { return A * A; }
 	template <typename T> static T Abs(T A) { return A < 0 ? -A : A; }
+	static bool IsNearlyEqual(float A, float B, float Tolerance = 1.e-4f) { return std::fabs(A - B) <= Tolerance; }
 	static float Fmod(float A, float B) { return std::fmod(A, B); }
 	static float Cos(float A) { return std::cos(A); }
 	static float DegreesToRadians(float A) { return A; }
@@ -170,6 +174,9 @@ public:
 	void Init(const T&, int32) {}
 	void SetNum(int32) {}
 	void Sort() {}
+	bool operator==(const TArray&) const { return true; }
+	bool operator!=(const TArray&) const { return false; }
+	template <typename Predicate> void Sort(Predicate&&) {}
 	bool IsValidIndex(int32) const { return true; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
@@ -203,6 +210,7 @@ public:
 	TObjectPtr& operator=(T* In) { Ptr = In; return *this; }
 	operator T*() const { return Ptr; }
 	T* operator->() const { return Ptr; }
+	T* Get() const { return Ptr; }
 	explicit operator bool() const { return Ptr != nullptr; }
 private:
 	T* Ptr = nullptr;
@@ -225,6 +233,8 @@ public:
 	bool Modify(bool bAlwaysMarkDirty = true) { return true; }
 	template <typename T> bool IsA() const { return true; }
 };
+
+inline FString GetNameSafe(const UObject*) { return FString(); }
 
 /** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
 template <typename Arg>

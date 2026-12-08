@@ -1,0 +1,59 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "e_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: Liste, Auswahl (nach Name, nächster, aufheben) und Störung per Konsole, dazu Linien und Abstände zu jedem erfassten Actor im Viewport. Ersetzt die allgemeine Debug-Anzeige. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "benoetigt": [
+    "e_list"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken in der Welt der Konsole. Auswahl und Störung wirken nur, wo Authority ist (Server bzw. Standalone)."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws the range and a line with the distance to every detected actor. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes status, selection and the detected actors to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogDetection() const;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;"
+    ],
+    "tick": [
+      "#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\nif (IsDebugOn())\n{\n\tDrawDebugSphere(GetWorld(), {{Location}}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n\tfor (const FDetectedActor& Entry : GetDetectedActors())\n\t{\n\t\tif (!Entry.Actor)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FColor Color = Entry.bSelected ? FColor::Red : FColor::Orange;\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Entry.Actor->GetActorLocation(), Color, false, -1.f, 0, Entry.bSelected ? 3.f : 1.f);\n\t\tDrawDebugString(GetWorld(), Entry.Actor->GetActorLocation(), FString::Printf(TEXT(\"%s  %.0f cm\"), *Entry.Name.ToString(), Entry.Distance), nullptr, Color, 0.f, true);\n\t}\n}\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw the range, a line and the distance for every detected actor of every {{Short}}. The selected one is red.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log status, selection and the detected actors of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogDetection();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}SelectCommand(\n\tTEXT(\"bcs.{{Short}}.Select\"),\n\tTEXT(\"bcs.{{Short}}.Select <ActorName> [ActorFilter]: select a detected actor whose name contains ActorName.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <ActorName> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Select\"));\n\t\treturn;\n\t}\n\tconst FString Name = Args[0];\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [&Name]({{Class}}& Item)\n\t{\n\t\tfor (const FDetectedActor& Entry : Item.GetDetectedActors())\n\t\t{\n\t\t\tif (Entry.Actor && Entry.Name.ToString().Contains(Name))\n\t\t\t{\n\t\t\t\tconst bool bOk = Item.SelectTarget(Entry.Actor);\n\t\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: select %s -> %s\"), *{{ItemOwnerName}}, *Entry.Name.ToString(), bOk ? TEXT(\"ok\") : TEXT(\"failed\"));\n\t\t\t\treturn;\n\t\t\t}\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: no detected actor matches %s\"), *{{ItemOwnerName}}, *Name);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}NextCommand(\n\tTEXT(\"bcs.{{Short}}.Next\"),\n\tTEXT(\"bcs.{{Short}}.Next [ActorFilter]: select the next detected actor.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.SelectNext();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ClearCommand(\n\tTEXT(\"bcs.{{Short}}.Clear\"),\n\tTEXT(\"bcs.{{Short}}.Clear [ActorFilter]: release the manual selection.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.ClearSelection();\n\t});\n}));\n{{#if has.e_jam}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}JamCommand(\n\tTEXT(\"bcs.{{Short}}.Jam\"),\n\tTEXT(\"bcs.{{Short}}.Jam <Strength> [ActorFilter]: jam the detection with this strength. 0 clears it.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <Strength> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Jam\"));\n\t\treturn;\n\t}\n\tconst float Strength = FCString::Atof(*Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [Strength]({{Class}}& Item)\n\t{\n\t\tItem.ApplyJamming(Strength);\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogDetection() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst TArray<FDetectedActor> Detected = GetDetectedActors();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: status %d, %d detected within %.0f cm, selected %s\"), *{{OwnerName}}, static_cast<int32>(GetStatus()), Detected.Num(), ScanRadius, GetSelectedTarget() ? *GetSelectedTarget()->GetName() : TEXT(\"none\"));\n{{#if has.e_jam}}\tUE_LOG(LogTemp, Display, TEXT(\"  jammed %d, resistance %.2f\"), bJammed ? 1 : 0, JammingResistance);\n{{/if}}\tfor (const FDetectedActor& Entry : Detected)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s: %.0f cm%s\"), *Entry.Name.ToString(), Entry.Distance, Entry.bSelected ? TEXT(\" (selected)\") : TEXT(\"\"));\n\t}\n#endif\n}"
+    ]
+  }
+}

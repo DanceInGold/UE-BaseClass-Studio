@@ -107,7 +107,7 @@ Zwei Ursachen sind bekannt: pnpm lief bei der Installation unter einem anderen P
 ```text
 pnpm bcs validate                                   Katalog prüfen
 pnpm bcs list                                       Presets und Bausteine auflisten
-pnpm bcs new radar ShipRadarComponent --out ship.bcsproj   Arbeitsstand mit einer Klasse anlegen
+pnpm bcs new detection ShipDetectionComponent --out ship.bcsproj   Arbeitsstand mit einer Klasse anlegen
 pnpm bcs generate ship.bcsproj                      Code auf die Konsole
 pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems   Dateien schreiben
 pnpm bcs generate ship.bcsproj --zip out/ship.zip   als ZIP
@@ -130,14 +130,14 @@ Ab M2 speichert die App ihn neben der `.uproject`, in M1 über „Speichern“ a
   "classes": [
     {
       "name": "TurretComponent",
-      "preset": "weapon",
+      "preset": "turret",
       "baseType": "SceneComponent",
       "features": {
         "sys_state": {},
-        "w_ammo": { "maxAmmo": 60 },
-        "w_rate": {},
+        "t_ammo": { "maxAmmo": 60 },
+        "t_rate": {},
         "finder": { "tag": "Enemy", "radius": 8000 },
-        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["HostileCount"] },
+        "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["HostileCount"] },
         "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0 }
       }
     }

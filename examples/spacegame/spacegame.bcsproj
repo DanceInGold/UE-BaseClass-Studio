@@ -4,44 +4,45 @@
   "module": "SpaceGame",
   "classes": [
     {
-      "name": "ShipRadarComponent",
-      "preset": "radar",
+      "name": "ShipDetectionComponent",
+      "preset": "detection",
       "baseType": "SceneComponent",
       "features": {
         "sys_state": {},
         "sys_power": {},
-        "r_contacts": {},
-        "r_iff": {},
-        "r_sweep": {},
+        "e_contacts": {},
+        "e_list": { "maxEntries": 8 },
+        "e_iff": {},
+        "e_sweep": {},
         "finder": { "tag": "Enemy", "radius": 25000, "interval": 0.5 },
-        "debug": {}
+        "e_debug": {}
       }
     },
     {
       "name": "TurretComponent",
-      "preset": "weapon",
+      "preset": "turret",
       "baseType": "SceneComponent",
       "features": {
         "sys_state": {},
         "sys_health": {},
-        "w_ammo": {},
-        "w_rate": {},
-        "w_heat": {},
-        "w_reload": {},
-        "finder": { "tag": "Enemy", "radius": 8000, "interval": 0.25 },
-        "rotate": { "turnSpeed": 90, "maxYaw": 120 },
-        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["HostileCount", "NearestDistance"] },
-        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Standby", "activeLabel": "Combat" }
+        "t_ammo": {},
+        "t_rate": {},
+        "t_heat": {},
+        "t_reload": {},
+        "rotate": { "targetFrom": "input", "turnSpeed": 90, "maxYaw": 120 },
+        "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["HostileCount", "NearestDistance", "SelectedTarget"] },
+        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Standby", "activeLabel": "Combat" },
+        "t_debug": {}
       }
     },
     {
-      "name": "RadarDisplayWidget",
+      "name": "DetectionDisplayWidget",
       "preset": "display",
       "baseType": "UserWidget",
       "features": {
         "ui_bind": {},
         "ui_warn": {},
-        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["ContactCount", "HostileCount", "NearestDistance", "SweepAngle"] },
+        "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["ContactCount", "HostileCount", "NearestDistance", "SelectedDistance", "SweepAngle"] },
         "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Ruhig", "activeLabel": "Feindkontakt" }
       }
     },

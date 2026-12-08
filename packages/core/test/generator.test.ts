@@ -30,13 +30,13 @@ describe('Snapshots', () => {
     for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'example-spacegame', f.path));
   });
 
-  it('Waffe mit Replikation', async () => {
-    let spec = createClass(catalog, 'weapon', 'NetTurretComponent');
+  it('Turmsystem mit Replikation', async () => {
+    let spec = createClass(catalog, 'turret', 'NetTurretComponent');
     for (const id of ['sys_health', 'rep', 'rotate', 'decide']) spec = enableFeature(catalog, spec, id).spec;
     spec = setParam(spec, 'decide', 'value', 'own:Ammo');
     const r = generateProject(catalog, project(spec));
     expect(errors(r)).toEqual([]);
-    for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'weapon-replicated', f.path));
+    for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'turret-replicated', f.path));
   });
 
   it('Health mit allen Funktionen und Replikation', async () => {
@@ -109,41 +109,161 @@ describe('Preset Health', () => {
   });
 });
 
+describe('Preset Erfassungssystem', () => {
+  const gen = (ids: string[] = [], off: string[] = [], tweak?: (spec: ReturnType<typeof createClass>) => ReturnType<typeof createClass>) => {
+    let spec = createClass(catalog, 'detection', 'HullDetectionComponent');
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    if (tweak) spec = tweak(spec);
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return {
+      h: file(r.files, 'Generated/HullDetectionComponentBase.h'),
+      cpp: file(r.files, 'Generated/HullDetectionComponentBase.cpp'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('gibt Liste, Auswahl und Status für ein Terminal in der Daten-Struct aus', () => {
+    const { shared, cpp } = gen();
+    expect(shared).toContain('TArray<FDetectedActor> DetectedActors;');
+    expect(shared).toContain('TObjectPtr<AActor> SelectedTarget;');
+    expect(shared).toContain('EDetectionStatus DetectionStatus = EDetectionStatus::Offline;');
+    expect(shared).toContain('float SelectedDistance = 0.f;');
+    expect(shared).toContain('float ScanRadius = 0.f;');
+    expect(cpp).toContain('NewData.DetectedActors = GetDetectedActors();');
+  });
+
+  it('sortiert die Ziele nach Entfernung und wählt standardmäßig das nächste', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('// Nearest first');
+    expect(cpp).toContain('SelectedActor = bAutoSelect ? GetNearestTarget() : nullptr;');
+    expect(cpp).toContain('RefreshDetection();');
+  });
+
+  it('lässt die Liste leer und den Status auf Gestört, wenn das System gestört ist', () => {
+    const jammed = gen(['e_jam']);
+    expect(jammed.cpp).toContain('return EDetectionStatus::Jammed;');
+    expect(jammed.cpp).toContain('if (bJammed)\n\t{\n\t\treturn false;');
+    expect(gen().cpp).not.toContain('EDetectionStatus::Jammed;');
+    expect(gen([], ['sys_state']).cpp).not.toContain('IsOnline');
+  });
+
+  it('filtert nach Tag, Klasse, beidem oder gar nicht', () => {
+    const tag = gen();
+    expect(tag.h).toContain('FName TargetTag');
+    expect(tag.h).not.toContain('TargetClass');
+    expect(tag.cpp).toContain('UGameplayStatics::GetAllActorsWithTag(this, TargetTag, Found);');
+    const cls = gen([], [], (sp) => setParam(setParam(sp, 'finder', 'useTag', false), 'finder', 'useClass', true));
+    expect(cls.h).toContain('TSubclassOf<AActor> TargetClass;');
+    expect(cls.h).not.toContain('TargetTag');
+    expect(cls.cpp).toContain('TActorIterator<AActor> It(GetWorld(), TargetClass)');
+    const both = gen([], [], (sp) => setParam(sp, 'finder', 'useClass', true));
+    expect(both.cpp).toContain('if (It->ActorHasTag(TargetTag))');
+    const none = gen([], [], (sp) => setParam(sp, 'finder', 'useTag', false));
+    expect(none.cpp).toContain('for (TActorIterator<AActor> It(GetWorld()); It; ++It)');
+    expect(none.cpp).not.toContain('GetAllActorsWithTag');
+  });
+
+  it('nimmt sich selbst aus der Liste', () => {
+    expect(gen().cpp).toContain('Actor != Self');
+  });
+
+  it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
+    const { cpp, h } = gen(['e_jam']);
+    for (const cmd of ['List', 'Select', 'Next', 'Clear', 'Jam', 'Debug']) expect(cpp).toContain(`TEXT("bcs.HullDetection.${cmd}")`);
+    expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
+    expect(h).toContain('void LogDetection() const;');
+    expect(gen().cpp).not.toContain('bcs.HullDetection.Jam');
+    expect(gen([], ['e_debug']).cpp).not.toContain('bcs.HullDetection');
+  });
+
+  it('verträgt sich nicht mit der allgemeinen Debug-Anzeige, die denselben Befehl hat', () => {
+    expect(enableFeature(catalog, createClass(catalog, 'detection'), 'debug').blocked).toBeTruthy();
+  });
+});
+
+describe('Preset Turmsystem liest das Erfassungssystem', () => {
+  const build = (tweak: (spec: ReturnType<typeof createClass>) => ReturnType<typeof createClass>) => {
+    let spec = createClass(catalog, 'turret', 'AimComponent');
+    for (const id of ['rotate', 'consume']) spec = enableFeature(catalog, spec, id).spec;
+    spec = tweak(spec);
+    const det = createClass(catalog, 'detection', 'ShipDetectionComponent');
+    return generateProject(catalog, { ...project(det), classes: [det, spec] });
+  };
+
+  it('dreht sich zum gewählten Ziel der Erfassung, ganz ohne eigene Zielsuche', () => {
+    const r = build((sp) => {
+      let s = setParam(sp, 'rotate', 'targetFrom', 'input');
+      s = setParam(s, 'consume', 'source', 'gen:ShipDetectionComponent');
+      s = setParam(s, 'consume', 'fields', ['SelectedTarget']);
+      return s;
+    });
+    expect(errors(r)).toEqual([]);
+    expect(r.issues).toEqual([]);
+    const cpp = file(r.files, 'Generated/AimComponentBase.cpp');
+    expect(cpp).toContain('AActor* Target = LastShipDetectionData.SelectedTarget.Get();');
+    expect(cpp).not.toContain('GetBestTarget');
+  });
+
+  it('warnt, wenn das gelesene Ziel fehlt oder gar keine Zielquelle da ist', () => {
+    const noField = build((sp) => setParam(setParam(sp, 'rotate', 'targetFrom', 'input'), 'consume', 'source', 'gen:ShipDetectionComponent'));
+    expect(noField.issues.map((i) => i.code)).toContain('aim');
+    const noFinder = build((sp) => sp);
+    expect(noFinder.issues.map((i) => i.code)).toContain('aim');
+    expect(file(noFinder.files, 'Generated/AimComponentBase.cpp')).toContain('AActor* Target = nullptr;');
+  });
+
+  it('nutzt weiter die eigene Zielsuche, wenn nichts anderes gewählt ist', () => {
+    const r = build((sp) => enableFeature(catalog, sp, 'finder').spec);
+    expect(file(r.files, 'Generated/AimComponentBase.cpp')).toContain('AActor* Target = GetBestTarget();');
+  });
+
+  it('ist zur Laufzeit per Konsole testbar', () => {
+    const r = build((sp) => sp);
+    const cpp = file(r.files, 'Generated/AimComponentBase.cpp');
+    for (const cmd of ['List', 'Fire', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Aim.${cmd}")`);
+    expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
+    expect(file(r.files, 'Generated/AimComponentBase.h')).toContain('void LogTurret() const;');
+  });
+});
+
 describe('Dateien und Konventionen (FR-G01 bis FR-G03)', () => {
-  const r = generateProject(catalog, project(createClass(catalog, 'radar', 'ShipRadarComponent')));
+  const r = generateProject(catalog, project(createClass(catalog, 'detection', 'ShipDetectionComponent')));
 
   it('erzeugt Base, eigene Klasse und gemeinsamen Header', () => {
     expect(r.files.map((f) => `${f.owner}:${f.path}`)).toEqual([
-      'tool:Generated/ShipRadarComponentBase.h',
-      'tool:Generated/ShipRadarComponentBase.cpp',
-      'user:ShipRadarComponent.h',
-      'user:ShipRadarComponent.cpp',
+      'tool:Generated/ShipDetectionComponentBase.h',
+      'tool:Generated/ShipDetectionComponentBase.cpp',
+      'user:ShipDetectionComponent.h',
+      'user:ShipDetectionComponent.cpp',
       'tool:Generated/BCS_SharedTypes.h',
     ]);
   });
 
   it('nutzt Präfix, Export-Makro und abstrakte Base', () => {
-    const h = file(r.files, 'Generated/ShipRadarComponentBase.h');
-    expect(h).toContain('UCLASS(Abstract)\nclass SPACEGAME_API UShipRadarComponentBase : public USceneComponent');
-    expect(h).toContain('#include "ShipRadarComponentBase.generated.h"');
-    const user = file(r.files, 'ShipRadarComponent.h');
-    expect(user).toContain('class SPACEGAME_API UShipRadarComponent : public UShipRadarComponentBase');
+    const h = file(r.files, 'Generated/ShipDetectionComponentBase.h');
+    expect(h).toContain('UCLASS(Abstract)\nclass SPACEGAME_API UShipDetectionComponentBase : public USceneComponent');
+    expect(h).toContain('#include "ShipDetectionComponentBase.generated.h"');
+    const user = file(r.files, 'ShipDetectionComponent.h');
+    expect(user).toContain('class SPACEGAME_API UShipDetectionComponent : public UShipDetectionComponentBase');
     expect(user).toContain('meta=(BlueprintSpawnableComponent)');
   });
 
   it('legt die Daten-Struct im gemeinsamen Header an (FR-S01)', () => {
     const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
-    expect(shared).toContain('struct SPACEGAME_API FShipRadarData');
-    expect(shared).toContain('DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShipRadarDataChanged, const FShipRadarData&, Data);');
-    const h = file(r.files, 'Generated/ShipRadarComponentBase.h');
-    expect(h).toContain('FShipRadarData GetData() const { return Data; }');
-    expect(h).toContain('FOnShipRadarDataChanged OnShipRadarDataChanged;');
+    expect(shared).toContain('struct SPACEGAME_API FShipDetectionData');
+    expect(shared).toContain('DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShipDetectionDataChanged, const FShipDetectionData&, Data);');
+    const h = file(r.files, 'Generated/ShipDetectionComponentBase.h');
+    expect(h).toContain('FShipDetectionData GetData() const { return Data; }');
+    expect(h).toContain('FOnShipDetectionDataChanged OnShipDetectionDataChanged;');
   });
 
   it('schaltet Tick ab, wenn kein Baustein tickt', () => {
-    const cpp = file(r.files, 'Generated/ShipRadarComponentBase.cpp');
-    expect(cpp).toContain('PrimaryComponentTick.bCanEverTick = false;');
-    expect(file(r.files, 'Generated/ShipRadarComponentBase.h')).not.toContain('TickComponent');
+    const spec = disableFeature(catalog, createClass(catalog, 'detection', 'ShipDetectionComponent'), 'e_debug').spec;
+    const quiet = generateProject(catalog, project(spec));
+    expect(file(quiet.files, 'Generated/ShipDetectionComponentBase.cpp')).toContain('PrimaryComponentTick.bCanEverTick = false;');
+    expect(file(quiet.files, 'Generated/ShipDetectionComponentBase.h')).not.toContain('TickComponent');
   });
 
   it('bindet den gemeinsamen Header nur ein, wenn es gemeinsame Typen gibt', () => {
@@ -155,7 +275,7 @@ describe('Dateien und Konventionen (FR-G01 bis FR-G03)', () => {
   });
 
   it('setzt Parameter als Default ein (FR-P05)', () => {
-    let spec = createClass(catalog, 'radar', 'R');
+    let spec = createClass(catalog, 'detection', 'R');
     spec = setParam(spec, 'finder', 'radius', 12345);
     spec = setParam(spec, 'finder', 'tag', 'Pirat "böse"');
     const h = file(generateProject(catalog, project(spec)).files, 'Generated/RBase.h');
@@ -164,7 +284,7 @@ describe('Dateien und Konventionen (FR-G01 bis FR-G03)', () => {
   });
 
   it('erzeugt keinen Code für abgeschaltete Funktionen (FR-P04)', () => {
-    const spec = disableFeature(catalog, createClass(catalog, 'radar', 'R'), 'r_contacts').spec;
+    const spec = disableFeature(catalog, createClass(catalog, 'detection', 'R'), 'e_contacts').spec;
     const h = file(generateProject(catalog, project(spec)).files, 'Generated/RBase.h');
     expect(h).not.toContain('GetNearestDistance');
   });
@@ -178,25 +298,25 @@ describe('Determinismus (FR-G05)', () => {
   });
 
   it('hängt nicht von der Reihenfolge ab, in der Funktionen eingeschaltet wurden', () => {
-    const base = createClass(catalog, 'weapon', 'T');
-    const one = enableFeature(catalog, enableFeature(catalog, base, 'w_heat').spec, 'w_range').spec;
-    const two = enableFeature(catalog, enableFeature(catalog, base, 'w_range').spec, 'w_heat').spec;
+    const base = createClass(catalog, 'turret', 'T');
+    const one = enableFeature(catalog, enableFeature(catalog, base, 't_heat').spec, 't_range').spec;
+    const two = enableFeature(catalog, enableFeature(catalog, base, 't_range').spec, 't_heat').spec;
     expect(Object.keys(one.features)).not.toEqual(Object.keys(two.features));
     expect(generateProject(catalog, project(two)).files).toEqual(generateProject(catalog, project(one)).files);
   });
 
   it('ändert den Hash im Kopf, wenn sich die Eingabe ändert', () => {
     const head = (spec: ReturnType<typeof createClass>) => file(generateProject(catalog, project(spec)).files, 'Generated/RBase.h').split('\n')[0];
-    const a = createClass(catalog, 'radar', 'R');
+    const a = createClass(catalog, 'detection', 'R');
     expect(head(setParam(a, 'finder', 'radius', 1))).not.toBe(head(a));
-    expect(head(a)).toMatch(/^\/\/ Generated by UE BaseClass Studio 0\.1\.0 - preset radar v1 - input [0-9a-f]{8}$/);
+    expect(head(a)).toMatch(/^\/\/ Generated by UE BaseClass Studio 0\.1\.0 - preset detection v2 - input [0-9a-f]{8}$/);
   });
 });
 
 describe('Schnittstellen (FR-S02, FR-S05)', () => {
   it('bietet generierte Klassen und vorhandenes C++ als Quelle an', () => {
     const keys = listSources(catalog, exampleProject, 'TurretComponent', exampleWorkspace).map((s) => s.key);
-    expect(keys).toEqual(['gen:ShipRadarComponent', 'gen:ShipDriveComponent', 'cpp:AShipPawn', 'cpp:UHealthComponent', 'cpp:UCargoHoldComponent']);
+    expect(keys).toEqual(['gen:ShipDetectionComponent', 'gen:ShipDriveComponent', 'cpp:AShipPawn', 'cpp:UHealthComponent', 'cpp:UCargoHoldComponent']);
   });
 
   it('bietet eigene und gelesene Werte für die Entscheidung an', () => {
@@ -208,8 +328,8 @@ describe('Schnittstellen (FR-S02, FR-S05)', () => {
   it('bindet sich bei generierten Quellen an das Event', () => {
     const r = generateProject(catalog, exampleProject, exampleWorkspace);
     const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
-    expect(cpp).toContain('ShipRadarSource->OnShipRadarDataChanged.AddDynamic(this, &ThisClass::HandleShipRadarData);');
-    expect(cpp).toContain('const float Value = static_cast<float>(LastShipRadarData.HostileCount);');
+    expect(cpp).toContain('ShipDetectionSource->OnShipDetectionDataChanged.AddDynamic(this, &ThisClass::HandleShipDetectionData);');
+    expect(cpp).toContain('const float Value = static_cast<float>(LastShipDetectionData.HostileCount);');
   });
 
   it('liest vorhandenes C++ per Timer', () => {
@@ -239,8 +359,8 @@ describe('Schnittstellen (FR-S02, FR-S05)', () => {
 
 describe('Prüfungen', () => {
   it('meldet doppelte Namen, Kollisionen mit dem Projekt und ungültige Bezeichner (FR-P01)', () => {
-    const a = createClass(catalog, 'radar', 'ShipPawn', 'Actor');
-    const b = createClass(catalog, 'radar', 'ShipPawn', 'Actor');
+    const a = createClass(catalog, 'detection', 'ShipPawn', 'Actor');
+    const b = createClass(catalog, 'detection', 'ShipPawn', 'Actor');
     const c = createClass(catalog, 'none', '1Kaputt');
     const msgs = generateProject(catalog, project(a, b, c), exampleWorkspace).issues.filter((i) => i.severity === 'error').map((i) => i.message);
     expect(msgs).toContain('Der Klassenname ShipPawn ist doppelt vergeben.');
@@ -249,10 +369,10 @@ describe('Prüfungen', () => {
   });
 
   it('meldet kollidierende Kurznamen', () => {
-    const a = createClass(catalog, 'radar', 'RadarComponent');
-    const b = createClass(catalog, 'radar', 'RadarActor', 'Actor');
+    const a = createClass(catalog, 'detection', 'DetectionComponent');
+    const b = createClass(catalog, 'detection', 'DetectionActor', 'Actor');
     const msgs = generateProject(catalog, project(a, b)).issues.map((i) => i.message);
-    expect(msgs.some((m) => m.includes('Kurzname Radar kollidiert'))).toBe(true);
+    expect(msgs.some((m) => m.includes('Kurzname Detection kollidiert'))).toBe(true);
   });
 });
 

@@ -27,6 +27,8 @@ export interface OutputDef {
   typ: string;
   name: string;
   ausdruck: string;
+  /** Anfangswert in der Daten-Struct. Nötig für Enums, sonst ergibt sich einer aus dem Typ. */
+  standard?: string;
 }
 
 export interface SharedTypeDef {

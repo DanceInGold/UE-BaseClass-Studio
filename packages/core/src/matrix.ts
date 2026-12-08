@@ -44,6 +44,7 @@ export function buildMatrixProject(catalog: Catalog, moduleName = 'BcsMatrix'): 
       }
     }
   }
+  addParameterVariants(catalog, classes);
   const project: Project = { format: 'bcsproj', version: 1, module: moduleName, classes };
   wireInputs(catalog, project);
   return project;
@@ -64,6 +65,28 @@ function wireInputs(catalog: Catalog, project: Project): void {
       if (pick) c.features.decide = { ...c.features.decide, value: pick.key };
     }
   }
+}
+
+/**
+ * Die Paar-Kombinationen oben ändern keine Parameter. Hier kommen die Parameter dazu, die anderen
+ * Code erzeugen: Filter der Zielsuche (Tag, Klasse, beides, keiner) und das Ziel von „Auf Ziel ausrichten“
+ * aus einer gelesenen Ausgabe.
+ */
+function addParameterVariants(catalog: Catalog, classes: ClassSpec[]): void {
+  const extra: ClassSpec[] = [];
+  const detection = allOn(catalog, createClass(catalog, 'detection', 'X', 'SceneComponent'));
+  const filters: Record<string, boolean>[] = [
+    { useTag: false, useClass: true },
+    { useTag: true, useClass: true },
+    { useTag: false, useClass: false },
+  ];
+  for (const f of filters) {
+    extra.push({ ...detection, features: { ...detection.features, finder: { ...detection.features.finder, ...f } } });
+  }
+  let turret = createClass(catalog, 'turret', 'X', 'SceneComponent');
+  for (const id of ['rotate', 'consume', 'decide']) turret = enableFeature(catalog, turret, id).spec;
+  extra.push({ ...turret, features: { ...turret.features, rotate: { ...turret.features.rotate, targetFrom: 'input' } } });
+  extra.forEach((spec, i) => classes.push({ ...spec, name: `MV${String(i + 1).padStart(2, '0')}${cap(spec.preset)}` }));
 }
 
 function allOn(catalog: Catalog, spec: ClassSpec): ClassSpec {
