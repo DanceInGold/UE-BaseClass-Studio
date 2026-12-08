@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Dokumentation
+    url: https://github.com/DanceInGold/UE-BaseClass-Studio/tree/main/docs
+    about: Anforderungen, Architektur und Preset-System nachlesen, bevor du ein Issue öffnest.

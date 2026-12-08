@@ -1,0 +1,49 @@
+# Dokumentation
+
+Lesereihenfolge für den Einstieg: Vision → Anforderungen → Architektur → Preset-System. Der Rest ist Nachschlagewerk.
+
+```mermaid
+flowchart TD
+    V[01 Vision und Umfang] --> A[02 Anforderungen]
+    A --> R[03 Architektur]
+    R --> PS[04 Preset-System]
+    PS --> K[Preset-Katalog]
+    R --> CG[05 Code-Generierung]
+    R --> SI[06 Schnittstellen]
+    R --> WA[07 Workspace-Analyse]
+    R --> PR[08 Protokoll App ↔ Plugin]
+    A --> GR[09 Grenzen und Risiken]
+    GR --> RM[10 Roadmap]
+    R -.-> ADR[ADRs]
+```
+
+| Dokument | Inhalt |
+|---|---|
+| [01 Vision und Umfang](01-vision-und-umfang.md) | Ziel, Zielgruppe, Beispiele, Nicht-Ziele |
+| [02 Anforderungen](02-anforderungen.md) | FR und NFR mit IDs und Priorität |
+| [03 Architektur](03-architektur.md) | Komponenten, Verantwortlichkeiten, Abläufe |
+| [04 Preset-System](04-preset-system.md) | Datenmodell, Slots, Regeln, Dateiformat |
+| [Preset-Katalog](presets/README.md) | Systembasis, sieben Presets, allgemeine Bausteine |
+| [05 Code-Generierung](05-code-generierung.md) | Pipeline, Dateien, Base plus eigene Klasse |
+| [06 Schnittstellen](06-schnittstellen.md) | Wie Klassen Werte austauschen |
+| [07 Workspace-Analyse](07-workspace-analyse.md) | Was das Plugin im Projekt findet und wie |
+| [08 Protokoll App ↔ Plugin](08-protokoll-app-plugin.md) | WebSocket, JSON-RPC, Methoden, Mock |
+| [09 Grenzen und Risiken](09-grenzen-und-risiken.md) | Machbarkeit, Einschränkungen, Risiken |
+| [10 Roadmap](10-roadmap.md) | Meilensteine M0 bis M5 |
+| [ADRs](adr/README.md) | Architekturentscheidungen |
+| [Glossar](glossar.md) | Begriffe |
+| [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
+
+## Entschieden
+
+| Frage | Entscheidung | Betrifft |
+|---|---|---|
+| Unreal-Version | **UE 5.8** als Zielversion | Plugin, Generator, Testmatrix |
+| Multiplayer | **Vorerst nicht geplant.** Jedes Preset und jeder Baustein ist trotzdem gekennzeichnet, ob er multiplayerfähig ist (siehe [Preset-Katalog](presets/README.md#multiplayer-tauglichkeit)). Der Baustein „Replikation“ bleibt optional | Generator, Schnittstellen, Katalog |
+| Lizenz | MIT | Repo |
+
+## Offene Fragen
+
+| Frage | Annahme bis zur Klärung | Betrifft |
+|---|---|---|
+| Technologie der App | Tauri mit TypeScript-Oberfläche (siehe [ADR 0004](adr/0004-app-technologie.md)) | App |

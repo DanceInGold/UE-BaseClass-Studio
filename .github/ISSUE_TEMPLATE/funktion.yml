@@ -1,0 +1,34 @@
+name: Funktion vorschlagen
+description: Neue Fähigkeit für Tool, App oder Plugin (keine neuen Presets, dafür gibt es eine eigene Vorlage).
+title: "[Funktion] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem löst das?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Vorschlag
+    validations:
+      required: true
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      multiple: true
+      options:
+        - Generator
+        - Preset-System
+        - Schnittstellen zwischen Klassen
+        - Workspace-Analyse
+        - App (Oberfläche)
+        - Plugin (Editor)
+        - Protokoll App und Plugin
+  - type: textarea
+    id: alternativen
+    attributes:
+      label: Alternativen, die du bedacht hast
