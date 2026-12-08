@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DanceInGold/UE-BaseClass-Studio/packages/protocol/schema/protocol.schema.json",
+  "title": "UE BaseClass Studio: Protokoll App und Plugin",
+  "description": "JSON-RPC 2.0 über WebSocket auf 127.0.0.1. protocolVersion 1. Unter methods und events steht je Nachricht das Schema für params und result.",
+  "protocolVersion": 1,
+  "type": "object",
+  "methods": {
+    "session.hello": { "params": { "$ref": "#/$defs/HelloParams" }, "result": { "$ref": "#/$defs/HelloResult" } },
+    "session.ping": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/PingResult" } },
+    "workspace.getSnapshot": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/SnapshotResult" } },
+    "generate.plan": { "params": { "$ref": "#/$defs/PlanParams" }, "result": { "$ref": "#/$defs/PlanResult" } },
+    "generate.apply": { "params": { "$ref": "#/$defs/ApplyParams" }, "result": { "$ref": "#/$defs/ApplyResult" } },
+    "editor.requestRestart": { "params": { "$ref": "#/$defs/RestartParams" }, "result": { "$ref": "#/$defs/RestartResult" } },
+    "project.load": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ProjectFile" } },
+    "project.save": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } }
+  },
+  "events": {
+    "workspace.changed": { "params": { "$ref": "#/$defs/WorkspaceChanged" } },
+    "workspace.scanProgress": { "params": { "$ref": "#/$defs/ScanProgress" } },
+    "editor.closing": { "params": { "$ref": "#/$defs/EditorClosing" } }
+  },
+  "$defs": {
+    "Empty": { "type": "object", "additionalProperties": false },
+    "SessionFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocolVersion", "port", "token", "project", "projectDir", "pid", "pluginVersion"],
+      "properties": {
+        "protocolVersion": { "type": "integer", "minimum": 1 },
+        "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+        "token": { "type": "string", "minLength": 32 },
+        "project": { "type": "string", "minLength": 1 },
+        "projectDir": { "type": "string", "minLength": 1 },
+        "pid": { "type": "integer", "minimum": 0 },
+        "pluginVersion": { "type": "string" }
+      }
+    },
+    "HelloParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "appVersion", "protocolVersion"],
+      "properties": {
+        "token": { "type": "string" },
+        "appVersion": { "type": "string" },
+        "protocolVersion": { "type": "integer" }
+      }
+    },
+    "HelloResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "projectDir", "engineVersion", "modules", "pluginVersion", "protocolVersion", "capabilities"],
+      "properties": {
+        "project": { "type": "string", "minLength": 1 },
+        "projectDir": { "type": "string", "minLength": 1 },
+        "engineVersion": { "type": "string" },
+        "modules": { "type": "array", "items": { "type": "string" } },
+        "pluginVersion": { "type": "string" },
+        "protocolVersion": { "type": "integer" },
+        "capabilities": {
+          "type": "array",
+          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store"] }
+        }
+      }
+    },
+    "PingResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time"],
+      "properties": { "time": { "type": "number" } }
+    },
+    "Progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["done", "total"],
+      "properties": { "done": { "type": "integer", "minimum": 0 }, "total": { "type": "integer", "minimum": 0 } }
+    },
+    "SnapshotResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace", "deepScan"],
+      "properties": { "workspace": { "$ref": "#/$defs/Workspace" }, "deepScan": { "$ref": "#/$defs/Progress" } }
+    },
+    "Workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "project", "engineVersion", "modules", "levels", "blueprints", "widgets", "cppClasses"],
+      "properties": {
+        "format": { "const": "bcs-workspace" },
+        "version": { "const": 1 },
+        "project": { "type": "string" },
+        "engineVersion": { "type": "string" },
+        "modules": { "type": "array", "items": { "type": "string" } },
+        "levels": { "type": "array", "items": { "type": "string" } },
+        "blueprints": { "type": "array", "items": { "$ref": "#/$defs/Blueprint" } },
+        "widgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "path", "parent"],
+            "properties": { "name": { "type": "string" }, "path": { "type": "string" }, "parent": { "type": "string" } }
+          }
+        },
+        "cppClasses": { "type": "array", "items": { "$ref": "#/$defs/CppClass" } }
+      }
+    },
+    "Blueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "path", "parent", "levels", "tags", "components", "variables"],
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "parent": { "type": "string" },
+        "levels": { "type": "array", "items": { "type": "string" } },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "class"],
+            "properties": { "name": { "type": "string" }, "class": { "type": "string" }, "parent": { "type": "string" } }
+          }
+        },
+        "variables": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "CppClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "include", "module", "properties"],
+      "properties": {
+        "name": { "type": "string" },
+        "kind": { "type": "string" },
+        "include": { "type": "string" },
+        "module": { "type": "string" },
+        "properties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type"],
+            "properties": { "name": { "type": "string" }, "type": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "WriteTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module", "folder"],
+      "properties": {
+        "module": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "folder": { "type": "string" }
+      }
+    },
+    "PlanParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "files"],
+      "properties": {
+        "target": { "$ref": "#/$defs/WriteTarget" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "content", "owner"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "content": { "type": "string" },
+              "owner": { "enum": ["tool", "user"] }
+            }
+          }
+        },
+        "handEdited": { "enum": ["keep", "overwrite"] }
+      }
+    },
+    "PlanAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path"],
+          "properties": { "kind": { "const": "createFile" }, "path": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "handEdited"],
+          "properties": { "kind": { "const": "overwriteFile" }, "path": { "type": "string" }, "handEdited": { "type": "boolean" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "reason"],
+          "properties": {
+            "kind": { "const": "skipFile" },
+            "path": { "type": "string" },
+            "reason": { "enum": ["userOwned", "unchanged", "handEdited", "foreign"] }
+          }
+        }
+      ]
+    },
+    "PlanResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planId", "targetDir", "actions", "needsFullBuild"],
+      "properties": {
+        "planId": { "type": "string", "minLength": 8 },
+        "targetDir": { "type": "string" },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/PlanAction" } },
+        "needsFullBuild": { "type": "boolean" }
+      }
+    },
+    "ApplyParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planId"],
+      "properties": { "planId": { "type": "string" } }
+    },
+    "ApplyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["written", "skipped", "needsFullBuild"],
+      "properties": {
+        "written": { "type": "array", "items": { "type": "string" } },
+        "skipped": { "type": "array", "items": { "type": "string" } },
+        "needsFullBuild": { "type": "boolean" }
+      }
+    },
+    "RestartParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "reason": { "type": "string" } }
+    },
+    "RestartResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted"],
+      "properties": { "accepted": { "type": "boolean" } }
+    },
+    "ProjectFile": {
+      "description": "Der Arbeitsstand (.bcsproj) neben der .uproject. content ist null, solange es die Datei nicht gibt.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "content"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "content": { "type": ["string", "null"] }
+      }
+    },
+    "ProjectSaveParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content"],
+      "properties": { "content": { "type": "string", "minLength": 2 } }
+    },
+    "ProjectSaveResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": { "path": { "type": "string", "minLength": 1 } }
+    },
+    "WorkspaceChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changed"],
+      "properties": { "changed": { "type": "array", "items": { "type": "string" } } }
+    },
+    "ScanProgress": { "$ref": "#/$defs/Progress" },
+    "EditorClosing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["restart"],
+      "properties": { "restart": { "type": "boolean" } }
+    }
+  }
+}

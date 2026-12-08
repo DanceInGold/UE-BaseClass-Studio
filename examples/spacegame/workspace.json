@@ -14,7 +14,7 @@
       "tags": ["Friendly"],
       "components": [
         { "name": "Hull", "class": "StaticMeshComponent" },
-        { "name": "RadarMast", "class": "SceneComponent", "parent": "Hull" },
+        { "name": "DetectionMast", "class": "SceneComponent", "parent": "Hull" },
         { "name": "TurretMount_L", "class": "SceneComponent", "parent": "Hull" },
         { "name": "TurretMount_R", "class": "SceneComponent", "parent": "Hull" },
         { "name": "Health", "class": "UHealthComponent" },
@@ -64,7 +64,7 @@
   ],
   "widgets": [
     { "name": "WBP_Cockpit", "path": "/Game/UI/WBP_Cockpit", "parent": "UUserWidget" },
-    { "name": "WBP_RadarScreen", "path": "/Game/UI/WBP_RadarScreen", "parent": "UUserWidget" },
+    { "name": "WBP_DetectionScreen", "path": "/Game/UI/WBP_DetectionScreen", "parent": "UUserWidget" },
     { "name": "WBP_WeaponHUD", "path": "/Game/UI/WBP_WeaponHUD", "parent": "UUserWidget" }
   ],
   "cppClasses": [

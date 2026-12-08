@@ -20,6 +20,7 @@ typedef char16_t TCHAR;
 #define UMETA(...)
 #define UPROPERTY(...)
 #define UFUNCTION(...)
+class UClass;
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
 #define WITH_EDITOR 1
@@ -58,6 +59,12 @@ public:
 	bool operator!=(const FName&) const { return false; }
 };
 enum EName { NAME_None };
+
+/** Ersetzt UE_LOG von oben: wertet alle Argumente aus, ohne dass g++ über den Komma-Operator warnt. */
+template <typename... Args>
+inline void BcsLogStub(Args&&...) {}
+#undef UE_LOG
+#define UE_LOG(Category, Verbosity, Format, ...) BcsLogStub(Category, Format __VA_OPT__(,) __VA_ARGS__)
 
 struct FCString
 {
@@ -275,3 +282,5 @@ public:
 	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
 
 struct FTimerHandle {};
+
+#include "Templates/SubclassOf.h"

@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "consume",
   "label": "Werte lesen von …",
   "beschreibung": "Liest Werte einer anderen Klasse: einer generierten Klasse über ihr Event oder vorhandenem C++ per Timer.",
@@ -37,6 +37,14 @@
         {
           "wert": "tag",
           "label": "Erster Actor mit Tag"
+        },
+        {
+          "wert": "class",
+          "label": "Actor einer Klasse (genau einer im Level)"
+        },
+        {
+          "wert": "reference",
+          "label": "Referenz, die im Editor gesetzt wird"
         }
       ]
     },
@@ -59,16 +67,21 @@
   ],
   "slots": {
     "forward": [
-      "{{#if src.valid}}{{src.type}}{{/if}}"
+      "{{#if src.valid}}{{src.type}}{{/if}}",
+      "{{#if find.needsActor}}AActor{{/if}}"
     ],
     "includesCpp": [
       "{{#if src.valid}}{{src.include}}{{/if}}",
-      "{{#if findByTag}}Kismet/GameplayStatics.h{{/if}}",
+      "{{#if find.needsStatics}}Kismet/GameplayStatics.h{{/if}}",
+      "{{#if find.needsActor}}GameFramework/Actor.h{{/if}}",
       "{{#if src.polled}}Engine/World.h{{/if}}",
       "{{#if src.polled}}TimerManager.h{{/if}}",
       "{{#if base.widget}}GameFramework/Pawn.h{{/if}}"
     ],
     "publicProperties": [
+      "{{#if find.classProp}}/** Actor class that carries the source. Exactly one such actor is expected in the level. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Input\")\nTSubclassOf<AActor> SourceActorClass;{{/if}}",
+      "{{#if find.refPlaced}}/** Actor that carries the source. Set it on the placed instance in the level. */\nUPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category=\"Input\")\nTObjectPtr<AActor> SourceActor;{{/if}}",
+      "{{#if find.refWidget}}/** Actor that carries the source. Set it when creating the widget. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Input\", meta=(ExposeOnSpawn=\"true\"))\nTObjectPtr<AActor> SourceActor;{{/if}}",
       "{{#if src.polled}}UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Input\", meta=(ClampMin=\"0.01\", Units=\"s\"))\nfloat PollInterval = 0.2f;{{/if}}"
     ],
     "publicFunctions": [
@@ -85,13 +98,16 @@
       "{{#if src.polled}}void PollSource();{{/if}}"
     ],
     "beginPlay": [
-      "{{#if src.valid}}{{#if findByTag}}TArray<AActor*> Tagged;\nUGameplayStatics::GetAllActorsWithTag(this, TEXT(\"{{param.findTag}}\"), Tagged);\nfor (AActor* Candidate : Tagged)\n{\n{{#if src.isActor}}\tif ({{src.type}}* Found = Cast<{{src.type}}>(Candidate)){{else}}\tif ({{src.type}}* Found = Candidate->FindComponentByClass<{{src.type}}>()){{/if}}\n\t{\n\t\t{{src.var}} = Found;\n\t\tbreak;\n\t}\n}{{else}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>({{Owner}});{{else}}if (AActor* SourceOwner = {{Owner}})\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{/if}}",
+      "{{#if src.valid}}{{#if find.byTag}}TArray<AActor*> Tagged;\nUGameplayStatics::GetAllActorsWithTag(this, TEXT(\"{{param.findTag}}\"), Tagged);\nfor (AActor* Candidate : Tagged)\n{\n{{#if src.isActor}}\tif ({{src.type}}* Found = Cast<{{src.type}}>(Candidate)){{else}}\tif ({{src.type}}* Found = Candidate->FindComponentByClass<{{src.type}}>()){{/if}}\n\t{\n\t\t{{src.var}} = Found;\n\t\tbreak;\n\t}\n}{{/if}}{{#if find.byOwner}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>({{Owner}});{{else}}if (AActor* SourceOwner = {{Owner}})\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{#if find.byClass}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>(UGameplayStatics::GetActorOfClass(this, {{src.type}}::StaticClass()));{{else}}if (AActor* SourceOwner = UGameplayStatics::GetActorOfClass(this, SourceActorClass))\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{#if find.byReference}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>(SourceActor.Get());{{else}}if (SourceActor)\n{\n\t{{src.var}} = SourceActor->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{/if}}",
       "{{#if src.generated}}if ({{src.var}})\n{\n\t{{src.var}}->{{src.event}}.AddDynamic(this, &ThisClass::Handle{{src.short}}Data);\n\tHandle{{src.short}}Data({{src.var}}->GetData());\n}\nelse\n{\n\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no {{src.type}} found\"), *GetName());\n}{{/if}}",
       "{{#if src.polled}}GetWorld()->GetTimerManager().SetTimer(PollTimer, this, &ThisClass::PollSource, PollInterval, true, 0.f);{{/if}}"
     ],
     "definitions": [
       "{{#if src.generated}}void {{Class}}::Handle{{src.short}}Data(const {{src.dataStruct}}& Incoming)\n{\n\tLast{{src.short}}Data = Incoming;\n{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}\tOn{{src.short}}DataReceived(Incoming);\n}{{/if}}",
       "{{#if src.polled}}void {{Class}}::PollSource()\n{\n\t// Reads public UPROPERTYs of {{src.type}} (found by the workspace analysis)\n\tif (!{{src.var}})\n\t{\n\t\treturn;\n\t}\n{{#each fields}}\tSrc{{this.name}} = {{src.var}}->{{this.name}};\n{{/each}}{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}}{{/if}}"
+    ],
+    "includesH": [
+      "{{#if find.classProp}}Templates/SubclassOf.h{{/if}}"
     ]
   },
   "benoetigt": [],

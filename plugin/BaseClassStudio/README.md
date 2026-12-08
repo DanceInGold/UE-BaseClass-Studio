@@ -1,0 +1,31 @@
+# Unreal-Plugin BaseClass Studio
+
+Die Brücke zwischen Unreal Editor und der App. Das Plugin
+
+- startet beim Öffnen des Editors einen WebSocket-Server auf `127.0.0.1` und legt Port und Token in `Saved/BaseClassStudio/session.json` ab,
+- meldet der App Blueprints, Widget-Blueprints, Level und die C++-Klassen des Projekts (schneller Scan),
+- schreibt die erzeugten Dateien ins Projekt, nach denselben Regeln wie die Kommandozeile: eigene Klassen und von Hand geänderte Dateien bleiben,
+- zeigt im Editor unter **Tools > BaseClass Studio**, ob eine App verbunden ist.
+
+Es ist ein reines Editor-Plugin. Der erzeugte Code braucht es nicht, ein ausgeliefertes Spiel enthält es nicht.
+
+## Bauen und installieren
+
+```text
+pnpm build:plugin --install "<Projektordner oder .uproject>"
+```
+
+Das baut das Plugin mit Unreal Engine 5.8 und kopiert es nach `<Projekt>/Plugins/BaseClassStudio`. Der Editor muss dabei geschlossen sein. Alle Optionen und die Tests: [docs/11-entwicklung.md](../../docs/11-entwicklung.md#unreal-plugin-bauen-und-testen).
+
+## Aufbau
+
+| Datei | Aufgabe |
+|---|---|
+| `BaseClassStudioModule` | Start und Ende des Moduls, Fenster im Editor |
+| `BcsBridgeServer` | WebSocket-Server, Anmeldung, Methoden des Protokolls ([docs/08](../../docs/08-protokoll-app-plugin.md)) |
+| `BcsWorkspaceScan` | Schneller Scan über Asset Registry und Reflection |
+| `BcsFilePlan` | Plan und Ausführung fürs Schreiben, Gegenstück zu `packages/core/src/plan.ts` |
+| `BcsStamp` | Prüfsumme im Kopfkommentar, Gegenstück zu `packages/core/src/stamp.ts` |
+| `Tests/BcsStampTest` | Automation-Tests mit denselben Erwartungswerten wie die Tests der App |
+
+Die Quelltexte sind reines ASCII. Umlaute in Meldungen stehen als `\uXXXX`, damit kein Compiler über die Kodierung stolpert.

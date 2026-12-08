@@ -27,11 +27,14 @@ sequenceDiagram
     end
 ```
 
+- Inhalt der `session.json`: `protocolVersion`, `port`, `token`, `project`, `projectDir`, `pid`, `pluginVersion`. Die Desktop-App liest sie vor jedem Verbindungsversuch neu, weil das Token bei jedem Start des Editors wechselt. Im Browser (`pnpm dev`) gibt man Port und Token von Hand ein oder öffnet den Link, den das Mock-Plugin ausgibt und den das Plugin im Entwicklermodus in die Zwischenablage legt.
 - Startet das Plugin die App über sein Editor-Fenster, übergibt es Port und Token als Startargumente.
 - Wird der Editor neu gestartet (z. B. nach einem Build), verbindet sich die App automatisch neu und schickt `session.hello` erneut.
 - Mehrere Editoren gleichzeitig: Jeder schreibt seine eigene `session.json` in seinen Projektordner. Die App fragt, welches Projekt.
 
 ## Nachrichtenformat
+
+Jede Nachricht ist ein JSON-Text in UTF-8. Der Client nimmt Text-Frames und Binär-Frames an, weil der WebSocket-Server in Unreal Binär-Frames schickt.
 
 Anfrage der App:
 
@@ -64,6 +67,8 @@ Event vom Plugin (ohne `id`):
 | `generate.plan` | App → Plugin | Dateien und Platzierung übergeben, Aktionsliste zurück | FR-E05 |
 | `generate.apply` | App → Plugin | Bestätigten Plan ausführen | FR-E01 |
 | `editor.requestRestart` | App → Plugin | Editor speichern und schließen, damit die App bauen kann | FR-E02 |
+| `project.load` | App → Plugin | Arbeitsstand `<Projektname>.bcsproj` neben der `.uproject` lesen. `content` ist `null`, solange es ihn nicht gibt | FR-P11 |
+| `project.save` | App → Plugin | Arbeitsstand dorthin schreiben. Der Pfad steht fest, die App schickt nur den Inhalt | FR-P11 |
 | `editor.liveCoding` | App → Plugin | Live Coding auslösen, wenn kein voller Build nötig ist | FR-E02 |
 | `editor.focusAsset` | App → Plugin | Asset im Content Browser zeigen oder Blueprint öffnen | |
 | `workspace.changed` | Plugin → App | Event: Teile des Workspace haben sich geändert | FR-W07 |
@@ -71,11 +76,38 @@ Event vom Plugin (ohne `id`):
 | `actions.completed` | Plugin → App | Event: ausstehende Aktionen nach Neustart erledigt | FR-E03 |
 | `editor.closing` | Plugin → App | Event: Editor beendet sich | |
 
-Das Schema aller Nachrichten liegt in `packages/protocol` als JSON Schema. Daraus werden TypeScript-Typen für die App und C++-Structs (`USTRUCT` mit `FJsonObjectConverter`) für das Plugin erzeugt, damit beide Seiten nicht auseinanderlaufen.
+Das Schema aller Nachrichten liegt in `packages/protocol/schema/protocol.schema.json`. Die TypeScript-Typen daneben (`src/types.ts`) sind von Hand geschrieben. Ein Test prüft, dass Schema und Typen dieselben Methoden kennen und dass jede Antwort des Mock-Plugins zum Schema passt. Das Plugin richtet seine C++-Structs nach demselben Schema.
+
+### Stand der Umsetzung
+
+Protokollversion 1 enthält, was Meilenstein 2 braucht:
+
+| Methode oder Event | Umgesetzt in | Hinweis |
+|---|---|---|
+| `session.hello`, `session.ping` | Client, Mock, Plugin | |
+| `workspace.getSnapshot` | Client, Mock, Plugin | Antwort: `workspace` und `deepScan` (`done`, `total`). Das Plugin liefert den schnellen Scan: Blueprints mit Elternklasse, Widgets, Level, C++-Klassen. Component-Bäume, Variablen und Tags bleiben leer, bis der tiefe Scan kommt (M3) |
+| `generate.plan`, `generate.apply` | Client, Mock, Plugin | siehe unten |
+| `editor.requestRestart` | Client, Mock, Plugin | der Mock ist kurz weg und kommt mit neuem Token wieder. Das Plugin schließt den Editor auf dem normalen Weg, mit Nachfrage bei ungespeicherten Änderungen, und lehnt mit `EditorBusy` ab, solange Play in Editor läuft. Die App bietet es noch nicht an, weil ein Neustart ohne Build nichts bringt. Der Build aus der App folgt |
+| `workspace.changed`, `editor.closing` | Client, Mock, Plugin | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt. Das Plugin meldet `workspace.changed` höchstens alle zwei Sekunden und ohne Liste der geänderten Teile, die App lädt dann den Schnappschuss neu |
+| `project.load`, `project.save` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen. Ein Plugin, das sie kann, meldet die Fähigkeit `project.store`. Gespeichert wird nur, was gültiges JSON mit `format: "bcsproj"` ist |
+| `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
+| `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.liveCoding`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
+
+Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`). Die App zeigt nur an, was das Plugin kann.
 
 ## Plan und Ausführung
 
-`generate.plan` ändert nichts. Es antwortet mit einer Liste, die die App dem Nutzer zur Bestätigung zeigt:
+`generate.plan` ändert nichts. Die App schickt das Ziel und alle Dateien:
+
+```json
+{
+  "target": { "module": "SpaceGame", "folder": "Systems" },
+  "files": [ { "path": "Generated/RadarComponentBase.h", "content": "…", "owner": "tool" } ],
+  "handEdited": "keep"
+}
+```
+
+`handEdited` ist `keep` (Standard) oder `overwrite`. Das Plugin antwortet mit einer Liste, die die App dem Nutzer zur Bestätigung zeigt:
 
 ```json
 {
@@ -83,15 +115,24 @@ Das Schema aller Nachrichten liegt in `packages/protocol` als JSON Schema. Darau
     { "kind": "createFile", "path": "Source/SpaceGame/Systems/Generated/RadarComponentBase.h" },
     { "kind": "overwriteFile", "path": "Source/SpaceGame/Systems/Generated/BCS_SharedTypes.h", "handEdited": false },
     { "kind": "createFile", "path": "Source/SpaceGame/Systems/RadarComponent.h" },
-    { "kind": "skipFile", "path": "Source/SpaceGame/Systems/TurretComponent.h", "reason": "gehört dem Nutzer" },
-    { "kind": "attachComponent", "blueprint": "/Game/Ships/BP_PlayerShip", "class": "URadarComponent", "parent": "RadarMast", "afterBuild": true }
+    { "kind": "skipFile", "path": "Source/SpaceGame/Systems/TurretComponent.h", "reason": "userOwned" }
   ],
   "needsFullBuild": true,
+  "targetDir": "Source/SpaceGame/Systems",
   "planId": "c41e…"
 }
 ```
 
-`generate.apply` nimmt nur die `planId` entgegen. So kann zwischen Bestätigung und Ausführung nichts anderes untergeschoben werden. Aktionen mit `afterBuild: true` landen in `Saved/BaseClassStudio/pending.json` und werden nach dem Neustart ausgeführt.
+| `reason` bei `skipFile` | Bedeutung |
+|---|---|
+| `userOwned` | eigene Klasse des Nutzers, existiert schon |
+| `unchanged` | Inhalt ist schon aktuell |
+| `handEdited` | erzeugte Datei wurde von Hand geändert und `handEdited` ist `keep` |
+| `foreign` | am Zielort liegt eine Datei, die nicht vom Tool stammt |
+
+`needsFullBuild` ist wahr, sobald eine Datei neu ist oder sich ein Header ändert. Ändern sich nur vorhandene `.cpp`-Dateien, reicht Live Coding. Aktionen an Blueprints (`attachComponent`) kommen mit Meilenstein 3 dazu. Die Regeln im Einzelnen: [Code-Generierung](05-code-generierung.md#was-beim-schreiben-mit-vorhandenen-dateien-passiert-fr-g06-fr-e01).
+
+`generate.apply` nimmt nur die `planId` entgegen. So kann zwischen Bestätigung und Ausführung nichts anderes untergeschoben werden. Es gilt immer nur der jüngste Plan, und jeder Plan lässt sich genau einmal ausführen. Hat sich eine der Zieldateien seit dem Plan geändert, antwortet das Plugin mit `-32020` und schreibt nichts. Aktionen mit `afterBuild: true` landen ab Meilenstein 3 in `Saved/BaseClassStudio/pending.json` und werden nach dem Neustart ausgeführt.
 
 ## Fehler
 
@@ -108,13 +149,21 @@ Das Schema aller Nachrichten liegt in `packages/protocol` als JSON Schema. Darau
 
 - Der Server lauscht nur auf `127.0.0.1`, nie auf allen Schnittstellen.
 - Ohne gültiges Token wird die Verbindung nach `session.hello` geschlossen. Das Token wechselt bei jedem Editor-Start.
-- Das Plugin prüft den `Origin`-Header und lehnt Verbindungen aus Browsern ab. Sonst könnte eine Webseite den lokalen Port ansprechen.
-- Schreiben nur unterhalb des Projektordners, Pfade werden normalisiert (kein `..`).
+- Das Plugin prüft den `Origin`-Header. Erlaubt sind Verbindungen ohne Origin (Programme) und die Origins der Desktop-App (`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`). Alles andere wird abgelehnt, sonst könnte eine Webseite den lokalen Port ansprechen. Für die Entwicklung an der App gibt es eine Ausnahme: `http://localhost:1420` und `http://127.0.0.1:1420`, die Adresse von `pnpm dev`. Der Mock lässt sie immer zu, das Plugin nur, wenn im Fenster **Tools > BaseClass Studio** der Entwicklermodus eingeschaltet ist. Das Token braucht es in jedem Fall.
+- Schreiben nur unterhalb des Projektordners. Modul und Ordner dürfen nur aus einfachen Namen bestehen, `..`, absolute Pfade und Laufwerksbuchstaben werden mit `-32021` abgelehnt. Das Modul muss im Projekt existieren.
 - Keine Methode führt beliebige Befehle oder Python im Editor aus.
 
 ## Mock für die App-Entwicklung
 
-`packages/mock-plugin` ist ein kleiner Node-Server mit demselben Protokoll. Er liefert einen Beispiel-Workspace (Schiff mit Radar-Mast und Geschütz-Mounts, Gegner, Station, Asteroid, wie in der Preview) und simuliert Plan, Apply und Neustart mit Verzögerungen. Er dient
+`packages/mock-plugin` ist ein kleiner Node-Server mit demselben Protokoll. Er liefert einen Beispiel-Workspace (Schiff mit Radar-Mast und Geschütz-Mounts, Gegner, Station, Asteroid, wie in der Preview), schreibt bei `generate.apply` echte Dateien in einen Ordner und simuliert den Neustart des Editors.
+
+```text
+pnpm mock                              Projektordner im Temp-Verzeichnis, Port 38510
+pnpm mock --project <ordner>           eigener Ordner, der das Unreal-Projekt spielt
+pnpm mock --workspace <datei>          anderer Workspace-Schnappschuss
+```
+
+Der Mock gibt einen Link aus (`http://localhost:1420/#connect=<port>:<token>`). Läuft daneben `pnpm dev`, verbindet sich die App im Browser beim Öffnen des Links. Er dient
 
 - der Entwicklung der Oberfläche ohne Unreal,
 - automatischen End-to-End-Tests der App in CI,

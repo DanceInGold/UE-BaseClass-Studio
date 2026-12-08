@@ -16,13 +16,12 @@
  *   --config <name>     Build-Konfiguration, Standard: Development
  *   --generate-only     Nur die Dateien erzeugen, nicht bauen (braucht kein Unreal)
  */
-import { spawn } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { findEngine, runLogged, UnrealSetupError } from './lib/unreal.mjs';
 
-const ENGINE_VERSION = '5.8';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const projectFile = join(root, 'tests', 'matrix', 'BcsMatrix.uproject');
 const outDir = join(root, 'tests', 'matrix', 'Source', 'BcsMatrix', 'Matrix');
@@ -48,28 +47,6 @@ if (values.help) {
   console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0].replace(/^#!.*\n\/\*\*\n?/, '').replace(/^ \* ?/gm, ''));
   process.exit(0);
 }
-
-/** Was je Betriebssystem anders ist: Standardort der Engine, Build-Skript und Zielplattform. */
-const PLATFORMS = {
-  win32: {
-    name: 'Windows',
-    target: 'Win64',
-    script: ['Engine', 'Build', 'BatchFiles', 'Build.bat'],
-    defaults: [`C:\\Program Files\\Epic Games\\UE_${ENGINE_VERSION}`],
-  },
-  darwin: {
-    name: 'macOS',
-    target: 'Mac',
-    script: ['Engine', 'Build', 'BatchFiles', 'Mac', 'Build.sh'],
-    defaults: [`/Users/Shared/Epic Games/UE_${ENGINE_VERSION}`],
-  },
-  linux: {
-    name: 'Linux',
-    target: 'Linux',
-    script: ['Engine', 'Build', 'BatchFiles', 'Linux', 'Build.sh'],
-    defaults: [],
-  },
-};
 
 // ---- 1. Matrix erzeugen -------------------------------------------------------------------------
 
@@ -100,53 +77,19 @@ if (values['generate-only']) process.exit(0);
 
 // ---- 2. Mit Unreal bauen ------------------------------------------------------------------------
 
-const platform = PLATFORMS[process.platform];
-if (!platform) fail(`Betriebssystem ${process.platform} wird nicht unterstützt.`, 2);
-
-const candidates = [values.engine, process.env.UE_ROOT, ...platform.defaults].filter(Boolean);
-const engineDir = candidates.find((dir) => existsSync(join(dir, ...platform.script)));
-if (!engineDir) {
-  fail(
-    [
-      `Unreal Engine ${ENGINE_VERSION} nicht gefunden (${platform.name}).`,
-      candidates.length ? `Gesucht in:\n${candidates.map((c) => `  ${c}`).join('\n')}` : 'Kein Standardort für dieses Betriebssystem bekannt.',
-      'Ordner der Installation angeben:',
-      '  pnpm build:matrix --engine "<Ordner>"',
-      'oder die Umgebungsvariable UE_ROOT setzen.',
-    ].join('\n'),
-    2,
-  );
+let engine;
+try {
+  engine = findEngine(values.engine, 'pnpm build:matrix');
+} catch (error) {
+  if (error instanceof UnrealSetupError) fail(error.message, 2);
+  throw error;
 }
-const buildScript = join(engineDir, ...platform.script);
-const args = ['BcsMatrixEditor', platform.target, values.config, `-Project=${projectFile}`, '-WaitMutex', '-NoHotReload'];
+const args = ['BcsMatrixEditor', engine.target, values.config, `-Project=${projectFile}`, '-WaitMutex', '-NoHotReload'];
 
-console.log(`\n== Unreal-Build (${platform.name}, ${values.config})`);
-console.log(`Engine: ${engineDir}`);
+console.log(`\n== Unreal-Build (${engine.platformName}, ${values.config})`);
+console.log(`Engine: ${engine.engineDir}`);
 
-/** Startet das Build-Skript, zeigt die Ausgabe und schreibt sie zusätzlich ins Log. */
-function runBuild() {
-  return new Promise((resolve, reject) => {
-    const quote = (s) => `"${s}"`;
-    // .bat-Dateien startet Node unter Windows nur über cmd.exe. Unter macOS und Linux über bash,
-    // damit es auch klappt, wenn dem Skript das Ausführungsrecht fehlt.
-    const child = process.platform === 'win32'
-      ? spawn('cmd.exe', ['/d', '/s', '/c', `"${[buildScript, ...args].map(quote).join(' ')}"`], { windowsVerbatimArguments: true })
-      : spawn('bash', [buildScript, ...args]);
-    const log = createWriteStream(logFile);
-    let output = '';
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.on('data', (chunk) => {
-        process.stdout.write(chunk);
-        log.write(chunk);
-        output += chunk.toString();
-      });
-    }
-    child.on('error', reject);
-    child.on('close', (code) => log.end(() => resolve({ code: code ?? 1, output })));
-  });
-}
-
-const { code, output } = await runBuild();
+const { code, output } = await runLogged(engine.buildScript, args, logFile);
 
 // ---- 3. Auswerten -------------------------------------------------------------------------------
 

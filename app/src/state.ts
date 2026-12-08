@@ -1,12 +1,16 @@
 import type { CatalogFile, ClassSpec, FeatureChange, Project, Workspace } from '@bcs/core';
 import { sampleProject, sampleWorkspace } from './data';
 
-export type Step = 'class' | 'features' | 'interfaces' | 'code';
+export type Step = 'class' | 'features' | 'interfaces' | 'placement' | 'code' | 'write';
+/** Hauptbereich: die Schritte der gewählten Klasse oder der Graph aller Klassen (FR-S07). */
+export type View = 'steps' | 'graph';
 export const STEPS: { id: Step; label: string; hint: string }[] = [
   { id: 'class', label: 'Klasse', hint: 'Name, Preset und Grundtyp' },
   { id: 'features', label: 'Funktionen', hint: 'An- und abschalten, Parameter' },
   { id: 'interfaces', label: 'Schnittstellen', hint: 'Ausgaben, Werte lesen, Entscheidung' },
+  { id: 'placement', label: 'Platzierung', hint: 'Zielordner und Blueprints' },
   { id: 'code', label: 'Code', hint: 'Dateien prüfen, kopieren, exportieren' },
+  { id: 'write', label: 'Schreiben', hint: 'Ins Unreal-Projekt schreiben' },
 ];
 
 export interface Toast {
@@ -19,6 +23,7 @@ export interface AppState {
   project: Project;
   selected: number;
   step: Step;
+  view: View;
   toasts: Toast[];
   extraPresets: CatalogFile[];
   workspace: Workspace | null;
@@ -29,10 +34,12 @@ export interface AppState {
 export type Action =
   | { type: 'select'; index: number }
   | { type: 'step'; step: Step }
+  | { type: 'view'; view: View }
   | { type: 'addClass'; spec: ClassSpec }
   | { type: 'removeClass'; index: number }
   | { type: 'updateClass'; index: number; spec: ClassSpec; changes?: FeatureChange[]; labels?: Record<string, string> }
   | { type: 'setModule'; module: string }
+  | { type: 'setFolder'; folder: string }
   | { type: 'loadProject'; project: Project }
   | { type: 'loadWorkspace'; workspace: Workspace | null; name: string }
   | { type: 'addPresets'; files: CatalogFile[] }
@@ -58,6 +65,7 @@ export function initialState(): AppState {
     project,
     selected: 0,
     step: 'class',
+    view: 'steps',
     toasts: [],
     extraPresets: [],
     workspace: sampleWorkspace,
@@ -81,12 +89,14 @@ function pushToasts(state: AppState, items: Omit<Toast, 'id'>[]): Toast[] {
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'select':
-      return { ...state, selected: Math.max(0, Math.min(action.index, state.project.classes.length - 1)) };
+      return { ...state, view: 'steps', selected: Math.max(0, Math.min(action.index, state.project.classes.length - 1)) };
     case 'step':
-      return { ...state, step: action.step };
+      return { ...state, view: 'steps', step: action.step };
+    case 'view':
+      return { ...state, view: action.view };
     case 'addClass': {
       const classes = [...state.project.classes, action.spec];
-      return { ...state, project: { ...state.project, classes }, selected: classes.length - 1, step: 'class' };
+      return { ...state, project: { ...state.project, classes }, selected: classes.length - 1, step: 'class', view: 'steps' };
     }
     case 'removeClass': {
       const classes = state.project.classes.filter((_, i) => i !== action.index);
@@ -104,6 +114,10 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'setModule':
       return { ...state, project: { ...state.project, module: action.module } };
+    case 'setFolder': {
+      const { folder: _old, ...rest } = state.project;
+      return { ...state, project: action.folder ? { ...rest, folder: action.folder } : rest };
+    }
     case 'loadProject':
       return { ...state, project: action.project, selected: 0, step: 'class' };
     case 'loadWorkspace':

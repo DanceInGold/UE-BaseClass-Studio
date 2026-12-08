@@ -15,7 +15,7 @@ export function StepCode() {
         <h2>Dateien für {spec.name}</h2>
         <p className="muted">
           Dateien unter <code>Generated/</code> erzeugt das Tool bei jedem Generieren neu. Die eigene Klasse legt es nur einmal an, danach gehört sie dir.
-          Ab Meilenstein 2 schreibt das Plugin die Dateien direkt ins Projekt.
+          Im Schritt „Schreiben“ landen sie direkt im Unreal-Projekt, sobald die App mit dem Editor verbunden ist.
         </p>
         {classIssues.length > 0 && (
           <div className="issue-list">
@@ -29,11 +29,12 @@ export function StepCode() {
         <p className="muted">Alle {project.classes.length} Klassen mit gemeinsamem Header als ZIP. Entpacken in den Zielordner des Moduls, z. B. <code>Source/{project.module}/Systems/</code>.</p>
         {errors > 0 && <div className="issue warning">Das Projekt hat noch {errors} Fehler. Der Code wird so wahrscheinlich nicht kompilieren.</div>}
         <div className="step-actions">
-          <button className="primary" onClick={() => download(`${project.module}-BaseClasses.zip`, createZip(result.files.map((f) => ({ path: f.path, content: f.content }))), 'application/zip')}>
+          <button onClick={() => download(`${project.module}-BaseClasses.zip`, createZip(result.files.map((f) => ({ path: f.path, content: f.content }))), 'application/zip')}>
             Alle Dateien als ZIP
           </button>
           <span className="spacer" />
-          <button className="ghost" onClick={() => dispatch({ type: 'step', step: 'interfaces' })}>Zurück</button>
+          <button className="ghost" onClick={() => dispatch({ type: 'step', step: 'placement' })}>Zurück</button>
+          <button className="primary" onClick={() => dispatch({ type: 'step', step: 'write' })}>Weiter: Schreiben</button>
         </div>
       </section>
     </div>

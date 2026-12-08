@@ -1,0 +1,31 @@
+{
+  "name": "@bcs/protocol",
+  "version": "0.1.0",
+  "description": "Protokoll zwischen App und Unreal-Plugin: Typen, JSON-Schema und Client. Läuft in Node und im Browser.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./schema": "./schema/protocol.schema.json"
+  },
+  "files": ["dist", "schema"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bcs/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "ajv": "^8.20.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

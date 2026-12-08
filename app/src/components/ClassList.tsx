@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { BASE_INFO, createClass } from '@bcs/core';
 import { useStudio } from '../context';
 import { IssueCount } from './Badges';
+import type { View } from '../state';
 
-export function ClassList() {
+export function ClassList({ view }: { view: View }) {
   const { catalog, project, index, result, dispatch } = useStudio();
   const [adding, setAdding] = useState(false);
 
@@ -18,13 +19,17 @@ export function ClassList() {
 
   return (
     <nav className="classlist" aria-label="Klassen">
+      <button className={`class-item graph-link ${view === 'graph' ? 'active' : ''}`} aria-pressed={view === 'graph'} onClick={() => dispatch({ type: 'view', view: view === 'graph' ? 'steps' : 'graph' })}>
+        <span className="class-name">Graph</span>
+        <span className="class-meta">Alle Klassen und wer von wem liest</span>
+      </button>
       <div className="section-title">Klassen</div>
       <ul>
         {project.classes.map((c, i) => {
           const issues = result.issues.filter((x) => x.className === c.name);
           return (
             <li key={i}>
-              <button className={`class-item ${i === index ? 'active' : ''}`} onClick={() => dispatch({ type: 'select', index: i })}>
+              <button className={`class-item ${i === index && view === 'steps' ? 'active' : ''}`} onClick={() => dispatch({ type: 'select', index: i })}>
                 <span className="class-name">{BASE_INFO[c.baseType].prefix}{c.name}</span>
                 <span className="class-meta">{catalog.presetById.get(c.preset)?.label ?? c.preset} · {BASE_INFO[c.baseType].label}</span>
                 <IssueCount errors={issues.filter((x) => x.severity === 'error').length} warnings={issues.filter((x) => x.severity === 'warning').length} />
