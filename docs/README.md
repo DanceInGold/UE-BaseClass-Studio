@@ -24,7 +24,7 @@ flowchart TD
 | [02 Anforderungen](02-anforderungen.md) | FR und NFR mit IDs und Priorität |
 | [03 Architektur](03-architektur.md) | Komponenten, Verantwortlichkeiten, Abläufe |
 | [04 Preset-System](04-preset-system.md) | Datenmodell, Slots, Regeln, Dateiformat |
-| [Preset-Katalog](presets/README.md) | Systembasis, sieben Presets, allgemeine Bausteine |
+| [Preset-Katalog](presets/README.md) | Systembasis, acht Presets, allgemeine Bausteine |
 | [05 Code-Generierung](05-code-generierung.md) | Pipeline, Dateien, Base plus eigene Klasse |
 | [06 Schnittstellen](06-schnittstellen.md) | Wie Klassen Werte austauschen |
 | [07 Workspace-Analyse](07-workspace-analyse.md) | Was das Plugin im Projekt findet und wie |

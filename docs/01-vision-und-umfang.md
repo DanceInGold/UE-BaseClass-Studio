@@ -49,7 +49,7 @@ flowchart LR
 
 **Drin:**
 
-- Sieben Presets: Radar, Waffe, Navigation, Antrieb, Energie, Anzeige, Leer.
+- Acht Presets: Radar, Waffe, Navigation, Antrieb, Energie, Anzeige, Lebenspunkte und Schaden, Leer.
 - Systembasis und sechs allgemeine Bausteine (siehe [Preset-Katalog](presets/README.md)).
 - Grundtypen Actor, Actor Component, Scene Component, User Widget.
 - Workspace-Analyse für Blueprints, Components, Widgets, Tags, Level und C++-Properties.

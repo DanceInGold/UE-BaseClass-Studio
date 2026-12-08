@@ -1,6 +1,6 @@
 # Preset-Katalog
 
-Stand der ersten Version: **Systembasis**, **sieben Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
+Stand der ersten Version: **Systembasis**, **acht Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
 
 Legende in den Tabellen:
 
@@ -24,6 +24,7 @@ flowchart TB
         drive[Antrieb<br/><i>Actor Component</i>]
         power[Energie<br/><i>Actor Component</i>]
         display[Anzeige<br/><i>User Widget</i>]
+        health[Lebenspunkte und Schaden<br/><i>Actor Component</i>]
         none[Leer<br/><i>Actor</i>]
     end
     subgraph MOD["Allgemeine Bausteine"]
@@ -46,6 +47,7 @@ flowchart TB
 | Antrieb | Actor Component | Schub, Treibstoff, Boost | | 🟡 eingeschränkt | [antrieb.md](antrieb.md) |
 | Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
 | Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | ⚪ lokal | [anzeige.md](anzeige.md) |
+| Lebenspunkte und Schaden | Actor Component | Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch, Ersatz-Kollision, Reaktionen bei Zerstörung, Unreal-Schaden, Reparatur | Replikation (optional) | 🟢 ja | [health.md](health.md) |
 | Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | 🟢 ja | [leer.md](leer.md) |
 
 ## Multiplayer-Tauglichkeit

@@ -22,6 +22,8 @@ typedef char16_t TCHAR;
 #define UFUNCTION(...)
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
+#define WITH_EDITOR 1
+enum { INDEX_NONE = -1 };
 #define UE_LOG(Category, Verbosity, Format, ...) ((void)(Format), ((void)(__VA_ARGS__)))
 
 struct FLogCategory {};
@@ -43,6 +45,7 @@ public:
 	FName() = default;
 	FName(const TCHAR*) {}
 	FString ToString() const { return FString(); }
+	bool IsNone() const { return false; }
 	bool operator==(const FName&) const { return true; }
 	bool operator!=(const FName&) const { return false; }
 };
@@ -148,6 +151,11 @@ public:
 	int32 Num() const { return 0; }
 	void Reset() {}
 	template <typename U> void Add(U&&) {}
+	template <typename U> void AddUnique(U&&) {}
+	bool Contains(const T&) const { return false; }
+	void Init(const T&, int32) {}
+	void SetNum(int32) {}
+	void Sort() {}
 	bool IsValidIndex(int32) const { return true; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
@@ -197,6 +205,10 @@ public:
 	virtual ~UObject() = default;
 	virtual UWorld* GetWorld() const { return nullptr; }
 	FString GetName() const { return FString(); }
+	FName GetFName() const { return FName(); }
+	UObject* GetOuter() const { return nullptr; }
+	bool Modify(bool bAlwaysMarkDirty = true) { return true; }
+	template <typename T> bool IsA() const { return true; }
 };
 
 /** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
@@ -216,5 +228,25 @@ public:
 
 #define DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(Name, ParamType, ParamName) \
 	class Name : public TBcsDynamicMulticast<ParamType> {};
+
+/** Wie TBcsDynamicMulticast, für keinen oder mehrere Parameter. */
+template <typename... Args>
+class TBcsDynamicMulticastN
+{
+public:
+	template <typename UserClass, typename MemberOwner>
+	void AddDynamic(UserClass* Object, void (MemberOwner::*Func)(Args...))
+	{
+		static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Handler gehört nicht zur Klasse");
+		(void)Object;
+		(void)Func;
+	}
+	void Broadcast(Args...) const {}
+};
+
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE(Name) \
+	class Name : public TBcsDynamicMulticastN<> {};
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(Name, Type1, Name1, Type2, Name2) \
+	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
 
 struct FTimerHandle {};

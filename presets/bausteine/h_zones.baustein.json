@@ -1,0 +1,120 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "h_zones",
+  "label": "Trefferzonen und Lebenspunkte",
+  "beschreibung": "Lebenspunkte pro Mesh des Blueprints. Meshes ohne Zone nehmen keinen Schaden. Kritische Zonen und Gewichtung bestimmen, wann das Ganze tot ist.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Zustand aller Zonen wird repliziert, Schaden wirkt nur mit Authority. OnZoneDamaged kommt nur auf dem Server, Zerstörung und Tod auch auf Clients."
+  },
+  "parameter": [
+    {
+      "key": "defaultMaxHealth",
+      "label": "Lebenspunkte neuer Zonen",
+      "typ": "float",
+      "standard": 100,
+      "min": 1
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "HealthRatio",
+      "ausdruck": "GetHealthRatio()"
+    },
+    {
+      "typ": "bool",
+      "name": "bDead",
+      "ausdruck": "bDead"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "F{{Short}}HitZone",
+        "code": "class UStaticMesh;\n\n{{#if has.h_stages}}/** One damage stage of a zone, e.g. lightly damaged, heavily damaged, wrecked. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} F{{Short}}DamageStage\n{\n\tGENERATED_BODY()\n\n\t/** The stage is reached when the zone health drops to this fraction or below (1 = intact, 0 = destroyed). */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Stage\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat HealthRatioAtOrBelow = 0.5f;\n{{#if has.h_armor}}\n\t/** In addition the armor must have dropped to this fraction or below. 1 = armor does not matter. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Stage\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat ArmorRatioAtOrBelow = 1.f;\n{{/if}}\n\t/** Replaces the intact mesh while this stage is active. Empty keeps the mesh of the stage before. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Stage\")\n\tTObjectPtr<UStaticMesh> Mesh = nullptr;\n\n\t/** Components of the owner (by name) that are activated with this stage, e.g. smoke, fire or a sound. A repair deactivates them again. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Stage\")\n\tTArray<FName> ActivateComponents;\n};\n\n{{/if}}/** A part of the owner that can take damage, bound to one static mesh component. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} F{{Short}}HitZone\n{\n\tGENERATED_BODY()\n\n\t/** Static mesh component of the owning Blueprint. Meshes without a zone take no damage. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(GetOptions=\"GetMeshComponentNames\"))\n\tFName MeshComponent;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(ClampMin=\"1\"))\n\tfloat MaxHealth = {{params.h_zones.defaultMaxHealth}};\n\n\t/** Share of this zone in the total health. 0 = the zone does not count towards the total. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(ClampMin=\"0\"))\n\tfloat Weight = 1.f;\n\n\t/** If this zone is destroyed, the whole owner is dead (e.g. the hull of a ship). */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\")\n\tbool bCritical = false;\n{{#if has.h_armor}}\n\t/** Armor is used up before health. 0 = no armor. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Armor\", meta=(ClampMin=\"0\"))\n\tfloat MaxArmor = {{params.h_armor.defaultMaxArmor}};\n\n\t/** Fraction of each hit the armor takes while it lasts. 1 = armor takes everything, 0.5 = half goes through to health. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Armor\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat ArmorAbsorption = {{params.h_armor.absorption}};\n{{/if}}{{#if has.h_collision}}\n\t/** Optional simple mesh that replaces the collision of the visible mesh. It is hidden and moves with the visible mesh. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Collision\")\n\tTObjectPtr<UStaticMesh> CollisionMesh = nullptr;\n{{/if}}{{#if has.h_stages}}\n\t/** Damage stages from light to heavy. The last stage whose thresholds are reached is active. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Stages\")\n\tTArray<F{{Short}}DamageStage> Stages;\n{{/if}}{{#if has.h_death}}\n\t/** Components of the owner (by name) that are activated when this zone is destroyed, e.g. a sinking component. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Destroyed\")\n\tTArray<FName> ActivateOnDestroyed;\n\n\t/** Hide the mesh and switch off its collision when the zone is destroyed. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Destroyed\")\n\tbool bHideOnDestroyed = false;\n\n\t/** Detach the mesh and let it fall with physics when the zone is destroyed. Not for the root component. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Destroyed\")\n\tbool bDetachOnDestroyed = false;\n{{/if}}};\n\n/** Runtime state of a zone. Replicated as a whole when replication is active. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} F{{Short}}ZoneState\n{\n\tGENERATED_BODY()\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Zone\")\n\tfloat Health = 0.f;\n{{#if has.h_armor}}\n\tUPROPERTY(BlueprintReadOnly, Category=\"Zone\")\n\tfloat Armor = 0.f;\n{{/if}}{{#if has.h_stages}}\n\t/** Index into Stages, -1 = intact. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Zone\")\n\tint32 Stage = -1;\n{{/if}}\n\tUPROPERTY(BlueprintReadOnly, Category=\"Zone\")\n\tbool bDestroyed = false;\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOn{{Short}}ZoneDamaged, FName, Zone, float, NewHealth);\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOn{{Short}}ZoneDestroyed, FName, Zone);\n{{#if has.h_stages}}DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOn{{Short}}ZoneStageChanged, FName, Zone, int32, Stage);\n{{/if}}DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOn{{Short}}Death);"
+      }
+    ],
+    "forward": [
+      "UPrimitiveComponent",
+      "UStaticMeshComponent"
+    ],
+    "includesCpp": [
+      "Components/StaticMeshComponent.h",
+      "Engine/BlueprintGeneratedClass.h",
+      "Engine/SCS_Node.h",
+      "Engine/SimpleConstructionScript.h"
+    ],
+    "publicProperties": [
+      "/** Hit zones of the owner. \"Create Zones From Meshes\" adds one zone per static mesh. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health\", meta=(TitleProperty=\"MeshComponent\"))\nTArray<F{{Short}}HitZone> Zones;",
+      "UPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}ZoneDamaged OnZoneDamaged;",
+      "UPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}ZoneDestroyed OnZoneDestroyed;",
+      "/** The owner is dead: a critical zone or all zones with a weight are destroyed. */\nUPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}Death OnDeath;"
+    ],
+    "publicFunctions": [
+      "/** Deals damage to one zone. Returns the health actually lost. */\nUFUNCTION(BlueprintCallable, Category=\"Health\")\nfloat ApplyZoneDamage(FName Zone, float Amount);",
+      "/** Deals damage to the zone a component belongs to (visible mesh or its collision mesh). Returns 0 if it is no zone. */\nUFUNCTION(BlueprintCallable, Category=\"Health\")\nfloat ApplyDamageToComponent(UPrimitiveComponent* HitComponent, float Amount);",
+      "UFUNCTION(BlueprintPure, Category=\"Health\")\nint32 FindZone(FName Zone) const;",
+      "UFUNCTION(BlueprintPure, Category=\"Health\")\nint32 FindZoneByComponent(const UPrimitiveComponent* Component) const;",
+      "UFUNCTION(BlueprintPure, Category=\"Health\")\nF{{Short}}ZoneState GetZoneState(FName Zone) const;",
+      "UFUNCTION(BlueprintPure, Category=\"Health\")\nfloat GetZoneHealthRatio(FName Zone) const;",
+      "/** Weighted health of all zones with a weight above 0, from 0 to 1. */\nUFUNCTION(BlueprintPure, Category=\"Health\")\nfloat GetHealthRatio() const;",
+      "UFUNCTION(BlueprintPure, Category=\"Health\")\nbool IsDead() const { return bDead; }",
+      "/** Names of all static mesh components of the owner, for the zone dropdown. */\nUFUNCTION()\nTArray<FString> GetMeshComponentNames() const;",
+      "/** Adds a zone for every static mesh component of the owner that has none yet. */\nUFUNCTION(CallInEditor, Category=\"Health\")\nvoid CreateZonesFromMeshes();"
+    ],
+    "protectedProperties": [
+      "UPROPERTY({{#if has.rep}}ReplicatedUsing=OnRep_ZoneStates, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"Health\")\nTArray<F{{Short}}ZoneState> ZoneStates;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Health\")\nbool bDead = false;",
+      "/** Mesh component of each zone, found by name in BeginPlay. */\nUPROPERTY(Transient)\nTArray<TObjectPtr<UStaticMeshComponent>> ZoneMeshes;",
+      "/** Destroyed flag per zone as last applied to meshes and events, on server and clients. */\nTArray<bool> AppliedDestroyed;"
+    ],
+    "protectedFunctions": [
+      "void ResolveZones();",
+      "void ResetZoneStates();",
+      "float DamageZoneAt(int32 Index, float Amount);",
+      "void RefreshAll();",
+      "void RefreshZone(int32 Index);",
+      "void UpdateDeath();",
+      "void SetComponentsActive(const TArray<FName>& Names, bool bActive);",
+      "UStaticMeshComponent* FindMeshComponent(FName Name) const;",
+      "{{#if has.rep}}UFUNCTION()\nvoid OnRep_ZoneStates();{{/if}}"
+    ],
+    "beginPlay": [
+      "ResolveZones();\n{{#if has.rep}}if ({{HasAuthority}})\n{\n\tResetZoneStates();\n}\n{{else}}ResetZoneStates();\n{{/if}}RefreshAll();"
+    ],
+    "definitions": [
+      "void {{Class}}::ResolveZones()\n{\n\tconst int32 Num = Zones.Num();\n\tZoneMeshes.SetNum(Num);\n\tAppliedDestroyed.Init(false, Num);\n{{#if has.h_stages}}\tAppliedStages.Init(INDEX_NONE, Num);\n\tIntactMeshes.SetNum(Num);\n{{/if}}{{#if has.h_death}}\tSavedCollision.Init(ECollisionEnabled::QueryAndPhysics, Num);\n{{/if}}\tfor (int32 Index = 0; Index < Num; ++Index)\n\t{\n\t\tUStaticMeshComponent* Mesh = FindMeshComponent(Zones[Index].MeshComponent);\n\t\tZoneMeshes[Index] = Mesh;\n\t\tif (!Mesh)\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: zone %d has no static mesh component named %s.\"), *GetName(), Index, *Zones[Index].MeshComponent.ToString());\n\t\t\tcontinue;\n\t\t}\n\t\t// Swapping meshes and detaching only work on movable components.\n\t\tif (!Mesh->IsMovable())\n\t\t{\n\t\t\tMesh->SetMobility(EComponentMobility::Movable);\n\t\t}\n{{#if has.h_stages}}\t\tIntactMeshes[Index] = Mesh->GetStaticMesh();\n{{/if}}\t}\n{{#if has.h_collision}}\tCreateCollisionProxies();\n{{/if}}}",
+      "void {{Class}}::ResetZoneStates()\n{\n\tZoneStates.SetNum(Zones.Num());\n\tfor (int32 Index = 0; Index < Zones.Num(); ++Index)\n\t{\n\t\tF{{Short}}ZoneState& State = ZoneStates[Index];\n\t\tState.Health = Zones[Index].MaxHealth;\n{{#if has.h_armor}}\t\tState.Armor = Zones[Index].MaxArmor;\n{{/if}}\t\tState.bDestroyed = false;\n{{#if has.h_stages}}\t\tState.Stage = ComputeStage(Index);\n{{/if}}\t}\n}",
+      "UStaticMeshComponent* {{Class}}::FindMeshComponent(FName Name) const\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner || Name.IsNone())\n\t{\n\t\treturn nullptr;\n\t}\n\tTInlineComponentArray<UStaticMeshComponent*> Meshes(Owner);\n\tfor (UStaticMeshComponent* Mesh : Meshes)\n\t{\n\t\tif (Mesh && Mesh->GetFName() == Name)\n\t\t{\n\t\t\treturn Mesh;\n\t\t}\n\t}\n\treturn nullptr;\n}",
+      "float {{Class}}::ApplyZoneDamage(FName Zone, float Amount)\n{\n\treturn DamageZoneAt(FindZone(Zone), Amount);\n}",
+      "float {{Class}}::ApplyDamageToComponent(UPrimitiveComponent* HitComponent, float Amount)\n{\n\treturn DamageZoneAt(FindZoneByComponent(HitComponent), Amount);\n}",
+      "float {{Class}}::DamageZoneAt(int32 Index, float Amount)\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn 0.f;\n\t}\n{{/if}}\tif (!ZoneStates.IsValidIndex(Index) || !Zones.IsValidIndex(Index) || Amount <= 0.f || ZoneStates[Index].bDestroyed)\n\t{\n\t\treturn 0.f;\n\t}\n\tF{{Short}}ZoneState& State = ZoneStates[Index];\n\tfloat Remaining = Amount;\n{{#if has.h_armor}}\tif (State.Armor > 0.f)\n\t{\n\t\tconst float ToArmor = FMath::Min(State.Armor, Remaining * Zones[Index].ArmorAbsorption);\n\t\tState.Armor -= ToArmor;\n\t\tRemaining -= ToArmor;\n\t}\n{{/if}}\tconst float ToHealth = FMath::Min(State.Health, Remaining);\n\tState.Health -= ToHealth;\n\tState.bDestroyed = State.Health <= 0.f;\n{{#if has.h_stages}}\tState.Stage = ComputeStage(Index);\n{{/if}}\tconst float NewHealth = State.Health;\n\tRefreshZone(Index);\n\tUpdateDeath();\n\tOnZoneDamaged.Broadcast(Zones[Index].MeshComponent, NewHealth);\n\treturn ToHealth;\n}",
+      "int32 {{Class}}::FindZone(FName Zone) const\n{\n\tif (Zone.IsNone())\n\t{\n\t\treturn INDEX_NONE;\n\t}\n\tfor (int32 Index = 0; Index < Zones.Num(); ++Index)\n\t{\n\t\tif (Zones[Index].MeshComponent == Zone)\n\t\t{\n\t\t\treturn Index;\n\t\t}\n\t}\n\treturn INDEX_NONE;\n}",
+      "int32 {{Class}}::FindZoneByComponent(const UPrimitiveComponent* Component) const\n{\n\tif (!Component)\n\t{\n\t\treturn INDEX_NONE;\n\t}\n\tfor (int32 Index = 0; Index < ZoneMeshes.Num(); ++Index)\n\t{\n\t\tconst UPrimitiveComponent* Mesh = ZoneMeshes[Index];\n{{#if has.h_collision}}\t\tconst UPrimitiveComponent* Proxy = nullptr;\n\t\tif (CollisionProxies.IsValidIndex(Index))\n\t\t{\n\t\t\tProxy = CollisionProxies[Index];\n\t\t}\n\t\tif (Mesh == Component || (Proxy && Proxy == Component))\n{{else}}\t\tif (Mesh == Component)\n{{/if}}\t\t{\n\t\t\treturn Index;\n\t\t}\n\t}\n\treturn INDEX_NONE;\n}",
+      "F{{Short}}ZoneState {{Class}}::GetZoneState(FName Zone) const\n{\n\tconst int32 Index = FindZone(Zone);\n\treturn ZoneStates.IsValidIndex(Index) ? ZoneStates[Index] : F{{Short}}ZoneState();\n}",
+      "float {{Class}}::GetZoneHealthRatio(FName Zone) const\n{\n\tconst int32 Index = FindZone(Zone);\n\tif (!ZoneStates.IsValidIndex(Index) || !Zones.IsValidIndex(Index) || Zones[Index].MaxHealth <= 0.f)\n\t{\n\t\treturn 0.f;\n\t}\n\treturn ZoneStates[Index].Health / Zones[Index].MaxHealth;\n}",
+      "float {{Class}}::GetHealthRatio() const\n{\n\tfloat Sum = 0.f;\n\tfloat Weights = 0.f;\n\tfor (int32 Index = 0; Index < ZoneStates.Num() && Index < Zones.Num(); ++Index)\n\t{\n\t\tconst F{{Short}}HitZone& Zone = Zones[Index];\n\t\tif (Zone.Weight <= 0.f || Zone.MaxHealth <= 0.f)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tSum += Zone.Weight * ZoneStates[Index].Health / Zone.MaxHealth;\n\t\tWeights += Zone.Weight;\n\t}\n\treturn Weights > 0.f ? Sum / Weights : 0.f;\n}",
+      "void {{Class}}::RefreshAll()\n{\n\tfor (int32 Index = 0; Index < ZoneStates.Num(); ++Index)\n\t{\n\t\tRefreshZone(Index);\n\t}\n\tUpdateDeath();\n}",
+      "void {{Class}}::RefreshZone(int32 Index)\n{\n\tif (!ZoneStates.IsValidIndex(Index) || !Zones.IsValidIndex(Index) || !AppliedDestroyed.IsValidIndex(Index))\n\t{\n\t\treturn;\n\t}\n{{#if has.h_stages}}\tif (AppliedStages[Index] != ZoneStates[Index].Stage)\n\t{\n\t\tApplyStage(Index, ZoneStates[Index].Stage);\n\t}\n{{/if}}\tconst bool bDestroyed = ZoneStates[Index].bDestroyed;\n\tif (AppliedDestroyed[Index] == bDestroyed)\n\t{\n\t\treturn;\n\t}\n\tAppliedDestroyed[Index] = bDestroyed;\n\tif (bDestroyed)\n\t{\n{{#if has.h_death}}\t\tApplyDestroyedReactions(Index);\n{{/if}}\t\tOnZoneDestroyed.Broadcast(Zones[Index].MeshComponent);\n\t}\n{{#if has.h_death}}\telse\n\t{\n\t\tUndoDestroyedReactions(Index);\n\t}\n{{/if}}}",
+      "void {{Class}}::UpdateDeath()\n{\n\tbool bCriticalDestroyed = false;\n\tbool bAnyWeighted = false;\n\tbool bAllWeightedDestroyed = true;\n\tfor (int32 Index = 0; Index < ZoneStates.Num() && Index < Zones.Num(); ++Index)\n\t{\n\t\tconst bool bZoneDestroyed = ZoneStates[Index].bDestroyed;\n\t\tif (Zones[Index].bCritical && bZoneDestroyed)\n\t\t{\n\t\t\tbCriticalDestroyed = true;\n\t\t}\n\t\tif (Zones[Index].Weight > 0.f)\n\t\t{\n\t\t\tbAnyWeighted = true;\n\t\t\tbAllWeightedDestroyed = bAllWeightedDestroyed && bZoneDestroyed;\n\t\t}\n\t}\n\tconst bool bShouldBeDead = bCriticalDestroyed || (bAnyWeighted && bAllWeightedDestroyed);\n\tif (bShouldBeDead == bDead)\n\t{\n\t\treturn;\n\t}\n\tbDead = bShouldBeDead;\n\tif (!bDead)\n\t{\n{{#if has.sys_state}}\t\tSetState(EShipSystemState::Online);\n{{/if}}\t\treturn;\n\t}\n{{#if has.h_death}}\tApplyDeathReactions();\n{{/if}}{{#if has.sys_state}}\tSetState(EShipSystemState::Damaged);\n{{/if}}\tOnDeath.Broadcast();\n}",
+      "void {{Class}}::SetComponentsActive(const TArray<FName>& Names, bool bActive)\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner || Names.Num() == 0)\n\t{\n\t\treturn;\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(Owner);\n\tfor (UActorComponent* Component : Components)\n\t{\n\t\tif (!Component || Component == this || !Names.Contains(Component->GetFName()))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (bActive)\n\t\t{\n\t\t\tComponent->Activate(true);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tComponent->Deactivate();\n\t\t}\n\t}\n}",
+      "TArray<FString> {{Class}}::GetMeshComponentNames() const\n{\n\tTArray<FString> Names;\n\tTArray<UStaticMeshComponent*> Meshes;\n\tif (AActor* Owner = GetOwner())\n\t{\n\t\tOwner->GetComponents(Meshes);\n\t}\n#if WITH_EDITOR\n\telse if (UBlueprintGeneratedClass* BlueprintClass = Cast<UBlueprintGeneratedClass>(GetOuter()))\n\t{\n\t\t// Template in the Blueprint editor has no owner yet: read the components from the construction script.\n\t\tfor (UBlueprintGeneratedClass* GeneratedClass = BlueprintClass; GeneratedClass; GeneratedClass = Cast<UBlueprintGeneratedClass>(GeneratedClass->GetSuperClass()))\n\t\t{\n\t\t\tif (!GeneratedClass->SimpleConstructionScript)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tfor (USCS_Node* Node : GeneratedClass->SimpleConstructionScript->GetAllNodes())\n\t\t\t{\n\t\t\t\tif (Node && Node->ComponentTemplate && Node->ComponentTemplate->IsA<UStaticMeshComponent>())\n\t\t\t\t{\n\t\t\t\t\tNames.AddUnique(Node->GetVariableName().ToString());\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\t// Components declared in C++ live on the class default object.\n\t\tif (AActor* Defaults = Cast<AActor>(BlueprintClass->GetDefaultObject(false)))\n\t\t{\n\t\t\tDefaults->GetComponents(Meshes);\n\t\t}\n\t}\n#endif\n\tfor (UStaticMeshComponent* Mesh : Meshes)\n\t{\n\t\tif (Mesh)\n\t\t{\n\t\t\tNames.AddUnique(Mesh->GetName());\n\t\t}\n\t}\n\tNames.Sort();\n\treturn Names;\n}",
+      "void {{Class}}::CreateZonesFromMeshes()\n{\n\tModify();\n\tfor (const FString& Name : GetMeshComponentNames())\n\t{\n\t\tconst FName MeshName(*Name);\n\t\tif (FindZone(MeshName) == INDEX_NONE)\n\t\t{\n\t\t\tF{{Short}}HitZone Zone;\n\t\t\tZone.MeshComponent = MeshName;\n\t\t\tZones.Add(Zone);\n\t\t}\n\t}\n}",
+      "{{#if has.rep}}void {{Class}}::OnRep_ZoneStates()\n{\n\t// Before BeginPlay the meshes are not resolved yet, BeginPlay refreshes then.\n\tif (AppliedDestroyed.Num() != Zones.Num())\n\t{\n\t\treturn;\n\t}\n\tRefreshAll();\n}{{/if}}"
+    ],
+    "replicated": [
+      "ZoneStates"
+    ]
+  },
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [
+    "sys_health"
+  ]
+}
