@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "consume",
   "label": "Werte lesen von …",
   "beschreibung": "Liest Werte einer anderen Klasse: einer generierten Klasse über ihr Event oder vorhandenem C++ per Timer.",
@@ -98,7 +98,7 @@
       "{{#if src.polled}}void PollSource();{{/if}}"
     ],
     "beginPlay": [
-      "{{#if src.valid}}{{#if find.byTag}}TArray<AActor*> Tagged;\nUGameplayStatics::GetAllActorsWithTag(this, TEXT(\"{{param.findTag}}\"), Tagged);\nfor (AActor* Candidate : Tagged)\n{\n{{#if src.isActor}}\tif ({{src.type}}* Found = Cast<{{src.type}}>(Candidate)){{else}}\tif ({{src.type}}* Found = Candidate->FindComponentByClass<{{src.type}}>()){{/if}}\n\t{\n\t\t{{src.var}} = Found;\n\t\tbreak;\n\t}\n}{{/if}}{{#if find.byOwner}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>({{Owner}});{{else}}if (AActor* SourceOwner = {{Owner}})\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{#if find.byClass}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>(UGameplayStatics::GetActorOfClass(this, {{src.type}}::StaticClass()));{{else}}if (AActor* SourceOwner = UGameplayStatics::GetActorOfClass(this, SourceActorClass))\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{#if find.byReference}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>(SourceActor.Get());{{else}}if (SourceActor)\n{\n\t{{src.var}} = SourceActor->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{/if}}",
+      "{{#if src.valid}}{{#if find.byTag}}TArray<AActor*> Tagged;\nUGameplayStatics::GetAllActorsWithTag(this, TEXT(\"{{param.findTag}}\"), Tagged);\nfor (AActor* Candidate : Tagged)\n{\n{{#if src.isActor}}\tif ({{src.type}}* Found = Cast<{{src.type}}>(Candidate)){{else}}\tif ({{src.type}}* Found = Candidate->FindComponentByClass<{{src.type}}>()){{/if}}\n\t{\n\t\t{{src.var}} = Found;\n\t\tbreak;\n\t}\n}{{/if}}{{#if find.byOwner}}{{#if src.isActor}}// Over AActor, so Cast does not warn when the own class and the source are unrelated\n{{src.var}} = Cast<{{src.type}}>(static_cast<AActor*>({{Owner}}));{{else}}if (AActor* SourceOwner = {{Owner}})\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{#if find.byClass}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>(UGameplayStatics::GetActorOfClass(this, {{src.type}}::StaticClass()));{{else}}if (AActor* SourceOwner = UGameplayStatics::GetActorOfClass(this, SourceActorClass))\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{#if find.byReference}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>(SourceActor.Get());{{else}}if (SourceActor)\n{\n\t{{src.var}} = SourceActor->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{/if}}",
       "{{#if src.generated}}if ({{src.var}})\n{\n\t{{src.var}}->{{src.event}}.AddDynamic(this, &ThisClass::Handle{{src.short}}Data);\n\tHandle{{src.short}}Data({{src.var}}->GetData());\n}\nelse\n{\n\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no {{src.type}} found\"), *GetName());\n}{{/if}}",
       "{{#if src.polled}}GetWorld()->GetTimerManager().SetTimer(PollTimer, this, &ThisClass::PollSource, PollInterval, true, 0.f);{{/if}}"
     ],

@@ -20,6 +20,13 @@ export interface UhtFinding {
 
 const UNITS = /\b(ForceUnits|Units)\s*=\s*"([^"]*)"/g;
 
+/**
+ * Engine-Funktionen, die es in UE 5.8 nicht (mehr) gibt. Jeder Eintrag stammt aus einem echten Build-Fehler.
+ */
+export const MISSING_IN_UE58: readonly { pattern: RegExp; name: string; instead: string }[] = [
+  { pattern: /(->|\.)IsMovable\s*\(/g, name: 'IsMovable()', instead: 'SetMobility(EComponentMobility::Movable) direkt aufrufen, das tut nichts, wenn die Komponente schon beweglich ist' },
+];
+
 /** Prüft C++-Text (erzeugten Code oder ein Schnipsel aus dem Katalog) gegen die bekannten UHT-Regeln. */
 export function checkUhtRules(code: string): UhtFinding[] {
   const findings: UhtFinding[] = [];
@@ -33,6 +40,12 @@ export function checkUhtRules(code: string): UhtFinding[] {
         line,
         message: `${m[1]}="${unit}" kennt Unreal nicht. Mit UE 5.8 geprüft sind: ${VERIFIED_UNITS.join(', ')}. Andere Einheiten in den ToolTip schreiben.`,
       });
+    }
+  }
+  for (const missing of MISSING_IN_UE58) {
+    for (const m of code.matchAll(missing.pattern)) {
+      const line = code.slice(0, m.index ?? 0).split('\n').length;
+      findings.push({ line, message: `${missing.name} gibt es in UE 5.8 nicht. Stattdessen: ${missing.instead}.` });
     }
   }
   return findings;
