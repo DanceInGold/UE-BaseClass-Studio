@@ -1,0 +1,60 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "h_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: Konsolenbefehle zum Auflisten, Schaden machen, Töten und Reparieren, dazu eine Anzeige von Leben, Panzerung und Stufe an jedem Mesh. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken in der Welt der Konsole. Schaden wirkt nur, wo Authority ist (Server bzw. Standalone)."
+  },
+  "parameter": [
+    {
+      "key": "drawByDefault",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Logs every hit and draws health, armor and stage at each zone mesh. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDebugHealth = {{param.drawByDefault}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the state of all zones to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogZones() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsHealthDebugOn() const;",
+      "void DrawZoneDebug();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawZoneDebug, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = log every hit and draw health, armor and stage at every zone of every {{Short}} component.\"));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log all zones of all {{Short}} components.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Health = *It;\n\t\tif (!Health || Health->IsTemplate() || Health->GetWorld() != World || !Health->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Health->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tHealth->LogZones();\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}DamageCommand(\n\tTEXT(\"bcs.{{Short}}.Damage\"),\n\tTEXT(\"bcs.{{Short}}.Damage <Zone> <Amount> [ActorFilter]: damage one zone.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 2)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <Zone> <Amount> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Damage\"));\n\t\treturn;\n\t}\n\tconst FName Zone(*Args[0]);\n\tconst float Amount = FCString::Atof(*Args[1]);\n\tconst FString Filter = Args.Num() > 2 ? Args[2] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Health = *It;\n\t\tif (!Health || Health->IsTemplate() || Health->GetWorld() != World || !Health->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Health->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst float Lost = Health->ApplyZoneDamage(Zone, Amount);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s lost %.1f health.\"), *Health->GetOwner()->GetName(), *Zone.ToString(), Lost);\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}KillCommand(\n\tTEXT(\"bcs.{{Short}}.Kill\"),\n\tTEXT(\"bcs.{{Short}}.Kill [Zone] [ActorFilter]: destroy one zone, or all zones without a zone name. Use * for all zones with a filter.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString ZoneArg = Args.Num() > 0 ? Args[0] : FString(TEXT(\"*\"));\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Health = *It;\n\t\tif (!Health || Health->IsTemplate() || Health->GetWorld() != World || !Health->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Health->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (const F{{Short}}HitZone& Zone : Health->Zones)\n\t\t{\n\t\t\tif (ZoneArg == TEXT(\"*\") || Zone.MeshComponent == FName(*ZoneArg))\n\t\t\t{\n\t\t\t\tHealth->ApplyZoneDamage(Zone.MeshComponent, TNumericLimits<float>::Max());\n\t\t\t}\n\t\t}\n\t}\n}));\n{{#if has.h_repair}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}RepairCommand(\n\tTEXT(\"bcs.{{Short}}.Repair\"),\n\tTEXT(\"bcs.{{Short}}.Repair [ActorFilter]: restore all zones to full.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Health = *It;\n\t\tif (!Health || Health->IsTemplate() || Health->GetWorld() != World || !Health->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Health->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tHealth->RepairAll();\n\t}\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsHealthDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDebugHealth || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogZones() const\n{\n\tconst FString OwnerName = GetOwner() ? GetOwner()->GetName() : FString(TEXT(\"?\"));\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: health %.0f%%, dead %d, %d zones\"), *OwnerName, GetHealthRatio() * 100.f, bDead ? 1 : 0, Zones.Num());\n\tfor (int32 Index = 0; Index < Zones.Num(); ++Index)\n\t{\n\t\tconst F{{Short}}ZoneState State = ZoneStates.IsValidIndex(Index) ? ZoneStates[Index] : F{{Short}}ZoneState();\n\t\tconst bool bFound = ZoneMeshes.IsValidIndex(Index) && ZoneMeshes[Index];\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s: health %.1f / %.1f{{#if has.h_armor}}, armor %.1f / %.1f{{/if}}{{#if has.h_stages}}, stage %d{{/if}}, destroyed %d, critical %d, weight %.2f%s\"),\n\t\t\t*Zones[Index].MeshComponent.ToString(), State.Health, Zones[Index].MaxHealth,{{#if has.h_armor}} State.Armor, Zones[Index].MaxArmor,{{/if}}{{#if has.h_stages}} State.Stage,{{/if}}\n\t\t\tState.bDestroyed ? 1 : 0, Zones[Index].bCritical ? 1 : 0, Zones[Index].Weight, bFound ? TEXT(\"\") : TEXT(\" (MESH NOT FOUND)\"));\n\t}\n}",
+      "void {{Class}}::DrawZoneDebug()\n{\n#if ENABLE_DRAW_DEBUG\n\tif (!IsHealthDebugOn())\n\t{\n\t\treturn;\n\t}\n\tfor (int32 Index = 0; Index < Zones.Num() && Index < ZoneStates.Num() && Index < ZoneMeshes.Num(); ++Index)\n\t{\n\t\tconst UStaticMeshComponent* Mesh = ZoneMeshes[Index];\n\t\tif (!Mesh)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst F{{Short}}ZoneState& State = ZoneStates[Index];\n\t\tconst FString Text = FString::Printf(TEXT(\"%s\\nHP %.0f/%.0f{{#if has.h_armor}}  AR %.0f/%.0f{{/if}}{{#if has.h_stages}}  Stage %d{{/if}}%s\"),\n\t\t\t*Zones[Index].MeshComponent.ToString(), State.Health, Zones[Index].MaxHealth,{{#if has.h_armor}} State.Armor, Zones[Index].MaxArmor,{{/if}}{{#if has.h_stages}} State.Stage,{{/if}}\n\t\t\tState.bDestroyed ? TEXT(\"  DESTROYED\") : TEXT(\"\"));\n\t\tconst FColor Color = State.bDestroyed ? FColor::Red : (Zones[Index].bCritical ? FColor::Orange : FColor::Green);\n\t\tDrawDebugString(GetWorld(), Mesh->GetComponentLocation(), Text, nullptr, Color, 0.1f, true);\n\t}\n#endif\n}"
+    ]
+  },
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "h_zones"
+  ],
+  "schliesstAus": []
+}

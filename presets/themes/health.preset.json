@@ -15,14 +15,16 @@
     "h_collision",
     "h_death",
     "h_ue_damage",
-    "h_repair"
+    "h_repair",
+    "h_debug"
   ],
   "standardAktiv": [
     "h_zones",
     "h_armor",
     "h_stages",
     "h_death",
-    "h_ue_damage"
+    "h_ue_damage",
+    "h_debug"
   ],
   "empfohleneModule": [],
   "multiplayer": {

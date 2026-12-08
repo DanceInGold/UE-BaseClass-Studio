@@ -94,6 +94,15 @@ describe('Preset Health', () => {
     expect(cpp).toContain('void UHullHealthComponentBase::OnRep_ZoneStates()');
   });
 
+  it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
+    const { cpp, h } = gen(['h_repair']);
+    for (const cmd of ['List', 'Damage', 'Kill', 'Repair', 'Debug']) expect(cpp).toContain(`TEXT("bcs.HullHealth.${cmd}")`);
+    expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
+    expect(h).toContain('void LogZones() const;');
+    expect(gen([]).cpp).not.toContain('bcs.HullHealth.Repair');
+    expect(gen([], ['h_debug']).cpp).not.toContain('bcs.HullHealth');
+  });
+
   it('nimmt Panzerung in die Reparatur auf, wenn sie aktiv ist', () => {
     expect(gen(['h_repair']).h).toContain('void RepairZone(FName Zone, float HealthAmount, float ArmorAmount);');
     expect(gen(['h_repair'], ['h_armor']).h).toContain('void RepairZone(FName Zone, float HealthAmount);');

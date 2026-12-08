@@ -19,6 +19,7 @@ Ein Health-Component, das man in einen Blueprint steckt (Schiff, Station, Fahrze
 | **Reaktionen bei Zerstörung** `h_death` | ✓ | Zonen | `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed` | `ActivateOnDeath`, `DestroyOwnerAfter` (s) | |
 | **Unreal-Schaden empfangen** `h_ue_damage` | ✓ | Zonen | | `FallbackZone` | reagiert auf `ApplyPointDamage` und `ApplyRadialDamage` |
 | **Reparatur** `h_repair` | | Zonen | | | `RepairZone`, `RepairAll` |
+| **Debug und Konsolenbefehle** `h_debug` | ✓ | Zonen | | `bDebugHealth` | `LogZones`, Konsolenbefehle `bcs.<Kurzname>.*`, Anzeige an jedem Mesh. Nicht in Shipping-Builds |
 
 Parameter in der App: Lebenspunkte und Panzerung, mit denen neue Zonen starten, der Panzerungs-Anteil und die Zeit bis zum Entfernen des Besitzers. Alles andere stellt man pro Blueprint im Unreal-Editor ein.
 
@@ -89,6 +90,20 @@ stateDiagram-v2
 Hat eine Stufe kein Mesh, bleibt das Mesh der Stufe davor. Wird eine Stufe übersprungen (großer Treffer), starten trotzdem die Effekte aller dazwischen. Reparatur schaltet die Effekte der verlassenen Stufen wieder ab und setzt das Mesh zurück.
 
 **Effekte und Sound** laufen bewusst über „Komponenten per Name aktivieren“: Niagara-System, Audio-Component oder Licht in den Blueprint legen, *Auto Activate* aus, Namen in die Stufe eintragen. So braucht das generierte Modul keine Abhängigkeit auf Niagara, und die Effekte sitzen schon an der richtigen Stelle. Dasselbe gilt für eigene Components wie Sinken: Sie bekommen `Activate`, ihr Tick läuft erst dann, und im Blueprint gibt es das Event *On Component Activated*.
+
+## Debuggen und Testen zur Laufzeit
+
+Mit `h_debug` (Standard an) lässt sich alles im laufenden Spiel über die Konsole (Taste `^` bzw. `` ` ``) prüfen, ohne Blueprint-Code. `<Kurzname>` ist der Klassenname ohne `Component`, bei `HealthComponent` also `Health`. Der optionale Filter schränkt auf Besitzer ein, deren Name den Text enthält.
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.Health.List [Filter]` | schreibt alle Zonen mit Leben, Panzerung, Stufe, zerstört, kritisch und Gewicht ins Output Log. Zonen, deren Mesh nicht gefunden wurde, sind markiert |
+| `bcs.Health.Damage <Zone> <Menge> [Filter]` | Schaden auf eine Zone, z. B. `bcs.Health.Damage Hull 250 Frigate` |
+| `bcs.Health.Kill [Zone] [Filter]` | zerstört eine Zone, ohne Angabe oder mit `*` alle. Zum Testen von Sinken und Tod |
+| `bcs.Health.Repair [Filter]` | alles auf voll (nur mit Baustein *Reparatur*) |
+| `bcs.Health.Debug 1` | Anzeige für alle: Name, Leben, Panzerung und Stufe über jedem Zonen-Mesh (grün, kritisch orange, zerstört rot), dazu jeder Treffer im Output Log. `0` schaltet ab |
+
+Pro Instanz gibt es dasselbe über das Häkchen `bDebugHealth` im Details-Panel, aus Blueprints über `LogZones`. Befehle, CVar und Anzeige werden in Shipping-Builds nicht mitgebaut. Schaden aus der Konsole wirkt nur, wo der Rechner Authority hat (Standalone, Listen-Server).
 
 ## Einrichten im Unreal-Editor
 

@@ -23,6 +23,7 @@ typedef char16_t TCHAR;
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
 #define WITH_EDITOR 1
+#define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
 #define UE_LOG(Category, Verbosity, Format, ...) ((void)(Format), ((void)(__VA_ARGS__)))
 
@@ -35,6 +36,10 @@ public:
 	FString() = default;
 	FString(const TCHAR*) {}
 	const TCHAR* operator*() const { return u""; }
+	bool IsEmpty() const { return true; }
+	bool Contains(const FString&) const { return false; }
+	template <typename... Args>
+	static FString Printf(const TCHAR*, Args...) { return FString(); }
 	bool operator==(const FString&) const { return true; }
 	bool operator!=(const FString&) const { return false; }
 };
@@ -50,6 +55,11 @@ public:
 	bool operator!=(const FName&) const { return false; }
 };
 enum EName { NAME_None };
+
+struct FCString
+{
+	static float Atof(const TCHAR*) { return 0.f; }
+};
 
 struct FNumberFormattingOptions
 {
@@ -120,9 +130,13 @@ struct FColor
 {
 	static const FColor Cyan;
 	static const FColor Red;
+	static const FColor Green;
+	static const FColor Orange;
 };
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
+inline const FColor FColor::Green;
+inline const FColor FColor::Orange;
 
 struct FMath
 {
@@ -206,6 +220,7 @@ public:
 	virtual UWorld* GetWorld() const { return nullptr; }
 	FString GetName() const { return FString(); }
 	FName GetFName() const { return FName(); }
+	bool IsTemplate() const { return false; }
 	UObject* GetOuter() const { return nullptr; }
 	bool Modify(bool bAlwaysMarkDirty = true) { return true; }
 	template <typename T> bool IsA() const { return true; }
