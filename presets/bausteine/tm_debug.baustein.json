@@ -1,0 +1,55 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tm_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: alle Werte loggen, neu lesen, Kontakte wählen, zoomen und an das Turmsystem übergeben per Konsole, dazu eine Statuszeile auf dem Bildschirm und der Klickradius auf der Karte. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tm_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle wirken auf die Terminals in der Welt der Konsole."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "Engine/Engine.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Status line on screen and click radius on the map. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes actor, sources and the values of all modules to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogTerminal() const;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;"
+    ],
+    "tick": [
+      "#if !UE_BUILD_SHIPPING\nif (IsDebugOn() && GEngine)\n{\n\tconst AActor* DebugActor = GetTerminalActor();\n\tFString Line = FString::Printf(TEXT(\"%s -> %s\"), *GetName(), DebugActor ? *DebugActor->GetName() : TEXT(\"no actor\"));\n{{#if has.tm_map}}\tLine += FString::Printf(TEXT(\"  contacts %d  radius %.0f m  selected %s\"), Contacts.Num(), MapRange / 100.f, GetSelectedContact() ? *GetSelectedContact()->GetName() : TEXT(\"none\"));\n{{/if}}{{#if has.tm_aim}}\tLine += FString::Printf(TEXT(\"  turret %s (%d systems)\"), GetHandedOverContact() ? *GetHandedOverContact()->GetName() : TEXT(\"none\"), GetTurretSystems().Num());\n{{/if}}{{#if has.tm_status}}\tLine += FString::Printf(TEXT(\"  systems %d\"), Systems.Num());\n{{/if}}\tGEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Cyan, Line);\n}\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = show a status line on screen for every {{Short}} and draw the click radius around the contacts on its map.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose shown actor contains Filter in its name. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = Item->GetTerminalActor();\n\t\t\tif (!Filter.IsEmpty() && (!ItemActor || !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log actor, sources and all module values of every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogTerminal();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}RefreshCommand(\n\tTEXT(\"bcs.{{Short}}.Refresh\"),\n\tTEXT(\"bcs.{{Short}}.Refresh [ActorFilter]: read all modules of every {{Short}} now.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.RefreshTerminal();\n\t});\n}));\n{{#if has.tm_map}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}SelectCommand(\n\tTEXT(\"bcs.{{Short}}.Select\"),\n\tTEXT(\"bcs.{{Short}}.Select <ContactName> [ActorFilter]: select the contact whose name contains ContactName on the map.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <ContactName> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Select\"));\n\t\treturn;\n\t}\n\tconst FString Name = Args[0];\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [&Name]({{Class}}& Item)\n\t{\n\t\tfor (const FTerminalContact& Contact : Item.GetContacts())\n\t\t{\n\t\t\tif (Contact.Actor && Contact.Name.ToString().Contains(Name))\n\t\t\t{\n\t\t\t\tconst bool bOk = Item.SelectContact(Contact.Actor);\n\t\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: select %s -> %s\"), *Item.GetName(), *Contact.Name.ToString(), bOk ? TEXT(\"ok\") : TEXT(\"failed\"));\n\t\t\t\treturn;\n\t\t\t}\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: no contact matches %s\"), *Item.GetName(), *Name);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}NextCommand(\n\tTEXT(\"bcs.{{Short}}.Next\"),\n\tTEXT(\"bcs.{{Short}}.Next [ActorFilter]: select the next contact on the map.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.SelectNextContact();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ClearCommand(\n\tTEXT(\"bcs.{{Short}}.Clear\"),\n\tTEXT(\"bcs.{{Short}}.Clear [ActorFilter]: clear the selection on the map.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.ClearContactSelection();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ZoomCommand(\n\tTEXT(\"bcs.{{Short}}.Zoom\"),\n\tTEXT(\"bcs.{{Short}}.Zoom <in|out|RadiusInMeters> [ActorFilter]: zoom the map one step or set its radius.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <in|out|RadiusInMeters> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Zoom\"));\n\t\treturn;\n\t}\n\tconst FString Mode = Args[0];\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [&Mode]({{Class}}& Item)\n\t{\n\t\tif (Mode == TEXT(\"in\"))\n\t\t{\n\t\t\tItem.ZoomIn();\n\t\t}\n\t\telse if (Mode == TEXT(\"out\"))\n\t\t{\n\t\t\tItem.ZoomOut();\n\t\t}\n\t\telse\n\t\t{\n\t\t\tItem.SetMapRange(FCString::Atof(*Mode) * 100.f);\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: map radius %.0f m\"), *Item.GetName(), Item.MapRange / 100.f);\n\t});\n}));\n{{/if}}{{#if has.tm_aim}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}HandOverCommand(\n\tTEXT(\"bcs.{{Short}}.HandOver\"),\n\tTEXT(\"bcs.{{Short}}.HandOver [ActorFilter]: hand the selected contact to the turret systems.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tconst int32 Count = Item.HandOverSelectedContact();\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: handed over to %d turret systems\"), *Item.GetName(), Count);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}AimClearCommand(\n\tTEXT(\"bcs.{{Short}}.AimClear\"),\n\tTEXT(\"bcs.{{Short}}.AimClear [ActorFilter]: release the aim point of the turret systems.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.ClearTurretAim();\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogTerminal() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetTerminalActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: terminal for %s, refresh every %.2f s\"), *GetName(), Actor ? *Actor->GetName() : TEXT(\"no actor\"), RefreshInterval);\n\tfor (UObject* Source : GetTerminalSources())\n\t{\n\t\tconst bool bHasData = CastField<FStructProperty>(Source->GetClass()->FindPropertyByName(TEXT(\"Data\"))) != nullptr;\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  source %s%s\"), *Source->GetName(), bHasData ? TEXT(\" (publishes Data)\") : TEXT(\"\"));\n\t}\n{{#if has.tm_nav}}\tUE_LOG(LogTemp, Display, TEXT(\"  position %s, rotation %s, heading %.1f deg, speed %.1f m/s\"), *NavState.Location.ToString(), *NavState.Rotation.ToString(), NavState.Heading, NavState.Speed / 100.f);\n\tUE_LOG(LogTemp, Display, TEXT(\"  rudder %s %.1f deg, throttle %s %.2f\"), NavState.bHasRudder ? TEXT(\"found\") : TEXT(\"missing\"), NavState.RudderAngle, NavState.bHasThrottle ? TEXT(\"found\") : TEXT(\"missing\"), NavState.Throttle);\n{{/if}}{{#if has.tm_map}}\tUE_LOG(LogTemp, Display, TEXT(\"  map radius %.0f m, %s up, %d contacts, selected %s\"), MapRange / 100.f, bHeadingUp ? TEXT(\"heading\") : TEXT(\"north\"), Contacts.Num(), GetSelectedContact() ? *GetSelectedContact()->GetName() : TEXT(\"none\"));\n\tfor (const FTerminalContact& Contact : Contacts)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    %s: %.0f m, bearing %.0f deg, map (%.2f, %.2f)%s%s%s\"), *Contact.Name.ToString(), Contact.Distance / 100.f, Contact.Bearing, Contact.MapPosition.X, Contact.MapPosition.Y,\n\t\t\tContact.bOnMap ? TEXT(\"\") : TEXT(\" off map\"), Contact.bSelected ? TEXT(\" selected\") : TEXT(\"\"), Contact.bHandedOver ? TEXT(\" turret\") : TEXT(\"\"));\n\t}\n{{/if}}{{#if has.tm_aim}}\tUE_LOG(LogTemp, Display, TEXT(\"  handed over %s, %d turret systems take %s\"), GetHandedOverContact() ? *GetHandedOverContact()->GetName() : TEXT(\"none\"), GetTurretSystems().Num(), *AimFunction.ToString());\n{{/if}}{{#if has.tm_status}}\tfor (const FTerminalSystemStatus& Status : Systems)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    %s: %s (state %s, online %d, heat %.2f, overheated %d, health %.2f, dead %d)\"), *Status.Name, SystemStateName(Status.State), *Status.StateText,\n\t\t\tStatus.bOnline ? 1 : 0, Status.Heat, Status.bOverheated ? 1 : 0, Status.HealthRatio, Status.bDead ? 1 : 0);\n\t}\n{{/if}}#endif\n}"
+    ]
+  }
+}

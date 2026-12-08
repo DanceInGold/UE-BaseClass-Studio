@@ -505,7 +505,14 @@ function generateClass(
       }
     } else if (!('finder' in spec.features)) {
       aim = { expr: 'nullptr', input: false };
-      issues.push({ severity: 'warning', code: 'aim', className: spec.name, featureId: 'rotate', message: '„Auf Ziel ausrichten“ hat ohne „Ziele mit Tag finden“ kein Ziel. Entweder die Zielsuche einschalten oder das Ziel von einem gelesenen Wert nehmen.' });
+      // Mit einem Ausrichtungspunkt von außen (z. B. vom Terminal) hat die Klasse trotzdem ein Ziel.
+      if (!('t_aim' in spec.features)) {
+        issues.push({ severity: 'warning', code: 'aim', className: spec.name, featureId: 'rotate', message: '„Auf Ziel ausrichten“ hat ohne „Ziele mit Tag finden“ kein Ziel. Entweder die Zielsuche einschalten oder das Ziel von einem gelesenen Wert nehmen.' });
+      }
+    }
+    // Ein von außen gesetzter Ausrichtungspunkt hat Vorrang vor eigener Zielsuche und gelesenem Ziel.
+    if ('t_aim' in spec.features) {
+      aim = { ...aim, expr: aim.expr === 'nullptr' ? 'ExternalAimTarget.Get()' : `(ExternalAimTarget.IsValid() ? ExternalAimTarget.Get() : ${aim.expr})` };
     }
   }
 
@@ -690,7 +697,7 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
     for (const n of [names.user, names.base]) {
       if (existing.has(n)) issues.push({ severity: 'error', code: 'name', className: spec.name, message: `${n} gibt es im Projekt schon.` });
     }
-    const needsShort = m.provides || 'decide' in spec.features || ['debug', 'e_debug', 't_debug', 'h_debug'].some((id) => id in spec.features);
+    const needsShort = m.provides || 'decide' in spec.features || ['debug', 'e_debug', 't_debug', 'h_debug', 'tm_debug'].some((id) => id in spec.features);
     if (needsShort) {
       const other = seenShort.get(names.short);
       if (other && other !== spec.name) {

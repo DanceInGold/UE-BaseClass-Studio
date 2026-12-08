@@ -421,3 +421,96 @@ describe('Zahlen', () => {
     expect(floatLiteral(1e-7)).toBe('1e-7f');
   });
 });
+
+describe('Preset Terminal', () => {
+  const gen = (off: string[] = [], tweak: (spec: ReturnType<typeof createClass>) => ReturnType<typeof createClass> = (s) => s) => {
+    let spec = createClass(catalog, 'terminal', 'TerminalWidget');
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    spec = tweak(spec);
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { r, h: file(r.files, 'Generated/TerminalWidgetBase.h'), cpp: file(r.files, 'Generated/TerminalWidgetBase.cpp') };
+  };
+
+  it('ist ein Widget mit allen Modulen als Standard', () => {
+    const spec = createClass(catalog, 'terminal', 'TerminalWidget');
+    expect(spec.baseType).toBe('UserWidget');
+    expect(Object.keys(spec.features).sort()).toEqual(['tm_aim', 'tm_core', 'tm_debug', 'tm_map', 'tm_nav', 'tm_status']);
+  });
+
+  it('liest jedes aktive Modul beim Aktualisieren, ausgeschaltete Module fehlen ganz', () => {
+    const all = gen();
+    for (const call of ['RefreshNav();', 'RefreshContacts();', 'RefreshSystems();']) expect(all.cpp).toContain(call);
+    const noMap = gen(['tm_map']);
+    expect(noMap.cpp).not.toContain('RefreshContacts');
+    expect(noMap.h).not.toContain('NativePaint');
+    // Die Übergabe an das Turmsystem braucht die Karte und fällt mit ihr weg
+    expect(noMap.h).not.toContain('HandOverToTurret');
+    expect(noMap.cpp).not.toContain('bcs.Terminal.Zoom');
+    expect(gen(['tm_status']).cpp).not.toContain('RefreshSystems');
+  });
+
+  it('liest Werte per Name aus den Komponenten, nicht über feste Klassen', () => {
+    const { cpp, h } = gen();
+    expect(cpp).toContain('FindPropertyByName(TEXT("Data"))');
+    expect(h).toContain('FName ContactListField = TEXT("DetectedActors");');
+    expect(h).toContain('FName AimFunction = TEXT("SetAimTarget");');
+    expect(h).toContain('FName HealthField = TEXT("HealthRatio");');
+  });
+
+  it('übergibt bei jeder Wahl, außer die automatische Übergabe ist aus', () => {
+    expect(gen().h).toContain('bool bAutoHandOver = true;');
+    expect(gen([], (s) => setParam(s, 'tm_aim', 'autoHandOver', false)).h).toContain('bool bAutoHandOver = false;');
+    expect(gen().cpp).toContain('HandOverToTurret(Contact);');
+  });
+
+  it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
+    const { cpp, h } = gen();
+    for (const cmd of ['List', 'Refresh', 'Select', 'Next', 'Clear', 'Zoom', 'HandOver', 'AimClear', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
+    expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
+    expect(h).toContain('void LogTerminal() const;');
+    expect(gen(['tm_debug']).cpp).not.toContain('bcs.Terminal');
+  });
+
+  it('verträgt sich mit Erfassungs- und Turmsystem im selben Projekt', () => {
+    const terminal = createClass(catalog, 'terminal', 'TerminalWidget');
+    const detection = createClass(catalog, 'detection', 'ShipDetectionComponent');
+    const turret = enableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 't_aim').spec;
+    const r = generateProject(catalog, { ...project(terminal), classes: [terminal, detection, turret] });
+    expect(errors(r)).toEqual([]);
+    expect(r.issues).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    for (const t of ['struct SPACEGAME_API FTerminalContact', 'struct SPACEGAME_API FDetectedActor', 'enum class ETerminalSystemState']) {
+      expect(shared.split(t).length - 1).toBe(1);
+    }
+  });
+});
+
+describe('Turmsystem: Ausrichtungspunkt von außen', () => {
+  const build = (ids: string[]) => {
+    let spec = createClass(catalog, 'turret', 'AimComponent');
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { r, cpp: file(r.files, 'Generated/AimComponentBase.cpp'), h: file(r.files, 'Generated/AimComponentBase.h') };
+  };
+
+  it('schaltet „Auf Ziel ausrichten“ mit ein und hat Vorrang vor der eigenen Zielsuche', () => {
+    const { cpp, h } = build(['t_aim', 'finder']);
+    expect(h).toContain('void SetAimTarget(AActor* Target);');
+    expect(cpp).toContain('AActor* Target = (ExternalAimTarget.IsValid() ? ExternalAimTarget.Get() : GetBestTarget());');
+  });
+
+  it('braucht keine eigene Zielsuche und warnt dann nicht', () => {
+    const { r, cpp } = build(['t_aim']);
+    expect(r.issues.map((i) => i.code)).not.toContain('aim');
+    expect(cpp).toContain('AActor* Target = ExternalAimTarget.Get();');
+  });
+
+  it('ist per Konsole testbar', () => {
+    const { cpp, h } = build(['t_aim']);
+    for (const cmd of ['Aim', 'AimClear']) expect(cpp).toContain(`TEXT("bcs.Aim.${cmd}")`);
+    expect(h).toContain('void LogTurret() const;');
+    expect(cpp).toContain('aim point %s');
+  });
+});

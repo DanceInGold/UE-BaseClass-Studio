@@ -180,6 +180,12 @@ flowchart LR
     p_over[Energie: Überlast-Abschaltung] --> p_load[Energie: Verbraucher-Last]
     p_over --> p_out[Energie: Leistung]
     ui_bind[Anzeige: Gelesene Werte anzeigen] --> consume[Werte lesen von …]
+    t_aim[Turmsystem: Ausrichtungspunkt von außen] --> rotate[Auf Ziel ausrichten]
+    tm_nav[Terminal: Lageanzeige] --> tm_core[Terminal: Grundgerüst]
+    tm_map[Terminal: Kontaktkarte] --> tm_core
+    tm_aim[Terminal: Kontakt an Turmsystem übergeben] --> tm_map
+    tm_status[Terminal: Live-Status] --> tm_core
+    tm_debug[Terminal: Debug und Konsolenbefehle] --> tm_core
 ```
 
 Pfeil bedeutet „benötigt“.
