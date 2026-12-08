@@ -64,7 +64,8 @@ jobs:
         with:
           workspaces: app/src-tauri
       - name: Platzhalter für die gebaute Oberfläche
-        run: node -e "require('fs').mkdirSync('app/dist', { recursive: true })"
+        run: |
+          node -e "require('fs').mkdirSync('app/dist', { recursive: true })"
       - name: cargo check
         working-directory: app/src-tauri
         run: cargo check --locked
