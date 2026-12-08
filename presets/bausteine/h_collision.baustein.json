@@ -1,0 +1,33 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "h_collision",
+  "label": "Ersatz-Kollision",
+  "beschreibung": "Optional pro Zone ein einfaches Kollisionsmesh, das die Kollision des sichtbaren Meshs ersetzt. Treffer darauf zählen für die Zone.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Jeder Rechner legt die Kollision beim Start gleich an."
+  },
+  "parameter": [],
+  "ausgaben": [],
+  "slots": {
+    "protectedProperties": [
+      "/** Hidden collision component per zone, created in BeginPlay when the zone has a collision mesh. */\nUPROPERTY(Transient)\nTArray<TObjectPtr<UStaticMeshComponent>> CollisionProxies;"
+    ],
+    "protectedFunctions": [
+      "void CreateCollisionProxies();"
+    ],
+    "definitions": [
+      "void {{Class}}::CreateCollisionProxies()\n{\n\tCollisionProxies.SetNum(Zones.Num());\n\tAActor* Owner = GetOwner();\n\tfor (int32 Index = 0; Index < Zones.Num(); ++Index)\n\t{\n\t\tUStaticMeshComponent* Visible = ZoneMeshes[Index];\n\t\tUStaticMesh* ReplacementMesh = Zones[Index].CollisionMesh;\n\t\tif (!Owner || !Visible || !ReplacementMesh)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Visible->IsSimulatingPhysics())\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: %s simulates physics and keeps its own collision. Set the simple collision in the mesh asset instead.\"), *GetName(), *Visible->GetName());\n\t\t\tcontinue;\n\t\t}\n\t\tUStaticMeshComponent* Proxy = NewObject<UStaticMeshComponent>(Owner);\n\t\tProxy->SetMobility(EComponentMobility::Movable);\n\t\tProxy->SetStaticMesh(ReplacementMesh);\n\t\tProxy->SetupAttachment(Visible);\n\t\tProxy->SetCollisionObjectType(Visible->GetCollisionObjectType());\n\t\tProxy->SetCollisionResponseToChannels(Visible->GetCollisionResponseToChannels());\n\t\tProxy->SetCollisionEnabled(Visible->GetCollisionEnabled());\n\t\tProxy->SetGenerateOverlapEvents(Visible->GetGenerateOverlapEvents());\n\t\tProxy->SetHiddenInGame(true);\n\t\tProxy->SetCastShadow(false);\n\t\tProxy->RegisterComponent();\n\t\tVisible->SetCollisionEnabled(ECollisionEnabled::NoCollision);\n\t\tCollisionProxies[Index] = Proxy;\n\t}\n}"
+    ]
+  },
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "h_zones"
+  ],
+  "schliesstAus": []
+}

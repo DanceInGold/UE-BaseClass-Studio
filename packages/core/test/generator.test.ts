@@ -38,6 +38,75 @@ describe('Snapshots', () => {
     expect(errors(r)).toEqual([]);
     for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'weapon-replicated', f.path));
   });
+
+  it('Health mit allen Funktionen und Replikation', async () => {
+    let spec = createClass(catalog, 'health', 'ShipHealthComponent');
+    for (const id of ['h_collision', 'h_repair', 'sys_state', 'rep']) spec = enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'health-full-replicated', f.path));
+  });
+});
+
+describe('Preset Health', () => {
+  const gen = (ids: string[], off: string[] = []) => {
+    let spec = createClass(catalog, 'health', 'HullHealthComponent');
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return {
+      h: file(r.files, 'Generated/HullHealthComponentBase.h'),
+      cpp: file(r.files, 'Generated/HullHealthComponentBase.cpp'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('verträgt sich nicht mit dem Systembaustein Schaden', () => {
+    const r = enableFeature(catalog, createClass(catalog, 'health'), 'sys_health');
+    expect(r.blocked).toBeTruthy();
+  });
+
+  it('nimmt Panzerung komplett heraus, wenn sie aus ist', () => {
+    const { shared, cpp } = gen([], ['h_armor']);
+    expect(shared).not.toContain('Armor');
+    expect(cpp).not.toContain('Armor');
+    expect(shared).toContain('float HealthRatioAtOrBelow');
+  });
+
+  it('legt Ersatz-Kollision nur mit dem Baustein an und erkennt Treffer darauf', () => {
+    expect(gen([]).cpp).not.toContain('CollisionProxies');
+    const { cpp, shared } = gen(['h_collision']);
+    expect(shared).toContain('TObjectPtr<UStaticMesh> CollisionMesh');
+    expect(cpp).toContain('CreateCollisionProxies();');
+    expect(cpp).toContain('Proxy == Component');
+  });
+
+  it('meldet den Tod an die Systembasis, wenn Zustand aktiv ist', () => {
+    expect(gen([]).cpp).not.toContain('EShipSystemState');
+    expect(gen(['sys_state']).cpp).toContain('SetState(EShipSystemState::Damaged);');
+  });
+
+  it('repliziert den Zonen-Zustand und frischt Clients per OnRep auf', () => {
+    const { h, cpp } = gen(['rep']);
+    expect(h).toContain('ReplicatedUsing=OnRep_ZoneStates');
+    expect(cpp).toContain('DOREPLIFETIME(UHullHealthComponentBase, ZoneStates);');
+    expect(cpp).toContain('void UHullHealthComponentBase::OnRep_ZoneStates()');
+  });
+
+  it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
+    const { cpp, h } = gen(['h_repair']);
+    for (const cmd of ['List', 'Damage', 'Kill', 'Repair', 'Debug']) expect(cpp).toContain(`TEXT("bcs.HullHealth.${cmd}")`);
+    expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
+    expect(h).toContain('void LogZones() const;');
+    expect(gen([]).cpp).not.toContain('bcs.HullHealth.Repair');
+    expect(gen([], ['h_debug']).cpp).not.toContain('bcs.HullHealth');
+  });
+
+  it('nimmt Panzerung in die Reparatur auf, wenn sie aktiv ist', () => {
+    expect(gen(['h_repair']).h).toContain('void RepairZone(FName Zone, float HealthAmount, float ArmorAmount);');
+    expect(gen(['h_repair'], ['h_armor']).h).toContain('void RepairZone(FName Zone, float HealthAmount);');
+  });
 });
 
 describe('Dateien und Konventionen (FR-G01 bis FR-G03)', () => {
@@ -265,6 +334,7 @@ describe('Alle Kombinationen der Testmatrix', () => {
         expect(code.split(open).length, `${f.path} ${open}${close}`).toBe(code.split(close).length);
       }
       expect(f.content, f.path).not.toMatch(/\n\n\n/);
+      expect(f.content, `${f.path}: mit Leerzeichen statt Tab eingerückt`).not.toMatch(/^ {4}/m);
     }
   });
 });

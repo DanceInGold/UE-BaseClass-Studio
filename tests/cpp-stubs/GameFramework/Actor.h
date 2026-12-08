@@ -4,6 +4,10 @@
 #include "Components/ActorComponent.h"
 
 struct FActorTickFunction { bool bCanEverTick = false; };
+class USceneComponent;
+class UPrimitiveComponent;
+class AController;
+class UDamageType;
 
 class AActor : public UObject
 {
@@ -20,10 +24,26 @@ public:
 		static_assert(std::is_base_of_v<UActorComponent, T>, "FindComponentByClass braucht ein Component");
 		return nullptr;
 	}
+	template <typename T>
+	void GetComponents(TArray<T*>& OutComponents, bool bIncludeFromChildActors = false) const
+	{
+		static_assert(std::is_base_of_v<UActorComponent, T>, "GetComponents braucht ein Component");
+	}
+	USceneComponent* GetRootComponent() const { return nullptr; }
+	void SetLifeSpan(float InLifespan) {}
+	TBcsDynamicMulticastN<AActor*, float, AController*, FVector, UPrimitiveComponent*, FName, FVector, const UDamageType*, AActor*> OnTakePointDamage;
+	TBcsDynamicMulticastN<AActor*, float, const UDamageType*, FVector, const FHitResult&, AController*, AActor*> OnTakeRadialDamage;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}
 	virtual void Tick(float DeltaSeconds) {}
 	FActorTickFunction PrimaryActorTick;
 	bool bReplicates = false;
 protected:
 	virtual void BeginPlay() {}
+};
+
+template <typename T>
+class TInlineComponentArray : public TArray<T>
+{
+public:
+	explicit TInlineComponentArray(const AActor* Actor, bool bIncludeFromChildActors = false) {}
 };

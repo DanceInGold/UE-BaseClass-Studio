@@ -1,0 +1,34 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "health",
+  "label": "Lebenspunkte und Schaden",
+  "beschreibung": "Health-Component mit Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch und Reaktionen bei Zerstörung.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "HealthComponent",
+  "klassenGruppe": "Health",
+  "funktionen": [
+    "h_zones",
+    "h_armor",
+    "h_stages",
+    "h_collision",
+    "h_death",
+    "h_ue_damage",
+    "h_repair",
+    "h_debug"
+  ],
+  "standardAktiv": [
+    "h_zones",
+    "h_armor",
+    "h_stages",
+    "h_death",
+    "h_ue_damage",
+    "h_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Mit dem Baustein Replikation direkt multiplayerfähig. Reparatur vom Client aus braucht noch einen Server-RPC."
+  }
+}

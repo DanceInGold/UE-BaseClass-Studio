@@ -1,0 +1,46 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "h_armor",
+  "label": "Panzerung",
+  "beschreibung": "Panzerungspunkte pro Zone, die vor den Lebenspunkten verbraucht werden. Einstellbar, welcher Anteil eines Treffers auf die Panzerung geht.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Panzerung steht im replizierten Zonen-Zustand."
+  },
+  "parameter": [
+    {
+      "key": "defaultMaxArmor",
+      "label": "Panzerung neuer Zonen",
+      "typ": "float",
+      "standard": 0,
+      "min": 0
+    },
+    {
+      "key": "absorption",
+      "label": "Anteil eines Treffers auf die Panzerung (0 bis 1)",
+      "typ": "float",
+      "standard": 1,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicFunctions": [
+      "UFUNCTION(BlueprintPure, Category=\"Health\")\nfloat GetZoneArmorRatio(FName Zone) const;"
+    ],
+    "definitions": [
+      "float {{Class}}::GetZoneArmorRatio(FName Zone) const\n{\n\tconst int32 Index = FindZone(Zone);\n\tif (!ZoneStates.IsValidIndex(Index) || !Zones.IsValidIndex(Index) || Zones[Index].MaxArmor <= 0.f)\n\t{\n\t\treturn 0.f;\n\t}\n\treturn ZoneStates[Index].Armor / Zones[Index].MaxArmor;\n}"
+    ]
+  },
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "h_zones"
+  ],
+  "schliesstAus": []
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "h_death",
+  "label": "Reaktionen bei Zerstörung",
+  "beschreibung": "Ohne Blueprint-Code: pro Zone und für das Ganze Komponenten per Name aktivieren (z. B. Sinken), Mesh ausblenden oder abfallen lassen, Besitzer nach Zeit entfernen.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf Server und Clients aus dem replizierten Zustand. Abfallende Teile simuliert jeder Rechner selbst, den Besitzer entfernt nur der Server."
+  },
+  "parameter": [
+    {
+      "key": "destroyOwnerAfter",
+      "label": "Besitzer entfernen nach (s, -1 = nie)",
+      "typ": "float",
+      "standard": -1,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Components of the owner (by name) that are activated when the owner dies, e.g. a sinking component or an explosion. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health|Death\")\nTArray<FName> ActivateOnDeath;",
+      "/** Seconds after death until the owner is destroyed. Below 0 = never. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health|Death\", meta=(Units=\"s\"))\nfloat DestroyOwnerAfter = {{param.destroyOwnerAfter}};"
+    ],
+    "protectedProperties": [
+      "/** Collision of each zone before it was hidden, to restore it on repair. */\nTArray<ECollisionEnabled::Type> SavedCollision;"
+    ],
+    "protectedFunctions": [
+      "UPrimitiveComponent* GetZoneCollider(int32 Index) const;",
+      "void ApplyDestroyedReactions(int32 Index);",
+      "void UndoDestroyedReactions(int32 Index);",
+      "void ApplyDeathReactions();"
+    ],
+    "definitions": [
+      "UPrimitiveComponent* {{Class}}::GetZoneCollider(int32 Index) const\n{\n{{#if has.h_collision}}\tif (CollisionProxies.IsValidIndex(Index) && CollisionProxies[Index])\n\t{\n\t\treturn CollisionProxies[Index];\n\t}\n{{/if}}\tif (ZoneMeshes.IsValidIndex(Index))\n\t{\n\t\treturn ZoneMeshes[Index];\n\t}\n\treturn nullptr;\n}",
+      "void {{Class}}::ApplyDestroyedReactions(int32 Index)\n{\n\tconst F{{Short}}HitZone& Zone = Zones[Index];\n\tSetComponentsActive(Zone.ActivateOnDestroyed, true);\n\tUStaticMeshComponent* Mesh = nullptr;\n\tif (ZoneMeshes.IsValidIndex(Index))\n\t{\n\t\tMesh = ZoneMeshes[Index];\n\t}\n\tUPrimitiveComponent* Collider = GetZoneCollider(Index);\n\tif (!Mesh || !Collider)\n\t{\n\t\treturn;\n\t}\n\tif (Zone.bHideOnDestroyed)\n\t{\n\t\tSavedCollision[Index] = Collider->GetCollisionEnabled();\n\t\tCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);\n\t\tMesh->SetVisibility(false);\n\t}\n\telse if (Zone.bDetachOnDestroyed && Mesh != GetOwner()->GetRootComponent())\n\t{\n\t\tCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);\n\t\tMesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);\n\t\tMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);\n\t\tMesh->SetSimulatePhysics(true);\n\t}\n}",
+      "void {{Class}}::UndoDestroyedReactions(int32 Index)\n{\n\tconst F{{Short}}HitZone& Zone = Zones[Index];\n\tSetComponentsActive(Zone.ActivateOnDestroyed, false);\n\tUStaticMeshComponent* Mesh = nullptr;\n\tif (ZoneMeshes.IsValidIndex(Index))\n\t{\n\t\tMesh = ZoneMeshes[Index];\n\t}\n\tUPrimitiveComponent* Collider = GetZoneCollider(Index);\n\tif (!Mesh || !Collider || !Zone.bHideOnDestroyed)\n\t{\n\t\treturn;\n\t}\n\tCollider->SetCollisionEnabled(SavedCollision[Index]);\n\tMesh->SetVisibility(true);\n}",
+      "void {{Class}}::ApplyDeathReactions()\n{\n\tSetComponentsActive(ActivateOnDeath, true);\n\tAActor* Owner = GetOwner();\n\tif (Owner && DestroyOwnerAfter >= 0.f{{#if has.rep}} && Owner->HasAuthority(){{/if}})\n\t{\n\t\t// A life span of 0 would mean \"forever\".\n\t\tOwner->SetLifeSpan(FMath::Max(DestroyOwnerAfter, 0.01f));\n\t}\n}"
+    ]
+  },
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "h_zones"
+  ],
+  "schliesstAus": []
+}

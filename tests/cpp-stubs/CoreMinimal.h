@@ -23,6 +23,9 @@ typedef char16_t TCHAR;
 class UClass;
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
+#define WITH_EDITOR 1
+#define UE_BUILD_SHIPPING 0
+enum { INDEX_NONE = -1 };
 #define UE_LOG(Category, Verbosity, Format, ...) ((void)(Format), ((void)(__VA_ARGS__)))
 
 struct FLogCategory {};
@@ -34,6 +37,10 @@ public:
 	FString() = default;
 	FString(const TCHAR*) {}
 	const TCHAR* operator*() const { return u""; }
+	bool IsEmpty() const { return true; }
+	bool Contains(const FString&) const { return false; }
+	template <typename... Args>
+	static FString Printf(const TCHAR*, Args...) { return FString(); }
 	bool operator==(const FString&) const { return true; }
 	bool operator!=(const FString&) const { return false; }
 };
@@ -44,10 +51,22 @@ public:
 	FName() = default;
 	FName(const TCHAR*) {}
 	FString ToString() const { return FString(); }
+	bool IsNone() const { return false; }
 	bool operator==(const FName&) const { return true; }
 	bool operator!=(const FName&) const { return false; }
 };
 enum EName { NAME_None };
+
+/** Ersetzt UE_LOG von oben: wertet alle Argumente aus, ohne dass g++ über den Komma-Operator warnt. */
+template <typename... Args>
+inline void BcsLogStub(Args&&...) {}
+#undef UE_LOG
+#define UE_LOG(Category, Verbosity, Format, ...) BcsLogStub(Category, Format __VA_OPT__(,) __VA_ARGS__)
+
+struct FCString
+{
+	static float Atof(const TCHAR*) { return 0.f; }
+};
 
 struct FNumberFormattingOptions
 {
@@ -118,9 +137,13 @@ struct FColor
 {
 	static const FColor Cyan;
 	static const FColor Red;
+	static const FColor Green;
+	static const FColor Orange;
 };
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
+inline const FColor FColor::Green;
+inline const FColor FColor::Orange;
 
 struct FMath
 {
@@ -149,6 +172,11 @@ public:
 	int32 Num() const { return 0; }
 	void Reset() {}
 	template <typename U> void Add(U&&) {}
+	template <typename U> void AddUnique(U&&) {}
+	bool Contains(const T&) const { return false; }
+	void Init(const T&, int32) {}
+	void SetNum(int32) {}
+	void Sort() {}
 	bool IsValidIndex(int32) const { return true; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
@@ -199,6 +227,11 @@ public:
 	virtual ~UObject() = default;
 	virtual UWorld* GetWorld() const { return nullptr; }
 	FString GetName() const { return FString(); }
+	FName GetFName() const { return FName(); }
+	bool IsTemplate() const { return false; }
+	UObject* GetOuter() const { return nullptr; }
+	bool Modify(bool bAlwaysMarkDirty = true) { return true; }
+	template <typename T> bool IsA() const { return true; }
 };
 
 /** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
@@ -218,5 +251,25 @@ public:
 
 #define DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(Name, ParamType, ParamName) \
 	class Name : public TBcsDynamicMulticast<ParamType> {};
+
+/** Wie TBcsDynamicMulticast, für keinen oder mehrere Parameter. */
+template <typename... Args>
+class TBcsDynamicMulticastN
+{
+public:
+	template <typename UserClass, typename MemberOwner>
+	void AddDynamic(UserClass* Object, void (MemberOwner::*Func)(Args...))
+	{
+		static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Handler gehört nicht zur Klasse");
+		(void)Object;
+		(void)Func;
+	}
+	void Broadcast(Args...) const {}
+};
+
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE(Name) \
+	class Name : public TBcsDynamicMulticastN<> {};
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(Name, Type1, Name1, Type2, Name2) \
+	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
 
 struct FTimerHandle {};

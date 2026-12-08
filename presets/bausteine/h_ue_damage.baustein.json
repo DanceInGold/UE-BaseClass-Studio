@@ -1,0 +1,47 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "h_ue_damage",
+  "label": "Unreal-Schaden empfangen",
+  "beschreibung": "Bindet ApplyPointDamage und ApplyRadialDamage des Besitzers an. Der Treffer landet in der Zone der getroffenen Komponente, sonst in einer Ersatz-Zone.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Unreal verteilt Schaden auf dem Server, die Zonen rechnen dort."
+  },
+  "parameter": [],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "AController",
+      "UDamageType"
+    ],
+    "includesH": [
+      "Engine/HitResult.h"
+    ],
+    "publicProperties": [
+      "/** Zone that receives Unreal damage on a component without a zone. None = such damage is ignored. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health\", meta=(GetOptions=\"GetMeshComponentNames\"))\nFName FallbackZone;"
+    ],
+    "protectedFunctions": [
+      "UFUNCTION()\nvoid HandlePointDamage(AActor* DamagedActor, float Damage, AController* InstigatedBy, FVector HitLocation, UPrimitiveComponent* HitComponent, FName BoneName, FVector ShotFromDirection, const UDamageType* DamageType, AActor* DamageCauser);",
+      "UFUNCTION()\nvoid HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser);",
+      "float ApplyUnrealDamage(UPrimitiveComponent* HitComponent, float Damage);"
+    ],
+    "beginPlay": [
+      "if (AActor* DamagedOwner = GetOwner())\n{\n\tDamagedOwner->OnTakePointDamage.AddDynamic(this, &ThisClass::HandlePointDamage);\n\tDamagedOwner->OnTakeRadialDamage.AddDynamic(this, &ThisClass::HandleRadialDamage);\n}"
+    ],
+    "definitions": [
+      "void {{Class}}::HandlePointDamage(AActor* DamagedActor, float Damage, AController* InstigatedBy, FVector HitLocation, UPrimitiveComponent* HitComponent, FName BoneName, FVector ShotFromDirection, const UDamageType* DamageType, AActor* DamageCauser)\n{\n\tApplyUnrealDamage(HitComponent, Damage);\n}",
+      "void {{Class}}::HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser)\n{\n\tApplyUnrealDamage(HitInfo.GetComponent(), Damage);\n}",
+      "float {{Class}}::ApplyUnrealDamage(UPrimitiveComponent* HitComponent, float Damage)\n{\n\tint32 Index = FindZoneByComponent(HitComponent);\n\tif (Index == INDEX_NONE)\n\t{\n\t\tIndex = FindZone(FallbackZone);\n\t}\n\treturn DamageZoneAt(Index, Damage);\n}"
+    ]
+  },
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "h_zones"
+  ],
+  "schliesstAus": []
+}

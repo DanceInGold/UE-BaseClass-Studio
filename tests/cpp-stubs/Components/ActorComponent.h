@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UObject_Net.h"
+#include "Engine/EngineTypes.h"
 
 class AActor;
 
@@ -12,6 +13,9 @@ class UActorComponent : public UObject
 public:
 	AActor* GetOwner() const { return nullptr; }
 	void SetIsReplicatedByDefault(bool) {}
+	virtual void Activate(bool bReset = false) {}
+	virtual void Deactivate() {}
+	void RegisterComponent() {}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}
 	FActorComponentTickFunction PrimaryComponentTick;
 protected:
@@ -19,3 +23,10 @@ protected:
 public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) {}
 };
+
+/** In Unreal aus UObject/UObjectGlobals.h, das über diesen Header mitkommt. */
+template <typename T>
+T* NewObject(UObject* Outer = nullptr, FName Name = FName())
+{
+	return nullptr;
+}
