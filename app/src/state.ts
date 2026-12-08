@@ -1,0 +1,120 @@
+import type { CatalogFile, ClassSpec, FeatureChange, Project, Workspace } from '@bcs/core';
+import { sampleProject, sampleWorkspace } from './data';
+
+export type Step = 'class' | 'features' | 'interfaces' | 'code';
+export const STEPS: { id: Step; label: string; hint: string }[] = [
+  { id: 'class', label: 'Klasse', hint: 'Name, Preset und Grundtyp' },
+  { id: 'features', label: 'Funktionen', hint: 'An- und abschalten, Parameter' },
+  { id: 'interfaces', label: 'Schnittstellen', hint: 'Ausgaben, Werte lesen, Entscheidung' },
+  { id: 'code', label: 'Code', hint: 'Dateien prüfen, kopieren, exportieren' },
+];
+
+export interface Toast {
+  id: number;
+  kind: 'info' | 'warn' | 'error';
+  text: string;
+}
+
+export interface AppState {
+  project: Project;
+  selected: number;
+  step: Step;
+  toasts: Toast[];
+  extraPresets: CatalogFile[];
+  workspace: Workspace | null;
+  workspaceName: string;
+  showPreview: boolean;
+}
+
+export type Action =
+  | { type: 'select'; index: number }
+  | { type: 'step'; step: Step }
+  | { type: 'addClass'; spec: ClassSpec }
+  | { type: 'removeClass'; index: number }
+  | { type: 'updateClass'; index: number; spec: ClassSpec; changes?: FeatureChange[]; labels?: Record<string, string> }
+  | { type: 'setModule'; module: string }
+  | { type: 'loadProject'; project: Project }
+  | { type: 'loadWorkspace'; workspace: Workspace | null; name: string }
+  | { type: 'addPresets'; files: CatalogFile[] }
+  | { type: 'toast'; kind: Toast['kind']; text: string }
+  | { type: 'dismiss'; id: number }
+  | { type: 'togglePreview' };
+
+const STORAGE_KEY = 'bcs.project.v1';
+let toastId = 1;
+
+export function initialState(): AppState {
+  let project = sampleProject;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Project;
+      if (parsed.format === 'bcsproj' && Array.isArray(parsed.classes)) project = parsed;
+    }
+  } catch {
+    // kaputter Speicherstand: Beispiel nehmen
+  }
+  return {
+    project,
+    selected: 0,
+    step: 'class',
+    toasts: [],
+    extraPresets: [],
+    workspace: sampleWorkspace,
+    workspaceName: 'Beispiel: SpaceGame',
+    showPreview: true,
+  };
+}
+
+export function persist(project: Project): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+  } catch {
+    // Speicher voll oder gesperrt: still weiter
+  }
+}
+
+function pushToasts(state: AppState, items: Omit<Toast, 'id'>[]): Toast[] {
+  return [...state.toasts, ...items.map((t) => ({ ...t, id: toastId++ }))].slice(-4);
+}
+
+export function reducer(state: AppState, action: Action): AppState {
+  switch (action.type) {
+    case 'select':
+      return { ...state, selected: Math.max(0, Math.min(action.index, state.project.classes.length - 1)) };
+    case 'step':
+      return { ...state, step: action.step };
+    case 'addClass': {
+      const classes = [...state.project.classes, action.spec];
+      return { ...state, project: { ...state.project, classes }, selected: classes.length - 1, step: 'class' };
+    }
+    case 'removeClass': {
+      const classes = state.project.classes.filter((_, i) => i !== action.index);
+      return { ...state, project: { ...state.project, classes }, selected: Math.max(0, Math.min(state.selected, classes.length - 1)) };
+    }
+    case 'updateClass': {
+      const classes = state.project.classes.map((c, i) => (i === action.index ? action.spec : c));
+      const notes = (action.changes ?? [])
+        .filter((c) => c.reason !== 'Eingeschaltet.' && c.reason !== 'Ausgeschaltet.')
+        .map((c) => ({
+          kind: 'info' as const,
+          text: `${action.labels?.[c.featureId] ?? c.featureId} ${c.action === 'enabled' ? 'mit eingeschaltet' : 'mit ausgeschaltet'}: ${c.reason}`,
+        }));
+      return { ...state, project: { ...state.project, classes }, toasts: notes.length ? pushToasts(state, notes) : state.toasts };
+    }
+    case 'setModule':
+      return { ...state, project: { ...state.project, module: action.module } };
+    case 'loadProject':
+      return { ...state, project: action.project, selected: 0, step: 'class' };
+    case 'loadWorkspace':
+      return { ...state, workspace: action.workspace, workspaceName: action.name };
+    case 'addPresets':
+      return { ...state, extraPresets: [...state.extraPresets, ...action.files] };
+    case 'toast':
+      return { ...state, toasts: pushToasts(state, [{ kind: action.kind, text: action.text }]) };
+    case 'dismiss':
+      return { ...state, toasts: state.toasts.filter((t) => t.id !== action.id) };
+    case 'togglePreview':
+      return { ...state, showPreview: !state.showPreview };
+  }
+}

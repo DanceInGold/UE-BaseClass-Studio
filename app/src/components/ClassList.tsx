@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { BASE_INFO, createClass } from '@bcs/core';
+import { useStudio } from '../context';
+import { IssueCount } from './Badges';
+
+export function ClassList() {
+  const { catalog, project, index, result, dispatch } = useStudio();
+  const [adding, setAdding] = useState(false);
+
+  const addFrom = (presetId: string) => {
+    const preset = catalog.presetById.get(presetId)!;
+    const taken = new Set(project.classes.map((c) => c.name));
+    let name = preset.beispielName ?? 'NewClass';
+    for (let i = 2; taken.has(name); i++) name = `${preset.beispielName ?? 'NewClass'}${i}`;
+    dispatch({ type: 'addClass', spec: createClass(catalog, presetId, name) });
+    setAdding(false);
+  };
+
+  return (
+    <nav className="classlist" aria-label="Klassen">
+      <div className="section-title">Klassen</div>
+      <ul>
+        {project.classes.map((c, i) => {
+          const issues = result.issues.filter((x) => x.className === c.name);
+          return (
+            <li key={i}>
+              <button className={`class-item ${i === index ? 'active' : ''}`} onClick={() => dispatch({ type: 'select', index: i })}>
+                <span className="class-name">{BASE_INFO[c.baseType].prefix}{c.name}</span>
+                <span className="class-meta">{catalog.presetById.get(c.preset)?.label ?? c.preset} · {BASE_INFO[c.baseType].label}</span>
+                <IssueCount errors={issues.filter((x) => x.severity === 'error').length} warnings={issues.filter((x) => x.severity === 'warning').length} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {adding ? (
+        <div className="add-menu">
+          <div className="hint">Neue Klasse aus Preset:</div>
+          {catalog.presets.map((p) => (
+            <button key={p.id} className="ghost" onClick={() => addFrom(p.id)}>{p.label}</button>
+          ))}
+          <button className="ghost subtle" onClick={() => setAdding(false)}>Abbrechen</button>
+        </div>
+      ) : (
+        <button className="primary block" onClick={() => setAdding(true)}>+ Neue Klasse</button>
+      )}
+      <div className="classlist-foot">
+        {result.issues.some((i) => !i.className) && (
+          <div className="global-issues">
+            {result.issues.filter((i) => !i.className).map((i, k) => <div key={k} className={`issue ${i.severity}`}>{i.message}</div>)}
+          </div>
+        )}
+      </div>
+    </nav>
+  );
+}
