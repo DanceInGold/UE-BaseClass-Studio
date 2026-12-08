@@ -67,7 +67,7 @@ Alles läuft gleichwertig unter **Windows und macOS**, Linux wird mitgeprüft ([
 | Werkzeug | Version | Wofür | Windows | macOS |
 |---|---|---|---|---|
 | Node.js | 22 oder neuer | alles in TypeScript, alle Skripte | Installer von nodejs.org oder `winget install OpenJS.NodeJS.LTS` | `brew install node` |
-| pnpm | 10 | Monorepo | `corepack enable` | `corepack enable` |
+| pnpm | 10 | Monorepo | `corepack enable`, ab Node 25 `npm install -g pnpm` (siehe [Windows-Hinweise](#windows-hinweise)) | `corepack enable`, ab Node 25 `npm install -g pnpm` |
 | clang++ oder g++ | C++20 | `pnpm check:cpp` | `winget install LLVM.LLVM` | `xcode-select --install` |
 | Rust | stabil | nur Desktop-Hülle (`tauri dev`) | rustup, dazu die „C++ Build Tools“ von Visual Studio | rustup, dazu die Xcode Command Line Tools |
 | Unreal Engine | 5.8 | nur `pnpm build:matrix` | Epic Games Launcher, dazu Visual Studio 2022 | Epic Games Launcher, dazu Xcode |
@@ -77,6 +77,31 @@ Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`
 `pnpm check:cpp` nimmt den ersten Compiler, der eine kleine Probe mit der Standardbibliothek übersetzt, in der Reihenfolge Umgebungsvariable `CXX`, `clang++`, `g++`. Unter Windows benutzt clang++ die Standardbibliothek von Visual Studio, und die verlangt eine aktuelle Clang-Version. Passt das nicht zusammen, überspringt das Skript clang++ mit einem Hinweis und nimmt g++ (MinGW).
 
 Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
+
+### Windows-Hinweise
+
+**`corepack` wird nicht gefunden.** Ab Node 25 ist Corepack nicht mehr dabei. Pnpm lässt sich stattdessen direkt installieren, danach in einer neuen Konsole prüfen:
+
+```powershell
+npm install -g pnpm
+pnpm -v
+```
+
+Alternativ Corepack selbst nachinstallieren: `npm install -g corepack`, dann `corepack enable`. Mit Node 22 oder 24 LTS ist Corepack dabei und `corepack enable` genügt.
+
+**„Die Ausführung von Skripts ist deaktiviert“ bei `npm` oder `pnpm`.** PowerShell blockiert die Skriptdateien `npm.ps1` und `pnpm.ps1`. Zwei Wege:
+
+```powershell
+# Dauerhaft für den eigenen Benutzer erlauben (braucht keine Administratorrechte)
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+# Oder ohne Einstellung ändern: die .cmd-Dateien statt der .ps1 aufrufen
+npm.cmd install -g pnpm
+pnpm.cmd install
+pnpm.cmd dev
+```
+
+Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` nach der Installation nicht gefunden, die Konsole einmal schließen und neu öffnen, damit der PATH neu geladen wird.
 
 ## Befehle
 

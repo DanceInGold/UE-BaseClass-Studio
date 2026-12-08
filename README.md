@@ -13,6 +13,8 @@ pnpm build:packages
 pnpm dev                 # App im Browser: http://localhost:1420
 ```
 
+Unter Windows fehlt `corepack` bei Node 25 und neuer, und PowerShell blockiert oft `npm.ps1`. Lösungen stehen in [Entwicklung › Windows-Hinweise](docs/11-entwicklung.md#windows-hinweise).
+
 Verbindung und Schreiben ohne Unreal ausprobieren, in einem zweiten Terminal:
 
 ```bash
