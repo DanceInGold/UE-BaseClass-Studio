@@ -50,3 +50,7 @@ pnpm-debug.log*
 Thumbs.db
 *.swp
 *~
+
+# ---------- Erzeugte Ausgaben ----------
+out/
+tests/matrix/Source/BcsMatrix/Matrix/
