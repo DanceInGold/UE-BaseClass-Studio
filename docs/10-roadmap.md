@@ -50,9 +50,12 @@ M2 entsteht in drei Teilen, damit jeder für sich prüfbar bleibt:
 
 **Teil 2: Unreal-Plugin**
 
-- Plugin-Gerüst mit Editor-Fenster und Bridge-Server (FR-E07).
+Geschrieben, der erste Build mit Unreal Engine 5.8 auf Windows und macOS steht noch aus (`pnpm build:plugin`).
+
+- Plugin-Gerüst mit Editor-Fenster und Bridge-Server (FR-E07, [ADR 0007](adr/0007-websocket-server-des-plugins.md)).
 - Workspace: schneller Scan von Blueprints, Widgets, Level und C++ (FR-W01, FR-W02, FR-W06, FR-W07).
-- Dieselben Regeln fürs Schreiben wie im Mock, Build-Ablauf mit Neustart (FR-E02).
+- Dieselben Regeln fürs Schreiben wie im Mock (FR-E01, FR-E05).
+- Offen: Build-Ablauf aus der App mit Schließen und Neustart des Editors (FR-E02). Das Plugin kann den Editor schon schließen, das Bauen und Starten übernimmt die Desktop-App.
 
 **Teil 3: Oberfläche**
 

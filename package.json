@@ -17,6 +17,7 @@
     "dev": "pnpm --filter @bcs/app run dev",
     "mock": "pnpm build:packages && node packages/mock-plugin/dist/cli.js",
     "check:cpp": "node scripts/check-cpp-syntax.mjs",
-    "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs"
+    "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs",
+    "build:plugin": "node scripts/build-plugin.mjs"
   }
 }

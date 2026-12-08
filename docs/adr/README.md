@@ -10,5 +10,6 @@ Jede größere Entscheidung bekommt ein kurzes Dokument: Kontext, Entscheidung, 
 | [0004](0004-app-technologie.md) | App mit Tauri, TypeScript und React | angenommen |
 | [0005](0005-zweistufige-pruefung.md) | Erzeugten Code in zwei Stufen prüfen | angenommen |
 | [0006](0006-windows-und-macos-gleichwertig.md) | Windows und macOS gleichwertig, Skripte in Node | angenommen |
+| [0007](0007-websocket-server-des-plugins.md) | WebSocket-Server des Plugins aus Unreals eigenem Plugin | angenommen |
 
 Vorlage für neue ADRs: [0000-vorlage.md](0000-vorlage.md)

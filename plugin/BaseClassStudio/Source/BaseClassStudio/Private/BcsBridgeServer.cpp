@@ -1,0 +1,688 @@
+#include "BcsBridgeServer.h"
+
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "BcsLog.h"
+#include "BcsWorkspaceScan.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Editor.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
+#include "INetworkingWebSocket.h"
+#include "IWebSocketNetworkingModule.h"
+#include "IWebSocketServer.h"
+#include "Interfaces/IMainFrameModule.h"
+#include "Misc/App.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
+
+namespace
+{
+	const int32 ProtocolVersion = 1;
+	const int32 DefaultPort = 38510;
+	const int32 PortAttempts = 20;
+	const TCHAR* PluginVersion = TEXT("0.1.0");
+	/** Groesste Nachricht, die der Server annimmt. generate.plan traegt alle Dateien eines Arbeitsstands. */
+	const int32 MaxMessageBytes = 64 * 1024 * 1024;
+	/** Fruehestens so oft meldet der Server Aenderungen am Workspace. */
+	const double WorkspaceEventInterval = 2.0;
+	/** So lange nach editor.requestRestart gilt ein Schliessen des Editors als von der App gewollt. */
+	const double RestartWindowSeconds = 300.0;
+
+	// Fehlercodes wie in packages/protocol/src/types.ts
+	const int32 ErrParse = -32700;
+	const int32 ErrInvalidRequest = -32600;
+	const int32 ErrMethodNotFound = -32601;
+	const int32 ErrInvalidParams = -32602;
+	const int32 ErrInternal = -32603;
+	const int32 ErrNotAuthenticated = -32001;
+	const int32 ErrIncompatibleProtocol = -32002;
+	const int32 ErrPlanStale = -32020;
+	const int32 ErrPathOutsideProject = -32021;
+	const int32 ErrEditorBusy = -32030;
+
+	const TCHAR* ConfigSection = TEXT("BaseClassStudio");
+	const TCHAR* ConfigAllowDevOrigins = TEXT("bAllowDevOrigins");
+
+	/** Origins der Desktop-App. Programme ohne Origin duerfen auch hinein, fremde Webseiten nicht. */
+	bool IsAppOrigin(const FString& Origin)
+	{
+		return Origin.IsEmpty()
+			|| Origin.Equals(TEXT("tauri://localhost"), ESearchCase::IgnoreCase)
+			|| Origin.Equals(TEXT("http://tauri.localhost"), ESearchCase::IgnoreCase)
+			|| Origin.Equals(TEXT("https://tauri.localhost"), ESearchCase::IgnoreCase);
+	}
+
+	/** Origins des Vite-Servers von "pnpm dev". Nur im Entwicklermodus erlaubt. */
+	bool IsDevOrigin(const FString& Origin)
+	{
+		return Origin.Equals(TEXT("http://localhost:1420"), ESearchCase::IgnoreCase)
+			|| Origin.Equals(TEXT("http://127.0.0.1:1420"), ESearchCase::IgnoreCase);
+	}
+
+	TArray<TSharedPtr<FJsonValue>> ToJsonArray(const TArray<FString>& Values)
+	{
+		TArray<TSharedPtr<FJsonValue>> Out;
+		Out.Reserve(Values.Num());
+		for (const FString& Value : Values)
+		{
+			Out.Add(MakeShared<FJsonValueString>(Value));
+		}
+		return Out;
+	}
+
+	FString ProjectDir()
+	{
+		FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+		FPaths::NormalizeDirectoryName(Dir);
+		return Dir;
+	}
+
+	FString ToJsonText(const TSharedRef<FJsonObject>& Object)
+	{
+		FString Text;
+		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
+		FJsonSerializer::Serialize(Object, Writer);
+		return Text;
+	}
+}
+
+FBcsBridgeServer::FBcsBridgeServer() = default;
+
+FBcsBridgeServer::~FBcsBridgeServer()
+{
+	Stop();
+}
+
+bool FBcsBridgeServer::Start()
+{
+	if (Server.IsValid())
+	{
+		return true;
+	}
+
+	if (GConfig)
+	{
+		GConfig->GetBool(ConfigSection, ConfigAllowDevOrigins, bAllowDevOrigins, GEditorPerProjectIni);
+	}
+
+	// Zwei GUIDs ergeben 64 Hex-Zeichen. Das Token gilt nur fuer diesen Start des Editors.
+	Token = (FGuid::NewGuid().ToString(EGuidFormats::Digits) + FGuid::NewGuid().ToString(EGuidFormats::Digits)).ToLower();
+	SessionFile = FPaths::Combine(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), TEXT("BaseClassStudio"), TEXT("session.json"));
+
+	IWebSocketNetworkingModule& Networking = FModuleManager::LoadModuleChecked<IWebSocketNetworkingModule>(TEXT("WebSocketNetworking"));
+	for (int32 Attempt = 0; Attempt < PortAttempts && !Server.IsValid(); ++Attempt)
+	{
+		const int32 Candidate = DefaultPort + Attempt;
+		TUniquePtr<IWebSocketServer> NewServer = Networking.CreateServer();
+		if (!NewServer.IsValid())
+		{
+			break;
+		}
+		NewServer->SetFilterConnectionCallback(FWebSocketFilterConnectionCallback::CreateRaw(this, &FBcsBridgeServer::FilterConnection));
+		// Nur auf der lokalen Schnittstelle lauschen, nie auf allen.
+		if (NewServer->Init(static_cast<uint32>(Candidate), FWebSocketClientConnectedCallBack::CreateRaw(this, &FBcsBridgeServer::OnClientConnected), TEXT("127.0.0.1")))
+		{
+			Server = MoveTemp(NewServer);
+			Port = Candidate;
+		}
+	}
+	if (!Server.IsValid())
+	{
+		UE_LOG(LogBaseClassStudio, Error, TEXT("Kein freier Port zwischen %d und %d. Der Bridge-Server laeuft nicht."), DefaultPort, DefaultPort + PortAttempts - 1);
+		return false;
+	}
+
+	WriteSessionFile();
+	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FBcsBridgeServer::Tick), 0.0f);
+
+	// Aenderungen an Assets als workspace.changed weitergeben (FR-W07).
+	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+	FilesLoadedHandle = Registry.OnFilesLoaded().AddRaw(this, &FBcsBridgeServer::MarkWorkspaceDirty);
+	AssetAddedHandle = Registry.OnAssetAdded().AddRaw(this, &FBcsBridgeServer::OnAssetChanged);
+	AssetRemovedHandle = Registry.OnAssetRemoved().AddRaw(this, &FBcsBridgeServer::OnAssetChanged);
+	AssetRenamedHandle = Registry.OnAssetRenamed().AddRaw(this, &FBcsBridgeServer::OnAssetRenamed);
+
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Bridge-Server lauscht auf 127.0.0.1:%d. Sitzungsdatei: %s"), Port, *SessionFile);
+	return true;
+}
+
+void FBcsBridgeServer::Stop()
+{
+	if (!Server.IsValid())
+	{
+		return;
+	}
+
+	const TSharedRef<FJsonObject> Closing = MakeShared<FJsonObject>();
+	// "restart" nur, wenn die App das Schliessen gerade selbst angefordert hat. Dann startet sie den Editor nach dem Build wieder.
+	const bool bRestart = RestartRequestedAt > 0.0 && FPlatformTime::Seconds() - RestartRequestedAt < RestartWindowSeconds;
+	Closing->SetBoolField(TEXT("restart"), bRestart);
+	Broadcast(TEXT("editor.closing"), Closing);
+
+	if (FAssetRegistryModule* Module = FModuleManager::GetModulePtr<FAssetRegistryModule>(TEXT("AssetRegistry")))
+	{
+		if (IAssetRegistry* Registry = Module->TryGet())
+		{
+			Registry->OnFilesLoaded().Remove(FilesLoadedHandle);
+			Registry->OnAssetAdded().Remove(AssetAddedHandle);
+			Registry->OnAssetRemoved().Remove(AssetRemovedHandle);
+			Registry->OnAssetRenamed().Remove(AssetRenamedHandle);
+		}
+	}
+	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+	TickHandle.Reset();
+
+	for (const TUniquePtr<FClient>& Client : Clients)
+	{
+		if (Client->Socket)
+		{
+			Client->Socket->Flush();
+			delete Client->Socket;
+			Client->Socket = nullptr;
+		}
+	}
+	Clients.Empty();
+	Server.Reset();
+	CurrentPlan.Reset();
+
+	// Ohne Sitzungsdatei weiss die App, dass kein Editor laeuft.
+	IFileManager::Get().Delete(*SessionFile, false, true, true);
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Bridge-Server beendet."));
+}
+
+void FBcsBridgeServer::SetAllowDevOrigins(const bool bAllow)
+{
+	bAllowDevOrigins = bAllow;
+	if (GConfig)
+	{
+		GConfig->SetBool(ConfigSection, ConfigAllowDevOrigins, bAllow, GEditorPerProjectIni);
+		GConfig->Flush(false, GEditorPerProjectIni);
+	}
+}
+
+int32 FBcsBridgeServer::NumClients() const
+{
+	int32 Count = 0;
+	for (const TUniquePtr<FClient>& Client : Clients)
+	{
+		if (Client->bAuthenticated && !Client->bCloseRequested && !Client->bClosedByPeer)
+		{
+			++Count;
+		}
+	}
+	return Count;
+}
+
+bool FBcsBridgeServer::Tick(float DeltaTime)
+{
+	if (!Server.IsValid())
+	{
+		return false;
+	}
+	Server->Tick();
+
+	// Geschlossene Verbindungen erst hier aufraeumen, nicht mitten in einem Rueckruf des Sockets.
+	for (int32 Index = Clients.Num() - 1; Index >= 0; --Index)
+	{
+		FClient& Client = *Clients[Index];
+		if (Client.bCloseRequested || Client.bClosedByPeer)
+		{
+			if (Client.Socket)
+			{
+				if (!Client.bClosedByPeer)
+				{
+					Client.Socket->Flush();
+				}
+				delete Client.Socket;
+				Client.Socket = nullptr;
+			}
+			Clients.RemoveAt(Index);
+		}
+	}
+
+	if (bWorkspaceDirty && FPlatformTime::Seconds() - LastWorkspaceEvent >= WorkspaceEventInterval)
+	{
+		bWorkspaceDirty = false;
+		LastWorkspaceEvent = FPlatformTime::Seconds();
+		const TSharedRef<FJsonObject> Params = MakeShared<FJsonObject>();
+		Params->SetArrayField(TEXT("changed"), TArray<TSharedPtr<FJsonValue>>());
+		Broadcast(TEXT("workspace.changed"), Params);
+	}
+
+	if (bCloseEditorRequested)
+	{
+		// Der normale Weg zum Beenden: fragt nach ungespeicherten Aenderungen. Lehnt der Nutzer ab, bleibt der Editor offen.
+		bCloseEditorRequested = false;
+		FModuleManager::LoadModuleChecked<IMainFrameModule>(TEXT("MainFrame")).RequestCloseEditor();
+	}
+	return true;
+}
+
+EWebsocketConnectionFilterResult FBcsBridgeServer::FilterConnection(FString Origin, FString ClientIP)
+{
+	if (IsAppOrigin(Origin) || (bAllowDevOrigins && IsDevOrigin(Origin)))
+	{
+		return EWebsocketConnectionFilterResult::ConnectionAccepted;
+	}
+	UE_LOG(LogBaseClassStudio, Warning, TEXT("Verbindung von Origin \"%s\" abgelehnt."), *Origin);
+	return EWebsocketConnectionFilterResult::ConnectionRefused;
+}
+
+void FBcsBridgeServer::OnClientConnected(INetworkingWebSocket* Socket)
+{
+	if (!Socket)
+	{
+		return;
+	}
+	TUniquePtr<FClient> Client = MakeUnique<FClient>();
+	Client->Id = FGuid::NewGuid();
+	Client->Socket = Socket;
+	Socket->SetReceiveCallBack(FWebSocketPacketReceivedCallBack::CreateRaw(this, &FBcsBridgeServer::OnPacket, Client->Id));
+	Socket->SetSocketClosedCallBack(FWebSocketInfoCallBack::CreateRaw(this, &FBcsBridgeServer::OnSocketClosed, Client->Id));
+	Clients.Add(MoveTemp(Client));
+}
+
+void FBcsBridgeServer::OnSocketClosed(FGuid ClientId)
+{
+	if (FClient* Client = FindClient(ClientId))
+	{
+		Client->bClosedByPeer = true;
+	}
+}
+
+FBcsBridgeServer::FClient* FBcsBridgeServer::FindClient(const FGuid& ClientId)
+{
+	for (const TUniquePtr<FClient>& Client : Clients)
+	{
+		if (Client->Id == ClientId)
+		{
+			return Client.Get();
+		}
+	}
+	return nullptr;
+}
+
+void FBcsBridgeServer::OnPacket(void* Data, int32 Size, FGuid ClientId)
+{
+	FClient* Client = FindClient(ClientId);
+	if (!Client || Client->bCloseRequested || Client->bClosedByPeer || !Data || Size <= 0)
+	{
+		return;
+	}
+
+	// Grosse Nachrichten koennen in mehreren Teilen ankommen. Sammeln, bis das JSON vollstaendig ist.
+	if (Client->Pending.Num() + Size > MaxMessageBytes)
+	{
+		Client->Pending.Empty();
+		SendError(*Client, MakeShared<FJsonValueNull>(), ErrInvalidRequest, TEXT("Nachricht ist zu gro\u00df."));
+		Client->bCloseRequested = true;
+		return;
+	}
+	Client->Pending.Append(static_cast<const uint8*>(Data), Size);
+
+	const FUTF8ToTCHAR Converted(reinterpret_cast<const ANSICHAR*>(Client->Pending.GetData()), Client->Pending.Num());
+	const FString Text(FStringView(Converted.Get(), Converted.Length()));
+
+	TSharedPtr<FJsonObject> Message;
+	const TSharedRef<TJsonReader<TCHAR>> Reader = TJsonReaderFactory<TCHAR>::Create(Text);
+	if (FJsonSerializer::Deserialize(Reader, Message) && Message.IsValid())
+	{
+		Client->Pending.Empty();
+		HandleMessage(*Client, Message.ToSharedRef());
+		return;
+	}
+
+	// Endet der Text auf "}", ist die Nachricht vollstaendig und einfach kein gueltiges JSON.
+	if (Text.TrimEnd().EndsWith(TEXT("}"), ESearchCase::CaseSensitive))
+	{
+		Client->Pending.Empty();
+		SendError(*Client, MakeShared<FJsonValueNull>(), ErrParse, TEXT("Kein g\u00fcltiges JSON."));
+	}
+}
+
+void FBcsBridgeServer::HandleMessage(FClient& Client, const TSharedRef<FJsonObject>& Message)
+{
+	const TSharedPtr<FJsonValue> Id = Message->TryGetField(TEXT("id"));
+	FString Method;
+	const bool bHasId = Id.IsValid() && (Id->Type == EJson::Number || Id->Type == EJson::String);
+	if (!bHasId || !Message->TryGetStringField(TEXT("method"), Method))
+	{
+		SendError(Client, MakeShared<FJsonValueNull>(), ErrInvalidRequest, TEXT("Anfrage ohne id oder Methode."));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject>* ParamsField = nullptr;
+	const TSharedRef<FJsonObject> Params = Message->TryGetObjectField(TEXT("params"), ParamsField) && ParamsField && ParamsField->IsValid()
+		? ParamsField->ToSharedRef()
+		: MakeShared<FJsonObject>();
+
+	if (!Client.bAuthenticated && Method != TEXT("session.hello"))
+	{
+		SendError(Client, Id, ErrNotAuthenticated, TEXT("Erst mit session.hello anmelden."));
+		Client.bCloseRequested = true;
+		return;
+	}
+
+	FRpcError Error;
+	const TSharedPtr<FJsonObject> Result = Dispatch(Client, Method, Params, Error);
+	if (!Result.IsValid())
+	{
+		SendError(Client, Id, Error.Code, Error.Message);
+		if (Error.bCloseConnection)
+		{
+			Client.bCloseRequested = true;
+		}
+		return;
+	}
+
+	const TSharedRef<FJsonObject> Response = MakeShared<FJsonObject>();
+	Response->SetStringField(TEXT("jsonrpc"), TEXT("2.0"));
+	Response->SetField(TEXT("id"), Id);
+	Response->SetObjectField(TEXT("result"), Result);
+	Send(Client, Response);
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::Dispatch(FClient& Client, const FString& Method, const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	if (Method == TEXT("session.hello"))
+	{
+		return HandleHello(Client, Params, OutError);
+	}
+	if (Method == TEXT("session.ping"))
+	{
+		const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+		Result->SetNumberField(TEXT("time"), static_cast<double>(FDateTime::UtcNow().ToUnixTimestamp()) * 1000.0);
+		return Result;
+	}
+	if (Method == TEXT("workspace.getSnapshot"))
+	{
+		return HandleSnapshot();
+	}
+	if (Method == TEXT("generate.plan"))
+	{
+		return HandlePlan(Params, OutError);
+	}
+	if (Method == TEXT("generate.apply"))
+	{
+		return HandleApply(Params, OutError);
+	}
+	if (Method == TEXT("editor.requestRestart"))
+	{
+		return HandleRequestRestart(OutError);
+	}
+	OutError.Code = ErrMethodNotFound;
+	OutError.Message = FString::Printf(TEXT("Unbekannte Methode: %s"), *Method);
+	return nullptr;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	int32 ClientProtocol = 0;
+	Params->TryGetNumberField(TEXT("protocolVersion"), ClientProtocol);
+	if (ClientProtocol != ProtocolVersion)
+	{
+		OutError.Code = ErrIncompatibleProtocol;
+		OutError.Message = FString::Printf(TEXT("Protokollversion %d passt nicht zu %d. App und Plugin auf denselben Stand bringen."), ClientProtocol, ProtocolVersion);
+		OutError.bCloseConnection = true;
+		return nullptr;
+	}
+
+	FString ClientToken;
+	Params->TryGetStringField(TEXT("token"), ClientToken);
+	// FString vergleicht mit == ohne Gross- und Kleinschreibung. Beim Token zaehlt jedes Zeichen.
+	if (!ClientToken.Equals(Token, ESearchCase::CaseSensitive))
+	{
+		OutError.Code = ErrNotAuthenticated;
+		OutError.Message = TEXT("Token ist falsch. Es wechselt bei jedem Start des Editors.");
+		OutError.bCloseConnection = true;
+		return nullptr;
+	}
+
+	Client.bAuthenticated = true;
+	FString AppVersion;
+	Params->TryGetStringField(TEXT("appVersion"), AppVersion);
+	UE_LOG(LogBaseClassStudio, Log, TEXT("App %s angemeldet."), *AppVersion);
+
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetStringField(TEXT("project"), FApp::GetProjectName());
+	Result->SetStringField(TEXT("projectDir"), ProjectDir());
+	Result->SetStringField(TEXT("engineVersion"), BcsWorkspace::EngineVersion());
+	Result->SetArrayField(TEXT("modules"), ToJsonArray(BcsWorkspace::ProjectModules()));
+	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
+	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
+	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")) };
+	Result->SetArrayField(TEXT("capabilities"), ToJsonArray(Capabilities));
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleSnapshot()
+{
+	int32 BlueprintCount = 0;
+	const TSharedRef<FJsonObject> Workspace = BcsWorkspace::BuildSnapshot(BlueprintCount);
+
+	// Der tiefe Scan (Component-Baeume, Variablen, Tags) kommt mit Meilenstein 3.
+	const TSharedRef<FJsonObject> DeepScan = MakeShared<FJsonObject>();
+	DeepScan->SetNumberField(TEXT("done"), 0);
+	DeepScan->SetNumberField(TEXT("total"), BlueprintCount);
+
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetObjectField(TEXT("workspace"), Workspace);
+	Result->SetObjectField(TEXT("deepScan"), DeepScan);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandlePlan(const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	const TSharedPtr<FJsonObject>* Target = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* FileValues = nullptr;
+	FString Module;
+	FString Folder;
+	if (!Params->TryGetObjectField(TEXT("target"), Target) || !Target || !Target->IsValid()
+		|| !(*Target)->TryGetStringField(TEXT("module"), Module)
+		|| !(*Target)->TryGetStringField(TEXT("folder"), Folder)
+		|| !Params->TryGetArrayField(TEXT("files"), FileValues) || !FileValues)
+	{
+		OutError.Code = ErrInvalidParams;
+		OutError.Message = TEXT("generate.plan braucht target (module, folder) und files.");
+		return nullptr;
+	}
+
+	TArray<FBcsGeneratedFile> Files;
+	Files.Reserve(FileValues->Num());
+	for (const TSharedPtr<FJsonValue>& Value : *FileValues)
+	{
+		const TSharedPtr<FJsonObject>* FileObject = nullptr;
+		FBcsGeneratedFile File;
+		FString Owner;
+		if (!Value.IsValid() || !Value->TryGetObject(FileObject) || !FileObject || !FileObject->IsValid()
+			|| !(*FileObject)->TryGetStringField(TEXT("path"), File.Path)
+			|| !(*FileObject)->TryGetStringField(TEXT("content"), File.Content)
+			|| !(*FileObject)->TryGetStringField(TEXT("owner"), Owner))
+		{
+			OutError.Code = ErrInvalidParams;
+			OutError.Message = TEXT("Jede Datei braucht path, content und owner.");
+			return nullptr;
+		}
+		File.bUserOwned = Owner.Equals(TEXT("user"), ESearchCase::CaseSensitive);
+		Files.Add(MoveTemp(File));
+	}
+
+	FString HandEdited;
+	Params->TryGetStringField(TEXT("handEdited"), HandEdited);
+	const bool bOverwriteHandEdited = HandEdited.Equals(TEXT("overwrite"), ESearchCase::CaseSensitive);
+
+	FBcsPlan Plan;
+	FString PlanError;
+	const EBcsPlanError Outcome = BcsFilePlan::MakePlan(Module, Folder, MoveTemp(Files), bOverwriteHandEdited, BcsWorkspace::ProjectModules(), Plan, PlanError);
+	if (Outcome != EBcsPlanError::None)
+	{
+		OutError.Code = ErrPathOutsideProject;
+		OutError.Message = PlanError;
+		return nullptr;
+	}
+
+	TArray<TSharedPtr<FJsonValue>> Actions;
+	for (const FBcsPlanAction& Action : Plan.Actions)
+	{
+		const TSharedRef<FJsonObject> Json = MakeShared<FJsonObject>();
+		Json->SetStringField(TEXT("path"), Action.Path);
+		switch (Action.Kind)
+		{
+		case EBcsPlanKind::CreateFile:
+			Json->SetStringField(TEXT("kind"), TEXT("createFile"));
+			break;
+		case EBcsPlanKind::OverwriteFile:
+			Json->SetStringField(TEXT("kind"), TEXT("overwriteFile"));
+			Json->SetBoolField(TEXT("handEdited"), Action.bHandEdited);
+			break;
+		case EBcsPlanKind::SkipFile:
+			Json->SetStringField(TEXT("kind"), TEXT("skipFile"));
+			Json->SetStringField(TEXT("reason"), Action.Reason);
+			break;
+		}
+		Actions.Add(MakeShared<FJsonValueObject>(Json));
+	}
+
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetStringField(TEXT("planId"), Plan.PlanId);
+	Result->SetStringField(TEXT("targetDir"), Plan.TargetDir);
+	Result->SetArrayField(TEXT("actions"), Actions);
+	Result->SetBoolField(TEXT("needsFullBuild"), Plan.bNeedsFullBuild);
+
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Plan %s fuer %s: %d Aktionen."), *Plan.PlanId, *Plan.TargetDir, Plan.Actions.Num());
+	CurrentPlan = MoveTemp(Plan);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleApply(const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	FString PlanId;
+	Params->TryGetStringField(TEXT("planId"), PlanId);
+	if (!CurrentPlan.IsSet() || !CurrentPlan->PlanId.Equals(PlanId, ESearchCase::CaseSensitive))
+	{
+		OutError.Code = ErrPlanStale;
+		OutError.Message = TEXT("Diesen Plan gibt es nicht mehr. Bitte neu planen.");
+		return nullptr;
+	}
+
+	// Jeder Plan laesst sich genau einmal ausfuehren.
+	const FBcsPlan Plan = MoveTemp(CurrentPlan.GetValue());
+	CurrentPlan.Reset();
+
+	TArray<FString> Written;
+	TArray<FString> Skipped;
+	FString ApplyError;
+	const EBcsPlanError Outcome = BcsFilePlan::Apply(Plan, Written, Skipped, ApplyError);
+	if (Outcome != EBcsPlanError::None)
+	{
+		OutError.Code = Outcome == EBcsPlanError::Stale ? ErrPlanStale : ErrInternal;
+		OutError.Message = ApplyError;
+		return nullptr;
+	}
+
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Plan %s ausgefuehrt: %d geschrieben, %d uebersprungen."), *Plan.PlanId, Written.Num(), Skipped.Num());
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetArrayField(TEXT("written"), ToJsonArray(Written));
+	Result->SetArrayField(TEXT("skipped"), ToJsonArray(Skipped));
+	Result->SetBoolField(TEXT("needsFullBuild"), Plan.bNeedsFullBuild);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleRequestRestart(FRpcError& OutError)
+{
+	if (GEditor && GEditor->IsPlaySessionInProgress())
+	{
+		OutError.Code = ErrEditorBusy;
+		OutError.Message = TEXT("Im Editor l\u00e4uft gerade ein Spiel (Play in Editor). Bitte erst beenden.");
+		return nullptr;
+	}
+	// Erst antworten, dann im naechsten Tick schliessen.
+	bCloseEditorRequested = true;
+	RestartRequestedAt = FPlatformTime::Seconds();
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetBoolField(TEXT("accepted"), true);
+	return Result;
+}
+
+void FBcsBridgeServer::Send(FClient& Client, const TSharedRef<FJsonObject>& Message)
+{
+	if (!Client.Socket || Client.bClosedByPeer)
+	{
+		return;
+	}
+	const FString Text = ToJsonText(Message);
+	const FTCHARToUTF8 Utf8(*Text, Text.Len());
+	Client.Socket->Send(reinterpret_cast<const uint8*>(Utf8.Get()), static_cast<uint32>(Utf8.Length()), false);
+}
+
+void FBcsBridgeServer::SendError(FClient& Client, const TSharedPtr<FJsonValue>& Id, const int32 Code, const FString& Message)
+{
+	const TSharedRef<FJsonObject> Error = MakeShared<FJsonObject>();
+	Error->SetNumberField(TEXT("code"), Code);
+	Error->SetStringField(TEXT("message"), Message);
+
+	const TSharedRef<FJsonObject> Response = MakeShared<FJsonObject>();
+	Response->SetStringField(TEXT("jsonrpc"), TEXT("2.0"));
+	Response->SetField(TEXT("id"), Id);
+	Response->SetObjectField(TEXT("error"), Error);
+	Send(Client, Response);
+}
+
+void FBcsBridgeServer::Broadcast(const FString& Method, const TSharedRef<FJsonObject>& Params)
+{
+	const TSharedRef<FJsonObject> Event = MakeShared<FJsonObject>();
+	Event->SetStringField(TEXT("jsonrpc"), TEXT("2.0"));
+	Event->SetStringField(TEXT("method"), Method);
+	Event->SetObjectField(TEXT("params"), Params);
+	for (const TUniquePtr<FClient>& Client : Clients)
+	{
+		if (Client->bAuthenticated && !Client->bCloseRequested)
+		{
+			Send(*Client, Event);
+		}
+	}
+}
+
+void FBcsBridgeServer::WriteSessionFile() const
+{
+	const TSharedRef<FJsonObject> Session = MakeShared<FJsonObject>();
+	Session->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
+	Session->SetNumberField(TEXT("port"), Port);
+	Session->SetStringField(TEXT("token"), Token);
+	Session->SetStringField(TEXT("project"), FApp::GetProjectName());
+	Session->SetStringField(TEXT("projectDir"), ProjectDir());
+	Session->SetNumberField(TEXT("pid"), static_cast<double>(FPlatformProcess::GetCurrentProcessId()));
+	Session->SetStringField(TEXT("pluginVersion"), PluginVersion);
+
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SessionFile), true);
+	if (!FFileHelper::SaveStringToFile(ToJsonText(Session) + TEXT("\n"), *SessionFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		UE_LOG(LogBaseClassStudio, Error, TEXT("Sitzungsdatei laesst sich nicht schreiben: %s"), *SessionFile);
+	}
+}
+
+void FBcsBridgeServer::MarkWorkspaceDirty()
+{
+	bWorkspaceDirty = true;
+}
+
+void FBcsBridgeServer::OnAssetChanged(const FAssetData& Asset)
+{
+	bWorkspaceDirty = true;
+}
+
+void FBcsBridgeServer::OnAssetRenamed(const FAssetData& Asset, const FString& OldPath)
+{
+	bWorkspaceDirty = true;
+}

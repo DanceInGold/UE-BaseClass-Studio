@@ -1,0 +1,27 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "BaseClass Studio",
+	"Description": "Bridge between the Unreal Editor and the UE BaseClass Studio app: reports blueprints and C++ classes of the project and writes generated base classes into it.",
+	"Category": "Programming",
+	"CreatedBy": "UE BaseClass Studio",
+	"CreatedByURL": "https://github.com/DanceInGold/UE-BaseClass-Studio",
+	"DocsURL": "https://github.com/DanceInGold/UE-BaseClass-Studio/tree/main/docs",
+	"CanContainContent": false,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "BaseClassStudio",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "WebSocketNetworking",
+			"Enabled": true
+		}
+	]
+}

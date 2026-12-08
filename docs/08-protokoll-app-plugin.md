@@ -27,7 +27,7 @@ sequenceDiagram
     end
 ```
 
-- Inhalt der `session.json`: `protocolVersion`, `port`, `token`, `project`, `projectDir`, `pid`, `pluginVersion`. Die Desktop-App liest sie vor jedem Verbindungsversuch neu, weil das Token bei jedem Start des Editors wechselt. Im Browser (`pnpm dev`) gibt man Port und Token von Hand ein oder öffnet den Link des Mock-Plugins.
+- Inhalt der `session.json`: `protocolVersion`, `port`, `token`, `project`, `projectDir`, `pid`, `pluginVersion`. Die Desktop-App liest sie vor jedem Verbindungsversuch neu, weil das Token bei jedem Start des Editors wechselt. Im Browser (`pnpm dev`) gibt man Port und Token von Hand ein oder öffnet den Link, den das Mock-Plugin ausgibt und den das Plugin im Entwicklermodus in die Zwischenablage legt.
 - Startet das Plugin die App über sein Editor-Fenster, übergibt es Port und Token als Startargumente.
 - Wird der Editor neu gestartet (z. B. nach einem Build), verbindet sich die App automatisch neu und schickt `session.hello` erneut.
 - Mehrere Editoren gleichzeitig: Jeder schreibt seine eigene `session.json` in seinen Projektordner. Die App fragt, welches Projekt.
@@ -82,11 +82,12 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 
 | Methode oder Event | Umgesetzt in | Hinweis |
 |---|---|---|
-| `session.hello`, `session.ping` | Client, Mock | |
-| `workspace.getSnapshot` | Client, Mock | Antwort: `workspace` und `deepScan` (`done`, `total`) |
-| `generate.plan`, `generate.apply` | Client, Mock | siehe unten |
-| `editor.requestRestart` | Client, Mock | der Mock ist kurz weg und kommt mit neuem Token wieder. Die App bietet es noch nicht an, weil ein Neustart ohne Build nichts bringt. Der Build aus der App kommt mit Teil 2 |
-| `workspace.changed`, `workspace.scanProgress`, `editor.closing` | Client, Mock | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt |
+| `session.hello`, `session.ping` | Client, Mock, Plugin | |
+| `workspace.getSnapshot` | Client, Mock, Plugin | Antwort: `workspace` und `deepScan` (`done`, `total`). Das Plugin liefert den schnellen Scan: Blueprints mit Elternklasse, Widgets, Level, C++-Klassen. Component-Bäume, Variablen und Tags bleiben leer, bis der tiefe Scan kommt (M3) |
+| `generate.plan`, `generate.apply` | Client, Mock, Plugin | siehe unten |
+| `editor.requestRestart` | Client, Mock, Plugin | der Mock ist kurz weg und kommt mit neuem Token wieder. Das Plugin schließt den Editor auf dem normalen Weg, mit Nachfrage bei ungespeicherten Änderungen, und lehnt mit `EditorBusy` ab, solange Play in Editor läuft. Die App bietet es noch nicht an, weil ein Neustart ohne Build nichts bringt. Der Build aus der App folgt |
+| `workspace.changed`, `editor.closing` | Client, Mock, Plugin | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt. Das Plugin meldet `workspace.changed` höchstens alle zwei Sekunden und ohne Liste der geänderten Teile, die App lädt dann den Schnappschuss neu |
+| `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
 | `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.liveCoding`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
 Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`). Die App zeigt nur an, was das Plugin kann.
@@ -145,7 +146,7 @@ Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace
 
 - Der Server lauscht nur auf `127.0.0.1`, nie auf allen Schnittstellen.
 - Ohne gültiges Token wird die Verbindung nach `session.hello` geschlossen. Das Token wechselt bei jedem Editor-Start.
-- Das Plugin prüft den `Origin`-Header. Erlaubt sind Verbindungen ohne Origin (Programme) und die Origins der Desktop-App (`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`). Alles andere wird abgelehnt, sonst könnte eine Webseite den lokalen Port ansprechen. Nur der Mock lässt für die Entwicklung zusätzlich `http://localhost:1420` zu.
+- Das Plugin prüft den `Origin`-Header. Erlaubt sind Verbindungen ohne Origin (Programme) und die Origins der Desktop-App (`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`). Alles andere wird abgelehnt, sonst könnte eine Webseite den lokalen Port ansprechen. Für die Entwicklung an der App gibt es eine Ausnahme: `http://localhost:1420` und `http://127.0.0.1:1420`, die Adresse von `pnpm dev`. Der Mock lässt sie immer zu, das Plugin nur, wenn im Fenster **Tools > BaseClass Studio** der Entwicklermodus eingeschaltet ist. Das Token braucht es in jedem Fall.
 - Schreiben nur unterhalb des Projektordners. Modul und Ordner dürfen nur aus einfachen Namen bestehen, `..`, absolute Pfade und Laufwerksbuchstaben werden mit `-32021` abgelehnt. Das Modul muss im Projekt existieren.
 - Keine Methode führt beliebige Befehle oder Python im Editor aus.
 
