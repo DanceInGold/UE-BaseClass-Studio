@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "none",
   "label": "Leer",
   "beschreibung": "Keine Themen-Funktionen, nur Systembasis und allgemeine Bausteine.",
@@ -10,7 +10,8 @@
   "klassenGruppe": "Custom",
   "funktionen": [],
   "standardAktiv": [
-    "sys_state"
+    "sys_state",
+    "debug"
   ],
   "empfohleneModule": [],
   "multiplayer": {

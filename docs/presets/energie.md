@@ -13,6 +13,7 @@ Ein Energiekern, der Leistung bereitstellt und an Verbraucher verteilt. Zusammen
 | **Leistung** `p_out` | ✓ | | `MaxOutput` (kW) | `GetAvailablePower` | `AvailablePower` |
 | **Verbraucher-Last** `p_load` | ✓ | | `CurrentLoad` | `RegisterConsumer`, `UnregisterConsumer` | `CurrentLoad` |
 | **Überlast-Abschaltung** `p_over` | | Leistung, Last | `OverloadFactor` | Prüfung im Tick, setzt Zustand | |
+| **Debug und Konsolenbefehle** `p_debug` | ✓ | | `bDrawDebug` | `LogPower`, Konsolenbefehle `bcs.<Kurzname>.*` | |
 
 ## Energienetz
 
@@ -33,6 +34,20 @@ stateDiagram-v2
     Überlast --> Abgeschaltet: Zustand Offline
     Abgeschaltet --> Normal: Last gesenkt, SetState(Online)
 ```
+
+## Debuggen und Testen zur Laufzeit
+
+Mit `p_debug` (Standard an) lässt sich der Energiekern im laufenden Spiel über die Konsole prüfen. Bei `PowerCoreComponent` ist der Kurzname `PowerCore`. Der optionale Filter schränkt auf Besitzer ein, deren Name den Text enthält.
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.PowerCore.List [Filter]` | schreibt den Zustand ins Output Log: Systemzustand, Leistung, verfügbare Leistung, Last, Überlastgrenze |
+| `bcs.PowerCore.Load <Delta> [Filter]` | erhöht die Last in kW, negative Werte senken sie. Löst bei Überschreiten der Grenze die Überlast aus (mit *Verbraucher-Last*) |
+| `bcs.PowerCore.ResetLoad [Filter]` | setzt die Last auf 0 (mit *Verbraucher-Last*) |
+| `bcs.PowerCore.State <Offline\|Online\|Damaged> [Filter]` | setzt den Systemzustand, z. B. nach einer Überlast wieder `Online` (mit *Zustand und Event*) |
+| `bcs.PowerCore.Debug 1` | zeigt für alle Leistung, Rest und Last über dem Besitzer, rot wenn nichts mehr verfügbar ist. `0` schaltet ab |
+
+Pro Instanz gibt es die Anzeige über `bDrawDebug` und das Loggen aus Blueprints über `LogPower`. Nicht in Shipping-Builds.
 
 ## Ideen für später
 

@@ -85,7 +85,7 @@ describe('Ausschlüsse (FR-P08)', () => {
     };
     const debug = catalog.featureById.get('debug')!;
     local.featureById.set('debug', { ...debug, schliesstAus: ['rep'] });
-    let spec = createClass(local, 'nav');
+    let spec = disableFeature(local, createClass(local, 'nav'), 'n_debug').spec;
     spec = enableFeature(local, spec, 'rep').spec;
     const r = enableFeature(local, spec, 'debug');
     expect(r.blocked).toBe('Debug-Anzeige und Konsolenbefehle verträgt sich nicht mit Replikation.');

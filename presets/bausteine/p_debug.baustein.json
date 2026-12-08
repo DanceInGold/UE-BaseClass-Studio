@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "p_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: Zustand loggen, Last hinzufügen oder zurücksetzen (löst auch die Überlast aus) und Systemzustand per Konsole, dazu Leistung, Rest und Last am Besitzer im Viewport. Ersetzt die allgemeine Debug-Anzeige. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "benoetigt": [],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken in der Welt der Konsole. Die Last zählt der Server, dort (bzw. im Standalone) wirken die Befehle."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws output, available power and load at the owner. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the state of the power core to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogPower() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw output, available power and load of every {{Short}} at its owner.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log the power state of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogPower();\n\t});\n}));\n{{#if has.p_load}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}LoadCommand(\n\tTEXT(\"bcs.{{Short}}.Load\"),\n\tTEXT(\"bcs.{{Short}}.Load <Delta> [ActorFilter]: add load in kW, negative values remove it. Can trigger the overload.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Load <Delta> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Delta = FCString::Atof(*Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [Delta]({{Class}}& Item)\n\t{\n\t\tItem.RegisterLoad(Delta);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: load -> %.1f kW\"), *{{ItemOwnerName}}, Item.CurrentLoad);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ResetLoadCommand(\n\tTEXT(\"bcs.{{Short}}.ResetLoad\"),\n\tTEXT(\"bcs.{{Short}}.ResetLoad [ActorFilter]: set the load back to 0.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.RegisterLoad(-Item.CurrentLoad);\n\t});\n}));\n{{/if}}{{#if has.sys_state}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StateCommand(\n\tTEXT(\"bcs.{{Short}}.State\"),\n\tTEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]: set the system state.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst FString Wanted = Args[0];\n\tEShipSystemState NewState = EShipSystemState::Offline;\n\tif (Wanted == TEXT(\"Online\"))\n\t{\n\t\tNewState = EShipSystemState::Online;\n\t}\n\telse if (Wanted == TEXT(\"Damaged\"))\n\t{\n\t\tNewState = EShipSystemState::Damaged;\n\t}\n\telse if (Wanted != TEXT(\"Offline\"))\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Unknown state %s. Use Offline, Online or Damaged.\"), *Wanted);\n\t\treturn;\n\t}\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [NewState, &Wanted]({{Class}}& Item)\n\t{\n\t\tItem.SetState(NewState);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: state -> %s\"), *{{ItemOwnerName}}, *Wanted);\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogPower() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: power state\"), *{{OwnerName}});\n{{#if has.sys_state}}\tUE_LOG(LogTemp, Display, TEXT(\"  state %s\"), State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")));\n{{/if}}{{#if has.sys_power}}\tUE_LOG(LogTemp, Display, TEXT(\"  power draw %.1f kW, priority %d\"), PowerDraw, PowerPriority);\n{{/if}}{{#if has.sys_health}}\tUE_LOG(LogTemp, Display, TEXT(\"  system health %.1f / %.1f\"), Health, MaxHealth);\n{{/if}}{{#if has.p_out}}\tUE_LOG(LogTemp, Display, TEXT(\"  max output %.1f kW, available %.1f kW\"), MaxOutput, GetAvailablePower());\n{{/if}}{{#if has.p_load}}\tUE_LOG(LogTemp, Display, TEXT(\"  load %.1f kW\"), CurrentLoad);\n{{/if}}{{#if has.p_over}}\tUE_LOG(LogTemp, Display, TEXT(\"  overload above %.1f kW (factor %.2f)%s\"), MaxOutput * OverloadFactor, OverloadFactor, CurrentLoad > MaxOutput * OverloadFactor ? TEXT(\" OVERLOADED\") : TEXT(\"\"));\n{{/if}}#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tif (!IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tconst FString Text = FString::Printf(TEXT(\"%s{{#if has.sys_state}} [%s]{{/if}}{{#if has.p_out}}\\nOutput %.0f kW  available %.0f kW{{/if}}{{#if has.p_load}}\\nLoad %.0f kW{{/if}}{{#if has.p_over}}  limit %.0f kW{{/if}}\"),\n\t\t*{{OwnerName}}{{#if has.sys_state}}, State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")){{/if}}{{#if has.p_out}}, MaxOutput, GetAvailablePower(){{/if}}{{#if has.p_load}}, CurrentLoad{{/if}}{{#if has.p_over}}, MaxOutput * OverloadFactor{{/if}});\n\tDrawDebugString(GetWorld(), {{Location}} + FVector(0.0, 0.0, 150.0), Text, nullptr, {{#if has.p_out}}GetAvailablePower() <= 0.f ? FColor::Red : {{/if}}FColor::Yellow, 0.1f, true);\n#endif\n}"
+    ]
+  }
+}
