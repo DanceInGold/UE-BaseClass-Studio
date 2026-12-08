@@ -25,6 +25,7 @@ Entwickelt wird auf Windows und auf macOS. Das erste Build-Skript der Testmatrix
 | Shell | In `package.json` nur, was in `cmd` und `sh` gleich funktioniert (`&&` ja, `rm`, `cp`, `export` nein). Alles andere in ein Node-Skript |
 | Umleitung | Keine Anleitung mit `>`: Windows PowerShell 5 schreibt dann UTF-16. Befehle bekommen stattdessen eine Option wie `--out` |
 | Fremdprogramme | Über `spawn`/`execFile` mit Argumentliste starten, nicht als zusammengesetzten Text. `.bat` unter Windows über `cmd.exe` |
+| Native Pakete | Werkzeuge mit nativem Anteil (rolldown, lightningcss, Tauri-CLI) werden für x64 und arm64 installiert (`supportedArchitectures` in `pnpm-workspace.yaml`), damit ein Mac mit Apple Silicon und Windows on ARM auch dann laufen, wenn pnpm und Node unter verschiedenen Prozessoren starten |
 | Groß und klein | Dateinamen so schreiben, wie sie heißen. macOS und Windows verzeihen Abweichungen, Linux und Unreal-Builds auf anderen Rechnern nicht |
 | Plugin (ab M2) | Nur Unreal-Abstraktionen (`FPaths`, `FPlatformProcess`, `IFileManager`), keine Win32- oder POSIX-Aufrufe |
 | App (ab M2) | Systemzugriff über Tauri-Befehle mit `std::path` und `std::process::Command`, Engine-Ordner je System ermitteln |

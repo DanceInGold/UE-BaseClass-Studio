@@ -92,6 +92,16 @@ Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 
+### Wenn die App nicht startet: „Cannot find native binding“
+
+Vite baut mit rolldown, und rolldown bringt für jedes Betriebssystem und jeden Prozessor ein eigenes natives Paket mit (ebenso lightningcss und die Tauri-CLI). pnpm installiert davon nur, was zum Rechner passt. Fehlt das passende Paket, bricht Vite beim Start ab.
+
+Zwei Ursachen sind bekannt: pnpm lief bei der Installation unter einem anderen Prozessor als Node, zum Beispiel über Rosetta als x64 auf einem Mac mit Apple Silicon, oder die Installation wurde unterbrochen.
+
+- **Vorbeugung:** `pnpm-workspace.yaml` legt mit `supportedArchitectures` fest, dass für das aktuelle Betriebssystem immer die Pakete für x64 und arm64 installiert werden. Damit ist egal, unter welchem Prozessor pnpm läuft.
+- **Klare Meldung:** `pnpm dev` und der Build der App rufen zuerst `scripts/check-install.mjs` auf. Das Skript nennt statt eines Stacktrace die Ursache und die Lösung.
+- **Beheben:** `pnpm install` ausführen. Hilft das nicht, den Ordner `node_modules` löschen und `pnpm install` erneut ausführen.
+
 ## Kommandozeile
 
 ```text
