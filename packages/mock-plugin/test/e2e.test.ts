@@ -149,6 +149,37 @@ describe('Workspace (FR-W01, FR-W02, FR-W06)', () => {
   });
 });
 
+describe('Arbeitsstand neben der .uproject (FR-P11)', () => {
+  const text = JSON.stringify(project, null, 2) + '\n';
+
+  it('meldet, dass es noch keinen gibt', async () => {
+    const c = client();
+    await c.connect();
+    expect(c.hello?.capabilities).toContain('project.store');
+    const file = await c.request('project.load', {});
+    expect(valid('ProjectFile', file)).toEqual([]);
+    expect(file).toEqual({ path: 'SpaceGame.bcsproj', content: null });
+  });
+
+  it('speichert ihn Byte für Byte und liefert ihn wieder', async () => {
+    const c = client();
+    await c.connect();
+    const saved = await c.request('project.save', { content: text });
+    expect(valid('ProjectSaveResult', saved)).toEqual([]);
+    expect(readFileSync(join(dir, 'SpaceGame.bcsproj'), 'utf8')).toBe(text);
+    expect(await c.request('project.load', {})).toEqual({ path: 'SpaceGame.bcsproj', content: text });
+  });
+
+  it('schreibt nichts, was kein Arbeitsstand ist', async () => {
+    const c = client();
+    await c.connect();
+    await expect(c.request('project.save', { content: '{ kaputt' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+    await expect(c.request('project.save', { content: '{"format":"etwas anderes"}' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+    await expect(c.request('project.save', { content: 'null' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+    expect(existsSync(join(dir, 'SpaceGame.bcsproj'))).toBe(false);
+  });
+});
+
 describe('Planen und Schreiben (FR-E01, FR-E05, FR-G06, FR-G09)', () => {
   it('ändert beim Planen nichts und schreibt erst nach der Bestätigung', async () => {
     const c = client();

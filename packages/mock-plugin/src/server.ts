@@ -96,6 +96,9 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
     return abs;
   }
 
+  /** Der Arbeitsstand liegt neben der .uproject und heißt wie das Projekt (FR-P11). */
+  const projectFile = `${options.workspace.project}.bcsproj`;
+
   function read(path: string): string | undefined {
     const abs = inProject(path);
     return existsSync(abs) ? readFileSync(abs, 'utf8') : undefined;
@@ -116,7 +119,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         modules: options.workspace.modules,
         pluginVersion: PLUGIN_VERSION,
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: ['workspace.fast', 'generate', 'restart'],
+        capabilities: ['workspace.fast', 'generate', 'restart', 'project.store'],
       };
       return hello;
     },
@@ -169,6 +172,19 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
       }
       log(`Plan ${params.planId} ausgeführt: ${result.written.length} geschrieben, ${result.skipped.length} übersprungen`);
       return result;
+    },
+    'project.load': () => ({ path: projectFile, content: read(projectFile) ?? null }),
+    'project.save': (params) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(params.content);
+      } catch {
+        throw new RpcError(ErrorCode.InvalidParams, 'Der Arbeitsstand ist kein gültiges JSON.');
+      }
+      if ((parsed as { format?: unknown } | null)?.format !== 'bcsproj') throw new RpcError(ErrorCode.InvalidParams, 'Das ist kein Arbeitsstand von UE BaseClass Studio.');
+      writeFileSync(inProject(projectFile), params.content, 'utf8');
+      log(`Arbeitsstand gespeichert: ${projectFile}`);
+      return { path: projectFile };
     },
     'editor.requestRestart': (params) => {
       log(`Neustart angefordert${params.reason ? `: ${params.reason}` : ''}`);

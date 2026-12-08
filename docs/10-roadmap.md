@@ -57,11 +57,14 @@ Geschrieben, der erste Build mit Unreal Engine 5.8 auf Windows und macOS steht n
 - Dieselben Regeln fürs Schreiben wie im Mock (FR-E01, FR-E05).
 - Offen: Build-Ablauf aus der App mit Schließen und Neustart des Editors (FR-E02). Das Plugin kann den Editor schon schließen, das Bauen und Starten übernimmt die Desktop-App.
 
-**Teil 3: Oberfläche**
+**Teil 3: Oberfläche ✓**
 
-- Graph aller Klassen und Verbindungen (FR-S07), Schritt „Platzierung“ (FR-A04).
-- Arbeitsstand `.bcsproj` neben der `.uproject` speichern und öffnen (FR-P11).
+- ✓ Graph aller Klassen und Verbindungen als eigene Ansicht (FR-S07).
+- ✓ Schritt „Platzierung“: Zielordner und die Blueprints, in denen die Klasse verwendet wird, mit Anleitung zum Einhängen von Hand (FR-A04). Das Einhängen selbst übernimmt ab M3 das Plugin.
+- ✓ Arbeitsstand `.bcsproj` neben der `.uproject` speichern und öffnen, über das Plugin (FR-P11).
 - ✓ Quelle wählbar finden: am selben Actor, per Tag, über die Actor-Klasse oder per Referenz. Generierte Quellen über ihr Event, vorhandenes C++ per Timer (FR-S03, FR-S04).
+
+**Noch offen in M2:** der Build aus der App (FR-E02). Die Desktop-App schließt dafür den Editor über das Plugin, ruft UnrealBuildTool auf und startet den Editor wieder. Das lässt sich erst sinnvoll bauen und prüfen, wenn das Plugin einmal mit Unreal gelaufen ist.
 
 Anforderungen: FR-P11, FR-G06, FR-G09, FR-S03, FR-S04, FR-S07, FR-W01, FR-W02, FR-W06, FR-W07, FR-E01, FR-E02, FR-E05, FR-E07, FR-A01, FR-A03, FR-A04.
 

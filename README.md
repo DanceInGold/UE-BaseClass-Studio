@@ -2,7 +2,7 @@
 
 **Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Radar, Waffe, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
 
-> **Status:** Meilenstein 1 fertig, Meilenstein 2 in Arbeit. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Die App kann sich verbinden und Dateien in ein Projekt schreiben, getestet gegen ein Mock-Plugin. Das [Unreal-Plugin](plugin/BaseClassStudio/README.md) ist geschrieben, sein erster Build mit Unreal Engine 5.8 steht noch aus ([Roadmap](docs/10-roadmap.md)).
+> **Status:** Meilenstein 1 fertig, Meilenstein 2 in Arbeit. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Die App kann sich verbinden, Dateien in ein Projekt schreiben und den Arbeitsstand dort speichern, getestet gegen ein Mock-Plugin. Ein Graph zeigt, welche Klasse von welcher liest. Das [Unreal-Plugin](plugin/BaseClassStudio/README.md) ist geschrieben, sein erster Build mit Unreal Engine 5.8 steht noch aus ([Roadmap](docs/10-roadmap.md)).
 
 ## Schnellstart
 

@@ -1,9 +1,11 @@
 import { useRef } from 'react';
-import type { Project, Workspace } from '@bcs/core';
+import type { Workspace } from '@bcs/core';
 import { useStudio } from '../context';
 import { download, readJsonFiles } from '../util';
 import { sampleProject, sampleWorkspace } from '../data';
 import { ConnectionPill } from './Connection';
+import { MenuButton } from './Menu';
+import { asProject, serializeProject, useProjectStore } from '../projectFile';
 
 export function Header({ workspaceName, showPreview }: { workspaceName: string; showPreview: boolean }) {
   const { project, dispatch, workspace } = useStudio();
@@ -11,7 +13,30 @@ export function Header({ workspaceName, showPreview }: { workspaceName: string; 
   const workspaceInput = useRef<HTMLInputElement>(null);
   const presetInput = useRef<HTMLInputElement>(null);
 
+  const store = useProjectStore();
+
   const fail = (e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Datei nicht lesbar: ${(e as Error).message}` });
+  const saveFile = () => download(`${project.module}.bcsproj`, serializeProject(project), 'application/json');
+  const openFile = () => projectInput.current?.click();
+  const saveToProject = async () => {
+    try {
+      dispatch({ type: 'toast', kind: 'info', text: `Arbeitsstand im Projekt gespeichert: ${await store.save()}` });
+    } catch (e) {
+      dispatch({ type: 'toast', kind: 'error', text: `Speichern fehlgeschlagen: ${(e as Error).message}` });
+    }
+  };
+  const openFromProject = async () => {
+    try {
+      const loaded = await store.load();
+      if (!loaded) dispatch({ type: 'toast', kind: 'info', text: `Im Projekt liegt noch kein Arbeitsstand (${store.fileName}).` });
+      else {
+        dispatch({ type: 'loadProject', project: loaded });
+        dispatch({ type: 'toast', kind: 'info', text: `${store.fileName} aus dem Projekt geladen: ${loaded.classes.length} Klassen.` });
+      }
+    } catch (e) {
+      dispatch({ type: 'toast', kind: 'error', text: `${store.fileName} nicht lesbar: ${(e as Error).message}` });
+    }
+  };
 
   return (
     <header className="topbar">
@@ -30,8 +55,23 @@ export function Header({ workspaceName, showPreview }: { workspaceName: string; 
       </div>
       <span className="spacer" />
       <div className="menu">
-        <button className="ghost small" onClick={() => projectInput.current?.click()}>Öffnen</button>
-        <button className="ghost small" onClick={() => download(`${project.module}.bcsproj`, JSON.stringify(project, null, 2) + '\n', 'application/json')}>Speichern</button>
+        {store.available ? (
+          <>
+            <MenuButton label="Öffnen" items={[
+              { label: 'Aus dem Projekt', hint: store.fileName, onSelect: () => void openFromProject() },
+              { label: 'Aus einer Datei …', onSelect: openFile },
+            ]} />
+            <MenuButton label="Speichern" items={[
+              { label: 'Im Projekt', hint: store.fileName, onSelect: () => void saveToProject() },
+              { label: 'Als Datei herunterladen', onSelect: saveFile },
+            ]} />
+          </>
+        ) : (
+          <>
+            <button className="ghost small" onClick={openFile}>Öffnen</button>
+            <button className="ghost small" onClick={saveFile}>Speichern</button>
+          </>
+        )}
         <button className="ghost small" onClick={() => workspaceInput.current?.click()}>Workspace laden</button>
         <button className="ghost small" onClick={() => presetInput.current?.click()} title="Eigene *.preset.json und *.baustein.json hinzufügen">Presets hinzufügen</button>
         <button
@@ -48,9 +88,7 @@ export function Header({ workspaceName, showPreview }: { workspaceName: string; 
       <input ref={projectInput} type="file" accept=".bcsproj,.json" hidden onChange={async (e) => {
         try {
           const [f] = await readJsonFiles(e.target.files);
-          const p = f?.data as Project;
-          if (p?.format !== 'bcsproj' || !Array.isArray(p.classes)) throw new Error('keine .bcsproj-Datei');
-          dispatch({ type: 'loadProject', project: p });
+          dispatch({ type: 'loadProject', project: asProject(f?.data) });
         } catch (err) { fail(err); }
         e.target.value = '';
       }} />

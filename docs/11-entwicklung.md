@@ -152,7 +152,7 @@ pnpm bcs matrix --out tests/matrix/Source/BcsMatrix/Matrix   Testmatrix erzeugen
 
 ### Arbeitsstand `.bcsproj`
 
-Die App speichert ihn über „Speichern“ als Download, das Speichern neben der `.uproject` folgt in M2 Teil 3. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen. Das optionale Feld `folder` nennt den Unterordner im Modul, in den geschrieben wird (z. B. `"folder": "Systems"`).
+Ist die App mit dem Editor verbunden, speichert und öffnet sie ihn als `<Projektname>.bcsproj` neben der `.uproject` (FR-P11). Das Plugin schreibt die Datei, der Schritt „Schreiben“ speichert sie auf Wunsch gleich mit. Liegt beim Verbinden schon ein Arbeitsstand im Projekt, lädt die App ihn, solange sie noch das unveränderte Beispiel zeigt, und weist sonst nur darauf hin. Ohne Verbindung bleibt der Weg über eine Datei: „Speichern“ lädt sie herunter, „Öffnen“ liest sie ein. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen. Das optionale Feld `folder` nennt den Unterordner im Modul, in den geschrieben wird (z. B. `"folder": "Systems"`).
 
 ```json
 {
@@ -184,7 +184,10 @@ Die App speichert ihn über „Speichern“ als Download, das Speichern neben de
 | `classes[].preset` | ID des Themen-Presets |
 | `classes[].baseType` | `Actor`, `ActorComponent`, `SceneComponent` oder `UserWidget` |
 | `classes[].features` | aktive Bausteine, jeweils mit geänderten Parametern |
+| `classes[].placement.blueprints` | optional: Paketpfade der Blueprints, in denen die Klasse verwendet werden soll (Schritt „Platzierung“). Ändert den erzeugten Code nicht |
+| `folder` | optional: Unterordner im Modul, in den geschrieben wird |
 | `consume.source` | `gen:<Klasse>` für eine generierte Klasse, `cpp:<C++-Klasse>` für vorhandenes C++ |
+| `consume.find` | wie die Quelle gefunden wird: `owner`, `tag`, `class` oder `reference` ([06 Schnittstellen](06-schnittstellen.md#quelle-finden)) |
 | `decide.value` | `own:<Ausgabe>` für einen eigenen Wert, `in:<Feld>` für einen gelesenen |
 
 ### Workspace-Schnappschuss

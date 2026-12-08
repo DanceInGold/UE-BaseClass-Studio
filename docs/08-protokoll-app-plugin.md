@@ -67,6 +67,8 @@ Event vom Plugin (ohne `id`):
 | `generate.plan` | App → Plugin | Dateien und Platzierung übergeben, Aktionsliste zurück | FR-E05 |
 | `generate.apply` | App → Plugin | Bestätigten Plan ausführen | FR-E01 |
 | `editor.requestRestart` | App → Plugin | Editor speichern und schließen, damit die App bauen kann | FR-E02 |
+| `project.load` | App → Plugin | Arbeitsstand `<Projektname>.bcsproj` neben der `.uproject` lesen. `content` ist `null`, solange es ihn nicht gibt | FR-P11 |
+| `project.save` | App → Plugin | Arbeitsstand dorthin schreiben. Der Pfad steht fest, die App schickt nur den Inhalt | FR-P11 |
 | `editor.liveCoding` | App → Plugin | Live Coding auslösen, wenn kein voller Build nötig ist | FR-E02 |
 | `editor.focusAsset` | App → Plugin | Asset im Content Browser zeigen oder Blueprint öffnen | |
 | `workspace.changed` | Plugin → App | Event: Teile des Workspace haben sich geändert | FR-W07 |
@@ -87,10 +89,11 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 | `generate.plan`, `generate.apply` | Client, Mock, Plugin | siehe unten |
 | `editor.requestRestart` | Client, Mock, Plugin | der Mock ist kurz weg und kommt mit neuem Token wieder. Das Plugin schließt den Editor auf dem normalen Weg, mit Nachfrage bei ungespeicherten Änderungen, und lehnt mit `EditorBusy` ab, solange Play in Editor läuft. Die App bietet es noch nicht an, weil ein Neustart ohne Build nichts bringt. Der Build aus der App folgt |
 | `workspace.changed`, `editor.closing` | Client, Mock, Plugin | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt. Das Plugin meldet `workspace.changed` höchstens alle zwei Sekunden und ohne Liste der geänderten Teile, die App lädt dann den Schnappschuss neu |
+| `project.load`, `project.save` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen. Ein Plugin, das sie kann, meldet die Fähigkeit `project.store`. Gespeichert wird nur, was gültiges JSON mit `format: "bcsproj"` ist |
 | `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
 | `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.liveCoding`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
-Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`). Die App zeigt nur an, was das Plugin kann.
+Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`). Die App zeigt nur an, was das Plugin kann.
 
 ## Plan und Ausführung
 

@@ -15,6 +15,7 @@ import { StepWrite } from './components/StepWrite';
 import { useBridge } from './bridge';
 import { FileViewer } from './components/FileViewer';
 import { Toasts } from './components/Toasts';
+import { ProjectFileSync } from './projectFile';
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
@@ -59,6 +60,7 @@ export function App() {
 
   return (
     <Ctx.Provider value={ctx}>
+      <ProjectFileSync />
       <div className={`app ${showPreview ? 'with-preview' : ''}`}>
         <Header workspaceName={state.workspaceName} showPreview={state.showPreview} />
         <ClassList view={state.view} />

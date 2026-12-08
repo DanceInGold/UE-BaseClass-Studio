@@ -4,6 +4,7 @@ import type { ApplyResult, PlanResult } from '@bcs/protocol';
 import { useStudio } from '../context';
 import { ConnectDialog } from './Connection';
 import { ModuleWarning, resolveTarget } from './TargetFolder';
+import { useProjectStore } from '../projectFile';
 
 const SKIP: Record<SkipReason, string> = {
   userOwned: 'gehört dir, bleibt unberührt',
@@ -29,6 +30,9 @@ export function StepWrite() {
   const [overwriteEdited, setOverwriteEdited] = useState(false);
   const [busy, setBusy] = useState<'plan' | 'apply' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const store = useProjectStore();
+  const [saveProject, setSaveProject] = useState(true);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
 
   const folder = project.folder ?? '';
   const errors = result.issues.filter((i) => i.severity === 'error');
@@ -67,6 +71,15 @@ export function StepWrite() {
       const r = await bridge.request('generate.apply', { planId: plan.planId });
       setDone(r);
       setPlan(null);
+      setSavedAs(null);
+      // Der Arbeitsstand gehört zu den erzeugten Dateien: wer später weiterarbeitet, braucht genau diesen Stand (FR-P11).
+      if (store.available && saveProject) {
+        try {
+          setSavedAs(await store.save());
+        } catch (e) {
+          dispatch({ type: 'toast', kind: 'warn', text: `Die Dateien sind geschrieben, aber der Arbeitsstand ließ sich nicht speichern: ${(e as Error).message}` });
+        }
+      }
       dispatch({ type: 'toast', kind: 'info', text: r.written.length ? `${r.written.length} Dateien nach ${plan.targetDir} geschrieben.` : 'Nichts zu schreiben, alles war schon aktuell.' });
     } catch (e) {
       setPlan(null);
@@ -168,6 +181,12 @@ export function StepWrite() {
                       : 'Es ändern sich nur .cpp-Dateien. Dafür reicht Live Coding im Editor (Strg+Alt+F11).'}
                   </div>
                 )}
+                {store.available && (
+                  <label className="field field-check plan-option">
+                    <input type="checkbox" checked={saveProject} disabled={busy !== null} onChange={(e) => setSaveProject(e.target.checked)} />
+                    <span>Arbeitsstand als <code>{store.fileName}</code> im Projekt mitspeichern</span>
+                  </label>
+                )}
                 <div className="step-actions">
                   <button className="primary" disabled={busy !== null || willWrite === 0} onClick={() => void apply()}>
                     {busy === 'apply' ? 'Schreibe …' : willWrite === 0 ? 'Nichts zu schreiben' : `${willWrite} Dateien schreiben`}
@@ -181,10 +200,11 @@ export function StepWrite() {
                 <div className="issue info">
                   {done.written.length > 0 ? `${done.written.length} Dateien geschrieben, ${done.skipped.length} unberührt.` : 'Alles war schon aktuell, es wurde nichts geschrieben.'}
                 </div>
+                {savedAs && <p className="muted">Arbeitsstand gespeichert: <code>{savedAs}</code>. Checke die Datei mit ein, dann kann jeder im Team hier weitermachen.</p>}
                 {done.written.length > 0 && done.needsFullBuild && (
                   <p className="muted">
                     Nächster Schritt: Editor schließen, das Projekt in deiner IDE bauen, Editor wieder öffnen. Die App verbindet sich danach von selbst wieder.
-                    Ein Neustart allein reicht nicht, weil Unreal geänderte Quelldateien beim Öffnen nicht selbst baut. Den Build direkt aus der App bringt der nächste Teil von Meilenstein 2.
+                    Ein Neustart allein reicht nicht, weil Unreal geänderte Quelldateien beim Öffnen nicht selbst baut. Den Build direkt aus der App gibt es noch nicht.
                   </p>
                 )}
                 {done.written.length > 0 && !done.needsFullBuild && (

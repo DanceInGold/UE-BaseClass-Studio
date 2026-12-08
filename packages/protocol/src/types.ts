@@ -48,7 +48,9 @@ export type Capability =
   | 'generate'
   | 'restart'
   | 'liveCoding'
-  | 'blueprint.attach';
+  | 'blueprint.attach'
+  /** Arbeitsstand (.bcsproj) neben der .uproject lesen und schreiben. */
+  | 'project.store';
 
 export interface HelloParams {
   token: string;
@@ -102,6 +104,19 @@ export interface RestartParams {
   reason?: string;
 }
 
+/** Der Arbeitsstand neben der `.uproject` (FR-P11). */
+export interface ProjectFile {
+  /** Pfad relativ zum Projektordner, z. B. `SpaceGame.bcsproj`. */
+  path: string;
+  /** Inhalt der Datei. `null`, solange es sie nicht gibt. */
+  content: string | null;
+}
+
+export interface ProjectSaveParams {
+  /** Der Arbeitsstand als JSON-Text, so wie er in der Datei stehen soll. */
+  content: string;
+}
+
 /** Anfragen der App an das Plugin: Methode, dann Parameter und Ergebnis. */
 export interface Methods {
   'session.hello': { params: HelloParams; result: HelloResult };
@@ -110,6 +125,8 @@ export interface Methods {
   'generate.plan': { params: PlanParams; result: PlanResult };
   'generate.apply': { params: ApplyParams; result: ApplyResult };
   'editor.requestRestart': { params: RestartParams; result: { accepted: boolean } };
+  'project.load': { params: Record<string, never>; result: ProjectFile };
+  'project.save': { params: ProjectSaveParams; result: { path: string } };
 }
 export type MethodName = keyof Methods;
 
@@ -126,7 +143,7 @@ export type EventName = keyof Events;
  * (workspace.getBlueprint, workspace.getLevel, workspace.validate, editor.liveCoding,
  * editor.focusAsset, actions.completed) kommen mit Meilenstein 3.
  */
-export const METHODS: readonly MethodName[] = ['session.hello', 'session.ping', 'workspace.getSnapshot', 'generate.plan', 'generate.apply', 'editor.requestRestart'];
+export const METHODS: readonly MethodName[] = ['session.hello', 'session.ping', 'workspace.getSnapshot', 'generate.plan', 'generate.apply', 'editor.requestRestart', 'project.load', 'project.save'];
 export const EVENTS: readonly EventName[] = ['workspace.changed', 'workspace.scanProgress', 'editor.closing'];
 
 export interface RpcRequest<M extends MethodName = MethodName> {

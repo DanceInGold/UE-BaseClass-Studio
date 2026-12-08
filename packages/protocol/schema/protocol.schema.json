@@ -11,7 +11,9 @@
     "workspace.getSnapshot": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/SnapshotResult" } },
     "generate.plan": { "params": { "$ref": "#/$defs/PlanParams" }, "result": { "$ref": "#/$defs/PlanResult" } },
     "generate.apply": { "params": { "$ref": "#/$defs/ApplyParams" }, "result": { "$ref": "#/$defs/ApplyResult" } },
-    "editor.requestRestart": { "params": { "$ref": "#/$defs/RestartParams" }, "result": { "$ref": "#/$defs/RestartResult" } }
+    "editor.requestRestart": { "params": { "$ref": "#/$defs/RestartParams" }, "result": { "$ref": "#/$defs/RestartResult" } },
+    "project.load": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ProjectFile" } },
+    "project.save": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } }
   },
   "events": {
     "workspace.changed": { "params": { "$ref": "#/$defs/WorkspaceChanged" } },
@@ -57,7 +59,7 @@
         "protocolVersion": { "type": "integer" },
         "capabilities": {
           "type": "array",
-          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach"] }
+          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store"] }
         }
       }
     },
@@ -239,6 +241,28 @@
       "additionalProperties": false,
       "required": ["accepted"],
       "properties": { "accepted": { "type": "boolean" } }
+    },
+    "ProjectFile": {
+      "description": "Der Arbeitsstand (.bcsproj) neben der .uproject. content ist null, solange es die Datei nicht gibt.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "content"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "content": { "type": ["string", "null"] }
+      }
+    },
+    "ProjectSaveParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content"],
+      "properties": { "content": { "type": "string", "minLength": 2 } }
+    },
+    "ProjectSaveResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": { "path": { "type": "string", "minLength": 1 } }
     },
     "WorkspaceChanged": {
       "type": "object",

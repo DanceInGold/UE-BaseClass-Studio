@@ -88,6 +88,12 @@ namespace
 		return Dir;
 	}
 
+	/** Der Arbeitsstand liegt neben der .uproject und heisst wie das Projekt (FR-P11). */
+	FString ProjectFileName()
+	{
+		return FString(FApp::GetProjectName()) + TEXT(".bcsproj");
+	}
+
 	FString ToJsonText(const TSharedRef<FJsonObject>& Object)
 	{
 		FString Text;
@@ -421,6 +427,14 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::Dispatch(FClient& Client, const FStrin
 	{
 		return HandleRequestRestart(OutError);
 	}
+	if (Method == TEXT("project.load"))
+	{
+		return HandleProjectLoad();
+	}
+	if (Method == TEXT("project.save"))
+	{
+		return HandleProjectSave(Params, OutError);
+	}
 	OutError.Code = ErrMethodNotFound;
 	OutError.Message = FString::Printf(TEXT("Unbekannte Methode: %s"), *Method);
 	return nullptr;
@@ -461,7 +475,7 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSh
 	Result->SetArrayField(TEXT("modules"), ToJsonArray(BcsWorkspace::ProjectModules()));
 	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
 	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
-	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")) };
+	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")) };
 	Result->SetArrayField(TEXT("capabilities"), ToJsonArray(Capabilities));
 	return Result;
 }
@@ -612,6 +626,64 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleRequestRestart(FRpcError& OutErr
 	RestartRequestedAt = FPlatformTime::Seconds();
 	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
 	Result->SetBoolField(TEXT("accepted"), true);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleProjectLoad()
+{
+	const FString Name = ProjectFileName();
+	const FString Absolute = FPaths::Combine(ProjectDir(), Name);
+
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetStringField(TEXT("path"), Name);
+	FString Content;
+	if (IFileManager::Get().FileExists(*Absolute) && FFileHelper::LoadFileToString(Content, *Absolute))
+	{
+		Result->SetStringField(TEXT("content"), Content);
+	}
+	else
+	{
+		// Noch kein Arbeitsstand gespeichert.
+		Result->SetField(TEXT("content"), MakeShared<FJsonValueNull>());
+	}
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleProjectSave(const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	FString Content;
+	if (!Params->TryGetStringField(TEXT("content"), Content))
+	{
+		OutError.Code = ErrInvalidParams;
+		OutError.Message = TEXT("project.save braucht content.");
+		return nullptr;
+	}
+
+	// Nur schreiben, was wirklich ein Arbeitsstand ist. Der Pfad steht fest, die App kann keinen anderen waehlen.
+	TSharedPtr<FJsonObject> Parsed;
+	const TSharedRef<TJsonReader<TCHAR>> Reader = TJsonReaderFactory<TCHAR>::Create(Content);
+	FString Format;
+	if (!FJsonSerializer::Deserialize(Reader, Parsed) || !Parsed.IsValid()
+		|| !Parsed->TryGetStringField(TEXT("format"), Format)
+		|| !Format.Equals(TEXT("bcsproj"), ESearchCase::CaseSensitive))
+	{
+		OutError.Code = ErrInvalidParams;
+		OutError.Message = TEXT("Das ist kein Arbeitsstand von UE BaseClass Studio.");
+		return nullptr;
+	}
+
+	const FString Name = ProjectFileName();
+	const FString Absolute = FPaths::Combine(ProjectDir(), Name);
+	if (!FFileHelper::SaveStringToFile(Content, *Absolute, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		OutError.Code = ErrInternal;
+		OutError.Message = FString::Printf(TEXT("Datei l\u00e4sst sich nicht schreiben: %s"), *Name);
+		return nullptr;
+	}
+
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Arbeitsstand gespeichert: %s"), *Absolute);
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetStringField(TEXT("path"), Name);
 	return Result;
 }
 
