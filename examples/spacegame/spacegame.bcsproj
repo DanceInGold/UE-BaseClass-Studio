@@ -1,0 +1,62 @@
+{
+  "format": "bcsproj",
+  "version": 1,
+  "module": "SpaceGame",
+  "classes": [
+    {
+      "name": "ShipRadarComponent",
+      "preset": "radar",
+      "baseType": "SceneComponent",
+      "features": {
+        "sys_state": {},
+        "sys_power": {},
+        "r_contacts": {},
+        "r_iff": {},
+        "r_sweep": {},
+        "finder": { "tag": "Enemy", "radius": 25000, "interval": 0.5 },
+        "debug": {}
+      }
+    },
+    {
+      "name": "TurretComponent",
+      "preset": "weapon",
+      "baseType": "SceneComponent",
+      "features": {
+        "sys_state": {},
+        "sys_health": {},
+        "w_ammo": {},
+        "w_rate": {},
+        "w_heat": {},
+        "w_reload": {},
+        "finder": { "tag": "Enemy", "radius": 8000, "interval": 0.25 },
+        "rotate": { "turnSpeed": 90, "maxYaw": 120 },
+        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["HostileCount", "NearestDistance"] },
+        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Standby", "activeLabel": "Combat" }
+      }
+    },
+    {
+      "name": "RadarDisplayWidget",
+      "preset": "display",
+      "baseType": "UserWidget",
+      "features": {
+        "ui_bind": {},
+        "ui_warn": {},
+        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["ContactCount", "HostileCount", "NearestDistance", "SweepAngle"] },
+        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Ruhig", "activeLabel": "Feindkontakt" }
+      }
+    },
+    {
+      "name": "ShipDriveComponent",
+      "preset": "drive",
+      "baseType": "ActorComponent",
+      "features": {
+        "sys_state": {},
+        "d_thrust": {},
+        "d_fuel": {},
+        "d_boost": {},
+        "consume": { "source": "cpp:UCargoHoldComponent", "find": "owner", "fields": ["CargoMass"] },
+        "decide": { "value": "in:CargoMass", "op": ">", "threshold": 5000, "idleLabel": "Normal", "activeLabel": "Schwerlast" }
+      }
+    }
+  ]
+}

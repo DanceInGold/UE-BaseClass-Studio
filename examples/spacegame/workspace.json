@@ -1,0 +1,103 @@
+{
+  "format": "bcs-workspace",
+  "version": 1,
+  "project": "SpaceGame",
+  "engineVersion": "5.8",
+  "modules": ["SpaceGame"],
+  "levels": ["L_Hangar", "L_Sector01"],
+  "blueprints": [
+    {
+      "name": "BP_PlayerShip",
+      "path": "/Game/Ships/BP_PlayerShip",
+      "parent": "AShipPawn",
+      "levels": ["L_Hangar", "L_Sector01"],
+      "tags": ["Friendly"],
+      "components": [
+        { "name": "Hull", "class": "StaticMeshComponent" },
+        { "name": "RadarMast", "class": "SceneComponent", "parent": "Hull" },
+        { "name": "TurretMount_L", "class": "SceneComponent", "parent": "Hull" },
+        { "name": "TurretMount_R", "class": "SceneComponent", "parent": "Hull" },
+        { "name": "Health", "class": "UHealthComponent" },
+        { "name": "CargoHold", "class": "UCargoHoldComponent" }
+      ],
+      "variables": ["ShieldStrength"]
+    },
+    {
+      "name": "BP_EnemyFrigate",
+      "path": "/Game/Ships/BP_EnemyFrigate",
+      "parent": "AActor",
+      "levels": ["L_Sector01"],
+      "tags": ["Enemy"],
+      "components": [
+        { "name": "Hull", "class": "StaticMeshComponent" },
+        { "name": "TurretMount", "class": "SceneComponent", "parent": "Hull" }
+      ],
+      "variables": []
+    },
+    {
+      "name": "BP_EnemyFighter",
+      "path": "/Game/Ships/BP_EnemyFighter",
+      "parent": "APawn",
+      "levels": ["L_Sector01"],
+      "tags": ["Enemy"],
+      "components": [{ "name": "Body", "class": "SkeletalMeshComponent" }],
+      "variables": []
+    },
+    {
+      "name": "BP_SpaceStation",
+      "path": "/Game/World/BP_SpaceStation",
+      "parent": "AActor",
+      "levels": ["L_Hangar"],
+      "tags": ["Station", "Friendly"],
+      "components": [{ "name": "DockingPort", "class": "SceneComponent" }],
+      "variables": []
+    },
+    {
+      "name": "BP_Asteroid",
+      "path": "/Game/World/BP_Asteroid",
+      "parent": "AActor",
+      "levels": ["L_Sector01"],
+      "tags": ["Obstacle"],
+      "components": [{ "name": "Rock", "class": "StaticMeshComponent" }],
+      "variables": []
+    }
+  ],
+  "widgets": [
+    { "name": "WBP_Cockpit", "path": "/Game/UI/WBP_Cockpit", "parent": "UUserWidget" },
+    { "name": "WBP_RadarScreen", "path": "/Game/UI/WBP_RadarScreen", "parent": "UUserWidget" },
+    { "name": "WBP_WeaponHUD", "path": "/Game/UI/WBP_WeaponHUD", "parent": "UUserWidget" }
+  ],
+  "cppClasses": [
+    {
+      "name": "AShipPawn",
+      "kind": "Pawn",
+      "include": "ShipPawn.h",
+      "module": "SpaceGame",
+      "properties": [
+        { "type": "float", "name": "CurrentSpeed" },
+        { "type": "float", "name": "HullIntegrity" },
+        { "type": "int32", "name": "CrewCount" }
+      ]
+    },
+    {
+      "name": "UHealthComponent",
+      "kind": "ActorComponent",
+      "include": "HealthComponent.h",
+      "module": "SpaceGame",
+      "properties": [
+        { "type": "float", "name": "Health" },
+        { "type": "float", "name": "MaxHealth" }
+      ]
+    },
+    {
+      "name": "UCargoHoldComponent",
+      "kind": "ActorComponent",
+      "include": "CargoHoldComponent.h",
+      "module": "SpaceGame",
+      "properties": [
+        { "type": "float", "name": "CargoMass" },
+        { "type": "int32", "name": "FreeSlots" }
+      ]
+    }
+  ]
+}

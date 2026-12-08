@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { loadCatalogFromDirs, readJson, writeFiles } from './node.js';
+import { generateProject } from './generator.js';
+import { buildMatrixProject } from './matrix.js';
+import { createClass, classMultiplayer } from './rules.js';
+import { createZip } from './zip.js';
+import { BASE_INFO } from './names.js';
+import { BASE_TYPES, type BaseType, type Catalog, type Issue, type Project, type Workspace } from './types.js';
+import { TOOL_NAME, TOOL_VERSION } from './version.js';
+
+const HELP = `${TOOL_NAME} ${TOOL_VERSION} - Kommandozeile
+
+Aufruf: bcs <befehl> [optionen]
+
+Befehle:
+  validate                         Presets und Bausteine gegen Schema und Regeln prüfen
+  list                             Presets und Bausteine auflisten
+  new <preset> <Name> [--base T]   Projektdatei mit einer Klasse aus einem Preset ausgeben
+  generate <projekt.bcsproj>       Code erzeugen
+      --workspace <datei>          Workspace-Schnappschuss (für Quellen aus vorhandenem C++)
+      --out <ordner>               Dateien schreiben (eigene Klassen werden nie überschrieben)
+      --zip <datei>                Alles als ZIP speichern
+  matrix --out <ordner>            Klassen für die Build-Testmatrix erzeugen
+      --module <Name>              Modulname (Standard: BcsMatrix)
+
+Allgemein:
+  --presets <ordner>               Preset-Ordner, mehrfach möglich (Standard: presets/ im Repo)
+  --json                           Ausgabe als JSON
+  -h, --help                       Hilfe
+`;
+
+function findPresetsDir(): string {
+  for (let dir = process.cwd(); ; dir = dirname(dir)) {
+    const candidate = join(dir, 'presets', 'schema');
+    if (existsSync(candidate)) return join(dir, 'presets');
+    if (dirname(dir) === dir) break;
+  }
+  const here = dirname(fileURLToPath(import.meta.url));
+  return resolve(here, '..', '..', '..', 'presets');
+}
+
+function printIssues(issues: Issue[]): void {
+  for (const i of issues) {
+    const where = [i.className, i.featureId].filter(Boolean).join(' / ');
+    const tag = i.severity === 'error' ? 'FEHLER ' : i.severity === 'warning' ? 'WARNUNG' : 'INFO   ';
+    console.error(`${tag} ${where ? `[${where}] ` : ''}${i.message}`);
+  }
+}
+
+function load(dirs: string[] | undefined): Catalog {
+  const { catalog, issues } = loadCatalogFromDirs(dirs?.length ? dirs : [findPresetsDir()]);
+  const errors = issues.filter((i) => i.severity === 'error');
+  if (errors.length) {
+    printIssues(errors);
+    throw new ExitError(`Katalog ungültig (${errors.length} Fehler).`, 2);
+  }
+  return catalog;
+}
+
+class ExitError extends Error {
+  constructor(message: string, public code: number) {
+    super(message);
+  }
+}
+
+function main(argv: string[]): number {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      presets: { type: 'string', multiple: true },
+      workspace: { type: 'string' },
+      out: { type: 'string' },
+      zip: { type: 'string' },
+      base: { type: 'string' },
+      module: { type: 'string' },
+      json: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  const [command, ...rest] = positionals;
+  if (values.help || !command) {
+    console.log(HELP);
+    return command || values.help ? 0 : 1;
+  }
+
+  switch (command) {
+    case 'validate': {
+      const dirs = values.presets?.length ? values.presets : [findPresetsDir()];
+      const { catalog, issues } = loadCatalogFromDirs(dirs);
+      printIssues(issues);
+      const errors = issues.filter((i) => i.severity === 'error').length;
+      console.log(`${catalog.presets.length} Presets, ${catalog.features.length} Bausteine, ${errors} Fehler.`);
+      return errors ? 1 : 0;
+    }
+    case 'list': {
+      const catalog = load(values.presets);
+      if (values.json) {
+        console.log(JSON.stringify({ presets: catalog.presets, features: catalog.features.map((f) => ({ id: f.id, label: f.label, gruppe: f.gruppe })) }, null, 2));
+        return 0;
+      }
+      for (const p of catalog.presets) {
+        const spec = createClass(catalog, p.id);
+        console.log(`${p.id.padEnd(8)} ${p.label.padEnd(12)} ${BASE_INFO[p.standardGrundtyp].label.padEnd(16)} MP: ${classMultiplayer(catalog, spec).status}`);
+        console.log(`         Funktionen: ${p.funktionen.join(', ') || '(keine)'}`);
+      }
+      console.log('');
+      for (const f of catalog.features) console.log(`${f.gruppe.padEnd(10)} ${f.id.padEnd(11)} ${f.label}`);
+      return 0;
+    }
+    case 'new': {
+      const [presetId, name] = rest;
+      if (!presetId || !name) throw new ExitError('Aufruf: bcs new <preset> <Name> [--base Actor|ActorComponent|SceneComponent|UserWidget]', 1);
+      const base = values.base as BaseType | undefined;
+      if (base && !BASE_TYPES.includes(base)) throw new ExitError(`Unbekannter Grundtyp ${base}.`, 1);
+      const catalog = load(values.presets);
+      if (!catalog.presetById.has(presetId)) throw new ExitError(`Unbekanntes Preset ${presetId}.`, 1);
+      const project: Project = { format: 'bcsproj', version: 1, module: values.module ?? 'MyGame', classes: [createClass(catalog, presetId, name, base)] };
+      console.log(JSON.stringify(project, null, 2));
+      return 0;
+    }
+    case 'generate': {
+      const [file] = rest;
+      if (!file) throw new ExitError('Aufruf: bcs generate <projekt.bcsproj> [--workspace datei] [--out ordner] [--zip datei]', 1);
+      const catalog = load(values.presets);
+      const project = readJson(file) as Project;
+      const workspace = values.workspace ? (readJson(values.workspace) as Workspace) : undefined;
+      const result = generateProject(catalog, project, workspace);
+      printIssues(result.issues);
+      if (values.out) {
+        const report = writeFiles(values.out, result.files);
+        for (const p of report.written) console.log(`geschrieben   ${p}`);
+        for (const p of report.skipped) console.log(`übersprungen  ${p} (gehört dir)`);
+      }
+      if (values.zip) {
+        mkdirSync(dirname(resolve(values.zip)), { recursive: true });
+        writeFileSync(values.zip, createZip(result.files.map((f) => ({ path: f.path, content: f.content }))));
+        console.log(`ZIP           ${values.zip}`);
+      }
+      if (!values.out && !values.zip) {
+        if (values.json) console.log(JSON.stringify(result, null, 2));
+        else for (const f of result.files) console.log(`// ===== ${f.path} (${f.owner === 'tool' ? 'generiert' : 'gehört dir'})\n${f.content}`);
+      }
+      return result.issues.some((i) => i.severity === 'error') ? 1 : 0;
+    }
+    case 'matrix': {
+      if (!values.out) throw new ExitError('Aufruf: bcs matrix --out <ordner> [--module Name]', 1);
+      const catalog = load(values.presets);
+      const project = buildMatrixProject(catalog, values.module ?? 'BcsMatrix');
+      const result = generateProject(catalog, project);
+      printIssues(result.issues.filter((i) => i.severity === 'error'));
+      mkdirSync(values.out, { recursive: true });
+      writeFileSync(join(values.out, 'matrix.bcsproj'), JSON.stringify(project, null, 2) + '\n');
+      const report = writeFiles(values.out, result.files.map((f) => ({ ...f, owner: 'tool' as const })));
+      console.log(`${project.classes.length} Klassen, ${report.written.length} Dateien in ${values.out}`);
+      return result.issues.some((i) => i.severity === 'error') ? 1 : 0;
+    }
+    default:
+      throw new ExitError(`Unbekannter Befehl ${command}. bcs --help zeigt alle Befehle.`, 1);
+  }
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (e) {
+  if (e instanceof ExitError) {
+    console.error(e.message);
+    process.exitCode = e.code;
+  } else {
+    console.error(e instanceof Error ? e.message : e);
+    process.exitCode = 3;
+  }
+}
