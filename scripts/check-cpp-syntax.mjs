@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+/**
+ * Syntaxprüfung ohne Unreal: erzeugt alle Klassen der Testmatrix und das Beispielprojekt und
+ * kompiliert jede .cpp mit clang++ (oder g++) gegen die Stubs in tests/cpp-stubs.
+ *
+ *   node scripts/check-cpp-syntax.mjs [--keep]
+ *
+ * Voraussetzung: pnpm --filter @bcs/core build
+ */
+import { execFile } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir, cpus } from 'node:os';
+import { join, dirname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const coreDist = join(root, 'packages', 'core', 'dist');
+if (!existsSync(join(coreDist, 'index.js'))) {
+  console.error('packages/core ist nicht gebaut. Erst: pnpm --filter @bcs/core build');
+  process.exit(2);
+}
+const core = await import(join(coreDist, 'index.js'));
+const nodeCore = await import(join(coreDist, 'node.js'));
+
+const { catalog, issues } = nodeCore.loadCatalogFromDirs([join(root, 'presets')]);
+if (issues.some((i) => i.severity === 'error')) {
+  console.error('Katalog ungültig. Erst: pnpm validate:presets');
+  process.exit(2);
+}
+
+async function findCompiler() {
+  for (const cxx of [process.env.CXX, 'clang++', 'g++'].filter(Boolean)) {
+    try {
+      await run(cxx, ['--version']);
+      return cxx;
+    } catch {}
+  }
+  console.error('Kein C++-Compiler gefunden (clang++ oder g++).');
+  process.exit(2);
+}
+
+/** Ersetzt GENERATED_BODY() durch die Typedefs, die UHT sonst erzeugt. */
+function emulateUht(content) {
+  return content.replace(/class (\w+_API )?(\w+) : public (\w+)\n\{\n\tGENERATED_BODY\(\)/g,
+    (_m, api, name, base) => `class ${api ?? ''}${name} : public ${base}\n{\npublic:\n\ttypedef ${base} Super;\n\ttypedef ${name} ThisClass;\nprivate:`);
+}
+
+function writeProject(dir, files, workspace) {
+  const genDir = join(dir, '_uht');
+  mkdirSync(genDir, { recursive: true });
+  const cpps = [];
+  for (const f of files) {
+    const target = join(dir, ...f.path.split('/'));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, emulateUht(f.content));
+    if (f.path.endsWith('.h')) writeFileSync(join(genDir, basename(f.path).replace(/\.h$/, '.generated.h')), '#pragma once\n');
+    if (f.path.endsWith('.cpp')) cpps.push(target);
+  }
+  // Vorhandene C++-Klassen aus dem Workspace als Header nachbilden
+  for (const c of workspace?.cppClasses ?? []) {
+    const parent = { Pawn: ['APawn', 'GameFramework/Pawn.h'], Character: ['APawn', 'GameFramework/Pawn.h'], Actor: ['AActor', 'GameFramework/Actor.h'], ActorComponent: ['UActorComponent', 'Components/ActorComponent.h'], SceneComponent: ['USceneComponent', 'Components/SceneComponent.h'] }[c.kind];
+    if (!parent) continue;
+    const props = c.properties.map((p) => `\t${p.type} ${p.name}{};`).join('\n');
+    writeFileSync(join(dir, c.include), `#pragma once\n#include "${parent[1]}"\nclass ${c.name} : public ${parent[0]}\n{\npublic:\n${props}\n};\n`);
+  }
+  return cpps;
+}
+
+async function pool(items, size, fn) {
+  const results = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: size }, async () => {
+    while (i < items.length) {
+      const item = items[i++];
+      results.push(await fn(item));
+    }
+  }));
+  return results;
+}
+
+const cxx = await findCompiler();
+const keep = process.argv.includes('--keep');
+const work = mkdtempSync(join(tmpdir(), 'bcs-cpp-'));
+const stubs = join(root, 'tests', 'cpp-stubs');
+
+const workspace = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'workspace.json'), 'utf8'));
+const example = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'spacegame.bcsproj'), 'utf8'));
+const projects = [
+  { id: 'matrix', project: core.buildMatrixProject(catalog), workspace: undefined },
+  { id: 'example', project: example, workspace },
+];
+
+let failed = 0;
+let total = 0;
+for (const { id, project, workspace: ws } of projects) {
+  const result = core.generateProject(catalog, project, ws);
+  const errs = result.issues.filter((i) => i.severity === 'error');
+  if (errs.length) {
+    console.error(`${id}: Generator meldet Fehler:\n${errs.map((e) => `  ${e.className ?? ''} ${e.message}`).join('\n')}`);
+    failed++;
+    continue;
+  }
+  const dir = join(work, id);
+  const cpps = writeProject(dir, result.files, ws);
+  const flags = [
+    '-std=c++20', '-fsyntax-only', '-Wall', '-Wextra', '-Werror',
+    '-Wno-unused-parameter', '-Wno-unused-variable', '-Wno-unused-private-field', '-Wno-unknown-warning-option',
+    `-D${project.module.toUpperCase()}_API=`,
+    '-I', stubs, '-I', dir, '-I', join(dir, 'Generated'), '-I', join(dir, '_uht'),
+  ];
+  const outcomes = await pool(cpps, Math.max(2, cpus().length), async (file) => {
+    try {
+      await run(cxx, [...flags, file], { maxBuffer: 1 << 24 });
+      return { file, ok: true };
+    } catch (e) {
+      return { file, ok: false, out: String(e.stderr || e.message) };
+    }
+  });
+  const bad = outcomes.filter((o) => !o.ok);
+  total += outcomes.length;
+  failed += bad.length;
+  for (const b of bad.slice(0, 10)) console.error(`\n--- ${b.file.slice(work.length + 1)}\n${b.out.split('\n').slice(0, 30).join('\n')}`);
+  console.log(`${id}: ${outcomes.length - bad.length}/${outcomes.length} Dateien ohne Fehler (${project.classes.length} Klassen)`);
+}
+
+if (keep) console.log(`Dateien liegen in ${work}`);
+else rmSync(work, { recursive: true, force: true });
+console.log(failed ? `\n${failed} Fehler.` : `\nAlle ${total} Dateien kompilieren gegen die Stubs (${cxx}).`);
+process.exit(failed ? 1 : 0);

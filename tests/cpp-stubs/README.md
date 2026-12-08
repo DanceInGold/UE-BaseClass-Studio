@@ -1,0 +1,11 @@
+# Unreal-Stubs für die Syntaxprüfung
+
+Winzige Nachbildungen der Unreal-Header, die der generierte Code benutzt. `scripts/check-cpp-syntax.mjs`
+kompiliert damit jede Kombination der Testmatrix mit `clang++ -fsyntax-only`.
+
+Das ersetzt **nicht** den echten Build mit Unreal (UHT, Makros, Includes), fängt aber Tippfehler,
+falsche Signaturen, fehlende Member und vergessene Overrides in Sekunden und ohne Engine. Der echte
+Build läuft mit `scripts/build-matrix.ps1` auf einem Rechner mit Unreal Engine 5.8.
+
+Die Stubs sind absichtlich streng: Jede Klasse steht im selben Header wie in Unreal. Fehlt im
+generierten Code ein Include, fällt das hier auf.

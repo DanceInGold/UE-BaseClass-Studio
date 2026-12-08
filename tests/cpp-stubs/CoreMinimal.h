@@ -1,0 +1,220 @@
+// Stub: nur, was der generierte Code braucht. Kein echtes Unreal.
+#pragma once
+#include <cstdint>
+#include <cmath>
+#include <utility>
+#include <vector>
+#include <limits>
+#include <functional>
+#include <type_traits>
+
+typedef int32_t int32;
+typedef int64_t int64;
+typedef uint8_t uint8;
+typedef char16_t TCHAR;
+
+#define TEXT(x) u##x
+#define UCLASS(...)
+#define USTRUCT(...)
+#define UENUM(...)
+#define UMETA(...)
+#define UPROPERTY(...)
+#define UFUNCTION(...)
+#define GENERATED_BODY(...)
+#define ENABLE_DRAW_DEBUG 1
+#define UE_LOG(Category, Verbosity, Format, ...) ((void)(Format), ((void)(__VA_ARGS__)))
+
+struct FLogCategory {};
+inline FLogCategory LogTemp;
+
+class FString
+{
+public:
+	FString() = default;
+	FString(const TCHAR*) {}
+	const TCHAR* operator*() const { return u""; }
+	bool operator==(const FString&) const { return true; }
+	bool operator!=(const FString&) const { return false; }
+};
+
+class FName
+{
+public:
+	FName() = default;
+	FName(const TCHAR*) {}
+	FString ToString() const { return FString(); }
+	bool operator==(const FName&) const { return true; }
+	bool operator!=(const FName&) const { return false; }
+};
+enum EName { NAME_None };
+
+struct FNumberFormattingOptions
+{
+	int32 MaximumFractionalDigits = 3;
+};
+
+class FText
+{
+public:
+	static FText FromString(const FString&) { return FText(); }
+	static FText FromName(const FName&) { return FText(); }
+	template <typename T>
+	static FText AsNumber(T, const FNumberFormattingOptions* = nullptr)
+	{
+		static_assert(std::is_arithmetic_v<T>, "AsNumber braucht eine Zahl");
+		return FText();
+	}
+};
+
+struct FQuat;
+struct FRotator;
+
+struct FVector
+{
+	double X = 0, Y = 0, Z = 0;
+	FVector() = default;
+	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
+	static const FVector ZeroVector;
+	static const FVector ForwardVector;
+	static double Dist(const FVector&, const FVector&) { return 0; }
+	static double DistSquared(const FVector&, const FVector&) { return 0; }
+	static double DotProduct(const FVector&, const FVector&) { return 0; }
+	FVector operator-(const FVector&) const { return *this; }
+	FVector operator+(const FVector&) const { return *this; }
+	FVector operator*(double) const { return *this; }
+	bool operator!=(const FVector&) const { return false; }
+	FVector GetSafeNormal() const { return *this; }
+	FRotator Rotation() const;
+	FString ToString() const { return FString(); }
+};
+inline const FVector FVector::ZeroVector;
+inline const FVector FVector::ForwardVector;
+
+struct FRotator
+{
+	double Pitch = 0, Yaw = 0, Roll = 0;
+	static const FRotator ZeroRotator;
+	static double NormalizeAxis(double A) { return A; }
+	FQuat Quaternion() const;
+	bool operator!=(const FRotator&) const { return false; }
+	FString ToString() const { return FString(); }
+};
+inline const FRotator FRotator::ZeroRotator;
+
+struct FQuat
+{
+	FRotator Rotator() const { return FRotator(); }
+};
+inline FQuat FRotator::Quaternion() const { return FQuat(); }
+inline FRotator FVector::Rotation() const { return FRotator(); }
+
+struct FTransform
+{
+	FQuat InverseTransformRotation(const FQuat& Q) const { return Q; }
+};
+
+struct FColor
+{
+	static const FColor Cyan;
+	static const FColor Red;
+};
+inline const FColor FColor::Cyan;
+inline const FColor FColor::Red;
+
+struct FMath
+{
+	template <typename T> static T Clamp(T V, T Lo, T Hi) { return V < Lo ? Lo : (V > Hi ? Hi : V); }
+	template <typename T> static T Max(T A, T B) { return A > B ? A : B; }
+	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
+	template <typename T> static T Square(T A) { return A * A; }
+	template <typename T> static T Abs(T A) { return A < 0 ? -A : A; }
+	static float Fmod(float A, float B) { return std::fmod(A, B); }
+	static float Cos(float A) { return std::cos(A); }
+	static float DegreesToRadians(float A) { return A; }
+	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
+	static FRotator RInterpConstantTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float Speed) { return Target; }
+};
+
+template <typename T>
+struct TNumericLimits
+{
+	static constexpr T Max() { return std::numeric_limits<T>::max(); }
+};
+
+template <typename T>
+class TArray
+{
+public:
+	int32 Num() const { return 0; }
+	void Reset() {}
+	template <typename U> void Add(U&&) {}
+	bool IsValidIndex(int32) const { return true; }
+	T& operator[](int32) { return *Data; }
+	const T& operator[](int32) const { return *Data; }
+	T* begin() { return Data; }
+	T* end() { return Data; }
+	const T* begin() const { return Data; }
+	const T* end() const { return Data; }
+private:
+	T* Data = nullptr;
+};
+
+template <typename T>
+class TWeakObjectPtr
+{
+public:
+	TWeakObjectPtr() = default;
+	TWeakObjectPtr(T* In) : Ptr(In) {}
+	bool IsValid() const { return Ptr != nullptr; }
+	T* Get() const { return Ptr; }
+	T* operator->() const { return Ptr; }
+private:
+	T* Ptr = nullptr;
+};
+
+template <typename T>
+class TObjectPtr
+{
+public:
+	TObjectPtr() = default;
+	TObjectPtr(T* In) : Ptr(In) {}
+	TObjectPtr& operator=(T* In) { Ptr = In; return *this; }
+	operator T*() const { return Ptr; }
+	T* operator->() const { return Ptr; }
+	explicit operator bool() const { return Ptr != nullptr; }
+private:
+	T* Ptr = nullptr;
+};
+
+template <typename T, typename U> T* Cast(U* In) { return static_cast<T*>(static_cast<void*>(In)); }
+
+class UWorld;
+class UClass;
+
+class UObject
+{
+public:
+	virtual ~UObject() = default;
+	virtual UWorld* GetWorld() const { return nullptr; }
+	FString GetName() const { return FString(); }
+};
+
+/** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
+template <typename Arg>
+class TBcsDynamicMulticast
+{
+public:
+	template <typename UserClass, typename MemberOwner>
+	void AddDynamic(UserClass* Object, void (MemberOwner::*Func)(Arg))
+	{
+		static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Handler gehört nicht zur Klasse");
+		(void)Object;
+		(void)Func;
+	}
+	void Broadcast(Arg) const {}
+};
+
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(Name, ParamType, ParamName) \
+	class Name : public TBcsDynamicMulticast<ParamType> {};
+
+struct FTimerHandle {};
