@@ -1,0 +1,43 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 2,
+  "id": "e_contacts",
+  "label": "Kontakte erfassen",
+  "beschreibung": "Anzahl und Abstand des nächsten gefundenen Ziels.",
+  "gruppe": "thema",
+  "benoetigt": [
+    "finder"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Ziele sucht nur der Server, die Werte kommen über die Daten-Struct."
+  },
+  "ausgaben": [
+    {
+      "typ": "int32",
+      "name": "ContactCount",
+      "ausdruck": "{{#if has.e_jam}}(bJammed ? 0 : Targets.Num()){{else}}Targets.Num(){{/if}}"
+    },
+    {
+      "typ": "float",
+      "name": "NearestDistance",
+      "ausdruck": "GetNearestDistance()"
+    }
+  ],
+  "slots": {
+    "publicFunctions": [
+      "UFUNCTION(BlueprintPure, Category=\"Detection\")\nfloat GetNearestDistance() const;"
+    ],
+    "definitions": [
+      "float {{Class}}::GetNearestDistance() const\n{\n\tconst AActor* Nearest = GetNearestTarget();\n\treturn Nearest ? FVector::Dist({{Location}}, Nearest->GetActorLocation()) : -1.f;\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "schliesstAus": [],
+  "parameter": []
+}

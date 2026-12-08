@@ -1,0 +1,49 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "e_jam",
+  "label": "Störbarkeit",
+  "beschreibung": "Ein gestörtes Erfassungssystem meldet keine Kontakte.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "bJammed steht in der Daten-Struct und wird mit ihr repliziert."
+  },
+  "parameter": [
+    {
+      "key": "resistance",
+      "label": "Störfestigkeit (0 bis 1)",
+      "typ": "float",
+      "standard": 0.5,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bJammed",
+      "ausdruck": "bJammed"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Detection\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat JammingResistance = {{param.resistance}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Detection\")\nbool bJammed = false;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Detection\")\nvoid ApplyJamming(float Strength);"
+    ],
+    "definitions": [
+      "void {{Class}}::ApplyJamming(float Strength)\n{\n\tbJammed = Strength > JammingResistance;\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

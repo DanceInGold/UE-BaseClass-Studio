@@ -7,7 +7,7 @@ body:
     id: name
     attributes:
       label: Preset oder Baustein
-      placeholder: z. B. Schildsystem, oder Waffe › Streuung
+      placeholder: z. B. Schildsystem, oder Turmsystem › Streuung
     validations:
       required: true
   - type: dropdown

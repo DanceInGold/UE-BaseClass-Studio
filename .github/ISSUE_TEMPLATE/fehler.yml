@@ -34,7 +34,7 @@ body:
       label: Schritte zum Nachstellen
       description: Welches Preset, welche Funktionen aktiv, welcher Grundtyp?
       placeholder: |
-        1. Preset „Waffe“, Grundtyp Scene Component
+        1. Preset „Turmsystem“, Grundtyp Scene Component
         2. Funktionen Munition + Nachladen aktiv
         3. Generieren und bauen
     validations:

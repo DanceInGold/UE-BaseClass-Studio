@@ -5,7 +5,7 @@ import { TargetFolderCard } from './TargetFolder';
 type Kind = 'component' | 'widget' | 'actor';
 const kindOf = (spec: ClassSpec): Kind => (spec.baseType === 'UserWidget' ? 'widget' : spec.baseType === 'Actor' ? 'actor' : 'component');
 
-/** So zeigt Unreal eine Klasse in Menüs: ohne Endung „Component“ und mit Leerzeichen, z. B. „Ship Radar“. */
+/** So zeigt Unreal eine Klasse in Menüs: ohne Endung „Component“ und mit Leerzeichen, z. B. „Ship Detection“. */
 function editorName(name: string): string {
   return name.replace(/Component$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
 }

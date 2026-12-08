@@ -1,6 +1,6 @@
 # Preset: Anzeige
 
-Basisklasse für Widgets, die Werte anderer Systeme darstellen: Radar-Schirm, Waffen-HUD, Cockpit-Instrumente. Die generierte Klasse wird Elternklasse eines Widget-Blueprints, das Layout baust du im UMG-Designer.
+Basisklasse für Widgets, die Werte anderer Systeme darstellen: Erfassungs-Anzeige, Turm-HUD, Cockpit-Instrumente. Die generierte Klasse wird Elternklasse eines Widget-Blueprints, das Layout baust du im UMG-Designer.
 
 - **Standard-Grundtyp:** User Widget (`UCLASS(Abstract)`)
 - **Empfohlene Bausteine:** Werte lesen von …
@@ -19,15 +19,15 @@ Basisklasse für Widgets, die Werte anderer Systeme darstellen: Radar-Schirm, Wa
 
 ```mermaid
 sequenceDiagram
-    participant R as URadarComponent
-    participant W as URadarScreenWidget
-    participant BP as WBP_RadarScreen
+    participant R as UDetectionComponent
+    participant W as UDetectionScreenWidget
+    participant BP as WBP_DetectionScreen
     W->>W: NativeConstruct: Quelle finden (Owning Pawn)
-    W->>R: OnRadarDataChanged.AddDynamic
-    R-->>W: FRadarData
-    W->>W: LastRadarData speichern
+    W->>R: OnDetectionDataChanged.AddDynamic
+    R-->>W: FDetectionData
+    W->>W: LastDetectionData speichern
     W->>W: RefreshDisplay → ContactCountText
-    W->>BP: OnRadarDataReceived (Blueprint-Event)
+    W->>BP: OnDetectionDataReceived (Blueprint-Event)
 ```
 
 `BindWidgetOptional` bedeutet: Gibt es im Widget-Blueprint ein Textfeld mit genau dem Namen, wird es befüllt. Fehlt es, passiert nichts und nichts bricht.
@@ -36,6 +36,6 @@ sequenceDiagram
 
 - Fortschrittsbalken für alle `…Ratio`-Werte (`UProgressBar`).
 - Farbwechsel nach Schwellen (grün, gelb, rot).
-- Radar-Schirm mit Kontakt-Icons aus einer Kontaktliste.
+- Anzeige mit Kontakt-Icons aus `DetectedActors` des Erfassungssystems.
 - Formatierung pro Wert (Einheit, Nachkommastellen) als Parameter.
 - Common UI als alternative Basis.

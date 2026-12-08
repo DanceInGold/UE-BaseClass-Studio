@@ -1,6 +1,6 @@
 # UE BaseClass Studio
 
-**Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Radar, Waffe, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
+**Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Erfassungssystem, Turmsystem, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
 
 > **Status:** Meilenstein 1 fertig, Meilenstein 2 in Arbeit. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Die App kann sich verbinden, Dateien in ein Projekt schreiben und den Arbeitsstand dort speichern, getestet gegen ein Mock-Plugin. Ein Graph zeigt, welche Klasse von welcher liest. Das [Unreal-Plugin](plugin/BaseClassStudio/README.md) ist geschrieben, sein erster Build mit Unreal Engine 5.8 steht noch aus ([Roadmap](docs/10-roadmap.md)).
 
@@ -13,6 +13,8 @@ pnpm build:packages
 pnpm dev                 # App im Browser: http://localhost:1420
 ```
 
+Unter Windows fehlt `corepack` bei Node 25 und neuer, und PowerShell blockiert oft `npm.ps1`. Lösungen stehen in [Entwicklung › Windows-Hinweise](docs/11-entwicklung.md#windows-hinweise).
+
 Verbindung und Schreiben ohne Unreal ausprobieren, in einem zweiten Terminal:
 
 ```bash
@@ -22,7 +24,7 @@ pnpm mock                # spielt den Editor und gibt einen Link zum Verbinden a
 Ohne Oberfläche, über die Kommandozeile:
 
 ```bash
-pnpm bcs new radar ShipRadarComponent --out ship.bcsproj
+pnpm bcs new detection ShipDetectionComponent --out ship.bcsproj
 pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems
 ```
 
@@ -52,11 +54,11 @@ flowchart LR
 
 | Bereich | Kurz |
 |---|---|
-| **Themen-Presets** | Radar, Waffe, Navigation, Antrieb, Energie, Anzeige, Leer. Jedes mit einem breit vorgedachten Funktionskatalog, alles einzeln aktivierbar. |
+| **Themen-Presets** | Erfassungssystem, Turmsystem, Navigation, Antrieb, Energie, Anzeige, Lebenspunkte und Schaden, Leer. Jedes mit einem breit vorgedachten Funktionskatalog, alles einzeln aktivierbar. |
 | **Grundtypen** | Actor, Actor Component, Scene Component, User Widget. |
 | **Systembasis** | Zustand mit Event, Energiebedarf, Schaden für jedes Schiffssystem. |
 | **Allgemeine Bausteine** | Ziele mit Tag finden, auf Ziel ausrichten, Werte aus anderen Klassen lesen, Entscheidung nach Werten, Replikation, Debug-Anzeige. |
-| **Schnittstellen** | Jede Klasse mit Ausgaben bekommt eine Daten-Struct, ein Event und einen Getter. Andere Klassen lesen davon (z. B. Radar → Radar-Display). |
+| **Schnittstellen** | Jede Klasse mit Ausgaben bekommt eine Daten-Struct, ein Event und einen Getter. Andere Klassen lesen davon (z. B. Erfassungssystem → Anzeige oder Turmsystem). |
 | **Workspace-Analyse** | Findet Blueprints, Components, Widgets, Tags, Level und lesbare C++-Properties im Projekt. |
 | **Sicheres Neu-Generieren** | Pro Klasse eine generierte Base (gehört dem Tool) und eine eigene Unterklasse (gehört dir). |
 

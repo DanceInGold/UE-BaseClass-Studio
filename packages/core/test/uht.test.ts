@@ -43,8 +43,8 @@ describe('UHT-Regeln: Einheiten', () => {
     };
     const local = buildCatalog(catalog.presets, catalog.features.map((f) => (f.id === 'sys_power' ? tricky : f)));
     expect(checkCatalog(local)).toEqual([]);
-    const r = generateProject(local, project(createClass(local, 'radar')));
-    expect(r.issues.filter((i) => i.code === 'uht').map((i) => i.message)[0]).toMatch(/RadarComponentBase\.h, Zeile \d+: Units="kW"/);
+    const r = generateProject(local, project(createClass(local, 'detection')));
+    expect(r.issues.filter((i) => i.code === 'uht').map((i) => i.message)[0]).toMatch(/DetectionComponentBase\.h, Zeile \d+: Units="kW"/);
   });
 
   it('findet in keiner Kombination der Testmatrix eine ungeprüfte Einheit', () => {

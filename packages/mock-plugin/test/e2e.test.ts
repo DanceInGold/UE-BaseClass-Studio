@@ -219,20 +219,20 @@ describe('Planen und Schreiben (FR-E01, FR-E05, FR-G06, FR-G09)', () => {
     const c = client();
     await c.connect();
     await c.request('generate.apply', { planId: (await c.request('generate.plan', { target, files })).planId });
-    const userFile = join(dir, 'Source', 'SpaceGame', 'Systems', 'ShipRadarComponent.cpp');
-    const baseFile = join(dir, 'Source', 'SpaceGame', 'Systems', 'Generated', 'ShipRadarComponentBase.h');
+    const userFile = join(dir, 'Source', 'SpaceGame', 'Systems', 'ShipDetectionComponent.cpp');
+    const baseFile = join(dir, 'Source', 'SpaceGame', 'Systems', 'Generated', 'ShipDetectionComponentBase.h');
     writeFileSync(userFile, `${readFileSync(userFile, 'utf8')}\n// meine Logik\n`);
     writeFileSync(baseFile, readFileSync(baseFile, 'utf8').replace('UCLASS(Abstract)', 'UCLASS(Abstract, Blueprintable)'));
     expect(inspectContent(readFileSync(baseFile, 'utf8'))).toBe('tool-edited');
 
     const keep = await c.request('generate.plan', { target, files });
-    expect(keep.actions.find((a) => a.path.endsWith('ShipRadarComponentBase.h'))).toMatchObject({ kind: 'skipFile', reason: 'handEdited' });
+    expect(keep.actions.find((a) => a.path.endsWith('ShipDetectionComponentBase.h'))).toMatchObject({ kind: 'skipFile', reason: 'handEdited' });
     await c.request('generate.apply', { planId: keep.planId });
     expect(readFileSync(baseFile, 'utf8')).toContain('Blueprintable');
 
     const force = await c.request('generate.plan', { target, files, handEdited: 'overwrite' });
-    expect(force.actions.find((a) => a.path.endsWith('ShipRadarComponentBase.h'))).toMatchObject({ kind: 'overwriteFile', handEdited: true });
-    expect(force.actions.find((a) => a.path.endsWith('ShipRadarComponent.cpp'))).toMatchObject({ kind: 'skipFile', reason: 'userOwned' });
+    expect(force.actions.find((a) => a.path.endsWith('ShipDetectionComponentBase.h'))).toMatchObject({ kind: 'overwriteFile', handEdited: true });
+    expect(force.actions.find((a) => a.path.endsWith('ShipDetectionComponent.cpp'))).toMatchObject({ kind: 'skipFile', reason: 'userOwned' });
     await c.request('generate.apply', { planId: force.planId });
     expect(inspectContent(readFileSync(baseFile, 'utf8'))).toBe('tool');
     expect(readFileSync(userFile, 'utf8')).toContain('// meine Logik');

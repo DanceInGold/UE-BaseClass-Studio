@@ -18,8 +18,8 @@ Ein Energiekern, der Leistung bereitstellt und an Verbraucher verteilt. Zusammen
 
 ```mermaid
 flowchart LR
-    Core[Energiekern<br/>MaxOutput 500 kW] -->|AvailablePower| R[Radar<br/>PowerDraw 25]
-    Core --> W[Waffe<br/>PowerDraw 80]
+    Core[Energiekern<br/>MaxOutput 500 kW] -->|AvailablePower| R[Erfassungssystem<br/>PowerDraw 25]
+    Core --> W[Turmsystem<br/>PowerDraw 80]
     Core --> D[Antrieb<br/>PowerDraw 200]
     R -.->|RegisterConsumer| Core
     W -.->|RegisterConsumer| Core
@@ -39,5 +39,5 @@ stateDiagram-v2
 - Verteilung nach `PowerPriority`: bei Engpass bekommen niedrige Prioritäten zuerst nichts.
 - Batterie oder Puffer mit Ladung und Entladung.
 - Mehrere Energiekerne, Umschalten bei Ausfall.
-- Energie-Umverteilung durch den Spieler (Schilde, Waffen, Antrieb).
+- Energie-Umverteilung durch den Spieler (Schilde, Türme, Antrieb).
 - Wärme als Nebenprodukt, Kühlung als eigenes System.

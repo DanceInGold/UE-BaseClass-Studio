@@ -1,0 +1,34 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 2,
+  "id": "detection",
+  "label": "Erfassungssystem",
+  "beschreibung": "Führt eine Liste der Actors in Reichweite, gefiltert nach Tag oder Klasse und nach Entfernung sortiert, wählt einen davon aus und gibt Liste, Auswahl und Status aus. Anzeigen, Terminals oder das Turmsystem lesen die Ausgabe.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "DetectionComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "e_contacts",
+    "e_list",
+    "e_iff",
+    "e_sweep",
+    "e_jam",
+    "e_debug"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "sys_power",
+    "e_contacts",
+    "e_list",
+    "finder",
+    "e_debug"
+  ],
+  "empfohleneModule": [
+    "finder"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Suche und Auswahl laufen auf dem Server, FDetectionData wird repliziert. Der Abtastwinkel ist rein optisch."
+  }
+}

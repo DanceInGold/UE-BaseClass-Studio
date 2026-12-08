@@ -1,0 +1,34 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 2,
+  "id": "turret",
+  "label": "Turmsystem",
+  "beschreibung": "Dreh- und Schwenkturm mit Munition, Feuerrate und Hitze. Richtet sich auf das Ziel des Erfassungssystems aus.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "TurretComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "t_ammo",
+    "t_rate",
+    "t_heat",
+    "t_range",
+    "t_reload",
+    "t_debug"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "sys_power",
+    "t_ammo",
+    "t_rate",
+    "t_debug"
+  ],
+  "empfohleneModule": [
+    "finder",
+    "rotate"
+  ],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt."
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "t_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: Zustand loggen, Feuern und Nachladen per Konsole, dazu Reichweite, Zielrichtung und Linie zum Ziel im Viewport. Ersetzt die allgemeine Debug-Anzeige. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "benoetigt": [],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken in der Welt der Konsole. Feuern wirkt nur, wo Authority ist (Server bzw. Standalone)."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws range, aiming direction and the line to the target. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the state of the turret to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogTurret() const;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;"
+    ],
+    "tick": [
+      "#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\nif (IsDebugOn())\n{\n{{#if has.t_range}}\tDrawDebugSphere(GetWorld(), {{Location}}, Range, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n{{/if}}{{#if has.finder}}\tif (const AActor* Best = GetBestTarget())\n\t{\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);\n\t}\n{{/if}}\tDrawDebugLine(GetWorld(), {{Location}}, {{Location}} + {{Forward}} * 300.0, FColor::Green, false, -1.f, 0, 2.f);\n}\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw the range and the line to the target of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log the state of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogTurret();\n\t});\n}));\n{{#if has.t_rate}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}FireCommand(\n\tTEXT(\"bcs.{{Short}}.Fire\"),\n\tTEXT(\"bcs.{{Short}}.Fire [ActorFilter]: fire every {{Short}} once (checks CanFire).\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tconst bool bFired = Item.Fire();\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: fire -> %s\"), *{{ItemOwnerName}}, bFired ? TEXT(\"fired\") : TEXT(\"not allowed\"));\n\t});\n}));\n{{/if}}{{#if has.t_reload}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ReloadCommand(\n\tTEXT(\"bcs.{{Short}}.Reload\"),\n\tTEXT(\"bcs.{{Short}}.Reload [ActorFilter]: start reloading every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.Reload();\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogTurret() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: turret state\"), *{{OwnerName}});\n{{#if has.sys_state}}\tUE_LOG(LogTemp, Display, TEXT(\"  online %d\"), IsOnline() ? 1 : 0);\n{{/if}}{{#if has.t_ammo}}\tUE_LOG(LogTemp, Display, TEXT(\"  ammo %d / %d\"), Ammo, MaxAmmo);\n{{/if}}{{#if has.t_rate}}\tUE_LOG(LogTemp, Display, TEXT(\"  can fire %d\"), CanFire() ? 1 : 0);\n{{/if}}{{#if has.t_heat}}\tUE_LOG(LogTemp, Display, TEXT(\"  heat %.2f, overheated %d\"), Heat, bOverheated ? 1 : 0);\n{{/if}}{{#if has.t_reload}}\tUE_LOG(LogTemp, Display, TEXT(\"  reloading %d\"), bReloading ? 1 : 0);\n{{/if}}{{#if has.decide}}\tUE_LOG(LogTemp, Display, TEXT(\"  mode %d\"), static_cast<int32>(Mode));\n{{/if}}{{#if has.finder}}\tUE_LOG(LogTemp, Display, TEXT(\"  target %s\"), GetBestTarget() ? *GetBestTarget()->GetName() : TEXT(\"none\"));\n{{/if}}#endif\n}"
+    ]
+  }
+}

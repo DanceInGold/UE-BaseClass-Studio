@@ -16,15 +16,15 @@ export const BASE_INFO: Record<BaseType, BaseInfo> = {
 };
 
 export interface ClassNames {
-  /** Name ohne Präfix, wie eingegeben: ShipRadarComponent */
+  /** Name ohne Präfix, wie eingegeben: ShipDetectionComponent */
   name: string;
-  /** Eigene Klasse des Nutzers: UShipRadarComponent */
+  /** Eigene Klasse des Nutzers: UShipDetectionComponent */
   user: string;
-  /** Generierte Base: UShipRadarComponentBase */
+  /** Generierte Base: UShipDetectionComponentBase */
   base: string;
-  /** Dateiname der Base ohne Endung: ShipRadarComponentBase */
+  /** Dateiname der Base ohne Endung: ShipDetectionComponentBase */
   baseFile: string;
-  /** Kurzname ohne typische Endung, für Struct, Event und Enum: ShipRadar */
+  /** Kurzname ohne typische Endung, für Struct, Event und Enum: ShipDetection */
   short: string;
 }
 

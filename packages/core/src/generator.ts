@@ -18,6 +18,8 @@ export interface Output {
   name: string;
   expr: string;
   featureId: string;
+  /** Anfangswert in der Daten-Struct, leer wenn der Typ von selbst sauber startet. */
+  init: string;
 }
 
 export interface SourceField {
@@ -134,7 +136,8 @@ function formatParam(def: ParamDef, value: ParamValue | undefined): string | num
   }
 }
 
-function defaultInit(type: string): string {
+function defaultInit(type: string, standard?: string): string {
+  if (standard) return ` = ${standard}`;
   switch (type) {
     case 'bool': return ' = false';
     case 'int32': case 'int64': case 'uint8': return ' = 0';
@@ -155,7 +158,11 @@ function textExpr(type: string, expr: string): string {
     case 'FName': return `FText::FromName(${expr})`;
     case 'FString': return `FText::FromString(${expr})`;
     case 'FText': return expr;
-    default: return `FText::FromString(${expr}.ToString())`;
+    default:
+      // Listen und Zeiger zeigt ein Text nur als Anzahl bzw. Name, Enums als Zahl.
+      if (type.startsWith('TArray<')) return `FText::AsNumber(${expr}.Num())`;
+      if (type.startsWith('TObjectPtr<')) return `FText::FromString(GetNameSafe(${expr}))`;
+      if (/^E[A-Z]/.test(type)) return `FText::AsNumber(static_cast<int32>(${expr}))`; return `FText::FromString(${expr}.ToString())`;
   }
 }
 
@@ -174,6 +181,8 @@ function baseContext(catalog: Catalog, model: Pick<ClassModel, 'spec' | 'names'>
     Api: apiMacro(moduleName),
     Location: LOCATION[t],
     Owner: OWNER[t],
+    OwnerName: t === 'Actor' ? 'GetName()' : 'GetOwner()->GetName()',
+    ItemOwnerName: t === 'Actor' ? 'Item.GetName()' : 'Item.GetOwner()->GetName()',
     HasAuthority: AUTHORITY[t],
     Forward: FORWARD[t],
     ModeEnum: `E${model.names.short}Mode`,
@@ -187,6 +196,25 @@ function baseContext(catalog: Catalog, model: Pick<ClassModel, 'spec' | 'names'>
     },
     has,
   };
+}
+
+/**
+ * Schalter für Bedingungen in Code-Schnipseln: `flag.<baustein>.<parameter>` ist bei Bool-Parametern
+ * true oder false, bei Enum-Parametern gibt es `flag.<baustein>.<parameter>.<option>`. Die Vorlagensprache
+ * hat keine Vergleiche, deshalb rechnet der Generator das vorab aus.
+ */
+function paramFlags(model: ClassModel): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const f of model.active) {
+    const flags: Record<string, unknown> = {};
+    for (const p of f.parameter) {
+      const v = model.params[f.id]?.[p.key] ?? p.standard;
+      if (p.typ === 'bool') flags[p.key] = v === true;
+      else if (p.typ === 'enum') flags[p.key] = Object.fromEntries((p.optionen ?? []).map((o) => [o.wert, o.wert === String(v)]));
+    }
+    out[f.id] = flags;
+  }
+  return out;
 }
 
 function formattedParams(f: Feature, given: Record<string, ParamValue>): Record<string, string | number | boolean> {
@@ -220,7 +248,7 @@ function buildModel(catalog: Catalog, spec: ClassSpec, moduleName: string, issue
           issues.push({ severity: 'error', code: 'output', className: spec.name, featureId: f.id, message: 'Eine Ausgabe darf nicht Timestamp heißen.' });
           continue;
         }
-        outputs.push({ type: o.typ, name: o.name, expr, featureId: f.id });
+        outputs.push({ type: o.typ, name: o.name, expr, featureId: f.id, init: defaultInit(o.typ, o.standard) });
       }
     }
   }
@@ -361,7 +389,7 @@ function renderProvider(model: ClassModel, api: string, rep: boolean, into: Rend
   const ev = `On${S}DataChanged`;
   const C = model.names.base;
   const fields = model.outputs
-    .map((o) => `\tUPROPERTY(BlueprintReadOnly, Category="Data")\n\t${o.type} ${o.name}${defaultInit(o.type)};\n`)
+    .map((o) => `\tUPROPERTY(BlueprintReadOnly, Category="Data")\n\t${o.type} ${o.name}${o.init};\n`)
     .join('\n');
   into.shared.push({
     key: D,
@@ -465,6 +493,22 @@ function generateClass(
     else issues.push({ severity: 'warning', code: 'decide', className: spec.name, featureId: 'decide', message: '„Entscheidung nach Werten“: bitte einen Wert wählen. Bis dahin vergleicht sie 0.' });
   }
 
+  // Ziel für „Auf Ziel ausrichten“: eigene Zielsuche oder eine gelesene Ausgabe (z. B. SelectedTarget).
+  let aim = { expr: 'GetBestTarget()', input: false };
+  if ('rotate' in spec.features) {
+    if (model.params.rotate?.targetFrom === 'input') {
+      const field = consume.fields.find((f) => f.type === 'TObjectPtr<AActor>' || f.type === 'AActor*');
+      if (field) aim = { expr: field.type === 'AActor*' ? field.expr : `${field.expr}.Get()`, input: true };
+      else {
+        aim = { expr: 'nullptr', input: true };
+        issues.push({ severity: 'warning', code: 'aim', className: spec.name, featureId: 'rotate', message: '„Auf Ziel ausrichten“ soll ein gelesenes Ziel nutzen, aber „Werte lesen von …“ liest keinen Actor (z. B. SelectedTarget). Es wird nicht gedreht.' });
+      }
+    } else if (!('finder' in spec.features)) {
+      aim = { expr: 'nullptr', input: false };
+      issues.push({ severity: 'warning', code: 'aim', className: spec.name, featureId: 'rotate', message: '„Auf Ziel ausrichten“ hat ohne „Ziele mit Tag finden“ kein Ziel. Entweder die Zielsuche einschalten oder das Ziel von einem gelesenen Wert nehmen.' });
+    }
+  }
+
   const src = consume.source;
   const ctxBase = {
     ...baseContext(catalog, model, project.module),
@@ -484,6 +528,8 @@ function generateClass(
     find: findContext(String(model.params.consume?.find ?? 'owner'), !!src, !!src?.isActor, widget),
     fields: consume.fields,
     decide,
+    aim,
+    flag: paramFlags(model),
     params: Object.fromEntries(model.active.map((f) => [f.id, formattedParams(f, model.params[f.id] ?? {})])),
   };
 
@@ -644,7 +690,7 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
     for (const n of [names.user, names.base]) {
       if (existing.has(n)) issues.push({ severity: 'error', code: 'name', className: spec.name, message: `${n} gibt es im Projekt schon.` });
     }
-    const needsShort = m.provides || 'decide' in spec.features;
+    const needsShort = m.provides || 'decide' in spec.features || ['debug', 'e_debug', 't_debug', 'h_debug'].some((id) => id in spec.features);
     if (needsShort) {
       const other = seenShort.get(names.short);
       if (other && other !== spec.name) {

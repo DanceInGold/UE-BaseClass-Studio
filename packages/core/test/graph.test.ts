@@ -10,22 +10,22 @@ describe('Klassen-Graph (FR-S07)', () => {
 
   it('zeigt jede Klasse des Arbeitsstands und gelesenes C++', () => {
     expect(graph.nodes.map((n) => `${n.kind} ${n.label}`)).toEqual([
-      'generated UShipRadarComponent',
+      'generated UShipDetectionComponent',
       'generated UTurretComponent',
-      'generated URadarDisplayWidget',
+      'generated UDetectionDisplayWidget',
       'generated UShipDriveComponent',
       'cpp UCargoHoldComponent',
     ]);
-    const radar = graph.nodes[0]!;
-    expect(radar.index).toBe(0);
-    expect(radar.preset).toBe('Radar');
-    expect(radar.outputs).toContain('HostileCount');
+    const detection = graph.nodes[0]!;
+    expect(detection.index).toBe(0);
+    expect(detection.preset).toBe('Erfassungssystem');
+    expect(detection.outputs).toContain('HostileCount');
   });
 
   it('verbindet Leser mit ihrer Quelle, per Event oder Timer', () => {
     expect(graph.edges).toEqual([
-      { from: 'gen:ShipRadarComponent', to: 'gen:TurretComponent', via: 'event', find: 'owner', fields: ['HostileCount', 'NearestDistance'] },
-      { from: 'gen:ShipRadarComponent', to: 'gen:RadarDisplayWidget', via: 'event', find: 'owner', fields: expect.any(Array) },
+      { from: 'gen:ShipDetectionComponent', to: 'gen:TurretComponent', via: 'event', find: 'owner', fields: ['HostileCount', 'NearestDistance', 'SelectedTarget'] },
+      { from: 'gen:ShipDetectionComponent', to: 'gen:DetectionDisplayWidget', via: 'event', find: 'owner', fields: expect.any(Array) },
       { from: 'cpp:UCargoHoldComponent', to: 'gen:ShipDriveComponent', via: 'timer', find: 'owner', fields: ['CargoMass'] },
     ]);
   });
@@ -39,8 +39,8 @@ describe('Klassen-Graph (FR-S07)', () => {
 
   it('ordnet Quellen links von ihren Lesern an', () => {
     expect(layoutGraph(graph)).toEqual([
-      ['gen:ShipRadarComponent', 'cpp:UCargoHoldComponent'],
-      ['gen:TurretComponent', 'gen:RadarDisplayWidget', 'gen:ShipDriveComponent'],
+      ['gen:ShipDetectionComponent', 'cpp:UCargoHoldComponent'],
+      ['gen:TurretComponent', 'gen:DetectionDisplayWidget', 'gen:ShipDriveComponent'],
     ]);
   });
 
@@ -58,31 +58,31 @@ describe('Klassen-Graph (FR-S07)', () => {
 });
 
 describe('Platzierung (FR-A04)', () => {
-  const radar = exampleProject.classes.find((c) => c.name === 'ShipRadarComponent')!;
+  const detection = exampleProject.classes.find((c) => c.name === 'ShipDetectionComponent')!;
   const turret = exampleProject.classes.find((c) => c.name === 'TurretComponent')!;
-  const widget = exampleProject.classes.find((c) => c.name === 'RadarDisplayWidget')!;
+  const widget = exampleProject.classes.find((c) => c.name === 'DetectionDisplayWidget')!;
   const ship = '/Game/Ships/BP_PlayerShip';
 
   it('bietet Components die Actor-Blueprints und Widgets die Widget-Blueprints an', () => {
-    expect(placementTargets(radar, exampleWorkspace).map((t) => t.name)).toEqual(exampleWorkspace.blueprints.map((b) => b.name));
+    expect(placementTargets(detection, exampleWorkspace).map((t) => t.name)).toEqual(exampleWorkspace.blueprints.map((b) => b.name));
     expect(placementTargets(widget, exampleWorkspace).map((t) => t.name)).toEqual(exampleWorkspace.widgets.map((w) => w.name));
-    expect(placementTargets(createClass(catalog, 'radar', 'RadarStation', 'Actor'), exampleWorkspace)).toEqual([]);
-    expect(placementTargets(radar, undefined)).toEqual([]);
+    expect(placementTargets(createClass(catalog, 'detection', 'DetectionStation', 'Actor'), exampleWorkspace)).toEqual([]);
+    expect(placementTargets(detection, undefined)).toEqual([]);
   });
 
   it('erkennt, wo die Klasse laut Workspace schon hängt', () => {
     const workspace = structuredClone(exampleWorkspace);
-    workspace.blueprints[0]!.components.push({ name: 'Radar', class: 'UShipRadarComponent' });
-    workspace.widgets[1]!.parent = 'URadarDisplayWidget';
-    expect(placementTargets(radar, workspace).filter((t) => t.present).map((t) => t.name)).toEqual([workspace.blueprints[0]!.name]);
-    expect(placementTargets(widget, workspace).filter((t) => t.present).map((t) => t.name)).toEqual(['WBP_RadarScreen']);
+    workspace.blueprints[0]!.components.push({ name: 'Detection', class: 'UShipDetectionComponent' });
+    workspace.widgets[1]!.parent = 'UDetectionDisplayWidget';
+    expect(placementTargets(detection, workspace).filter((t) => t.present).map((t) => t.name)).toEqual([workspace.blueprints[0]!.name]);
+    expect(placementTargets(widget, workspace).filter((t) => t.present).map((t) => t.name)).toEqual(['WBP_DetectionScreen']);
   });
 
   it('merkt sich die Planung an der Klasse und räumt sie wieder weg', () => {
     const path = exampleWorkspace.blueprints[0]!.path;
-    const planned = togglePlacement(togglePlacement(radar, path, true), path, true);
+    const planned = togglePlacement(togglePlacement(detection, path, true), path, true);
     expect(plannedBlueprints(planned)).toEqual([path]);
-    expect(togglePlacement(planned, path, false)).toEqual(radar);
+    expect(togglePlacement(planned, path, false)).toEqual(detection);
     expect('placement' in togglePlacement(planned, path, false)).toBe(false);
   });
 
@@ -95,7 +95,7 @@ describe('Platzierung (FR-A04)', () => {
   });
 
   it('warnt, wenn ein eingeplanter Blueprint fehlt', () => {
-    const p = project(togglePlacement(radar, '/Game/Ships/BP_Gone', true));
+    const p = project(togglePlacement(detection, '/Game/Ships/BP_Gone', true));
     expect(checkPlacement(p, exampleWorkspace).map((i) => i.message)).toEqual(['Platzierung: BP_Gone gibt es im Projekt nicht (mehr) oder passt nicht zum Grundtyp.']);
     // Ohne Workspace lässt sich das nicht beurteilen.
     expect(checkPlacement(p, undefined)).toEqual([]);
@@ -104,21 +104,21 @@ describe('Platzierung (FR-A04)', () => {
   it('warnt, wenn die Quelle am selben Actor gesucht wird, dort aber nicht eingeplant ist', () => {
     const [a, b] = exampleWorkspace.blueprints.map((x) => x.path) as [string, string];
     expect(a).toBe(ship);
-    const p = project(togglePlacement(radar, a, true), togglePlacement(togglePlacement(turret, a, true), b, true));
+    const p = project(togglePlacement(detection, a, true), togglePlacement(togglePlacement(turret, a, true), b, true));
     const issues = generateProject(catalog, p, exampleWorkspace).issues.filter((i) => i.code === 'placement');
     expect(issues).toEqual([
-      { severity: 'warning', code: 'placement', className: 'TurretComponent', featureId: 'consume', message: 'Platzierung: TurretComponent sucht ShipRadarComponent am selben Actor, aber an BP_EnemyFrigate ist ShipRadarComponent nicht eingeplant.' },
+      { severity: 'warning', code: 'placement', className: 'TurretComponent', featureId: 'consume', message: 'Platzierung: TurretComponent sucht ShipDetectionComponent am selben Actor, aber an BP_EnemyFrigate ist ShipDetectionComponent nicht eingeplant.' },
     ]);
 
     // Sucht der Leser per Tag, darf die Quelle woanders hängen.
     const byTag = project(p.classes[0]!, setParam(p.classes[1]!, 'consume', 'find', 'tag'));
     expect(checkPlacement(byTag, exampleWorkspace)).toEqual([]);
     // Ist die Quelle noch nirgends eingeplant, gibt es nichts zu vergleichen.
-    expect(checkPlacement(project(radar, p.classes[1]!), exampleWorkspace)).toEqual([]);
+    expect(checkPlacement(project(detection, p.classes[1]!), exampleWorkspace)).toEqual([]);
   });
 
   it('lässt sich mit eingeschaltetem Lesen neu anlegen', () => {
-    const fresh = enableFeature(catalog, createClass(catalog, 'weapon', 'Gun'), 'consume').spec;
+    const fresh = enableFeature(catalog, createClass(catalog, 'turret', 'Gun'), 'consume').spec;
     expect(checkPlacement(project(fresh), exampleWorkspace)).toEqual([]);
   });
 });

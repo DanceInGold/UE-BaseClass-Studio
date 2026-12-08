@@ -6,7 +6,7 @@ import type { BaseType, Catalog, Project, Workspace } from './types.js';
 export interface GraphNode {
   /** `gen:<Klassenname>`, `cpp:<C++-Klasse>` oder `missing:<Schlüssel>`. */
   id: string;
-  /** Name, wie er in C++ heißt, z. B. `UShipRadarComponent`. */
+  /** Name, wie er in C++ heißt, z. B. `UShipDetectionComponent`. */
   label: string;
   /** `generated`: Klasse aus dem Arbeitsstand. `cpp`: vorhandenes C++ im Projekt. `missing`: Quelle, die es nicht mehr gibt. */
   kind: 'generated' | 'cpp' | 'missing';

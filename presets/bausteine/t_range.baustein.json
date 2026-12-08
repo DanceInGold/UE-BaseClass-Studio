@@ -1,0 +1,42 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "t_range",
+  "label": "Reichweite",
+  "beschreibung": "Prüft, ob ein Actor in Reichweite ist.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Reine Abfrage ohne Zustand."
+  },
+  "parameter": [
+    {
+      "key": "range",
+      "label": "Reichweite",
+      "typ": "float",
+      "standard": 15000,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Turret\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat Range = {{param.range}};"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintPure, Category=\"Turret\")\nbool IsInRange(const AActor* Target) const;"
+    ],
+    "definitions": [
+      "bool {{Class}}::IsInRange(const AActor* Target) const\n{\n\treturn Target && FVector::DistSquared({{Location}}, Target->GetActorLocation()) <= FMath::Square(Range);\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "ausgaben": []
+}

@@ -62,6 +62,34 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRadarDataChanged, const FRadarDat
 
 Die Felder ergeben sich nur aus den aktiven Bausteinen. Schaltet man „Freund-Feind-Kennung“ ein, kommt `HostileCount` dazu.
 
+### Listen, Actor-Zeiger und Enums als Ausgabe
+
+Ausgaben müssen keine einfachen Zahlen sein. Der Baustein „Erfassungsliste und Auswahl“ des Erfassungssystems gibt eine Liste, den gewählten Actor und einen Status aus:
+
+```cpp
+UENUM(BlueprintType)
+enum class EDetectionStatus : uint8 { Offline, Jammed, Searching, Detected, Tracking };
+
+USTRUCT(BlueprintType)
+struct SPACEGAME_API FDetectedActor
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category="Detection") TObjectPtr<AActor> Actor = nullptr;
+	UPROPERTY(BlueprintReadOnly, Category="Detection") FName Name;
+	UPROPERTY(BlueprintReadOnly, Category="Detection") float Distance = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category="Detection") bool bSelected = false;
+	// operator== vergleicht Actor, Auswahl und Abstand (ab 10 cm Unterschied)
+};
+
+// in FDetectionData:
+//   EDetectionStatus DetectionStatus; TObjectPtr<AActor> SelectedTarget;
+//   float SelectedDistance; TArray<FDetectedActor> DetectedActors; float ScanRadius;
+```
+
+Dafür kennt ein Baustein neben den einfachen Typen Enums (`E…`), Actor-Zeiger (`TObjectPtr<A…>`) und Listen von Structs (`TArray<F…>`). Die Typen selbst legt der Baustein im Slot `sharedTypes` an. Enums brauchen in `standard` einen Anfangswert. `PublishData` sendet nur bei Änderung, deshalb muss eine Struct in einer Liste `operator==` haben. Beim Anzeigen als Text (Baustein „Gelesene Werte anzeigen“) erscheinen Listen als Anzahl, Zeiger als Name und Enums als Zahl.
+
+Ein Leser nutzt `SelectedTarget` zum Beispiel für „Auf Ziel ausrichten“ (Parameter *Ziel* auf *Gelesenes Ziel*), siehe [Turmsystem](presets/turm.md).
+
 ## Quelle finden
 
 | Modus | Wie | Wann sinnvoll |

@@ -1,43 +1,60 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "debug",
-  "label": "Debug-Anzeige",
-  "beschreibung": "Zeichnet Suchradius und Linie zum Ziel im Viewport.",
+  "label": "Debug-Anzeige und Konsolenbefehle",
+  "beschreibung": "Zeichnet Suchradius und Linie zum Ziel im Viewport. Zur Laufzeit per Konsole: bcs.<Kurzname>.List und bcs.<Kurzname>.Debug 1. Nicht in Shipping-Builds.",
   "gruppe": "allgemein",
   "reihenfolge": 30,
   "benoetigt": [
     "finder"
   ],
+  "schliesstAus": [
+    "h_debug"
+  ],
   "multiplayer": {
     "status": "lokal",
-    "hinweis": "Zeichnet nur lokal."
+    "hinweis": "Zeichnet und loggt nur lokal."
   },
   "parameter": [
     {
       "key": "enabled",
-      "label": "Standardmäßig an",
+      "label": "Anzeige beim Start an",
       "typ": "bool",
-      "standard": true
+      "standard": false
     }
   ],
-  "slots": {
-    "includesCpp": [
-      "DrawDebugHelpers.h"
-    ],
-    "publicProperties": [
-      "UPROPERTY(EditAnywhere, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
-    ],
-    "tick": [
-      "#if ENABLE_DRAW_DEBUG\nif (bDrawDebug)\n{\n\tDrawDebugSphere(GetWorld(), {{Location}}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n\tif (const AActor* Best = GetBestTarget())\n\t{\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);\n\t}\n}\n#endif"
-    ]
-  },
+  "ausgaben": [],
   "grundtypen": [
     "Actor",
     "ActorComponent",
     "SceneComponent"
   ],
-  "schliesstAus": [],
-  "ausgaben": []
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws the search radius and the lines to the targets. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the targets with their distance to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogTargets() const;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;"
+    ],
+    "tick": [
+      "#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\nif (IsDebugOn())\n{\n\tDrawDebugSphere(GetWorld(), {{Location}}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n\tif (const AActor* Best = GetBestTarget())\n\t{\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);\n\t}\n}\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw the search radius and the lines to the targets of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log the targets of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogTargets();\n\t});\n}));\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogTargets() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: %d targets within %.0f cm\"), *{{OwnerName}}, Targets.Num(), ScanRadius);\n\tconst FVector Origin = {{Location}};\n\tfor (const TWeakObjectPtr<AActor>& Target : Targets)\n\t{\n\t\tif (const AActor* Actor = Target.Get())\n\t\t{\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s: %.0f cm%s\"), *Actor->GetName(), FVector::Dist(Origin, Actor->GetActorLocation()), Actor == GetBestTarget() ? TEXT(\" (selected)\") : TEXT(\"\"));\n\t\t}\n\t}\n#endif\n}"
+    ]
+  }
 }
