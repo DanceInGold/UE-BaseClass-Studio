@@ -56,6 +56,12 @@ public:
 };
 enum EName { NAME_None };
 
+/** Ersetzt UE_LOG von oben: wertet alle Argumente aus, ohne dass g++ über den Komma-Operator warnt. */
+template <typename... Args>
+inline void BcsLogStub(Args&&...) {}
+#undef UE_LOG
+#define UE_LOG(Category, Verbosity, Format, ...) BcsLogStub(Category, Format __VA_OPT__(,) __VA_ARGS__)
+
 struct FCString
 {
 	static float Atof(const TCHAR*) { return 0.f; }
