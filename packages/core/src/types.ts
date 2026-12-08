@@ -98,6 +98,13 @@ export interface ClassSpec {
   preset: string;
   baseType: BaseType;
   features: Record<string, Record<string, ParamValue>>;
+  /** Wo die Klasse verwendet werden soll (FR-A04). Ändert den erzeugten Code nicht. */
+  placement?: ClassPlacement;
+}
+
+export interface ClassPlacement {
+  /** Paketpfade der Blueprints: bei Components die Actor-Blueprints, bei Widgets die Widget-Blueprints. */
+  blueprints: string[];
 }
 
 /** Arbeitsstand mit mehreren Klassen. Wird ab M2 als `.bcsproj` gespeichert. */
@@ -106,6 +113,8 @@ export interface Project {
   version: 1;
   /** Name des Unreal-Moduls, daraus entsteht das Export-Makro, z. B. SpaceGame → SPACEGAME_API. */
   module: string;
+  /** Unterordner im Modul, in den die Dateien geschrieben werden, z. B. `Systems` (FR-G09). Fehlt er, landen sie direkt im Modulordner. */
+  folder?: string;
   classes: ClassSpec[];
 }
 

@@ -3,8 +3,10 @@ import { BASE_INFO, apiMacro, asciiText, checkClassName, classNames, shortName, 
 import { checkRules, orderedActive, resolvedParams } from './rules.js';
 import { renderTemplate, TemplateError } from './template.js';
 import { canonicalJson, fnv1a } from './hash.js';
+import { stampContent } from './stamp.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
 import { checkUhtRules } from './uht.js';
+import { checkPlacement } from './placement.js';
 
 export const SHARED_HEADER = 'BCS_SharedTypes';
 export const GENERATED_DIR = 'Generated';
@@ -289,6 +291,27 @@ interface ConsumeInfo {
   missing: string[];
 }
 
+/** Wie die Quelle gefunden wird (FR-S03). Die Vorlagensprache kennt kein "und", darum stehen die Kombinationen hier. */
+function findContext(mode: string, valid: boolean, sourceIsActor: boolean, widget: boolean): Record<string, boolean> {
+  const byTag = valid && mode === 'tag';
+  const byClass = valid && mode === 'class';
+  const byReference = valid && mode === 'reference';
+  // Ungültige Werte meldet schon die Prüfung der Parameter als Fehler.
+  const byOwner = valid && !byTag && !byClass && !byReference;
+  return {
+    byOwner,
+    byTag,
+    byClass,
+    byReference,
+    /** Property für die Actor-Klasse: nur nötig, wenn die Quelle ein Component ist. */
+    classProp: byClass && !sourceIsActor,
+    refPlaced: byReference && !widget,
+    refWidget: byReference && widget,
+    needsActor: byClass || byReference,
+    needsStatics: byTag || byClass,
+  };
+}
+
 function consumeInfo(model: ClassModel, sources: SourceOption[]): ConsumeInfo {
   const p = model.params.consume;
   if (!p) return { source: null, fields: [], missing: [] };
@@ -458,7 +481,7 @@ function generateClass(
       dataStruct: src?.dataStruct ?? '',
       event: src?.event ?? '',
     },
-    findByTag: !!src && model.params.consume?.find === 'tag',
+    find: findContext(String(model.params.consume?.find ?? 'owner'), !!src, !!src?.isActor, widget),
     fields: consume.fields,
     decide,
     params: Object.fromEntries(model.active.map((f) => [f.id, formattedParams(f, model.params[f.id] ?? {})])),
@@ -681,12 +704,19 @@ export function generateProject(catalog: Catalog, project: Project, workspace?: 
     files.push({ path: `${GENERATED_DIR}/${SHARED_HEADER}.h`, content, owner: 'tool' });
   }
 
+  // Prüfsumme in den Kopfkommentar, damit Änderungen von Hand auffallen (FR-G06, siehe stamp.ts)
+  for (const f of files) {
+    if (f.owner === 'tool') f.content = stampContent(f.content);
+  }
+
   // Regeln des Unreal Header Tool, die erst ein echter Build melden würde (siehe uht.ts)
   for (const f of files) {
     for (const finding of checkUhtRules(f.content)) {
       issues.push({ severity: 'error', code: 'uht', ...(f.className ? { className: f.className } : {}), message: `${f.path}, Zeile ${finding.line}: ${finding.message}` });
     }
   }
+
+  issues.push(...checkPlacement(project, workspace));
 
   return { files, issues };
 }

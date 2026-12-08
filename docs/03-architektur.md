@@ -206,7 +206,7 @@ Benutzte Unreal-Schnittstellen (vor Umsetzung in einem Spike zu bestätigen):
 | Elternklasse eines Widget-Blueprints setzen | `FBlueprintEditorUtils::ReparentBlueprint` + Kompilieren |
 | C++-Klassen und Properties | Reflection: `TObjectIterator<UClass>`, `TFieldIterator<FProperty>`, Flags `CPF_BlueprintVisible` |
 | Level ohne Laden lesen (World Partition) | Actor-Deskriptoren über `UWorldPartition` bzw. Registry-Tags der External Actors |
-| WebSocket-Server | Modul `WebSocketNetworking` (wie vom Remote-Control-Plugin genutzt) oder kleine eigene Implementierung |
+| WebSocket-Server | Modul `WebSocketNetworking`, wie vom Remote-Control-Plugin genutzt ([ADR 0007](adr/0007-websocket-server-des-plugins.md)) |
 | Undo | `FScopedTransaction` |
 
 ## App-Aufbau
@@ -214,7 +214,7 @@ Benutzte Unreal-Schnittstellen (vor Umsetzung in einem Spike zu bestätigen):
 ```mermaid
 flowchart LR
     subgraph UI["Oberfläche"]
-        S1[1 Klasse] --> S2[2 Funktionen] --> S3[3 Schnittstellen] --> S4[4 Platzierung] --> S5[5 Vorschau und Generieren]
+        S1[1 Klasse] --> S2[2 Funktionen] --> S3[3 Schnittstellen] --> S4[4 Platzierung] --> S5[5 Code] --> S6[6 Schreiben]
         G[Klassen-Graph]
     end
     subgraph State["Zustand"]

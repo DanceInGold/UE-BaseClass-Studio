@@ -1,0 +1,36 @@
+{
+  "name": "@bcs/mock-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mock des Unreal-Plugins: ein kleiner Node-Server mit demselben Protokoll. Für die Entwicklung der App ohne Unreal und für End-to-End-Tests.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "bcs-mock-plugin": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bcs/core": "workspace:*",
+    "@bcs/protocol": "workspace:*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/ws": "^8.5.13",
+    "ajv": "^8.20.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

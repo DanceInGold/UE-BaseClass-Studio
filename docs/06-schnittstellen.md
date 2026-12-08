@@ -68,8 +68,8 @@ Die Felder ergeben sich nur aus den aktiven Bausteinen. Schaltet man „Freund-F
 |---|---|---|
 | **Gleicher Actor** | `GetOwner()->FindComponentByClass<URadarComponent>()`. Bei Widgets über `GetOwningPlayerPawn()` | Systeme auf demselben Schiff, Cockpit-Anzeige des eigenen Schiffs |
 | **Actor mit Tag** | `UGameplayStatics::GetAllActorsWithTag`, erstes Ergebnis, dann Component suchen | eine zentrale Station, ein Leitschiff |
-| **Actor einer Klasse** | `UGameplayStatics::GetActorOfClass` | genau ein solcher Actor im Level |
-| **Referenz-Property** | `UPROPERTY(EditInstanceOnly) TObjectPtr<AActor> Source`, im Editor gesetzt | mehrere mögliche Quellen, Designer entscheidet pro Instanz |
+| **Actor einer Klasse** | `UGameplayStatics::GetActorOfClass`. Ist die Quelle selbst ein Actor, mit ihrer Klasse. Ist sie ein Component, mit der Eigenschaft `SourceActorClass` (`TSubclassOf<AActor>`), die man im Editor auf den Blueprint setzt, der das Component trägt | genau ein solcher Actor im Level |
+| **Referenz-Property** | `UPROPERTY(EditInstanceOnly) TObjectPtr<AActor> SourceActor`, im Level pro Instanz gesetzt. Bei Widgets stattdessen `ExposeOnSpawn`, damit die Referenz bei „Create Widget“ als Eingang erscheint | mehrere mögliche Quellen, Designer entscheidet pro Instanz |
 
 Die Workspace-Analyse hilft bei der Wahl: Sie weiß, auf welchen Blueprints das Quell-Component sitzt und welche Tags es gibt, und warnt, wenn der gewählte Weg im Projekt nichts finden würde.
 

@@ -37,11 +37,34 @@ Anforderungen: FR-P01 bis FR-P10, FR-P12, FR-G01 bis FR-G05, FR-G07, FR-G08, FR-
 
 Ziel: Die App spricht mit dem Editor und schreibt echte Dateien.
 
-- Plugin-Gerüst mit Editor-Fenster und Bridge-Server.
-- Protokoll-Schema, Mock-Plugin.
-- Workspace: schneller Scan (Blueprints, Widgets, Level, C++).
-- `generate.plan` und `generate.apply`, Build-Ablauf mit Neustart.
-- Projektdatei `.bcsproj`.
+M2 entsteht in drei Teilen, damit jeder für sich prüfbar bleibt:
+
+**Teil 1: Protokoll, Mock und App ✓**
+
+- ✓ Protokoll als Paket `@bcs/protocol`: Typen, JSON-Schema, Client mit Anmeldung, Ping und automatischem Wiederverbinden.
+- ✓ Mock-Plugin `@bcs/mock-plugin` (`pnpm mock`): spielt den Editor, schreibt echte Dateien, simuliert den Neustart.
+- ✓ `generate.plan` und `generate.apply`: erst die Liste, dann die Bestätigung. Eigene Klassen und von Hand geänderte Dateien bleiben (FR-E01, FR-E05).
+- ✓ Prüfsumme im Kopfkommentar, damit Änderungen von Hand an erzeugten Dateien auffallen (FR-G06).
+- ✓ Zielordner im Modul wählbar und in der `.bcsproj` gespeichert (FR-G09).
+- ✓ App: Verbindungsstatus mit Projekt und Engine-Version, Workspace vom Editor, Schritt „Schreiben“ (FR-A01, FR-A03).
+
+**Teil 2: Unreal-Plugin**
+
+Geschrieben, der erste Build mit Unreal Engine 5.8 auf Windows und macOS steht noch aus (`pnpm build:plugin`).
+
+- Plugin-Gerüst mit Editor-Fenster und Bridge-Server (FR-E07, [ADR 0007](adr/0007-websocket-server-des-plugins.md)).
+- Workspace: schneller Scan von Blueprints, Widgets, Level und C++ (FR-W01, FR-W02, FR-W06, FR-W07).
+- Dieselben Regeln fürs Schreiben wie im Mock (FR-E01, FR-E05).
+- Offen: Build-Ablauf aus der App mit Schließen und Neustart des Editors (FR-E02). Das Plugin kann den Editor schon schließen, das Bauen und Starten übernimmt die Desktop-App.
+
+**Teil 3: Oberfläche ✓**
+
+- ✓ Graph aller Klassen und Verbindungen als eigene Ansicht (FR-S07).
+- ✓ Schritt „Platzierung“: Zielordner und die Blueprints, in denen die Klasse verwendet wird, mit Anleitung zum Einhängen von Hand (FR-A04). Das Einhängen selbst übernimmt ab M3 das Plugin.
+- ✓ Arbeitsstand `.bcsproj` neben der `.uproject` speichern und öffnen, über das Plugin (FR-P11).
+- ✓ Quelle wählbar finden: am selben Actor, per Tag, über die Actor-Klasse oder per Referenz. Generierte Quellen über ihr Event, vorhandenes C++ per Timer (FR-S03, FR-S04).
+
+**Noch offen in M2:** der Build aus der App (FR-E02). Die Desktop-App schließt dafür den Editor über das Plugin, ruft UnrealBuildTool auf und startet den Editor wieder. Das lässt sich erst sinnvoll bauen und prüfen, wenn das Plugin einmal mit Unreal gelaufen ist.
 
 Anforderungen: FR-P11, FR-G06, FR-G09, FR-S03, FR-S04, FR-S07, FR-W01, FR-W02, FR-W06, FR-W07, FR-E01, FR-E02, FR-E05, FR-E07, FR-A01, FR-A03, FR-A04.
 

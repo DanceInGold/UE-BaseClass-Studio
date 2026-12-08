@@ -10,6 +10,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@bcs/core': fileURLToPath(new URL('../packages/core/src/index.ts', import.meta.url)),
+      '@bcs/protocol': fileURLToPath(new URL('../packages/protocol/src/index.ts', import.meta.url)),
     },
   },
   server: {

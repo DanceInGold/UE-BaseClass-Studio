@@ -2,6 +2,21 @@ import { classNames, classOutputs, enableFeature, listSources, listValueOptions,
 import { useStudio } from '../context';
 import { workspaceTags } from '../data';
 
+/** Was der Nutzer nach dem Generieren noch selbst im Editor einstellen muss (FR-S03). */
+function findHint(find: string, sourceIsActor: boolean, widget: boolean): string {
+  if (find === 'class') {
+    return sourceIsActor
+      ? 'Sucht beim Start den einen Actor dieser Klasse im Level. Gibt es mehrere, gewinnt irgendeiner.'
+      : 'Erzeugt die Eigenschaft „Source Actor Class“. Dort wählst du im Editor die Actor-Klasse, an der die Quelle hängt, zum Beispiel deinen Schiffs-Blueprint.';
+  }
+  if (find === 'reference') {
+    return widget
+      ? 'Erzeugt die Eigenschaft „Source Actor“. Sie erscheint beim Erzeugen des Widgets (Create Widget) als Eingang.'
+      : 'Erzeugt die Eigenschaft „Source Actor“. Du setzt sie im Level an jeder platzierten Instanz auf den Actor, der die Quelle trägt.';
+  }
+  return '';
+}
+
 export function StepInterfaces() {
   const { catalog, project, spec, update, dispatch, workspace, classIssues } = useStudio();
   if (!spec) return null;
@@ -88,6 +103,9 @@ export function StepInterfaces() {
                 </div>
               )}
             </div>
+            {findHint(String(cp.find), !!source?.isActor, spec.baseType === 'UserWidget') && (
+              <p className="hint">{findHint(String(cp.find), !!source?.isActor, spec.baseType === 'UserWidget')}</p>
+            )}
             {source && (
               <fieldset className="fields-pick">
                 <legend>Gelesene Werte {source.generated ? '(aus dem Event)' : '(per Timer)'}</legend>
@@ -147,7 +165,7 @@ export function StepInterfaces() {
       <div className="step-actions">
         <button className="ghost" onClick={() => dispatch({ type: 'step', step: 'features' })}>Zurück</button>
         <span className="spacer" />
-        <button className="primary" onClick={() => dispatch({ type: 'step', step: 'code' })}>Weiter zum Code</button>
+        <button className="primary" onClick={() => dispatch({ type: 'step', step: 'placement' })}>Weiter zur Platzierung</button>
       </div>
     </div>
   );

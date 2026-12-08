@@ -30,13 +30,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Generator bauen
-        run: pnpm --filter @bcs/core build
+      - name: Pakete bauen (Generator, Protokoll, Mock-Plugin)
+        run: pnpm build:packages
       - name: Presets gegen Schema und Regeln prüfen
         run: pnpm validate:presets
       - name: Typen prüfen
         run: pnpm typecheck
-      - name: Unit- und Snapshot-Tests
+      - name: Unit-, Snapshot- und End-to-End-Tests (App-Client gegen Mock-Plugin)
         run: pnpm test
       - name: C++-Syntaxprüfung aller Kombinationen (Stubs, ohne Unreal)
         run: pnpm check:cpp
@@ -69,3 +69,6 @@ jobs:
       - name: cargo check
         working-directory: app/src-tauri
         run: cargo check --locked
+      - name: cargo test
+        working-directory: app/src-tauri
+        run: cargo test --locked

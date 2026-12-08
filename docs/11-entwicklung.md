@@ -1,6 +1,6 @@
 # 11 Entwicklung
 
-Wie das Repo aufgebaut ist, wie man es baut und testet und in welchen Formaten Arbeitsstände und Workspace-Daten gespeichert werden. Stand: Meilenstein 1.
+Wie das Repo aufgebaut ist, wie man es baut und testet und in welchen Formaten Arbeitsstände und Workspace-Daten gespeichert werden. Stand: Meilenstein 2, Teil 2.
 
 ## Repository
 
@@ -8,9 +8,11 @@ Wie das Repo aufgebaut ist, wie man es baut und testet und in welchen Formaten A
 UE-BaseClass-Studio/
 ├── app/                      Desktop-App: React-Oberfläche (Vite) in einer Tauri-Hülle
 │   ├── src/                  Oberfläche: Schritte, Vorschau, Zustand
-│   └── src-tauri/            Rust-Hülle (ab M2 Systemzugriff: Dateien, UBT, Editor)
+│   └── src-tauri/            Rust-Hülle: liest die Sitzungsdatei des Plugins, später UBT und Editor-Start
 ├── packages/
-│   └── core/                 @bcs/core: Katalog, Regel-Engine, Generator, ZIP, CLI
+│   ├── core/                 @bcs/core: Katalog, Regel-Engine, Generator, ZIP, CLI
+│   ├── protocol/             @bcs/protocol: Nachrichten App ↔ Plugin, JSON-Schema, Client
+│   └── mock-plugin/          @bcs/mock-plugin: spielt das Unreal-Plugin, für Entwicklung und Tests
 ├── presets/
 │   ├── schema/               JSON-Schemas für Presets und Bausteine
 │   ├── themes/               *.preset.json  (7 Themen-Presets)
@@ -20,7 +22,8 @@ UE-BaseClass-Studio/
 │   ├── snapshots/            Erwartete Generator-Ausgaben, eine Datei pro erzeugter Datei
 │   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
 │   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
-├── scripts/                  check-cpp-syntax.mjs, build-matrix.mjs (Node, laufen überall)
+├── plugin/BaseClassStudio/   Unreal-Editor-Plugin (C++): Bridge-Server, Scan, Dateien schreiben
+├── scripts/                  check-cpp-syntax.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
 ├── prototype/preview/        Preview aus der Konzeptphase
 └── docs/
 ```
@@ -80,7 +83,9 @@ Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 | Befehl | Was passiert |
 |---|---|
 | `pnpm install` | Abhängigkeiten installieren |
+| `pnpm build:packages` | Generator, Protokoll und Mock-Plugin bauen. `typecheck`, `test` und `mock` rufen das selbst auf |
 | `pnpm dev` | App im Browser auf `http://localhost:1420`, Offline-Modus mit Beispiel-Workspace |
+| `pnpm mock` | Mock-Plugin starten: spielt den Editor und gibt einen Link aus, mit dem sich die App im Browser verbindet |
 | `pnpm --filter @bcs/app tauri dev` | App als Desktop-Fenster |
 | `pnpm build` | Generator und App bauen |
 | `pnpm test` | Unit- und Snapshot-Tests |
@@ -89,6 +94,7 @@ Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 | `pnpm check:cpp` | Alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren |
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
+| `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 
@@ -102,6 +108,32 @@ Zwei Ursachen sind bekannt: pnpm lief bei der Installation unter einem anderen P
 - **Klare Meldung:** `pnpm dev` und der Build der App rufen zuerst `scripts/check-install.mjs` auf. Das Skript nennt statt eines Stacktrace die Ursache und die Lösung.
 - **Beheben:** `pnpm install` ausführen. Hilft das nicht, den Ordner `node_modules` löschen und `pnpm install` erneut ausführen.
 
+## Unreal-Plugin bauen und testen
+
+Das Plugin liegt in `plugin/BaseClassStudio`. Es lässt sich nur mit Unreal Engine 5.8 bauen, in CI läuft das deshalb nicht mit.
+
+```text
+pnpm build:plugin                                       nur bauen, Ergebnis in out/plugin/BaseClassStudio
+pnpm build:plugin --install "<Projekt>"                 bauen und nach <Projekt>/Plugins/BaseClassStudio kopieren
+pnpm build:plugin --install "<Projekt>" --test          zusätzlich die Tests des Plugins im Editor ausführen
+pnpm build:plugin --install "<Projekt>" --skip-build    nur die Quellen kopieren, Unreal baut beim nächsten Projekt-Build mit
+```
+
+`<Projekt>` ist der Projektordner oder die `.uproject`-Datei. Die Engine findet das Skript wie `pnpm build:matrix`: über `--engine "<Ordner>"`, die Umgebungsvariable `UE_ROOT` oder den Standardort des Epic Games Launchers. Der Editor muss beim Installieren geschlossen sein. Ausgaben stehen in `out/plugin/build.log` und `out/plugin/test.log`.
+
+Gebaut wird mit `RunUAT BuildPlugin`, also ohne Projekt und nur gegen die Engine. So fällt auf, wenn dem Plugin eine Abhängigkeit fehlt, die ein bestimmtes Projekt zufällig mitbringt. Das gebaute Plugin läuft auch in Projekten ohne eigenen C++-Code.
+
+**Ausprobieren im Editor:**
+
+1. Projekt öffnen. Im Menü **Tools** steht der Eintrag **BaseClass Studio**. Das Fenster zeigt Port, Zahl der verbundenen Apps und den Pfad der Sitzungsdatei.
+2. Desktop-App: „Verbinden“ wählen und den Projektordner angeben.
+3. App im Browser (`pnpm dev`): im Fenster des Plugins den Entwicklermodus einschalten, „Link für den Browser kopieren“ wählen und den Link öffnen.
+4. In der App erscheinen Projektname, Engine-Version und die Blueprints des Projekts. Schritt „Schreiben“ legt die Dateien in `Source/<Modul>/<Ordner>` an.
+
+Nach dem Schreiben neuer Klassen muss das Projekt gebaut werden, bevor der Editor sie kennt: Editor schließen, in der IDE bauen, Editor öffnen. Den Build aus der App heraus gibt es noch nicht.
+
+Die Tests des Plugins (`BaseClassStudio.*` im Session Frontend unter Automation) prüfen mit denselben Erwartungswerten wie `packages/core`, dass Plugin und App die Prüfsumme gleich berechnen und dass kein Pfad aus dem Projekt herausführt.
+
 ## Kommandozeile
 
 ```text
@@ -114,13 +146,13 @@ pnpm bcs generate ship.bcsproj --zip out/ship.zip   als ZIP
 pnpm bcs matrix --out tests/matrix/Source/BcsMatrix/Matrix   Testmatrix erzeugen
 ```
 
-`generate --out` überschreibt nur Dateien, die dem Tool gehören (`Generated/…`). Eigene Klassen werden übersprungen, wenn sie schon existieren. Rückgabewert 1 bei Fehlern, damit Skripte und CI abbrechen.
+`generate --out` überschreibt nur Dateien, die dem Tool gehören (`Generated/…`). Eigene Klassen werden übersprungen, wenn sie schon existieren. Erzeugte Dateien, die jemand von Hand geändert hat, bleiben ebenfalls, bis `--overwrite-edited` gesetzt ist. Rückgabewert 1 bei Fehlern, damit Skripte und CI abbrechen.
 
 ## Formate
 
 ### Arbeitsstand `.bcsproj`
 
-Ab M2 speichert die App ihn neben der `.uproject`, in M1 über „Speichern“ als Download. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen.
+Ist die App mit dem Editor verbunden, speichert und öffnet sie ihn als `<Projektname>.bcsproj` neben der `.uproject` (FR-P11). Das Plugin schreibt die Datei, der Schritt „Schreiben“ speichert sie auf Wunsch gleich mit. Liegt beim Verbinden schon ein Arbeitsstand im Projekt, lädt die App ihn, solange sie noch das unveränderte Beispiel zeigt, und weist sonst nur darauf hin. Ohne Verbindung bleibt der Weg über eine Datei: „Speichern“ lädt sie herunter, „Öffnen“ liest sie ein. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen. Das optionale Feld `folder` nennt den Unterordner im Modul, in den geschrieben wird (z. B. `"folder": "Systems"`).
 
 ```json
 {
@@ -152,7 +184,10 @@ Ab M2 speichert die App ihn neben der `.uproject`, in M1 über „Speichern“ a
 | `classes[].preset` | ID des Themen-Presets |
 | `classes[].baseType` | `Actor`, `ActorComponent`, `SceneComponent` oder `UserWidget` |
 | `classes[].features` | aktive Bausteine, jeweils mit geänderten Parametern |
+| `classes[].placement.blueprints` | optional: Paketpfade der Blueprints, in denen die Klasse verwendet werden soll (Schritt „Platzierung“). Ändert den erzeugten Code nicht |
+| `folder` | optional: Unterordner im Modul, in den geschrieben wird |
 | `consume.source` | `gen:<Klasse>` für eine generierte Klasse, `cpp:<C++-Klasse>` für vorhandenes C++ |
+| `consume.find` | wie die Quelle gefunden wird: `owner`, `tag`, `class` oder `reference` ([06 Schnittstellen](06-schnittstellen.md#quelle-finden)) |
 | `decide.value` | `own:<Ausgabe>` für einen eigenen Wert, `in:<Feld>` für einen gelesenen |
 
 ### Workspace-Schnappschuss

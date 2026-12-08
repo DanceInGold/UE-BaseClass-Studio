@@ -11,7 +11,7 @@ Entwickelt wird auf Windows und auf macOS. Das erste Build-Skript der Testmatrix
 
 - **Windows und macOS sind gleichwertige Zielplattformen** für App, Plugin, Kommandozeile, Skripte und den erzeugten Code (NFR-03). Linux läuft in CI mit und soll funktionieren, ist aber kein Muss.
 - **Skripte sind Node-Skripte** (`scripts/*.mjs`), aufgerufen über `pnpm <name>`. Keine `.ps1`, `.bat` oder `.sh` für Aufgaben, die jeder braucht. Node ist ohnehin Voraussetzung und verhält sich auf allen Systemen gleich.
-- **Was je System anders ist, steht an genau einer Stelle** im Skript (Beispiel: Tabelle `PLATFORMS` in `scripts/build-matrix.mjs` mit Standardort der Engine, Build-Skript und Zielplattform).
+- **Was je System anders ist, steht an genau einer Stelle** im Skript (Beispiel: Tabelle `PLATFORMS` in `scripts/lib/unreal.mjs` mit Standardort der Engine, Skripten und Zielplattform).
 - **CI läuft auf Windows, macOS und Linux.** Ein PR ist erst grün, wenn alle drei grün sind.
 
 ## Regeln im Alltag
