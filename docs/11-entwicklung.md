@@ -20,7 +20,7 @@ UE-BaseClass-Studio/
 │   ├── snapshots/            Erwartete Generator-Ausgaben, eine Datei pro erzeugter Datei
 │   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
 │   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
-├── scripts/                  check-cpp-syntax.mjs, build-matrix.ps1
+├── scripts/                  check-cpp-syntax.mjs, build-matrix.mjs (Node, laufen überall)
 ├── prototype/preview/        Preview aus der Konzeptphase
 └── docs/
 ```
@@ -59,15 +59,19 @@ flowchart LR
 
 ## Voraussetzungen
 
-| Werkzeug | Version | Wofür |
-|---|---|---|
-| Node.js | 22 oder neuer | alles in TypeScript |
-| pnpm | 10 (über `corepack enable`) | Monorepo |
-| clang++ oder g++ | C++20 | Syntaxprüfung des erzeugten Codes |
-| Rust | stabil | nur für die Desktop-Hülle (`pnpm --filter @bcs/app tauri dev`) |
-| Unreal Engine | 5.8 | nur für den echten Matrix-Build |
+Alles läuft gleichwertig unter **Windows und macOS**, Linux wird mitgeprüft ([ADR 0006](adr/0006-windows-und-macos-gleichwertig.md)). Die Befehle sind auf allen Systemen dieselben.
+
+| Werkzeug | Version | Wofür | Windows | macOS |
+|---|---|---|---|---|
+| Node.js | 22 oder neuer | alles in TypeScript, alle Skripte | Installer von nodejs.org oder `winget install OpenJS.NodeJS.LTS` | `brew install node` |
+| pnpm | 10 | Monorepo | `corepack enable` | `corepack enable` |
+| clang++ oder g++ | C++20 | `pnpm check:cpp` | `winget install LLVM.LLVM` | `xcode-select --install` |
+| Rust | stabil | nur Desktop-Hülle (`tauri dev`) | rustup, dazu die „C++ Build Tools“ von Visual Studio | rustup, dazu die Xcode Command Line Tools |
+| Unreal Engine | 5.8 | nur `pnpm build:matrix` | Epic Games Launcher, dazu Visual Studio 2022 | Epic Games Launcher, dazu Xcode |
 
 Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`.
+
+Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 
 ## Befehle
 
@@ -82,7 +86,7 @@ Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`
 | `pnpm validate:presets` | Presets gegen Schema und Regeln prüfen |
 | `pnpm check:cpp` | Alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren |
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
-| `scripts/build-matrix.ps1 -EngineDir <UE>` | Testmatrix mit echtem Unreal bauen (Windows) |
+| `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 
@@ -91,7 +95,7 @@ Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:
 ```text
 pnpm bcs validate                                   Katalog prüfen
 pnpm bcs list                                       Presets und Bausteine auflisten
-pnpm bcs new radar ShipRadarComponent > ship.bcsproj    Arbeitsstand mit einer Klasse anlegen
+pnpm bcs new radar ShipRadarComponent --out ship.bcsproj   Arbeitsstand mit einer Klasse anlegen
 pnpm bcs generate ship.bcsproj                      Code auf die Konsole
 pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems   Dateien schreiben
 pnpm bcs generate ship.bcsproj --zip out/ship.zip   als ZIP
@@ -191,19 +195,48 @@ flowchart TD
     E[Änderung an Preset, Baustein oder Generator] --> V[validate:presets<br/>Schema, Verweise, Zyklen, Templates]
     V --> T[test<br/>Regeln, Determinismus, Snapshots,<br/>300 Kombinationen ohne Fehler, nur ASCII]
     T --> S[check:cpp<br/>jede Kombination kompiliert<br/>gegen Unreal-Stubs]
-    S --> CI{{CI auf jedem PR}}
-    CI --> M[build-matrix.ps1<br/>echter UE-5.8-Build,<br/>lokal oder eigener Runner]
+    S --> CI{{CI auf jedem PR:<br/>Windows, macOS, Linux}}
+    CI --> M[build:matrix<br/>echter UE-5.8-Build,<br/>lokal oder eigener Runner]
     M --> OK([NFR-01 erfüllt])
 ```
 
 Die Stufen sind nach Kosten sortiert. Die ersten drei laufen in Sekunden auf jedem Rechner und in CI. Die Stubs prüfen Syntax, Signaturen, Overrides und Member, aber nicht UHT, Makros und echte Include-Pfade. Das kann nur der Build mit Unreal ([ADR 0005](adr/0005-zweistufige-pruefung.md)).
+
+## Testmatrix mit Unreal bauen
+
+```text
+pnpm build:matrix                                   Engine am Standardort des Epic Games Launchers
+pnpm build:matrix --engine "<Ordner der Engine>"    Engine an anderem Ort
+pnpm build:matrix --generate-only                   nur Dateien erzeugen, ohne Unreal
+```
+
+| System | Standardort, an dem das Skript sucht | Gebaut wird mit |
+|---|---|---|
+| Windows | `C:\Program Files\Epic Games\UE_5.8` | `Engine/Build/BatchFiles/Build.bat`, Ziel `Win64` |
+| macOS | `/Users/Shared/Epic Games/UE_5.8` | `Engine/Build/BatchFiles/Mac/Build.sh`, Ziel `Mac` |
+| Linux | keiner, bitte `--engine` oder `UE_ROOT` | `Engine/Build/BatchFiles/Linux/Build.sh`, Ziel `Linux` |
+
+Statt `--engine` geht auch die Umgebungsvariable `UE_ROOT`. Das Skript erzeugt rund 300 Klassen nach `tests/matrix/Source/BcsMatrix/Matrix`, baut `BcsMatrixEditor` und schlägt fehl, wenn der Compiler Fehler meldet oder Warnungen aus den erzeugten Dateien kommen. Die vollständige Ausgabe steht danach in `tests/matrix/build.log`.
+
+```mermaid
+flowchart LR
+    A[pnpm build:matrix] --> B[Generator bauen]
+    B --> C[300 Klassen erzeugen]
+    C --> D{Betriebssystem}
+    D -- Windows --> W[Build.bat · Win64 · MSVC]
+    D -- macOS --> M[Mac/Build.sh · Mac · Xcode]
+    D -- Linux --> L[Linux/Build.sh · Linux · clang]
+    W & M & L --> E{Fehler oder Warnung<br/>im erzeugten Code?}
+    E -- ja --> F[Abbruch, Zeilen im Terminal,<br/>alles in build.log]
+    E -- nein --> G[Alle Kombinationen bauen]
+```
 
 ## Ein neues Preset hinzufügen
 
 1. Bausteine als `presets/bausteine/<id>.baustein.json` anlegen. Format und Platzhalter: [Preset-System](04-preset-system.md#dateiformat).
 2. Preset als `presets/themes/<id>.preset.json` anlegen, Themen-Bausteine in `funktionen` auflisten.
 3. `pnpm validate:presets`, dann `pnpm test` (legt Snapshots für das neue Preset an) und `pnpm check:cpp`.
-4. Einmal `scripts/build-matrix.ps1` mit Unreal laufen lassen.
+4. Einmal `pnpm build:matrix` mit Unreal laufen lassen.
 5. Seite im [Preset-Katalog](presets/README.md) ergänzen.
 
 In der App lassen sich eigene Preset- und Baustein-Dateien ohne Neubau über „Presets hinzufügen“ laden (FR-P12). Bei gleicher ID gewinnt die geladene Datei.

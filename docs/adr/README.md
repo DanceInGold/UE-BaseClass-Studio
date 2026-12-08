@@ -9,5 +9,6 @@ Jede größere Entscheidung bekommt ein kurzes Dokument: Kontext, Entscheidung, 
 | [0003](0003-base-plus-eigene-klasse.md) | Generierte Base plus eigene Klasse | angenommen |
 | [0004](0004-app-technologie.md) | App mit Tauri, TypeScript und React | angenommen |
 | [0005](0005-zweistufige-pruefung.md) | Erzeugten Code in zwei Stufen prüfen | angenommen |
+| [0006](0006-windows-und-macos-gleichwertig.md) | Windows und macOS gleichwertig, Skripte in Node | angenommen |
 
 Vorlage für neue ADRs: [0000-vorlage.md](0000-vorlage.md)

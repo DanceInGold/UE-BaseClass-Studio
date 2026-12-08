@@ -24,7 +24,8 @@ Ziel: Aus der App heraus Klassen zusammenstellen und den Code kopieren, ohne Unr
 - ✓ Preset-Schema und die sieben Presets als JSON, dazu 31 Bausteine.
 - ✓ `@bcs/core`: Regel-Engine, Generator, ZIP-Export, CLI, Snapshot-Tests.
 - ✓ App im Offline-Modus mit vier Schritten (Klasse, Funktionen, Schnittstellen, Code), Live-Vorschau und Beispiel-Workspace. Tauri-Hülle baut.
-- ✓ Build-Testmatrix: ~300 Kombinationen, in CI gegen Unreal-Stubs, lokal mit echtem UE 5.8 per `scripts/build-matrix.ps1`.
+- ✓ Build-Testmatrix: ~300 Kombinationen, in CI gegen Unreal-Stubs, lokal mit echtem UE 5.8 per `pnpm build:matrix` (Windows, macOS, Linux).
+- ✓ CI auf Windows, macOS und Linux.
 
 Offen aus M1: Der echte Matrix-Build mit Unreal ist geschrieben, aber noch nicht auf einer Engine gelaufen. Das holen wir zu Beginn von M2 nach, sobald ein Rechner mit UE 5.8 bereitsteht. Der Schritt „Platzierung“ (FR-A04) kommt mit dem Plugin in M2/M3, weil er Workspace-Daten aus dem Editor braucht.
 

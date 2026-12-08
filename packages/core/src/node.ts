@@ -18,7 +18,8 @@ function walk(dir: string, out: string[] = []): string[] {
 
 export function readJson(path: string): unknown {
   try {
-    return JSON.parse(readFileSync(path, 'utf8'));
+    // Windows-Editoren und PowerShell stellen gern eine Byte-Order-Mark voran, JSON.parse mag sie nicht.
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
   } catch (e) {
     throw new Error(`${path}: ${(e as Error).message}`);
   }

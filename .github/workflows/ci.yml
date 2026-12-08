@@ -12,10 +12,16 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Das Tool muss unter Windows und macOS gleichwertig laufen (NFR-03), Linux prüfen wir mit.
+# Darum läuft jede Prüfung auf allen drei Systemen.
 jobs:
   core-und-app:
-    name: Presets, Generator, App
-    runs-on: ubuntu-latest
+    name: Presets, Generator, App (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,15 +40,22 @@ jobs:
         run: pnpm test
       - name: C++-Syntaxprüfung aller Kombinationen (Stubs, ohne Unreal)
         run: pnpm check:cpp
+      - name: Testmatrix erzeugen (ohne Unreal-Build)
+        run: pnpm build:matrix --generate-only
       - name: App bauen
         run: pnpm --filter @bcs/app build
 
   tauri:
-    name: Desktop-Hülle (cargo check)
-    runs-on: ubuntu-latest
+    name: Desktop-Hülle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Systembibliotheken für Tauri
+      - name: Systembibliotheken für Tauri (nur Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev
@@ -50,8 +63,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
+      - name: Platzhalter für die gebaute Oberfläche
+        run: node -e "require('fs').mkdirSync('app/dist', { recursive: true })"
       - name: cargo check
         working-directory: app/src-tauri
-        run: |
-          mkdir -p ../dist
-          cargo check --locked
+        run: cargo check --locked

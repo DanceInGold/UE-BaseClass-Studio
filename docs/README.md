@@ -43,6 +43,7 @@ flowchart TD
 | Unreal-Version | **UE 5.8** als Zielversion | Plugin, Generator, Testmatrix |
 | Multiplayer | **Vorerst nicht geplant.** Jedes Preset und jeder Baustein ist trotzdem gekennzeichnet, ob er multiplayerfähig ist (siehe [Preset-Katalog](presets/README.md#multiplayer-tauglichkeit)). Der Baustein „Replikation“ bleibt optional | Generator, Schnittstellen, Katalog |
 | Lizenz | MIT | Repo |
+| Plattformen | **Windows und macOS gleichwertig**, Linux läuft in CI mit ([ADR 0006](adr/0006-windows-und-macos-gleichwertig.md)) | alles |
 | Technologie der App | Tauri 2, TypeScript, React mit Vite ([ADR 0004](adr/0004-app-technologie.md)) | App |
 
 ## Offene Fragen

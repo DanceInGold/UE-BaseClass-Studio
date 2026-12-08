@@ -16,11 +16,11 @@ pnpm dev                 # App im Browser: http://localhost:1420
 Ohne Oberfläche, über die Kommandozeile:
 
 ```bash
-pnpm bcs new radar ShipRadarComponent > ship.bcsproj
+pnpm bcs new radar ShipRadarComponent --out ship.bcsproj
 pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems
 ```
 
-Alle Befehle, Formate und Prüfungen: [Entwicklung](docs/11-entwicklung.md).
+Läuft unter Windows, macOS und Linux. Alle Befehle, Formate und Prüfungen: [Entwicklung](docs/11-entwicklung.md).
 
 ---
 

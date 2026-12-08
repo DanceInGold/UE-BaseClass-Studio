@@ -181,4 +181,4 @@ Alle Kombinationen zu bauen wäre bei 30 Bausteinen unmöglich (2^30). Paarweise
 
 Die Matrix braucht eine Unreal-Installation und läuft deshalb auf einem eigenen Runner (selbst gehostet oder lokal per Skript), nicht auf den Standard-Runnern von GitHub.
 
-Stand M1: `bcs matrix` erzeugt rund 300 Klassen (je Preset und Grundtyp die Standardauswahl, alles an, jeder Baustein allein und paarweise Kombinationen). In CI kompiliert `pnpm check:cpp` alle davon gegen Unreal-Stubs, lokal baut `scripts/build-matrix.ps1` sie mit echtem UE 5.8. Warum zwei Stufen: [ADR 0005](adr/0005-zweistufige-pruefung.md).
+Stand M1: `bcs matrix` erzeugt rund 300 Klassen (je Preset und Grundtyp die Standardauswahl, alles an, jeder Baustein allein und paarweise Kombinationen). In CI kompiliert `pnpm check:cpp` alle davon gegen Unreal-Stubs, lokal baut `pnpm build:matrix` sie mit echtem UE 5.8, unter Windows wie unter macOS. Warum zwei Stufen: [ADR 0005](adr/0005-zweistufige-pruefung.md).

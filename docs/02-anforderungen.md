@@ -137,7 +137,7 @@ mindmap
 |---|---|---|
 | NFR-01 | **Kompilierbarkeit:** Jede erlaubte Kombination aus Grundtyp und Funktionen kompiliert ohne Fehler und ohne Warnungen. Abgesichert durch eine Build-Testmatrix in CI. | M |
 | NFR-02 | **Engine-Version:** Zielversion ist UE 5.8. Ältere Versionen werden nicht unterstützt. Neue Minor-Versionen werden nachgezogen, sobald sie erscheinen; die Testmatrix läuft dann gegen 5.8 und die neueste Version. | M |
-| NFR-03 | **Plattform:** Plugin und App laufen unter Windows. macOS und Linux sind Soll. | M |
+| NFR-03 | **Plattform:** Plugin, App, Kommandozeile und Entwicklungs-Skripte laufen gleichwertig unter **Windows und macOS**. Der erzeugte Code baut auf beiden. Linux ist Soll und läuft in CI mit. Abgesichert durch CI auf allen drei Systemen ([ADR 0006](adr/0006-windows-und-macos-gleichwertig.md)). | M |
 | NFR-04 | **Antwortzeit:** Die Code-Vorschau aktualisiert sich in unter 100 ms nach einer Änderung. | S |
 | NFR-05 | **Analyse-Zeit:** Die Blueprint-Liste ist bei 10 000 Assets in unter 5 s da. Component-Bäume laden im Hintergrund nach, ohne den Editor zu blockieren. | S |
 | NFR-06 | **Keine Laufzeit-Abhängigkeit:** Der erzeugte Code braucht weder das Plugin noch die App. Das Plugin ist ein reines Editor-Modul. | M |

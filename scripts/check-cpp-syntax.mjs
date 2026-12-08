@@ -11,7 +11,7 @@ import { execFile } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir, cpus } from 'node:os';
 import { join, dirname, basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -21,8 +21,9 @@ if (!existsSync(join(coreDist, 'index.js'))) {
   console.error('packages/core ist nicht gebaut. Erst: pnpm --filter @bcs/core build');
   process.exit(2);
 }
-const core = await import(join(coreDist, 'index.js'));
-const nodeCore = await import(join(coreDist, 'node.js'));
+// Unter Windows braucht import() eine file://-URL statt eines Pfads mit Laufwerksbuchstaben.
+const core = await import(pathToFileURL(join(coreDist, 'index.js')).href);
+const nodeCore = await import(pathToFileURL(join(coreDist, 'node.js')).href);
 
 const { catalog, issues } = nodeCore.loadCatalogFromDirs([join(root, 'presets')]);
 if (issues.some((i) => i.severity === 'error')) {

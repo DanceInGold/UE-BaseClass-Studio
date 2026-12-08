@@ -20,6 +20,7 @@ Befehle:
   validate                         Presets und Bausteine gegen Schema und Regeln prüfen
   list                             Presets und Bausteine auflisten
   new <preset> <Name> [--base T]   Projektdatei mit einer Klasse aus einem Preset ausgeben
+      --out <datei>                In eine Datei schreiben statt auf die Konsole
   generate <projekt.bcsproj>       Code erzeugen
       --workspace <datei>          Workspace-Schnappschuss (für Quellen aus vorhandenem C++)
       --out <ordner>               Dateien schreiben (eigene Klassen werden nie überschrieben)
@@ -120,7 +121,15 @@ function main(argv: string[]): number {
       const catalog = load(values.presets);
       if (!catalog.presetById.has(presetId)) throw new ExitError(`Unbekanntes Preset ${presetId}.`, 1);
       const project: Project = { format: 'bcsproj', version: 1, module: values.module ?? 'MyGame', classes: [createClass(catalog, presetId, name, base)] };
-      console.log(JSON.stringify(project, null, 2));
+      const json = JSON.stringify(project, null, 2) + '\n';
+      if (values.out) {
+        // Eigene Option statt Umleitung mit ">": Windows PowerShell 5 würde die Datei als UTF-16 schreiben.
+        mkdirSync(dirname(resolve(values.out)), { recursive: true });
+        writeFileSync(values.out, json);
+        console.log(`geschrieben   ${values.out}`);
+      } else {
+        process.stdout.write(json);
+      }
       return 0;
     }
     case 'generate': {

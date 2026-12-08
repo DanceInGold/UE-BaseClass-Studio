@@ -10,7 +10,7 @@ NFR-01 verlangt, dass jede erlaubte Kombination aus Grundtyp und Bausteinen ohne
 ## Entscheidung
 
 1. **Stubs in CI:** `tests/cpp-stubs` bildet die benutzten Unreal-Typen in wenigen hundert Zeilen nach. `scripts/check-cpp-syntax.mjs` erzeugt alle Kombinationen der Testmatrix und kompiliert jede `.cpp` mit `clang++ -fsyntax-only -Wall -Wextra -Werror`. `GENERATED_BODY()` wird durch die Typedefs ersetzt, die UHT sonst erzeugt (`Super`, `ThisClass`). Die Stubs sind streng: Jeder Typ steht im selben Header wie in Unreal, und `AddDynamic` und `SetTimer` prüfen die Signatur der Handler.
-2. **Echter Build lokal:** `scripts/build-matrix.ps1` erzeugt dieselbe Matrix in `tests/matrix` und baut das Editor-Target mit UE 5.8, ohne Unity-Build, damit fehlende Includes auffallen. Läuft vor Releases und nach Änderungen an Bausteinen, später auf einem eigenen Runner.
+2. **Echter Build lokal:** `pnpm build:matrix` (`scripts/build-matrix.mjs`, läuft unter Windows, macOS und Linux) erzeugt dieselbe Matrix in `tests/matrix` und baut das Editor-Target mit UE 5.8, ohne Unity-Build, damit fehlende Includes auffallen. Läuft vor Releases und nach Änderungen an Bausteinen, später auf einem eigenen Runner.
 
 ## Alternativen
 
@@ -18,7 +18,7 @@ NFR-01 verlangt, dass jede erlaubte Kombination aus Grundtyp und Bausteinen ohne
 |---|---|---|
 | Nur echter Build | Prüft alles | Kein Feedback im PR, Engine nötig |
 | Nur Snapshots | Schnell, zeigt Diffs | Merkt nicht, wenn Code nicht kompiliert |
-| Unreal-Container in CI | Vollständig in CI | Lizenz und Größe der Images, Linux-Build statt Windows |
+| Unreal-Container in CI | Vollständig in CI | Lizenz und Größe der Images, nur Linux statt Windows und macOS |
 
 ## Folgen
 

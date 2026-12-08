@@ -54,3 +54,4 @@ Thumbs.db
 # ---------- Erzeugte Ausgaben ----------
 out/
 tests/matrix/Source/BcsMatrix/Matrix/
+tests/matrix/build.log

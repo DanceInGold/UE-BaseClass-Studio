@@ -60,4 +60,4 @@ Kurze technische Versuche, bevor die betroffenen Meilensteine starten:
 1. **Component anhängen per Subobject Data Subsystem** in UE 5.8, inklusive Undo und Kompilieren des Blueprints.
 2. **Tags aus World-Partition-Deskriptoren** lesen, ohne das Level zu laden.
 3. **WebSocket-Server im Editor-Modul**: Modul `WebSocketNetworking` nutzen oder eigene Implementierung.
-4. **Build-Ablauf**: Editor schließen, UBT starten, Editor mit Projekt neu öffnen, unter Windows mit installierter Engine und mit Source-Build.
+4. **Build-Ablauf**: Editor schließen, UBT starten, Editor mit Projekt neu öffnen, unter Windows und macOS, jeweils mit installierter Engine und mit Source-Build.

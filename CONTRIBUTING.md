@@ -22,6 +22,7 @@ Danke, dass du helfen willst. Generator, Katalog und Offline-App stehen (Meilens
 - **Sprache:** Doku und Oberfläche auf Deutsch. Code-Bezeichner und Code-Kommentare im erzeugten C++ auf Englisch, damit sie zu Unreal passen. Kommentare im Tool-Code dürfen Deutsch sein.
 - **C++:** [Unreal Coding Standard](https://dev.epicgames.com/documentation/en-us/unreal-engine/epic-cplusplus-coding-standard-for-unreal-engine) (Tabs, Präfixe `A`, `U`, `F`, `E`, `I`, `b` für bool).
 - **TypeScript:** strikter Modus, Logik gehört nach `@bcs/core`, die Oberfläche ruft sie nur auf.
+- **Windows und macOS:** Alles muss auf beiden laufen: App, Kommandozeile, Skripte, erzeugter Code. Skripte sind Node-Skripte unter `scripts/`, keine `.ps1`, `.bat` oder `.sh`. Pfade mit `node:path` bauen, nichts voraussetzen, was es nur in einer Shell gibt. Die Regeln im Einzelnen: [ADR 0006](docs/adr/0006-windows-und-macos-gleichwertig.md). CI prüft jeden PR auf Windows, macOS und Linux.
 - **Vor jedem PR:** `pnpm validate:presets`, `pnpm typecheck`, `pnpm test`, `pnpm check:cpp`. CI prüft dasselbe.
 - **Diagramme:** Mermaid direkt im Markdown, damit GitHub sie rendert und sie mit dem Code versioniert sind.
 - **Entscheidungen:** Wer eine Architekturentscheidung ändert, legt ein neues ADR unter `docs/adr/` an.
@@ -33,6 +34,6 @@ Ein Preset ist eine Datei mit Funktionsbausteinen. Bevor du eins schreibst, lies
 1. erlaubte Grundtypen (Actor, Component, Scene, Widget),
 2. Abhängigkeiten („benötigt“) und Ausschlüsse,
 3. Ausgaben, falls andere Klassen den Wert lesen sollen,
-4. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `scripts/build-matrix.ps1` mit Unreal.
+4. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `pnpm build:matrix` mit Unreal.
 
 Schritt für Schritt: [Ein neues Preset hinzufügen](docs/11-entwicklung.md#ein-neues-preset-hinzufügen).
