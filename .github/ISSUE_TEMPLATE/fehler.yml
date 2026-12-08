@@ -1,0 +1,52 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie beschrieben (Plugin, App oder erzeugter Code).
+title: "[Fehler] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Erzeugter C++-Code kompiliert nicht
+        - Erzeugter Code verhält sich falsch
+        - Workspace-Analyse
+        - App (Oberfläche)
+        - Plugin (Editor)
+        - Verbindung App und Plugin
+        - Sonstiges
+    validations:
+      required: true
+  - type: input
+    id: ue
+    attributes:
+      label: Unreal-Engine-Version
+      placeholder: z. B. 5.5.1
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version oder Commit von UE BaseClass Studio
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      description: Welches Preset, welche Funktionen aktiv, welcher Grundtyp?
+      placeholder: |
+        1. Preset „Waffe“, Grundtyp Scene Component
+        2. Funktionen Munition + Nachladen aktiv
+        3. Generieren und bauen
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Erwartet und tatsächlich
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Compiler-Ausgabe oder Log
+      render: text

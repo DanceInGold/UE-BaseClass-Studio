@@ -1,0 +1,42 @@
+name: Preset oder Funktionsbaustein vorschlagen
+description: Neues Themen-Preset (z. B. Schilde, Sensorik) oder neue Funktion für ein bestehendes Preset.
+title: "[Preset] "
+labels: ["preset"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Preset oder Baustein
+      placeholder: z. B. Schildsystem, oder Waffe › Streuung
+    validations:
+      required: true
+  - type: dropdown
+    id: grundtyp
+    attributes:
+      label: Sinnvolle Grundtypen
+      multiple: true
+      options:
+        - Actor
+        - Actor Component
+        - Scene Component
+        - User Widget
+  - type: textarea
+    id: funktionen
+    attributes:
+      label: Funktionen, Properties und Ausgaben
+      description: Was soll die Klasse können, welche Werte gibt sie für andere Klassen aus?
+      placeholder: |
+        - Schildstärke mit Maximum (Ausgabe: ShieldRatio)
+        - Regeneration nach Verzögerung
+        - Event bei Zusammenbruch
+    validations:
+      required: true
+  - type: textarea
+    id: regeln
+    attributes:
+      label: Abhängigkeiten und Ausschlüsse
+      placeholder: „Regeneration“ benötigt „Schildstärke“
+  - type: textarea
+    id: beispiel
+    attributes:
+      label: Beispiel aus einem Projekt

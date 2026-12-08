@@ -1,0 +1,12 @@
+# Architekturentscheidungen (ADR)
+
+Jede größere Entscheidung bekommt ein kurzes Dokument: Kontext, Entscheidung, Folgen. Ändert sich eine Entscheidung, wird das alte ADR nicht gelöscht, sondern als „ersetzt durch“ markiert und ein neues angelegt.
+
+| Nr. | Titel | Status |
+|---|---|---|
+| [0001](0001-plugin-plus-app.md) | Editor-Plugin plus separate App | angenommen |
+| [0002](0002-presets-als-daten.md) | Presets als JSON-Daten, nicht als Code | angenommen |
+| [0003](0003-base-plus-eigene-klasse.md) | Generierte Base plus eigene Klasse | angenommen |
+| [0004](0004-app-technologie.md) | App mit Tauri und TypeScript | vorgeschlagen |
+
+Vorlage für neue ADRs: [0000-vorlage.md](0000-vorlage.md)

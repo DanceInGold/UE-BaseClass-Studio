@@ -1,0 +1,52 @@
+# ---------- Unreal Engine (Plugin und Testprojekte) ----------
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcworkspace
+*.xcodeproj
+compile_commands.json
+Build/*/
+!Build/*/**/*.ini
+
+# ---------- Kompilate ----------
+*.obj
+*.o
+*.pdb
+*.dll
+*.exe
+*.so
+*.dylib
+*.lib
+*.a
+
+# ---------- App (Node/TypeScript, Tauri/Rust) ----------
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.vite/
+*.tsbuildinfo
+target/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- Umgebung ----------
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.swp
+*~

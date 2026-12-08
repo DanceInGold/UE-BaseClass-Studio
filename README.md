@@ -1,5 +1,75 @@
 # UE BaseClass Studio
 
-Baukasten für C++-Basisklassen in Unreal Engine: Presets wählen, Funktionen aktivieren, Schnittstellen aus der Workspace-Analyse verbinden, Code erzeugen.
+**Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Radar, Waffe, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
 
-Die ausführliche Dokumentation folgt im ersten Pull Request.
+> **Status:** Konzeptphase. Es gibt eine interaktive [Preview](prototype/preview/index.html) und die vollständige [Dokumentation](docs/README.md). Plugin und App entstehen als Nächstes.
+
+---
+
+## Die Idee in einem Bild
+
+```mermaid
+flowchart LR
+    subgraph App["Desktop-App (Oberfläche)"]
+        P[Preset wählen] --> F[Funktionen aktivieren]
+        F --> S[Schnittstellen verbinden]
+        S --> V[Code-Vorschau]
+    end
+    subgraph Plugin["Unreal-Editor-Plugin"]
+        W[(Workspace-Index)]
+        G[Dateien schreiben]
+        B[Bauen und an Blueprints hängen]
+    end
+    W -- "Blueprints, Components, Tags, Level, lesbare Werte" --> S
+    V -- "Generieren" --> G --> B
+```
+
+## Was das Tool können soll
+
+| Bereich | Kurz |
+|---|---|
+| **Themen-Presets** | Radar, Waffe, Navigation, Antrieb, Energie, Anzeige, Leer. Jedes mit einem breit vorgedachten Funktionskatalog, alles einzeln aktivierbar. |
+| **Grundtypen** | Actor, Actor Component, Scene Component, User Widget. |
+| **Systembasis** | Zustand mit Event, Energiebedarf, Schaden für jedes Schiffssystem. |
+| **Allgemeine Bausteine** | Ziele mit Tag finden, auf Ziel ausrichten, Werte aus anderen Klassen lesen, Entscheidung nach Werten, Replikation, Debug-Anzeige. |
+| **Schnittstellen** | Jede Klasse mit Ausgaben bekommt eine Daten-Struct, ein Event und einen Getter. Andere Klassen lesen davon (z. B. Radar → Radar-Display). |
+| **Workspace-Analyse** | Findet Blueprints, Components, Widgets, Tags, Level und lesbare C++-Properties im Projekt. |
+| **Sicheres Neu-Generieren** | Pro Klasse eine generierte Base (gehört dem Tool) und eine eigene Unterklasse (gehört dir). |
+
+Details: [Anforderungen](docs/02-anforderungen.md) · [Preset-Katalog](docs/presets/README.md) · [Architektur](docs/03-architektur.md)
+
+## Aufbau
+
+Das Projekt besteht aus zwei Teilen, die getrennt entwickelt und getestet werden:
+
+- **Unreal-Editor-Plugin** (C++): analysiert das Projekt, schreibt Dateien, stößt den Build an, hängt Components an Blueprints. Nur das Plugin kann Blueprint-Interna lesen.
+- **Desktop-App** (TypeScript): Oberfläche, Preset-Katalog und Generator. Spricht über eine lokale WebSocket-Verbindung mit dem Plugin und lässt sich ohne Unreal gegen einen Mock entwickeln.
+
+Warum diese Aufteilung: [ADR 0001](docs/adr/0001-plugin-plus-app.md).
+
+## Dokumentation
+
+| | |
+|---|---|
+| [Vision und Umfang](docs/01-vision-und-umfang.md) | Ziel, Zielgruppe, was bewusst nicht dazugehört |
+| [Anforderungen](docs/02-anforderungen.md) | Funktionale und nicht-funktionale Anforderungen mit Priorität |
+| [Architektur](docs/03-architektur.md) | Komponenten, Datenfluss, Abläufe |
+| [Preset-System](docs/04-preset-system.md) | Bausteine, Slots, Regeln, Preset-Format |
+| [Preset-Katalog](docs/presets/README.md) | Alle Presets mit Funktionen, Properties und Ausgaben |
+| [Code-Generierung](docs/05-code-generierung.md) | Pipeline, Dateilayout, Base plus eigene Klasse |
+| [Schnittstellen](docs/06-schnittstellen.md) | Daten-Structs, Events, Quellen finden |
+| [Workspace-Analyse](docs/07-workspace-analyse.md) | Asset Registry, Index, Cache, Level-Filter |
+| [Protokoll App ↔ Plugin](docs/08-protokoll-app-plugin.md) | Verbindung, Methoden, Events, Mock |
+| [Grenzen und Risiken](docs/09-grenzen-und-risiken.md) | Was geht, was nicht, was schwierig ist |
+| [Roadmap](docs/10-roadmap.md) | Meilensteine |
+| [Entscheidungen (ADR)](docs/adr/README.md) | Architekturentscheidungen mit Begründung |
+| [Glossar](docs/glossar.md) | Begriffe |
+| [Repo-Einrichtung](docs/repo-einrichtung.md) | Ruleset für `main` und Repo-Einstellungen |
+
+## Mitmachen
+
+Vorschläge für neue Presets und Funktionen sind ausdrücklich willkommen. Siehe [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Lizenz
+
+Noch nicht festgelegt. Bis eine Lizenz im Repo liegt, gelten die normalen Urheberrechte.

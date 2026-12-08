@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basisklassen-Creator Preview</title>
+<meta name="claude:search" content="Interaktive Vorschau eines Unreal-Engine-Editor-Tools, das C++-Basisklassen aus Themen-Presets wie Radar, Waffen, Navigation, Antrieb, Energie und Anzeige zusammenstellt. Man aktiviert Funktionen aus einem Katalog, liest Werte aus anderen Klassen des analysierten Projekts und sieht Header, Cpp und Editor-Aktionen live. Dunkle Oberfläche im Stil eines Editor-Fensters mit Klassengraph, Projektbaum und Codeansicht.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, precise and dense like an editor panel
+   IDEA a docked Unreal Editor window: class list, details panel, content browser
+   PICTURE the live class graph (who reads from whom, where it is attached) above the generated C++
+   COLOUR editor charcoal ground, panel greys, UE selection blue, amber for warnings
+   TYPE Roboto (the editor's own face) + JetBrains Mono for code
+   LAYOUT laptop: details | graph+code | workspace; 720px: two columns, workspace below; phone: stacked */
+:root{color-scheme:dark;--bg:#111214;--pn:#1b1c1f;--pn2:#232428;--pn3:#2c2d32;--ln:#34353b;--ink:#e3e3e6;--dim:#9d9ea6;--acc:#2f8cff;--accs:#1d4f8f;--warn:#f0b429;--ok:#5cc88a;--font:Roboto,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.band{padding:18px max(2vw,16px)}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding-bottom:10px;border-bottom:1px solid var(--ln);background:var(--pn)}
+.top h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:700}
+.top p{margin:0;color:var(--dim);font-size:14px}
+.top .sp{flex:1}
+.btn{background:var(--pn3);border:1px solid var(--ln);border-radius:4px;padding:8px 12px;min-height:40px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.chk:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.app{display:grid;grid-template-columns:330px minmax(0,1fr) 290px;gap:10px;padding:10px max(1vw,10px);align-items:start}
+.pane{background:var(--pn);border:1px solid var(--ln);border-radius:6px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pn2);border-bottom:1px solid var(--ln);font-weight:500;font-size:14px}
+.ph .sp{flex:1}
+.sec{padding:10px 12px;border-bottom:1px solid var(--ln)}
+.sec:last-child{border-bottom:0}
+.lbl{font-size:13px;color:var(--dim);margin:0 0 6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{background:var(--pn3);border:1px solid var(--ln);border-radius:4px;padding:6px 10px;min-height:36px;cursor:pointer;font-size:13px}
+.tab.on{background:var(--accs);border-color:var(--acc);color:#fff}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.opt{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:7px 8px;text-align:left;cursor:pointer;min-height:44px}
+.opt b{display:block;font-size:13px;font-weight:500}
+.opt small{color:var(--dim);font-size:12px;font-family:var(--mono)}
+.opt.on{border-color:var(--acc);background:#18304f}
+input[type=text],input[type=number],select{background:#141518;border:1px solid var(--ln);border-radius:4px;padding:7px 8px;font-size:16px;width:100%}
+.row{display:flex;gap:6px;align-items:center}
+.feat{border:1px solid var(--ln);border-radius:4px;margin-bottom:6px;background:var(--pn2)}
+.feat.off{background:transparent}
+.feat.dis{opacity:.5}
+.fh{display:flex;gap:10px;align-items:flex-start;padding:8px;cursor:pointer}
+.chk{flex:none;width:20px;height:20px;border:1.5px solid var(--dim);border-radius:3px;margin-top:1px;display:grid;place-items:center;background:#141518}
+.feat.onf .chk{background:var(--acc);border-color:var(--acc)}
+.feat.onf .chk::after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.fh b{font-weight:500;font-size:14px}
+.fh p{margin:1px 0 0;color:var(--dim);font-size:13px;line-height:1.35}
+.out{font-family:var(--mono);font-size:12px;color:var(--ok)}
+.why{font-size:12px;color:var(--warn)}
+.params{display:grid;gap:6px;padding:0 8px 8px 38px}
+.params label{display:grid;gap:2px;font-size:12px;color:var(--dim)}
+.fl{display:flex;flex-wrap:wrap;gap:4px}
+.pill{font-family:var(--mono);font-size:12px;border:1px solid var(--ln);border-radius:12px;padding:3px 8px;background:#141518;cursor:pointer}
+.pill.on{border-color:var(--ok);color:var(--ok)}
+.fig{position:relative;height:250px;background:#151619;border-bottom:1px solid var(--ln)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:var(--font);paint-order:stroke;stroke:#151619;stroke-width:4px}
+.msgs{padding:8px 12px;display:grid;gap:4px;border-bottom:1px solid var(--ln)}
+.msg{font-size:13px;color:var(--warn)}
+.msg.okm{color:var(--ok)}
+.code{margin:0;padding:12px 14px;font:13px/1.55 var(--mono);tab-size:4;max-height:72vh;overflow:auto;background:#141518;white-space:pre}
+.c{color:#6f8a73}.s{color:#d9a27e}.p{color:#c586c0}.m{color:#f0a742}.k{color:#6fb0ff}.t{color:#4fc9b0}.n{color:#b9d7a8}
+.acts{margin:0;padding:12px 14px 12px 34px;font-size:14px;display:grid;gap:8px;background:#141518}
+.acts code{font-family:var(--mono);font-size:13px;color:#cfe3ff}
+.tree{list-style:none;margin:0;padding:0;font-size:13px}
+.tree li{padding:3px 0}
+.tree .bp{font-weight:500}
+.tree ul{list-style:none;margin:2px 0 4px;padding-left:14px;border-left:1px solid var(--ln)}
+.tag{display:inline-block;font-size:11px;border-radius:3px;padding:0 5px;margin-left:4px;background:#3a2f12;color:#f3cf6b}
+.gen{color:var(--acc);font-family:var(--mono);font-size:12px}
+.lock{color:var(--dim)}
+.dimt{color:var(--dim);font-size:12px}
+.read{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 8px}
+.info{max-width:1240px;margin:0 auto}
+.info h2{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:8px 0 10px}
+.info h3{font-size:18px;margin:22px 0 6px}
+.info p,.info li{max-width:72ch}
+.lead{font-size:17px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{color:var(--dim);font-weight:500}
+.g{color:var(--ok)}.y{color:var(--warn)}.r{color:#ff7a6b}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px}
+@media(max-width:1180px){.app{grid-template-columns:320px minmax(0,1fr)}.ws{grid-column:1/-1}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}.top h1{font-size:26px}.fig{height:230px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--ln)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--dim)}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Basisklassen-Creator</h1>
+  <p>Preview · Beispielprojekt „SpaceGame“, UE 5.4+ · Projektscan mit Beispieldaten</p>
+  <span class="sp"></span>
+  <button class="btn" id="reset" type="button">Beispiel zurücksetzen</button>
+</header>
+
+<main class="app">
+  <section class="pane" id="left" aria-label="Klasse konfigurieren"></section>
+  <section class="pane" aria-label="Ergebnis">
+    <div class="ph">Klassengraph <span class="sp"></span><span class="dimt">Pfeil = liest Werte von · gestrichelt = hängt an Blueprint</span></div>
+    <div class="fig" id="fig"><svg id="graph" role="img" aria-label="Graph der Klassen und ihrer Schnittstellen"></svg></div>
+    <div class="msgs" id="msgs"></div>
+    <div class="ph" style="flex-wrap:wrap">
+      <div class="tabs" id="otabs"></div><span class="sp"></span>
+      <button class="btn" id="copy" type="button">Kopieren</button>
+    </div>
+    <div id="out"></div>
+  </section>
+  <section class="pane ws" id="ws" aria-label="Workspace-Analyse"></section>
+</main>
+
+<section class="band info">
+  <h2>Einschätzung: machbar als Editor-Plugin, mit drei echten Knackpunkten</h2>
+  <p class="lead">Der Kern (Themen-Presets kombinieren, C++ erzeugen, Projekt analysieren, Komponenten an Blueprints hängen) läuft komplett über offizielle Editor-Schnittstellen. Schwierig sind: beliebige Kombinationen ohne Compile-Fehler, Neu-Generieren ohne deinen eigenen Code zu überschreiben, und „so gut wie alles“: freie Wenn-dann-Logik bleibt besser in Blueprints.</p>
+
+  <h3>Was geht und was nicht</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Wunsch</th><th>Wie</th><th>Urteil</th></tr></thead>
+    <tbody>
+      <tr><td>Themen-Presets (Radar, Waffen, Antrieb …) mit vielen abschaltbaren Funktionen</td><td>Jede Funktion ist ein Baustein mit Slots (Includes, Properties, BeginPlay, Tick, Funktionen) plus Regeln: erlaubte Grundtypen, „benötigt“, „schließt aus“. Der Generator fügt nur aktive Bausteine zusammen.</td><td class="g">Gut machbar</td></tr>
+      <tr><td>Schnittstellen zwischen Klassen (Radar → Display)</td><td>Jede Klasse mit Ausgaben bekommt eine Daten-Struct, ein Event und einen Getter in einem gemeinsamen Header. Leser suchen die Quelle (gleicher Actor, Tag, Klasse) und binden sich an das Event.</td><td class="g">Gut machbar</td></tr>
+      <tr><td>Alle Blueprints, Widgets, Level kennen</td><td>Asset Registry: liefert alle Assets mit Elternklasse, ohne sie zu laden. Schnell.</td><td class="g">Gut machbar</td></tr>
+      <tr><td>Components in einem Blueprint sehen</td><td>Blueprint laden und den Komponentenbaum (Subobject Data Subsystem) lesen. Bei großen Projekten langsam, daher Hintergrund-Scan mit Cache.</td><td class="y">Machbar, mit Cache</td></tr>
+      <tr><td>Actor-Tags und „nach Level filtern“</td><td>Tags stehen nicht in der Registry, sondern in Klassen-Defaults und platzierten Instanzen. Level müssen gelesen werden, bei World Partition über die Actor-Deskriptoren.</td><td class="y">Machbar, mehr Aufwand</td></tr>
+      <tr><td>Werte aus vorhandenem C++ lesen</td><td>Header parsen oder Reflection nach dem Build: öffentliche UPROPERTYs sind direkt lesbar.</td><td class="g">Gut machbar</td></tr>
+      <tr><td>Werte lesen, die nur als Blueprint-Variable existieren</td><td>C++ kennt sie zur Compile-Zeit nicht. Lösung: Tool schlägt vor, die Variable in eine C++-Basis zu verschieben, oder liest sie per Interface, das der Blueprint implementiert.</td><td class="y">Nur über Umweg</td></tr>
+      <tr><td>Generierte Komponente direkt in BP_PlayerShip einhängen</td><td>Subobject Data Subsystem, aber erst nachdem die neue Klasse kompiliert ist.</td><td class="g">Machbar</td></tr>
+      <tr><td>Kompilieren auf Knopfdruck</td><td>Neue UCLASS-Typen brauchen einen echten Build, meist mit Editor-Neustart. Live Coding reicht dafür nicht verlässlich.</td><td class="y">Einschränkung</td></tr>
+      <tr><td>Beliebige Logik zusammenklicken</td><td>Wäre ein zweites Blueprint-System. Besser: Presets liefern Struktur und Daten, Verhalten wird über Blueprint-Events verfeinert.</td><td class="r">Bewusst nicht</td></tr>
+      <tr><td>Eigenständige App statt Plugin</td><td>.uasset-Dateien sind binär und versionsabhängig, eine externe App sieht keine Blueprint-Interna. Höchstens als Oberfläche, die mit dem Plugin redet.</td><td class="r">Nur als Zusatz</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="cols">
+    <div>
+      <h3>Architektur-Vorschlag</h3>
+      <ul>
+        <li><b>Form:</b> Unreal-Editor-Plugin mit eigenem Fenster (Slate oder Editor Utility Widget). Der Generator selbst ist reiner Code ohne Editor-Abhängigkeit, damit man ihn testen kann.</li>
+        <li><b>Presets als Daten:</b> Jedes Thema ist eine Datei (JSON/YAML) mit Funktionen und Code-Schnipseln. Neue Presets ohne Plugin neu zu bauen, und ihr könnt den Katalog gemeinsam erweitern.</li>
+        <li><b>Zwei Dateien pro Klasse:</b> Das Tool schreibt <code>UTurretComponentBase</code> und darf sie immer überschreiben. Deine Logik kommt in <code>UTurretComponent</code>, die gehört dir. Neu-Generieren zerstört nichts.</li>
+        <li><b>Projekt-Index:</b> Hintergrund-Scan beim Öffnen, danach aktuell über Registry-Events. Liefert Blueprints, Components, Tags, Level und lesbare Werte.</li>
+        <li><b>Qualität:</b> Eine Build-Testmatrix, die jede erlaubte Preset-Kombination einmal kompiliert. Ohne die wird „alles kombinierbar“ schnell brüchig.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Reihenfolge</h3>
+      <ol>
+        <li>Generator und Preset-Format, 3 bis 4 Themen, Ausgabe zum Kopieren. Diese Preview ist ungefähr dieser Stand.</li>
+        <li>Plugin-Fenster, Asset Registry, Dateien ins Projekt schreiben.</li>
+        <li>Blueprint-Integration: Components einhängen, Tags, Level-Filter, Werte aus vorhandenen Klassen.</li>
+        <li>Preset-Editor im Tool, mehrere Quellen pro Klasse, Testmatrix in CI.</li>
+      </ol>
+      <h3>Zur Preview</h3>
+      <p class="dimt" style="font-size:14px">Der erzeugte Code folgt UE-5-Konventionen, ist aber hier nicht kompiliert worden. Projektbaum, Tags und vorhandene C++-Klassen sind Beispieldaten. Klick im Projektbaum auf einen Wert, um ihn in der aktuellen Klasse zu lesen.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+//LOGIC-START
+const I = '    ';
+const API = 'SPACEGAME_API';
+const up = (spec, cat, type, name, val, meta) => `${I}UPROPERTY(${spec}, Category="${cat}"${meta ? `, meta=(${meta})` : ''})\n${I}${type} ${name}${val != null ? ` = ${val}` : ''};`;
+const uf = (spec, cat, sig) => `${I}UFUNCTION(${spec}, Category="${cat}")\n${I}${sig};`;
+const VIS = 'VisibleInstanceOnly, BlueprintReadOnly';
+const EB = 'EditAnywhere, BlueprintReadWrite';
+const EA = 'EditAnywhere, BlueprintReadOnly';
+
+const BASES = {
+  actor: { l: 'Actor', cls: 'AActor', inc: 'GameFramework/Actor.h', P: 'A' },
+  comp: { l: 'Actor Component', cls: 'UActorComponent', inc: 'Components/ActorComponent.h', P: 'U' },
+  scene: { l: 'Scene Component', cls: 'USceneComponent', inc: 'Components/SceneComponent.h', P: 'U' },
+  widget: { l: 'User Widget', cls: 'UUserWidget', inc: 'Blueprint/UserWidget.h', P: 'U' }
+};
+const NW = ['actor', 'comp', 'scene'];
+
+const SCAN = {
+  levels: ['L_Hangar', 'L_Sector01'],
+  bps: [
+    { n: 'BP_PlayerShip', p: 'AShipPawn', lv: ['L_Hangar', 'L_Sector01'], tags: ['Friendly'], comps: [['Hull', 'StaticMesh'], ['RadarMast', 'Scene'], ['TurretMount_L', 'Scene'], ['TurretMount_R', 'Scene'], ['Health', 'UHealthComponent'], ['CargoHold', 'UCargoHoldComponent']], vars: ['ShieldStrength'] },
+    { n: 'BP_EnemyFrigate', p: 'AActor', lv: ['L_Sector01'], tags: ['Enemy'], comps: [['Hull', 'StaticMesh'], ['TurretMount', 'Scene']], vars: [] },
+    { n: 'BP_EnemyFighter', p: 'APawn', lv: ['L_Sector01'], tags: ['Enemy'], comps: [['Body', 'SkeletalMesh']], vars: [] },
+    { n: 'BP_SpaceStation', p: 'AActor', lv: ['L_Hangar'], tags: ['Station', 'Friendly'], comps: [['DockingPort', 'Scene']], vars: [] },
+    { n: 'BP_Asteroid', p: 'AActor', lv: ['L_Sector01'], tags: ['Obstacle'], comps: [['Rock', 'StaticMesh']], vars: [] }
+  ],
+  widgets: ['WBP_Cockpit', 'WBP_RadarScreen', 'WBP_WeaponHUD'],
+  cpp: [
+    { n: 'AShipPawn', kind: 'actor', file: 'ShipPawn.h', f: [['float', 'CurrentSpeed'], ['float', 'HullIntegrity'], ['int32', 'CrewCount']] },
+    { n: 'UHealthComponent', kind: 'comp', file: 'HealthComponent.h', f: [['float', 'Health'], ['float', 'MaxHealth']] },
+    { n: 'UCargoHoldComponent', kind: 'comp', file: 'CargoHoldComponent.h', f: [['float', 'CargoMass'], ['int32', 'FreeSlots']] }
+  ]
+};
+const allTags = () => [...new Set(SCAN.bps.flatMap(b => b.tags))];
+
+const SHARED_STATE = `UENUM(BlueprintType)
+enum class EShipSystemState : uint8
+{
+    Offline UMETA(DisplayName="Aus"),
+    Online  UMETA(DisplayName="Online"),
+    Damaged UMETA(DisplayName="Beschädigt")
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSystemStateChanged, EShipSystemState, NewState);`;
+
+const F = {};
+const def = (id, o) => { F[id] = Object.assign({ id, bases: NW }, o); };
+
+/* ---- Systembasis (jedes Schiffssystem) ---- */
+def('sys_state', { l: 'Zustand und Event', d: 'Offline, Online, Beschädigt plus Event bei Wechsel.', on: true,
+  o: [['bool', 'bOnline', 'IsOnline()']],
+  g: x => ({ shared: { state: SHARED_STATE },
+    pubP: [up((x.has('rep') ? 'ReplicatedUsing=OnRep_State, ' : '') + VIS, 'System', 'EShipSystemState', 'State', 'EShipSystemState::Offline'), up('BlueprintAssignable', 'System', 'FOnSystemStateChanged', 'OnStateChanged')],
+    pubF: [uf('BlueprintCallable', 'System', 'void SetState(EShipSystemState NewState)'), `${I}UFUNCTION(BlueprintPure, Category="System")\n${I}bool IsOnline() const { return State == EShipSystemState::Online; }`],
+    prot: x.has('rep') ? [`${I}UFUNCTION()\n${I}void OnRep_State();`] : [],
+    begin: ['SetState(EShipSystemState::Online);'],
+    defs: [`void ${x.F}::SetState(EShipSystemState NewState)\n{\n    if (State == NewState)\n    {\n        return;\n    }\n    State = NewState;\n    OnStateChanged.Broadcast(State);\n}`].concat(x.has('rep') ? [`void ${x.F}::OnRep_State()\n{\n    OnStateChanged.Broadcast(State);\n}`] : []) }) });
+def('sys_power', { l: 'Energiebedarf', d: 'Verbrauch und Priorität für ein späteres Energienetz.', on: true,
+  g: x => ({ pubP: [up(EA, 'System', 'float', 'PowerDraw', '25.f', 'ClampMin="0", ToolTip="kW"'), up(EA, 'System', 'int32', 'PowerPriority', '1', 'ClampMin="0"')] }) });
+def('sys_health', { l: 'Schaden', d: 'Lebenspunkte des Systems, bei 0 wird es beschädigt.',
+  o: [['float', 'HealthRatio', 'MaxHealth > 0.f ? Health / MaxHealth : 0.f']],
+  g: x => ({ pubP: [up(EA, 'System', 'float', 'MaxHealth', '100.f', 'ClampMin="1"'), up((x.has('rep') ? 'Replicated, ' : '') + VIS, 'System', 'float', 'Health', '100.f')],
+    pubF: [uf('BlueprintCallable', 'System', 'void ApplySystemDamage(float Amount)'), uf('BlueprintImplementableEvent', 'System', 'void OnSystemDamaged(float NewHealth)')],
+    defs: [`void ${x.F}::ApplySystemDamage(float Amount)\n{\n    Health = FMath::Clamp(Health - Amount, 0.f, MaxHealth);\n${x.has('sys_state') ? `    if (Health <= 0.f)\n    {\n        SetState(EShipSystemState::Damaged);\n    }\n` : ''}    OnSystemDamaged(Health);\n}`] }) });
+
+/* ---- Radar ---- */
+def('r_contacts', { l: 'Kontakte erfassen', d: 'Anzahl und nächster Abstand der gefundenen Ziele.', on: true, req: ['finder'],
+  o: [['int32', 'ContactCount', 'Targets.Num()'], ['float', 'NearestDistance', 'GetNearestDistance()']],
+  g: x => ({ pubF: [uf('BlueprintPure', 'Radar', 'float GetNearestDistance() const')],
+    defs: [`float ${x.F}::GetNearestDistance() const\n{\n    const AActor* Nearest = GetBestTarget();\n    return Nearest ? FVector::Dist(${x.loc}, Nearest->GetActorLocation()) : -1.f;\n}`] }) });
+def('r_iff', { l: 'Freund-Feind-Kennung', d: 'Zählt Kontakte ohne Freund-Tag als feindlich.', req: ['finder'],
+  o: [['int32', 'HostileCount', 'CountHostiles()']],
+  g: x => ({ pubP: [up(EB, 'Radar', 'FName', 'FriendlyTag', 'TEXT("Friendly")')], pubF: [uf('BlueprintPure', 'Radar', 'int32 CountHostiles() const')],
+    defs: [`int32 ${x.F}::CountHostiles() const\n{\n    int32 Count = 0;\n    for (const TWeakObjectPtr<AActor>& Target : Targets)\n    {\n        if (Target.IsValid() && !Target->ActorHasTag(FriendlyTag))\n        {\n            ++Count;\n        }\n    }\n    return Count;\n}`] }) });
+def('r_sweep', { l: 'Sweep-Winkel', d: 'Umlaufender Abtastwinkel, z. B. für die Display-Animation.',
+  o: [['float', 'SweepAngle', 'SweepAngle']],
+  g: x => ({ pubP: [up(EA, 'Radar', 'float', 'SweepSpeed', '180.f', 'Units="deg/s"'), up(VIS, 'Radar', 'float', 'SweepAngle', '0.f')], tick: ['SweepAngle = FMath::Fmod(SweepAngle + SweepSpeed * DeltaTime, 360.f);'] }) });
+def('r_jam', { l: 'Störbarkeit', d: 'Gestörtes Radar meldet keine Kontakte.',
+  o: [['bool', 'bJammed', 'bJammed']],
+  g: x => ({ pubP: [up(EA, 'Radar', 'float', 'JammingResistance', '0.5f', 'ClampMin="0", ClampMax="1"'), up(VIS, 'Radar', 'bool', 'bJammed', 'false')], pubF: [uf('BlueprintCallable', 'Radar', 'void ApplyJamming(float Strength)')],
+    defs: [`void ${x.F}::ApplyJamming(float Strength)\n{\n    bJammed = Strength > JammingResistance;\n}`] }) });
+
+/* ---- Waffen ---- */
+def('w_ammo', { l: 'Munition', d: 'Magazin mit Maximum und Verbrauch.', on: true,
+  o: [['int32', 'Ammo', 'Ammo'], ['float', 'AmmoRatio', 'MaxAmmo > 0 ? static_cast<float>(Ammo) / MaxAmmo : 0.f']],
+  g: x => ({ pubP: [up(EA, 'Weapon', 'int32', 'MaxAmmo', '120', 'ClampMin="0"'), up(VIS, 'Weapon', 'int32', 'Ammo', '120')], pubF: [uf('BlueprintCallable', 'Weapon', 'bool ConsumeAmmo(int32 Count = 1)')],
+    defs: [`bool ${x.F}::ConsumeAmmo(int32 Count)\n{\n    if (Ammo < Count)\n    {\n        return false;\n    }\n    Ammo -= Count;\n    return true;\n}`] }) });
+def('w_rate', { l: 'Feuern und Feuerrate', d: 'CanFire prüft alle aktiven Bedingungen, Fire löst ein Blueprint-Event aus.', on: true,
+  g: x => ({ pubP: [up(EA, 'Weapon', 'float', 'FireRate', '4.f', 'ClampMin="0.1", ToolTip="Schuss pro Sekunde"')],
+    pubF: [uf('BlueprintPure', 'Weapon', 'bool CanFire() const'), uf('BlueprintCallable', 'Weapon', 'bool Fire()'), uf('BlueprintImplementableEvent', 'Weapon', 'void OnFired()')],
+    prot: [`${I}double LastFireTime = -1000.0;`],
+    defs: [`bool ${x.F}::CanFire() const\n{\n    if (GetWorld()->GetTimeSeconds() - LastFireTime < 1.0 / FireRate)\n    {\n        return false;\n    }\n${[x.has('sys_state') && '!IsOnline()', x.has('w_ammo') && 'Ammo <= 0', x.has('w_heat') && 'bOverheated', x.has('w_reload') && 'bReloading', x.has('decide') && `Mode != E${x.S}Mode::Active`].filter(Boolean).map(c => `    if (${c})\n    {\n        return false;\n    }\n`).join('')}    return true;\n}`,
+      `bool ${x.F}::Fire()\n{\n    if (!CanFire())\n    {\n        return false;\n    }\n    LastFireTime = GetWorld()->GetTimeSeconds();\n${x.has('w_ammo') ? '    ConsumeAmmo(1);\n' : ''}${x.has('w_heat') ? '    AddHeat(HeatPerShot);\n' : ''}    OnFired();\n    return true;\n}`] }) });
+def('w_heat', { l: 'Überhitzung', d: 'Hitze pro Schuss, Abkühlung über Zeit, Sperre bei 100 %.',
+  o: [['float', 'Heat', 'Heat'], ['bool', 'bOverheated', 'bOverheated']],
+  g: x => ({ pubP: [up(VIS, 'Weapon', 'float', 'Heat', '0.f'), up(EA, 'Weapon', 'float', 'HeatPerShot', '0.08f'), up(EA, 'Weapon', 'float', 'CoolingRate', '0.25f', 'ToolTip="Anteil pro Sekunde"'), up(VIS, 'Weapon', 'bool', 'bOverheated', 'false')],
+    prot: [`${I}void AddHeat(float Amount);`],
+    tick: ['Heat = FMath::Max(0.f, Heat - CoolingRate * DeltaTime);', 'if (bOverheated && Heat < 0.3f)', '{', '    bOverheated = false;', '}'],
+    defs: [`void ${x.F}::AddHeat(float Amount)\n{\n    Heat = FMath::Min(1.f, Heat + Amount);\n    if (Heat >= 1.f)\n    {\n        bOverheated = true;\n    }\n}`] }) });
+def('w_range', { l: 'Reichweite', d: 'Prüft, ob ein Actor in Reichweite ist.',
+  g: x => ({ pubP: [up(EA, 'Weapon', 'float', 'Range', '15000.f', 'Units="cm"')], pubF: [uf('BlueprintPure', 'Weapon', 'bool IsInRange(const AActor* Target) const')],
+    defs: [`bool ${x.F}::IsInRange(const AActor* Target) const\n{\n    return Target && FVector::DistSquared(${x.loc}, Target->GetActorLocation()) <= FMath::Square(Range);\n}`] }) });
+def('w_reload', { l: 'Nachladen', d: 'Füllt das Magazin nach einer Ladezeit.', req: ['w_ammo'],
+  o: [['bool', 'bReloading', 'bReloading']],
+  g: x => ({ pubP: [up(EA, 'Weapon', 'float', 'ReloadTime', '2.5f', 'Units="s"'), up(VIS, 'Weapon', 'bool', 'bReloading', 'false')], pubF: [uf('BlueprintCallable', 'Weapon', 'void Reload()')], prot: [`${I}FTimerHandle ReloadTimer;`], cppInc: ['TimerManager.h'],
+    defs: [`void ${x.F}::Reload()\n{\n    if (bReloading || Ammo == MaxAmmo)\n    {\n        return;\n    }\n    bReloading = true;\n    GetWorld()->GetTimerManager().SetTimer(ReloadTimer, FTimerDelegate::CreateWeakLambda(this, [this]()\n    {\n        Ammo = MaxAmmo;\n        bReloading = false;\n    }), ReloadTime, false);\n}`] }) });
+
+/* ---- Navigation ---- */
+def('n_way', { l: 'Wegpunkte', d: 'Liste von Wegpunkten, schaltet bei Ankunft weiter.', on: true,
+  o: [['int32', 'CurrentWaypoint', 'CurrentWaypoint'], ['float', 'DistanceToWaypoint', 'GetDistanceToWaypoint()']],
+  g: x => ({ pubP: [up(EB, 'Navigation', 'TArray<FVector>', 'Waypoints', null), up(EA, 'Navigation', 'float', 'AcceptRadius', '500.f', 'Units="cm"'), up(VIS, 'Navigation', 'int32', 'CurrentWaypoint', '0')],
+    pubF: [uf('BlueprintCallable', 'Navigation', 'void AdvanceWaypoint()'), uf('BlueprintPure', 'Navigation', 'float GetDistanceToWaypoint() const')],
+    tick: ['if (Waypoints.IsValidIndex(CurrentWaypoint) && GetDistanceToWaypoint() < AcceptRadius)', '{', '    AdvanceWaypoint();', '}'],
+    defs: [`void ${x.F}::AdvanceWaypoint()\n{\n    if (Waypoints.Num() > 0)\n    {\n        CurrentWaypoint = (CurrentWaypoint + 1) % Waypoints.Num();\n    }\n}`, `float ${x.F}::GetDistanceToWaypoint() const\n{\n    return Waypoints.IsValidIndex(CurrentWaypoint) ? FVector::Dist(${x.loc}, Waypoints[CurrentWaypoint]) : -1.f;\n}`] }) });
+def('n_head', { l: 'Kurs', d: 'Aktueller Kurs des Besitzers in Grad (0 bis 360).', on: true,
+  o: [['float', 'Heading', 'GetHeading()']],
+  g: x => ({ pubF: [uf('BlueprintPure', 'Navigation', 'float GetHeading() const')],
+    defs: [`float ${x.F}::GetHeading() const\n{\n    const AActor* Owner = ${x.owner};\n    return Owner ? FMath::Fmod(Owner->GetActorRotation().Yaw + 360.f, 360.f) : 0.f;\n}`] }) });
+def('n_auto', { l: 'Autopilot', d: 'Schalter mit Blueprint-Event.',
+  o: [['bool', 'bAutopilot', 'bAutopilot']],
+  g: x => ({ pubP: [up(VIS, 'Navigation', 'bool', 'bAutopilot', 'false')], pubF: [uf('BlueprintCallable', 'Navigation', 'void SetAutopilot(bool bEnable)'), uf('BlueprintImplementableEvent', 'Navigation', 'void OnAutopilotChanged(bool bEnabled)')],
+    defs: [`void ${x.F}::SetAutopilot(bool bEnable)\n{\n    if (bAutopilot != bEnable)\n    {\n        bAutopilot = bEnable;\n        OnAutopilotChanged(bAutopilot);\n    }\n}`] }) });
+def('n_warn', { l: 'Kollisionswarnung', d: 'Linetrace nach vorn, setzt eine Warnung.',
+  o: [['bool', 'bCollisionWarning', 'bCollisionWarning']],
+  g: x => ({ pubP: [up(EA, 'Navigation', 'float', 'WarnDistance', '3000.f', 'Units="cm"'), up(VIS, 'Navigation', 'bool', 'bCollisionWarning', 'false')], prot: [`${I}void CheckCollisionAhead();`], tick: ['CheckCollisionAhead();'],
+    defs: [`void ${x.F}::CheckCollisionAhead()\n{\n    const AActor* Owner = ${x.owner};\n    if (!Owner)\n    {\n        return;\n    }\n    const FVector Start = Owner->GetActorLocation();\n    const FVector End = Start + Owner->GetActorForwardVector() * WarnDistance;\n    FHitResult Hit;\n    FCollisionQueryParams Params(SCENE_QUERY_STAT(CollisionAhead), false, Owner);\n    bCollisionWarning = GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);\n}`] }) });
+
+/* ---- Antrieb ---- */
+def('d_thrust', { l: 'Schub und Geschwindigkeit', d: 'Gashebel von -1 bis 1, Geschwindigkeit folgt mit Beschleunigung.', on: true,
+  o: [['float', 'CurrentSpeed', 'CurrentSpeed'], ['float', 'Throttle', 'Throttle']],
+  g: x => ({ pubP: [up(EA, 'Drive', 'float', 'MaxSpeed', '2000.f', 'Units="cm/s"'), up(EA, 'Drive', 'float', 'Acceleration', '600.f'), up(VIS, 'Drive', 'float', 'Throttle', '0.f'), up(VIS, 'Drive', 'float', 'CurrentSpeed', '0.f')],
+    pubF: [uf('BlueprintCallable', 'Drive', 'void SetThrottle(float Value)')],
+    tick: [`const float TargetSpeed = Throttle * MaxSpeed${x.has('d_boost') ? ' * (bBoosting ? BoostMultiplier : 1.f)' : ''}${x.has('d_fuel') ? ' * (Fuel > 0.f ? 1.f : 0.f)' : ''}${x.has('sys_state') ? ' * (IsOnline() ? 1.f : 0.f)' : ''};`, 'CurrentSpeed = FMath::FInterpConstantTo(CurrentSpeed, TargetSpeed, DeltaTime, Acceleration);', '// Bewegung selbst: Movement Component oder AddActorWorldOffset im Besitzer'],
+    defs: [`void ${x.F}::SetThrottle(float Value)\n{\n    Throttle = FMath::Clamp(Value, -1.f, 1.f);\n}`] }) });
+def('d_fuel', { l: 'Treibstoff', d: 'Verbrauch abhängig vom Gashebel.', on: true,
+  o: [['float', 'FuelRatio', 'FuelCapacity > 0.f ? Fuel / FuelCapacity : 0.f']],
+  g: x => ({ pubP: [up(EA, 'Drive', 'float', 'FuelCapacity', '100.f'), up(EB, 'Drive', 'float', 'Fuel', '100.f'), up(EA, 'Drive', 'float', 'BurnRate', '0.5f', 'ToolTip="Einheiten pro Sekunde bei Vollgas"')],
+    tick: [`Fuel = FMath::Max(0.f, Fuel - BurnRate * ${x.has('d_thrust') ? 'FMath::Abs(Throttle)' : '1.f'} * DeltaTime);`] }) });
+def('d_boost', { l: 'Boost', d: 'Zeitlich begrenzter Geschwindigkeitsmultiplikator.',
+  o: [['bool', 'bBoosting', 'bBoosting']],
+  g: x => ({ pubP: [up(EA, 'Drive', 'float', 'BoostMultiplier', '1.8f'), up(EA, 'Drive', 'float', 'BoostDuration', '3.f', 'Units="s"'), up(VIS, 'Drive', 'bool', 'bBoosting', 'false')], pubF: [uf('BlueprintCallable', 'Drive', 'void StartBoost()')], prot: [`${I}FTimerHandle BoostTimer;`], cppInc: ['TimerManager.h'],
+    defs: [`void ${x.F}::StartBoost()\n{\n    bBoosting = true;\n    GetWorld()->GetTimerManager().SetTimer(BoostTimer, FTimerDelegate::CreateWeakLambda(this, [this]()\n    {\n        bBoosting = false;\n    }), BoostDuration, false);\n}`] }) });
+
+/* ---- Energie ---- */
+def('p_out', { l: 'Leistung', d: 'Maximale Leistung und verfügbare Restleistung.', on: true,
+  o: [['float', 'AvailablePower', 'GetAvailablePower()']],
+  g: x => ({ pubP: [up(EA, 'Power', 'float', 'MaxOutput', '500.f', 'ToolTip="kW"')], pubF: [uf('BlueprintPure', 'Power', 'float GetAvailablePower() const')],
+    defs: [`float ${x.F}::GetAvailablePower() const\n{\n${x.has('sys_state') ? '    if (!IsOnline())\n    {\n        return 0.f;\n    }\n' : ''}    return FMath::Max(0.f, MaxOutput${x.has('p_load') ? ' - CurrentLoad' : ''});\n}`] }) });
+def('p_load', { l: 'Verbraucher-Last', d: 'Systeme melden ihren Verbrauch an.', on: true,
+  o: [['float', 'CurrentLoad', 'CurrentLoad']],
+  g: x => ({ pubP: [up(VIS, 'Power', 'float', 'CurrentLoad', '0.f')], pubF: [uf('BlueprintCallable', 'Power', 'void RegisterLoad(float Delta)')],
+    defs: [`void ${x.F}::RegisterLoad(float Delta)\n{\n    CurrentLoad = FMath::Max(0.f, CurrentLoad + Delta);\n${x.has('p_over') ? `    if (CurrentLoad > MaxOutput * OverloadFactor)\n    {\n        OnOverload();\n${x.has('sys_state') ? '        SetState(EShipSystemState::Offline);\n' : ''}    }\n` : ''}}`] }) });
+def('p_over', { l: 'Überlast-Abschaltung', d: 'Schaltet ab, wenn die Last die Leistung übersteigt.', req: ['p_load', 'p_out'],
+  g: x => ({ pubP: [up(EA, 'Power', 'float', 'OverloadFactor', '1.1f')], pubF: [uf('BlueprintImplementableEvent', 'Power', 'void OnOverload()')] }) });
+
+/* ---- Anzeige (Widget) ---- */
+def('ui_bind', { l: 'Gelesene Werte anzeigen', d: 'Ein Textfeld pro gelesenem Wert, Name = Wert + „Text“.', on: true, bases: ['widget'], req: ['consume'],
+  g: x => ({ fwd: ['UTextBlock'], cppInc: ['Components/TextBlock.h'],
+    prot: x.fields.map(f => `${I}UPROPERTY(meta=(BindWidgetOptional))\n${I}TObjectPtr<UTextBlock> ${f.n}Text;`).concat([`${I}void RefreshDisplay();`]),
+    defs: [`void ${x.F}::RefreshDisplay()\n{\n    FNumberFormattingOptions Fmt;\n    Fmt.MaximumFractionalDigits = 1;\n${x.fields.map(f => `    if (${f.n}Text)\n    {\n        ${f.n}Text->SetText(${fmtText(f)});\n    }\n`).join('')}}`] }) });
+def('ui_status', { l: 'Statuszeile', d: 'Textfeld StatusText mit Setter für Blueprints.', bases: ['widget'],
+  g: x => ({ fwd: ['UTextBlock'], cppInc: ['Components/TextBlock.h'], prot: [`${I}UPROPERTY(meta=(BindWidgetOptional))\n${I}TObjectPtr<UTextBlock> StatusText;`], pubF: [uf('BlueprintCallable', 'Display', 'void SetStatus(const FText& Text)')],
+    defs: [`void ${x.F}::SetStatus(const FText& Text)\n{\n    if (StatusText)\n    {\n        StatusText->SetText(Text);\n    }\n}`] }) });
+def('ui_warn', { l: 'Warn-Animation', d: 'Spielt die Widget-Animation WarningAnim in Schleife.', bases: ['widget'],
+  g: x => ({ fwd: ['UWidgetAnimation'], cppInc: ['Animation/WidgetAnimation.h'], prot: [`${I}UPROPERTY(Transient, meta=(BindWidgetAnimOptional))\n${I}TObjectPtr<UWidgetAnimation> WarningAnim;`], pubF: [uf('BlueprintCallable', 'Display', 'void SetWarning(bool bActive)')],
+    defs: [`void ${x.F}::SetWarning(bool bActive)\n{\n    if (!WarningAnim)\n    {\n        return;\n    }\n    if (bActive && !IsAnimationPlaying(WarningAnim))\n    {\n        PlayAnimation(WarningAnim, 0.f, 0);\n    }\n    else if (!bActive)\n    {\n        StopAnimation(WarningAnim);\n    }\n}`] }) });
+
+function fmtText(f) {
+  if (f.t === 'bool') return `FText::FromString(${f.e} ? TEXT("Ja") : TEXT("Nein"))`;
+  if (f.t === 'int32') return `FText::AsNumber(${f.e})`;
+  if (f.t === 'float' || f.t === 'double') return `FText::AsNumber(${f.e}, &Fmt)`;
+  return `FText::FromString(${f.e}.ToString())`;
+}
+
+/* ---- Allgemeine Bausteine ---- */
+def('finder', { l: 'Ziele mit Tag finden', d: 'Sucht periodisch Actors mit Tag im Radius. Tags kommen aus der Workspace-Analyse.', mod: true,
+  ps: [{ k: 'tag', l: 'Ziel-Tag', t: 'tag', d: 'Enemy' }, { k: 'radius', l: 'Radius (cm)', t: 'num', d: 8000 }, { k: 'interval', l: 'Intervall (s)', t: 'num', d: 0.5 }],
+  g: x => { const p = x.p('finder'); return { cppInc: ['Kismet/GameplayStatics.h', 'TimerManager.h'],
+    pubP: [up(EB, 'Targeting', 'FName', 'TargetTag', `TEXT("${p.tag}")`), up(EB, 'Targeting', 'float', 'ScanRadius', num(p.radius), 'Units="cm"'), up(EA, 'Targeting', 'float', 'ScanInterval', num(p.interval), 'ClampMin="0.05", Units="s"')],
+    pubF: [uf('BlueprintPure', 'Targeting', 'AActor* GetBestTarget() const')],
+    prot: [`${I}UPROPERTY(Transient)\n${I}TArray<TWeakObjectPtr<AActor>> Targets;`, `${I}FTimerHandle ScanTimer;`, `${I}void ScanForTargets();`],
+    begin: ['GetWorld()->GetTimerManager().SetTimer(ScanTimer, this, &ThisClass::ScanForTargets, ScanInterval, true, 0.f);'],
+    defs: [`void ${x.F}::ScanForTargets()\n{\n${x.has('rep') ? `    if (!${x.auth})\n    {\n        return; // nur der Server sucht\n    }\n` : ''}    // Für sehr viele Actors später durch Overlap-Query oder ein Registry-Subsystem ersetzen\n    TArray<AActor*> Found;\n    UGameplayStatics::GetAllActorsWithTag(this, TargetTag, Found);\n\n    const FVector Origin = ${x.loc};\n    Targets.Reset();\n    for (AActor* Actor : Found)\n    {\n        if (Actor && FVector::DistSquared(Origin, Actor->GetActorLocation()) <= FMath::Square(ScanRadius))\n        {\n            Targets.Add(Actor);\n        }\n    }\n}`,
+      `AActor* ${x.F}::GetBestTarget() const\n{\n    const FVector Origin = ${x.loc};\n    AActor* Best = nullptr;\n    double BestDistSq = TNumericLimits<double>::Max();\n    for (const TWeakObjectPtr<AActor>& Target : Targets)\n    {\n        if (AActor* Actor = Target.Get())\n        {\n            const double DistSq = FVector::DistSquared(Origin, Actor->GetActorLocation());\n            if (DistSq < BestDistSq)\n            {\n                BestDistSq = DistSq;\n                Best = Actor;\n            }\n        }\n    }\n    return Best;\n}`] }; } });
+def('rotate', { l: 'Auf Ziel ausrichten', d: 'Dreht sich zum besten Ziel, mit Drehgeschwindigkeit und Gier-Limit relativ zum Rumpf.', mod: true, bases: ['actor', 'scene'], req: ['finder'],
+  ps: [{ k: 'speed', l: 'Drehgeschwindigkeit (°/s)', t: 'num', d: 90 }, { k: 'yaw', l: 'Max. Gier aus Ruhelage (°)', t: 'num', d: 120 }],
+  g: x => { const p = x.p('rotate'), sc = x.c.base === 'scene';
+    const gates = [x.has('sys_state') && ['!IsOnline()', ''], x.has('decide') && [`Mode != E${x.S}Mode::Active`, ' // nur wenn die Entscheidung "aktiv" sagt']].filter(Boolean);
+    return {
+    pubP: [up(EB, 'Aiming', 'float', 'TurnSpeed', num(p.speed), 'Units="deg/s"'), up(EB, 'Aiming', 'float', 'MaxYawFromRest', num(p.yaw), 'ClampMin="0", ClampMax="180", Units="deg"')],
+    pubF: [uf('BlueprintPure', 'Aiming', 'bool IsAimedAt(const AActor* Target, float ToleranceDeg = 2.f) const')],
+    prot: [`${I}FRotator RestRotation;`, `${I}void UpdateAim(float DeltaTime);`],
+    begin: [sc ? 'RestRotation = GetRelativeRotation();' : 'RestRotation = GetActorRotation();'],
+    tick: ['UpdateAim(DeltaTime);'],
+    defs: [`void ${x.F}::UpdateAim(float DeltaTime)\n{\n${gates.map(([c, cm]) => `    if (${c})\n    {\n        return;${cm}\n    }\n`).join('')}    AActor* Target = GetBestTarget();\n    if (!Target)\n    {\n        return;\n    }\n\n    FRotator Desired = (Target->GetActorLocation() - ${x.loc}).Rotation();\n${sc ? `    // In den Raum des Elternteils (z. B. TurretMount) umrechnen, damit das Limit mit dem Schiff mitfährt\n    if (const USceneComponent* Parent = GetAttachParent())\n    {\n        Desired = Parent->GetComponentTransform().InverseTransformRotation(Desired.Quaternion()).Rotator();\n    }\n` : ''}    const float DeltaYaw = FRotator::NormalizeAxis(Desired.Yaw - RestRotation.Yaw);\n    Desired.Yaw = RestRotation.Yaw + FMath::Clamp(DeltaYaw, -MaxYawFromRest, MaxYawFromRest);\n    Desired.Roll = 0.f;\n\n${sc ? '    SetRelativeRotation(FMath::RInterpConstantTo(GetRelativeRotation(), Desired, DeltaTime, TurnSpeed));' : '    SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Desired, DeltaTime, TurnSpeed));'}\n}`,
+      `bool ${x.F}::IsAimedAt(const AActor* Target, float ToleranceDeg) const\n{\n    if (!Target)\n    {\n        return false;\n    }\n    const FVector Dir = (Target->GetActorLocation() - ${x.loc}).GetSafeNormal();\n    return FVector::DotProduct(${sc ? 'GetForwardVector()' : 'GetActorForwardVector()'}, Dir) >= FMath::Cos(FMath::DegreesToRadians(ToleranceDeg));\n}`] }; } });
+def('consume', { l: 'Werte lesen von …', d: 'Quelle aus dem analysierten Projekt wählen: generierte Klassen oder vorhandenes C++.', mod: true, bases: ['actor', 'comp', 'scene', 'widget'],
+  ps: [{ k: 'src', l: 'Quelle', t: 'src' }, { k: 'find', l: 'Quelle finden', t: 'sel', o: [['owner', 'Auf demselben Actor / Pawn'], ['tag', 'Erster Actor mit Tag']] }, { k: 'ftag', l: 'Tag der Quelle', t: 'tag', d: 'Friendly', show: p => p.find === 'tag' }, { k: 'fields', l: 'Gelesene Werte', t: 'fields' }],
+  g: x => consumeGen(x) });
+def('decide', { l: 'Entscheidung nach Werten', d: 'Schaltet zwischen zwei Modi, wenn ein Wert eine Schwelle kreuzt.', mod: true, bases: ['actor', 'comp', 'scene', 'widget'],
+  ps: [{ k: 'value', l: 'Wert', t: 'val' }, { k: 'op', l: 'Vergleich', t: 'sel', o: [['>', 'größer als'], ['<', 'kleiner als']] }, { k: 'thr', l: 'Schwelle', t: 'num', d: 0 }, { k: 'a', l: 'Modus normal', t: 'text', d: 'Bereitschaft' }, { k: 'b', l: 'Modus aktiv', t: 'text', d: 'Kampf' }],
+  g: x => { const p = x.p('decide'), v = valueOpts(x).find(o => o.k === p.value), E = `E${x.S}Mode`;
+    return { shared: { ['mode' + x.S]: `UENUM(BlueprintType)\nenum class ${E} : uint8\n{\n    Idle   UMETA(DisplayName="${san(p.a)}"),\n    Active UMETA(DisplayName="${san(p.b)}")\n};` }, cppInc: ['TimerManager.h'],
+      pubP: [up(EB, 'Decision', 'float', 'ActivateThreshold', num(p.thr)), up(VIS, 'Decision', E, 'Mode', `${E}::Idle`)],
+      pubF: [uf('BlueprintImplementableEvent', 'Decision', `void OnModeChanged(${E} NewMode)`)],
+      prot: [`${I}FTimerHandle DecisionTimer;`, `${I}void EvaluateDecision();`],
+      begin: ['GetWorld()->GetTimerManager().SetTimer(DecisionTimer, this, &ThisClass::EvaluateDecision, 0.2f, true);'],
+      defs: [`void ${x.F}::EvaluateDecision()\n{\n    // Regel: ${v ? v.l : 'kein Wert gewählt'} ${p.op} Schwelle → ${san(p.b)}\n    const float Value = ${v ? `static_cast<float>(${v.e})` : '0.f'};\n    const ${E} NewMode = (Value ${p.op} ActivateThreshold) ? ${E}::Active : ${E}::Idle;\n    if (NewMode != Mode)\n    {\n        Mode = NewMode;\n${x.has('ui_warn') ? `        SetWarning(Mode == ${E}::Active);\n` : ''}        OnModeChanged(Mode);\n    }\n}`] }; } });
+def('rep', { l: 'Multiplayer-Replikation', d: 'Zustand, Leben und Ausgabedaten werden repliziert, Suche nur auf dem Server.', mod: true,
+  g: x => { const r = [x.has('sys_state') && 'State', x.has('sys_health') && 'Health', x.prov && 'Data'].filter(Boolean);
+    return { cppInc: ['Net/UnrealNetwork.h'], pubF: [`${I}virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;`], ctor: [x.c.base === 'actor' ? 'bReplicates = true;' : 'SetIsReplicatedByDefault(true);'],
+      defs: [`void ${x.F}::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const\n{\n    Super::GetLifetimeReplicatedProps(OutLifetimeProps);\n${r.length ? r.map(n => `    DOREPLIFETIME(${x.F}, ${n});\n`).join('') : '    // noch keine replizierten Properties aktiv\n'}}`] }; } });
+def('debug', { l: 'Debug-Anzeige', d: 'Zeichnet Suchradius und Linie zum Ziel im Viewport.', mod: true, req: ['finder'],
+  g: x => ({ cppInc: ['DrawDebugHelpers.h'], pubP: [up('EditAnywhere', 'Debug', 'bool', 'bDrawDebug', 'true')],
+    tick: ['#if ENABLE_DRAW_DEBUG', 'if (bDrawDebug)', '{', `    DrawDebugSphere(GetWorld(), ${x.loc}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);`, '    if (const AActor* Best = GetBestTarget())', '    {', `        DrawDebugLine(GetWorld(), ${x.loc}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);`, '    }', '}', '#endif'] }) });
+
+const THEMES = {
+  radar: { l: 'Radar', base: 'scene', f: ['r_contacts', 'r_iff', 'r_sweep', 'r_jam'], mods: ['finder'] },
+  weapon: { l: 'Waffe', base: 'scene', f: ['w_ammo', 'w_rate', 'w_heat', 'w_range', 'w_reload'], mods: ['finder', 'rotate'] },
+  nav: { l: 'Navigation', base: 'comp', f: ['n_way', 'n_head', 'n_auto', 'n_warn'], mods: [] },
+  drive: { l: 'Antrieb', base: 'comp', f: ['d_thrust', 'd_fuel', 'd_boost'], mods: [] },
+  power: { l: 'Energie', base: 'comp', f: ['p_out', 'p_load', 'p_over'], mods: [] },
+  display: { l: 'Anzeige', base: 'widget', f: ['ui_bind', 'ui_status', 'ui_warn'], mods: ['consume'] },
+  none: { l: 'Leer', base: 'actor', f: [], mods: [] }
+};
+const SYS = ['sys_state', 'sys_power', 'sys_health'];
+const MODS = ['finder', 'rotate', 'consume', 'decide', 'rep', 'debug'];
+
+const num = v => { const n = Number(v) || 0; return Number.isInteger(n) ? n + '.f' : n + 'f'; };
+const san = s => String(s || '').replace(/["\\\n]/g, '');
+const short = n => n.replace(/(Component|Widget|Actor)$/, '') || n;
+
+function S0() { return { sel: 1, tab: 'h', lvl: '', classes: [
+  { name: 'ShipRadarComponent', theme: 'radar', base: 'scene', prov: true, on: { sys_state: {}, sys_power: {}, r_contacts: {}, r_iff: {}, r_sweep: {}, finder: { tag: 'Enemy', radius: 25000, interval: 0.5 }, debug: {} }, at: { bp: 'BP_PlayerShip', parent: 'RadarMast' } },
+  { name: 'TurretComponent', theme: 'weapon', base: 'scene', prov: true, on: { sys_state: {}, sys_health: {}, w_ammo: {}, w_rate: {}, w_heat: {}, w_reload: {}, finder: { tag: 'Enemy', radius: 8000, interval: 0.25 }, rotate: { speed: 90, yaw: 120 }, consume: { src: 'gen:ShipRadarComponent', find: 'owner', fields: ['HostileCount', 'NearestDistance'] }, decide: { value: 'in:HostileCount', op: '>', thr: 0, a: 'Bereitschaft', b: 'Kampf' } }, at: { bp: 'BP_PlayerShip', parent: 'TurretMount_L' } },
+  { name: 'RadarDisplayWidget', theme: 'display', base: 'widget', prov: false, on: { ui_bind: {}, ui_warn: {}, consume: { src: 'gen:ShipRadarComponent', find: 'owner', fields: ['ContactCount', 'HostileCount', 'NearestDistance', 'SweepAngle'] }, decide: { value: 'in:HostileCount', op: '>', thr: 0, a: 'Ruhig', b: 'Feindkontakt' } }, at: { bp: 'WBP_RadarScreen' } },
+  { name: 'ShipDriveComponent', theme: 'drive', base: 'comp', prov: true, on: { sys_state: {}, d_thrust: {}, d_fuel: {}, d_boost: {}, consume: { src: 'cpp:UCargoHoldComponent', find: 'owner', fields: ['CargoMass'] }, decide: { value: 'in:CargoMass', op: '>', thr: 5000, a: 'Normal', b: 'Schwerlast' } }, at: { bp: 'BP_PlayerShip' } }
+] }; }
+let st = S0();
+
+const full = c => BASES[c.base].P + c.name;
+function outFields(c) {
+  if (c.base === 'widget') return [];
+  const x = { c, has: id => !!c.on[id] };
+  const r = [];
+  for (const id of Object.keys(c.on)) for (const o of F[id] && F[id].o || []) r.push({ t: o[0], n: o[1], e: id === 'r_contacts' && o[1] === 'ContactCount' && x.has('r_jam') ? '(bJammed ? 0 : Targets.Num())' : o[2] });
+  return r;
+}
+function sources(self) {
+  const g = st.classes.filter(c => c !== self && c.prov && outFields(c).length).map(c => ({ k: 'gen:' + c.name, l: full(c), kind: c.base === 'actor' ? 'actor' : 'comp', gen: c, fields: outFields(c).map(f => ({ t: f.t, n: f.n })) }));
+  const p = SCAN.cpp.map(s => ({ k: 'cpp:' + s.n, l: s.n, kind: s.kind, file: s.file, fields: s.f.map(([t, n]) => ({ t, n })) }));
+  return g.concat(p);
+}
+function ctx(c) {
+  const B = BASES[c.base], S = short(c.name);
+  const x = { c, B, F: full(c), S, prov: c.prov && c.base !== 'widget', has: id => !!c.on[id], p: id => c.on[id] || {} };
+  x.loc = { actor: 'GetActorLocation()', scene: 'GetComponentLocation()', comp: 'GetOwner()->GetActorLocation()', widget: 'FVector::ZeroVector' }[c.base];
+  x.owner = { actor: 'this', scene: 'GetOwner()', comp: 'GetOwner()', widget: 'GetOwningPlayerPawn()' }[c.base];
+  x.auth = c.base === 'actor' ? 'HasAuthority()' : 'GetOwner()->HasAuthority()';
+  x.src = null; x.fields = [];
+  if (x.has('consume')) {
+    const p = x.p('consume');
+    x.src = sources(c).find(s => s.k === p.src) || null;
+    if (x.src) {
+      const pick = p.fields || [];
+      x.src.var = short(x.src.l.replace(/^[AU]/, '')) + 'Source';
+      x.fields = x.src.fields.filter(f => pick.includes(f.n)).map(f => ({ t: f.t, n: f.n, e: x.src.gen ? `Last${short(x.src.gen.name)}Data.${f.n}` : `Src${f.n}` }));
+    }
+  }
+  return x;
+}
+function valueOpts(x) {
+  const isNum = t => ['int32', 'float', 'double', 'bool'].includes(t);
+  return outFields(x.c).filter(f => isNum(f.t)).map(f => ({ k: 'own:' + f.n, l: 'eigen: ' + f.n, e: f.e }))
+    .concat(x.fields.filter(f => isNum(f.t)).map(f => ({ k: 'in:' + f.n, l: 'gelesen: ' + f.n, e: f.e })));
+}
+function consumeGen(x) {
+  const p = x.p('consume'), s = x.src;
+  if (!s) return { warn: ['„Werte lesen“ hat keine gültige Quelle.'] };
+  const T = s.l, V = s.var, G = s.gen, GS = G && short(G.name);
+  const find = [];
+  if (p.find === 'tag') {
+    find.push('TArray<AActor*> Tagged;', `UGameplayStatics::GetAllActorsWithTag(this, TEXT("${san(p.ftag || 'Friendly')}"), Tagged);`, 'for (AActor* Candidate : Tagged)', '{',
+      s.kind === 'actor' ? `    if (${T}* Found = Cast<${T}>(Candidate))` : `    if (${T}* Found = Candidate->FindComponentByClass<${T}>())`, '    {', `        ${V} = Found;`, '        break;', '    }', '}');
+  } else if (s.kind === 'actor') find.push(`${V} = Cast<${T}>(${x.owner});`);
+  else find.push(`if (AActor* SourceOwner = ${x.owner})`, '{', `    ${V} = SourceOwner->FindComponentByClass<${T}>();`, '}');
+  const r = { fwd: [T], cppInc: [(G ? G.name : s.file.replace(/\.h$/, '')) + '.h'].concat(p.find === 'tag' ? ['Kismet/GameplayStatics.h'] : []),
+    prot: [`${I}UPROPERTY(Transient, BlueprintReadOnly, Category="Input")\n${I}TObjectPtr<${T}> ${V};`], begin: find };
+  const refresh = x.has('ui_bind') ? '    RefreshDisplay();\n' : '';
+  if (G) {
+    r.prot.push(up(VIS, 'Input', `F${GS}Data`, `Last${GS}Data`, null), `${I}UFUNCTION()\n${I}void Handle${GS}Data(const F${GS}Data& Incoming);`);
+    r.pubF = [uf('BlueprintImplementableEvent', 'Input', `void On${GS}DataReceived(const F${GS}Data& Incoming)`)];
+    r.begin.push(`if (${V})`, '{', `    ${V}->OnDataChanged.AddDynamic(this, &ThisClass::Handle${GS}Data);`, `    Handle${GS}Data(${V}->GetData());`, '}', 'else', '{', `    UE_LOG(LogTemp, Warning, TEXT("%s: keine ${T} gefunden"), *GetName());`, '}');
+    r.defs = [`void ${x.F}::Handle${GS}Data(const F${GS}Data& Incoming)\n{\n    Last${GS}Data = Incoming;\n${refresh}    On${GS}DataReceived(Incoming);\n}`];
+  } else {
+    r.prot.push(...x.fields.map(f => up(VIS, 'Input', f.t, 'Src' + f.n, f.t === 'bool' ? 'false' : f.t === 'int32' ? '0' : '0.f')), `${I}FTimerHandle PollTimer;`, `${I}void PollSource();`);
+    r.pubP = [up(EA, 'Input', 'float', 'PollInterval', '0.2f', 'Units="s"')];
+    r.cppInc.push('TimerManager.h');
+    r.begin.push(`GetWorld()->GetTimerManager().SetTimer(PollTimer, this, &ThisClass::PollSource, PollInterval, true, 0.f);`);
+    r.defs = [`void ${x.F}::PollSource()\n{\n    // Liest öffentliche UPROPERTYs aus ${s.file} (gefunden durch die Workspace-Analyse)\n    if (!${V})\n    {\n        return;\n    }\n${x.fields.map(f => `    Src${f.n} = ${V}->${f.n};\n`).join('')}${refresh}}`];
+  }
+  if (!x.fields.length) r.warn = ['„Werte lesen“: noch kein Wert ausgewählt.'];
+  return r;
+}
+function provideGen(x) {
+  const of = outFields(x.c), D = `F${x.S}Data`;
+  const fields = of.map(f => `    UPROPERTY(BlueprintReadOnly, Category="Data")\n    ${f.t} ${f.n}${f.t === 'bool' ? ' = false' : f.t === 'int32' ? ' = 0' : f.t === 'float' ? ' = 0.f' : ''};\n`).join('\n');
+  return { cppInc: ['TimerManager.h'], shared: { ['data' + x.S]: `/** Ausgabe von ${x.F}: abgeleitet aus den aktiven Funktionen */\nUSTRUCT(BlueprintType)\nstruct ${API} ${D}\n{\n    GENERATED_BODY()\n\n${fields}\n    UPROPERTY(BlueprintReadOnly, Category="Data")\n    double Timestamp = 0.0;\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOn${x.S}DataChanged, const ${D}&, Data);` },
+    pubP: [up(EA, 'Output', 'float', 'DataInterval', '0.2f', 'Units="s"'), up('BlueprintAssignable', 'Output', `FOn${x.S}DataChanged`, 'OnDataChanged', null)],
+    pubF: [`${I}UFUNCTION(BlueprintPure, Category="Output")\n${I}${D} GetData() const { return Data; }`],
+    prot: [up((x.has('rep') ? 'Replicated, ' : '') + VIS, 'Output', D, 'Data', null), `${I}FTimerHandle DataTimer;`, `${I}void BroadcastData();`],
+    begin: ['GetWorld()->GetTimerManager().SetTimer(DataTimer, this, &ThisClass::BroadcastData, DataInterval, true);'],
+    defs: [`void ${x.F}::BroadcastData()\n{\n${of.map(f => `    Data.${f.n} = ${f.e};\n`).join('')}    Data.Timestamp = GetWorld()->GetTimeSeconds();\n    OnDataChanged.Broadcast(Data);\n}`] };
+}
+
+function build(c) {
+  const x = ctx(c), parts = [], warn = [];
+  const order = SYS.concat(THEMES[c.theme].f, ['finder', 'rotate', 'debug', 'consume', 'decide', 'rep']).filter(id => c.on[id]);
+  for (const id of order) parts.push(F[id].g(x));
+  if (x.prov) { if (outFields(c).length) parts.splice(parts.length - (x.has('rep') ? 1 : 0), 0, provideGen(x)); else warn.push('„Werte ausgeben“ ist an, aber keine aktive Funktion liefert Werte.'); }
+  const M = k => parts.flatMap(p => p[k] || []);
+  const uniq = a => [...new Set(a)];
+  warn.push(...M('warn'));
+  if (x.has('ui_bind') && !x.fields.length) warn.push('„Gelesene Werte anzeigen“ braucht mindestens einen gelesenen Wert.');
+  if (x.has('decide') && !valueOpts(x).some(o => o.k === x.p('decide').value)) warn.push('„Entscheidung“: Wert wählen.');
+  if (st.classes.filter(k => k.name === c.name).length > 1) warn.push('Klassenname ist doppelt vergeben.');
+  const shared = Object.assign({}, ...parts.map(p => p.shared || {}));
+  const usesShared = Object.keys(shared).length > 0 || (x.src && x.src.gen);
+  const tick = M('tick'), W = c.base === 'widget';
+  const begin = W ? 'NativeConstruct' : 'BeginPlay';
+  const tickSig = W ? 'NativeTick(const FGeometry& MyGeometry, float DeltaTime)' : c.base === 'actor' ? 'Tick(float DeltaTime)' : 'TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)';
+  const superTick = W ? 'Super::NativeTick(MyGeometry, DeltaTime);' : c.base === 'actor' ? 'Super::Tick(DeltaTime);' : 'Super::TickComponent(DeltaTime, TickType, ThisTickFunction);';
+  const ucls = W ? 'UCLASS(Abstract)' : c.base === 'actor' ? 'UCLASS(Blueprintable)' : 'UCLASS(ClassGroup=(Ship), Blueprintable, meta=(BlueprintSpawnableComponent))';
+  const fwd = uniq(M('fwd'));
+  const sect = (a) => a.join('\n\n');
+  const h = [`// Generiert vom Basisklassen-Creator. Theme: ${THEMES[c.theme].l}. Nicht von Hand ändern, eigene Logik in die Unterklasse.`, '#pragma once', '', '#include "CoreMinimal.h"', `#include "${x.B.inc}"`].concat(usesShared ? ['#include "BCC_SharedTypes.h"'] : [], [`#include "${c.name}.generated.h"`, ''], fwd.length ? fwd.map(f => `class ${f};`).concat(['']) : [],
+    [ucls, `class ${API} ${x.F} : public ${x.B.cls}`, '{', '    GENERATED_BODY()', '', 'public:'], W ? [] : [`${I}${x.F}();`, ''], M('pubP').length ? [sect(M('pubP')), ''] : [], M('pubF').length ? [sect(M('pubF')), ''] : [],
+    ['protected:', `${I}virtual void ${begin}() override;`], tick.length ? [`${I}virtual void ${tickSig} override;`] : [], M('prot').length ? ['', sect(M('prot'))] : [], ['};']).join('\n');
+  const ind = a => a.map(l => l.startsWith('#') ? l : I + l).join('\n');
+  const cpp = [`#include "${c.name}.h"`].concat(uniq(M('cppInc')).map(i => `#include "${i}"`), ['']).concat(W ? [] : [
+    `${x.F}::${x.F}()`, '{', `${I}${c.base === 'actor' ? 'PrimaryActorTick' : 'PrimaryComponentTick'}.bCanEverTick = ${tick.length ? 'true' : 'false'};`].concat(M('ctor').map(l => I + l), ['}', ''])).concat([
+    `void ${x.F}::${begin}()`, '{', `${I}Super::${begin}();`, ind(M('begin')), '}', '']).concat(tick.length ? [`void ${x.F}::${tickSig}`, '{', I + superTick, ind(tick), '}', ''] : []).concat([M('defs').join('\n\n'), '']).join('\n').replace(/\n{3,}/g, '\n\n');
+  return { h, cpp, shared, warn, x };
+}
+function sharedHeader() {
+  const all = Object.assign({}, ...st.classes.map(c => build(c).shared));
+  return ['// Gemeinsame Typen aller generierten Klassen. Hier liegen die Schnittstellen (Daten-Structs und Events).', '#pragma once', '', '#include "CoreMinimal.h"', '#include "BCC_SharedTypes.generated.h"', '', Object.values(all).join('\n\n'), ''].join('\n');
+}
+//LOGIC-END
+
+/* ---------------- UI ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const KEY = 'bcc-preview-v2';
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.classes && s.classes.length) st = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const cur = () => st.classes[st.sel] || st.classes[0];
+const RX = /(\/\/[^\n]*|\/\*\*[^\n]*\*\/)|("(?:[^"\\\n]|\\.)*")|(^[ \t]*#\w+)|\b(UCLASS|UPROPERTY|UFUNCTION|USTRUCT|UENUM|UMETA|GENERATED_BODY|DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam|UE_LOG|TEXT|DOREPLIFETIME|SPACEGAME_API|ENABLE_DRAW_DEBUG|SCENE_QUERY_STAT)\b|\b(class|struct|enum|public|protected|private|virtual|override|const|void|float|double|bool|int32|uint8|return|if|else|for|auto|nullptr|this|true|false|static_cast|break)\b|\b([AUFETI][A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*)\b|\b(\d+(?:\.\d+)?f?)\b/gm;
+function hl(src) {
+  let out = '', last = 0;
+  src.replace(RX, (m, ...g) => { const i = g[g.length - 2]; out += esc(src.slice(last, i)); const k = g.slice(0, 7).findIndex(v => v !== undefined); out += `<span class="${'cspmktn'[k]}">${esc(m)}</span>`; last = i + m.length; return m; });
+  return out + esc(src.slice(last));
+}
+function allowed(c, id) {
+  const f = F[id];
+  if (!f.bases.includes(c.base)) return `nicht für ${BASES[c.base].l}`;
+  return '';
+}
+function reqMissing(c, id) { return (F[id].req || []).filter(r => !c.on[r]); }
+function toggle(c, id) {
+  if (c.on[id]) {
+    const dep = Object.keys(c.on).filter(o => (F[o].req || []).includes(id));
+    for (const d of dep) delete c.on[d];
+    delete c.on[id];
+  } else {
+    if (allowed(c, id)) return;
+    const add = i => { for (const r of F[i].req || []) if (!c.on[r]) add(r); c.on[i] = defaults(c, i); };
+    add(id);
+  }
+}
+function defaults(c, id) {
+  const o = {};
+  for (const p of F[id].ps || []) if (p.d !== undefined) o[p.k] = p.d;
+  if (id === 'consume') { const s = sources(c)[0]; o.src = s ? s.k : ''; o.find = 'owner'; o.fields = s ? s.fields.slice(0, 2).map(f => f.n) : []; }
+  if (id === 'decide') { const v = valueOpts(ctx(c))[0]; o.value = v ? v.k : ''; o.op = '>'; }
+  return o;
+}
+function setBase(c, b) {
+  c.base = b;
+  for (const id of Object.keys(c.on)) if (allowed(c, id)) delete c.on[id];
+  for (const id of Object.keys(c.on)) if (reqMissing(c, id).length) delete c.on[id];
+  if (b === 'widget') { c.prov = false; c.at = { bp: SCAN.widgets[0] }; } else if (!c.at || !c.at.parent && SCAN.widgets.includes(c.at.bp)) c.at = { bp: 'BP_PlayerShip' };
+}
+function setTheme(c, t) {
+  for (const id of THEMES[c.theme].f) delete c.on[id];
+  c.theme = t;
+  setBase(c, THEMES[t].base);
+  const list = (t === 'display' || t === 'none' ? [] : SYS).concat(THEMES[t].f);
+  for (const id of list) if (F[id].on && !allowed(c, id)) { toggle(c, id); }
+  for (const id of THEMES[t].mods) if (!c.on[id] && !allowed(c, id)) toggle(c, id);
+  c.prov = c.base !== 'widget';
+}
+
+function paramHTML(c, id) {
+  const p = c.on[id], x = ctx(c);
+  return (F[id].ps || []).filter(d => !d.show || d.show(p)).map(d => {
+    const nm = `data-p="${id}|${d.k}"`, idv = `p-${id}-${d.k}`;
+    let ctl = '';
+    if (d.t === 'num') ctl = `<input type="number" step="any" id="${idv}" ${nm} value="${esc(p[d.k] ?? d.d)}">`;
+    else if (d.t === 'text') ctl = `<input type="text" id="${idv}" ${nm} value="${esc(p[d.k] ?? d.d)}">`;
+    else if (d.t === 'tag') ctl = `<select id="${idv}" ${nm}>${allTags().map(t => `<option ${t === p[d.k] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    else if (d.t === 'sel') ctl = `<select id="${idv}" ${nm}>${d.o.map(([v, l]) => `<option value="${esc(v)}" ${v === p[d.k] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    else if (d.t === 'src') { const ss = sources(c); ctl = `<select id="${idv}" ${nm}><option value="">wählen …</option><optgroup label="Generierte Klassen">${ss.filter(s => s.gen).map(s => `<option value="${esc(s.k)}" ${s.k === p.src ? 'selected' : ''}>${esc(s.l)}</option>`).join('')}</optgroup><optgroup label="Vorhandenes C++ (Workspace)">${ss.filter(s => !s.gen).map(s => `<option value="${esc(s.k)}" ${s.k === p.src ? 'selected' : ''}>${esc(s.l)}</option>`).join('')}</optgroup></select>`; }
+    else if (d.t === 'fields') { if (!x.src) return ''; ctl = `<div class="fl">${x.src.fields.map(f => `<button type="button" class="pill ${(p.fields || []).includes(f.n) ? 'on' : ''}" data-fld="${esc(f.n)}">${esc(f.n)}</button>`).join('')}</div>`; return `<div><div class="lbl" style="font-size:12px;margin:0 0 3px">${d.l}</div>${ctl}</div>`; }
+    else if (d.t === 'val') { const vo = valueOpts(x); ctl = vo.length ? `<select id="${idv}" ${nm}>${vo.map(o => `<option value="${esc(o.k)}" ${o.k === p.value ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>` : '<span class="why">Keine Zahlenwerte: Funktion mit Ausgabe aktivieren oder Werte lesen.</span>'; }
+    return `<label for="${idv}">${d.l}${ctl}</label>`;
+  }).join('');
+}
+function featHTML(c, id) {
+  const f = F[id], on = !!c.on[id], why = allowed(c, id);
+  const outs = (f.o || []).map(o => o[1]).join(', ');
+  const req = (f.req || []).map(r => F[r].l).join(', ');
+  return `<div class="feat ${on ? 'onf' : 'off'} ${why ? 'dis' : ''}"><div class="fh" data-tg="${id}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="chk"></span><div><b>${esc(f.l)}</b><p>${esc(f.d)}</p>${outs ? `<div class="out">gibt aus: ${esc(outs)}</div>` : ''}${req && !on ? `<div class="dimt">benötigt: ${esc(req)}</div>` : ''}${why ? `<div class="why">${why}</div>` : ''}</div></div>${on && f.ps ? `<div class="params">${paramHTML(c, id)}</div>` : ''}</div>`;
+}
+function renderLeft() {
+  const c = cur(), T = THEMES[c.theme];
+  const cnt = ids => `${ids.filter(i => c.on[i]).length} von ${ids.length} aktiv`;
+  const sys = c.base === 'widget' ? [] : SYS;
+  let place = '';
+  if (c.base === 'widget') place = `<label class="lbl" for="atbp">Als Elternklasse setzen für</label><select id="atbp" data-at="bp">${SCAN.widgets.map(w => `<option ${w === c.at.bp ? 'selected' : ''}>${w}</option>`).join('')}</select>`;
+  else if (c.base === 'actor') place = `<p class="dimt" style="margin:0">Wird als Blueprint-Unterklasse <b>BP_${esc(short(c.name))}</b> angelegt.</p>`;
+  else { const bp = SCAN.bps.find(b => b.n === c.at.bp) || SCAN.bps[0]; place = `<div class="grid2"><label class="lbl" for="atbp">Blueprint<select id="atbp" data-at="bp">${SCAN.bps.map(b => `<option ${b.n === bp.n ? 'selected' : ''}>${b.n}</option>`).join('')}</select></label>${c.base === 'scene' ? `<label class="lbl" for="atpa">Anhängen an<select id="atpa" data-at="parent"><option value="">(Root)</option>${bp.comps.filter(k => k[1] === 'Scene' || k[1] === 'StaticMesh').map(k => `<option ${k[0] === c.at.parent ? 'selected' : ''}>${k[0]}</option>`).join('')}</select></label>` : ''}</div>`; }
+  $('#left').innerHTML = `
+  <div class="ph">Klassen im Projekt</div>
+  <div class="sec"><div class="tabs">${st.classes.map((k, i) => `<button type="button" class="tab ${i === st.sel ? 'on' : ''}" data-sel="${i}">${esc(full(k))}</button>`).join('')}<button type="button" class="tab" id="add">+ Neue Klasse</button></div></div>
+  <div class="sec"><label class="lbl" for="cname">Klassenname (ohne Präfix ${BASES[c.base].P})</label><div class="row"><input type="text" id="cname" value="${esc(c.name)}" spellcheck="false"><button type="button" class="btn" id="del" ${st.classes.length < 2 ? 'disabled' : ''}>Löschen</button></div><div class="why" id="nameerr"></div></div>
+  <div class="sec"><p class="lbl">Preset-Klasse (Thema)</p><div class="grid3">${Object.entries(THEMES).map(([k, t]) => `<button type="button" class="opt ${k === c.theme ? 'on' : ''}" data-theme="${k}"><b>${t.l}</b><small>${t.f.length ? t.f.length + (k === 'display' ? 0 : 3) + ' Funktionen' : 'frei'}</small></button>`).join('')}</div></div>
+  <div class="sec"><p class="lbl">Grundtyp</p><div class="grid2">${Object.entries(BASES).map(([k, b]) => `<button type="button" class="opt ${k === c.base ? 'on' : ''}" data-base="${k}"><b>${b.l}</b><small>${b.cls}</small></button>`).join('')}</div></div>
+  ${sys.length ? `<div class="sec"><p class="lbl">Systembasis · ${cnt(sys)}</p>${sys.map(id => featHTML(c, id)).join('')}</div>` : ''}
+  ${T.f.length ? `<div class="sec"><p class="lbl">${T.l}-Funktionen · ${cnt(T.f)}</p>${T.f.map(id => featHTML(c, id)).join('')}</div>` : ''}
+  <div class="sec"><p class="lbl">Allgemeine Bausteine · ${cnt(MODS)}</p>${MODS.map(id => featHTML(c, id)).join('')}</div>
+  <div class="sec"><p class="lbl">Schnittstelle nach außen</p>${c.base === 'widget' ? '<p class="dimt" style="margin:0">Widgets lesen nur.</p>' : `<div class="feat ${c.prov ? 'onf' : 'off'}"><div class="fh" data-prov="1" role="checkbox" aria-checked="${c.prov}" tabindex="0"><span class="chk"></span><div><b>Werte für andere Klassen ausgeben</b><p>Erzeugt F${esc(short(c.name))}Data mit allen Ausgaben oben, ein Event und GetData().</p><div class="out">${esc(outFields(c).map(f => f.n).join(', ') || 'noch keine Ausgaben')}</div></div></div></div>`}</div>
+  <div class="sec"><p class="lbl">Platzierung (aus Workspace-Analyse)</p>${place}</div>`;
+}
+function renderWS() {
+  const c = cur(), lv = st.lvl;
+  const bps = SCAN.bps.filter(b => !lv || b.lv.includes(lv));
+  const tagCount = {}; bps.forEach(b => b.tags.forEach(t => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+  const attached = (bp, comp) => st.classes.filter(k => k.base !== 'widget' && k.at && k.at.bp === bp && (k.at.parent || '') === comp).map(k => `<li class="gen">+ ${esc(full(k))} <span class="dimt">neu</span></li>`).join('');
+  const ss = sources(c), cs = c.on.consume;
+  const readable = ss.map(s => `<div class="dimt">${esc(s.l)}${s.gen ? ' <span class="gen">generiert</span>' : ` · ${esc(s.file)}`}</div><div class="read">${s.fields.map(f => `<button type="button" class="pill ${cs && cs.src === s.k && (cs.fields || []).includes(f.n) ? 'on' : ''}" data-grab="${esc(s.k)}|${esc(f.n)}" title="${esc(f.t)}">${esc(f.n)}</button>`).join('')}</div>`).join('');
+  $('#ws').innerHTML = `<div class="ph">Workspace-Analyse <span class="sp"></span><span class="dimt">SpaceGame · 214 Assets</span></div>
+  <div class="sec"><label class="lbl" for="lvl">Nach Level filtern</label><select id="lvl"><option value="">Alle Level</option>${SCAN.levels.map(l => `<option ${l === lv ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+  <div class="sec"><p class="lbl">Lesbare Werte · Klick = in ${esc(full(c))} lesen</p>${readable}<div class="dimt lock">BP_PlayerShip.ShieldStrength · nur Blueprint-Variable, aus C++ nicht direkt lesbar</div></div>
+  <div class="sec"><p class="lbl">Blueprints und Components</p><ul class="tree">${bps.map(b => `<li><span class="bp">${b.n}</span> <span class="dimt">${b.p}</span>${b.tags.map(t => `<span class="tag">${t}</span>`).join('')}<ul>${b.comps.map(k => `<li>${k[0]} <span class="dimt">${k[1]}</span>${attached(b.n, k[0]) ? `<ul>${attached(b.n, k[0])}</ul>` : ''}</li>`).join('')}${attached(b.n, '')}</ul></li>`).join('') || '<li class="dimt">Keine Blueprints in diesem Level.</li>'}</ul></div>
+  <div class="sec"><p class="lbl">Tags${lv ? ' in ' + esc(lv) : ''}</p>${Object.entries(tagCount).map(([t, n]) => `<span class="tag">${t} · ${n}</span>`).join(' ')}</div>
+  <div class="sec"><p class="lbl">Widgets</p><ul class="tree">${SCAN.widgets.map(w => `<li>${w}${st.classes.filter(k => k.base === 'widget' && k.at.bp === w).map(k => ` <span class="gen">← ${esc(full(k))}</span>`).join('')}</li>`).join('')}</ul></div>`;
+}
+function actionsHTML(c, x) {
+  const a = [`Schreibe <code>Source/SpaceGame/Generated/${esc(c.name)}Base.h/.cpp</code> (gehört dem Tool) und lege einmalig <code>${esc(c.name)}.h/.cpp</code> als deine Unterklasse an.`, 'Aktualisiere <code>BCC_SharedTypes.h</code> mit allen Daten-Structs und Events.', 'Projekt bauen. Neue UCLASS-Typen: Editor wird dafür neu gestartet.'];
+  if (c.base === 'widget') a.push(`Setze die Elternklasse von <code>${esc(c.at.bp)}</code> auf <code>${esc(x.F)}</code>. Textfelder mit passenden Namen werden automatisch gebunden.`);
+  else if (c.base === 'actor') a.push(`Lege <code>BP_${esc(short(c.name))}</code> als Blueprint-Unterklasse an.`);
+  else a.push(`Füge <code>${esc(x.F)}</code> in <code>${esc(c.at.bp)}</code> ${c.at.parent ? `unter <code>${esc(c.at.parent)}</code>` : 'am Root'} hinzu (Subobject Data Subsystem), Blueprint kompilieren und speichern.`);
+  if (c.on.finder) { const t = c.on.finder.tag, hits = SCAN.bps.filter(b => b.tags.includes(t)).map(b => b.n); a.push(`Prüfung: Tag <code>${esc(t)}</code> ist auf ${hits.length} Blueprint(s) gesetzt${hits.length ? ': ' + hits.map(esc).join(', ') : '. Warnung: niemand würde gefunden.'}`); }
+  if (x.src && !x.src.gen) a.push(`Prüfung: <code>${esc(x.src.l)}</code> liegt auf ${SCAN.bps.filter(b => b.p === x.src.l || b.comps.some(k => k[1] === x.src.l)).map(b => b.n).join(', ') || 'keinem Blueprint'}; Quelle wird zur Laufzeit gefunden.`);
+  return `<ol class="acts">${a.map(t => `<li>${t}</li>`).join('')}</ol>`;
+}
+let lastCode = '';
+function renderOut() {
+  const c = cur(), b = build(c);
+  const tabs = [['h', c.name + '.h'], ['cpp', c.name + '.cpp'], ['sh', 'BCC_SharedTypes.h'], ['act', 'Editor-Aktionen']];
+  $('#otabs').innerHTML = tabs.map(([k, l]) => `<button type="button" class="tab ${st.tab === k ? 'on' : ''}" data-tab="${k}">${esc(l)}</button>`).join('');
+  const msgs = b.warn.map(w => `<div class="msg">${esc(w)}</div>`);
+  const lines = (b.h + b.cpp).split('\n').length;
+  if (!msgs.length) msgs.push(`<div class="msg okm">Keine Konflikte · ${Object.keys(c.on).length + (b.x.prov ? 1 : 0)} Bausteine · ${lines} Zeilen erzeugt</div>`);
+  $('#msgs').innerHTML = msgs.join('');
+  if (st.tab === 'act') { lastCode = ''; $('#out').innerHTML = actionsHTML(c, b.x); $('#copy').disabled = true; return; }
+  lastCode = st.tab === 'h' ? b.h : st.tab === 'cpp' ? b.cpp : sharedHeader();
+  $('#copy').disabled = false;
+  $('#out').innerHTML = `<pre class="code"><code>${hl(lastCode)}</code></pre>`;
+}
+const svg = $('#graph');
+function drawGraph() {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const n = st.classes.length, slot = W / n, nw = Math.min(210, slot - 14), nh = 46, top = 104;
+  const nx = i => slot * i + slot / 2;
+  const small = W < 560;
+  const bps = [...new Set(st.classes.map(c => c.at && (c.at.bp)).filter(Boolean))];
+  const bslot = W / Math.max(1, bps.length), bx = j => bslot * j + bslot / 2, by = H - 40;
+  const labeled = new Set();
+  let s = '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5cc88a"/></marker></defs>';
+  st.classes.forEach((c, i) => { if (c.at && c.at.bp) { const j = bps.indexOf(c.at.bp); s += `<path d="M${nx(i)},${top + nh} C${nx(i)},${top + nh + 30} ${bx(j)},${by - 34} ${bx(j)},${by - 14}" fill="none" stroke="#6b6d75" stroke-dasharray="4 4"/>`; } });
+  st.classes.forEach((c, i) => { const cp = c.on.consume; if (!cp || !cp.src || !cp.src.startsWith('gen:')) return; const k = st.classes.findIndex(o => o.name === cp.src.slice(4)); if (k < 0 || k === i || !st.classes[k].prov) return;
+    const span = Math.abs(i - k), x1 = nx(k) + (i > k ? 10 : -10), x2 = nx(i) + (i > k ? -10 : 10), cy = Math.max(6, top - 34 * span - 6);
+    s += `<path d="M${x1},${top} Q${(x1 + x2) / 2},${cy} ${x2},${top - 2}" fill="none" stroke="#5cc88a" stroke-width="1.8" marker-end="url(#ar)"/>`;
+    if (!labeled.has(k)) s += `<text x="${(x1 + x2) / 2}" y="${(top + cy) / 2 + 4}" text-anchor="middle" font-size="12" fill="#9fe0bb">${esc(small ? 'Data' : 'F' + short(st.classes[k].name) + 'Data')}</text>`; labeled.add(k); });
+  st.classes.forEach((c, i) => { if (c.on.consume && c.on.consume.src && c.on.consume.src.startsWith('cpp:')) s += `<text x="${nx(i)}" y="${top - 8}" text-anchor="middle" font-size="12" fill="#f0b429">← ${esc(small ? 'C++' : c.on.consume.src.slice(4))}</text>`; });
+  st.classes.forEach((c, i) => { const on = i === st.sel, lab = small ? short(c.name) : full(c);
+    s += `<g data-node="${i}" style="cursor:pointer"><rect x="${nx(i) - nw / 2}" y="${top}" width="${nw}" height="${nh}" rx="5" fill="${on ? '#18304f' : '#24252a'}" stroke="${on ? '#2f8cff' : '#3a3b42'}" stroke-width="${on ? 2 : 1}"/><text x="${nx(i)}" y="${top + 19}" text-anchor="middle" font-size="13" font-weight="500" fill="#e3e3e6" style="stroke:${on ? '#18304f' : '#24252a'}">${esc(lab.length * 7 > nw ? lab.slice(0, Math.floor(nw / 7.2)) + '…' : lab)}</text><text x="${nx(i)}" y="${top + 36}" text-anchor="middle" font-size="12" fill="#9d9ea6" style="stroke:${on ? '#18304f' : '#24252a'}">${THEMES[c.theme].l} · ${BASES[c.base].l}</text></g>`; });
+  bps.forEach((b, j) => { const w = Math.min(170, bslot - 10); s += `<rect x="${bx(j) - w / 2}" y="${by - 14}" width="${w}" height="30" rx="4" fill="#1d1e22" stroke="#4a4b52"/><text x="${bx(j)}" y="${by + 6}" text-anchor="middle" font-size="12" fill="#c9cad0" style="stroke:#1d1e22">${esc(small && b.length * 6.5 > w ? b.slice(0, Math.floor(w / 6.8)) + '…' : b)}</text>`; });
+  svg.innerHTML = s;
+}
+const graphRO = new ResizeObserver(drawGraph); graphRO.observe(svg);
+function renderAll() { renderLeft(); renderWS(); renderOut(); drawGraph(); save(); }
+function renderSoft() { renderWS(); renderOut(); drawGraph(); save(); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sel],[data-theme],[data-base],[data-tg],[data-prov],[data-tab],[data-fld],[data-grab],[data-node],#add,#del,#reset,#copy');
+  if (!t) return;
+  const c = cur();
+  if (t.dataset.sel) { st.sel = +t.dataset.sel; }
+  else if (t.dataset.node) { st.sel = +t.dataset.node; }
+  else if (t.dataset.theme) setTheme(c, t.dataset.theme);
+  else if (t.dataset.base) setBase(c, t.dataset.base);
+  else if (t.dataset.tg) toggle(c, t.dataset.tg);
+  else if (t.dataset.prov) c.prov = !c.prov;
+  else if (t.dataset.tab) { st.tab = t.dataset.tab; renderOut(); save(); return; }
+  else if (t.dataset.fld) { const p = c.on.consume, f = t.dataset.fld; p.fields = (p.fields || []).includes(f) ? p.fields.filter(v => v !== f) : (p.fields || []).concat(f); }
+  else if (t.dataset.grab) { const [k, f] = t.dataset.grab.split('|'); if (!c.on.consume) toggle(c, 'consume'); const p = c.on.consume; if (p.src !== k) { p.src = k; p.fields = []; } p.fields = p.fields.includes(f) ? p.fields.filter(v => v !== f) : p.fields.concat(f); }
+  else if (t.id === 'add') { let i = 1; while (st.classes.some(k => k.name === 'NewSystem' + i + 'Component')) i++; const k = { name: 'NewSystem' + i + 'Component', theme: 'none', base: 'comp', prov: true, on: {}, at: { bp: 'BP_PlayerShip' } }; st.classes.push(k); st.sel = st.classes.length - 1; setTheme(k, 'nav'); }
+  else if (t.id === 'del') { const gone = c.name; st.classes.splice(st.sel, 1); st.sel = Math.max(0, st.sel - 1); st.classes.forEach(k => { if (k.on.consume && k.on.consume.src === 'gen:' + gone) k.on.consume.src = ''; }); }
+  else if (t.id === 'reset') { st = S0(); }
+  else if (t.id === 'copy') { if (lastCode && navigator.clipboard) navigator.clipboard.writeText(lastCode).then(() => { t.textContent = 'Kopiert'; setTimeout(() => { t.textContent = 'Kopieren'; }, 1400); }, () => { t.textContent = 'Nicht erlaubt'; }); return; }
+  renderAll();
+});
+document.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.matches('[data-tg],[data-prov]')) { e.preventDefault(); e.target.click(); } });
+document.addEventListener('change', e => {
+  const t = e.target, c = cur();
+  if (t.dataset.p) { const [id, k] = t.dataset.p.split('|'); c.on[id][k] = t.type === 'number' ? Number(t.value) : t.value; if (k === 'src') { const s = sources(c).find(v => v.k === t.value); c.on[id].fields = s ? s.fields.slice(0, 2).map(f => f.n) : []; } renderAll(); }
+  else if (t.dataset.at) { c.at[t.dataset.at] = t.value; if (t.dataset.at === 'bp') c.at.parent = ''; renderAll(); }
+  else if (t.id === 'lvl') { st.lvl = t.value; renderSoft(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, c = cur();
+  if (t.id === 'cname') { const v = t.value.trim(); const ok = /^[A-Z][A-Za-z0-9_]{2,60}$/.test(v); $('#nameerr').textContent = ok ? '' : 'Großbuchstabe zuerst, nur Buchstaben, Ziffern, Unterstrich.';
+    if (ok && v !== c.name) { const old = c.name; c.name = v; st.classes.forEach(k => { if (k.on.consume && k.on.consume.src === 'gen:' + old) k.on.consume.src = 'gen:' + v; }); document.querySelectorAll('[data-sel]')[st.sel].textContent = full(c); renderSoft(); } }
+  else if (t.dataset.p && (t.type === 'number' || t.type === 'text')) { const [id, k] = t.dataset.p.split('|'); c.on[id][k] = t.type === 'number' ? Number(t.value) : t.value; renderSoft(); }
+});
+renderAll();
+}
+</script>
+</body>
+</html>
