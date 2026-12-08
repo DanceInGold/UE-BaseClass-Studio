@@ -66,10 +66,10 @@ async function findCompiler(probeDir) {
   process.exit(2);
 }
 
-/** Ersetzt GENERATED_BODY() durch die Typedefs, die UHT sonst erzeugt. */
+/** Ersetzt GENERATED_BODY() durch das, was UHT sonst erzeugt: die Typedefs und StaticClass(). */
 function emulateUht(content) {
   return content.replace(/class (\w+_API )?(\w+) : public (\w+)\n\{\n\tGENERATED_BODY\(\)/g,
-    (_m, api, name, base) => `class ${api ?? ''}${name} : public ${base}\n{\npublic:\n\ttypedef ${base} Super;\n\ttypedef ${name} ThisClass;\nprivate:`);
+    (_m, api, name, base) => `class ${api ?? ''}${name} : public ${base}\n{\npublic:\n\ttypedef ${base} Super;\n\ttypedef ${name} ThisClass;\n\tstatic UClass* StaticClass() { return nullptr; }\nprivate:`);
 }
 
 function writeProject(dir, files, workspace) {

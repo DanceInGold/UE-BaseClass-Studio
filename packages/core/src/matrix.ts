@@ -50,11 +50,20 @@ export function buildMatrixProject(catalog: Catalog, moduleName = 'BcsMatrix'): 
 }
 
 /** Verbindet "Werte lesen" mit einer generierten Quelle und "Entscheidung" mit einem Wert, damit auch dieser Code gebaut wird. */
+const FIND_MODES = ['owner', 'tag', 'class', 'reference'] as const;
+
 function wireInputs(catalog: Catalog, project: Project): void {
+  let wired = 0;
   for (const c of project.classes) {
     if ('consume' in c.features) {
-      const src = listSources(catalog, project, c.name).find((s) => s.generated && !project.classes.some((o) => o.name === c.name && s.key === `gen:${o.name}`));
-      if (src) c.features.consume = { ...c.features.consume, source: src.key, fields: src.fields.map((f) => f.name) };
+      const usable = listSources(catalog, project, c.name).filter((s) => s.generated && s.key !== `gen:${c.name}`);
+      // Reihum jede Art, die Quelle zu finden (FR-S03), abwechselnd mit einem Component und einem Actor als Quelle,
+      // damit die Matrix alle Zweige baut.
+      const find = FIND_MODES[wired % FIND_MODES.length]!;
+      const wantActor = Math.floor(wired / FIND_MODES.length) % 2 === 1;
+      const src = usable.find((s) => s.isActor === wantActor) ?? usable[0];
+      wired++;
+      if (src) c.features.consume = { ...c.features.consume, source: src.key, fields: src.fields.map((f) => f.name), find };
     }
   }
   for (const c of project.classes) {

@@ -290,6 +290,27 @@ interface ConsumeInfo {
   missing: string[];
 }
 
+/** Wie die Quelle gefunden wird (FR-S03). Die Vorlagensprache kennt kein "und", darum stehen die Kombinationen hier. */
+function findContext(mode: string, valid: boolean, sourceIsActor: boolean, widget: boolean): Record<string, boolean> {
+  const byTag = valid && mode === 'tag';
+  const byClass = valid && mode === 'class';
+  const byReference = valid && mode === 'reference';
+  // Ungültige Werte meldet schon die Prüfung der Parameter als Fehler.
+  const byOwner = valid && !byTag && !byClass && !byReference;
+  return {
+    byOwner,
+    byTag,
+    byClass,
+    byReference,
+    /** Property für die Actor-Klasse: nur nötig, wenn die Quelle ein Component ist. */
+    classProp: byClass && !sourceIsActor,
+    refPlaced: byReference && !widget,
+    refWidget: byReference && widget,
+    needsActor: byClass || byReference,
+    needsStatics: byTag || byClass,
+  };
+}
+
 function consumeInfo(model: ClassModel, sources: SourceOption[]): ConsumeInfo {
   const p = model.params.consume;
   if (!p) return { source: null, fields: [], missing: [] };
@@ -459,7 +480,7 @@ function generateClass(
       dataStruct: src?.dataStruct ?? '',
       event: src?.event ?? '',
     },
-    findByTag: !!src && model.params.consume?.find === 'tag',
+    find: findContext(String(model.params.consume?.find ?? 'owner'), !!src, !!src?.isActor, widget),
     fields: consume.fields,
     decide,
     params: Object.fromEntries(model.active.map((f) => [f.id, formattedParams(f, model.params[f.id] ?? {})])),

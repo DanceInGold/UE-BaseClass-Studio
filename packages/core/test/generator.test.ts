@@ -160,6 +160,52 @@ describe('Schnittstellen (FR-S02, FR-S05)', () => {
     expect(cpp).toContain('if (AShipPawn* Found = Cast<AShipPawn>(Candidate))');
   });
 
+  describe('Quelle finden (FR-S03)', () => {
+    const reader = (base: 'UserWidget' | 'ActorComponent', source: string, find: string) => {
+      let spec = createClass(catalog, 'display', base === 'UserWidget' ? 'HudWidget' : 'HudLogic', base);
+      if (!('consume' in spec.features)) spec = enableFeature(catalog, spec, 'consume').spec;
+      spec = setParam(spec, 'consume', 'source', source);
+      spec = setParam(spec, 'consume', 'find', find);
+      const fields = listSources(catalog, project(spec), spec.name, exampleWorkspace).find((s) => s.key === source)!.fields.slice(0, 1).map((f) => f.name);
+      spec = setParam(spec, 'consume', 'fields', fields);
+      const r = generateProject(catalog, project(spec), exampleWorkspace);
+      expect(r.issues.filter((i) => i.severity === 'error')).toEqual([]);
+      const name = `${spec.name}Base`;
+      return { h: file(r.files, `Generated/${name}.h`), cpp: file(r.files, `Generated/${name}.cpp`) };
+    };
+
+    it('Actor einer Klasse: die Quelle ist selbst der Actor', () => {
+      const { h, cpp } = reader('UserWidget', 'cpp:AShipPawn', 'class');
+      expect(cpp).toContain('ShipPawnSource = Cast<AShipPawn>(UGameplayStatics::GetActorOfClass(this, AShipPawn::StaticClass()));');
+      expect(cpp).toContain('#include "Kismet/GameplayStatics.h"');
+      expect(h).not.toContain('SourceActorClass');
+    });
+
+    it('Actor einer Klasse: die Quelle ist ein Component, die Actor-Klasse wird im Editor gewählt', () => {
+      const { h, cpp } = reader('ActorComponent', 'cpp:UHealthComponent', 'class');
+      expect(h).toContain('#include "Templates/SubclassOf.h"');
+      expect(h).toContain('UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Input")\n\tTSubclassOf<AActor> SourceActorClass;');
+      expect(cpp).toContain('if (AActor* SourceOwner = UGameplayStatics::GetActorOfClass(this, SourceActorClass))');
+      expect(cpp).toContain('HealthSource = SourceOwner->FindComponentByClass<UHealthComponent>();');
+    });
+
+    it('Referenz: bei platzierten Klassen pro Instanz im Level', () => {
+      const { h, cpp } = reader('ActorComponent', 'cpp:UHealthComponent', 'reference');
+      expect(h).toContain('class AActor;');
+      expect(h).toContain('UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category="Input")\n\tTObjectPtr<AActor> SourceActor;');
+      expect(cpp).toContain('if (SourceActor)\n\t{\n\t\tHealthSource = SourceActor->FindComponentByClass<UHealthComponent>();');
+      expect(cpp).toContain('#include "GameFramework/Actor.h"');
+      expect(cpp).not.toContain('GameplayStatics');
+    });
+
+    it('Referenz: bei Widgets beim Erzeugen gesetzt', () => {
+      const { h, cpp } = reader('UserWidget', 'cpp:AShipPawn', 'reference');
+      expect(h).toContain('meta=(ExposeOnSpawn="true"))\n\tTObjectPtr<AActor> SourceActor;');
+      expect(h).not.toContain('EditInstanceOnly');
+      expect(cpp).toContain('ShipPawnSource = Cast<AShipPawn>(SourceActor.Get());');
+    });
+  });
+
   it('warnt, wenn die Quelle fehlt, statt kaputten Code zu erzeugen', () => {
     const spec = setParam(createClass(catalog, 'display', 'HudWidget'), 'consume', 'source', 'gen:Weg');
     const r = generateProject(catalog, project(spec));

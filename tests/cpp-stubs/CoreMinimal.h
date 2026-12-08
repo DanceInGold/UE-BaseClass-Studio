@@ -20,6 +20,7 @@ typedef char16_t TCHAR;
 #define UMETA(...)
 #define UPROPERTY(...)
 #define UFUNCTION(...)
+class UClass;
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
 #define UE_LOG(Category, Verbosity, Format, ...) ((void)(Format), ((void)(__VA_ARGS__)))
@@ -181,6 +182,7 @@ public:
 	TObjectPtr& operator=(T* In) { Ptr = In; return *this; }
 	operator T*() const { return Ptr; }
 	T* operator->() const { return Ptr; }
+	T* Get() const { return Ptr; }
 	explicit operator bool() const { return Ptr != nullptr; }
 private:
 	T* Ptr = nullptr;

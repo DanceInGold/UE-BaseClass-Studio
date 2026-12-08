@@ -61,7 +61,7 @@ Geschrieben, der erste Build mit Unreal Engine 5.8 auf Windows und macOS steht n
 
 - Graph aller Klassen und Verbindungen (FR-S07), Schritt „Platzierung“ (FR-A04).
 - Arbeitsstand `.bcsproj` neben der `.uproject` speichern und öffnen (FR-P11).
-- Quelle wählbar finden, Event oder Timer (FR-S03, FR-S04).
+- ✓ Quelle wählbar finden: am selben Actor, per Tag, über die Actor-Klasse oder per Referenz. Generierte Quellen über ihr Event, vorhandenes C++ per Timer (FR-S03, FR-S04).
 
 Anforderungen: FR-P11, FR-G06, FR-G09, FR-S03, FR-S04, FR-S07, FR-W01, FR-W02, FR-W06, FR-W07, FR-E01, FR-E02, FR-E05, FR-E07, FR-A01, FR-A03, FR-A04.
 
