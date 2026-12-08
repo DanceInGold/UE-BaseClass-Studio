@@ -12,7 +12,9 @@
   "benoetigt": [
     "tm_core"
   ],
-  "schliesstAus": [],
+  "schliesstAus": [
+    "debug"
+  ],
   "multiplayer": {
     "status": "lokal",
     "hinweis": "Befehle wirken auf die Terminals in der Welt der Konsole."
