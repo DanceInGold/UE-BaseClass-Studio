@@ -24,3 +24,4 @@ NFR-01 verlangt, dass jede erlaubte Kombination aus Grundtyp und Bausteinen ohne
 
 - Neue Unreal-Typen in Bausteinen brauchen einen Eintrag in den Stubs, sonst schlägt CI fehl. Das ist gewollt: Es zwingt dazu, den richtigen Header zu kennen.
 - Die Stubs können UHT-Regeln nicht prüfen (z. B. verbotene Typen in `UPROPERTY`). Dafür bleibt der echte Build nötig.
+- Jede UHT-Regel, an der ein echter Build scheitert, wird als eigene Prüfung in `packages/core/src/uht.ts` nachgebaut, mit einem Test, der den Fehler aus dem Build nachstellt. Die Prüfung läuft in `validate:presets` über die Templates und im Generator über den fertigen Code, also auch in `test` und `check:cpp`. So fällt derselbe Fehler beim nächsten Mal ohne Engine auf. Erste Regel: Einheiten in `Units` und `ForceUnits`. Der erste Build auf macOS scheiterte an `Units="kW"`, das die Stubs nicht sehen konnten. Erlaubt ist seitdem nur, was ein Build mit UE 5.8 angenommen hat.

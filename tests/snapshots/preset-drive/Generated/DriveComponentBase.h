@@ -21,7 +21,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category="System")
 	FOnSystemStateChanged OnStateChanged;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="System", meta=(ClampMin="0", Units="kW"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="System", meta=(ClampMin="0", ToolTip="Power draw in kW"))
 	float PowerDraw = 25.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="System", meta=(ClampMin="0"))

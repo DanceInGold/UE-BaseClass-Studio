@@ -1,6 +1,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { Catalog, Feature, Issue, Preset } from './types.js';
 import { parseTemplate, TemplateError } from './template.js';
+import { checkUhtRules } from './uht.js';
 
 export interface CatalogSchemas {
   common: object;
@@ -134,6 +135,7 @@ export function checkCatalog(catalog: Catalog): Issue[] {
       } catch (e) {
         err(`Baustein ${f.id}: ${e instanceof TemplateError ? e.message : String(e)}`, f.id);
       }
+      for (const finding of checkUhtRules(s)) err(`Baustein ${f.id}: ${finding.message}`, f.id);
     }
   }
 

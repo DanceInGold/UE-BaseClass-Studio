@@ -21,7 +21,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category="System")
 	FOnSystemStateChanged OnStateChanged;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Power", meta=(ClampMin="0", Units="kW"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Power", meta=(ClampMin="0", ToolTip="Maximum output in kW"))
 	float MaxOutput = 500.f;
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Power")

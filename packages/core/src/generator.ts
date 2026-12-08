@@ -4,6 +4,7 @@ import { checkRules, orderedActive, resolvedParams } from './rules.js';
 import { renderTemplate, TemplateError } from './template.js';
 import { canonicalJson, fnv1a } from './hash.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
+import { checkUhtRules } from './uht.js';
 
 export const SHARED_HEADER = 'BCS_SharedTypes';
 export const GENERATED_DIR = 'Generated';
@@ -678,6 +679,13 @@ export function generateProject(catalog: Catalog, project: Project, workspace?: 
       '',
     ].join('\n');
     files.push({ path: `${GENERATED_DIR}/${SHARED_HEADER}.h`, content, owner: 'tool' });
+  }
+
+  // Regeln des Unreal Header Tool, die erst ein echter Build melden würde (siehe uht.ts)
+  for (const f of files) {
+    for (const finding of checkUhtRules(f.content)) {
+      issues.push({ severity: 'error', code: 'uht', ...(f.className ? { className: f.className } : {}), message: `${f.path}, Zeile ${finding.line}: ${finding.message}` });
+    }
   }
 
   return { files, issues };

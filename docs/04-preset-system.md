@@ -286,6 +286,7 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
 - Ein Baustein erlaubt keinen Grundtyp, den seine Abhängigkeit nicht erlaubt.
 - Standard-Bausteine eines Presets passen zu seinem Grundtyp und ihre Abhängigkeiten sind ebenfalls Standard.
 - Alle Templates lassen sich parsen (offene Blöcke, unbekannte Tags).
+- `Units` und `ForceUnits` in `meta` nennen nur Einheiten, die ein echter Build mit UE 5.8 schon angenommen hat (`cm`, `cm/s`, `deg`, `deg/s`, `s`). Unreal bricht bei einer unbekannten Einheit schon im Header-Tool ab. Alles andere, zum Beispiel kW, gehört in den `ToolTip`. Die Liste steht in `packages/core/src/uht.ts`.
 
 ## Wo Presets herkommen
 

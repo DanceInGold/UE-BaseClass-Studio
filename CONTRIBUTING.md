@@ -34,6 +34,7 @@ Ein Preset ist eine Datei mit Funktionsbausteinen. Bevor du eins schreibst, lies
 1. erlaubte Grundtypen (Actor, Component, Scene, Widget),
 2. Abhängigkeiten („benötigt“) und Ausschlüsse,
 3. Ausgaben, falls andere Klassen den Wert lesen sollen,
-4. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `pnpm build:matrix` mit Unreal.
+4. in `meta=(Units=…)` nur Einheiten aus der geprüften Liste (`packages/core/src/uht.ts`), sonst die Einheit in den `ToolTip`,
+5. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `pnpm build:matrix` mit Unreal.
 
 Schritt für Schritt: [Ein neues Preset hinzufügen](docs/11-entwicklung.md#ein-neues-preset-hinzufügen).

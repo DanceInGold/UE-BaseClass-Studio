@@ -192,7 +192,7 @@ M1 nutzt daraus die Tags (Vorschläge und Warnung bei unbekanntem Tag), die C++-
 
 ```mermaid
 flowchart TD
-    E[Änderung an Preset, Baustein oder Generator] --> V[validate:presets<br/>Schema, Verweise, Zyklen, Templates]
+    E[Änderung an Preset, Baustein oder Generator] --> V[validate:presets<br/>Schema, Verweise, Zyklen, Templates,<br/>bekannte UHT-Regeln]
     V --> T[test<br/>Regeln, Determinismus, Snapshots,<br/>300 Kombinationen ohne Fehler, nur ASCII]
     T --> S[check:cpp<br/>jede Kombination kompiliert<br/>gegen Unreal-Stubs]
     S --> CI{{CI auf jedem PR:<br/>Windows, macOS, Linux}}
@@ -201,6 +201,14 @@ flowchart TD
 ```
 
 Die Stufen sind nach Kosten sortiert. Die ersten drei laufen in Sekunden auf jedem Rechner und in CI. Die Stubs prüfen Syntax, Signaturen, Overrides und Member, aber nicht UHT, Makros und echte Include-Pfade. Das kann nur der Build mit Unreal ([ADR 0005](adr/0005-zweistufige-pruefung.md)).
+
+Was das Header-Tool von Unreal (UHT) ablehnt, sehen die Stubs nicht. Scheitert ein echter Build an einer solchen Regel, kommt sie als Prüfung nach `packages/core/src/uht.ts`, zusammen mit einem Test. Die Prüfung läuft dann in den ersten drei Stufen mit. Bisher bekannt:
+
+| Regel | Erlaubt | Stattdessen |
+|---|---|---|
+| Einheiten in `meta=(Units="…")` und `ForceUnits` | `cm`, `cm/s`, `deg`, `deg/s`, `s` (von einem Build mit UE 5.8 angenommen) | Einheit in den `ToolTip` schreiben, z. B. `ToolTip="Power draw in kW"` |
+
+Eine weitere Einheit kommt erst in die Liste, wenn `pnpm build:matrix` mit ihr durchgelaufen ist.
 
 ## Testmatrix mit Unreal bauen
 

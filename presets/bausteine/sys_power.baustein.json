@@ -30,7 +30,7 @@
   ],
   "slots": {
     "publicProperties": [
-      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"System\", meta=(ClampMin=\"0\", Units=\"kW\"))\nfloat PowerDraw = {{param.powerDraw}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"System\", meta=(ClampMin=\"0\", ToolTip=\"Power draw in kW\"))\nfloat PowerDraw = {{param.powerDraw}};",
       "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"System\", meta=(ClampMin=\"0\"))\nint32 PowerPriority = {{param.priority}};"
     ]
   },

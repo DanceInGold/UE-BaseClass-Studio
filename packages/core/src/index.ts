@@ -6,5 +6,6 @@ export * from './rules.js';
 export * from './generator.js';
 export * from './matrix.js';
 export * from './zip.js';
+export * from './uht.js';
 export { fnv1a, canonicalJson } from './hash.js';
 export { TOOL_NAME, TOOL_VERSION } from './version.js';

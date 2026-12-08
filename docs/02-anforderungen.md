@@ -79,7 +79,7 @@ mindmap
 | FR-G04 | Die Code-Vorschau aktualisiert sich live bei jeder Änderung. | M | M1 |
 | FR-G05 | Der erzeugte Code ist deterministisch: gleiche Eingabe ergibt Byte für Byte gleiche Ausgabe. So bleiben Diffs im Repo des Nutzers klein. | M | M1 |
 | FR-G06 | Erzeugte Dateien tragen einen Kopfkommentar mit Tool-Version, Preset und Hash der Eingabe. Das Tool erkennt, wenn eine Base von Hand geändert wurde, und warnt vor dem Überschreiben. | S | M2 |
-| FR-G07 | Kategorien, Tooltips und `meta`-Angaben (ClampMin, Units) werden gesetzt, damit die Properties im Details-Panel sauber aussehen. | S | M1 |
+| FR-G07 | Kategorien, Tooltips und `meta`-Angaben (ClampMin, Units) werden gesetzt, damit die Properties im Details-Panel sauber aussehen. `Units` nur mit Einheiten, die Unreal kennt, sonst steht die Einheit im Tooltip. | S | M1 |
 | FR-G08 | Die Ausgabe lässt sich ohne Plugin als Text kopieren oder als ZIP exportieren. | M | M1 |
 | FR-G09 | Ziel-Modul und Ordner im Projekt sind wählbar (z. B. `Source/MyGame/Systems/`). | S | M2 |
 
