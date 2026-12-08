@@ -72,4 +72,4 @@ Vorschläge für neue Presets und Funktionen sind ausdrücklich willkommen. Sieh
 
 ## Lizenz
 
-Noch nicht festgelegt. Bis eine Lizenz im Repo liegt, gelten die normalen Urheberrechte.
+[MIT](LICENSE). Der Code, den das Tool in deinem Projekt erzeugt, gehört dir und unterliegt keinen Auflagen.

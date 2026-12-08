@@ -96,4 +96,4 @@ Die Issue-Vorlagen nutzen diese Labels. `bug` und `enhancement` gibt es standard
 
 ## 5. Lizenz
 
-Noch offen. Vorschlag und Optionen stehen im Pull Request bzw. in der Projekt-Unterhaltung. Sobald entschieden, kommt eine `LICENSE`-Datei ins Repo und der Abschnitt im README wird angepasst.
+Entschieden: MIT, siehe [LICENSE](../LICENSE). GitHub erkennt die Datei automatisch und zeigt die Lizenz in der Seitenleiste.

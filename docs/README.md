@@ -43,4 +43,3 @@ Diese Punkte sind noch nicht entschieden und beeinflussen mehrere Dokumente:
 | Welche Unreal-Version ist Mindeststand? | UE 5.4 oder neuer | Plugin, Generator, Testmatrix |
 | Wird Multiplayer gebraucht? | Ja als optionaler Baustein „Replikation“, nicht Pflicht | Generator, Schnittstellen |
 | Technologie der App | Tauri mit TypeScript-Oberfläche (siehe [ADR 0004](adr/0004-app-technologie.md)) | App |
-| Lizenz | noch offen | Repo |
