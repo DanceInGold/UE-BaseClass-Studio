@@ -27,7 +27,9 @@ Ziel: Aus der App heraus Klassen zusammenstellen und den Code kopieren, ohne Unr
 - ✓ Build-Testmatrix: ~300 Kombinationen, in CI gegen Unreal-Stubs, lokal mit echtem UE 5.8 per `pnpm build:matrix` (Windows, macOS, Linux).
 - ✓ CI auf Windows, macOS und Linux.
 
-Offen aus M1: Der echte Matrix-Build mit Unreal ist auf macOS mit UE 5.8 zum ersten Mal gelaufen und im Header-Tool an `Units="kW"` gescheitert. Das ist behoben und als eigene Prüfung nachgebaut ([Entwicklung](11-entwicklung.md)). Ein vollständig grüner Lauf inklusive C++-Compiler steht noch aus. Der Schritt „Platzierung“ (FR-A04) kommt mit dem Plugin in M2/M3, weil er Workspace-Daten aus dem Editor braucht.
+Der echte Matrix-Build ist am 2026-12-08 auf macOS mit UE 5.8 durchgelaufen (`pnpm build:matrix`, rund 300 Klassen). Der erste Versuch scheiterte im Header-Tool an `Units="kW"`. Das ist behoben und als eigene Prüfung nachgebaut ([Entwicklung](11-entwicklung.md)). Ein Lauf unter Windows steht noch aus.
+
+Offen aus M1: Der Schritt „Platzierung“ (FR-A04) kommt mit dem Plugin in M2/M3, weil er Workspace-Daten aus dem Editor braucht.
 
 Anforderungen: FR-P01 bis FR-P10, FR-P12, FR-G01 bis FR-G05, FR-G07, FR-G08, FR-S01, FR-S02, FR-S05, FR-A02, NFR-01, NFR-08, NFR-09.
 
