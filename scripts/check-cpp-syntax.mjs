@@ -31,14 +31,38 @@ if (issues.some((i) => i.severity === 'error')) {
   process.exit(2);
 }
 
-async function findCompiler() {
+/**
+ * Sucht einen Compiler, der mit seiner eigenen Standardbibliothek zusammenpasst. Nur "ist installiert"
+ * reicht nicht: Auf Windows-Runnern liegt ein clang++ neben einer MSVC-Standardbibliothek, die eine
+ * neuere Clang-Version verlangt. Darum übersetzt jeder Kandidat erst eine Probe mit den Headern,
+ * die auch die Stubs benutzen.
+ */
+async function findCompiler(probeDir) {
+  const probe = join(probeDir, 'probe.cpp');
+  writeFileSync(probe, '#include <cstdint>\n#include <cmath>\n#include <utility>\n#include <vector>\n#include <limits>\n#include <functional>\n#include <type_traits>\nint main() { std::vector<int> v; return static_cast<int>(v.size()); }\n');
+  const rejected = [];
   for (const cxx of [process.env.CXX, 'clang++', 'g++'].filter(Boolean)) {
     try {
       await run(cxx, ['--version']);
+    } catch {
+      continue;
+    }
+    try {
+      await run(cxx, ['-std=c++20', '-fsyntax-only', probe]);
+      for (const r of rejected) console.log(`Hinweis: ${r.cxx} passt nicht zu seiner Standardbibliothek und wird übersprungen (${r.why}).`);
       return cxx;
-    } catch {}
+    } catch (e) {
+      const text = `${e.stderr ?? ''}${e.stdout ?? ''}`;
+      const why = text.split('\n').find((l) => /error/i.test(l))?.trim() ?? 'Probe lässt sich nicht übersetzen';
+      rejected.push({ cxx, why });
+    }
   }
-  console.error('Kein C++-Compiler gefunden (clang++ oder g++).');
+  if (rejected.length) {
+    console.error(`Kein brauchbarer C++-Compiler. Gefunden, aber die Probe mit der Standardbibliothek scheitert:\n${rejected.map((r) => `  ${r.cxx}: ${r.why}`).join('\n')}`);
+  } else {
+    console.error('Kein C++-Compiler gefunden (clang++ oder g++).');
+  }
+  rmSync(probeDir, { recursive: true, force: true });
   process.exit(2);
 }
 
@@ -81,9 +105,9 @@ async function pool(items, size, fn) {
   return results;
 }
 
-const cxx = await findCompiler();
 const keep = process.argv.includes('--keep');
 const work = mkdtempSync(join(tmpdir(), 'bcs-cpp-'));
+const cxx = await findCompiler(work);
 const stubs = join(root, 'tests', 'cpp-stubs');
 
 const workspace = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'workspace.json'), 'utf8'));

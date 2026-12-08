@@ -71,6 +71,8 @@ Alles läuft gleichwertig unter **Windows und macOS**, Linux wird mitgeprüft ([
 
 Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`.
 
+`pnpm check:cpp` nimmt den ersten Compiler, der eine kleine Probe mit der Standardbibliothek übersetzt, in der Reihenfolge Umgebungsvariable `CXX`, `clang++`, `g++`. Unter Windows benutzt clang++ die Standardbibliothek von Visual Studio, und die verlangt eine aktuelle Clang-Version. Passt das nicht zusammen, überspringt das Skript clang++ mit einem Hinweis und nimmt g++ (MinGW).
+
 Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 
 ## Befehle
