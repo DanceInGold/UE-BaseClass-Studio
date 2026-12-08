@@ -26,7 +26,7 @@ export function StepWrite() {
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [done, setDone] = useState<ApplyResult | null>(null);
   const [overwriteEdited, setOverwriteEdited] = useState(false);
-  const [busy, setBusy] = useState<'plan' | 'apply' | 'restart' | null>(null);
+  const [busy, setBusy] = useState<'plan' | 'apply' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   const folder = project.folder ?? '';
@@ -76,17 +76,6 @@ export function StepWrite() {
     } catch (e) {
       setPlan(null);
       setFailure(`${(e as Error).message} Bitte den Plan neu erstellen.`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const restart = async () => {
-    setBusy('restart');
-    try {
-      await bridge.request('editor.requestRestart', { reason: 'Neue Klassen von UE BaseClass Studio' });
-    } catch (e) {
-      setFailure((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -204,16 +193,13 @@ export function StepWrite() {
                   {done.written.length > 0 ? `${done.written.length} Dateien geschrieben, ${done.skipped.length} unberührt.` : 'Alles war schon aktuell, es wurde nichts geschrieben.'}
                 </div>
                 {done.written.length > 0 && done.needsFullBuild && (
-                  <>
-                    <p className="muted">
-                      Nächster Schritt: Editor schließen, Projekt bauen, Editor wieder öffnen. Beim Öffnen fragt Unreal von selbst, ob es die Module neu bauen soll. Die App verbindet sich danach wieder.
-                    </p>
-                    {hello?.capabilities.includes('restart') && (
-                      <div className="step-actions">
-                        <button disabled={busy !== null} onClick={() => void restart()}>{busy === 'restart' ? 'Starte neu …' : 'Editor jetzt neu starten'}</button>
-                      </div>
-                    )}
-                  </>
+                  <p className="muted">
+                    Nächster Schritt: Editor schließen, das Projekt in deiner IDE bauen, Editor wieder öffnen. Die App verbindet sich danach von selbst wieder.
+                    Ein Neustart allein reicht nicht, weil Unreal geänderte Quelldateien beim Öffnen nicht selbst baut. Den Build direkt aus der App bringt der nächste Teil von Meilenstein 2.
+                  </p>
+                )}
+                {done.written.length > 0 && !done.needsFullBuild && (
+                  <p className="muted">Es haben sich nur .cpp-Dateien geändert. Im Editor reicht Live Coding (Strg+Alt+F11).</p>
                 )}
               </div>
             )}

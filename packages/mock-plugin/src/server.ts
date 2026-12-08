@@ -36,6 +36,8 @@ export interface MockOptions {
   restartDelayMs?: number;
   /** Neues Token bei jedem Neustart, wie im echten Editor. Für die App im Browser abschaltbar. */
   rotateToken?: boolean;
+  /** Antworten als Binär-Frames mit UTF-8 schicken, so wie der WebSocket-Server von Unreal. Standard: Text. */
+  binaryFrames?: boolean;
   /** Festes Token statt eines zufälligen, nur für die Entwicklung. */
   token?: string;
   log?: (line: string) => void;
@@ -81,6 +83,8 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
   let port = 0;
   let closed = false;
   let restarting: Promise<void> | undefined;
+
+  const post = (socket: WebSocket, text: string) => socket.send(options.binaryFrames ? Buffer.from(text, 'utf8') : text);
 
   /** Löst einen Pfad relativ zum Projekt auf und stellt sicher, dass er nicht hinausführt. */
   function inProject(path: string): string {
@@ -184,11 +188,11 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
     try {
       msg = JSON.parse(text) as typeof msg;
     } catch {
-      socket.send(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: ErrorCode.ParseError, message: 'Kein gültiges JSON.' } }));
+      post(socket, JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: ErrorCode.ParseError, message: 'Kein gültiges JSON.' } }));
       return;
     }
     const id = typeof msg.id === 'number' ? msg.id : null;
-    const fail = (code: number, message: string) => socket.send(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }));
+    const fail = (code: number, message: string) => post(socket, JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }));
     if (id === null || typeof msg.method !== 'string') return fail(ErrorCode.InvalidRequest, 'Anfrage ohne id oder Methode.');
     const method = msg.method as MethodName;
     if (!Object.hasOwn(handlers, method)) return fail(ErrorCode.MethodNotFound, `Unbekannte Methode: ${msg.method}`);
@@ -200,7 +204,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
     try {
       const handler = handlers[method] as (params: unknown, socket: WebSocket) => unknown;
       const result = handler(msg.params ?? {}, socket);
-      socket.send(JSON.stringify({ jsonrpc: '2.0', id, result }));
+      post(socket, JSON.stringify({ jsonrpc: '2.0', id, result }));
     } catch (e) {
       if (e instanceof RpcError) {
         fail(e.code, e.message);
@@ -268,7 +272,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
     },
     emit(method, params) {
       const text = JSON.stringify({ jsonrpc: '2.0', method, params });
-      for (const socket of authed) socket.send(text);
+      for (const socket of authed) post(socket, text);
     },
     restart() {
       if (closed) return Promise.resolve();

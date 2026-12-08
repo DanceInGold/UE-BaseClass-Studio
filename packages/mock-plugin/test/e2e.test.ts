@@ -231,6 +231,26 @@ describe('Planen und Schreiben (FR-E01, FR-E05, FR-G06, FR-G09)', () => {
   });
 });
 
+describe('Binär-Frames wie vom WebSocket-Server in Unreal', () => {
+  it('versteht der Client genauso wie Text', async () => {
+    const other = mkdtempSync(join(tmpdir(), 'bcs-mock-bin-'));
+    const binary = await startMockPlugin({ projectDir: other, workspace, port: 0, binaryFrames: true });
+    try {
+      const events: string[] = [];
+      const c = client({ credentials: () => ({ port: binary.port, token: binary.token }), onEvent: (m) => events.push(m) });
+      expect((await c.connect()).project).toBe('SpaceGame');
+      expect((await c.request('workspace.getSnapshot', {})).workspace.blueprints.length).toBeGreaterThan(0);
+      await expect(c.request('generate.apply', { planId: 'gibt es nicht' })).rejects.toMatchObject({ code: ErrorCode.PlanStale });
+      binary.emit('workspace.changed', { changed: [] });
+      await until(() => events.includes('workspace.changed'));
+      c.close();
+    } finally {
+      await binary.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('Neustart des Editors (FR-E02)', () => {
   it('verbindet sich danach von selbst wieder, mit neuem Token', async () => {
     const seen: BridgeStatus[] = [];

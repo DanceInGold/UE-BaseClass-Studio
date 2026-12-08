@@ -23,6 +23,7 @@ export class BridgeError extends Error {
 /** Die Teile von WebSocket, die der Client braucht. Browser und Node 22 bringen sie mit. */
 interface SocketLike {
   readyState: number;
+  binaryType?: string;
   send(data: string): void;
   close(code?: number, reason?: string): void;
   onopen: ((ev: unknown) => void) | null;
@@ -123,6 +124,8 @@ export class BridgeClient {
     const { port, token } = await this.opts.credentials();
     const create = this.opts.createSocket ?? ((url: string) => new WebSocket(url) as unknown as SocketLike);
     const socket = create(`ws://127.0.0.1:${port}`);
+    // Der Server von Unreal schickt Binär-Frames mit UTF-8 darin, der Mock schickt Text. Beides muss gehen.
+    socket.binaryType = 'arraybuffer';
     this.socket = socket;
 
     await new Promise<void>((resolve, reject) => {
@@ -131,7 +134,7 @@ export class BridgeClient {
       socket.onclose = () => reject(new BridgeError(`Unter Port ${port} antwortet kein Editor.`, ErrorCode.InternalError));
     });
     socket.onerror = null;
-    socket.onmessage = (ev) => this.receive(String(ev.data));
+    socket.onmessage = (ev) => this.receive(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data as ArrayBuffer));
     socket.onclose = () => this.lost(socket);
 
     const hello = await this.send('session.hello', { token, appVersion: this.opts.appVersion, protocolVersion: PROTOCOL_VERSION });

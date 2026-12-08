@@ -34,6 +34,8 @@ sequenceDiagram
 
 ## Nachrichtenformat
 
+Jede Nachricht ist ein JSON-Text in UTF-8. Der Client nimmt Text-Frames und Binär-Frames an, weil der WebSocket-Server in Unreal Binär-Frames schickt.
+
 Anfrage der App:
 
 ```json
@@ -83,7 +85,7 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 | `session.hello`, `session.ping` | Client, Mock | |
 | `workspace.getSnapshot` | Client, Mock | Antwort: `workspace` und `deepScan` (`done`, `total`) |
 | `generate.plan`, `generate.apply` | Client, Mock | siehe unten |
-| `editor.requestRestart` | Client, Mock | der Mock ist kurz weg und kommt mit neuem Token wieder |
+| `editor.requestRestart` | Client, Mock | der Mock ist kurz weg und kommt mit neuem Token wieder. Die App bietet es noch nicht an, weil ein Neustart ohne Build nichts bringt. Der Build aus der App kommt mit Teil 2 |
 | `workspace.changed`, `workspace.scanProgress`, `editor.closing` | Client, Mock | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt |
 | `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.liveCoding`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
