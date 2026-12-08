@@ -1,6 +1,6 @@
 # Preset-Katalog
 
-Stand der ersten Version: **Systembasis**, **acht Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
+Stand der ersten Version: **Systembasis**, **neun Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
 
 Legende in den Tabellen:
 
@@ -24,6 +24,7 @@ flowchart TB
         drive[Antrieb<br/><i>Actor Component</i>]
         power[Energie<br/><i>Actor Component</i>]
         display[Anzeige<br/><i>User Widget</i>]
+        terminal[Terminal<br/><i>User Widget</i>]
         health[Lebenspunkte und Schaden<br/><i>Actor Component</i>]
         none[Leer<br/><i>Actor</i>]
     end
@@ -42,11 +43,12 @@ flowchart TB
 | Preset | Standard-Grundtyp | Funktionen | Empfohlene Bausteine | Multiplayer | Seite |
 |---|---|---|---|---|---|
 | Erfassungssystem | Scene Component | Liste in Reichweite (Tag oder Klasse, nach Entfernung), Auswahl, Status, Kontakte, Freund-Feind, Abtastwinkel, Störbarkeit | Ziele finden | 🟢 ja | [erfassung.md](erfassung.md) |
-| Turmsystem | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen, richtet sich auf das Ziel des Erfassungssystems aus | Ausrichten, Werte lesen | 🟡 eingeschränkt | [turm.md](turm.md) |
+| Turmsystem | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen, richtet sich auf das Ziel des Erfassungssystems oder einen übergebenen Ausrichtungspunkt aus | Ausrichten, Werte lesen | 🟡 eingeschränkt | [turm.md](turm.md) |
 | Navigation | Actor Component | Wegpunkte, Kurs, Autopilot, Kollisionswarnung | | 🟢 ja | [navigation.md](navigation.md) |
 | Antrieb | Actor Component | Schub, Treibstoff, Boost | | 🟡 eingeschränkt | [antrieb.md](antrieb.md) |
 | Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
 | Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | ⚪ lokal | [anzeige.md](anzeige.md) |
+| Terminal | User Widget | Bedienpult aus Modulen: Lageanzeige, zoombare Kontaktkarte, Kontakt an das Turmsystem übergeben, Live-Status aller Komponenten | | 🟡 eingeschränkt | [terminal.md](terminal.md) |
 | Lebenspunkte und Schaden | Actor Component | Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch, Ersatz-Kollision, Reaktionen bei Zerstörung, Unreal-Schaden, Reparatur | Replikation (optional) | 🟢 ja | [health.md](health.md) |
 | Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | 🟢 ja | [leer.md](leer.md) |
 

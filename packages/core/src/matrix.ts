@@ -79,7 +79,7 @@ function wireInputs(catalog: Catalog, project: Project): void {
 /**
  * Die Paar-Kombinationen oben ändern keine Parameter. Hier kommen die Parameter dazu, die anderen
  * Code erzeugen: Filter der Zielsuche (Tag, Klasse, beides, keiner) und das Ziel von „Auf Ziel ausrichten“
- * aus einer gelesenen Ausgabe.
+ * aus einer gelesenen Ausgabe, auch zusammen mit einem Ausrichtungspunkt von außen.
  */
 function addParameterVariants(catalog: Catalog, classes: ClassSpec[]): void {
   const extra: ClassSpec[] = [];
@@ -95,6 +95,9 @@ function addParameterVariants(catalog: Catalog, classes: ClassSpec[]): void {
   let turret = createClass(catalog, 'turret', 'X', 'SceneComponent');
   for (const id of ['rotate', 'consume', 'decide']) turret = enableFeature(catalog, turret, id).spec;
   extra.push({ ...turret, features: { ...turret.features, rotate: { ...turret.features.rotate, targetFrom: 'input' } } });
+  // Ausrichtungspunkt von außen zusammen mit gelesenem Ziel: Vorrang-Ausdruck mit beiden Zweigen
+  const aimed = enableFeature(catalog, turret, 't_aim').spec;
+  extra.push({ ...aimed, features: { ...aimed.features, rotate: { ...aimed.features.rotate, targetFrom: 'input' } } });
   extra.forEach((spec, i) => classes.push({ ...spec, name: `MV${String(i + 1).padStart(2, '0')}${cap(spec.preset)}` }));
 }
 

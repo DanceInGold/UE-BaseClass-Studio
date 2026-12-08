@@ -1,0 +1,66 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tm_aim",
+  "label": "Kontakt an Turmsystem übergeben",
+  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl auf der Karte oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat (Baustein „Ausrichtungspunkt von außen“).",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tm_map"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Die Übergabe ruft SetAimTarget direkt auf und wirkt nur, wo Authority ist (Standalone, Listen-Server). Für Clients fehlt noch ein Server-RPC."
+  },
+  "parameter": [
+    {
+      "key": "autoHandOver",
+      "label": "Bei jeder Wahl sofort übergeben",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "aimFunction",
+      "label": "Funktion im Turmsystem",
+      "typ": "string",
+      "standard": "SetAimTarget"
+    },
+    {
+      "key": "clearFunction",
+      "label": "Funktion zum Freigeben",
+      "typ": "string",
+      "standard": "ClearAimTarget"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** On: every selection on the map goes to the turret systems right away. Off: only HandOverSelectedContact does it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nbool bAutoHandOver = {{param.autoHandOver}};",
+      "/** Function a turret system needs to take an aim point (one actor parameter). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFName AimFunction = TEXT(\"{{param.aimFunction}}\");",
+      "/** Function that releases the aim point again. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFName ClearAimFunction = TEXT(\"{{param.clearFunction}}\");",
+      "/** Only components whose name contains this text. Empty: all turret systems of the actor. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFString TurretFilter;"
+    ],
+    "publicFunctions": [
+      "/** Components of the actor that take an aim point. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nTArray<UObject*> GetTurretSystems() const;",
+      "/** Hands a contact to the turret systems. Returns how many took it. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Turret\")\nint32 HandOverToTurret(AActor* Contact);",
+      "/** Hands the selected contact to the turret systems, e.g. from a button. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Turret\")\nint32 HandOverSelectedContact();",
+      "/** Releases the aim point of the turret systems. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Turret\")\nint32 ClearTurretAim();",
+      "UFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nAActor* GetHandedOverContact() const { return HandedOverContact.Get(); }",
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Turret\")\nvoid OnContactHandedOver(AActor* Contact, int32 TurretCount);"
+    ],
+    "protectedProperties": [
+      "TWeakObjectPtr<AActor> HandedOverContact;"
+    ],
+    "definitions": [
+      "TArray<UObject*> {{Class}}::GetTurretSystems() const\n{\n\tTArray<UObject*> Turrets;\n\tfor (UObject* Source : GetTerminalSources())\n\t{\n\t\tif (Source->FindFunction(AimFunction) && (TurretFilter.IsEmpty() || Source->GetName().Contains(TurretFilter)))\n\t\t{\n\t\t\tTurrets.Add(Source);\n\t\t}\n\t}\n\treturn Turrets;\n}",
+      "int32 {{Class}}::HandOverToTurret(AActor* Contact)\n{\n\tif (!Contact)\n\t{\n\t\treturn ClearTurretAim();\n\t}\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (CallTerminalFunction(Turret, AimFunction, Contact))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = Contact;\n\tfor (FTerminalContact& Known : Contacts)\n\t{\n\t\tKnown.bHandedOver = Known.Actor == Contact;\n\t}\n\tOnContactHandedOver(Contact, Count);\n\treturn Count;\n}",
+      "int32 {{Class}}::HandOverSelectedContact()\n{\n\tAActor* Selected = GetSelectedContact();\n\treturn Selected ? HandOverToTurret(Selected) : 0;\n}",
+      "int32 {{Class}}::ClearTurretAim()\n{\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (CallTerminalFunction(Turret, ClearAimFunction, nullptr))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = nullptr;\n\tfor (FTerminalContact& Known : Contacts)\n\t{\n\t\tKnown.bHandedOver = false;\n\t}\n\tOnContactHandedOver(nullptr, Count);\n\treturn Count;\n}"
+    ]
+  }
+}

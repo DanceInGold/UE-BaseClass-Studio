@@ -6,6 +6,7 @@
 | **App** | Die Desktop-Anwendung mit Oberfläche, Preset-Katalog und Generator. |
 | **Asset Registry** | Unreal-Index aller Assets. Liefert Metadaten, ohne Assets zu laden. |
 | **Ausgabe** | Wert eines Bausteins, der in die Daten-Struct kommt. |
+| **Ausrichtungspunkt** | Actor, auf den sich ein Turmsystem ausrichtet, wenn ihn jemand von außen übergibt (z. B. das Terminal). Hat Vorrang vor der eigenen Zielsuche. |
 | **Base** | Die generierte Klasse (`…Base`), die das Tool jederzeit überschreiben darf. |
 | **Baustein** | Kleinste Einheit des Preset-Systems, in der Oberfläche „Funktion“ genannt. |
 | **.bcsproj** | Projektdatei des Tools mit allen Klassen eines Arbeitsstands. |
@@ -13,6 +14,7 @@
 | **Daten-Struct** | Generierte `USTRUCT` `F<Name>Data` mit allen Ausgaben einer Klasse. |
 | **Eigene Klasse** | Die Unterklasse der Base, die dem Nutzer gehört und nie überschrieben wird. |
 | **Grundtyp** | Unreal-Basisklasse: Actor, Actor Component, Scene Component, User Widget. |
+| **Kontakt** | Actor, den ein Erfassungssystem in Reichweite erfasst hat. Erscheint im Terminal auf der Kontaktkarte. |
 | **Leser** | Klasse, die per „Werte lesen von …“ Daten eines Anbieters oder vorhandener C++-Klassen nutzt. |
 | **Live Coding** | Unreal-Funktion zum Neukompilieren im laufenden Editor. Reicht nicht für neue reflektierte Typen. |
 | **Mock-Plugin** | Node-Server, der das Plugin-Protokoll mit Beispieldaten nachspielt. |
@@ -23,6 +25,7 @@
 | **Slot** | Stelle in der generierten Klasse, an die ein Baustein Code liefert (Properties, BeginPlay, Tick …). |
 | **Subobject Data Subsystem** | Unreal-Editor-API zum Lesen und Ändern des Component-Baums eines Blueprints. |
 | **Systembasis** | Bausteine, die jedes Schiffssystem haben kann: Zustand, Energiebedarf, Schaden. |
+| **Terminal** | Bedienpult-Widget aus Modulen (Lage, Kontaktkarte, Übergabe an das Turmsystem, Live-Status), das Werte per Name aus den Komponenten seines Actors liest. |
 | **UBT** | UnrealBuildTool, baut C++-Module. |
 | **Workspace-Analyse** | Untersuchung des Unreal-Projekts durch das Plugin. |
 | **World Partition** | Unreal-System für große Welten, bei dem Actors in eigenen Dateien liegen. |

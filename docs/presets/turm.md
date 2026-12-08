@@ -17,6 +17,7 @@ Dreh- und Schwenktürme, Geschütze, Werfer. Fokus auf Zustand und Bedingungen. 
 | **Reichweite** `t_range` | | | `Range` (cm) | `IsInRange` | |
 | **Nachladen** `t_reload` | | Munition | `ReloadTime`, `bReloading` | `Reload` | `bReloading` |
 | **Debug und Konsolenbefehle** `t_debug` | ✓ | | `bDrawDebug` | `LogTurret`, Konsolenbefehle `bcs.<Kurzname>.*` | ersetzt die allgemeine Debug-Anzeige. Nicht in Shipping-Builds |
+| **Ausrichtungspunkt von außen** `t_aim` | | Auf Ziel ausrichten | | `SetAimTarget`, `ClearAimTarget`, `GetAimTarget`, Event `OnAimTargetChanged` | `AimTarget` |
 
 ## Wann darf gefeuert werden?
 
@@ -50,6 +51,8 @@ Der allgemeine Baustein **Auf Ziel ausrichten** (`rotate`) hat den Parameter *Zi
 | **Eigene Zielsuche** (Standard) | nimmt `GetBestTarget()` aus dem Baustein *Ziele finden* der eigenen Klasse. Ohne diesen Baustein gibt es kein Ziel und der Generator warnt |
 | **Gelesenes Ziel** | nimmt das Feld `SelectedTarget` aus dem Baustein *Werte lesen von …*. Der Turm braucht dann keine eigene Suche |
 
+Mit dem Baustein **Ausrichtungspunkt von außen** (`t_aim`) kann zusätzlich jemand anderes dem Turm einen Actor als Ziel geben, zum Beispiel das [Terminal](terminal.md), wenn dort ein Kontakt auf der Karte angeklickt wird. Solange ein solcher Punkt gesetzt ist, hat er Vorrang vor beiden Zielen oben. `ClearAimTarget` gibt ihn frei, dann gilt wieder die eingestellte Zielquelle. Mit `t_aim` braucht der Turm gar keine eigene Zielquelle mehr, der Generator warnt dann nicht.
+
 Einrichten für das zweite: Im Turm *Werte lesen von …* einschalten, als Quelle das Erfassungssystem wählen (z. B. am selben Schiff), den Wert `SelectedTarget` anhaken und bei *Auf Ziel ausrichten* das Ziel auf *Gelesenes Ziel* stellen. Der Turm dreht sich dann zu dem Actor, den das Erfassungssystem gewählt hat. Wechselt die Auswahl (automatisch oder per `SelectTarget`), folgt der Turm. Ohne Auswahl, bei gestörtem oder ausgeschaltetem Erfassungssystem bleibt er stehen.
 
 ```mermaid
@@ -71,6 +74,8 @@ Mit `t_debug` (Standard an) lässt sich der Turm im laufenden Spiel über die Ko
 | `bcs.Turret.List [Filter]` | schreibt den Zustand ins Output Log: online, Munition, Feuerbereitschaft, Hitze, Nachladen, Modus, aktuelles Ziel (je nachdem, welche Bausteine aktiv sind) |
 | `bcs.Turret.Fire [Filter]` | feuert einmal und meldet, ob `CanFire` es erlaubt hat (mit *Feuern und Feuerrate*) |
 | `bcs.Turret.Reload [Filter]` | startet das Nachladen (mit *Nachladen*) |
+| `bcs.Turret.Aim <ActorName> [Filter]` | richtet auf den ersten Actor der Welt aus, dessen Name den Text enthält (mit *Ausrichtungspunkt von außen*) |
+| `bcs.Turret.AimClear [Filter]` | gibt den Ausrichtungspunkt wieder frei (mit *Ausrichtungspunkt von außen*) |
 | `bcs.Turret.Debug 1` | zeichnet für alle Reichweite, Zielrichtung (grün) und die Linie zum Ziel (rot). `0` schaltet ab |
 
 Pro Instanz gibt es die Anzeige über das Häkchen `bDrawDebug` im Details-Panel und das Loggen aus Blueprints über `LogTurret`. Befehle, CVar und Anzeige werden in Shipping-Builds nicht mitgebaut. `Fire` aus der Konsole wirkt nur, wo der Rechner Authority hat.

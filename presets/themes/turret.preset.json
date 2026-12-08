@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "turret",
   "label": "Turmsystem",
-  "beschreibung": "Dreh- und Schwenkturm mit Munition, Feuerrate und Hitze. Richtet sich auf das Ziel des Erfassungssystems aus.",
+  "beschreibung": "Dreh- und Schwenkturm mit Munition, Feuerrate und Hitze. Richtet sich auf das Ziel des Erfassungssystems aus oder auf einen Ausrichtungspunkt, den z. B. ein Terminal übergibt.",
   "standardGrundtyp": "SceneComponent",
   "beispielName": "TurretComponent",
   "klassenGruppe": "Ship",
@@ -14,7 +14,8 @@
     "t_heat",
     "t_range",
     "t_reload",
-    "t_debug"
+    "t_debug",
+    "t_aim"
   ],
   "standardAktiv": [
     "sys_state",

@@ -11,6 +11,8 @@
 typedef int32_t int32;
 typedef int64_t int64;
 typedef uint8_t uint8;
+typedef uint32_t uint32;
+typedef uint64_t uint64;
 typedef char16_t TCHAR;
 
 #define TEXT(x) u##x
@@ -26,6 +28,7 @@ class UClass;
 #define WITH_EDITOR 1
 #define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
+#define UE_DOUBLE_PI (3.141592653589793238462643383279502884197169399)
 /** Wertet die Argumente aus, ohne dass ein Komma-Ausdruck mit unbenutzten Werten entsteht. */
 template <typename... Args>
 inline void BcsIgnoreLogArgs(const Args&...) {}
@@ -46,6 +49,8 @@ public:
 	static FString Printf(const TCHAR*, Args...) { return FString(); }
 	bool operator==(const FString&) const { return true; }
 	bool operator!=(const FString&) const { return false; }
+	FString& operator+=(const FString&) { return *this; }
+	void Reset() {}
 };
 
 class FName
@@ -108,6 +113,7 @@ struct FVector
 	FVector operator*(double) const { return *this; }
 	bool operator!=(const FVector&) const { return false; }
 	FVector GetSafeNormal() const { return *this; }
+	double Size() const { return 0; }
 	FRotator Rotation() const;
 	FString ToString() const { return FString(); }
 };
@@ -117,8 +123,12 @@ inline const FVector FVector::ForwardVector;
 struct FRotator
 {
 	double Pitch = 0, Yaw = 0, Roll = 0;
+	FRotator() = default;
+	FRotator(double InPitch, double InYaw, double InRoll) : Pitch(InPitch), Yaw(InYaw), Roll(InRoll) {}
 	static const FRotator ZeroRotator;
 	static double NormalizeAxis(double A) { return A; }
+	static double ClampAxis(double A) { return A; }
+	FVector UnrotateVector(const FVector& V) const { return V; }
 	FQuat Quaternion() const;
 	bool operator!=(const FRotator&) const { return false; }
 	FString ToString() const { return FString(); }
@@ -135,6 +145,27 @@ inline FRotator FVector::Rotation() const { return FRotator(); }
 struct FTransform
 {
 	FQuat InverseTransformRotation(const FQuat& Q) const { return Q; }
+};
+
+struct FVector2D
+{
+	double X = 0, Y = 0;
+	FVector2D() = default;
+	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	static const FVector2D ZeroVector;
+	static double Distance(const FVector2D&, const FVector2D&) { return 0; }
+	double Size() const { return 0; }
+	FVector2D operator-(const FVector2D&) const { return *this; }
+	FVector2D operator+(const FVector2D&) const { return *this; }
+	FVector2D operator*(double) const { return *this; }
+};
+inline const FVector2D FVector2D::ZeroVector;
+
+struct FLinearColor
+{
+	float R = 0, G = 0, B = 0, A = 1;
+	FLinearColor() = default;
+	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
 };
 
 struct FColor
@@ -163,7 +194,12 @@ struct FMath
 	static bool IsNearlyEqual(float A, float B, float Tolerance = 1.e-4f) { return std::fabs(A - B) <= Tolerance; }
 	static float Fmod(float A, float B) { return std::fmod(A, B); }
 	static float Cos(float A) { return std::cos(A); }
+	static double Cos(double A) { return std::cos(A); }
+	static double Sin(double A) { return std::sin(A); }
+	static double Atan2(double Y, double X) { return std::atan2(Y, X); }
 	static float DegreesToRadians(float A) { return A; }
+	static double DegreesToRadians(double A) { return A; }
+	static double RadiansToDegrees(double A) { return A; }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
 	static FRotator RInterpConstantTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float Speed) { return Target; }
 };
@@ -183,6 +219,7 @@ public:
 	template <typename U> void Add(U&&) {}
 	template <typename U> void AddUnique(U&&) {}
 	bool Contains(const T&) const { return false; }
+	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
 	void Init(const T&, int32) {}
 	void SetNum(int32) {}
 	void Sort() {}
@@ -232,10 +269,16 @@ template <typename T, typename U> T* Cast(U* In) { return static_cast<T*>(static
 
 class UWorld;
 class UClass;
+class UFunction;
 
 class UObject
 {
 public:
+	UClass* GetClass() const { return nullptr; }
+	uint32_t GetUniqueID() const { return 0; }
+	UFunction* FindFunction(FName) const { return nullptr; }
+	virtual void ProcessEvent(UFunction*, void*) {}
+	bool IsA(const UClass*) const { return true; }
 	virtual ~UObject() = default;
 	virtual UWorld* GetWorld() const { return nullptr; }
 	FString GetName() const { return FString(); }
@@ -287,5 +330,12 @@ public:
 	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
 
 struct FTimerHandle {};
+
+/** In Unreal aus HAL/UnrealMemory.h, das CoreMinimal mitbringt. */
+struct FMemory
+{
+	static void Memzero(void*, size_t) {}
+};
+#define FMemory_Alloca(Size) (static_cast<void*>(nullptr))
 
 #include "Templates/SubclassOf.h"

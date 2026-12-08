@@ -15,6 +15,7 @@ public:
 	FVector GetActorLocation() const { return FVector(); }
 	FRotator GetActorRotation() const { return FRotator(); }
 	FVector GetActorForwardVector() const { return FVector(); }
+	FVector GetVelocity() const { return FVector(); }
 	bool SetActorRotation(const FRotator&) { return true; }
 	bool HasAuthority() const { return true; }
 	bool ActorHasTag(FName) const { return false; }
