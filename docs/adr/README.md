@@ -7,6 +7,7 @@ Jede größere Entscheidung bekommt ein kurzes Dokument: Kontext, Entscheidung, 
 | [0001](0001-plugin-plus-app.md) | Editor-Plugin plus separate App | angenommen |
 | [0002](0002-presets-als-daten.md) | Presets als JSON-Daten, nicht als Code | angenommen |
 | [0003](0003-base-plus-eigene-klasse.md) | Generierte Base plus eigene Klasse | angenommen |
-| [0004](0004-app-technologie.md) | App mit Tauri und TypeScript | vorgeschlagen |
+| [0004](0004-app-technologie.md) | App mit Tauri, TypeScript und React | angenommen |
+| [0005](0005-zweistufige-pruefung.md) | Erzeugten Code in zwei Stufen prüfen | angenommen |
 
 Vorlage für neue ADRs: [0000-vorlage.md](0000-vorlage.md)

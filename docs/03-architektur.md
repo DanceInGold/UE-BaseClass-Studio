@@ -127,7 +127,9 @@ sequenceDiagram
     A-->>N: Fertig: URadarComponent hängt an BP_PlayerShip/RadarMast
 ```
 
-## Repository-Struktur (geplant)
+## Repository-Struktur
+
+Stand M1 sind `app/`, `packages/core`, `presets/`, `examples/` und `tests/` angelegt ([11 Entwicklung](11-entwicklung.md)). `packages/protocol`, `packages/mock-plugin` und `plugin/` folgen mit M2.
 
 ```text
 UE-BaseClass-Studio/

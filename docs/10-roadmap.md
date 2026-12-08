@@ -4,7 +4,7 @@ Meilensteine bauen aufeinander auf. Jeder endet mit etwas Benutzbarem.
 
 ```mermaid
 flowchart LR
-    M0[M0 Konzept<br/>✓ Preview<br/>✓ Doku] --> M1[M1 Kern<br/>Generator + Presets<br/>Offline-App]
+    M0[M0 Konzept<br/>✓ Preview<br/>✓ Doku] --> M1[M1 Kern ✓<br/>Generator + Presets<br/>Offline-App]
     M1 --> M2[M2 Verbindung<br/>Plugin + Protokoll<br/>Dateien schreiben, Build]
     M2 --> M3[M3 Blueprint-Integration<br/>Components einhängen<br/>Tags, Level]
     M3 --> M4[M4 Ausbau<br/>mehrere Quellen<br/>Projekt-Presets, BP-Variablen]
@@ -16,15 +16,17 @@ flowchart LR
 - Interaktive [Preview](../prototype/preview/index.html) mit sieben Presets, Workspace-Mock und Live-C++.
 - Diese Dokumentation.
 
-## M1 Kern
+## M1 Kern ✓
 
 Ziel: Aus der App heraus Klassen zusammenstellen und den Code kopieren, ohne Unreal.
 
-- Monorepo-Gerüst (`app/`, `packages/core`, `presets/`).
-- Preset-Schema und die sieben Presets als JSON.
-- `@bcs/core`: Regel-Engine, Generator, CLI, Snapshot-Tests.
-- App im Offline-Modus mit der neuen, schrittweisen Oberfläche und einem Beispiel-Workspace.
-- Erste Build-Testmatrix lokal per Skript.
+- ✓ Monorepo-Gerüst (`app/`, `packages/core`, `presets/`), pnpm-Workspaces.
+- ✓ Preset-Schema und die sieben Presets als JSON, dazu 31 Bausteine.
+- ✓ `@bcs/core`: Regel-Engine, Generator, ZIP-Export, CLI, Snapshot-Tests.
+- ✓ App im Offline-Modus mit vier Schritten (Klasse, Funktionen, Schnittstellen, Code), Live-Vorschau und Beispiel-Workspace. Tauri-Hülle baut.
+- ✓ Build-Testmatrix: ~300 Kombinationen, in CI gegen Unreal-Stubs, lokal mit echtem UE 5.8 per `scripts/build-matrix.ps1`.
+
+Offen aus M1: Der echte Matrix-Build mit Unreal ist geschrieben, aber noch nicht auf einer Engine gelaufen. Das holen wir zu Beginn von M2 nach, sobald ein Rechner mit UE 5.8 bereitsteht. Der Schritt „Platzierung“ (FR-A04) kommt mit dem Plugin in M2/M3, weil er Workspace-Daten aus dem Editor braucht.
 
 Anforderungen: FR-P01 bis FR-P10, FR-P12, FR-G01 bis FR-G05, FR-G07, FR-G08, FR-S01, FR-S02, FR-S05, FR-A02, NFR-01, NFR-08, NFR-09.
 

@@ -1,0 +1,209 @@
+# 11 Entwicklung
+
+Wie das Repo aufgebaut ist, wie man es baut und testet und in welchen Formaten Arbeitsstände und Workspace-Daten gespeichert werden. Stand: Meilenstein 1.
+
+## Repository
+
+```text
+UE-BaseClass-Studio/
+├── app/                      Desktop-App: React-Oberfläche (Vite) in einer Tauri-Hülle
+│   ├── src/                  Oberfläche: Schritte, Vorschau, Zustand
+│   └── src-tauri/            Rust-Hülle (ab M2 Systemzugriff: Dateien, UBT, Editor)
+├── packages/
+│   └── core/                 @bcs/core: Katalog, Regel-Engine, Generator, ZIP, CLI
+├── presets/
+│   ├── schema/               JSON-Schemas für Presets und Bausteine
+│   ├── themes/               *.preset.json  (7 Themen-Presets)
+│   └── bausteine/            *.baustein.json (31 Bausteine)
+├── examples/spacegame/       Beispiel-Arbeitsstand (.bcsproj) und Workspace-Schnappschuss
+├── tests/
+│   ├── snapshots/            Erwartete Generator-Ausgaben, eine Datei pro erzeugter Datei
+│   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
+│   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
+├── scripts/                  check-cpp-syntax.mjs, build-matrix.ps1
+├── prototype/preview/        Preview aus der Konzeptphase
+└── docs/
+```
+
+```mermaid
+flowchart LR
+    subgraph Daten
+        PR[(presets/*.json)]
+        SC[(presets/schema)]
+        EX[(examples/)]
+    end
+    subgraph Core["packages/core (@bcs/core)"]
+        CAT[catalog.ts<br/>Laden + Schema + Prüfung]
+        RUL[rules.ts<br/>Regel-Engine]
+        GEN[generator.ts<br/>Code erzeugen]
+        TPL[template.ts<br/>Platzhalter]
+        ZIP[zip.ts]
+        CLI[cli.ts]
+        MAT[matrix.ts]
+    end
+    subgraph App["app"]
+        UI[React-Oberfläche]
+        TAU[Tauri-Hülle]
+    end
+    PR --> CAT
+    SC --> CAT
+    CAT --> RUL --> GEN
+    TPL --> GEN
+    GEN --> ZIP
+    CAT & RUL & GEN & ZIP --> UI
+    CAT & GEN & MAT --> CLI
+    UI --> TAU
+    EX --> UI
+    EX --> CLI
+```
+
+## Voraussetzungen
+
+| Werkzeug | Version | Wofür |
+|---|---|---|
+| Node.js | 22 oder neuer | alles in TypeScript |
+| pnpm | 10 (über `corepack enable`) | Monorepo |
+| clang++ oder g++ | C++20 | Syntaxprüfung des erzeugten Codes |
+| Rust | stabil | nur für die Desktop-Hülle (`pnpm --filter @bcs/app tauri dev`) |
+| Unreal Engine | 5.8 | nur für den echten Matrix-Build |
+
+Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`.
+
+## Befehle
+
+| Befehl | Was passiert |
+|---|---|
+| `pnpm install` | Abhängigkeiten installieren |
+| `pnpm dev` | App im Browser auf `http://localhost:1420`, Offline-Modus mit Beispiel-Workspace |
+| `pnpm --filter @bcs/app tauri dev` | App als Desktop-Fenster |
+| `pnpm build` | Generator und App bauen |
+| `pnpm test` | Unit- und Snapshot-Tests |
+| `pnpm typecheck` | TypeScript prüfen |
+| `pnpm validate:presets` | Presets gegen Schema und Regeln prüfen |
+| `pnpm check:cpp` | Alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren |
+| `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
+| `scripts/build-matrix.ps1 -EngineDir <UE>` | Testmatrix mit echtem Unreal bauen (Windows) |
+
+Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
+
+## Kommandozeile
+
+```text
+pnpm bcs validate                                   Katalog prüfen
+pnpm bcs list                                       Presets und Bausteine auflisten
+pnpm bcs new radar ShipRadarComponent > ship.bcsproj    Arbeitsstand mit einer Klasse anlegen
+pnpm bcs generate ship.bcsproj                      Code auf die Konsole
+pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems   Dateien schreiben
+pnpm bcs generate ship.bcsproj --zip out/ship.zip   als ZIP
+pnpm bcs matrix --out tests/matrix/Source/BcsMatrix/Matrix   Testmatrix erzeugen
+```
+
+`generate --out` überschreibt nur Dateien, die dem Tool gehören (`Generated/…`). Eigene Klassen werden übersprungen, wenn sie schon existieren. Rückgabewert 1 bei Fehlern, damit Skripte und CI abbrechen.
+
+## Formate
+
+### Arbeitsstand `.bcsproj`
+
+Ab M2 speichert die App ihn neben der `.uproject`, in M1 über „Speichern“ als Download. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen.
+
+```json
+{
+  "format": "bcsproj",
+  "version": 1,
+  "module": "SpaceGame",
+  "classes": [
+    {
+      "name": "TurretComponent",
+      "preset": "weapon",
+      "baseType": "SceneComponent",
+      "features": {
+        "sys_state": {},
+        "w_ammo": { "maxAmmo": 60 },
+        "w_rate": {},
+        "finder": { "tag": "Enemy", "radius": 8000 },
+        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["HostileCount"] },
+        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0 }
+      }
+    }
+  ]
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `module` | Unreal-Modul, daraus das Export-Makro (`SPACEGAME_API`) |
+| `classes[].name` | Klassenname ohne Präfix. Das Tool ergänzt `A` oder `U` |
+| `classes[].preset` | ID des Themen-Presets |
+| `classes[].baseType` | `Actor`, `ActorComponent`, `SceneComponent` oder `UserWidget` |
+| `classes[].features` | aktive Bausteine, jeweils mit geänderten Parametern |
+| `consume.source` | `gen:<Klasse>` für eine generierte Klasse, `cpp:<C++-Klasse>` für vorhandenes C++ |
+| `decide.value` | `own:<Ausgabe>` für einen eigenen Wert, `in:<Feld>` für einen gelesenen |
+
+### Workspace-Schnappschuss
+
+In M1 kommt er aus einer Datei (Beispiel: `examples/spacegame/workspace.json`), ab M2 vom Plugin über `workspace.getSnapshot`. Das Format ist bewusst identisch, damit die App nicht unterscheiden muss.
+
+```mermaid
+classDiagram
+    class Workspace {
+        format = "bcs-workspace"
+        version = 1
+        project : string
+        engineVersion : string
+        modules : string[]
+        levels : string[]
+    }
+    class Blueprint {
+        name, path, parent
+        levels : string[]
+        tags : string[]
+        variables : string[]
+    }
+    class Component {
+        name, class
+        parent?
+    }
+    class Widget {
+        name, path, parent
+    }
+    class CppClass {
+        name
+        kind : Actor | Pawn | Character | ActorComponent | SceneComponent | Object
+        include : string
+        module : string
+    }
+    class Property {
+        type, name
+    }
+    Workspace *-- Blueprint
+    Workspace *-- Widget
+    Workspace *-- CppClass
+    Blueprint *-- Component
+    CppClass *-- Property
+```
+
+M1 nutzt daraus die Tags (Vorschläge und Warnung bei unbekanntem Tag), die C++-Klassen als Quellen für „Werte lesen von …“ und deren Namen für die Kollisionsprüfung. Blueprints und Level werden ab M3 für die Platzierung gebraucht.
+
+## Wie die Prüfungen zusammenspielen
+
+```mermaid
+flowchart TD
+    E[Änderung an Preset, Baustein oder Generator] --> V[validate:presets<br/>Schema, Verweise, Zyklen, Templates]
+    V --> T[test<br/>Regeln, Determinismus, Snapshots,<br/>300 Kombinationen ohne Fehler, nur ASCII]
+    T --> S[check:cpp<br/>jede Kombination kompiliert<br/>gegen Unreal-Stubs]
+    S --> CI{{CI auf jedem PR}}
+    CI --> M[build-matrix.ps1<br/>echter UE-5.8-Build,<br/>lokal oder eigener Runner]
+    M --> OK([NFR-01 erfüllt])
+```
+
+Die Stufen sind nach Kosten sortiert. Die ersten drei laufen in Sekunden auf jedem Rechner und in CI. Die Stubs prüfen Syntax, Signaturen, Overrides und Member, aber nicht UHT, Makros und echte Include-Pfade. Das kann nur der Build mit Unreal ([ADR 0005](adr/0005-zweistufige-pruefung.md)).
+
+## Ein neues Preset hinzufügen
+
+1. Bausteine als `presets/bausteine/<id>.baustein.json` anlegen. Format und Platzhalter: [Preset-System](04-preset-system.md#dateiformat).
+2. Preset als `presets/themes/<id>.preset.json` anlegen, Themen-Bausteine in `funktionen` auflisten.
+3. `pnpm validate:presets`, dann `pnpm test` (legt Snapshots für das neue Preset an) und `pnpm check:cpp`.
+4. Einmal `scripts/build-matrix.ps1` mit Unreal laufen lassen.
+5. Seite im [Preset-Katalog](presets/README.md) ergänzen.
+
+In der App lassen sich eigene Preset- und Baustein-Dateien ohne Neubau über „Presets hinzufügen“ laden (FR-P12). Bei gleicher ID gewinnt die geladene Datei.

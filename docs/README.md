@@ -14,6 +14,7 @@ flowchart TD
     R --> PR[08 Protokoll App ↔ Plugin]
     A --> GR[09 Grenzen und Risiken]
     GR --> RM[10 Roadmap]
+    RM --> DEV[11 Entwicklung]
     R -.-> ADR[ADRs]
 ```
 
@@ -30,6 +31,7 @@ flowchart TD
 | [08 Protokoll App ↔ Plugin](08-protokoll-app-plugin.md) | WebSocket, JSON-RPC, Methoden, Mock |
 | [09 Grenzen und Risiken](09-grenzen-und-risiken.md) | Machbarkeit, Einschränkungen, Risiken |
 | [10 Roadmap](10-roadmap.md) | Meilensteine M0 bis M5 |
+| [11 Entwicklung](11-entwicklung.md) | Repo, Befehle, CLI, Formate `.bcsproj` und Workspace, Prüfungen |
 | [ADRs](adr/README.md) | Architekturentscheidungen |
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
@@ -41,9 +43,8 @@ flowchart TD
 | Unreal-Version | **UE 5.8** als Zielversion | Plugin, Generator, Testmatrix |
 | Multiplayer | **Vorerst nicht geplant.** Jedes Preset und jeder Baustein ist trotzdem gekennzeichnet, ob er multiplayerfähig ist (siehe [Preset-Katalog](presets/README.md#multiplayer-tauglichkeit)). Der Baustein „Replikation“ bleibt optional | Generator, Schnittstellen, Katalog |
 | Lizenz | MIT | Repo |
+| Technologie der App | Tauri 2, TypeScript, React mit Vite ([ADR 0004](adr/0004-app-technologie.md)) | App |
 
 ## Offene Fragen
 
-| Frage | Annahme bis zur Klärung | Betrifft |
-|---|---|---|
-| Technologie der App | Tauri mit TypeScript-Oberfläche (siehe [ADR 0004](adr/0004-app-technologie.md)) | App |
+Derzeit keine. Neue Fragen bitte als Issue.

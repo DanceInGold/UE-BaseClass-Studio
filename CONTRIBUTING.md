@@ -1,6 +1,6 @@
 # Mitmachen
 
-Danke, dass du helfen willst. Das Projekt ist in der Konzeptphase, darum sind gerade **Ideen für Presets und Funktionen** am wertvollsten.
+Danke, dass du helfen willst. Generator, Katalog und Offline-App stehen (Meilenstein 1). Besonders wertvoll sind gerade **Ideen für Presets und Funktionen** und Rückmeldungen, ob der erzeugte Code in echten Projekten kompiliert. Wie man das Repo baut und testet: [Entwicklung](docs/11-entwicklung.md).
 
 ## Wege zum Beitragen
 
@@ -21,7 +21,8 @@ Danke, dass du helfen willst. Das Projekt ist in der Konzeptphase, darum sind ge
 
 - **Sprache:** Doku und Oberfläche auf Deutsch. Code-Bezeichner und Code-Kommentare im erzeugten C++ auf Englisch, damit sie zu Unreal passen. Kommentare im Tool-Code dürfen Deutsch sein.
 - **C++:** [Unreal Coding Standard](https://dev.epicgames.com/documentation/en-us/unreal-engine/epic-cplusplus-coding-standard-for-unreal-engine) (Tabs, Präfixe `A`, `U`, `F`, `E`, `I`, `b` für bool).
-- **TypeScript:** Formatierung per Prettier, sobald die App existiert.
+- **TypeScript:** strikter Modus, Logik gehört nach `@bcs/core`, die Oberfläche ruft sie nur auf.
+- **Vor jedem PR:** `pnpm validate:presets`, `pnpm typecheck`, `pnpm test`, `pnpm check:cpp`. CI prüft dasselbe.
 - **Diagramme:** Mermaid direkt im Markdown, damit GitHub sie rendert und sie mit dem Code versioniert sind.
 - **Entscheidungen:** Wer eine Architekturentscheidung ändert, legt ein neues ADR unter `docs/adr/` an.
 
@@ -32,4 +33,6 @@ Ein Preset ist eine Datei mit Funktionsbausteinen. Bevor du eins schreibst, lies
 1. erlaubte Grundtypen (Actor, Component, Scene, Widget),
 2. Abhängigkeiten („benötigt“) und Ausschlüsse,
 3. Ausgaben, falls andere Klassen den Wert lesen sollen,
-4. mindestens einen erfolgreichen Build in Unreal für die betroffenen Kombinationen.
+4. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `scripts/build-matrix.ps1` mit Unreal.
+
+Schritt für Schritt: [Ein neues Preset hinzufügen](docs/11-entwicklung.md#ein-neues-preset-hinzufügen).
