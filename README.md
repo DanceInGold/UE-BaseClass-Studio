@@ -2,15 +2,21 @@
 
 **Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Radar, Waffe, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
 
-> **Status:** Meilenstein 1 fertig. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Das Unreal-Plugin folgt mit [Meilenstein 2](docs/10-roadmap.md).
+> **Status:** Meilenstein 1 fertig, Meilenstein 2 in Arbeit. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Die App kann sich schon verbinden und Dateien in ein Projekt schreiben, bisher gegen ein Mock-Plugin. Das Unreal-Plugin selbst ist der nächste Schritt ([Roadmap](docs/10-roadmap.md)).
 
 ## Schnellstart
 
 ```bash
 corepack enable
 pnpm install
-pnpm --filter @bcs/core build
+pnpm build:packages
 pnpm dev                 # App im Browser: http://localhost:1420
+```
+
+Verbindung und Schreiben ohne Unreal ausprobieren, in einem zweiten Terminal:
+
+```bash
+pnpm mock                # spielt den Editor und gibt einen Link zum Verbinden aus
 ```
 
 Ohne Oberfläche, über die Kommandozeile:

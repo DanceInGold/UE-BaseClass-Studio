@@ -3,6 +3,7 @@ import type { Project, Workspace } from '@bcs/core';
 import { useStudio } from '../context';
 import { download, readJsonFiles } from '../util';
 import { sampleProject, sampleWorkspace } from '../data';
+import { ConnectionPill } from './Connection';
 
 export function Header({ workspaceName, showPreview }: { workspaceName: string; showPreview: boolean }) {
   const { project, dispatch, workspace } = useStudio();
@@ -17,7 +18,7 @@ export function Header({ workspaceName, showPreview }: { workspaceName: string; 
       <div className="brand">
         <span className="logo" aria-hidden>◆</span>
         <span>UE BaseClass Studio</span>
-        <span className="badge" title="Ohne Unreal-Verbindung. Workspace-Daten kommen aus einer Datei.">Offline</span>
+        <ConnectionPill />
       </div>
       <label className="module">
         Modul

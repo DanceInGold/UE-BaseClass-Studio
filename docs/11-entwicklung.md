@@ -8,9 +8,11 @@ Wie das Repo aufgebaut ist, wie man es baut und testet und in welchen Formaten A
 UE-BaseClass-Studio/
 ├── app/                      Desktop-App: React-Oberfläche (Vite) in einer Tauri-Hülle
 │   ├── src/                  Oberfläche: Schritte, Vorschau, Zustand
-│   └── src-tauri/            Rust-Hülle (ab M2 Systemzugriff: Dateien, UBT, Editor)
+│   └── src-tauri/            Rust-Hülle: liest die Sitzungsdatei des Plugins, später UBT und Editor-Start
 ├── packages/
-│   └── core/                 @bcs/core: Katalog, Regel-Engine, Generator, ZIP, CLI
+│   ├── core/                 @bcs/core: Katalog, Regel-Engine, Generator, ZIP, CLI
+│   ├── protocol/             @bcs/protocol: Nachrichten App ↔ Plugin, JSON-Schema, Client
+│   └── mock-plugin/          @bcs/mock-plugin: spielt das Unreal-Plugin, für Entwicklung und Tests
 ├── presets/
 │   ├── schema/               JSON-Schemas für Presets und Bausteine
 │   ├── themes/               *.preset.json  (7 Themen-Presets)
@@ -80,7 +82,9 @@ Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 | Befehl | Was passiert |
 |---|---|
 | `pnpm install` | Abhängigkeiten installieren |
+| `pnpm build:packages` | Generator, Protokoll und Mock-Plugin bauen. `typecheck`, `test` und `mock` rufen das selbst auf |
 | `pnpm dev` | App im Browser auf `http://localhost:1420`, Offline-Modus mit Beispiel-Workspace |
+| `pnpm mock` | Mock-Plugin starten: spielt den Editor und gibt einen Link aus, mit dem sich die App im Browser verbindet |
 | `pnpm --filter @bcs/app tauri dev` | App als Desktop-Fenster |
 | `pnpm build` | Generator und App bauen |
 | `pnpm test` | Unit- und Snapshot-Tests |
@@ -114,13 +118,13 @@ pnpm bcs generate ship.bcsproj --zip out/ship.zip   als ZIP
 pnpm bcs matrix --out tests/matrix/Source/BcsMatrix/Matrix   Testmatrix erzeugen
 ```
 
-`generate --out` überschreibt nur Dateien, die dem Tool gehören (`Generated/…`). Eigene Klassen werden übersprungen, wenn sie schon existieren. Rückgabewert 1 bei Fehlern, damit Skripte und CI abbrechen.
+`generate --out` überschreibt nur Dateien, die dem Tool gehören (`Generated/…`). Eigene Klassen werden übersprungen, wenn sie schon existieren. Erzeugte Dateien, die jemand von Hand geändert hat, bleiben ebenfalls, bis `--overwrite-edited` gesetzt ist. Rückgabewert 1 bei Fehlern, damit Skripte und CI abbrechen.
 
 ## Formate
 
 ### Arbeitsstand `.bcsproj`
 
-Ab M2 speichert die App ihn neben der `.uproject`, in M1 über „Speichern“ als Download. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen.
+Die App speichert ihn über „Speichern“ als Download, das Speichern neben der `.uproject` folgt in M2 Teil 3. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen. Das optionale Feld `folder` nennt den Unterordner im Modul, in den geschrieben wird (z. B. `"folder": "Systems"`).
 
 ```json
 {

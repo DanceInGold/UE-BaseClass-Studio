@@ -9,11 +9,14 @@ import { StepClass } from './components/StepClass';
 import { StepFeatures } from './components/StepFeatures';
 import { StepInterfaces } from './components/StepInterfaces';
 import { StepCode } from './components/StepCode';
+import { StepWrite } from './components/StepWrite';
+import { useBridge } from './bridge';
 import { FileViewer } from './components/FileViewer';
 import { Toasts } from './components/Toasts';
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
+  const bridge = useBridge(dispatch);
   const loaded = useMemo(() => buildCatalog(state.extraPresets), [state.extraPresets]);
   const { catalog } = loaded;
 
@@ -43,11 +46,12 @@ export function App() {
     spec,
     classIssues: spec ? result.issues.filter((i) => i.className === spec.name) : [],
     dispatch,
+    bridge,
     update,
   };
 
   const previewFiles = spec ? result.files.filter((f) => f.className === spec.name && f.owner === 'tool') : [];
-  const showPreview = state.showPreview && state.step !== 'code' && !!spec;
+  const showPreview = state.showPreview && state.step !== 'code' && state.step !== 'write' && !!spec;
   const stepIndex = STEPS.findIndex((s) => s.id === state.step);
 
   return (
@@ -61,7 +65,7 @@ export function App() {
               <ol className="stepper">
                 {STEPS.map((s, i) => (
                   <li key={s.id}>
-                    <button className={`stepper-item ${s.id === state.step ? 'active' : ''} ${i < stepIndex ? 'done' : ''}`} onClick={() => dispatch({ type: 'step', step: s.id })} aria-current={s.id === state.step ? 'step' : undefined}>
+                    <button className={`stepper-item ${s.id === state.step ? 'active' : ''} ${i < stepIndex ? 'done' : ''}`} onClick={() => dispatch({ type: 'step', step: s.id })} title={`${s.label}: ${s.hint}`} aria-current={s.id === state.step ? 'step' : undefined}>
                       <span className="num">{i + 1}</span>
                       <span className="stepper-text">
                         <span className="stepper-label">{s.label}</span>
@@ -75,6 +79,7 @@ export function App() {
               {state.step === 'features' && <StepFeatures />}
               {state.step === 'interfaces' && <StepInterfaces />}
               {state.step === 'code' && <StepCode />}
+              {state.step === 'write' && <StepWrite />}
             </>
           ) : (
             <div className="empty-state">Noch keine Klasse. Links mit „Neue Klasse“ anfangen.</div>

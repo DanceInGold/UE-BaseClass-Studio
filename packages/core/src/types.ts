@@ -106,6 +106,8 @@ export interface Project {
   version: 1;
   /** Name des Unreal-Moduls, daraus entsteht das Export-Makro, z. B. SpaceGame → SPACEGAME_API. */
   module: string;
+  /** Unterordner im Modul, in den die Dateien geschrieben werden, z. B. `Systems` (FR-G09). Fehlt er, landen sie direkt im Modulordner. */
+  folder?: string;
   classes: ClassSpec[];
 }
 

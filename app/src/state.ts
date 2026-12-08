@@ -1,12 +1,13 @@
 import type { CatalogFile, ClassSpec, FeatureChange, Project, Workspace } from '@bcs/core';
 import { sampleProject, sampleWorkspace } from './data';
 
-export type Step = 'class' | 'features' | 'interfaces' | 'code';
+export type Step = 'class' | 'features' | 'interfaces' | 'code' | 'write';
 export const STEPS: { id: Step; label: string; hint: string }[] = [
   { id: 'class', label: 'Klasse', hint: 'Name, Preset und Grundtyp' },
   { id: 'features', label: 'Funktionen', hint: 'An- und abschalten, Parameter' },
   { id: 'interfaces', label: 'Schnittstellen', hint: 'Ausgaben, Werte lesen, Entscheidung' },
   { id: 'code', label: 'Code', hint: 'Dateien prüfen, kopieren, exportieren' },
+  { id: 'write', label: 'Schreiben', hint: 'Ins Unreal-Projekt schreiben' },
 ];
 
 export interface Toast {
@@ -33,6 +34,7 @@ export type Action =
   | { type: 'removeClass'; index: number }
   | { type: 'updateClass'; index: number; spec: ClassSpec; changes?: FeatureChange[]; labels?: Record<string, string> }
   | { type: 'setModule'; module: string }
+  | { type: 'setFolder'; folder: string }
   | { type: 'loadProject'; project: Project }
   | { type: 'loadWorkspace'; workspace: Workspace | null; name: string }
   | { type: 'addPresets'; files: CatalogFile[] }
@@ -104,6 +106,10 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'setModule':
       return { ...state, project: { ...state.project, module: action.module } };
+    case 'setFolder': {
+      const { folder: _old, ...rest } = state.project;
+      return { ...state, project: action.folder ? { ...rest, folder: action.folder } : rest };
+    }
     case 'loadProject':
       return { ...state, project: action.project, selected: 0, step: 'class' };
     case 'loadWorkspace':

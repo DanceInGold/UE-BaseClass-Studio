@@ -24,6 +24,7 @@ Befehle:
   generate <projekt.bcsproj>       Code erzeugen
       --workspace <datei>          Workspace-Schnappschuss (für Quellen aus vorhandenem C++)
       --out <ordner>               Dateien schreiben (eigene Klassen werden nie überschrieben)
+      --overwrite-edited           Auch erzeugte Dateien überschreiben, die von Hand geändert wurden
       --zip <datei>                Alles als ZIP speichern
   matrix --out <ordner>            Klassen für die Build-Testmatrix erzeugen
       --module <Name>              Modulname (Standard: BcsMatrix)
@@ -80,6 +81,7 @@ function main(argv: string[]): number {
       base: { type: 'string' },
       module: { type: 'string' },
       json: { type: 'boolean' },
+      'overwrite-edited': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -134,16 +136,20 @@ function main(argv: string[]): number {
     }
     case 'generate': {
       const [file] = rest;
-      if (!file) throw new ExitError('Aufruf: bcs generate <projekt.bcsproj> [--workspace datei] [--out ordner] [--zip datei]', 1);
+      if (!file) throw new ExitError('Aufruf: bcs generate <projekt.bcsproj> [--workspace datei] [--out ordner] [--overwrite-edited] [--zip datei]', 1);
       const catalog = load(values.presets);
       const project = readJson(file) as Project;
       const workspace = values.workspace ? (readJson(values.workspace) as Workspace) : undefined;
       const result = generateProject(catalog, project, workspace);
       printIssues(result.issues);
       if (values.out) {
-        const report = writeFiles(values.out, result.files);
+        const report = writeFiles(values.out, result.files, { handEdited: values['overwrite-edited'] ? 'overwrite' : 'keep' });
         for (const p of report.written) console.log(`geschrieben   ${p}`);
         for (const p of report.skipped) console.log(`übersprungen  ${p} (gehört dir)`);
+        for (const k of report.kept) {
+          console.log(`behalten      ${k.path} (${k.reason === 'handEdited' ? 'von Hand geändert, mit --overwrite-edited überschreiben' : 'stammt nicht vom Tool'})`);
+        }
+        if (report.unchanged.length) console.log(`unverändert   ${report.unchanged.length} Dateien`);
       }
       if (values.zip) {
         mkdirSync(dirname(resolve(values.zip)), { recursive: true });
@@ -164,7 +170,7 @@ function main(argv: string[]): number {
       printIssues(result.issues.filter((i) => i.severity === 'error'));
       mkdirSync(values.out, { recursive: true });
       writeFileSync(join(values.out, 'matrix.bcsproj'), JSON.stringify(project, null, 2) + '\n');
-      const report = writeFiles(values.out, result.files.map((f) => ({ ...f, owner: 'tool' as const })));
+      const report = writeFiles(values.out, result.files.map((f) => ({ ...f, owner: 'tool' as const })), { force: true });
       console.log(`${project.classes.length} Klassen, ${report.written.length} Dateien in ${values.out}`);
       return result.issues.some((i) => i.severity === 'error') ? 1 : 0;
     }

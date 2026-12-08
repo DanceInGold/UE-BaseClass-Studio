@@ -3,6 +3,7 @@ import { BASE_INFO, apiMacro, asciiText, checkClassName, classNames, shortName, 
 import { checkRules, orderedActive, resolvedParams } from './rules.js';
 import { renderTemplate, TemplateError } from './template.js';
 import { canonicalJson, fnv1a } from './hash.js';
+import { stampContent } from './stamp.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
 import { checkUhtRules } from './uht.js';
 
@@ -679,6 +680,11 @@ export function generateProject(catalog: Catalog, project: Project, workspace?: 
       '',
     ].join('\n');
     files.push({ path: `${GENERATED_DIR}/${SHARED_HEADER}.h`, content, owner: 'tool' });
+  }
+
+  // Prüfsumme in den Kopfkommentar, damit Änderungen von Hand auffallen (FR-G06, siehe stamp.ts)
+  for (const f of files) {
+    if (f.owner === 'tool') f.content = stampContent(f.content);
   }
 
   // Regeln des Unreal Header Tool, die erst ein echter Build melden würde (siehe uht.ts)

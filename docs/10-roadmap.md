@@ -37,11 +37,28 @@ Anforderungen: FR-P01 bis FR-P10, FR-P12, FR-G01 bis FR-G05, FR-G07, FR-G08, FR-
 
 Ziel: Die App spricht mit dem Editor und schreibt echte Dateien.
 
-- Plugin-Gerüst mit Editor-Fenster und Bridge-Server.
-- Protokoll-Schema, Mock-Plugin.
-- Workspace: schneller Scan (Blueprints, Widgets, Level, C++).
-- `generate.plan` und `generate.apply`, Build-Ablauf mit Neustart.
-- Projektdatei `.bcsproj`.
+M2 entsteht in drei Teilen, damit jeder für sich prüfbar bleibt:
+
+**Teil 1: Protokoll, Mock und App ✓**
+
+- ✓ Protokoll als Paket `@bcs/protocol`: Typen, JSON-Schema, Client mit Anmeldung, Ping und automatischem Wiederverbinden.
+- ✓ Mock-Plugin `@bcs/mock-plugin` (`pnpm mock`): spielt den Editor, schreibt echte Dateien, simuliert den Neustart.
+- ✓ `generate.plan` und `generate.apply`: erst die Liste, dann die Bestätigung. Eigene Klassen und von Hand geänderte Dateien bleiben (FR-E01, FR-E05).
+- ✓ Prüfsumme im Kopfkommentar, damit Änderungen von Hand an erzeugten Dateien auffallen (FR-G06).
+- ✓ Zielordner im Modul wählbar und in der `.bcsproj` gespeichert (FR-G09).
+- ✓ App: Verbindungsstatus mit Projekt und Engine-Version, Workspace vom Editor, Schritt „Schreiben“ (FR-A01, FR-A03).
+
+**Teil 2: Unreal-Plugin**
+
+- Plugin-Gerüst mit Editor-Fenster und Bridge-Server (FR-E07).
+- Workspace: schneller Scan von Blueprints, Widgets, Level und C++ (FR-W01, FR-W02, FR-W06, FR-W07).
+- Dieselben Regeln fürs Schreiben wie im Mock, Build-Ablauf mit Neustart (FR-E02).
+
+**Teil 3: Oberfläche**
+
+- Graph aller Klassen und Verbindungen (FR-S07), Schritt „Platzierung“ (FR-A04).
+- Arbeitsstand `.bcsproj` neben der `.uproject` speichern und öffnen (FR-P11).
+- Quelle wählbar finden, Event oder Timer (FR-S03, FR-S04).
 
 Anforderungen: FR-P11, FR-G06, FR-G09, FR-S03, FR-S04, FR-S07, FR-W01, FR-W02, FR-W06, FR-W07, FR-E01, FR-E02, FR-E05, FR-E07, FR-A01, FR-A03, FR-A04.
 

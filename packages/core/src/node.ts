@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative, dirname, sep } from 'node:path';
 import { loadCatalog, type CatalogFile, type CatalogSchemas, type LoadedCatalog } from './catalog.js';
+import { planAt, type SkipReason } from './plan.js';
 import type { GeneratedFile } from './types.js';
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -52,21 +53,40 @@ export function loadCatalogFromDirs(dirs: string[]): LoadedCatalog {
 
 export interface WriteReport {
   written: string[];
+  /** Eigene Klassen des Nutzers, die schon existieren. */
   skipped: string[];
+  /** Erzeugte Dateien, die von Hand geändert wurden, und fremde Dateien am Zielort. Bleiben, wie sie sind. */
+  kept: { path: string; reason: SkipReason }[];
+  unchanged: string[];
+}
+
+export interface WriteOptions {
+  /** Von Hand geänderte Dateien des Tools überschreiben. Standard: behalten (FR-G06). */
+  handEdited?: 'keep' | 'overwrite';
+  /** Alles schreiben, ohne zu prüfen. Nur für Testdaten wie die Build-Matrix. */
+  force?: boolean;
 }
 
 /** Schreibt erzeugte Dateien. Dateien des Nutzers werden nie überschrieben (FR-G02). */
-export function writeFiles(outDir: string, files: GeneratedFile[]): WriteReport {
-  const report: WriteReport = { written: [], skipped: [] };
-  for (const f of files) {
-    const target = join(outDir, ...f.path.split('/'));
-    if (f.owner === 'user' && existsSync(target)) {
-      report.skipped.push(f.path);
-      continue;
-    }
+export function writeFiles(outDir: string, files: GeneratedFile[], options: WriteOptions = {}): WriteReport {
+  const report: WriteReport = { written: [], skipped: [], kept: [], unchanged: [] };
+  const abs = (path: string) => join(outDir, ...path.split('/'));
+  const write = (file: GeneratedFile) => {
+    const target = abs(file.path);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, f.content);
-    report.written.push(f.path);
+    writeFileSync(target, file.content);
+    report.written.push(file.path);
+  };
+  if (options.force) {
+    files.forEach(write);
+    return report;
+  }
+  const plan = planAt(files, (path) => (existsSync(abs(path)) ? readFileSync(abs(path), 'utf8') : undefined), { handEdited: options.handEdited ?? 'keep' });
+  for (const action of plan.actions) {
+    if (action.kind !== 'skipFile') write(files.find((f) => f.path === action.path)!);
+    else if (action.reason === 'userOwned') report.skipped.push(action.path);
+    else if (action.reason === 'unchanged') report.unchanged.push(action.path);
+    else report.kept.push({ path: action.path, reason: action.reason });
   }
   return report;
 }
