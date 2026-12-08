@@ -2,66 +2,34 @@
 
 Einstellungen, die nur über die GitHub-Oberfläche (oder mit Admin-Token) gesetzt werden können. Claude hatte dafür keinen Zugriff, deshalb hier zum Nachklicken. Dauer: etwa 5 Minuten.
 
-## 1. Ruleset für `main`
+## 1. Ruleset für `main` ✓
 
-Ziel: Niemand pusht direkt auf `main`, alles läuft über Pull Requests, `main` kann weder gelöscht noch per Force-Push überschrieben werden.
+Eingerichtet als Ruleset **`MainIsMine`** (Settings → Rules → Rulesets), Stand 2026-12-08:
 
-1. Repo öffnen → **Settings** → links **Rules** → **Rulesets**.
-2. **New ruleset** → **New branch ruleset**.
-3. **Ruleset Name:** `main schützen`
-4. **Enforcement status:** `Active`
-5. **Bypass list:** leer lassen. (Wenn du in Notfällen selbst direkt pushen willst: **Add bypass** → **Repository admin** → Modus „For pull requests only“ oder „Always“.)
-6. **Target branches** → **Add target** → **Include default branch**.
-7. Unter **Rules** anhaken:
-   - ✅ **Restrict deletions** (meist schon an)
-   - ✅ **Block force pushes** (meist schon an)
-   - ✅ **Require a pull request before merging**
-     - **Required approvals:** `0` (siehe unten, warum)
-     - ✅ **Require conversation resolution before merging**
-     - **Allowed merge methods:** nur `Squash`
-   - Später, sobald CI existiert: ✅ **Require status checks to pass** mit den CI-Jobs.
-8. **Create**.
+| Regel | Einstellung | Wirkung |
+|---|---|---|
+| Ziel | `refs/heads/main` | gilt nur für `main` |
+| Restrict creations | an | `main` kann nicht neu angelegt werden |
+| Restrict updates | an | nur Bypass-Akteure dürfen `main` verändern, auch per Merge |
+| Restrict deletions | an | `main` kann nicht gelöscht werden |
+| Block force pushes | an | Historie kann nicht überschrieben werden |
+| Require a pull request | an, 1 Approval | Änderungen von allen anderen laufen über PRs mit Freigabe |
+| Bypass | Repository-Admin (Thies) und die Claude-GitHub-App, Modus „Always“ | nur diese beiden können auf `main` mergen |
 
 ```mermaid
 flowchart LR
     F[Fremder Account] -- "kann nur forken<br/>und PR öffnen" --> PR[Pull Request]
     C[Claude] -- "Branch claude/… + PR" --> PR
     T[Thies] -- "Branch + PR" --> PR
-    PR -- "Merge: nur wer Schreibrecht hat" --> M[(main)]
-    X[Direkter Push / Force-Push / Löschen] -. blockiert .-> M
+    PR -- "Merge nur über Bypass:<br/>Thies oder Claude-App" --> M[(main)]
+    X[Fremde: Push, Force-Push, Löschen] -. blockiert .-> M
 ```
 
-**Wer kann mergen?** In einem persönlichen Repo hat nur der Besitzer Schreibrecht, plus alle, die du unter **Settings → Collaborators** einlädst. Fremde können auch bei einem öffentlichen Repo nur forken und Pull Requests öffnen, nie mergen. Claude arbeitet über die Claude-GitHub-App bzw. deine Verbindung und öffnet Pull Requests auf eigenen `claude/…`-Branches. Gemergt wird nur auf deine Anweisung.
+**Arbeitsweise:** Claude arbeitet trotz Bypass ausschließlich über Pull Requests auf eigenen `claude/…`-Branches und merged nur auf deine ausdrückliche Anweisung. Der Bypass-Modus „Always“ würde auch direkte Pushes erlauben. Wer das technisch ausschließen will, stellt den Bypass der Claude-App auf **„For pull requests only“**.
 
-**Warum 0 Approvals?** GitHub lässt niemanden seinen eigenen PR approven. Da du der einzige Maintainer bist, würde „1 Approval“ deine eigenen PRs blockieren. Die Pflicht zum Pull Request reicht als Schutz. Wenn später weitere Maintainer dazukommen, auf 1 erhöhen und **Require review from Code Owners** einschalten (die Datei `.github/CODEOWNERS` liegt schon bereit).
+**Approval-Pflicht:** GitHub lässt niemanden seinen eigenen PR freigeben. Da du im Bypass stehst, kannst du trotzdem mergen (GitHub fragt beim Merge, ob du die Regel umgehen willst). Kommen weitere Maintainer dazu, **Require review from Code Owners** einschalten; `.github/CODEOWNERS` liegt bereit.
 
-### Alternativ per Kommandozeile
-
-Mit der [GitHub CLI](https://cli.github.com/) und deinem eigenen Login:
-
-```bash
-gh api -X POST repos/DanceInGold/UE-BaseClass-Studio/rulesets --input - <<'JSON'
-{
-  "name": "main schützen",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "pull_request", "parameters": {
-        "required_approving_review_count": 0,
-        "dismiss_stale_reviews_on_push": false,
-        "require_code_owner_review": false,
-        "require_last_push_approval": false,
-        "required_review_thread_resolution": true,
-        "allowed_merge_methods": ["squash"]
-    } }
-  ],
-  "bypass_actors": []
-}
-JSON
-```
+**Kleine Abweichung zur Doku:** Im Ruleset sind alle Merge-Methoden erlaubt. CONTRIBUTING sieht Squash vor. Am einfachsten über die Repo-Einstellungen in Abschnitt 2 lösen (nur Squash erlauben), dann muss das Ruleset nicht angepasst werden.
 
 ## 2. Allgemeine Einstellungen
 
