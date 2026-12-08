@@ -21,3 +21,4 @@
 - [ ] Doku unter `docs/` passt noch (Anforderungen, Diagramme, Preset-Katalog)
 - [ ] Neue Presets oder Bausteine haben Regeln (erlaubte Grundtypen, benötigt, schließt aus)
 - [ ] Erzeugter Code wurde mindestens einmal in Unreal kompiliert, falls betroffen
+- [ ] Läuft unter Windows und macOS (CI ist auf allen Systemen grün, keine Shell- oder Pfad-Sonderfälle)

@@ -1,0 +1,46 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "r_sweep",
+  "label": "Sweep-Winkel",
+  "beschreibung": "Umlaufender Abtastwinkel, z. B. für die Animation im Display.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Rein optisch, jeder Rechner rechnet selbst."
+  },
+  "parameter": [
+    {
+      "key": "sweepSpeed",
+      "label": "Umlaufgeschwindigkeit",
+      "typ": "float",
+      "standard": 180,
+      "min": 0,
+      "einheit": "°/s"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "SweepAngle",
+      "ausdruck": "SweepAngle"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Radar\", meta=(Units=\"deg/s\"))\nfloat SweepSpeed = {{param.sweepSpeed}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Radar\")\nfloat SweepAngle = 0.f;"
+    ],
+    "tick": [
+      "SweepAngle = FMath::Fmod(SweepAngle + SweepSpeed * DeltaTime, 360.f);"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

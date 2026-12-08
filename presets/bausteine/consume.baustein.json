@@ -1,0 +1,100 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "consume",
+  "label": "Werte lesen von …",
+  "beschreibung": "Liest Werte einer anderen Klasse: einer generierten Klasse über ihr Event oder vorhandenem C++ per Timer.",
+  "gruppe": "allgemein",
+  "reihenfolge": 40,
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent",
+    "UserWidget"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Liest die replizierte Daten-Struct, Events kommen per OnRep_Data auch auf Clients."
+  },
+  "parameter": [
+    {
+      "key": "source",
+      "label": "Quelle",
+      "typ": "quelle",
+      "standard": ""
+    },
+    {
+      "key": "find",
+      "label": "Quelle finden",
+      "typ": "enum",
+      "standard": "owner",
+      "optionen": [
+        {
+          "wert": "owner",
+          "label": "Am selben Actor (bei Widgets: eigener Pawn)"
+        },
+        {
+          "wert": "tag",
+          "label": "Erster Actor mit Tag"
+        }
+      ]
+    },
+    {
+      "key": "findTag",
+      "label": "Tag der Quelle",
+      "typ": "tag",
+      "standard": "Friendly",
+      "sichtbarWenn": {
+        "param": "find",
+        "gleich": "tag"
+      }
+    },
+    {
+      "key": "fields",
+      "label": "Gelesene Werte",
+      "typ": "felder",
+      "standard": []
+    }
+  ],
+  "slots": {
+    "forward": [
+      "{{#if src.valid}}{{src.type}}{{/if}}"
+    ],
+    "includesCpp": [
+      "{{#if src.valid}}{{src.include}}{{/if}}",
+      "{{#if findByTag}}Kismet/GameplayStatics.h{{/if}}",
+      "{{#if src.polled}}Engine/World.h{{/if}}",
+      "{{#if src.polled}}TimerManager.h{{/if}}",
+      "{{#if base.widget}}GameFramework/Pawn.h{{/if}}"
+    ],
+    "publicProperties": [
+      "{{#if src.polled}}UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Input\", meta=(ClampMin=\"0.01\", Units=\"s\"))\nfloat PollInterval = 0.2f;{{/if}}"
+    ],
+    "publicFunctions": [
+      "{{#if src.generated}}UFUNCTION(BlueprintImplementableEvent, Category=\"Input\")\nvoid On{{src.short}}DataReceived(const {{src.dataStruct}}& Incoming);{{/if}}"
+    ],
+    "protectedProperties": [
+      "{{#if src.valid}}UPROPERTY(Transient, BlueprintReadOnly, Category=\"Input\")\nTObjectPtr<{{src.type}}> {{src.var}};{{/if}}",
+      "{{#if src.generated}}UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Input\")\n{{src.dataStruct}} Last{{src.short}}Data;{{/if}}",
+      "{{#if src.polled}}{{#each fields}}UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Input\")\n{{this.type}} Src{{this.name}}{{this.init}};{{#unless @last}}\n\n{{/unless}}{{/each}}{{/if}}",
+      "{{#if src.polled}}FTimerHandle PollTimer;{{/if}}"
+    ],
+    "protectedFunctions": [
+      "{{#if src.generated}}UFUNCTION()\nvoid Handle{{src.short}}Data(const {{src.dataStruct}}& Incoming);{{/if}}",
+      "{{#if src.polled}}void PollSource();{{/if}}"
+    ],
+    "beginPlay": [
+      "{{#if src.valid}}{{#if findByTag}}TArray<AActor*> Tagged;\nUGameplayStatics::GetAllActorsWithTag(this, TEXT(\"{{param.findTag}}\"), Tagged);\nfor (AActor* Candidate : Tagged)\n{\n{{#if src.isActor}}\tif ({{src.type}}* Found = Cast<{{src.type}}>(Candidate)){{else}}\tif ({{src.type}}* Found = Candidate->FindComponentByClass<{{src.type}}>()){{/if}}\n\t{\n\t\t{{src.var}} = Found;\n\t\tbreak;\n\t}\n}{{else}}{{#if src.isActor}}{{src.var}} = Cast<{{src.type}}>({{Owner}});{{else}}if (AActor* SourceOwner = {{Owner}})\n{\n\t{{src.var}} = SourceOwner->FindComponentByClass<{{src.type}}>();\n}{{/if}}{{/if}}{{/if}}",
+      "{{#if src.generated}}if ({{src.var}})\n{\n\t{{src.var}}->{{src.event}}.AddDynamic(this, &ThisClass::Handle{{src.short}}Data);\n\tHandle{{src.short}}Data({{src.var}}->GetData());\n}\nelse\n{\n\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no {{src.type}} found\"), *GetName());\n}{{/if}}",
+      "{{#if src.polled}}GetWorld()->GetTimerManager().SetTimer(PollTimer, this, &ThisClass::PollSource, PollInterval, true, 0.f);{{/if}}"
+    ],
+    "definitions": [
+      "{{#if src.generated}}void {{Class}}::Handle{{src.short}}Data(const {{src.dataStruct}}& Incoming)\n{\n\tLast{{src.short}}Data = Incoming;\n{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}\tOn{{src.short}}DataReceived(Incoming);\n}{{/if}}",
+      "{{#if src.polled}}void {{Class}}::PollSource()\n{\n\t// Reads public UPROPERTYs of {{src.type}} (found by the workspace analysis)\n\tif (!{{src.var}})\n\t{\n\t\treturn;\n\t}\n{{#each fields}}\tSrc{{this.name}} = {{src.var}}->{{this.name}};\n{{/each}}{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}}{{/if}}"
+    ]
+  },
+  "benoetigt": [],
+  "schliesstAus": [],
+  "ausgaben": []
+}

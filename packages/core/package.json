@@ -1,0 +1,38 @@
+{
+  "name": "@bcs/core",
+  "version": "0.1.0",
+  "description": "Preset-Logik, Regel-Engine und C++-Generator von UE BaseClass Studio. Kennt Unreal nicht und läuft in Node und im Browser.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    }
+  },
+  "bin": {
+    "bcs": "./dist/cli.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:update": "vitest run -u",
+    "cli": "node --enable-source-maps dist/cli.js"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "debug",
+  "label": "Debug-Anzeige",
+  "beschreibung": "Zeichnet Suchradius und Linie zum Ziel im Viewport.",
+  "gruppe": "allgemein",
+  "reihenfolge": 30,
+  "benoetigt": [
+    "finder"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Zeichnet nur lokal."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Standardmäßig an",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "DrawDebugHelpers.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "tick": [
+      "#if ENABLE_DRAW_DEBUG\nif (bDrawDebug)\n{\n\tDrawDebugSphere(GetWorld(), {{Location}}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n\tif (const AActor* Best = GetBestTarget())\n\t{\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);\n\t}\n}\n#endif"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "schliesstAus": [],
+  "ausgaben": []
+}

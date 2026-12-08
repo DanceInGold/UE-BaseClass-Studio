@@ -79,7 +79,7 @@ mindmap
 | FR-G04 | Die Code-Vorschau aktualisiert sich live bei jeder Änderung. | M | M1 |
 | FR-G05 | Der erzeugte Code ist deterministisch: gleiche Eingabe ergibt Byte für Byte gleiche Ausgabe. So bleiben Diffs im Repo des Nutzers klein. | M | M1 |
 | FR-G06 | Erzeugte Dateien tragen einen Kopfkommentar mit Tool-Version, Preset und Hash der Eingabe. Das Tool erkennt, wenn eine Base von Hand geändert wurde, und warnt vor dem Überschreiben. | S | M2 |
-| FR-G07 | Kategorien, Tooltips und `meta`-Angaben (ClampMin, Units) werden gesetzt, damit die Properties im Details-Panel sauber aussehen. | S | M1 |
+| FR-G07 | Kategorien, Tooltips und `meta`-Angaben (ClampMin, Units) werden gesetzt, damit die Properties im Details-Panel sauber aussehen. `Units` nur mit Einheiten, die Unreal kennt, sonst steht die Einheit im Tooltip. | S | M1 |
 | FR-G08 | Die Ausgabe lässt sich ohne Plugin als Text kopieren oder als ZIP exportieren. | M | M1 |
 | FR-G09 | Ziel-Modul und Ordner im Projekt sind wählbar (z. B. `Source/MyGame/Systems/`). | S | M2 |
 
@@ -137,7 +137,7 @@ mindmap
 |---|---|---|
 | NFR-01 | **Kompilierbarkeit:** Jede erlaubte Kombination aus Grundtyp und Funktionen kompiliert ohne Fehler und ohne Warnungen. Abgesichert durch eine Build-Testmatrix in CI. | M |
 | NFR-02 | **Engine-Version:** Zielversion ist UE 5.8. Ältere Versionen werden nicht unterstützt. Neue Minor-Versionen werden nachgezogen, sobald sie erscheinen; die Testmatrix läuft dann gegen 5.8 und die neueste Version. | M |
-| NFR-03 | **Plattform:** Plugin und App laufen unter Windows. macOS und Linux sind Soll. | M |
+| NFR-03 | **Plattform:** Plugin, App, Kommandozeile und Entwicklungs-Skripte laufen gleichwertig unter **Windows und macOS**. Der erzeugte Code baut auf beiden. Linux ist Soll und läuft in CI mit. Abgesichert durch CI auf allen drei Systemen ([ADR 0006](adr/0006-windows-und-macos-gleichwertig.md)). | M |
 | NFR-04 | **Antwortzeit:** Die Code-Vorschau aktualisiert sich in unter 100 ms nach einer Änderung. | S |
 | NFR-05 | **Analyse-Zeit:** Die Blueprint-Liste ist bei 10 000 Assets in unter 5 s da. Component-Bäume laden im Hintergrund nach, ohne den Editor zu blockieren. | S |
 | NFR-06 | **Keine Laufzeit-Abhängigkeit:** Der erzeugte Code braucht weder das Plugin noch die App. Das Plugin ist ein reines Editor-Modul. | M |

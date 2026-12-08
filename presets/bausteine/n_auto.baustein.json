@@ -1,0 +1,40 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "n_auto",
+  "label": "Autopilot",
+  "beschreibung": "Schalter mit Blueprint-Event.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Umschalten vom Client braucht einen Server-RPC."
+  },
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bAutopilot",
+      "ausdruck": "bAutopilot"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Navigation\")\nbool bAutopilot = false;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Navigation\")\nvoid SetAutopilot(bool bEnable);",
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Navigation\")\nvoid OnAutopilotChanged(bool bEnabled);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetAutopilot(bool bEnable)\n{\n\tif (bAutopilot != bEnable)\n\t{\n\t\tbAutopilot = bEnable;\n\t\tOnAutopilotChanged(bAutopilot);\n\t}\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": []
+}

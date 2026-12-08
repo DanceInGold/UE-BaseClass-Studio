@@ -1,0 +1,87 @@
+import type { BaseType, Catalog, ClassSpec, Project } from './types.js';
+import { availability, createClass, enableFeature, setBaseType } from './rules.js';
+import { listSources, listValueOptions } from './generator.js';
+
+/**
+ * Stellt Klassen für die Build-Testmatrix zusammen (NFR-01, docs/05-code-generierung.md):
+ * je Preset und erlaubtem Grundtyp die Standardauswahl, "alles an", jeden Baustein allein und
+ * paarweise Kombinationen aller Bausteine, die zusammen erlaubt sind. Alle Klassen landen in einem Projekt, damit ein Build
+ * pro Runde reicht.
+ */
+export function buildMatrixProject(catalog: Catalog, moduleName = 'BcsMatrix'): Project {
+  const classes: ClassSpec[] = [];
+  const add = (spec: ClassSpec): void => {
+    const key = `${spec.preset}|${spec.baseType}|${Object.keys(spec.features).sort().join(',')}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    classes.push({ ...spec, name: `M${String(classes.length + 1).padStart(3, '0')}${cap(spec.preset)}${shortBase(spec.baseType)}` });
+  };
+  const seen = new Set<string>();
+
+  for (const preset of catalog.presets) {
+    const bases = new Set<BaseType>([preset.standardGrundtyp, 'Actor', 'ActorComponent', 'SceneComponent', 'UserWidget']);
+    for (const base of bases) {
+      const def = createClass(catalog, preset.id, 'X', base);
+      if (base !== preset.standardGrundtyp && !Object.keys(def.features).length && preset.funktionen.length) continue;
+      add(def);
+      add(allOn(catalog, def));
+    }
+    // Paarweise: jedes Paar erlaubter Bausteine einmal gemeinsam an
+    for (const base of bases) {
+      const start = setBaseType(catalog, { name: 'X', preset: preset.id, baseType: preset.standardGrundtyp, features: {} }, base).spec;
+      const ids = availability(catalog, start).filter((a) => a.available).map((a) => a.feature.id);
+      // Jeder Baustein einmal allein (mit seinen Abhängigkeiten), damit auch "ohne die anderen" gebaut wird
+      for (const id of ids) add(enableFeature(catalog, start, id).spec);
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          let s = enableFeature(catalog, start, ids[i]!).spec;
+          const r = enableFeature(catalog, s, ids[j]!);
+          if (r.blocked) continue;
+          s = r.spec;
+          if (pairCovered(classes, preset.id, base, ids[i]!, ids[j]!)) continue;
+          add(s);
+        }
+      }
+    }
+  }
+  const project: Project = { format: 'bcsproj', version: 1, module: moduleName, classes };
+  wireInputs(catalog, project);
+  return project;
+}
+
+/** Verbindet "Werte lesen" mit einer generierten Quelle und "Entscheidung" mit einem Wert, damit auch dieser Code gebaut wird. */
+function wireInputs(catalog: Catalog, project: Project): void {
+  for (const c of project.classes) {
+    if ('consume' in c.features) {
+      const src = listSources(catalog, project, c.name).find((s) => s.generated && !project.classes.some((o) => o.name === c.name && s.key === `gen:${o.name}`));
+      if (src) c.features.consume = { ...c.features.consume, source: src.key, fields: src.fields.map((f) => f.name) };
+    }
+  }
+  for (const c of project.classes) {
+    if ('decide' in c.features) {
+      const opts = listValueOptions(catalog, project, c.name);
+      const pick = opts.find((o) => o.key.startsWith('in:')) ?? opts[0];
+      if (pick) c.features.decide = { ...c.features.decide, value: pick.key };
+    }
+  }
+}
+
+function allOn(catalog: Catalog, spec: ClassSpec): ClassSpec {
+  let s = spec;
+  for (const a of availability(catalog, s)) {
+    if (a.available) s = enableFeature(catalog, s, a.feature.id).spec;
+  }
+  return s;
+}
+
+function pairCovered(classes: ClassSpec[], preset: string, base: BaseType, a: string, b: string): boolean {
+  return classes.some((c) => c.preset === preset && c.baseType === base && a in c.features && b in c.features);
+}
+
+function cap(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function shortBase(t: BaseType): string {
+  return { Actor: 'Actor', ActorComponent: 'Component', SceneComponent: 'SceneComponent', UserWidget: 'Widget' }[t];
+}

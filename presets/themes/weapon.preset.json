@@ -1,0 +1,32 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "weapon",
+  "label": "Waffe",
+  "beschreibung": "Geschütz oder Werfer mit Munition, Feuerrate und Hitze.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "TurretComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "w_ammo",
+    "w_rate",
+    "w_heat",
+    "w_range",
+    "w_reload"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "sys_power",
+    "w_ammo",
+    "w_rate"
+  ],
+  "empfohleneModule": [
+    "finder",
+    "rotate"
+  ],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt."
+  }
+}

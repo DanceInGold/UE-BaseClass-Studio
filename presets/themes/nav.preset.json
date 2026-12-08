@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "nav",
+  "label": "Navigation",
+  "beschreibung": "Wegpunkte, Kurs, Autopilot und Kollisionswarnung.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "NavigationComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "n_way",
+    "n_head",
+    "n_auto",
+    "n_warn"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "sys_power",
+    "n_way",
+    "n_head"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Wegpunkte und Kurs laufen auf dem Server. Der Autopilot-Schalter braucht später einen Server-RPC."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sys_state",
+  "label": "Zustand und Event",
+  "beschreibung": "Offline, Online, Beschädigt plus Event bei jedem Wechsel.",
+  "gruppe": "system",
+  "reihenfolge": 10,
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "State wird repliziert, OnRep_State sendet das Event auch auf Clients."
+  },
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bOnline",
+      "ausdruck": "IsOnline()"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "EShipSystemState",
+        "code": "UENUM(BlueprintType)\nenum class EShipSystemState : uint8\n{\n\tOffline UMETA(DisplayName=\"Offline\"),\n\tOnline UMETA(DisplayName=\"Online\"),\n\tDamaged UMETA(DisplayName=\"Damaged\")\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSystemStateChanged, EShipSystemState, NewState);"
+      }
+    ],
+    "publicProperties": [
+      "UPROPERTY({{#if has.rep}}ReplicatedUsing=OnRep_State, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"System\")\nEShipSystemState State = EShipSystemState::Offline;",
+      "UPROPERTY(BlueprintAssignable, Category=\"System\")\nFOnSystemStateChanged OnStateChanged;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"System\")\nvoid SetState(EShipSystemState NewState);",
+      "UFUNCTION(BlueprintPure, Category=\"System\")\nbool IsOnline() const { return State == EShipSystemState::Online; }"
+    ],
+    "protectedFunctions": [
+      "{{#if has.rep}}UFUNCTION()\nvoid OnRep_State();{{/if}}"
+    ],
+    "beginPlay": [
+      "{{#if has.rep}}if ({{HasAuthority}})\n{\n\tSetState(EShipSystemState::Online);\n}{{else}}SetState(EShipSystemState::Online);{{/if}}"
+    ],
+    "definitions": [
+      "void {{Class}}::SetState(EShipSystemState NewState)\n{\n\tif (State == NewState)\n\t{\n\t\treturn;\n\t}\n\tState = NewState;\n\tOnStateChanged.Broadcast(State);\n}",
+      "{{#if has.rep}}void {{Class}}::OnRep_State()\n{\n\tOnStateChanged.Broadcast(State);\n}{{/if}}"
+    ],
+    "replicated": [
+      "State"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": []
+}

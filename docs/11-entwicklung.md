@@ -1,0 +1,262 @@
+# 11 Entwicklung
+
+Wie das Repo aufgebaut ist, wie man es baut und testet und in welchen Formaten Arbeitsstände und Workspace-Daten gespeichert werden. Stand: Meilenstein 1.
+
+## Repository
+
+```text
+UE-BaseClass-Studio/
+├── app/                      Desktop-App: React-Oberfläche (Vite) in einer Tauri-Hülle
+│   ├── src/                  Oberfläche: Schritte, Vorschau, Zustand
+│   └── src-tauri/            Rust-Hülle (ab M2 Systemzugriff: Dateien, UBT, Editor)
+├── packages/
+│   └── core/                 @bcs/core: Katalog, Regel-Engine, Generator, ZIP, CLI
+├── presets/
+│   ├── schema/               JSON-Schemas für Presets und Bausteine
+│   ├── themes/               *.preset.json  (7 Themen-Presets)
+│   └── bausteine/            *.baustein.json (31 Bausteine)
+├── examples/spacegame/       Beispiel-Arbeitsstand (.bcsproj) und Workspace-Schnappschuss
+├── tests/
+│   ├── snapshots/            Erwartete Generator-Ausgaben, eine Datei pro erzeugter Datei
+│   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
+│   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
+├── scripts/                  check-cpp-syntax.mjs, build-matrix.mjs (Node, laufen überall)
+├── prototype/preview/        Preview aus der Konzeptphase
+└── docs/
+```
+
+```mermaid
+flowchart LR
+    subgraph Daten
+        PR[(presets/*.json)]
+        SC[(presets/schema)]
+        EX[(examples/)]
+    end
+    subgraph Core["packages/core (@bcs/core)"]
+        CAT[catalog.ts<br/>Laden + Schema + Prüfung]
+        RUL[rules.ts<br/>Regel-Engine]
+        GEN[generator.ts<br/>Code erzeugen]
+        TPL[template.ts<br/>Platzhalter]
+        ZIP[zip.ts]
+        CLI[cli.ts]
+        MAT[matrix.ts]
+    end
+    subgraph App["app"]
+        UI[React-Oberfläche]
+        TAU[Tauri-Hülle]
+    end
+    PR --> CAT
+    SC --> CAT
+    CAT --> RUL --> GEN
+    TPL --> GEN
+    GEN --> ZIP
+    CAT & RUL & GEN & ZIP --> UI
+    CAT & GEN & MAT --> CLI
+    UI --> TAU
+    EX --> UI
+    EX --> CLI
+```
+
+## Voraussetzungen
+
+Alles läuft gleichwertig unter **Windows und macOS**, Linux wird mitgeprüft ([ADR 0006](adr/0006-windows-und-macos-gleichwertig.md)). Die Befehle sind auf allen Systemen dieselben.
+
+| Werkzeug | Version | Wofür | Windows | macOS |
+|---|---|---|---|---|
+| Node.js | 22 oder neuer | alles in TypeScript, alle Skripte | Installer von nodejs.org oder `winget install OpenJS.NodeJS.LTS` | `brew install node` |
+| pnpm | 10 | Monorepo | `corepack enable` | `corepack enable` |
+| clang++ oder g++ | C++20 | `pnpm check:cpp` | `winget install LLVM.LLVM` | `xcode-select --install` |
+| Rust | stabil | nur Desktop-Hülle (`tauri dev`) | rustup, dazu die „C++ Build Tools“ von Visual Studio | rustup, dazu die Xcode Command Line Tools |
+| Unreal Engine | 5.8 | nur `pnpm build:matrix` | Epic Games Launcher, dazu Visual Studio 2022 | Epic Games Launcher, dazu Xcode |
+
+Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`.
+
+`pnpm check:cpp` nimmt den ersten Compiler, der eine kleine Probe mit der Standardbibliothek übersetzt, in der Reihenfolge Umgebungsvariable `CXX`, `clang++`, `g++`. Unter Windows benutzt clang++ die Standardbibliothek von Visual Studio, und die verlangt eine aktuelle Clang-Version. Passt das nicht zusammen, überspringt das Skript clang++ mit einem Hinweis und nimmt g++ (MinGW).
+
+Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
+
+## Befehle
+
+| Befehl | Was passiert |
+|---|---|
+| `pnpm install` | Abhängigkeiten installieren |
+| `pnpm dev` | App im Browser auf `http://localhost:1420`, Offline-Modus mit Beispiel-Workspace |
+| `pnpm --filter @bcs/app tauri dev` | App als Desktop-Fenster |
+| `pnpm build` | Generator und App bauen |
+| `pnpm test` | Unit- und Snapshot-Tests |
+| `pnpm typecheck` | TypeScript prüfen |
+| `pnpm validate:presets` | Presets gegen Schema und Regeln prüfen |
+| `pnpm check:cpp` | Alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren |
+| `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
+| `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
+
+Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
+
+### Wenn die App nicht startet: „Cannot find native binding“
+
+Vite baut mit rolldown, und rolldown bringt für jedes Betriebssystem und jeden Prozessor ein eigenes natives Paket mit (ebenso lightningcss und die Tauri-CLI). pnpm installiert davon nur, was zum Rechner passt. Fehlt das passende Paket, bricht Vite beim Start ab.
+
+Zwei Ursachen sind bekannt: pnpm lief bei der Installation unter einem anderen Prozessor als Node, zum Beispiel über Rosetta als x64 auf einem Mac mit Apple Silicon, oder die Installation wurde unterbrochen.
+
+- **Vorbeugung:** `pnpm-workspace.yaml` legt mit `supportedArchitectures` fest, dass für das aktuelle Betriebssystem immer die Pakete für x64 und arm64 installiert werden. Damit ist egal, unter welchem Prozessor pnpm läuft.
+- **Klare Meldung:** `pnpm dev` und der Build der App rufen zuerst `scripts/check-install.mjs` auf. Das Skript nennt statt eines Stacktrace die Ursache und die Lösung.
+- **Beheben:** `pnpm install` ausführen. Hilft das nicht, den Ordner `node_modules` löschen und `pnpm install` erneut ausführen.
+
+## Kommandozeile
+
+```text
+pnpm bcs validate                                   Katalog prüfen
+pnpm bcs list                                       Presets und Bausteine auflisten
+pnpm bcs new radar ShipRadarComponent --out ship.bcsproj   Arbeitsstand mit einer Klasse anlegen
+pnpm bcs generate ship.bcsproj                      Code auf die Konsole
+pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems   Dateien schreiben
+pnpm bcs generate ship.bcsproj --zip out/ship.zip   als ZIP
+pnpm bcs matrix --out tests/matrix/Source/BcsMatrix/Matrix   Testmatrix erzeugen
+```
+
+`generate --out` überschreibt nur Dateien, die dem Tool gehören (`Generated/…`). Eigene Klassen werden übersprungen, wenn sie schon existieren. Rückgabewert 1 bei Fehlern, damit Skripte und CI abbrechen.
+
+## Formate
+
+### Arbeitsstand `.bcsproj`
+
+Ab M2 speichert die App ihn neben der `.uproject`, in M1 über „Speichern“ als Download. Parameter, die fehlen, nehmen den Standard des Bausteins. So bleibt die Datei klein und Diffs zeigen nur echte Änderungen.
+
+```json
+{
+  "format": "bcsproj",
+  "version": 1,
+  "module": "SpaceGame",
+  "classes": [
+    {
+      "name": "TurretComponent",
+      "preset": "weapon",
+      "baseType": "SceneComponent",
+      "features": {
+        "sys_state": {},
+        "w_ammo": { "maxAmmo": 60 },
+        "w_rate": {},
+        "finder": { "tag": "Enemy", "radius": 8000 },
+        "consume": { "source": "gen:ShipRadarComponent", "find": "owner", "fields": ["HostileCount"] },
+        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0 }
+      }
+    }
+  ]
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `module` | Unreal-Modul, daraus das Export-Makro (`SPACEGAME_API`) |
+| `classes[].name` | Klassenname ohne Präfix. Das Tool ergänzt `A` oder `U` |
+| `classes[].preset` | ID des Themen-Presets |
+| `classes[].baseType` | `Actor`, `ActorComponent`, `SceneComponent` oder `UserWidget` |
+| `classes[].features` | aktive Bausteine, jeweils mit geänderten Parametern |
+| `consume.source` | `gen:<Klasse>` für eine generierte Klasse, `cpp:<C++-Klasse>` für vorhandenes C++ |
+| `decide.value` | `own:<Ausgabe>` für einen eigenen Wert, `in:<Feld>` für einen gelesenen |
+
+### Workspace-Schnappschuss
+
+In M1 kommt er aus einer Datei (Beispiel: `examples/spacegame/workspace.json`), ab M2 vom Plugin über `workspace.getSnapshot`. Das Format ist bewusst identisch, damit die App nicht unterscheiden muss.
+
+```mermaid
+classDiagram
+    class Workspace {
+        format = "bcs-workspace"
+        version = 1
+        project : string
+        engineVersion : string
+        modules : string[]
+        levels : string[]
+    }
+    class Blueprint {
+        name, path, parent
+        levels : string[]
+        tags : string[]
+        variables : string[]
+    }
+    class Component {
+        name, class
+        parent?
+    }
+    class Widget {
+        name, path, parent
+    }
+    class CppClass {
+        name
+        kind : Actor | Pawn | Character | ActorComponent | SceneComponent | Object
+        include : string
+        module : string
+    }
+    class Property {
+        type, name
+    }
+    Workspace *-- Blueprint
+    Workspace *-- Widget
+    Workspace *-- CppClass
+    Blueprint *-- Component
+    CppClass *-- Property
+```
+
+M1 nutzt daraus die Tags (Vorschläge und Warnung bei unbekanntem Tag), die C++-Klassen als Quellen für „Werte lesen von …“ und deren Namen für die Kollisionsprüfung. Blueprints und Level werden ab M3 für die Platzierung gebraucht.
+
+## Wie die Prüfungen zusammenspielen
+
+```mermaid
+flowchart TD
+    E[Änderung an Preset, Baustein oder Generator] --> V[validate:presets<br/>Schema, Verweise, Zyklen, Templates,<br/>bekannte UHT-Regeln]
+    V --> T[test<br/>Regeln, Determinismus, Snapshots,<br/>300 Kombinationen ohne Fehler, nur ASCII]
+    T --> S[check:cpp<br/>jede Kombination kompiliert<br/>gegen Unreal-Stubs]
+    S --> CI{{CI auf jedem PR:<br/>Windows, macOS, Linux}}
+    CI --> M[build:matrix<br/>echter UE-5.8-Build,<br/>lokal oder eigener Runner]
+    M --> OK([NFR-01 erfüllt])
+```
+
+Die Stufen sind nach Kosten sortiert. Die ersten drei laufen in Sekunden auf jedem Rechner und in CI. Die Stubs prüfen Syntax, Signaturen, Overrides und Member, aber nicht UHT, Makros und echte Include-Pfade. Das kann nur der Build mit Unreal ([ADR 0005](adr/0005-zweistufige-pruefung.md)).
+
+Was das Header-Tool von Unreal (UHT) ablehnt, sehen die Stubs nicht. Scheitert ein echter Build an einer solchen Regel, kommt sie als Prüfung nach `packages/core/src/uht.ts`, zusammen mit einem Test. Die Prüfung läuft dann in den ersten drei Stufen mit. Bisher bekannt:
+
+| Regel | Erlaubt | Stattdessen |
+|---|---|---|
+| Einheiten in `meta=(Units="…")` und `ForceUnits` | `cm`, `cm/s`, `deg`, `deg/s`, `s` (von einem Build mit UE 5.8 angenommen) | Einheit in den `ToolTip` schreiben, z. B. `ToolTip="Power draw in kW"` |
+
+Eine weitere Einheit kommt erst in die Liste, wenn `pnpm build:matrix` mit ihr durchgelaufen ist.
+
+## Testmatrix mit Unreal bauen
+
+```text
+pnpm build:matrix                                   Engine am Standardort des Epic Games Launchers
+pnpm build:matrix --engine "<Ordner der Engine>"    Engine an anderem Ort
+pnpm build:matrix --generate-only                   nur Dateien erzeugen, ohne Unreal
+```
+
+| System | Standardort, an dem das Skript sucht | Gebaut wird mit |
+|---|---|---|
+| Windows | `C:\Program Files\Epic Games\UE_5.8` | `Engine/Build/BatchFiles/Build.bat`, Ziel `Win64` |
+| macOS | `/Users/Shared/Epic Games/UE_5.8` | `Engine/Build/BatchFiles/Mac/Build.sh`, Ziel `Mac` |
+| Linux | keiner, bitte `--engine` oder `UE_ROOT` | `Engine/Build/BatchFiles/Linux/Build.sh`, Ziel `Linux` |
+
+Statt `--engine` geht auch die Umgebungsvariable `UE_ROOT`. Das Skript erzeugt rund 300 Klassen nach `tests/matrix/Source/BcsMatrix/Matrix`, baut `BcsMatrixEditor` und schlägt fehl, wenn der Compiler Fehler meldet oder Warnungen aus den erzeugten Dateien kommen. Die vollständige Ausgabe steht danach in `tests/matrix/build.log`.
+
+```mermaid
+flowchart LR
+    A[pnpm build:matrix] --> B[Generator bauen]
+    B --> C[300 Klassen erzeugen]
+    C --> D{Betriebssystem}
+    D -- Windows --> W[Build.bat · Win64 · MSVC]
+    D -- macOS --> M[Mac/Build.sh · Mac · Xcode]
+    D -- Linux --> L[Linux/Build.sh · Linux · clang]
+    W & M & L --> E{Fehler oder Warnung<br/>im erzeugten Code?}
+    E -- ja --> F[Abbruch, Zeilen im Terminal,<br/>alles in build.log]
+    E -- nein --> G[Alle Kombinationen bauen]
+```
+
+## Ein neues Preset hinzufügen
+
+1. Bausteine als `presets/bausteine/<id>.baustein.json` anlegen. Format und Platzhalter: [Preset-System](04-preset-system.md#dateiformat).
+2. Preset als `presets/themes/<id>.preset.json` anlegen, Themen-Bausteine in `funktionen` auflisten.
+3. `pnpm validate:presets`, dann `pnpm test` (legt Snapshots für das neue Preset an) und `pnpm check:cpp`.
+4. Einmal `pnpm build:matrix` mit Unreal laufen lassen.
+5. Seite im [Preset-Katalog](presets/README.md) ergänzen.
+
+In der App lassen sich eigene Preset- und Baustein-Dateien ohne Neubau über „Presets hinzufügen“ laden (FR-P12). Bei gleicher ID gewinnt die geladene Datei.

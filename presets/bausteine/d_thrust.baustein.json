@@ -1,0 +1,67 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "d_thrust",
+  "label": "Schub und Geschwindigkeit",
+  "beschreibung": "Gashebel von -1 bis 1, die Geschwindigkeit folgt mit Beschleunigung.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Flüssige Bewegung im Netz braucht Vorhersage auf dem Client, besser über eine Movement Component."
+  },
+  "parameter": [
+    {
+      "key": "maxSpeed",
+      "label": "Höchstgeschwindigkeit",
+      "typ": "float",
+      "standard": 2000,
+      "min": 0,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "acceleration",
+      "label": "Beschleunigung",
+      "typ": "float",
+      "standard": 600,
+      "min": 0,
+      "einheit": "cm/s²"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "CurrentSpeed",
+      "ausdruck": "CurrentSpeed"
+    },
+    {
+      "typ": "float",
+      "name": "Throttle",
+      "ausdruck": "Throttle"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Drive\", meta=(ClampMin=\"0\", Units=\"cm/s\"))\nfloat MaxSpeed = {{param.maxSpeed}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Drive\", meta=(ClampMin=\"0\"))\nfloat Acceleration = {{param.acceleration}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Drive\")\nfloat Throttle = 0.f;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Drive\")\nfloat CurrentSpeed = 0.f;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Drive\")\nvoid SetThrottle(float Value);"
+    ],
+    "tick": [
+      "const float TargetSpeed = Throttle * MaxSpeed{{#if has.d_boost}} * (bBoosting ? BoostMultiplier : 1.f){{/if}}{{#if has.d_fuel}} * (Fuel > 0.f ? 1.f : 0.f){{/if}}{{#if has.sys_state}} * (IsOnline() ? 1.f : 0.f){{/if}};\nCurrentSpeed = FMath::FInterpConstantTo(CurrentSpeed, TargetSpeed, DeltaTime, Acceleration);\n// Moving the owner is up to you: Movement Component or AddActorWorldOffset"
+    ],
+    "definitions": [
+      "void {{Class}}::SetThrottle(float Value)\n{\n\tThrottle = FMath::Clamp(Value, -1.f, 1.f);\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

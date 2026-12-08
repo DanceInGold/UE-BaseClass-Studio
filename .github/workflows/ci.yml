@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Das Tool muss unter Windows und macOS gleichwertig laufen (NFR-03), Linux prüfen wir mit.
+# Darum läuft jede Prüfung auf allen drei Systemen.
+jobs:
+  core-und-app:
+    name: Presets, Generator, App (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generator bauen
+        run: pnpm --filter @bcs/core build
+      - name: Presets gegen Schema und Regeln prüfen
+        run: pnpm validate:presets
+      - name: Typen prüfen
+        run: pnpm typecheck
+      - name: Unit- und Snapshot-Tests
+        run: pnpm test
+      - name: C++-Syntaxprüfung aller Kombinationen (Stubs, ohne Unreal)
+        run: pnpm check:cpp
+      - name: Testmatrix erzeugen (ohne Unreal-Build)
+        run: pnpm build:matrix --generate-only
+      - name: App bauen
+        run: pnpm --filter @bcs/app build
+
+  tauri:
+    name: Desktop-Hülle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Systembibliotheken für Tauri (nur Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Platzhalter für die gebaute Oberfläche
+        run: |
+          node -e "require('fs').mkdirSync('app/dist', { recursive: true })"
+      - name: cargo check
+        working-directory: app/src-tauri
+        run: cargo check --locked

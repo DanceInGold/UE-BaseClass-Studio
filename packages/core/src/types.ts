@@ -1,0 +1,176 @@
+/** Grundtyp einer Klasse. Entscheidet über Basisklasse, Präfix, Tick und erlaubte Bausteine. */
+export type BaseType = 'Actor' | 'ActorComponent' | 'SceneComponent' | 'UserWidget';
+export const BASE_TYPES: readonly BaseType[] = ['Actor', 'ActorComponent', 'SceneComponent', 'UserWidget'];
+
+export type MultiplayerStatus = 'ja' | 'eingeschraenkt' | 'nein' | 'lokal';
+export interface Multiplayer {
+  status: MultiplayerStatus;
+  hinweis: string;
+}
+
+export type ParamType = 'float' | 'int' | 'bool' | 'string' | 'tag' | 'enum' | 'quelle' | 'felder' | 'wert';
+export type ParamValue = string | number | boolean | string[];
+
+export interface ParamDef {
+  key: string;
+  label: string;
+  typ: ParamType;
+  standard: ParamValue;
+  min?: number;
+  max?: number;
+  einheit?: string;
+  optionen?: { wert: string; label: string }[];
+  sichtbarWenn?: { param: string; gleich: unknown };
+}
+
+export interface OutputDef {
+  typ: string;
+  name: string;
+  ausdruck: string;
+}
+
+export interface SharedTypeDef {
+  key: string;
+  code: string;
+}
+
+export interface Slots {
+  includesH?: string[];
+  includesCpp?: string[];
+  forward?: string[];
+  publicProperties?: string[];
+  publicFunctions?: string[];
+  protectedProperties?: string[];
+  protectedFunctions?: string[];
+  ctor?: string[];
+  beginPlay?: string[];
+  tick?: string[];
+  definitions?: string[];
+  replicated?: string[];
+  sharedTypes?: SharedTypeDef[];
+}
+
+export type FeatureGroup = 'system' | 'thema' | 'allgemein';
+
+/** Baustein, in der Oberfläche „Funktion“. */
+export interface Feature {
+  schemaVersion: 1;
+  id: string;
+  version: number;
+  label: string;
+  beschreibung: string;
+  gruppe: FeatureGroup;
+  reihenfolge?: number;
+  grundtypen: BaseType[];
+  benoetigt: string[];
+  schliesstAus: string[];
+  multiplayer: Multiplayer;
+  parameter: ParamDef[];
+  ausgaben: OutputDef[];
+  slots: Slots;
+}
+
+export interface Preset {
+  schemaVersion: 1;
+  id: string;
+  version: number;
+  label: string;
+  beschreibung: string;
+  standardGrundtyp: BaseType;
+  beispielName?: string;
+  klassenGruppe?: string;
+  funktionen: string[];
+  standardAktiv: string[];
+  empfohleneModule?: string[];
+  multiplayer: Multiplayer;
+}
+
+export interface Catalog {
+  presets: Preset[];
+  features: Feature[];
+  presetById: Map<string, Preset>;
+  featureById: Map<string, Feature>;
+}
+
+/** Eine Klasse im Arbeitsstand. Parameter, die fehlen, nehmen den Standard des Bausteins. */
+export interface ClassSpec {
+  name: string;
+  preset: string;
+  baseType: BaseType;
+  features: Record<string, Record<string, ParamValue>>;
+}
+
+/** Arbeitsstand mit mehreren Klassen. Wird ab M2 als `.bcsproj` gespeichert. */
+export interface Project {
+  format: 'bcsproj';
+  version: 1;
+  /** Name des Unreal-Moduls, daraus entsteht das Export-Makro, z. B. SpaceGame → SPACEGAME_API. */
+  module: string;
+  classes: ClassSpec[];
+}
+
+export interface WorkspaceProperty {
+  type: string;
+  name: string;
+}
+
+export interface WorkspaceCppClass {
+  name: string;
+  kind: BaseType | 'Pawn' | 'Character' | 'Object';
+  /** Pfad für #include, wie er im Projekt funktioniert. */
+  include: string;
+  module: string;
+  properties: WorkspaceProperty[];
+}
+
+export interface WorkspaceComponent {
+  name: string;
+  class: string;
+  parent?: string;
+}
+
+export interface WorkspaceBlueprint {
+  name: string;
+  path: string;
+  parent: string;
+  levels: string[];
+  tags: string[];
+  components: WorkspaceComponent[];
+  variables: string[];
+}
+
+/** Schnappschuss eines Unreal-Projekts. In M1 aus einer Datei, ab M2 vom Plugin. */
+export interface Workspace {
+  format: 'bcs-workspace';
+  version: 1;
+  project: string;
+  engineVersion: string;
+  modules: string[];
+  levels: string[];
+  blueprints: WorkspaceBlueprint[];
+  widgets: { name: string; path: string; parent: string }[];
+  cppClasses: WorkspaceCppClass[];
+}
+
+export type Severity = 'error' | 'warning' | 'info';
+export interface Issue {
+  severity: Severity;
+  message: string;
+  className?: string;
+  featureId?: string;
+  code: string;
+}
+
+export interface GeneratedFile {
+  /** Pfad relativ zum Zielordner im Modul, mit `/`. */
+  path: string;
+  content: string;
+  /** `tool`: bei jedem Generieren neu. `user`: nur anlegen, wenn die Datei fehlt. */
+  owner: 'tool' | 'user';
+  className?: string;
+}
+
+export interface GenerateResult {
+  files: GeneratedFile[];
+  issues: Issue[];
+}

@@ -1,0 +1,12 @@
+// Created once by UE BaseClass Studio. This file is yours and is never overwritten.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Generated/NetTurretComponentBase.h"
+#include "NetTurretComponent.generated.h"
+
+UCLASS(ClassGroup=(Ship), Blueprintable, meta=(BlueprintSpawnableComponent))
+class SPACEGAME_API UNetTurretComponent : public UNetTurretComponentBase
+{
+	GENERATED_BODY()
+};

@@ -1,0 +1,36 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "n_head",
+  "label": "Kurs",
+  "beschreibung": "Aktueller Kurs des Besitzers in Grad (0 bis 360).",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Liest die replizierte Rotation des Besitzers."
+  },
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "Heading",
+      "ausdruck": "GetHeading()"
+    }
+  ],
+  "slots": {
+    "publicFunctions": [
+      "UFUNCTION(BlueprintPure, Category=\"Navigation\")\nfloat GetHeading() const;"
+    ],
+    "definitions": [
+      "float {{Class}}::GetHeading() const\n{\n\tconst AActor* OwnerActor = {{Owner}};\n\treturn OwnerActor ? FMath::Fmod(OwnerActor->GetActorRotation().Yaw + 360.f, 360.f) : 0.f;\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": []
+}

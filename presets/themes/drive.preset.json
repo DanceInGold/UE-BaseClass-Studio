@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "drive",
+  "label": "Antrieb",
+  "beschreibung": "Schub, Treibstoff und Boost.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "DriveComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "d_thrust",
+    "d_fuel",
+    "d_boost"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "sys_power",
+    "d_thrust",
+    "d_fuel"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Flüssige Bewegung im Netz braucht Vorhersage auf dem Client, das übernimmt besser eine Movement Component."
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "n_warn",
+  "label": "Kollisionswarnung",
+  "beschreibung": "Linetrace nach vorn, setzt eine Warnung.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Der Trace läuft auf jedem Rechner mit denselben Daten."
+  },
+  "parameter": [
+    {
+      "key": "warnDistance",
+      "label": "Warnabstand",
+      "typ": "float",
+      "standard": 3000,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bCollisionWarning",
+      "ausdruck": "bCollisionWarning"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "CollisionQueryParams.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Navigation\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat WarnDistance = {{param.warnDistance}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Navigation\")\nbool bCollisionWarning = false;"
+    ],
+    "protectedFunctions": [
+      "void CheckCollisionAhead();"
+    ],
+    "tick": [
+      "CheckCollisionAhead();"
+    ],
+    "definitions": [
+      "void {{Class}}::CheckCollisionAhead()\n{\n\tconst AActor* OwnerActor = {{Owner}};\n\tif (!OwnerActor)\n\t{\n\t\treturn;\n\t}\n\tconst FVector Start = OwnerActor->GetActorLocation();\n\tconst FVector End = Start + OwnerActor->GetActorForwardVector() * WarnDistance;\n\tFHitResult Hit;\n\tFCollisionQueryParams Params(SCENE_QUERY_STAT(CollisionAhead), false, OwnerActor);\n\tbCollisionWarning = GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params);\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

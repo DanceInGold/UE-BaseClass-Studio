@@ -53,8 +53,9 @@ classDiagram
         forward
         publicProperties, protectedProperties
         publicFunctions, protectedFunctions
-        constructor, beginPlay, tick
+        ctor, beginPlay, tick
         definitions
+        replicated
         sharedTypes
     }
     class Grundtyp {
@@ -114,14 +115,30 @@ flowchart LR
         h1[includesH] --> h2[forward] --> h3[publicProperties] --> h4[publicFunctions] --> h5[protectedProperties] --> h6[protectedFunctions]
     end
     subgraph CPP["Quelle (.cpp)"]
-        c1[includesCpp] --> c2[constructor] --> c3[beginPlay] --> c4[tick] --> c5[definitions]
+        c1[includesCpp] --> c2[ctor] --> c3[beginPlay] --> c4[tick] --> c5[definitions]
     end
     subgraph SH["Gemeinsame Typen"]
         s1[sharedTypes]
     end
 ```
 
-Die Reihenfolge der Bausteine ist fest: Systembasis, dann die Themen-Bausteine in Katalog-Reihenfolge, dann allgemeine Bausteine. So bleibt die Ausgabe deterministisch.
+Die Reihenfolge der Bausteine ist fest: Systembasis, dann die Themen-Bausteine in der Reihenfolge von `funktionen` im Preset, dann allgemeine Bausteine nach ihrem Feld `reihenfolge`. So bleibt die Ausgabe deterministisch, egal in welcher Reihenfolge jemand die Funktionen anklickt.
+
+| Slot | Landet in | Hinweis |
+|---|---|---|
+| `includesH` | Header, nach `CoreMinimal.h` und der Basisklasse | selten nötig, Forward-Deklarationen bevorzugen |
+| `forward` | Header, `class X;` | |
+| `publicProperties`, `publicFunctions` | Header, `public:` | |
+| `protectedProperties`, `protectedFunctions` | Header, `protected:` | |
+| `includesCpp` | Quelle, sortiert und ohne Doppelte | `Engine/World.h`, `TimerManager.h` und `GameFramework/Actor.h` ergänzt der Generator selbst, wenn der Code sie braucht |
+| `ctor` | Konstruktor | Widgets haben keinen, dort wird der Slot ignoriert. Heißt nicht `constructor`, weil das in JavaScript jedes Objekt schon hat |
+| `beginPlay` | `BeginPlay` bzw. `NativeConstruct` bei Widgets | |
+| `tick` | `Tick`, `TickComponent` bzw. `NativeTick` | Zeilen mit `#` am Anfang werden nicht eingerückt |
+| `definitions` | Quelle, nach Konstruktor, BeginPlay und Tick | |
+| `replicated` | Liste von Property-Namen | nur wirksam, wenn „Replikation“ aktiv ist: daraus entsteht `GetLifetimeReplicatedProps` |
+| `sharedTypes` | gemeinsamer Header `BCS_SharedTypes.h` | Einträge mit `key` und `code`. Gleicher Schlüssel aus mehreren Klassen erscheint einmal |
+
+Einträge, die nach dem Einsetzen der Platzhalter leer sind, fallen weg. So kann ein Baustein ganze Properties mit `{{#if}}` an Bedingungen knüpfen.
 
 Gibt es keine Tick-Beiträge, wird Tick im Konstruktor abgeschaltet (`PrimaryActorTick.bCanEverTick = false` bzw. `PrimaryComponentTick`). Gibt es keine gemeinsamen Typen, wird der gemeinsame Header nicht eingebunden.
 
@@ -167,11 +184,15 @@ Pfeil bedeutet „benötigt“.
 
 ## Dateiformat
 
-Presets und Bausteine liegen als JSON im Ordner `presets/`. JSON, weil App (TypeScript) und Plugin (Unreal hat einen eingebauten JSON-Parser) es ohne Zusatzbibliothek lesen und weil sich ein JSON-Schema für Editor-Unterstützung und CI-Prüfung schreiben lässt. Entscheidung: [ADR 0002](adr/0002-presets-als-daten.md).
+Presets liegen als `presets/themes/<id>.preset.json`, Bausteine als `presets/bausteine/<id>.baustein.json`, die Schemas in `presets/schema/`. JSON, weil App (TypeScript) und Plugin (Unreal hat einen eingebauten JSON-Parser) es ohne Zusatzbibliothek lesen und weil sich ein JSON-Schema für Editor-Unterstützung und CI-Prüfung schreiben lässt. Entscheidung: [ADR 0002](adr/0002-presets-als-daten.md).
 
 ### Code-Schnipsel und Platzhalter
 
-Schnipsel sind Text mit Platzhaltern in doppelten geschweiften Klammern. Für Bedingungen gibt es nur `{{#if}}` und `{{#unless}}`, bewusst keine Schleifen oder Logik. Was komplexer ist, gehört in einen eigenen Baustein.
+Schnipsel sind Text mit Platzhaltern in doppelten geschweiften Klammern. Es gibt nur `{{#if}}`, `{{else}}`, `{{#unless}}` und `{{#each}}`, bewusst keine Ausdrücke, Vergleiche oder Funktionen. Was komplexer ist, rechnet der Generator vorab aus und stellt es als Wert bereit (zum Beispiel `decide.expr`), oder es gehört in einen eigenen Baustein.
+
+`{{#each}}` gibt es nur für Listen, deren Länge erst der Nutzer bestimmt, etwa die gelesenen Werte der Anzeige. Darin stehen `{{this}}`, `{{this.name}}`, `{{@index}}`, `{{@first}}` und `{{@last}}` bereit, äußere Platzhalter wie `{{Class}}` bleiben sichtbar.
+
+Unbekannte Platzhalter sind ein Fehler, kein leerer Text. Tippfehler im Katalog fallen dadurch bei `pnpm validate:presets` bzw. in den Tests auf.
 
 | Platzhalter | Bedeutung | Beispiel |
 |---|---|---|
@@ -181,9 +202,22 @@ Schnipsel sind Text mit Platzhaltern in doppelten geschweiften Klammern. Für Be
 | `{{Location}}` | Position je nach Grundtyp | `GetComponentLocation()` oder `GetActorLocation()` |
 | `{{Owner}}` | Besitzer-Actor je nach Grundtyp | `GetOwner()` oder `this` |
 | `{{HasAuthority}}` | Authority-Prüfung je nach Grundtyp | `GetOwner()->HasAuthority()` |
-| `{{param.key}}` | Wert eines Parameters | `5000.f` |
+| `{{UserClass}}` | eigene Klasse des Nutzers | `URadarComponent` |
+| `{{Forward}}` | Blickrichtung je nach Grundtyp | `GetForwardVector()` |
+| `{{ModeEnum}}` | Enum der Entscheidung | `ERadarMode` |
+| `{{DataStruct}}` | Daten-Struct der Klasse | `FRadarData` |
+| `{{param.key}}` | Wert eines Parameters dieses Bausteins, fertig formatiert | `5000.f`, `120`, `true`, `Enemy` |
+| `{{params.finder.radius}}` | Parameter eines anderen aktiven Bausteins | `8000.f` |
 | `{{#if has.sys_state}}…{{/if}}` | nur wenn Baustein aktiv | |
-| `{{#if base.scene}}…{{/if}}` | nur bei Grundtyp | |
+| `{{#if base.scene}}…{{/if}}` | nur bei Grundtyp (`actor`, `actorComponent`, `scene`, `widget`, `transform`) | |
+| `{{#if provides}}` | Klasse hat Ausgaben, also eine Daten-Struct | |
+| `{{src.type}}`, `{{src.var}}`, `{{src.short}}`, `{{src.include}}`, `{{src.event}}`, `{{src.dataStruct}}` | gewählte Quelle von „Werte lesen von …“ | `UShipRadarComponentBase`, `ShipRadarSource` |
+| `{{#if src.valid}}`, `{{#if src.generated}}`, `{{#if src.polled}}`, `{{#if src.isActor}}`, `{{#if findByTag}}` | Art der Quelle und wie sie gefunden wird | |
+| `{{#each fields}}` | gelesene Werte mit `name`, `type`, `expr`, `init`, `textExpr` | |
+| `{{decide.expr}}`, `{{decide.label}}` | Ausdruck und Name des Werts für die Entscheidung | `static_cast<float>(LastShipRadarData.HostileCount)` |
+| `{{#each repProps}}` | alle replizierten Properties der Klasse | `State`, `Ammo`, `Data` |
+
+Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` als ganze Zahl, `bool` als `true`/`false`. Texte und Tags werden auf ASCII ohne Anführungszeichen gebracht (`Pirat "böse"` wird zu `Piratboese`), damit der erzeugte Code immer kompiliert und keine Kodierungsprobleme mit MSVC bekommt.
 
 ### Beispiel: Baustein „Waffe: Munition“
 
@@ -243,6 +277,17 @@ Schnipsel sind Text mit Platzhaltern in doppelten geschweiften Klammern. Für Be
 - Ändert sich ein Baustein so, dass vorhandener Nutzer-Code brechen kann (Property umbenannt, Funktion entfernt), steigt die Hauptversion. Das Tool zeigt beim Neu-Generieren einen Hinweis mit Diff.
 - Das Schema selbst ist versioniert (`schemaVersion`), damit alte Preset-Dateien erkannt werden.
 
+### Was die Prüfung abfängt
+
+`pnpm validate:presets` (und beim Laden in der App) prüft jede Datei gegen das Schema und den Katalog als Ganzes:
+
+- Verweise in `benoetigt`, `schliesstAus`, `funktionen`, `standardAktiv` zeigen auf vorhandene Bausteine.
+- Keine zyklischen Abhängigkeiten.
+- Ein Baustein erlaubt keinen Grundtyp, den seine Abhängigkeit nicht erlaubt.
+- Standard-Bausteine eines Presets passen zu seinem Grundtyp und ihre Abhängigkeiten sind ebenfalls Standard.
+- Alle Templates lassen sich parsen (offene Blöcke, unbekannte Tags).
+- `Units` und `ForceUnits` in `meta` nennen nur Einheiten, die ein echter Build mit UE 5.8 schon angenommen hat (`cm`, `cm/s`, `deg`, `deg/s`, `s`). Unreal bricht bei einer unbekannten Einheit schon im Header-Tool ab. Alles andere, zum Beispiel kW, gehört in den `ToolTip`. Die Liste steht in `packages/core/src/uht.ts`.
+
 ## Wo Presets herkommen
 
 ```mermaid
@@ -256,3 +301,5 @@ flowchart LR
 ```
 
 Bei gleicher ID gewinnt Projekt vor Nutzer vor mitgeliefert. So kann ein Team einen Baustein für sein Projekt anpassen, ohne das Tool zu forken.
+
+Stand M1: Die CLI nimmt mehrere Ordner (`--presets a --presets b`, spätere gewinnen). Die App lädt zusätzliche Dateien über „Presets hinzufügen“. Projekt- und Nutzer-Ordner liest ab M2 die Desktop-Hülle automatisch.

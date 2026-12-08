@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DanceInGold/UE-BaseClass-Studio/presets/schema/preset.schema.json",
+  "title": "Themen-Preset",
+  "description": "Thematische Zusammenstellung von Bausteinen. Enthält selbst keinen Code. Siehe docs/04-preset-system.md.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "version", "label", "beschreibung", "standardGrundtyp", "funktionen", "standardAktiv", "multiplayer"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "version": { "type": "integer", "minimum": 1, "description": "Steigt, wenn sich das Preset so ändert, dass vorhandener Nutzer-Code brechen kann." },
+    "label": { "type": "string", "minLength": 1 },
+    "beschreibung": { "type": "string" },
+    "standardGrundtyp": { "$ref": "common.schema.json#/$defs/grundtyp" },
+    "beispielName": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$", "description": "Vorschlag für den Klassennamen ohne Präfix." },
+    "klassenGruppe": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$", "description": "Wert für UCLASS(ClassGroup=(...)) bei Components." },
+    "funktionen": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true, "description": "Themen-Bausteine in Anzeige- und Code-Reihenfolge." },
+    "standardAktiv": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+    "empfohleneModule": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+    "multiplayer": { "$ref": "common.schema.json#/$defs/multiplayer" }
+  }
+}

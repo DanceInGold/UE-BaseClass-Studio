@@ -1,0 +1,53 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "d_fuel",
+  "label": "Treibstoff",
+  "beschreibung": "Verbrauch abhängig vom Gashebel.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server, FuelRatio steht in der Daten-Struct."
+  },
+  "parameter": [
+    {
+      "key": "capacity",
+      "label": "Tankgröße",
+      "typ": "float",
+      "standard": 100,
+      "min": 0
+    },
+    {
+      "key": "burnRate",
+      "label": "Verbrauch pro Sekunde bei Vollgas",
+      "typ": "float",
+      "standard": 0.5,
+      "min": 0
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "FuelRatio",
+      "ausdruck": "FuelCapacity > 0.f ? Fuel / FuelCapacity : 0.f"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Drive\", meta=(ClampMin=\"0\"))\nfloat FuelCapacity = {{param.capacity}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drive\")\nfloat Fuel = {{param.capacity}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Drive\", meta=(ClampMin=\"0\", ToolTip=\"Units per second at full throttle\"))\nfloat BurnRate = {{param.burnRate}};"
+    ],
+    "tick": [
+      "Fuel = FMath::Max(0.f, Fuel - BurnRate * {{#if has.d_thrust}}FMath::Abs(Throttle){{else}}1.f{{/if}} * DeltaTime);"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

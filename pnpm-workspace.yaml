@@ -1,0 +1,13 @@
+packages:
+  - app
+  - packages/*
+
+# Native Pakete (rolldown für Vite, lightningcss, Tauri-CLI) bringen pro Prozessor ein eigenes Paket mit.
+# pnpm installiert sonst nur das Paket für den Prozessor, unter dem pnpm selbst gerade läuft. Auf einem
+# Mac mit Apple Silicon oder unter Windows on ARM kann das ein anderer sein als der von Node, etwa wenn
+# pnpm oder das Terminal über Rosetta als x64 läuft. Dann fehlt beim Start "Cannot find native binding".
+# Darum installieren wir für das aktuelle Betriebssystem immer beide Varianten.
+supportedArchitectures:
+  os: [current]
+  cpu: [current, x64, arm64]
+  libc: [current]

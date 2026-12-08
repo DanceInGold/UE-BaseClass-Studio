@@ -1,0 +1,45 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sys_power",
+  "label": "Energiebedarf",
+  "beschreibung": "Verbrauch und Priorität für ein späteres Energienetz.",
+  "gruppe": "system",
+  "reihenfolge": 20,
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Nur Konfigurationswerte, nichts zu replizieren."
+  },
+  "parameter": [
+    {
+      "key": "powerDraw",
+      "label": "Verbrauch",
+      "typ": "float",
+      "standard": 25,
+      "min": 0,
+      "einheit": "kW"
+    },
+    {
+      "key": "priority",
+      "label": "Priorität",
+      "typ": "int",
+      "standard": 1,
+      "min": 0
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"System\", meta=(ClampMin=\"0\", ToolTip=\"Power draw in kW\"))\nfloat PowerDraw = {{param.powerDraw}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"System\", meta=(ClampMin=\"0\"))\nint32 PowerPriority = {{param.priority}};"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "ausgaben": []
+}

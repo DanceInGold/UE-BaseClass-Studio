@@ -2,7 +2,25 @@
 
 **Baukasten für C++-Basisklassen in Unreal Engine.** Du wählst ein Themen-Preset (Radar, Waffe, Navigation …), schaltest die Funktionen ein, die du brauchst, verbindest die Klasse über die Workspace-Analyse mit vorhandenen Blueprints und Klassen, und das Tool erzeugt sauberen, kompilierbaren C++-Code samt Schnittstellen.
 
-> **Status:** Konzeptphase. Es gibt eine interaktive [Preview](prototype/preview/index.html) und die vollständige [Dokumentation](docs/README.md). Plugin und App entstehen als Nächstes.
+> **Status:** Meilenstein 1 fertig. Generator, Preset-Katalog und App laufen offline, ohne Unreal: Klassen zusammenstellen, Code ansehen, kopieren oder als ZIP exportieren. Das Unreal-Plugin folgt mit [Meilenstein 2](docs/10-roadmap.md).
+
+## Schnellstart
+
+```bash
+corepack enable
+pnpm install
+pnpm --filter @bcs/core build
+pnpm dev                 # App im Browser: http://localhost:1420
+```
+
+Ohne Oberfläche, über die Kommandozeile:
+
+```bash
+pnpm bcs new radar ShipRadarComponent --out ship.bcsproj
+pnpm bcs generate ship.bcsproj --out Source/MyGame/Systems
+```
+
+Läuft unter Windows, macOS und Linux. Alle Befehle, Formate und Prüfungen: [Entwicklung](docs/11-entwicklung.md).
 
 ---
 
@@ -62,6 +80,7 @@ Warum diese Aufteilung: [ADR 0001](docs/adr/0001-plugin-plus-app.md).
 | [Protokoll App ↔ Plugin](docs/08-protokoll-app-plugin.md) | Verbindung, Methoden, Events, Mock |
 | [Grenzen und Risiken](docs/09-grenzen-und-risiken.md) | Was geht, was nicht, was schwierig ist |
 | [Roadmap](docs/10-roadmap.md) | Meilensteine |
+| [Entwicklung](docs/11-entwicklung.md) | Repo, Befehle, CLI, Dateiformate, Prüfungen |
 | [Entscheidungen (ADR)](docs/adr/README.md) | Architekturentscheidungen mit Begründung |
 | [Glossar](docs/glossar.md) | Begriffe |
 | [Repo-Einrichtung](docs/repo-einrichtung.md) | Ruleset für `main` und Repo-Einstellungen |

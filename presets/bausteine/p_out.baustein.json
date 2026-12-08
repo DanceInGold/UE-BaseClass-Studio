@@ -1,0 +1,48 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "p_out",
+  "label": "Leistung",
+  "beschreibung": "Maximale Leistung und verfügbare Restleistung.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server, AvailablePower steht in der Daten-Struct."
+  },
+  "parameter": [
+    {
+      "key": "maxOutput",
+      "label": "Max. Leistung",
+      "typ": "float",
+      "standard": 500,
+      "min": 0,
+      "einheit": "kW"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "AvailablePower",
+      "ausdruck": "GetAvailablePower()"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Power\", meta=(ClampMin=\"0\", ToolTip=\"Maximum output in kW\"))\nfloat MaxOutput = {{param.maxOutput}};"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintPure, Category=\"Power\")\nfloat GetAvailablePower() const;"
+    ],
+    "definitions": [
+      "float {{Class}}::GetAvailablePower() const\n{\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\treturn 0.f;\n\t}\n{{/if}}\treturn FMath::Max(0.f, MaxOutput{{#if has.p_load}} - CurrentLoad{{/if}});\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

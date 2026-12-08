@@ -1,0 +1,20 @@
+{
+  "name": "ue-baseclass-studio",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "validate:presets": "node packages/core/dist/cli.js validate",
+    "bcs": "node packages/core/dist/cli.js",
+    "dev": "pnpm --filter @bcs/app run dev",
+    "check:cpp": "node scripts/check-cpp-syntax.mjs",
+    "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs"
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DanceInGold/UE-BaseClass-Studio/presets/schema/baustein.schema.json",
+  "title": "Baustein (in der Oberfläche: Funktion)",
+  "description": "Kleinste Einheit des Katalogs: Regeln, Parameter, Ausgaben und Code-Schnipsel pro Slot. Siehe docs/04-preset-system.md.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "version", "label", "beschreibung", "gruppe", "grundtypen", "benoetigt", "schliesstAus", "multiplayer", "parameter", "ausgaben", "slots"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "version": { "type": "integer", "minimum": 1 },
+    "label": { "type": "string", "minLength": 1 },
+    "beschreibung": { "type": "string" },
+    "gruppe": { "enum": ["system", "thema", "allgemein"] },
+    "reihenfolge": { "type": "integer", "description": "Position innerhalb der Gruppe system bzw. allgemein. Themen-Bausteine folgen der Reihenfolge im Preset." },
+    "grundtypen": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/grundtyp" }, "minItems": 1, "uniqueItems": true },
+    "benoetigt": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+    "schliesstAus": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+    "multiplayer": { "$ref": "common.schema.json#/$defs/multiplayer" },
+    "parameter": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
+    "ausgaben": { "type": "array", "items": { "$ref": "#/$defs/ausgabe" } },
+    "slots": { "$ref": "#/$defs/slots" }
+  },
+  "$defs": {
+    "code": { "type": "array", "items": { "type": "string" } },
+    "parameter": {
+      "type": "object",
+      "required": ["key", "label", "typ", "standard"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "label": { "type": "string" },
+        "typ": { "enum": ["float", "int", "bool", "string", "tag", "enum", "quelle", "felder", "wert"] },
+        "standard": {},
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "einheit": { "type": "string" },
+        "optionen": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["wert", "label"],
+            "additionalProperties": false,
+            "properties": { "wert": { "type": "string" }, "label": { "type": "string" } }
+          }
+        },
+        "sichtbarWenn": {
+          "type": "object",
+          "required": ["param", "gleich"],
+          "additionalProperties": false,
+          "properties": { "param": { "type": "string" }, "gleich": {} }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "typ": { "const": "enum" } } }, "then": { "required": ["optionen"] } },
+        { "if": { "properties": { "typ": { "enum": ["float", "int"] } } }, "then": { "properties": { "standard": { "type": "number" } } } },
+        { "if": { "properties": { "typ": { "const": "bool" } } }, "then": { "properties": { "standard": { "type": "boolean" } } } },
+        { "if": { "properties": { "typ": { "const": "felder" } } }, "then": { "properties": { "standard": { "type": "array" } } } }
+      ]
+    },
+    "ausgabe": {
+      "type": "object",
+      "required": ["typ", "name", "ausdruck"],
+      "additionalProperties": false,
+      "properties": {
+        "typ": { "enum": ["bool", "int32", "float", "double", "FVector", "FRotator", "FName"] },
+        "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "ausdruck": { "type": "string", "description": "C++-Ausdruck, darf Platzhalter enthalten." }
+      }
+    },
+    "slots": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includesH": { "$ref": "#/$defs/code" },
+        "includesCpp": { "$ref": "#/$defs/code" },
+        "forward": { "$ref": "#/$defs/code" },
+        "publicProperties": { "$ref": "#/$defs/code" },
+        "publicFunctions": { "$ref": "#/$defs/code" },
+        "protectedProperties": { "$ref": "#/$defs/code" },
+        "protectedFunctions": { "$ref": "#/$defs/code" },
+        "ctor": { "$ref": "#/$defs/code" },
+        "beginPlay": { "$ref": "#/$defs/code" },
+        "tick": { "$ref": "#/$defs/code" },
+        "definitions": { "$ref": "#/$defs/code" },
+        "replicated": { "$ref": "#/$defs/code" },
+        "sharedTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "code"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "code": { "type": "string" } }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ui_bind",
+  "label": "Gelesene Werte anzeigen",
+  "beschreibung": "Ein Textfeld pro gelesenem Wert, benannt nach dem Wert plus „Text“.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "consume"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Widgets laufen nur lokal."
+  },
+  "slots": {
+    "forward": [
+      "UTextBlock"
+    ],
+    "includesCpp": [
+      "Components/TextBlock.h"
+    ],
+    "protectedProperties": [
+      "{{#each fields}}UPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UTextBlock> {{this.name}}Text;{{#unless @last}}\n\n{{/unless}}{{/each}}"
+    ],
+    "protectedFunctions": [
+      "void RefreshDisplay();"
+    ],
+    "definitions": [
+      "void {{Class}}::RefreshDisplay()\n{\n\tFNumberFormattingOptions Format;\n\tFormat.MaximumFractionalDigits = 1;\n{{#each fields}}\tif ({{this.name}}Text)\n\t{\n\t\t{{this.name}}Text->SetText({{this.textExpr}});\n\t}\n{{/each}}}"
+    ]
+  },
+  "schliesstAus": [],
+  "parameter": [],
+  "ausgaben": []
+}

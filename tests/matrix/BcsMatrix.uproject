@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Minimales Projekt für die Build-Testmatrix von UE BaseClass Studio.",
+	"Modules": [
+		{
+			"Name": "BcsMatrix",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
