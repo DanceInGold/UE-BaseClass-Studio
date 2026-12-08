@@ -175,7 +175,6 @@ flowchart LR
     e_list[Erfassung: Erfassungsliste und Auswahl] --> finder
     e_iff[Erfassung: Freund-Feind-Kennung] --> finder
     e_debug[Erfassung: Debug und Konsolenbefehle] --> e_list
-    debug[Debug-Anzeige] --> finder
     t_reload[Turmsystem: Nachladen] --> t_ammo[Turmsystem: Munition]
     p_over[Energie: Überlast-Abschaltung] --> p_load[Energie: Verbraucher-Last]
     p_over --> p_out[Energie: Leistung]

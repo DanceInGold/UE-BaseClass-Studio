@@ -1,0 +1,58 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ui_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: zeigt im Output Log, ob die Quelle gefunden wurde und welche Textfelder und Animationen im Widget gebunden sind, dazu Status und Warnung per Konsole setzen. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Widgets laufen nur auf dem eigenen Rechner, die Befehle auch."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Jede Sekunde loggen",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/Pawn.h"
+    ],
+    "publicProperties": [
+      "/** Writes bindings and source to the output log once per second. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDebugDisplay = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes owning pawn, source and the state of all bindings to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogDisplay() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void LogDisplayWhileDebugging();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::LogDisplayWhileDebugging, 1.f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = every display {{Short}} writes its bindings and source to the output log once per second.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose own name or owning pawn name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst APawn* Pawn = Item->GetOwningPlayerPawn();\n\t\t\tif (!Filter.IsEmpty() && !Item->GetName().Contains(Filter) && !(Pawn && Pawn->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [Filter]: log bindings and source of all {{Short}} widgets. Filter matches the widget or its owning pawn.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogDisplay();\n\t});\n}));\n{{#if has.ui_status}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StatusCommand(\n\tTEXT(\"bcs.{{Short}}.Status\"),\n\tTEXT(\"bcs.{{Short}}.Status <Text> [Filter]: show a one-word status text.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Status <Text> [Filter]\"));\n\t\treturn;\n\t}\n\tconst FText Text = FText::FromString(Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [&Text]({{Class}}& Item)\n\t{\n\t\tItem.SetStatus(Text);\n\t});\n}));\n{{/if}}{{#if has.ui_warn}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}WarnCommand(\n\tTEXT(\"bcs.{{Short}}.Warn\"),\n\tTEXT(\"bcs.{{Short}}.Warn <0|1> [Filter]: stop or play the warning animation.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Warn <0|1> [Filter]\"));\n\t\treturn;\n\t}\n\tconst bool bActive = FCString::Atoi(*Args[0]) != 0;\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [bActive]({{Class}}& Item)\n\t{\n\t\tItem.SetWarning(bActive);\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDebugDisplay || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogDisplay() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst APawn* Pawn = GetOwningPlayerPawn();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: display state, owning pawn %s\"), *GetName(), Pawn ? *Pawn->GetName() : TEXT(\"none\"));\n{{#if src.valid}}\tUE_LOG(LogTemp, Display, TEXT(\"  source {{src.type}}: %s\"), {{src.var}} ? *{{src.var}}->GetName() : TEXT(\"NOT FOUND\"));\n{{else}}{{#if has.consume}}\tUE_LOG(LogTemp, Display, TEXT(\"  no source selected\"));\n{{/if}}{{/if}}{{#if has.ui_bind}}{{#each fields}}\tUE_LOG(LogTemp, Display, TEXT(\"  {{this.name}}Text: %s\"), {{this.name}}Text ? TEXT(\"bound\") : TEXT(\"NOT BOUND\"));\n{{/each}}{{/if}}{{#if has.ui_status}}\tUE_LOG(LogTemp, Display, TEXT(\"  StatusText: %s\"), StatusText ? TEXT(\"bound\") : TEXT(\"NOT BOUND\"));\n{{/if}}{{#if has.ui_warn}}\tUE_LOG(LogTemp, Display, TEXT(\"  WarningAnim: %s, playing %d\"), WarningAnim ? TEXT(\"bound\") : TEXT(\"NOT BOUND\"), WarningAnim && IsAnimationPlaying(WarningAnim) ? 1 : 0);\n{{/if}}{{#if has.decide}}\tUE_LOG(LogTemp, Display, TEXT(\"  mode %d\"), static_cast<int32>(Mode));\n{{/if}}#endif\n}",
+      "void {{Class}}::LogDisplayWhileDebugging()\n{\n#if !UE_BUILD_SHIPPING\n\tif (IsDebugOn())\n\t{\n\t\tLogDisplay();\n\t}\n#endif\n}"
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "d_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: Zustand loggen, Gashebel, Treibstoff, Boost und Systemzustand per Konsole setzen, dazu Gashebel, Geschwindigkeit und Treibstoff am Besitzer im Viewport. Ersetzt die allgemeine Debug-Anzeige. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "benoetigt": [],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken in der Welt der Konsole. Werte, die der Server repliziert, setzt man am besten dort (Server bzw. Standalone)."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws throttle, speed and fuel at the owner and a line for the speed. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the state of the drive to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogDrive() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw throttle, speed and fuel of every {{Short}} at its owner, plus a line for the speed.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log the drive state of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogDrive();\n\t});\n}));\n{{#if has.d_thrust}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ThrottleCommand(\n\tTEXT(\"bcs.{{Short}}.Throttle\"),\n\tTEXT(\"bcs.{{Short}}.Throttle <Value> [ActorFilter]: set the throttle from -1 to 1.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Throttle <Value> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Value = FCString::Atof(*Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [Value]({{Class}}& Item)\n\t{\n\t\tItem.SetThrottle(Value);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: throttle -> %.2f\"), *{{ItemOwnerName}}, Item.Throttle);\n\t});\n}));\n{{/if}}{{#if has.d_fuel}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}FuelCommand(\n\tTEXT(\"bcs.{{Short}}.Fuel\"),\n\tTEXT(\"bcs.{{Short}}.Fuel <Amount> [ActorFilter]: set the fuel, clamped to the tank size. 0 empties the tank.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Fuel <Amount> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Amount = FCString::Atof(*Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [Amount]({{Class}}& Item)\n\t{\n\t\tItem.Fuel = FMath::Clamp(Amount, 0.f, Item.FuelCapacity);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: fuel -> %.1f / %.1f\"), *{{ItemOwnerName}}, Item.Fuel, Item.FuelCapacity);\n\t});\n}));\n{{/if}}{{#if has.d_boost}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}BoostCommand(\n\tTEXT(\"bcs.{{Short}}.Boost\"),\n\tTEXT(\"bcs.{{Short}}.Boost [ActorFilter]: start the boost.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.StartBoost();\n\t});\n}));\n{{/if}}{{#if has.sys_state}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StateCommand(\n\tTEXT(\"bcs.{{Short}}.State\"),\n\tTEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]: set the system state.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst FString Wanted = Args[0];\n\tEShipSystemState NewState = EShipSystemState::Offline;\n\tif (Wanted == TEXT(\"Online\"))\n\t{\n\t\tNewState = EShipSystemState::Online;\n\t}\n\telse if (Wanted == TEXT(\"Damaged\"))\n\t{\n\t\tNewState = EShipSystemState::Damaged;\n\t}\n\telse if (Wanted != TEXT(\"Offline\"))\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Unknown state %s. Use Offline, Online or Damaged.\"), *Wanted);\n\t\treturn;\n\t}\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [NewState, &Wanted]({{Class}}& Item)\n\t{\n\t\tItem.SetState(NewState);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: state -> %s\"), *{{ItemOwnerName}}, *Wanted);\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogDrive() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: drive state\"), *{{OwnerName}});\n{{#if has.sys_state}}\tUE_LOG(LogTemp, Display, TEXT(\"  state %s\"), State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")));\n{{/if}}{{#if has.sys_power}}\tUE_LOG(LogTemp, Display, TEXT(\"  power draw %.1f kW, priority %d\"), PowerDraw, PowerPriority);\n{{/if}}{{#if has.sys_health}}\tUE_LOG(LogTemp, Display, TEXT(\"  system health %.1f / %.1f\"), Health, MaxHealth);\n{{/if}}{{#if has.d_thrust}}\tUE_LOG(LogTemp, Display, TEXT(\"  throttle %.2f, speed %.0f / %.0f cm/s, acceleration %.0f\"), Throttle, CurrentSpeed, MaxSpeed, Acceleration);\n{{/if}}{{#if has.d_fuel}}\tUE_LOG(LogTemp, Display, TEXT(\"  fuel %.1f / %.1f, burn rate %.2f per s at full throttle%s\"), Fuel, FuelCapacity, BurnRate, Fuel <= 0.f ? TEXT(\" (EMPTY)\") : TEXT(\"\"));\n{{/if}}{{#if has.d_boost}}\tUE_LOG(LogTemp, Display, TEXT(\"  boosting %d, multiplier %.2f, duration %.1f s\"), bBoosting ? 1 : 0, BoostMultiplier, BoostDuration);\n{{/if}}#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tif (!IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tconst FVector Origin = {{Location}};\n\tconst FString Text = FString::Printf(TEXT(\"%s{{#if has.sys_state}} [%s]{{/if}}{{#if has.d_thrust}}\\nThrottle %.2f  Speed %.0f / %.0f cm/s{{/if}}{{#if has.d_fuel}}\\nFuel %.1f / %.1f{{/if}}{{#if has.d_boost}}%s{{/if}}\"),\n\t\t*{{OwnerName}}{{#if has.sys_state}}, State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")){{/if}}{{#if has.d_thrust}}, Throttle, CurrentSpeed, MaxSpeed{{/if}}{{#if has.d_fuel}}, Fuel, FuelCapacity{{/if}}{{#if has.d_boost}}, bBoosting ? TEXT(\"  BOOST\") : TEXT(\"\"){{/if}});\n\tDrawDebugString(GetWorld(), Origin + FVector(0.0, 0.0, 150.0), Text, nullptr, FColor::White, 0.1f, true);\n{{#if has.d_thrust}}\tconst double Length = 100.0 + FMath::Abs(CurrentSpeed) * 0.25;\n\tDrawDebugLine(GetWorld(), Origin, Origin + {{Forward}} * (CurrentSpeed >= 0.f ? Length : -Length), CurrentSpeed >= 0.f ? FColor::Green : FColor::Orange, false, 0.1f, 0, 3.f);\n{{/if}}#endif\n}"
+    ]
+  }
+}

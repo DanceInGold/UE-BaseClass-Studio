@@ -22,6 +22,19 @@ flowchart LR
     E --> F[+ Debug-Anzeige]
 ```
 
+## Debuggen und Testen zur Laufzeit
+
+Das Preset hat die allgemeine **Debug-Anzeige und Konsolenbefehle** (`debug`) als Standard. Sie braucht keine Zielsuche mehr und funktioniert mit jeder Klasse ohne eigenen Debug-Baustein. Bei `CustomActor` ist der Kurzname `CustomActor`, der optionale Filter schränkt auf Actors ein, deren Name den Text enthält.
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.CustomActor.List [Filter]` | schreibt Systemzustand, Energiebedarf, Lebenspunkte, Modus und Ziele ins Output Log (je nachdem, welche Bausteine aktiv sind) |
+| `bcs.CustomActor.State <Offline\|Online\|Damaged> [Filter]` | setzt den Systemzustand (mit *Zustand und Event*) |
+| `bcs.CustomActor.Damage <Menge> [Filter]` | zieht Lebenspunkte des Systems ab, negative Werte heilen (mit *Schaden*) |
+| `bcs.CustomActor.Debug 1` | zeigt für alle Name, Zustand und Lebenspunkte, mit *Ziele finden* auch Suchradius und Linie zum Ziel. `0` schaltet ab |
+
+Aus Blueprints loggt `LogState`. Nicht in Shipping-Builds.
+
 ## Ideen für später
 
 - Weitere Startpunkte als eigene Presets: Interaktives Objekt, Pickup, Spawner, Trigger-Zone.

@@ -1,21 +1,19 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "debug",
   "label": "Debug-Anzeige und Konsolenbefehle",
-  "beschreibung": "Zeichnet Suchradius und Linie zum Ziel im Viewport. Zur Laufzeit per Konsole: bcs.<Kurzname>.List und bcs.<Kurzname>.Debug 1. Nicht in Shipping-Builds.",
+  "beschreibung": "Für jede Klasse ohne eigenen Debug-Baustein. Loggt und zeigt Name, Zustand und Lebenspunkte der Systembasis im Viewport, mit Zielsuche auch Suchradius und Linie zum Ziel. Zur Laufzeit per Konsole: bcs.<Kurzname>.List, .State, .Damage und .Debug 1. Nicht in Shipping-Builds.",
   "gruppe": "allgemein",
   "reihenfolge": 30,
-  "benoetigt": [
-    "finder"
-  ],
+  "benoetigt": [],
   "schliesstAus": [
     "h_debug"
   ],
   "multiplayer": {
     "status": "lokal",
-    "hinweis": "Zeichnet und loggt nur lokal."
+    "hinweis": "Zeichnet und loggt nur lokal. State und Damage wirken in der Welt der Konsole, Schaden nur mit Authority."
   },
   "parameter": [
     {
@@ -40,21 +38,21 @@
       "GameFramework/Actor.h"
     ],
     "publicProperties": [
-      "/** Draws the search radius and the lines to the targets. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+      "/** Draws name, state and health, with targets also the search radius and the line to the target. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
     ],
     "publicFunctions": [
-      "/** Writes the targets with their distance to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogTargets() const;"
+      "/** Writes state, health and targets to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogState() const;"
     ],
     "protectedFunctions": [
       "bool IsDebugOn() const;"
     ],
     "tick": [
-      "#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\nif (IsDebugOn())\n{\n\tDrawDebugSphere(GetWorld(), {{Location}}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n\tif (const AActor* Best = GetBestTarget())\n\t{\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);\n\t}\n}\n#endif"
+      "#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\nif (IsDebugOn())\n{\n{{#if has.finder}}\tDrawDebugSphere(GetWorld(), {{Location}}, ScanRadius, 24, FColor::Cyan, false, -1.f, 0, 2.f);\n\tif (const AActor* Best = GetBestTarget())\n\t{\n\t\tDrawDebugLine(GetWorld(), {{Location}}, Best->GetActorLocation(), FColor::Red, false, -1.f, 0, 3.f);\n\t}\n{{/if}}\tconst FString DebugText = FString::Printf(TEXT(\"%s{{#if has.sys_state}} [%s]{{/if}}{{#if has.sys_health}}\\nHealth %.0f / %.0f{{/if}}{{#if has.finder}}\\nTargets %d{{/if}}\"),\n\t\t*{{OwnerName}}{{#if has.sys_state}}, State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")){{/if}}{{#if has.sys_health}}, Health, MaxHealth{{/if}}{{#if has.finder}}, Targets.Num(){{/if}});\n\tDrawDebugString(GetWorld(), {{Location}} + FVector(0.0, 0.0, 150.0), DebugText, nullptr, FColor::White, 0.f, true);\n}\n#endif"
     ],
     "definitions": [
-      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw the search radius and the lines to the targets of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log the targets of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogTargets();\n\t});\n}));\n#endif",
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw name, state and health of every {{Short}}, with targets also the search radius and the line to the target.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log state, health and targets of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogState();\n\t});\n}));\n{{#if has.sys_state}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StateCommand(\n\tTEXT(\"bcs.{{Short}}.State\"),\n\tTEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]: set the system state.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst FString Wanted = Args[0];\n\tEShipSystemState NewState = EShipSystemState::Offline;\n\tif (Wanted == TEXT(\"Online\"))\n\t{\n\t\tNewState = EShipSystemState::Online;\n\t}\n\telse if (Wanted == TEXT(\"Damaged\"))\n\t{\n\t\tNewState = EShipSystemState::Damaged;\n\t}\n\telse if (Wanted != TEXT(\"Offline\"))\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Unknown state %s. Use Offline, Online or Damaged.\"), *Wanted);\n\t\treturn;\n\t}\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [NewState, &Wanted]({{Class}}& Item)\n\t{\n\t\tItem.SetState(NewState);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: state -> %s\"), *{{ItemOwnerName}}, *Wanted);\n\t});\n}));\n{{/if}}{{#if has.sys_health}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}DamageCommand(\n\tTEXT(\"bcs.{{Short}}.Damage\"),\n\tTEXT(\"bcs.{{Short}}.Damage <Amount> [ActorFilter]: damage the system health. Negative values heal.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Damage <Amount> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Amount = FCString::Atof(*Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [Amount]({{Class}}& Item)\n\t{\n\t\tItem.ApplySystemDamage(Amount);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: system health %.1f / %.1f\"), *{{ItemOwnerName}}, Item.Health, Item.MaxHealth);\n\t});\n}));\n{{/if}}#endif",
       "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
-      "void {{Class}}::LogTargets() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: %d targets within %.0f cm\"), *{{OwnerName}}, Targets.Num(), ScanRadius);\n\tconst FVector Origin = {{Location}};\n\tfor (const TWeakObjectPtr<AActor>& Target : Targets)\n\t{\n\t\tif (const AActor* Actor = Target.Get())\n\t\t{\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s: %.0f cm%s\"), *Actor->GetName(), FVector::Dist(Origin, Actor->GetActorLocation()), Actor == GetBestTarget() ? TEXT(\" (selected)\") : TEXT(\"\"));\n\t\t}\n\t}\n#endif\n}"
+      "void {{Class}}::LogState() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: state\"), *{{OwnerName}});\n{{#if has.sys_state}}\tUE_LOG(LogTemp, Display, TEXT(\"  state %s\"), State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")));\n{{/if}}{{#if has.sys_power}}\tUE_LOG(LogTemp, Display, TEXT(\"  power draw %.1f kW, priority %d\"), PowerDraw, PowerPriority);\n{{/if}}{{#if has.sys_health}}\tUE_LOG(LogTemp, Display, TEXT(\"  system health %.1f / %.1f\"), Health, MaxHealth);\n{{/if}}{{#if has.decide}}\tUE_LOG(LogTemp, Display, TEXT(\"  mode %d\"), static_cast<int32>(Mode));\n{{/if}}{{#if has.finder}}\tUE_LOG(LogTemp, Display, TEXT(\"  %d targets within %.0f cm\"), Targets.Num(), ScanRadius);\n\tconst FVector Origin = {{Location}};\n\tfor (const TWeakObjectPtr<AActor>& Target : Targets)\n\t{\n\t\tif (const AActor* Actor = Target.Get())\n\t\t{\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"    %s: %.0f cm%s\"), *Actor->GetName(), FVector::Dist(Origin, Actor->GetActorLocation()), Actor == GetBestTarget() ? TEXT(\" (selected)\") : TEXT(\"\"));\n\t\t}\n\t}\n{{/if}}#endif\n}"
     ]
   }
 }

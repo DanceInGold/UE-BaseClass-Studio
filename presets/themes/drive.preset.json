@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "drive",
   "label": "Antrieb",
   "beschreibung": "Schub, Treibstoff und Boost.",
@@ -11,13 +11,15 @@
   "funktionen": [
     "d_thrust",
     "d_fuel",
-    "d_boost"
+    "d_boost",
+    "d_debug"
   ],
   "standardAktiv": [
     "sys_state",
     "sys_power",
     "d_thrust",
-    "d_fuel"
+    "d_fuel",
+    "d_debug"
   ],
   "empfohleneModule": [],
   "multiplayer": {

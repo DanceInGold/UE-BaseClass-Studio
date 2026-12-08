@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "n_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zur Laufzeit testbar: Zustand loggen, Wegpunkte weiterschalten, setzen und leeren, Autopilot und Systemzustand per Konsole, dazu Wegpunkte, Kurs und Kollisionsstrahl im Viewport. Ersetzt die allgemeine Debug-Anzeige. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "benoetigt": [],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken in der Welt der Konsole. Wegpunkte und Kurs laufen auf dem Server, dort (bzw. im Standalone) wirken die Befehle."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws waypoints, heading and the collision ray. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the state of the navigation to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogNavigation() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw waypoints, heading, autopilot and the collision ray of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log the navigation state of all {{Short}} instances.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogNavigation();\n\t});\n}));\n{{#if has.n_way}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}NextCommand(\n\tTEXT(\"bcs.{{Short}}.Next\"),\n\tTEXT(\"bcs.{{Short}}.Next [ActorFilter]: skip to the next waypoint.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.AdvanceWaypoint();\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: waypoint -> %d\"), *{{ItemOwnerName}}, Item.CurrentWaypoint);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}AddCommand(\n\tTEXT(\"bcs.{{Short}}.Add\"),\n\tTEXT(\"bcs.{{Short}}.Add <X> <Y> <Z> [ActorFilter]: append a waypoint in world space (cm).\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 3)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Add <X> <Y> <Z> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst FVector Point(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2]));\n\tconst FString Filter = Args.Num() > 3 ? Args[3] : FString();\n\tForEach{{Short}}(World, Filter, [&Point]({{Class}}& Item)\n\t{\n\t\tItem.Waypoints.Add(Point);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %d waypoints\"), *{{ItemOwnerName}}, Item.Waypoints.Num());\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ClearCommand(\n\tTEXT(\"bcs.{{Short}}.Clear\"),\n\tTEXT(\"bcs.{{Short}}.Clear [ActorFilter]: remove all waypoints.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.Waypoints.Reset();\n\t\tItem.CurrentWaypoint = 0;\n\t});\n}));\n{{/if}}{{#if has.n_auto}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}AutopilotCommand(\n\tTEXT(\"bcs.{{Short}}.Autopilot\"),\n\tTEXT(\"bcs.{{Short}}.Autopilot <0|1> [ActorFilter]: switch the autopilot off or on.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Autopilot <0|1> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst bool bEnable = FCString::Atoi(*Args[0]) != 0;\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [bEnable]({{Class}}& Item)\n\t{\n\t\tItem.SetAutopilot(bEnable);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: autopilot -> %d\"), *{{ItemOwnerName}}, Item.bAutopilot ? 1 : 0);\n\t});\n}));\n{{/if}}{{#if has.sys_state}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StateCommand(\n\tTEXT(\"bcs.{{Short}}.State\"),\n\tTEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]: set the system state.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.State <Offline|Online|Damaged> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst FString Wanted = Args[0];\n\tEShipSystemState NewState = EShipSystemState::Offline;\n\tif (Wanted == TEXT(\"Online\"))\n\t{\n\t\tNewState = EShipSystemState::Online;\n\t}\n\telse if (Wanted == TEXT(\"Damaged\"))\n\t{\n\t\tNewState = EShipSystemState::Damaged;\n\t}\n\telse if (Wanted != TEXT(\"Offline\"))\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Unknown state %s. Use Offline, Online or Damaged.\"), *Wanted);\n\t\treturn;\n\t}\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [NewState, &Wanted]({{Class}}& Item)\n\t{\n\t\tItem.SetState(NewState);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: state -> %s\"), *{{ItemOwnerName}}, *Wanted);\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogNavigation() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: navigation state\"), *{{OwnerName}});\n{{#if has.sys_state}}\tUE_LOG(LogTemp, Display, TEXT(\"  state %s\"), State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")));\n{{/if}}{{#if has.sys_power}}\tUE_LOG(LogTemp, Display, TEXT(\"  power draw %.1f kW, priority %d\"), PowerDraw, PowerPriority);\n{{/if}}{{#if has.sys_health}}\tUE_LOG(LogTemp, Display, TEXT(\"  system health %.1f / %.1f\"), Health, MaxHealth);\n{{/if}}{{#if has.n_way}}\tUE_LOG(LogTemp, Display, TEXT(\"  waypoint %d of %d, distance %.0f cm, accept radius %.0f cm\"), CurrentWaypoint, Waypoints.Num(), GetDistanceToWaypoint(), AcceptRadius);\n\tfor (int32 Index = 0; Index < Waypoints.Num(); ++Index)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    %d: %s%s\"), Index, *Waypoints[Index].ToString(), Index == CurrentWaypoint ? TEXT(\" (current)\") : TEXT(\"\"));\n\t}\n{{/if}}{{#if has.n_head}}\tUE_LOG(LogTemp, Display, TEXT(\"  heading %.1f deg\"), GetHeading());\n{{/if}}{{#if has.n_auto}}\tUE_LOG(LogTemp, Display, TEXT(\"  autopilot %d\"), bAutopilot ? 1 : 0);\n{{/if}}{{#if has.n_warn}}\tUE_LOG(LogTemp, Display, TEXT(\"  collision warning %d within %.0f cm\"), bCollisionWarning ? 1 : 0, WarnDistance);\n{{/if}}#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tif (!IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tconst FVector Origin = {{Location}};\n{{#if has.n_way}}\tfor (int32 Index = 0; Index < Waypoints.Num(); ++Index)\n\t{\n\t\tconst bool bCurrent = Index == CurrentWaypoint;\n\t\tconst FColor Color = bCurrent ? FColor::Green : FColor::White;\n\t\tDrawDebugSphere(GetWorld(), Waypoints[Index], AcceptRadius, 12, Color, false, 0.1f, 0, bCurrent ? 2.f : 1.f);\n\t\tDrawDebugString(GetWorld(), Waypoints[Index], FString::Printf(TEXT(\"WP %d\"), Index), nullptr, Color, 0.1f, true);\n\t\tif (Index + 1 < Waypoints.Num())\n\t\t{\n\t\t\tDrawDebugLine(GetWorld(), Waypoints[Index], Waypoints[Index + 1], FColor::White, false, 0.1f, 0, 1.f);\n\t\t}\n\t}\n\tif (Waypoints.IsValidIndex(CurrentWaypoint))\n\t{\n\t\tDrawDebugLine(GetWorld(), Origin, Waypoints[CurrentWaypoint], FColor::Green, false, 0.1f, 0, 2.f);\n\t}\n{{/if}}{{#if has.n_warn}}\tconst AActor* OwnerActor = {{Owner}};\n\tif (OwnerActor)\n\t{\n\t\tconst FVector Start = OwnerActor->GetActorLocation();\n\t\tDrawDebugLine(GetWorld(), Start, Start + OwnerActor->GetActorForwardVector() * WarnDistance, bCollisionWarning ? FColor::Red : FColor::Cyan, false, 0.1f, 0, 2.f);\n\t}\n{{/if}}\tconst FString Text = FString::Printf(TEXT(\"%s{{#if has.sys_state}} [%s]{{/if}}{{#if has.n_way}}\\nWP %d / %d  %.0f cm{{/if}}{{#if has.n_head}}\\nHeading %.0f deg{{/if}}{{#if has.n_auto}}%s{{/if}}{{#if has.n_warn}}%s{{/if}}\"),\n\t\t*{{OwnerName}}{{#if has.sys_state}}, State == EShipSystemState::Online ? TEXT(\"online\") : (State == EShipSystemState::Damaged ? TEXT(\"damaged\") : TEXT(\"offline\")){{/if}}{{#if has.n_way}}, CurrentWaypoint, Waypoints.Num(), GetDistanceToWaypoint(){{/if}}{{#if has.n_head}}, GetHeading(){{/if}}{{#if has.n_auto}}, bAutopilot ? TEXT(\"\\nAutopilot on\") : TEXT(\"\"){{/if}}{{#if has.n_warn}}, bCollisionWarning ? TEXT(\"\\nCOLLISION WARNING\") : TEXT(\"\"){{/if}});\n\tDrawDebugString(GetWorld(), Origin + FVector(0.0, 0.0, 150.0), Text, nullptr, {{#if has.n_warn}}bCollisionWarning ? FColor::Red : {{/if}}FColor::White, 0.1f, true);\n#endif\n}"
+    ]
+  }
+}

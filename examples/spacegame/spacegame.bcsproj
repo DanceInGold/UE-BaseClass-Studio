@@ -43,7 +43,8 @@
         "ui_bind": {},
         "ui_warn": {},
         "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["ContactCount", "HostileCount", "NearestDistance", "SelectedDistance", "SweepAngle"] },
-        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Ruhig", "activeLabel": "Feindkontakt" }
+        "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Ruhig", "activeLabel": "Feindkontakt" },
+        "ui_debug": {}
       }
     },
     {
@@ -56,7 +57,8 @@
         "d_fuel": {},
         "d_boost": {},
         "consume": { "source": "cpp:UCargoHoldComponent", "find": "owner", "fields": ["CargoMass"] },
-        "decide": { "value": "in:CargoMass", "op": ">", "threshold": 5000, "idleLabel": "Normal", "activeLabel": "Schwerlast" }
+        "decide": { "value": "in:CargoMass", "op": ">", "threshold": 5000, "idleLabel": "Normal", "activeLabel": "Schwerlast" },
+        "d_debug": {}
       }
     }
   ]
