@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DanceInGold/UE-BaseClass-Studio/presets/schema/common.schema.json",
+  "title": "Gemeinsame Definitionen für Presets und Bausteine",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Kleinbuchstaben, Ziffern und Unterstrich. Muss im Katalog eindeutig sein."
+    },
+    "grundtyp": {
+      "enum": ["Actor", "ActorComponent", "SceneComponent", "UserWidget"]
+    },
+    "multiplayer": {
+      "type": "object",
+      "required": ["status", "hinweis"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["ja", "eingeschraenkt", "nein", "lokal"] },
+        "hinweis": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

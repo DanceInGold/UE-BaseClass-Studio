@@ -1,0 +1,39 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "p_load",
+  "label": "Verbraucher-Last",
+  "beschreibung": "Systeme melden ihren Verbrauch an und ab.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Anmelden passiert auf dem Server, CurrentLoad steht in der Daten-Struct."
+  },
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "CurrentLoad",
+      "ausdruck": "CurrentLoad"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Power\")\nfloat CurrentLoad = 0.f;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Power\")\nvoid RegisterLoad(float Delta);"
+    ],
+    "definitions": [
+      "void {{Class}}::RegisterLoad(float Delta)\n{\n\tCurrentLoad = FMath::Max(0.f, CurrentLoad + Delta);\n{{#if has.p_over}}\tif (CurrentLoad > MaxOutput * OverloadFactor)\n\t{\n\t\tOnOverload();\n{{#if has.sys_state}}\t\tSetState(EShipSystemState::Offline);\n{{/if}}\t}\n{{/if}}}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": []
+}

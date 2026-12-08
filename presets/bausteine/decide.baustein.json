@@ -1,0 +1,99 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "decide",
+  "label": "Entscheidung nach Werten",
+  "beschreibung": "Schaltet zwischen zwei Modi, wenn ein Wert eine Schwelle kreuzt.",
+  "gruppe": "allgemein",
+  "reihenfolge": 50,
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent",
+    "UserWidget"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Mit Replikation entscheidet der Server, Mode wird repliziert."
+  },
+  "parameter": [
+    {
+      "key": "value",
+      "label": "Wert",
+      "typ": "wert",
+      "standard": ""
+    },
+    {
+      "key": "op",
+      "label": "Vergleich",
+      "typ": "enum",
+      "standard": ">",
+      "optionen": [
+        {
+          "wert": ">",
+          "label": "größer als"
+        },
+        {
+          "wert": "<",
+          "label": "kleiner als"
+        }
+      ]
+    },
+    {
+      "key": "threshold",
+      "label": "Schwelle",
+      "typ": "float",
+      "standard": 0
+    },
+    {
+      "key": "idleLabel",
+      "label": "Name Modus normal",
+      "typ": "string",
+      "standard": "Idle"
+    },
+    {
+      "key": "activeLabel",
+      "label": "Name Modus aktiv",
+      "typ": "string",
+      "standard": "Active"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "{{ModeEnum}}",
+        "code": "UENUM(BlueprintType)\nenum class {{ModeEnum}} : uint8\n{\n\tIdle UMETA(DisplayName=\"{{param.idleLabel}}\"),\n\tActive UMETA(DisplayName=\"{{param.activeLabel}}\")\n};"
+      }
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Decision\")\nfloat ActivateThreshold = {{param.threshold}};",
+      "UPROPERTY({{#if has.rep}}Replicated, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"Decision\")\n{{ModeEnum}} Mode = {{ModeEnum}}::Idle;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Decision\")\nvoid OnModeChanged({{ModeEnum}} NewMode);"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DecisionTimer;"
+    ],
+    "protectedFunctions": [
+      "void EvaluateDecision();"
+    ],
+    "beginPlay": [
+      "GetWorld()->GetTimerManager().SetTimer(DecisionTimer, this, &ThisClass::EvaluateDecision, 0.2f, true);"
+    ],
+    "definitions": [
+      "void {{Class}}::EvaluateDecision()\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\t// Rule: {{decide.label}} {{param.op}} threshold -> {{param.activeLabel}}\n\tconst float Value = {{decide.expr}};\n\tconst {{ModeEnum}} NewMode = (Value {{param.op}} ActivateThreshold) ? {{ModeEnum}}::Active : {{ModeEnum}}::Idle;\n\tif (NewMode != Mode)\n\t{\n\t\tMode = NewMode;\n{{#if has.ui_warn}}\t\tSetWarning(Mode == {{ModeEnum}}::Active);\n{{/if}}\t\tOnModeChanged(Mode);\n\t}\n}"
+    ],
+    "replicated": [
+      "Mode"
+    ]
+  },
+  "benoetigt": [],
+  "schliesstAus": [],
+  "ausgaben": []
+}

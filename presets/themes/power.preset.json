@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "power",
+  "label": "Energie",
+  "beschreibung": "Energiekern mit Leistung, Verbraucher-Last und Überlast-Abschaltung.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "PowerCoreComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "p_out",
+    "p_load",
+    "p_over"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "p_out",
+    "p_load"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Alles läuft auf dem Server, die Werte stehen in der Daten-Struct."
+  }
+}

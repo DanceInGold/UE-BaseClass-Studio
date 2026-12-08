@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "d_boost",
+  "label": "Boost",
+  "beschreibung": "Zeitlich begrenzter Geschwindigkeitsmultiplikator.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Auslösen vom Client braucht einen Server-RPC."
+  },
+  "parameter": [
+    {
+      "key": "multiplier",
+      "label": "Multiplikator",
+      "typ": "float",
+      "standard": 1.8,
+      "min": 1
+    },
+    {
+      "key": "duration",
+      "label": "Dauer",
+      "typ": "float",
+      "standard": 3,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bBoosting",
+      "ausdruck": "bBoosting"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Drive\", meta=(ClampMin=\"1\"))\nfloat BoostMultiplier = {{param.multiplier}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Drive\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat BoostDuration = {{param.duration}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Drive\")\nbool bBoosting = false;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Drive\")\nvoid StartBoost();"
+    ],
+    "protectedProperties": [
+      "FTimerHandle BoostTimer;"
+    ],
+    "definitions": [
+      "void {{Class}}::StartBoost()\n{\n\tbBoosting = true;\n\tGetWorld()->GetTimerManager().SetTimer(BoostTimer, FTimerDelegate::CreateWeakLambda(this, [this]()\n\t{\n\t\tbBoosting = false;\n\t}), BoostDuration, false);\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

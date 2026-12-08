@@ -1,0 +1,30 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "radar",
+  "label": "Radar",
+  "beschreibung": "Erfasst Objekte in der Umgebung und gibt Kontaktdaten aus, die Anzeigen, Waffen oder eine KI lesen.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "RadarComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "r_contacts",
+    "r_iff",
+    "r_sweep",
+    "r_jam"
+  ],
+  "standardAktiv": [
+    "sys_state",
+    "sys_power",
+    "r_contacts",
+    "finder"
+  ],
+  "empfohleneModule": [
+    "finder"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Suche läuft auf dem Server, FRadarData wird repliziert. Der Sweep-Winkel ist rein optisch."
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "n_way",
+  "label": "Wegpunkte",
+  "beschreibung": "Liste von Wegpunkten, schaltet bei Ankunft weiter.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server, der aktuelle Wegpunkt steht in der Daten-Struct."
+  },
+  "parameter": [
+    {
+      "key": "acceptRadius",
+      "label": "Ankunftsradius",
+      "typ": "float",
+      "standard": 500,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "int32",
+      "name": "CurrentWaypoint",
+      "ausdruck": "CurrentWaypoint"
+    },
+    {
+      "typ": "float",
+      "name": "DistanceToWaypoint",
+      "ausdruck": "GetDistanceToWaypoint()"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Navigation\")\nTArray<FVector> Waypoints;",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Navigation\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat AcceptRadius = {{param.acceptRadius}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Navigation\")\nint32 CurrentWaypoint = 0;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Navigation\")\nvoid AdvanceWaypoint();",
+      "UFUNCTION(BlueprintPure, Category=\"Navigation\")\nfloat GetDistanceToWaypoint() const;"
+    ],
+    "tick": [
+      "if (Waypoints.IsValidIndex(CurrentWaypoint) && GetDistanceToWaypoint() < AcceptRadius)\n{\n\tAdvanceWaypoint();\n}"
+    ],
+    "definitions": [
+      "void {{Class}}::AdvanceWaypoint()\n{\n\tif (Waypoints.Num() > 0)\n\t{\n\t\tCurrentWaypoint = (CurrentWaypoint + 1) % Waypoints.Num();\n\t}\n}",
+      "float {{Class}}::GetDistanceToWaypoint() const\n{\n\treturn Waypoints.IsValidIndex(CurrentWaypoint) ? FVector::Dist({{Location}}, Waypoints[CurrentWaypoint]) : -1.f;\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

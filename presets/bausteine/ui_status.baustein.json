@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ui_status",
+  "label": "Statuszeile",
+  "beschreibung": "Textfeld StatusText mit Setter für Blueprints.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Widgets laufen nur lokal."
+  },
+  "slots": {
+    "forward": [
+      "UTextBlock"
+    ],
+    "includesCpp": [
+      "Components/TextBlock.h"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UTextBlock> StatusText;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Display\")\nvoid SetStatus(const FText& Text);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetStatus(const FText& Text)\n{\n\tif (StatusText)\n\t{\n\t\tStatusText->SetText(Text);\n\t}\n}"
+    ]
+  },
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": [],
+  "ausgaben": []
+}

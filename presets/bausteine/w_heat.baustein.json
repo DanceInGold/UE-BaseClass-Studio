@@ -1,0 +1,66 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "w_heat",
+  "label": "Überhitzung",
+  "beschreibung": "Hitze pro Schuss, Abkühlung über Zeit, Sperre bei 100 %.",
+  "gruppe": "thema",
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Hitze steht in der Daten-Struct und wird mit ihr repliziert."
+  },
+  "parameter": [
+    {
+      "key": "heatPerShot",
+      "label": "Hitze pro Schuss (0 bis 1)",
+      "typ": "float",
+      "standard": 0.08,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "coolingRate",
+      "label": "Abkühlung pro Sekunde (0 bis 1)",
+      "typ": "float",
+      "standard": 0.25,
+      "min": 0
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "Heat",
+      "ausdruck": "Heat"
+    },
+    {
+      "typ": "bool",
+      "name": "bOverheated",
+      "ausdruck": "bOverheated"
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Weapon\")\nfloat Heat = 0.f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Weapon\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat HeatPerShot = {{param.heatPerShot}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Weapon\", meta=(ClampMin=\"0\", ToolTip=\"Fraction per second\"))\nfloat CoolingRate = {{param.coolingRate}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Weapon\")\nbool bOverheated = false;"
+    ],
+    "protectedFunctions": [
+      "void AddHeat(float Amount);"
+    ],
+    "tick": [
+      "Heat = FMath::Max(0.f, Heat - CoolingRate * DeltaTime);\nif (bOverheated && Heat < 0.3f)\n{\n\tbOverheated = false;\n}"
+    ],
+    "definitions": [
+      "void {{Class}}::AddHeat(float Amount)\n{\n\tHeat = FMath::Min(1.f, Heat + Amount);\n\tif (Heat >= 1.f)\n\t{\n\t\tbOverheated = true;\n\t}\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": []
+}

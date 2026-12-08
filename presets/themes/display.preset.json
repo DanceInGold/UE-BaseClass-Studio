@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "display",
+  "label": "Anzeige",
+  "beschreibung": "Widget, das Werte anderer Klassen anzeigt.",
+  "standardGrundtyp": "UserWidget",
+  "beispielName": "StatusDisplayWidget",
+  "klassenGruppe": "UI",
+  "funktionen": [
+    "ui_bind",
+    "ui_status",
+    "ui_warn"
+  ],
+  "standardAktiv": [
+    "ui_bind",
+    "consume"
+  ],
+  "empfohleneModule": [
+    "consume"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Widgets laufen nur auf dem eigenen Rechner."
+  }
+}

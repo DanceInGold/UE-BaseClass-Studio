@@ -1,0 +1,41 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "p_over",
+  "label": "Überlast-Abschaltung",
+  "beschreibung": "Schaltet ab, wenn die Last die Leistung übersteigt.",
+  "gruppe": "thema",
+  "benoetigt": [
+    "p_load",
+    "p_out"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server, der Zustand wird repliziert."
+  },
+  "parameter": [
+    {
+      "key": "factor",
+      "label": "Überlast-Faktor",
+      "typ": "float",
+      "standard": 1.1,
+      "min": 1
+    }
+  ],
+  "slots": {
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Power\", meta=(ClampMin=\"1\"))\nfloat OverloadFactor = {{param.factor}};"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Power\")\nvoid OnOverload();"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "schliesstAus": [],
+  "ausgaben": []
+}

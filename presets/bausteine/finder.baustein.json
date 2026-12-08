@@ -1,0 +1,75 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "finder",
+  "label": "Ziele mit Tag finden",
+  "beschreibung": "Sucht in festem Abstand Actors mit einem Tag im Radius. Tags kommen aus der Workspace-Analyse.",
+  "gruppe": "allgemein",
+  "reihenfolge": 10,
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Mit Replikation sucht nur der Server."
+  },
+  "parameter": [
+    {
+      "key": "tag",
+      "label": "Ziel-Tag",
+      "typ": "tag",
+      "standard": "Enemy"
+    },
+    {
+      "key": "radius",
+      "label": "Suchradius",
+      "typ": "float",
+      "standard": 8000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "interval",
+      "label": "Intervall",
+      "typ": "float",
+      "standard": 0.5,
+      "min": 0.05,
+      "einheit": "s"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "Kismet/GameplayStatics.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\")\nFName TargetTag = TEXT(\"{{param.tag}}\");",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat ScanRadius = {{param.radius}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Targeting\", meta=(ClampMin=\"0.05\", Units=\"s\"))\nfloat ScanInterval = {{param.interval}};"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintPure, Category=\"Targeting\")\nAActor* GetBestTarget() const;"
+    ],
+    "protectedProperties": [
+      "TArray<TWeakObjectPtr<AActor>> Targets;",
+      "FTimerHandle ScanTimer;"
+    ],
+    "protectedFunctions": [
+      "void ScanForTargets();"
+    ],
+    "beginPlay": [
+      "GetWorld()->GetTimerManager().SetTimer(ScanTimer, this, &ThisClass::ScanForTargets, ScanInterval, true, 0.f);"
+    ],
+    "definitions": [
+      "void {{Class}}::ScanForTargets()\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn; // only the server searches\n\t}\n{{/if}}\t// For very large scenes replace this with an overlap query or a registry subsystem\n\tTArray<AActor*> Found;\n\tUGameplayStatics::GetAllActorsWithTag(this, TargetTag, Found);\n\n\tconst FVector Origin = {{Location}};\n\tTargets.Reset();\n\tfor (AActor* Actor : Found)\n\t{\n\t\tif (Actor && FVector::DistSquared(Origin, Actor->GetActorLocation()) <= FMath::Square(ScanRadius))\n\t\t{\n\t\t\tTargets.Add(Actor);\n\t\t}\n\t}\n}",
+      "AActor* {{Class}}::GetBestTarget() const\n{\n\tconst FVector Origin = {{Location}};\n\tAActor* Best = nullptr;\n\tdouble BestDistSq = TNumericLimits<double>::Max();\n\tfor (const TWeakObjectPtr<AActor>& Target : Targets)\n\t{\n\t\tif (AActor* Actor = Target.Get())\n\t\t{\n\t\t\tconst double DistSq = FVector::DistSquared(Origin, Actor->GetActorLocation());\n\t\t\tif (DistSq < BestDistSq)\n\t\t\t{\n\t\t\t\tBestDistSq = DistSq;\n\t\t\t\tBest = Actor;\n\t\t\t}\n\t\t}\n\t}\n\treturn Best;\n}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "ausgaben": []
+}

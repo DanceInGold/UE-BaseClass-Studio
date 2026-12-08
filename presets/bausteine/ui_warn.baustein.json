@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ui_warn",
+  "label": "Warn-Animation",
+  "beschreibung": "Spielt die Widget-Animation WarningAnim in Schleife.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Widgets laufen nur lokal."
+  },
+  "slots": {
+    "forward": [
+      "UWidgetAnimation"
+    ],
+    "includesCpp": [
+      "Animation/WidgetAnimation.h"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient, meta=(BindWidgetAnimOptional))\nTObjectPtr<UWidgetAnimation> WarningAnim;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Display\")\nvoid SetWarning(bool bActive);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetWarning(bool bActive)\n{\n\tif (!WarningAnim)\n\t{\n\t\treturn;\n\t}\n\tif (bActive && !IsAnimationPlaying(WarningAnim))\n\t{\n\t\tPlayAnimation(WarningAnim, 0.f, 0);\n\t}\n\telse if (!bActive)\n\t{\n\t\tStopAnimation(WarningAnim);\n\t}\n}"
+    ]
+  },
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": [],
+  "ausgaben": []
+}

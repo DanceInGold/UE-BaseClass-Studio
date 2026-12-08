@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "none",
+  "label": "Leer",
+  "beschreibung": "Keine Themen-Funktionen, nur Systembasis und allgemeine Bausteine.",
+  "standardGrundtyp": "Actor",
+  "beispielName": "CustomActor",
+  "klassenGruppe": "Custom",
+  "funktionen": [],
+  "standardAktiv": [
+    "sys_state"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Mit dem Baustein Replikation direkt multiplayerfähig."
+  }
+}

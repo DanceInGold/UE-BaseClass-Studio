@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "rep",
+  "label": "Replikation",
+  "beschreibung": "Zustand, Leben und Ausgabedaten werden repliziert, Zielsuche und Entscheidungen laufen nur auf dem Server.",
+  "gruppe": "allgemein",
+  "reihenfolge": 60,
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Der Baustein, der die Replikation der anderen einschaltet."
+  },
+  "slots": {
+    "includesCpp": [
+      "Net/UnrealNetwork.h"
+    ],
+    "publicFunctions": [
+      "virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;"
+    ],
+    "ctor": [
+      "{{#if base.actor}}bReplicates = true;{{else}}SetIsReplicatedByDefault(true);{{/if}}"
+    ],
+    "definitions": [
+      "void {{Class}}::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const\n{\n\tSuper::GetLifetimeReplicatedProps(OutLifetimeProps);\n{{#each repProps}}\tDOREPLIFETIME({{Class}}, {{this}});\n{{/each}}{{#unless repProps}}\t// No replicated properties active yet\n{{/unless}}}"
+    ]
+  },
+  "grundtypen": [
+    "Actor",
+    "ActorComponent",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "parameter": [],
+  "ausgaben": []
+}
