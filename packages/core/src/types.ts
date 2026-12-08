@@ -98,6 +98,13 @@ export interface ClassSpec {
   preset: string;
   baseType: BaseType;
   features: Record<string, Record<string, ParamValue>>;
+  /** Wo die Klasse verwendet werden soll (FR-A04). Ändert den erzeugten Code nicht. */
+  placement?: ClassPlacement;
+}
+
+export interface ClassPlacement {
+  /** Paketpfade der Blueprints: bei Components die Actor-Blueprints, bei Widgets die Widget-Blueprints. */
+  blueprints: string[];
 }
 
 /** Arbeitsstand mit mehreren Klassen. Wird ab M2 als `.bcsproj` gespeichert. */

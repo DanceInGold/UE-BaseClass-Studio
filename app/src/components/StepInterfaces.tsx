@@ -165,7 +165,7 @@ export function StepInterfaces() {
       <div className="step-actions">
         <button className="ghost" onClick={() => dispatch({ type: 'step', step: 'features' })}>Zurück</button>
         <span className="spacer" />
-        <button className="primary" onClick={() => dispatch({ type: 'step', step: 'code' })}>Weiter zum Code</button>
+        <button className="primary" onClick={() => dispatch({ type: 'step', step: 'placement' })}>Weiter zur Platzierung</button>
       </div>
     </div>
   );

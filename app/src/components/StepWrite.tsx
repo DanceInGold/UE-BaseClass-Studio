@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { targetDir, type PlanAction, type SkipReason } from '@bcs/core';
+import type { PlanAction, SkipReason } from '@bcs/core';
 import type { ApplyResult, PlanResult } from '@bcs/protocol';
 import { useStudio } from '../context';
 import { ConnectDialog } from './Connection';
+import { ModuleWarning, resolveTarget } from './TargetFolder';
 
 const SKIP: Record<SkipReason, string> = {
   userOwned: 'gehört dir, bleibt unberührt',
@@ -17,7 +18,7 @@ function describe(a: PlanAction): { cls: string; verb: string; note: string } {
   return { cls: 'skip', verb: 'Bleibt', note: SKIP[a.reason] };
 }
 
-/** Schritt 5: Dateien ins Unreal-Projekt schreiben. Erst der Plan, dann die Bestätigung (FR-E05). */
+/** Schritt 6: Dateien ins Unreal-Projekt schreiben. Erst der Plan, dann die Bestätigung (FR-E05). */
 export function StepWrite() {
   const { project, result, bridge, dispatch } = useStudio();
   const { status, hello } = bridge.connection;
@@ -31,13 +32,7 @@ export function StepWrite() {
 
   const folder = project.folder ?? '';
   const errors = result.issues.filter((i) => i.severity === 'error');
-  const target = useMemo(() => {
-    try {
-      return { dir: targetDir({ module: project.module, folder }), error: null as string | null };
-    } catch (e) {
-      return { dir: null, error: (e as Error).message };
-    }
-  }, [project.module, folder]);
+  const target = useMemo(() => resolveTarget(project), [project]);
   const moduleUnknown = connected && hello && !hello.modules.includes(project.module);
 
   // Ein Plan gilt nur für genau den Stand, für den er erstellt wurde.
@@ -95,25 +90,19 @@ export function StepWrite() {
     <div className="step">
       <section className="card">
         <h2>Ziel im Projekt</h2>
-        <p className="muted">Alle {project.classes.length} Klassen des Arbeitsstands landen im selben Ordner des Moduls. Der Ordner wird in der Projektdatei gespeichert.</p>
-        <div className="field-row">
-          <label className="field">
-            Modul
-            <input value={project.module} spellCheck={false} onChange={(e) => dispatch({ type: 'setModule', module: e.target.value.trim() })} />
-          </label>
-          <label className="field field-grow">
-            Ordner im Modul
-            <input value={folder} spellCheck={false} placeholder="z. B. Systems (leer: direkt im Modulordner)" onChange={(e) => dispatch({ type: 'setFolder', folder: e.target.value.trim().replace(/\\/g, '/') })} />
-          </label>
-        </div>
-        {target.dir && <p className="target-path">Zielordner: <code>{target.dir}/</code></p>}
-        {target.error && <div className="issue error">{target.error}</div>}
-        {moduleUnknown && hello && (
-          <div className="issue warning">
-            Das Modul <code>{project.module}</code> gibt es im verbundenen Projekt nicht. Vorhanden:{' '}
-            {hello.modules.map((m) => <button key={m} className="link" onClick={() => dispatch({ type: 'setModule', module: m })}>{m}</button>)}
+        {target.dir && (
+          <p className="target-path">
+            Zielordner: <code>{target.dir}/</code>{' '}
+            <button className="link" onClick={() => dispatch({ type: 'step', step: 'placement' })}>ändern</button>
+          </p>
+        )}
+        {target.error && (
+          <div className="issue error">
+            {target.error}{' '}
+            <button className="link" onClick={() => dispatch({ type: 'step', step: 'placement' })}>Im Schritt „Platzierung“ korrigieren</button>
           </div>
         )}
+        <ModuleWarning />
       </section>
 
       <section className="card">

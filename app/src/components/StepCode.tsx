@@ -33,7 +33,7 @@ export function StepCode() {
             Alle Dateien als ZIP
           </button>
           <span className="spacer" />
-          <button className="ghost" onClick={() => dispatch({ type: 'step', step: 'interfaces' })}>Zurück</button>
+          <button className="ghost" onClick={() => dispatch({ type: 'step', step: 'placement' })}>Zurück</button>
           <button className="primary" onClick={() => dispatch({ type: 'step', step: 'write' })}>Weiter: Schreiben</button>
         </div>
       </section>

@@ -105,7 +105,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 
 /* ---------- Hauptbereich ---------- */
 .main { overflow-y: auto; overflow-x: hidden; padding: 16px 20px 40px; min-width: 0; }
-.stepper { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.stepper { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .stepper-item {
   width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
   background: var(--panel); padding: 8px 10px;
@@ -235,7 +235,10 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .with-preview .stepper { display: flex; gap: 4px; }
 .with-preview .stepper li { flex: 1 1 auto; min-width: 0; }
 .with-preview .stepper-item { padding: 7px 8px; gap: 6px; }
-.with-preview .stepper-item .num { width: 20px; height: 20px; font-size: 11px; }
+/* Sechs Schritte passen neben der Vorschau nur ohne Nummern. Erledigte Schritte zeigt dann die Farbe. */
+.with-preview .stepper-item .num { display: none; }
+.with-preview .stepper-item { justify-content: center; }
+.with-preview .stepper-item.done .stepper-label { color: var(--ok); }
 .with-preview .stepper-label { font-size: 13px; }
 .mp { white-space: nowrap; }
 .preset-foot .mp { font-size: 14px; }
@@ -293,3 +296,52 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .plan-item.skip .plan-verb { color: var(--muted); }
 .plan-item.skip code { color: var(--muted); }
 .plan-option { margin: 10px 0 0; }
+
+/* ---------- Platzierung ---------- */
+.place-list { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); max-height: 320px; overflow-y: auto; }
+.place-list li + li { border-top: 1px solid var(--line); }
+.place-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 7px 12px; cursor: pointer; }
+.place-item:hover { background: var(--panel-2); }
+.place-item input { grid-row: 1 / span 2; }
+.place-name { font-weight: 600; }
+.place-meta { grid-column: 2; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-state { grid-row: 1 / span 2; grid-column: 3; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--panel-2); }
+.place-state.ok { color: var(--ok); }
+.place-state.warn { color: var(--warn); }
+.howto { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+.howto-block + .howto-block { margin-top: 12px; }
+.howto-title { font-weight: 600; }
+
+/* ---------- Graph ---------- */
+.graph-link { width: 100%; margin-bottom: 12px; }
+.graph { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.graph-canvas { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; max-height: calc(100vh - 220px); }
+.graph-canvas svg { display: block; }
+.graph-node rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1; }
+.graph-node line { stroke: var(--line); }
+.graph-node.cpp rect { stroke-dasharray: 5 4; }
+.graph-node.missing rect { stroke: var(--err); stroke-dasharray: 5 4; }
+.graph-node.clickable { cursor: pointer; }
+.graph-node.clickable:hover rect { stroke: var(--accent); }
+.graph-node:focus-visible { outline: none; }
+.graph-node:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+.graph-node-name { fill: var(--text); font-weight: 600; font-size: 13px; }
+.graph-node-meta { fill: var(--muted); font-size: 11.5px; }
+.graph-node-out { fill: #c9d4e3; font-family: var(--mono); font-size: 12px; }
+.graph-count circle { fill: rgba(242, 184, 75, 0.18); }
+.graph-count text { fill: var(--warn); font-size: 11px; font-weight: 700; }
+.graph-count.err circle { fill: rgba(255, 107, 107, 0.18); }
+.graph-count.err text { fill: var(--err); }
+.graph-edge path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.graph-edge.timer path { stroke-dasharray: 6 5; }
+.graph-edge.broken path { stroke: var(--err); }
+.graph-edge text { fill: var(--text); font-size: 11.5px; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
+.graph-edge .graph-edge-fields { fill: var(--muted); font-family: var(--mono); font-size: 11px; }
+.graph-edge.broken text { fill: var(--err); }
+.graph-arrow { fill: var(--accent); }
+.graph-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px; color: var(--muted); }
+.graph-legend li { display: flex; align-items: center; gap: 7px; }
+.swatch { display: inline-block; width: 22px; height: 13px; border-radius: 3px; border: 1px solid var(--line); background: var(--panel-2); }
+.swatch.cpp { border-style: dashed; }
+.swatch.line { height: 0; border: none; border-top: 2px solid var(--accent); border-radius: 0; background: none; }
+.swatch.line.dashed { border-top-style: dashed; }

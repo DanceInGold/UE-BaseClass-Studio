@@ -6,6 +6,7 @@ import { canonicalJson, fnv1a } from './hash.js';
 import { stampContent } from './stamp.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
 import { checkUhtRules } from './uht.js';
+import { checkPlacement } from './placement.js';
 
 export const SHARED_HEADER = 'BCS_SharedTypes';
 export const GENERATED_DIR = 'Generated';
@@ -714,6 +715,8 @@ export function generateProject(catalog: Catalog, project: Project, workspace?: 
       issues.push({ severity: 'error', code: 'uht', ...(f.className ? { className: f.className } : {}), message: `${f.path}, Zeile ${finding.line}: ${finding.message}` });
     }
   }
+
+  issues.push(...checkPlacement(project, workspace));
 
   return { files, issues };
 }

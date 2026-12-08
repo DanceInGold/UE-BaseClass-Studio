@@ -8,6 +8,8 @@ import { ClassList } from './components/ClassList';
 import { StepClass } from './components/StepClass';
 import { StepFeatures } from './components/StepFeatures';
 import { StepInterfaces } from './components/StepInterfaces';
+import { StepPlacement } from './components/StepPlacement';
+import { ClassGraphView } from './components/ClassGraph';
 import { StepCode } from './components/StepCode';
 import { StepWrite } from './components/StepWrite';
 import { useBridge } from './bridge';
@@ -51,16 +53,19 @@ export function App() {
   };
 
   const previewFiles = spec ? result.files.filter((f) => f.className === spec.name && f.owner === 'tool') : [];
-  const showPreview = state.showPreview && state.step !== 'code' && state.step !== 'write' && !!spec;
+  const graph = state.view === 'graph';
+  const showPreview = state.showPreview && !graph && state.step !== 'code' && state.step !== 'write' && !!spec;
   const stepIndex = STEPS.findIndex((s) => s.id === state.step);
 
   return (
     <Ctx.Provider value={ctx}>
       <div className={`app ${showPreview ? 'with-preview' : ''}`}>
         <Header workspaceName={state.workspaceName} showPreview={state.showPreview} />
-        <ClassList />
+        <ClassList view={state.view} />
         <main className="main">
-          {spec ? (
+          {graph ? (
+            <ClassGraphView />
+          ) : spec ? (
             <>
               <ol className="stepper">
                 {STEPS.map((s, i) => (
@@ -78,6 +83,7 @@ export function App() {
               {state.step === 'class' && <StepClass />}
               {state.step === 'features' && <StepFeatures />}
               {state.step === 'interfaces' && <StepInterfaces />}
+              {state.step === 'placement' && <StepPlacement />}
               {state.step === 'code' && <StepCode />}
               {state.step === 'write' && <StepWrite />}
             </>
