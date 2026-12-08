@@ -66,6 +66,7 @@ mindmap
 | FR-P11 | Ein Arbeitsstand mit mehreren Klassen lässt sich speichern und wieder öffnen (Projektdatei, versionierbar im Repo des Nutzers). | M | M2 |
 | FR-P12 | Neue Presets werden als Datei hinzugefügt, ohne App oder Plugin neu zu bauen. | M | M1 |
 | FR-P13 | Presets lassen sich im Tool bearbeiten und neu anlegen (Preset-Editor). | K | M5 |
+| FR-P15 | Jedes Preset und jeder Baustein zeigt, ob er multiplayerfähig ist (ja, eingeschränkt, nein, nur lokal) und warum. Die Angabe steht in der Preset-Datei. | S | M1 |
 | FR-P14 | Projekte können eigene Presets zusätzlich zum mitgelieferten Katalog haben (z. B. im Ordner `Config/BaseClassStudio/Presets`). | S | M4 |
 
 ### Code erzeugen (FR-G)
@@ -135,7 +136,7 @@ mindmap
 | ID | Anforderung | Prio |
 |---|---|---|
 | NFR-01 | **Kompilierbarkeit:** Jede erlaubte Kombination aus Grundtyp und Funktionen kompiliert ohne Fehler und ohne Warnungen. Abgesichert durch eine Build-Testmatrix in CI. | M |
-| NFR-02 | **Engine-Versionen:** Unterstützt mindestens die letzten drei Unreal-Minor-Versionen ab dem festgelegten Mindeststand (Annahme 5.4). | M |
+| NFR-02 | **Engine-Version:** Zielversion ist UE 5.8. Ältere Versionen werden nicht unterstützt. Neue Minor-Versionen werden nachgezogen, sobald sie erscheinen; die Testmatrix läuft dann gegen 5.8 und die neueste Version. | M |
 | NFR-03 | **Plattform:** Plugin und App laufen unter Windows. macOS und Linux sind Soll. | M |
 | NFR-04 | **Antwortzeit:** Die Code-Vorschau aktualisiert sich in unter 100 ms nach einer Änderung. | S |
 | NFR-05 | **Analyse-Zeit:** Die Blueprint-Liste ist bei 10 000 Assets in unter 5 s da. Component-Bäume laden im Hintergrund nach, ohne den Editor zu blockieren. | S |

@@ -44,7 +44,7 @@ quadrantChart
 | # | Risiko | Wahrscheinlichkeit | Auswirkung | Gegenmaßnahme |
 |---|---|---|---|---|
 | R1 | Kombinationen von Bausteinen kompilieren nicht | hoch | hoch | Build-Testmatrix mit paarweiser Abdeckung, Snapshot-Tests, Regeln „schließt aus“ |
-| R2 | Unreal-APIs ändern sich zwischen Versionen (Subobject Data, World Partition) | mittel | mittel | Dünne Adapter-Schicht im Plugin, Matrix über mehrere Engine-Versionen, Mindestversion festlegen |
+| R2 | Unreal-APIs ändern sich zwischen Versionen (Subobject Data, World Partition) | mittel | mittel | Dünne Adapter-Schicht im Plugin, Zielversion UE 5.8 festgelegt, neue Versionen gezielt nachziehen |
 | R3 | Neu-Generieren zerstört Nutzer-Code | mittel | hoch | Base plus eigene Klasse, Hash-Prüfung, Plan mit Bestätigung |
 | R4 | Tiefer Scan macht den Editor langsam | mittel | mittel | Zeitbudget pro Frame, Cache, Priorität nach Bedarf |
 | R5 | Oberfläche wird unübersichtlich (Feedback zur Preview) | hoch | mittel | Schrittweiser Aufbau, Graph als eigene Ansicht, Nutzertests mit dem Mock |
@@ -57,7 +57,7 @@ quadrantChart
 
 Kurze technische Versuche, bevor die betroffenen Meilensteine starten:
 
-1. **Component anhängen per Subobject Data Subsystem** in der Mindestversion, inklusive Undo und Kompilieren des Blueprints.
+1. **Component anhängen per Subobject Data Subsystem** in UE 5.8, inklusive Undo und Kompilieren des Blueprints.
 2. **Tags aus World-Partition-Deskriptoren** lesen, ohne das Level zu laden.
 3. **WebSocket-Server im Editor-Modul**: Modul `WebSocketNetworking` nutzen oder eigene Implementierung.
 4. **Build-Ablauf**: Editor schließen, UBT starten, Editor mit Projekt neu öffnen, unter Windows mit installierter Engine und mit Source-Build.

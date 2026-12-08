@@ -4,6 +4,7 @@ Erfasst Objekte in der Umgebung und gibt Kontaktdaten aus, die Anzeigen, Waffen 
 
 - **Standard-Grundtyp:** Scene Component (hat eine Position, z. B. am Radar-Mast)
 - **Empfohlene Bausteine:** Ziele mit Tag finden
+- **Multiplayer:** 🟢 ja. Suche läuft auf dem Server, `FRadarData` wird repliziert. Der Sweep-Winkel ist rein optisch und läuft auf jedem Rechner selbst.
 - **Typische Leser:** Radar-Display (Anzeige), Geschütz (Entscheidung „zielen?“), Navigation (Kollisionsvermeidung)
 
 ## Funktionen

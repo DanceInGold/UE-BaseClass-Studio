@@ -150,4 +150,4 @@ Ist der Baustein „Replikation“ aktiv:
 - Zielsuche, Entscheidung und Zustandswechsel laufen nur mit Authority.
 - Leser auf Clients bekommen dieselben Events wie auf dem Server.
 
-Ob Multiplayer überhaupt gebraucht wird, ist noch [offen](README.md#offene-fragen). Ohne den Baustein entsteht kein Netzwerk-Code.
+Multiplayer ist vorerst nicht geplant ([Entscheidung](README.md#entschieden)). Ohne den Baustein entsteht kein Netzwerk-Code. Welche Presets sich später ohne Umbau multiplayerfähig machen lassen, steht im [Preset-Katalog](presets/README.md#multiplayer-tauglichkeit).

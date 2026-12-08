@@ -3,6 +3,7 @@
 Schub, Geschwindigkeit, Treibstoff. Rechnet die Zielgeschwindigkeit aus. Die eigentliche Bewegung macht eine Movement Component oder `AddActorWorldOffset` im Besitzer.
 
 - **Standard-Grundtyp:** Actor Component
+- **Multiplayer:** 🟡 eingeschränkt. Geschwindigkeit und Treibstoff lassen sich replizieren, aber der Gashebel kommt vom Client (Server-RPC nötig), und flüssige Bewegung im Netz braucht Vorhersage. Für Multiplayer den Antrieb mit einer Movement Component kombinieren, die das übernimmt.
 - **Typische Leser:** Cockpit (Geschwindigkeit, Treibstoff), Energie-System, Navigation (ETA)
 
 ## Funktionen

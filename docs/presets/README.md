@@ -38,15 +38,40 @@ flowchart TB
     THEMEN --- MOD
 ```
 
-| Preset | Standard-Grundtyp | Funktionen | Empfohlene Bausteine | Seite |
-|---|---|---|---|---|
-| Radar | Scene Component | Kontakte, Freund-Feind, Sweep, Störbarkeit | Ziele finden | [radar.md](radar.md) |
-| Waffe | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen | Ziele finden, Ausrichten | [waffe.md](waffe.md) |
-| Navigation | Actor Component | Wegpunkte, Kurs, Autopilot, Kollisionswarnung | | [navigation.md](navigation.md) |
-| Antrieb | Actor Component | Schub, Treibstoff, Boost | | [antrieb.md](antrieb.md) |
-| Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | [energie.md](energie.md) |
-| Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | [anzeige.md](anzeige.md) |
-| Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | [leer.md](leer.md) |
+| Preset | Standard-Grundtyp | Funktionen | Empfohlene Bausteine | Multiplayer | Seite |
+|---|---|---|---|---|---|
+| Radar | Scene Component | Kontakte, Freund-Feind, Sweep, Störbarkeit | Ziele finden | 🟢 ja | [radar.md](radar.md) |
+| Waffe | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen | Ziele finden, Ausrichten | 🟡 eingeschränkt | [waffe.md](waffe.md) |
+| Navigation | Actor Component | Wegpunkte, Kurs, Autopilot, Kollisionswarnung | | 🟢 ja | [navigation.md](navigation.md) |
+| Antrieb | Actor Component | Schub, Treibstoff, Boost | | 🟡 eingeschränkt | [antrieb.md](antrieb.md) |
+| Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
+| Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | ⚪ lokal | [anzeige.md](anzeige.md) |
+| Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | 🟢 ja | [leer.md](leer.md) |
+
+## Multiplayer-Tauglichkeit
+
+Multiplayer ist vorerst nicht geplant. Damit später klar ist, was ohne Umbau geht, ist jedes Preset und jeder Baustein gekennzeichnet (Format: [Preset-System › Multiplayer-Kennzeichnung](../04-preset-system.md#multiplayer-kennzeichnung)).
+
+| Symbol | Bedeutung |
+|---|---|
+| 🟢 ja | Mit dem Baustein „Replikation“ direkt multiplayerfähig: Logik auf dem Server, Werte repliziert. |
+| 🟡 eingeschränkt | Zustand wird repliziert, aber Eingaben vom Client (Feuern, Gashebel) brauchen noch einen Server-RPC oder Vorhersage. |
+| 🔴 nein | Nicht für Multiplayer gedacht. Im aktuellen Katalog gibt es keinen. |
+| ⚪ lokal | Läuft nur auf dem eigenen Rechner (Widgets, Debug). Verträgt sich mit Multiplayer. |
+
+Was für 🟡 fehlt, ist überall dasselbe Muster: Der Client ruft eine Funktion auf, die auf dem Server laufen muss. Das wird später ein allgemeiner Baustein „Server-Aufrufe“, der für markierte Funktionen einen `UFUNCTION(Server, Reliable)`-Wrapper erzeugt. Damit würden Waffe und Navigation-Autopilot 🟢. Der Antrieb bleibt 🟡, weil flüssige Bewegung im Netz Vorhersage auf dem Client braucht; das übernimmt besser eine Movement Component.
+
+| Baustein | Status | Hinweis |
+|---|---|---|
+| Zustand und Event | 🟢 | `State` repliziert, `OnRep_State` sendet das Event auf Clients |
+| Energiebedarf | 🟢 | nur Konfigurationswerte |
+| Schaden | 🟢 | `Health` repliziert, `ApplySystemDamage` nur mit Authority |
+| Ziele mit Tag finden | 🟢 | Suche nur auf dem Server |
+| Auf Ziel ausrichten | 🟢 | Server dreht, Rotation wird über die Component-Replikation übertragen |
+| Werte lesen von … | 🟢 | liest replizierte `Data`, Events kommen per `OnRep_Data` auch auf Clients |
+| Entscheidung nach Werten | 🟢 | läuft auf dem Server, `Mode` repliziert |
+| Replikation | 🟢 | der Baustein, der alles oben einschaltet |
+| Debug-Anzeige | ⚪ | zeichnet lokal |
 
 ## Systembasis
 

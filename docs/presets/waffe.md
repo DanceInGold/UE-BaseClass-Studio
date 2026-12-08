@@ -4,6 +4,7 @@ Geschütze, Raketenwerfer, Strahlenwaffen. Fokus auf Zustand und Bedingungen. Da
 
 - **Standard-Grundtyp:** Scene Component (dreht sich auf einem Mount)
 - **Empfohlene Bausteine:** Ziele mit Tag finden, Auf Ziel ausrichten
+- **Multiplayer:** 🟡 eingeschränkt. Munition, Hitze und Nachladen werden repliziert und auf dem Server geprüft. `Fire` vom Client aus braucht einen Server-RPC, den es noch nicht als Baustein gibt. Für KI-Geschütze, die nur auf dem Server feuern, reicht es schon.
 - **Typische Leser:** Waffen-HUD (Anzeige), Energie-System (Last)
 
 ## Funktionen

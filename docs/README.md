@@ -34,12 +34,16 @@ flowchart TD
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
 
-## Offene Fragen
+## Entschieden
 
-Diese Punkte sind noch nicht entschieden und beeinflussen mehrere Dokumente:
+| Frage | Entscheidung | Betrifft |
+|---|---|---|
+| Unreal-Version | **UE 5.8** als Zielversion | Plugin, Generator, Testmatrix |
+| Multiplayer | **Vorerst nicht geplant.** Jedes Preset und jeder Baustein ist trotzdem gekennzeichnet, ob er multiplayerfähig ist (siehe [Preset-Katalog](presets/README.md#multiplayer-tauglichkeit)). Der Baustein „Replikation“ bleibt optional | Generator, Schnittstellen, Katalog |
+| Lizenz | MIT | Repo |
+
+## Offene Fragen
 
 | Frage | Annahme bis zur Klärung | Betrifft |
 |---|---|---|
-| Welche Unreal-Version ist Mindeststand? | UE 5.4 oder neuer | Plugin, Generator, Testmatrix |
-| Wird Multiplayer gebraucht? | Ja als optionaler Baustein „Replikation“, nicht Pflicht | Generator, Schnittstellen |
 | Technologie der App | Tauri mit TypeScript-Oberfläche (siehe [ADR 0004](adr/0004-app-technologie.md)) | App |

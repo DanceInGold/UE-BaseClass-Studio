@@ -3,6 +3,7 @@
 Startpunkt für Klassen, die in kein Thema passen. Es gibt keine Themen-Funktionen, aber Systembasis und alle allgemeinen Bausteine stehen zur Verfügung.
 
 - **Standard-Grundtyp:** Actor (frei wählbar)
+- **Multiplayer:** 🟢 ja, solange nur Systembasis und allgemeine Bausteine aktiv sind.
 
 ## Wofür
 

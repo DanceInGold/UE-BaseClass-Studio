@@ -4,6 +4,7 @@ Basisklasse für Widgets, die Werte anderer Systeme darstellen: Radar-Schirm, Wa
 
 - **Standard-Grundtyp:** User Widget (`UCLASS(Abstract)`)
 - **Empfohlene Bausteine:** Werte lesen von …
+- **Multiplayer:** ⚪ lokal. Widgets laufen nur auf dem eigenen Rechner und lesen die replizierten Daten der Quelle. Funktioniert damit auch im Multiplayer.
 - **Systembasis:** nicht verfügbar (Widgets sind keine Schiffssysteme)
 
 ## Funktionen

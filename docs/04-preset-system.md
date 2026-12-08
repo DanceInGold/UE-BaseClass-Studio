@@ -18,6 +18,7 @@ classDiagram
         funktionen : BausteinId[]
         standardAktiv : BausteinId[]
         empfohleneModule : BausteinId[]
+        multiplayer : Netz
     }
     class Baustein {
         id : string
@@ -30,6 +31,11 @@ classDiagram
         parameter : Parameter[]
         ausgaben : Ausgabe[]
         slots : Slots
+        multiplayer : Netz
+    }
+    class Netz {
+        status : ja | eingeschraenkt | nein | lokal
+        hinweis : string
     }
     class Parameter {
         key : string
@@ -64,6 +70,8 @@ classDiagram
     Baustein *-- Parameter
     Baustein *-- Ausgabe
     Baustein *-- Slots
+    Baustein *-- Netz
+    Preset *-- Netz
     Baustein ..> Grundtyp : erlaubt
 ```
 
@@ -71,6 +79,19 @@ classDiagram
 - **Preset**: eine thematische Zusammenstellung von Bausteinen mit einem vorgeschlagenen Grundtyp und Standardauswahl. Ein Preset enthält selbst keinen Code.
 - **Gruppen**: `system` (Systembasis für alle Schiffssysteme), `thema` (gehört zu genau einem Preset), `allgemein` (in jedem Preset nutzbar).
 - **Ausgabe**: ein Wert, den andere Klassen lesen können. Alle Ausgaben aktiver Bausteine bilden zusammen die Daten-Struct der Klasse (siehe [Schnittstellen](06-schnittstellen.md)).
+
+## Multiplayer-Kennzeichnung
+
+Jedes Preset und jeder Baustein trägt ein Feld `multiplayer` mit einem dieser Werte. Die App zeigt es als Symbol neben der Funktion (FR-P15).
+
+| Status | Symbol | Bedeutung |
+|---|---|---|
+| `ja` | 🟢 | Funktioniert mit dem Baustein „Replikation“ ohne weitere Arbeit: Logik läuft auf dem Server, Werte werden repliziert. |
+| `eingeschraenkt` | 🟡 | Zustand wird repliziert, aber etwas fehlt noch, meist ein Server-RPC für Eingaben vom Client oder Vorhersage. Der Hinweis sagt, was. |
+| `nein` | 🔴 | Nicht für Multiplayer gedacht. |
+| `lokal` | ⚪ | Läuft nur auf dem eigenen Rechner und braucht kein Netzwerk (Widgets, Debug-Anzeige). Verträgt sich mit Multiplayer. |
+
+Der Status eines Presets ist der schlechteste seiner **Standard**-Bausteine. Schaltet der Nutzer einen eingeschränkten Baustein dazu, zeigt die App das an der Klasse.
 
 ## Grundtypen
 
@@ -176,6 +197,7 @@ Schnipsel sind Text mit Platzhaltern in doppelten geschweiften Klammern. Für Be
   "grundtypen": ["Actor", "ActorComponent", "SceneComponent"],
   "benoetigt": [],
   "schliesstAus": [],
+  "multiplayer": { "status": "ja", "hinweis": "Ammo wird repliziert, ConsumeAmmo nur mit Authority aufrufen." },
   "parameter": [
     { "key": "maxAmmo", "label": "Magazingröße", "typ": "int", "standard": 120, "min": 0 }
   ],
@@ -210,7 +232,8 @@ Schnipsel sind Text mit Platzhaltern in doppelten geschweiften Klammern. Für Be
   "standardGrundtyp": "SceneComponent",
   "funktionen": ["w_ammo", "w_rate", "w_heat", "w_range", "w_reload"],
   "standardAktiv": ["sys_state", "sys_power", "w_ammo", "w_rate"],
-  "empfohleneModule": ["finder", "rotate"]
+  "empfohleneModule": ["finder", "rotate"],
+  "multiplayer": { "status": "eingeschraenkt", "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt." }
 }
 ```
 

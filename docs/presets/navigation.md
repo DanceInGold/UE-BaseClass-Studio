@@ -3,6 +3,7 @@
 Kurs, Wegpunkte und Warnungen. Bewegt das Schiff nicht selbst, sondern liefert die Information, die ein Antrieb oder eine KI braucht.
 
 - **Standard-Grundtyp:** Actor Component
+- **Multiplayer:** 🟢 ja. Wegpunkte, Kurs und Warnung werden auf dem Server berechnet und repliziert. Hinweis: `SetAutopilot` vom Client aus braucht einen Server-RPC.
 - **Typische Leser:** Cockpit-Anzeige, Antrieb (Autopilot), KI
 
 ## Funktionen

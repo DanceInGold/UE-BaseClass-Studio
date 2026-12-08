@@ -3,6 +3,7 @@
 Ein Energiekern, der Leistung bereitstellt und an Verbraucher verteilt. Zusammen mit dem Systembaustein „Energiebedarf“ entsteht ein einfaches Energienetz.
 
 - **Standard-Grundtyp:** Actor Component
+- **Multiplayer:** 🟢 ja. Läuft komplett auf dem Server, Leistung und Last werden repliziert.
 - **Typische Leser:** alle Systeme mit Energiebedarf, Cockpit-Anzeige
 
 ## Funktionen

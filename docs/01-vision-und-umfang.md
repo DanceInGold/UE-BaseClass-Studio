@@ -16,7 +16,7 @@ Das Tool liefert **Themen-Presets**, deren Funktionen breit vorgedacht sind, abe
 
 ## Zielgruppe
 
-- Solo-Entwickler und kleine Teams, die in UE 5 mit C++ und Blueprints arbeiten.
+- Solo-Entwickler und kleine Teams, die in UE 5.8 mit C++ und Blueprints arbeiten.
 - Leute, die C++ lesen können, aber nicht jedes Boilerplate-Detail auswendig wissen wollen.
 - Designer, die über die App Klassen zusammenstellen und an Programmierer übergeben.
 
@@ -60,4 +60,5 @@ flowchart LR
 - Freie Logik zusammenklicken. Das wäre ein zweites Blueprint-System (siehe [Grenzen](09-grenzen-und-risiken.md)).
 - Blueprint-Variablen direkt aus C++ lesen. Geht technisch nicht ohne Umweg.
 - Eigener Preset-Editor in der App. Kommt in einem späteren Meilenstein, bis dahin werden Preset-Dateien von Hand gepflegt.
+- Multiplayer als Ziel. Presets sind aber gekennzeichnet, ob sie multiplayerfähig sind, und der Baustein „Replikation“ bleibt optional verfügbar.
 - Laufzeit-Abhängigkeit: Das Plugin ist reines Editor-Werkzeug. Der erzeugte Code braucht es zur Laufzeit nicht.
