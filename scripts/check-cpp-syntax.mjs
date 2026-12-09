@@ -3,6 +3,11 @@
  * Syntaxprüfung ohne Unreal: erzeugt alle Klassen der Testmatrix und das Beispielprojekt und
  * kompiliert jede .cpp mit clang++ (oder g++) gegen die Stubs in tests/cpp-stubs.
  *
+ * Zusätzlich wie Unreals Unity-Build: Die .cpp-Dateien eines Moduls werden zu Sammeldateien
+ * zusammengefasst und so noch einmal übersetzt, und Hilfsnamen im anonymen Namespace oder mit
+ * "static" dürfen nur in einer Datei des Moduls vorkommen (scripts/lib/unity-check.mjs).
+ * Einzeln übersetzt fällt eine doppelte Hilfsfunktion sonst nie auf.
+ *
  *   node scripts/check-cpp-syntax.mjs [--keep]
  *
  * Voraussetzung: pnpm --filter @bcs/core build
@@ -13,6 +18,7 @@ import { tmpdir, cpus } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { findUnityCollisions, formatCollisions } from './lib/unity-check.mjs';
 
 const run = promisify(execFile);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,6 +99,21 @@ function writeProject(dir, files, workspace) {
   return cpps;
 }
 
+/**
+ * Fasst die .cpp-Dateien zu Unity-Sammeldateien zusammen, so wie Unreal es beim Bauen tut.
+ * Unreal packt je nach Größe viele Dateien in eine Sammeldatei; chunk begrenzt die Zahl pro Datei,
+ * damit die Matrix mit hunderten Klassen in vertretbarer Zeit durchläuft.
+ */
+function writeUnityFiles(dir, cpps, chunk) {
+  const out = [];
+  for (let i = 0; i < cpps.length; i += chunk) {
+    const file = join(dir, `Module.${out.length + 1}.unity.cpp`);
+    writeFileSync(file, cpps.slice(i, i + chunk).map((c) => `#include "${c.split('\\').join('/')}"\n`).join(''));
+    out.push(file);
+  }
+  return out;
+}
+
 async function pool(items, size, fn) {
   const results = [];
   let i = 0;
@@ -129,13 +150,20 @@ for (const { id, project, workspace: ws } of projects) {
   }
   const dir = join(work, id);
   const cpps = writeProject(dir, result.files, ws);
+  const collisions = findUnityCollisions(result.files);
+  if (collisions.length) {
+    console.error(`${id}: ${collisions.length} Name(n) wären im Unity-Build doppelt definiert:\n${formatCollisions(collisions)}`);
+    failed += collisions.length;
+  }
   const flags = [
     '-std=c++20', '-fsyntax-only', '-Wall', '-Wextra', '-Werror',
     '-Wno-unused-parameter', '-Wno-unused-variable', '-Wno-unused-private-field', '-Wno-unknown-warning-option',
     `-D${project.module.toUpperCase()}_API=`,
     '-I', stubs, '-I', dir, '-I', join(dir, 'Generated'), '-I', join(dir, '_uht'),
   ];
-  const outcomes = await pool(cpps, Math.max(2, cpus().length), async (file) => {
+  // Einzeln wie mit bUseUnity=false und zusammengefasst wie im normalen Unreal-Build
+  const unity = writeUnityFiles(dir, cpps, id === 'matrix' ? 64 : cpps.length);
+  const outcomes = await pool([...cpps, ...unity], Math.max(2, cpus().length), async (file) => {
     try {
       await run(cxx, [...flags, file], { maxBuffer: 1 << 24 });
       return { file, ok: true };
@@ -147,7 +175,8 @@ for (const { id, project, workspace: ws } of projects) {
   total += outcomes.length;
   failed += bad.length;
   for (const b of bad.slice(0, 10)) console.error(`\n--- ${b.file.slice(work.length + 1)}\n${b.out.split('\n').slice(0, 30).join('\n')}`);
-  console.log(`${id}: ${outcomes.length - bad.length}/${outcomes.length} Dateien ohne Fehler (${project.classes.length} Klassen)`);
+  const badUnity = bad.filter((b) => unity.includes(b.file)).length;
+  console.log(`${id}: ${outcomes.length - bad.length}/${outcomes.length} Dateien ohne Fehler, davon ${unity.length - badUnity}/${unity.length} Unity-Sammeldateien (${project.classes.length} Klassen)`);
 }
 
 if (keep) console.log(`Dateien liegen in ${work}`);

@@ -12,7 +12,7 @@ Bedienpult als Widget für die Brücke oder eine Station: zeigt Lage, Kontakte u
 
 ```mermaid
 flowchart LR
-    subgraph Actor["Actor des Terminals (eigener Pawn oder TargetActor)"]
+    subgraph Actor["Actor des Terminals (TargetActor, TargetActorTag oder eigener Pawn)"]
         A[Actor selbst]
         D[Erfassungssystem<br/>Data.DetectedActors]
         T[Turmsystem<br/>SetAimTarget, Heat]
@@ -44,7 +44,7 @@ Der Preis: Tippfehler in Feldnamen fallen erst zur Laufzeit auf. Dafür gibt es 
 
 | Baustein | Std. | Benötigt | Liest | Erzeugt |
 |---|---|---|---|---|
-| **Terminal-Grundgerüst** `tm_core` | ✓ | | | `TargetActor` (ExposeOnSpawn, leer = eigener Pawn), `RefreshInterval`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Event `OnTerminalRefreshed`, Lesehilfen `ReadTerminalNumber`, `ReadTerminalText`, `CallTerminalFunction` |
+| **Terminal-Grundgerüst** `tm_core` | ✓ | | | `TargetActor` (ExposeOnSpawn), `TargetActorTag` (erster Actor mit diesem Tag, wenn `TargetActor` leer ist; sonst eigener Pawn), `RefreshInterval`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Event `OnTerminalRefreshed`, Lesehilfen `ReadTerminalNumber`, `ReadTerminalText`, `CallTerminalFunction` |
 | **Lageanzeige** `tm_nav` | ✓ | Grundgerüst | Transformation und Geschwindigkeit des Actors, `RudderAngle`, `Throttle` | `FTerminalNavState` (Position, Rotation, Kurs, Geschwindigkeit, Ruder, Fahrstufe), `GetNavState`, Event `OnNavStateUpdated`, Textfelder `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Kontaktkarte** `tm_map` | ✓ | Grundgerüst | `DetectedActors` (Liste mit `Actor`, `bSelected`) | `FTerminalContact` (Name, Entfernung, Peilung, relative Position, Höhe, Geschwindigkeit, Kartenposition, Auswahl), `GetContacts`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`, Kartenbereich `ContactMap`, Textfelder `ContactListText`, `SelectedContactText` |
 | **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | Kontaktkarte | Funktion `SetAimTarget` | `bAutoHandOver`, `HandOverToTurret`, `HandOverSelectedContact`, `ClearTurretAim`, `GetTurretSystems`, `TurretFilter`, Event `OnContactHandedOver` |
@@ -100,6 +100,8 @@ Einrichten im Turmsystem: Baustein **Ausrichtungspunkt von außen** einschalten 
 | `bcs.Terminal.Debug 1` | zeigt für jedes Terminal eine Statuszeile auf dem Bildschirm und zeichnet den Klickradius um jeden Kontakt. `0` schaltet ab |
 
 Pro Instanz gibt es das Häkchen `bDrawDebug` im Details-Panel und das Loggen aus Blueprints über `LogTerminal`. Befehle, CVar und Anzeige werden in Shipping-Builds nicht mitgebaut.
+
+Das Terminal braucht kein possessed Schiff: Läuft der Spieler als eigene Figur auf dem Schiff herum, zeigt es über `TargetActor` oder `TargetActorTag` trotzdem das Schiff. Eine Schritt-für-Schritt-Anleitung für ein bestehendes Schiff steht in [Anleitung: Schiff-Test](../anleitungen/schiff-test.md).
 
 Ein typischer Test im Editor: Schiff mit Erfassungssystem und Turmsystem (mit *Ausrichtungspunkt von außen*) spielen, Terminal anzeigen, dann `bcs.Terminal.List` (sind alle Quellen da?), `bcs.Terminal.Select Pirat`, `bcs.Turret.List` (Ausrichtungspunkt gesetzt?).
 

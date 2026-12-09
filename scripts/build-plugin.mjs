@@ -23,6 +23,7 @@
  *                        dann beim nächsten Build des Projekts mit. Braucht keine Engine.
  */
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -81,6 +82,14 @@ const projectFile = values.install ? findProject(values.install) : undefined;
 const installDir = projectFile ? join(dirname(projectFile), 'Plugins', PLUGIN) : undefined;
 if (installDir && existsSync(installDir) && !existsSync(join(installDir, `${PLUGIN}.uplugin`))) {
   fail(`${installDir} gibt es schon, ist aber nicht dieses Plugin. Das Skript fasst den Ordner nicht an.`, 2);
+}
+
+// Unreal fasst die .cpp-Dateien beim Bauen im Projekt zu Sammeldateien zusammen (Unity-Build).
+// Doppelte Hilfsfunktionen fallen dann erst beim Kompilieren des Projekts auf, nicht bei BuildPlugin,
+// weil Unreal gerade geänderte Dateien dort einzeln übersetzt. Darum vorher prüfen.
+{
+  const check = spawnSync(process.execPath, [join(root, 'scripts', 'check-unity.mjs'), join(pluginDir, 'Source')], { stdio: 'inherit' });
+  if (check.status !== 0) fail('Die Quellen des Plugins sind nicht unity-sicher (siehe oben). Erst beheben, dann bauen.');
 }
 
 let engine;
