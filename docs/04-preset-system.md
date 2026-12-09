@@ -175,11 +175,14 @@ flowchart LR
     e_list[Erfassung: Erfassungsliste und Auswahl] --> finder
     e_iff[Erfassung: Freund-Feind-Kennung] --> finder
     e_debug[Erfassung: Debug und Konsolenbefehle] --> e_list
-    t_reload[Turmsystem: Nachladen] --> t_ammo[Turmsystem: Munition]
+    tu_fire[Turmsystem: Auslösen] --> tu_core[Turmsystem: Teile, Sockets und Ausrichtung]
+    tu_ammo[Turmsystem: Munition und Nachladen] --> tu_fire
+    tu_heat[Turmsystem: Überhitzung] --> tu_fire
+    tu_zones[Turmsystem: Sperrzonen] --> tu_core
+    tu_debug[Turmsystem: Debug und Konsolenbefehle] --> tu_core
     p_over[Energie: Überlast-Abschaltung] --> p_load[Energie: Verbraucher-Last]
     p_over --> p_out[Energie: Leistung]
     ui_bind[Anzeige: Gelesene Werte anzeigen] --> consume[Werte lesen von …]
-    t_aim[Turmsystem: Ausrichtungspunkt von außen] --> rotate[Auf Ziel ausrichten]
     tm_nav[Terminal: Lageanzeige] --> tm_core[Terminal: Grundgerüst]
     tm_map[Terminal: Kontaktkarte] --> tm_core
     tm_aim[Terminal: Kontakt an Turmsystem übergeben] --> tm_map
@@ -230,21 +233,24 @@ Unbekannte Platzhalter sind ein Fehler, kein leerer Text. Tippfehler im Katalog 
 
 Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` als ganze Zahl, `bool` als `true`/`false`. Texte und Tags werden auf ASCII ohne Anführungszeichen gebracht (`Pirat "böse"` wird zu `Piratboese`), damit der erzeugte Code immer kompiliert und keine Kodierungsprobleme mit MSVC bekommt.
 
-### Beispiel: Baustein „Turmsystem: Munition“
+### Beispiel: Baustein „Turmsystem: Munition und Nachladen“ (gekürzt)
 
 ```json
 {
   "$schema": "../schema/baustein.schema.json",
-  "id": "t_ammo",
-  "label": "Munition",
-  "beschreibung": "Magazin mit Maximum und Verbrauch.",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_ammo",
+  "label": "Munition und Nachladen",
+  "beschreibung": "Vorrat pro Magazin, Nachladen mit Dauer, von Hand oder automatisch, wenn leer.",
   "gruppe": "thema",
-  "grundtypen": ["Actor", "ActorComponent", "SceneComponent"],
-  "benoetigt": [],
+  "grundtypen": ["SceneComponent"],
+  "benoetigt": ["tu_core", "tu_fire"],
   "schliesstAus": [],
-  "multiplayer": { "status": "ja", "hinweis": "Ammo wird repliziert, ConsumeAmmo nur mit Authority aufrufen." },
+  "multiplayer": { "status": "lokal", "hinweis": "Vorrat und Nachladen werden nicht repliziert." },
   "parameter": [
-    { "key": "maxAmmo", "label": "Magazingröße", "typ": "int", "standard": 120, "min": 0 }
+    { "key": "maxAmmo", "label": "Magazin", "typ": "int", "standard": 30, "min": 1 },
+    { "key": "reloadTime", "label": "Nachladedauer", "typ": "float", "standard": 3, "min": 0, "einheit": "s" }
   ],
   "ausgaben": [
     { "typ": "int32", "name": "Ammo", "ausdruck": "Ammo" },
@@ -252,16 +258,15 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
   ],
   "slots": {
     "publicProperties": [
-      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Turret\", meta=(ClampMin=\"0\"))\nint32 MaxAmmo = {{param.maxAmmo}};",
-      "UPROPERTY({{#if has.rep}}Replicated, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"Turret\")\nint32 Ammo = {{param.maxAmmo}};"
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\", meta=(ClampMin=\"1\"))\nint32 MaxAmmo = {{param.maxAmmo}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\", meta=(ClampMin=\"0\"))\nint32 Ammo = {{param.maxAmmo}};"
     ],
     "publicFunctions": [
-      "UFUNCTION(BlueprintCallable, Category=\"Turret\")\nbool ConsumeAmmo(int32 Count = 1);"
+      "UFUNCTION(BlueprintCallable, Category=\"Turret|Ammo\")\nvoid ConsumeAmmo(int32 Count);"
     ],
     "definitions": [
-      "bool {{Class}}::ConsumeAmmo(int32 Count)\n{\n\tif (Ammo < Count)\n\t{\n\t\treturn false;\n\t}\n\tAmmo -= Count;\n\treturn true;\n}"
-    ],
-    "replicated": ["Ammo"]
+      "void {{Class}}::ConsumeAmmo(int32 Count)\n{\n\tAmmo = FMath::Max(0, Ammo - Count);\n\tif (Ammo == 0 && bAutoReload)\n\t{\n\t\tReload();\n\t}\n}"
+    ]
   }
 }
 ```
@@ -273,11 +278,11 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
   "$schema": "../schema/preset.schema.json",
   "id": "turret",
   "label": "Turmsystem",
-  "version": 2,
+  "version": 4,
   "standardGrundtyp": "SceneComponent",
-  "funktionen": ["t_ammo", "t_rate", "t_heat", "t_range", "t_reload", "t_debug"],
-  "standardAktiv": ["sys_state", "sys_power", "t_ammo", "t_rate", "t_debug"],
-  "empfohleneModule": ["finder", "rotate"],
+  "funktionen": ["tu_core", "tu_fire", "tu_ammo", "tu_heat", "tu_zones", "tu_debug"],
+  "standardAktiv": ["sys_state", "sys_power", "tu_core", "tu_fire", "tu_ammo", "tu_zones", "tu_debug"],
+  "empfohleneModule": [],
   "multiplayer": { "status": "eingeschraenkt", "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt." }
 }
 ```

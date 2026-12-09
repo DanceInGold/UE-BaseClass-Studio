@@ -33,7 +33,7 @@ describe('Snapshots', () => {
 
   it('Turmsystem mit Replikation', async () => {
     let spec = createClass(catalog, 'turret', 'NetTurretComponent');
-    for (const id of ['sys_health', 'rep', 'rotate', 'decide']) spec = enableFeature(catalog, spec, id).spec;
+    for (const id of ['sys_health', 'rep', 'tu_heat', 'decide']) spec = enableFeature(catalog, spec, id).spec;
     spec = setParam(spec, 'decide', 'value', 'own:Ammo');
     const r = generateProject(catalog, project(spec));
     expect(errors(r)).toEqual([]);
@@ -184,9 +184,9 @@ describe('Preset Erfassungssystem', () => {
   });
 });
 
-describe('Preset Turmsystem liest das Erfassungssystem', () => {
+describe('Allgemeine Ausrichtung liest das Erfassungssystem', () => {
   const build = (tweak: (spec: ReturnType<typeof createClass>) => ReturnType<typeof createClass>) => {
-    let spec = createClass(catalog, 'turret', 'AimComponent');
+    let spec = createClass(catalog, 'none', 'AimComponent', 'SceneComponent');
     for (const id of ['rotate', 'consume']) spec = enableFeature(catalog, spec, id).spec;
     spec = tweak(spec);
     const det = createClass(catalog, 'detection', 'ShipDetectionComponent');
@@ -218,14 +218,6 @@ describe('Preset Turmsystem liest das Erfassungssystem', () => {
   it('nutzt weiter die eigene Zielsuche, wenn nichts anderes gewählt ist', () => {
     const r = build((sp) => enableFeature(catalog, sp, 'finder').spec);
     expect(file(r.files, 'Generated/AimComponentBase.cpp')).toContain('AActor* Target = GetBestTarget();');
-  });
-
-  it('ist zur Laufzeit per Konsole testbar', () => {
-    const r = build((sp) => sp);
-    const cpp = file(r.files, 'Generated/AimComponentBase.cpp');
-    for (const cmd of ['List', 'Fire', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Aim.${cmd}")`);
-    expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
-    expect(file(r.files, 'Generated/AimComponentBase.h')).toContain('void LogTurret() const;');
   });
 });
 
@@ -495,8 +487,8 @@ describe('Determinismus (FR-G05)', () => {
 
   it('hängt nicht von der Reihenfolge ab, in der Funktionen eingeschaltet wurden', () => {
     const base = createClass(catalog, 'turret', 'T');
-    const one = enableFeature(catalog, enableFeature(catalog, base, 't_heat').spec, 't_range').spec;
-    const two = enableFeature(catalog, enableFeature(catalog, base, 't_range').spec, 't_heat').spec;
+    const one = enableFeature(catalog, enableFeature(catalog, base, 'tu_heat').spec, 'decide').spec;
+    const two = enableFeature(catalog, enableFeature(catalog, base, 'decide').spec, 'tu_heat').spec;
     expect(Object.keys(one.features)).not.toEqual(Object.keys(two.features));
     expect(generateProject(catalog, project(two)).files).toEqual(generateProject(catalog, project(one)).files);
   });
@@ -671,7 +663,7 @@ describe('Preset Terminal', () => {
   it('verträgt sich mit Erfassungs- und Turmsystem im selben Projekt', () => {
     const terminal = createClass(catalog, 'terminal', 'TerminalWidget');
     const detection = createClass(catalog, 'detection', 'ShipDetectionComponent');
-    const turret = enableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 't_aim').spec;
+    const turret = createClass(catalog, 'turret', 'TurretComponent');
     const r = generateProject(catalog, { ...project(terminal), classes: [terminal, detection, turret] });
     expect(errors(r)).toEqual([]);
     expect(r.issues).toEqual([]);
@@ -682,32 +674,105 @@ describe('Preset Terminal', () => {
   });
 });
 
-describe('Turmsystem: Ausrichtungspunkt von außen', () => {
-  const build = (ids: string[]) => {
-    let spec = createClass(catalog, 'turret', 'AimComponent');
-    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
+  const build = (ids: string[], name = 'TurretComponent') => {
+    let spec = createClass(catalog, 'turret', name);
+    for (const id of ids) spec = id.startsWith('-') ? disableFeature(catalog, spec, id.slice(1)).spec : enableFeature(catalog, spec, id).spec;
     const r = generateProject(catalog, project(spec));
     expect(errors(r)).toEqual([]);
-    return { r, cpp: file(r.files, 'Generated/AimComponentBase.cpp'), h: file(r.files, 'Generated/AimComponentBase.h') };
+    return {
+      r,
+      cpp: file(r.files, `Generated/${name}Base.cpp`),
+      h: file(r.files, `Generated/${name}Base.h`),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
   };
 
-  it('schaltet „Auf Ziel ausrichten“ mit ein und hat Vorrang vor der eigenen Zielsuche', () => {
-    const { cpp, h } = build(['t_aim', 'finder']);
-    expect(h).toContain('void SetAimTarget(AActor* Target);');
-    expect(cpp).toContain('AActor* Target = (ExternalAimTarget.IsValid() ? ExternalAimTarget.Get() : GetBestTarget());');
+  it('bietet pro Socket einen Typ und die passenden Einstellungen an', () => {
+    const { shared, h } = build([]);
+    for (const t of ['YawAxis', 'PitchAxis', 'Hinge', 'Recoil', 'EffectPoint', 'EjectionPoint']) expect(shared).toContain(`\t${t} UMETA(`);
+    expect(shared).toContain('meta=(GetOptions="GetSocketOptions")');
+    expect(shared).toContain('EditCondition="Type == ETurretSocketType::Recoil", EditConditionHides');
+    for (const field of ['RecoilDistance', 'RecoilTime', 'RecoilHoldTime', 'RecoilReturnTime', 'MinAngle', 'MaxAngle', 'Speed', 'Acceleration', 'OpenAngle', 'Effect', 'Sound']) {
+      expect(shared).toMatch(new RegExp(`\\s${field} = `));
+    }
+    expect(h).toContain('TArray<FTurretSocket> Sockets;');
+    expect(h).toContain('void CreateSocketsFromMeshes();');
   });
 
-  it('braucht keine eigene Zielsuche und warnt dann nicht', () => {
-    const { r, cpp } = build(['t_aim']);
-    expect(r.issues.map((i) => i.code)).not.toContain('aim');
-    expect(cpp).toContain('AActor* Target = ExternalAimTarget.Get();');
+  it('dreht nur das bewegliche Mesh um einen Pivot am Socket', () => {
+    const { cpp } = build([]);
+    expect(cpp).toContain('NewObject<USceneComponent>(Owner, PivotName)');
+    expect(cpp).toContain('Runtime.Part->AttachToComponent(Pivot, FAttachmentTransformRules::KeepWorldTransform);');
+    expect(cpp).toContain('Runtime.Pivot->SetRelativeTransform(Local * Runtime.Rest);');
   });
 
-  it('ist per Konsole testbar', () => {
-    const { cpp, h } = build(['t_aim']);
-    for (const cmd of ['Aim', 'AimClear']) expect(cpp).toContain(`TEXT("bcs.Aim.${cmd}")`);
+  it('nimmt nur Ziele aus der Liste des Erfassungssystems an', () => {
+    const { cpp } = build([]);
+    const setAim = cpp.slice(cpp.indexOf('bool UTurretComponentBase::SetAimTarget'), cpp.indexOf('void UTurretComponentBase::ClearAimTarget'));
+    expect(setAim).toContain('if (!IsTargetAllowed(Actor))');
+    expect(setAim).toContain('return false;');
+    // Ein Ziel, das die Liste verlässt, wird verworfen, auch die Auswahl des Erfassungssystems wird geprüft
+    expect(cpp).toContain('if (ExternalAimTarget.IsValid() && !IsTargetAllowed(ExternalAimTarget.Get()))');
+    expect(cpp).toContain('if (!bHoldRest && IsTargetAllowed(Selected))');
+  });
+
+  it('bevorzugt ein Erfassungssystem unter dem Turm vor dem des Actors', () => {
+    const { cpp } = build([]);
+    const find = cpp.slice(cpp.indexOf('UActorComponent* UTurretComponentBase::FindDetection'), cpp.indexOf('void UTurretComponentBase::ReadAllowedTargets'));
+    expect(find).toContain('Scene->IsAttachedTo(this)');
+    expect(find.indexOf('Scene->IsAttachedTo(this)')).toBeLessThan(find.indexOf('OnOwner = Component;'));
+  });
+
+  it('fährt nach ClearAimTarget sofort in die Ruhelage', () => {
+    const { cpp } = build([]);
+    const clear = cpp.slice(cpp.indexOf('void UTurretComponentBase::ClearAimTarget'), cpp.indexOf('void UTurretComponentBase::UpdateTarget'));
+    expect(clear).toContain('bHoldRest = true;');
+    expect(clear).toContain('NoTargetTime = ReturnToRestDelay;');
+    expect(cpp).toContain('const bool bRest = !Target && NoTargetTime >= ReturnToRestDelay;');
+  });
+
+  it('hat einstellbaren Rückstoß, der beim Auslösen am passenden Rohr spielt', () => {
+    const { cpp } = build([]);
+    expect(cpp).toContain('Runtime.RecoilOffset = Config.RecoilDistance * (T / Out);');
+    expect(cpp).toContain('PlayRecoilFor(Index);');
+  });
+
+  it('beachtet Sperrzonen beim Ausrichten und beim Auslösen', () => {
+    const { cpp, shared } = build(['tu_zones']);
+    expect(shared).toContain('NoAim UMETA(');
+    expect(cpp).toContain('ApplyBlockZones();');
+    expect(cpp).toContain('return Fail(TEXT("in a block zone"));');
+    const without = build(['-tu_zones']);
+    expect(without.cpp).not.toContain('ApplyBlockZones');
+  });
+
+  it('spawnt Effekte und Sounds an den Sockets', () => {
+    const { cpp } = build(['tu_heat']);
+    expect(cpp).toContain('UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Mesh, SocketName');
+    expect(cpp).toContain('UGameplayStatics::SpawnSoundAttached(Sound, Mesh, SocketName);');
+    expect(cpp).toContain('#include "NiagaraFunctionLibrary.h"');
+  });
+
+  it('ist ohne Auslösen nur ein ausrichtbares Turmsystem', () => {
+    const { cpp, h } = build(['-tu_fire']);
+    expect(h).not.toContain('bool Fire();');
+    expect(h).toContain('bool SetAimTarget(AActor* Actor);');
+    expect(cpp).not.toContain('bcs.Turret.Fire');
+  });
+
+  it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
+    const { cpp, h } = build(['tu_heat']);
+    for (const cmd of ['List', 'Sockets', 'Targets', 'Aim', 'AimClear', 'Rest', 'Hinge', 'Recoil', 'Fire', 'Reload', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Turret.${cmd}")`);
+    expect(unguardedConsoleLines(cpp)).toEqual([]);
     expect(h).toContain('void LogTurret() const;');
-    expect(cpp).toContain('aim point %s');
+    // Aim sucht nur in der erlaubten Liste
+    expect(cpp).toContain('for (AActor* Actor : Item.GetAllowedTargets())');
+  });
+
+  it('kommt ohne Possession aus', () => {
+    const { cpp } = build(['tu_heat']);
+    expect(cpp).not.toMatch(/GetPlayerController|GetPlayerPawn|GetOwningPlayer|IsLocallyControlled/);
   });
 });
 

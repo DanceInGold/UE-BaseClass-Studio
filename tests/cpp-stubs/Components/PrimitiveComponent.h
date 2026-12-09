@@ -15,5 +15,6 @@ public:
 	bool GetGenerateOverlapEvents() const { return false; }
 	bool IsSimulatingPhysics(FName BoneName = FName()) const { return false; }
 	void SetSimulatePhysics(bool) {}
+	void SetPhysicsLinearVelocity(const FVector& NewVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	void SetCastShadow(bool) {}
 };

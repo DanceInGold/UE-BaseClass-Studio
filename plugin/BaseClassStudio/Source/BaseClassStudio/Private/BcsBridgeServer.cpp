@@ -3,6 +3,7 @@
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "BcsJson.h"
 #include "BcsLog.h"
 #include "BcsWorkspaceScan.h"
 #include "Dom/JsonObject.h"
@@ -68,17 +69,6 @@ namespace
 	{
 		return Origin.Equals(TEXT("http://localhost:1420"), ESearchCase::IgnoreCase)
 			|| Origin.Equals(TEXT("http://127.0.0.1:1420"), ESearchCase::IgnoreCase);
-	}
-
-	TArray<TSharedPtr<FJsonValue>> ToJsonArray(const TArray<FString>& Values)
-	{
-		TArray<TSharedPtr<FJsonValue>> Out;
-		Out.Reserve(Values.Num());
-		for (const FString& Value : Values)
-		{
-			Out.Add(MakeShared<FJsonValueString>(Value));
-		}
-		return Out;
 	}
 
 	FString ProjectDir()
@@ -472,11 +462,11 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSh
 	Result->SetStringField(TEXT("project"), FApp::GetProjectName());
 	Result->SetStringField(TEXT("projectDir"), ProjectDir());
 	Result->SetStringField(TEXT("engineVersion"), BcsWorkspace::EngineVersion());
-	Result->SetArrayField(TEXT("modules"), ToJsonArray(BcsWorkspace::ProjectModules()));
+	Result->SetArrayField(TEXT("modules"), BcsJson::ToJsonArray(BcsWorkspace::ProjectModules()));
 	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
 	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
 	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")) };
-	Result->SetArrayField(TEXT("capabilities"), ToJsonArray(Capabilities));
+	Result->SetArrayField(TEXT("capabilities"), BcsJson::ToJsonArray(Capabilities));
 	return Result;
 }
 
@@ -607,8 +597,8 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleApply(const TSharedRef<FJsonObje
 
 	UE_LOG(LogBaseClassStudio, Log, TEXT("Plan %s ausgefuehrt: %d geschrieben, %d uebersprungen."), *Plan.PlanId, Written.Num(), Skipped.Num());
 	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
-	Result->SetArrayField(TEXT("written"), ToJsonArray(Written));
-	Result->SetArrayField(TEXT("skipped"), ToJsonArray(Skipped));
+	Result->SetArrayField(TEXT("written"), BcsJson::ToJsonArray(Written));
+	Result->SetArrayField(TEXT("skipped"), BcsJson::ToJsonArray(Skipped));
 	Result->SetBoolField(TEXT("needsFullBuild"), Plan.bNeedsFullBuild);
 	return Result;
 }

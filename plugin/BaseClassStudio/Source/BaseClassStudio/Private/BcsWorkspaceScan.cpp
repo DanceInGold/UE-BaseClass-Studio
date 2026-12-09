@@ -4,6 +4,7 @@
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "BcsJson.h"
 #include "BcsStamp.h"
 #include "Components/ActorComponent.h"
 #include "Components/SceneComponent.h"
@@ -29,17 +30,6 @@
 
 namespace
 {
-	TArray<TSharedPtr<FJsonValue>> ToJsonArray(const TArray<FString>& Values)
-	{
-		TArray<TSharedPtr<FJsonValue>> Out;
-		Out.Reserve(Values.Num());
-		for (const FString& Value : Values)
-		{
-			Out.Add(MakeShared<FJsonValueString>(Value));
-		}
-		return Out;
-	}
-
 	/** Name einer Klasse, wie er in C++ steht, z. B. AActor oder UHealthComponent. */
 	FString CppName(const UClass* Class)
 	{
@@ -281,8 +271,8 @@ TSharedRef<FJsonObject> BcsWorkspace::BuildSnapshot(int32& OutBlueprintCount)
 	Workspace->SetNumberField(TEXT("version"), 1);
 	Workspace->SetStringField(TEXT("project"), FApp::GetProjectName());
 	Workspace->SetStringField(TEXT("engineVersion"), EngineVersion());
-	Workspace->SetArrayField(TEXT("modules"), ToJsonArray(Modules));
-	Workspace->SetArrayField(TEXT("levels"), ToJsonArray(Levels));
+	Workspace->SetArrayField(TEXT("modules"), BcsJson::ToJsonArray(Modules));
+	Workspace->SetArrayField(TEXT("levels"), BcsJson::ToJsonArray(Levels));
 	Workspace->SetArrayField(TEXT("blueprints"), Blueprints);
 	Workspace->SetArrayField(TEXT("widgets"), Widgets);
 	Workspace->SetArrayField(TEXT("cppClasses"), CppClasses(Modules));

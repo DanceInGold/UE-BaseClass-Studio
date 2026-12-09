@@ -7,6 +7,7 @@
 #include <limits>
 #include <functional>
 #include <type_traits>
+#include <initializer_list>
 
 typedef int32_t int32;
 typedef int64_t int64;
@@ -28,6 +29,7 @@ class UClass;
 #define WITH_EDITOR 1
 #define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
+#define KINDA_SMALL_NUMBER (1.e-4f)
 #define UE_DOUBLE_PI (3.141592653589793238462643383279502884197169399)
 /** Wertet die Argumente aus, ohne dass ein Komma-Ausdruck mit unbenutzten Werten entsteht. */
 template <typename... Args>
@@ -51,19 +53,23 @@ public:
 	bool operator!=(const FString&) const { return false; }
 	FString& operator+=(const FString&) { return *this; }
 	void Reset() {}
+	bool Split(const FString&, FString* Left, FString* Right) const { return false; }
+	bool operator<(const FString&) const { return false; }
 };
+
+enum EName { NAME_None };
 
 class FName
 {
 public:
 	FName() = default;
 	FName(const TCHAR*) {}
+	FName(EName) {}
 	FString ToString() const { return FString(); }
 	bool IsNone() const { return false; }
 	bool operator==(const FName&) const { return true; }
 	bool operator!=(const FName&) const { return false; }
 };
-enum EName { NAME_None };
 
 /** Ersetzt UE_LOG von oben: wertet alle Argumente aus, ohne dass g++ über den Komma-Operator warnt. */
 template <typename... Args>
@@ -108,11 +114,14 @@ struct FVector
 	static double Dist(const FVector&, const FVector&) { return 0; }
 	static double DistSquared(const FVector&, const FVector&) { return 0; }
 	static double DotProduct(const FVector&, const FVector&) { return 0; }
+	static FVector CrossProduct(const FVector& A, const FVector&) { return A; }
 	FVector operator-(const FVector&) const { return *this; }
+	FVector operator-() const { return *this; }
 	FVector operator+(const FVector&) const { return *this; }
 	FVector operator*(double) const { return *this; }
 	bool operator!=(const FVector&) const { return false; }
 	FVector GetSafeNormal() const { return *this; }
+	bool IsNearlyZero(double Tolerance = 1.e-4) const { return false; }
 	double Size() const { return 0; }
 	FRotator Rotation() const;
 	FString ToString() const { return FString(); }
@@ -126,6 +135,7 @@ struct FRotator
 	FRotator() = default;
 	FRotator(double InPitch, double InYaw, double InRoll) : Pitch(InPitch), Yaw(InYaw), Roll(InRoll) {}
 	static const FRotator ZeroRotator;
+	static float NormalizeAxis(float A) { return A; }
 	static double NormalizeAxis(double A) { return A; }
 	static double ClampAxis(double A) { return A; }
 	FVector UnrotateVector(const FVector& V) const { return V; }
@@ -137,14 +147,28 @@ inline const FRotator FRotator::ZeroRotator;
 
 struct FQuat
 {
+	FQuat() = default;
+	FQuat(const FVector& Axis, double AngleRad) {}
 	FRotator Rotator() const { return FRotator(); }
+	FQuat Inverse() const { return *this; }
+	FVector RotateVector(const FVector& V) const { return V; }
+	FVector GetForwardVector() const { return FVector(); }
 };
 inline FQuat FRotator::Quaternion() const { return FQuat(); }
 inline FRotator FVector::Rotation() const { return FRotator(); }
 
 struct FTransform
 {
+	FTransform() = default;
+	explicit FTransform(const FQuat&) {}
+	FTransform(const FQuat&, const FVector&) {}
+	FTransform(const FRotator&, const FVector&) {}
 	FQuat InverseTransformRotation(const FQuat& Q) const { return Q; }
+	FTransform operator*(const FTransform&) const { return *this; }
+	FVector GetLocation() const { return FVector(); }
+	FQuat GetRotation() const { return FQuat(); }
+	FVector TransformVectorNoScale(const FVector& V) const { return V; }
+	FVector InverseTransformVectorNoScale(const FVector& V) const { return V; }
 };
 
 struct FVector2D
@@ -200,6 +224,13 @@ struct FMath
 	static float DegreesToRadians(float A) { return A; }
 	static double DegreesToRadians(double A) { return A; }
 	static double RadiansToDegrees(double A) { return A; }
+	template <typename T> static T Sign(T A) { return A > 0 ? T(1) : (A < 0 ? T(-1) : T(0)); }
+	static float Sqrt(float A) { return std::sqrt(A); }
+	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
+	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
+	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
+	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
+	static FVector VRandCone(const FVector& Dir, float ConeHalfAngleRad) { return Dir; }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
 	static FRotator RInterpConstantTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float Speed) { return Target; }
 };
@@ -221,6 +252,7 @@ public:
 	bool Contains(const T&) const { return false; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
 	void Init(const T&, int32) {}
+	void Reserve(int32) {}
 	void SetNum(int32) {}
 	void Sort() {}
 	bool operator==(const TArray&) const { return true; }

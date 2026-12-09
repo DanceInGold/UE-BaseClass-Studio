@@ -3,7 +3,7 @@
 Bedienpult als Widget für die Brücke oder eine Station: zeigt Lage, Kontakte und den Zustand der Schiffssysteme und gibt einen gewählten Kontakt an das Turmsystem weiter. Die generierte Klasse wird Elternklasse eines Widget-Blueprints, das Layout baust du im UMG-Designer.
 
 - **Standard-Grundtyp:** User Widget (`UCLASS(Abstract)`)
-- **Empfohlene Bausteine:** keine. Für die Übergabe an den Turm braucht das [Turmsystem](turm.md) den Baustein *Ausrichtungspunkt von außen*.
+- **Empfohlene Bausteine:** keine. Das [Turmsystem](turm.md) nimmt die Übergabe von sich aus an (`SetAimTarget` ist im Grundgerüst).
 - **Multiplayer:** 🟡 eingeschränkt. Die Anzeige läuft lokal und liest die replizierten Daten. Auswahl im Erfassungssystem und Übergabe an das Turmsystem rufen deren Funktionen direkt auf und wirken nur, wo Authority ist (Standalone, Listen-Server). Für Clients fehlt der Baustein „Server-Aufrufe“.
 - **Systembasis:** nicht verfügbar (Widgets sind keine Schiffssysteme)
 - **Build.cs:** braucht `UMG`, `Slate`, `SlateCore` und `InputCore` in den Abhängigkeiten des Moduls.
@@ -12,7 +12,7 @@ Bedienpult als Widget für die Brücke oder eine Station: zeigt Lage, Kontakte u
 
 ```mermaid
 flowchart LR
-    subgraph Actor["Actor des Terminals (eigener Pawn oder TargetActor)"]
+    subgraph Actor["Actor des Terminals (TargetActor, TargetActorTag oder eigener Pawn)"]
         A[Actor selbst]
         D[Erfassungssystem<br/>Data.DetectedActors]
         T[Turmsystem<br/>SetAimTarget, Heat]
@@ -44,7 +44,7 @@ Der Preis: Tippfehler in Feldnamen fallen erst zur Laufzeit auf. Dafür gibt es 
 
 | Baustein | Std. | Benötigt | Liest | Erzeugt |
 |---|---|---|---|---|
-| **Terminal-Grundgerüst** `tm_core` | ✓ | | | `TargetActor` (ExposeOnSpawn, leer = eigener Pawn), `RefreshInterval`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Event `OnTerminalRefreshed`, Lesehilfen `ReadTerminalNumber`, `ReadTerminalText`, `CallTerminalFunction` |
+| **Terminal-Grundgerüst** `tm_core` | ✓ | | | `TargetActor` (ExposeOnSpawn), `TargetActorTag` (erster Actor mit diesem Tag, wenn `TargetActor` leer ist; sonst eigener Pawn), `RefreshInterval`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Event `OnTerminalRefreshed`, Lesehilfen `ReadTerminalNumber`, `ReadTerminalText`, `CallTerminalFunction` |
 | **Lageanzeige** `tm_nav` | ✓ | Grundgerüst | Transformation und Geschwindigkeit des Actors, `RudderAngle`, `Throttle` | `FTerminalNavState` (Position, Rotation, Kurs, Geschwindigkeit, Ruder, Fahrstufe), `GetNavState`, Event `OnNavStateUpdated`, Textfelder `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Kontaktkarte** `tm_map` | ✓ | Grundgerüst | `DetectedActors` (Liste mit `Actor`, `bSelected`) | `FTerminalContact` (Name, Entfernung, Peilung, relative Position, Höhe, Geschwindigkeit, Kartenposition, Auswahl), `GetContacts`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`, Kartenbereich `ContactMap`, Textfelder `ContactListText`, `SelectedContactText` |
 | **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | Kontaktkarte | Funktion `SetAimTarget` | `bAutoHandOver`, `HandOverToTurret`, `HandOverSelectedContact`, `ClearTurretAim`, `GetTurretSystems`, `TurretFilter`, Event `OnContactHandedOver` |
@@ -75,13 +75,13 @@ sequenceDiagram
     W->>W: SelectContact
     W->>E: SelectTarget(Kontakt) (bSyncDetection)
     W->>T: SetAimTarget(Kontakt) (bAutoHandOver)
-    T->>T: UpdateAim: Ausrichtungspunkt hat Vorrang
+    T->>T: nur wenn der Kontakt in der Liste des Erfassungssystems steht
     W-->>U: OnContactSelected, OnContactHandedOver
 ```
 
 Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `SetAimTarget` haben (Name änderbar über `AimFunction`), und gibt ihnen den Kontakt. Mit `TurretFilter` lässt sich auf Komponenten einschränken, deren Name einen Text enthält, z. B. `Front`. Ist `bAutoHandOver` aus, übergibt erst `HandOverSelectedContact`, etwa von einem Knopf „Ziel zuweisen“. Wird die Auswahl aufgehoben, gibt das Terminal den Ausrichtungspunkt frei (`ClearAimTarget`).
 
-Einrichten im Turmsystem: Baustein **Ausrichtungspunkt von außen** einschalten (schaltet *Auf Ziel ausrichten* mit ein).
+Im Turmsystem muss nichts eingeschaltet werden. Es nimmt aber nur Kontakte an, die in der Liste seines Erfassungssystems stehen, und gibt sonst `false` zurück. Das Terminal zählt eine Ablehnung nicht als Übergabe, `bcs.Terminal.HandOver` meldet dann weniger angenommene Turmsysteme.
 
 ## Debuggen und Testen zur Laufzeit
 
@@ -101,16 +101,18 @@ Einrichten im Turmsystem: Baustein **Ausrichtungspunkt von außen** einschalten 
 
 Pro Instanz gibt es das Häkchen `bDrawDebug` im Details-Panel und das Loggen aus Blueprints über `LogTerminal`. Befehle, CVar und Anzeige werden in Shipping-Builds nicht mitgebaut.
 
-Ein typischer Test im Editor: Schiff mit Erfassungssystem und Turmsystem (mit *Ausrichtungspunkt von außen*) spielen, Terminal anzeigen, dann `bcs.Terminal.List` (sind alle Quellen da?), `bcs.Terminal.Select Pirat`, `bcs.Turret.List` (Ausrichtungspunkt gesetzt?).
+Das Terminal braucht kein possessed Schiff: Läuft der Spieler als eigene Figur auf dem Schiff herum, zeigt es über `TargetActor` oder `TargetActorTag` trotzdem das Schiff. Eine Schritt-für-Schritt-Anleitung für ein bestehendes Schiff steht in [Anleitung: Schiff-Test](../anleitungen/schiff-test.md).
+
+Ein typischer Test im Editor: Schiff mit Erfassungssystem und Turmsystem spielen, Terminal anzeigen, dann `bcs.Terminal.List` (sind alle Quellen da?), `bcs.Terminal.Select Pirat`, `bcs.Turret.List` (Ausrichtungspunkt gesetzt?).
 
 ## Im Editor testen (kleinste Testszene)
 
 Die Karte zeichnet sich nur in einem laufenden Spiel und nur, wenn es eine Instanz des Terminals gibt. Die generierte Klasse ist abstrakt, man braucht also einen Widget-Blueprint, der von ihr erbt, und der muss auf dem Bildschirm sein. Ohne ihn gibt es nichts zu sehen, und auch die `bcs.Terminal.*`-Befehle finden nichts, weil sie nur über vorhandene Terminals laufen. `pnpm build:matrix` prüft nur, ob der Code kompiliert.
 
-1. **Klassen anlegen und bauen.** In der App drei Klassen mit Standardauswahl anlegen: Erfassungssystem `DetectionComponent`, Turmsystem `TurretComponent` (zusätzlich *Ausrichtungspunkt von außen* einschalten) und Terminal `TerminalWidget`. Ins Projekt schreiben, in der `.Build.cs` des Moduls `UMG`, `Slate`, `SlateCore` und `InputCore` ergänzen, den Editor schließen und *Development Editor* bauen (Visual Studio oder Rider). Live Coding reicht für neue Klassen nicht.
+1. **Klassen anlegen und bauen.** In der App drei Klassen mit Standardauswahl anlegen: Erfassungssystem `DetectionComponent`, Turmsystem `TurretComponent` und Terminal `TerminalWidget`. Ins Projekt schreiben, in der `.Build.cs` des Moduls `UMG`, `Slate`, `SlateCore`, `InputCore` und `Niagara` ergänzen, den Editor schließen und *Development Editor* bauen (Visual Studio oder Rider). Live Coding reicht für neue Klassen nicht.
 2. **Schiff.** Blueprint `BP_TestShip` mit Elternklasse *Pawn* anlegen, die Komponenten `DetectionComponent` und `TurretComponent` hinzufügen, einen sichtbaren Würfel als Rumpf dazu. In die Karte setzen und im Details-Panel *Auto Possess Player* auf *Player 0* stellen.
 3. **Kontakte.** Drei oder vier Würfel (*Cube* aus *Place Actors*) im Umkreis von 80 m um das Schiff verteilen (Standard-Suchradius 8000 cm) und jedem unter *Actor › Tags* den Tag `Enemy` geben.
-4. **Widget.** Im Content Browser *User Interface › Widget Blueprint* anlegen, als Elternklasse `TerminalWidget` wählen, Name `WBP_Terminal`. Im Designer ein *Canvas Panel*, darin ein *Size Box* mit 400 × 400 namens `ContactMap` und ein *Text* namens `ContactListText`. Die Namen müssen genau stimmen, sonst bleibt die Stelle leer. Ohne `ContactMap` wird über das ganze Widget gezeichnet.
+4. **Widget.** Im Content Browser *User Interface › Widget Blueprint* anlegen, als Elternklasse `TerminalWidget` wählen, Name `WBP_Terminal`. Im Designer eine *Horizontal Box*, darin ein *Border* namens `ContactMap` (Slot *Fill*) und daneben eine *Vertical Box* mit den Texten `ContactListText` und `StatusListText`. Eine *Size Box* passt hier nicht, weil sie nur ein Kind aufnimmt, und im *Canvas Panel* bestimmt der Slot die Größe, nicht die Size Box. Die Karte nimmt die tatsächliche Größe von `ContactMap` aus dem Layout. Die Namen müssen genau stimmen, sonst bleibt die Stelle leer. Ohne `ContactMap` wird über das ganze Widget gezeichnet. Ausführlich mit Werten für einen Bildschirm am Schiff: [Anleitung Schiff-Test](../anleitungen/schiff-test.md).
 5. **Anzeigen.** Im Level Blueprint an *Event BeginPlay*: *Create Widget* (Class `WBP_Terminal`, Owning Player *Get Player Controller 0*) → *Add to Viewport*, danach am Player Controller *Set Show Mouse Cursor* an und *Set Input Mode Game And UI*.
 6. **Spielen (PIE).** Zu sehen sein sollen zwei grüngraue Ringe mit einem Kreuz, in der Mitte das Schiff als kleiner cyan Kreis mit einem Strich nach oben (Bug) und die Würfel als orange Rauten. Die Würfel liegen anfangs nah an der Mitte, weil die Karte 500 m Radius hat: Mausrad über der Karte oder `bcs.Terminal.Zoom 100` zoomt auf 100 m. Ein Klick auf eine Raute macht sie größer und rot, ein Ring zeigt, dass sie an das Turmsystem übergeben wurde. Die Textliste markiert die Wahl mit `>`.
 

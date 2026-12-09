@@ -25,14 +25,14 @@
       "features": {
         "sys_state": {},
         "sys_health": {},
-        "t_ammo": {},
-        "t_rate": {},
-        "t_heat": {},
-        "t_reload": {},
-        "rotate": { "targetFrom": "input", "turnSpeed": 90, "maxYaw": 120 },
+        "tu_core": { "restDelay": 3, "speed": 90 },
+        "tu_fire": { "fireRate": 4, "pattern": "Alternating", "autoFire": true },
+        "tu_ammo": { "maxAmmo": 60 },
+        "tu_heat": {},
+        "tu_zones": {},
         "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["HostileCount", "NearestDistance", "SelectedTarget"] },
         "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0, "idleLabel": "Standby", "activeLabel": "Combat" },
-        "t_debug": {}
+        "tu_debug": {}
       }
     },
     {

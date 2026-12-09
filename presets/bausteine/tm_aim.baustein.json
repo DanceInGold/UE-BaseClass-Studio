@@ -4,7 +4,7 @@
   "version": 1,
   "id": "tm_aim",
   "label": "Kontakt an Turmsystem übergeben",
-  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl auf der Karte oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat (Baustein „Ausrichtungspunkt von außen“).",
+  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl auf der Karte oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat und der Kontakt in der Liste seines Erfassungssystems steht. Gibt SetAimTarget false zurück, zählt das nicht als Übergabe.",
   "gruppe": "thema",
   "grundtypen": [
     "UserWidget"
