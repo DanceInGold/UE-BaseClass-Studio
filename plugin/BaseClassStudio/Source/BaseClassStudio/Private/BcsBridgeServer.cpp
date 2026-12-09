@@ -179,17 +179,20 @@ void FBcsBridgeServer::Stop()
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	TickHandle.Reset();
 
+	// Ein paar Durchlaeufe, damit editor.closing noch hinausgeht. Der Server schreibt nur in seinem Tick.
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		Server->Tick();
+	}
+	// Erst den Server beenden, dann die Sockets loeschen. libwebsockets ruft beim Beenden fuer jede offene
+	// Verbindung noch einmal den Socket auf. Waere er schon geloescht, liest es freigegebenen Speicher.
+	Server.Reset();
 	for (const TUniquePtr<FClient>& Client : Clients)
 	{
-		if (Client->Socket)
-		{
-			Client->Socket->Flush();
-			delete Client->Socket;
-			Client->Socket = nullptr;
-		}
+		delete Client->Socket;
+		Client->Socket = nullptr;
 	}
 	Clients.Empty();
-	Server.Reset();
 	CurrentPlan.Reset();
 
 	// Ohne Sitzungsdatei weiss die App, dass kein Editor laeuft.
@@ -229,20 +232,20 @@ bool FBcsBridgeServer::Tick(float DeltaTime)
 	Server->Tick();
 
 	// Geschlossene Verbindungen erst hier aufraeumen, nicht mitten in einem Rueckruf des Sockets.
+	// Geloescht wird ein Socket nur, wenn libwebsockets die Verbindung selbst beendet hat (bClosedByPeer).
+	// Solange sie offen ist, haelt libwebsockets einen Zeiger auf den Socket und ruft ihn im naechsten
+	// Server->Tick() auf, z. B. um die letzte Fehlerantwort zu schreiben. Ein vorher geloeschter Socket
+	// fuehrte genau dort zum Absturz (EXCEPTION_ACCESS_VIOLATION in WebSocketNetworking), etwa wenn die
+	// App sich nach einem Neustart des Editors mit dem alten Token meldete.
+	// Bei bCloseRequested schickt der Server keine Nachrichten mehr und wartet, bis die App nach der
+	// Fehlerantwort trennt. Sie tut das sofort (packages/protocol/src/client.ts).
 	for (int32 Index = Clients.Num() - 1; Index >= 0; --Index)
 	{
 		FClient& Client = *Clients[Index];
-		if (Client.bCloseRequested || Client.bClosedByPeer)
+		if (Client.bClosedByPeer)
 		{
-			if (Client.Socket)
-			{
-				if (!Client.bClosedByPeer)
-				{
-					Client.Socket->Flush();
-				}
-				delete Client.Socket;
-				Client.Socket = nullptr;
-			}
+			delete Client.Socket;
+			Client.Socket = nullptr;
 			Clients.RemoveAt(Index);
 		}
 	}
