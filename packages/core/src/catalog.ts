@@ -93,7 +93,7 @@ export function buildCatalog(presets: Preset[], features: Feature[]): Catalog {
 }
 
 /** Mitgelieferte Presets in der Reihenfolge des Katalogs, eigene danach alphabetisch. */
-const BUILTIN_ORDER = ['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'health', 'none'];
+const BUILTIN_ORDER = ['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'none'];
 function presetOrder(id: string): number {
   const i = BUILTIN_ORDER.indexOf(id);
   return i < 0 ? BUILTIN_ORDER.length : i;

@@ -91,13 +91,18 @@
         "tick": { "$ref": "#/$defs/code" },
         "definitions": { "$ref": "#/$defs/code" },
         "replicated": { "$ref": "#/$defs/code" },
+        "interfaces": { "$ref": "#/$defs/code", "description": "Schnittstellen (I…), die die Klasse zusätzlich erfüllt, z. B. IBcsTerminalContent. Die Schnittstelle selbst kommt über sharedTypes." },
         "sharedTypes": {
           "type": "array",
           "items": {
             "type": "object",
             "required": ["key", "code"],
             "additionalProperties": false,
-            "properties": { "key": { "type": "string" }, "code": { "type": "string" } }
+            "properties": {
+              "key": { "type": "string" },
+              "code": { "type": "string" },
+              "includes": { "type": "array", "items": { "type": "string" }, "description": "Header, die der Typ braucht, z. B. UObject/Interface.h. Kommen in die gemeinsame Header-Datei vor das .generated.h." }
+            }
           }
         }
       }

@@ -137,7 +137,8 @@ Die Reihenfolge der Bausteine ist fest: Systembasis, dann die Themen-Bausteine i
 | `tick` | `Tick`, `TickComponent` bzw. `NativeTick` | Zeilen mit `#` am Anfang werden nicht eingerückt |
 | `definitions` | Quelle, nach Konstruktor, BeginPlay und Tick | |
 | `replicated` | Liste von Property-Namen | nur wirksam, wenn „Replikation“ aktiv ist: daraus entsteht `GetLifetimeReplicatedProps` |
-| `sharedTypes` | gemeinsamer Header `BCS_SharedTypes.h` | Einträge mit `key` und `code`. Gleicher Schlüssel aus mehreren Klassen erscheint einmal |
+| `interfaces` | Klassenkopf, `class … : public UUserWidget, public I…` | Schnittstellen, die die Klasse zusätzlich erfüllt, z. B. `IBcsTerminalContent`. Die Schnittstelle selbst kommt über `sharedTypes` |
+| `sharedTypes` | gemeinsamer Header `BCS_SharedTypes.h` | Einträge mit `key`, `code` und optional `includes` (Header, die vor dem `.generated.h` eingebunden werden, z. B. `UObject/Interface.h`). Gleicher Schlüssel aus mehreren Klassen erscheint einmal |
 
 Einträge, die nach dem Einsetzen der Platzhalter leer sind, fallen weg. So kann ein Baustein ganze Properties mit `{{#if}}` an Bedingungen knüpfen.
 
@@ -183,11 +184,12 @@ flowchart LR
     p_over[Energie: Überlast-Abschaltung] --> p_load[Energie: Verbraucher-Last]
     p_over --> p_out[Energie: Leistung]
     ui_bind[Anzeige: Gelesene Werte anzeigen] --> consume[Werte lesen von …]
-    tm_nav[Terminal: Lageanzeige] --> tm_core[Terminal: Grundgerüst]
-    tm_map[Terminal: Kontaktkarte] --> tm_core
-    tm_aim[Terminal: Kontakt an Turmsystem übergeben] --> tm_map
-    tm_status[Terminal: Live-Status] --> tm_core
+    tm_aim[Terminal: Kontakt an Turmsystem übergeben] --> tm_core[Terminal: Grundgerüst mit Fenstern]
     tm_debug[Terminal: Debug und Konsolenbefehle] --> tm_core
+    tc_map[Terminal-Inhalt: Kontaktkarte] --> tc_core[Terminal-Inhalt: Grundgerüst]
+    tc_nav[Terminal-Inhalt: Lageanzeige] --> tc_core
+    tc_status[Terminal-Inhalt: Live-Status] --> tc_core
+    tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
 ```
 
 Pfeil bedeutet „benötigt“.

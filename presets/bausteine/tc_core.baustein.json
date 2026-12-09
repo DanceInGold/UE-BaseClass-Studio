@@ -1,0 +1,107 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tc_core",
+  "label": "Inhalt-Grundgerüst",
+  "beschreibung": "Macht die Klasse zu einem Inhalt, den ein Terminal-Fenster zeigen kann (Schnittstelle IBcsTerminalContent): Name im Reiter, Quelle über das Terminal, gemeinsame Auswahl, Auffrischen nur solange sichtbar. Ohne Terminal läuft der Inhalt auch allein, dann mit eigenem Takt und eigenem Actor.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Widgets laufen nur lokal und lesen die replizierten Daten der Komponenten."
+  },
+  "parameter": [],
+  "ausgaben": [],
+  "slots": {
+    "interfaces": [
+      "IBcsTerminalContent"
+    ],
+    "forward": [
+      "AActor",
+      "UUserWidget"
+    ],
+    "includesCpp": [
+      "GameFramework/Actor.h",
+      "GameFramework/Pawn.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsTerminalRead",
+        "includes": [
+          "UObject/UnrealType.h",
+          "UObject/EnumProperty.h",
+          "UObject/Class.h",
+          "GameFramework/Actor.h",
+          "Components/ActorComponent.h"
+        ],
+        "code": "/**\n * Reading values by name, shared by the terminal and all its contents. A generated class publishes its outputs\n * in a struct property named Data, so the terminal works with any class that has the right names.\n */\nnamespace BcsTerminal\n{\n\t/** The actor and all its components. */\n\tinline TArray<UObject*> GetSources(AActor* Actor)\n\t{\n\t\tTArray<UObject*> Sources;\n\t\tif (!Actor)\n\t\t{\n\t\t\treturn Sources;\n\t\t}\n\t\tSources.Add(Actor);\n\t\tTArray<UActorComponent*> Components;\n\t\tActor->GetComponents(Components);\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\tif (Component)\n\t\t\t{\n\t\t\t\tSources.Add(Component);\n\t\t\t}\n\t\t}\n\t\treturn Sources;\n\t}\n\n\t/** Finds a value by name: first in the Data struct of a generated class, then among the object's own properties. */\n\tinline const FProperty* FindField(const UObject* Object, FName Field, const void*& OutValue)\n\t{\n\t\tOutValue = nullptr;\n\t\tif (!Object || Field.IsNone())\n\t\t{\n\t\t\treturn nullptr;\n\t\t}\n\t\tif (const FStructProperty* DataProperty = CastField<FStructProperty>(Object->GetClass()->FindPropertyByName(TEXT(\"Data\"))))\n\t\t{\n\t\t\tconst FProperty* Inner = DataProperty->Struct ? DataProperty->Struct->FindPropertyByName(Field) : nullptr;\n\t\t\tif (Inner)\n\t\t\t{\n\t\t\t\tOutValue = Inner->ContainerPtrToValuePtr<void>(DataProperty->ContainerPtrToValuePtr<void>(Object));\n\t\t\t\treturn Inner;\n\t\t\t}\n\t\t}\n\t\tif (const FProperty* Own = Object->GetClass()->FindPropertyByName(Field))\n\t\t{\n\t\t\tOutValue = Own->ContainerPtrToValuePtr<void>(Object);\n\t\t\treturn Own;\n\t\t}\n\t\treturn nullptr;\n\t}\n\n\t/** Reads a number, bool or enum as double. False if the object has no such value. */\n\tinline bool ReadNumber(const UObject* Object, FName Field, double& OutValue)\n\t{\n\t\tconst void* Value = nullptr;\n\t\tconst FProperty* Property = FindField(Object, Field, Value);\n\t\tif (!Property || !Value)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tif (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(Property))\n\t\t{\n\t\t\tOutValue = BoolProperty->GetPropertyValue(Value) ? 1.0 : 0.0;\n\t\t\treturn true;\n\t\t}\n\t\tif (const FEnumProperty* EnumProperty = CastField<FEnumProperty>(Property))\n\t\t{\n\t\t\tOutValue = static_cast<double>(EnumProperty->GetUnderlyingProperty()->GetSignedIntPropertyValue(Value));\n\t\t\treturn true;\n\t\t}\n\t\tif (const FNumericProperty* NumericProperty = CastField<FNumericProperty>(Property))\n\t\t{\n\t\t\tOutValue = NumericProperty->IsFloatingPoint()\n\t\t\t\t? NumericProperty->GetFloatingPointPropertyValue(Value)\n\t\t\t\t: static_cast<double>(NumericProperty->GetSignedIntPropertyValue(Value));\n\t\t\treturn true;\n\t\t}\n\t\treturn false;\n\t}\n\n\t/** Reads any value as text, enums by their name (e.g. Online). */\n\tinline bool ReadText(const UObject* Object, FName Field, FString& OutText)\n\t{\n\t\tconst void* Value = nullptr;\n\t\tconst FProperty* Property = FindField(Object, Field, Value);\n\t\tif (!Property || !Value)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tif (const FEnumProperty* EnumProperty = CastField<FEnumProperty>(Property))\n\t\t{\n\t\t\tconst int64 Raw = EnumProperty->GetUnderlyingProperty()->GetSignedIntPropertyValue(Value);\n\t\t\tconst UEnum* Enum = EnumProperty->GetEnum();\n\t\t\tOutText = Enum ? Enum->GetNameStringByValue(Raw) : FString::Printf(TEXT(\"%lld\"), Raw);\n\t\t\treturn true;\n\t\t}\n\t\tOutText.Reset();\n\t\tProperty->ExportTextItem_Direct(OutText, Value, nullptr, nullptr, PPF_None);\n\t\treturn true;\n\t}\n\n\t/** Adds the actors of a list value (an array of structs with an Actor field, e.g. DetectedActors) to OutActors. False if the object has no such list. */\n\tinline bool ReadActorList(const UObject* Object, FName Field, TArray<AActor*>& OutActors, const AActor* Exclude = nullptr)\n\t{\n\t\tconst void* Value = nullptr;\n\t\tconst FArrayProperty* List = CastField<FArrayProperty>(FindField(Object, Field, Value));\n\t\tconst FStructProperty* Entry = List ? CastField<FStructProperty>(List->Inner) : nullptr;\n\t\tconst FObjectPropertyBase* ActorField = Entry && Entry->Struct ? CastField<FObjectPropertyBase>(Entry->Struct->FindPropertyByName(TEXT(\"Actor\"))) : nullptr;\n\t\tif (!ActorField || !Value)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tFScriptArrayHelper Rows(List, Value);\n\t\tfor (int32 Index = 0; Index < Rows.Num(); ++Index)\n\t\t{\n\t\t\tAActor* Found = Cast<AActor>(ActorField->GetObjectPropertyValue_InContainer(Rows.GetRawPtr(Index)));\n\t\t\tif (Found && Found != Exclude)\n\t\t\t{\n\t\t\t\tOutActors.AddUnique(Found);\n\t\t\t}\n\t\t}\n\t\treturn true;\n\t}\n\n\t/** Calls a UFUNCTION by name and passes Argument to its first object parameter. A bool return value counts as the answer. False if the object has no such function. */\n\tinline bool CallFunction(UObject* Object, FName FunctionName, AActor* Argument)\n\t{\n\t\tUFunction* Function = Object ? Object->FindFunction(FunctionName) : nullptr;\n\t\tif (!Function)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tif (Function->ParmsSize == 0)\n\t\t{\n\t\t\tObject->ProcessEvent(Function, nullptr);\n\t\t\treturn true;\n\t\t}\n\t\tuint8* Params = static_cast<uint8*>(FMemory_Alloca(Function->ParmsSize));\n\t\tFMemory::Memzero(Params, Function->ParmsSize);\n\t\tbool bPassed = false;\n\t\tfor (TFieldIterator<FProperty> It(Function); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\tIt->InitializeValue_InContainer(Params);\n\t\t\tFObjectPropertyBase* ObjectParam = CastField<FObjectPropertyBase>(*It);\n\t\t\tif (!bPassed && ObjectParam && !It->HasAnyPropertyFlags(CPF_ReturnParm | CPF_OutParm)\n\t\t\t\t&& (!Argument || Argument->IsA(ObjectParam->PropertyClass)))\n\t\t\t{\n\t\t\t\tObjectParam->SetObjectPropertyValue_InContainer(Params, Argument);\n\t\t\t\tbPassed = true;\n\t\t\t}\n\t\t}\n\t\tbool bAccepted = bPassed;\n\t\tif (bPassed)\n\t\t{\n\t\t\tObject->ProcessEvent(Function, Params);\n\t\t}\n\t\tfor (TFieldIterator<FProperty> It(Function); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\t// A bool return value counts, e.g. a turret system that refuses a target outside its detection list\n\t\t\tconst FBoolProperty* Result = It->HasAnyPropertyFlags(CPF_ReturnParm) ? CastField<FBoolProperty>(*It) : nullptr;\n\t\t\tif (bPassed && Result)\n\t\t\t{\n\t\t\t\tbAccepted = Result->GetPropertyValue_InContainer(Params);\n\t\t\t}\n\t\t\tIt->DestroyValue_InContainer(Params);\n\t\t}\n\t\treturn bAccepted;\n\t}\n}"
+      },
+      {
+        "key": "IBcsTerminal",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class AActor;\nclass UUserWidget;\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsTerminalHost : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by the terminal. Contents read the shown actor and the shared selection through it, without knowing the terminal class. */\nclass {{Api}} IBcsTerminalHost\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual AActor* GetHostActor() const = 0;\n\tvirtual TArray<UObject*> GetHostSources() const = 0;\n\tvirtual AActor* GetHostSelection() const = 0;\n\tvirtual bool SetHostSelection(AActor* NewSelection) = 0;\n\tvirtual AActor* GetHostHandedOver() const = 0;\n\tvirtual bool RequestHostContent(FName WindowSlot, const FString& ContentLabel) = 0;\n};\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsTerminalContent : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by every terminal content (map, navigation, status, ...). The terminal only knows this interface. */\nclass {{Api}} IBcsTerminalContent\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** Name in the tab of the window. */\n\tvirtual FText GetContentLabel() const = 0;\n\t/** Once after creation. SourceFilter limits the sources, e.g. Front for the front turret system. */\n\tvirtual void BindToTerminal(UUserWidget* InTerminal, const FString& InSourceFilter) = 0;\n\t/** When the window switches to or away from this content. */\n\tvirtual void SetContentShown(bool bShown) = 0;\n\t/** In the refresh interval of the terminal, only while shown. */\n\tvirtual void RefreshContent() = 0;\n\t/** When the shared selection of the terminal changes. */\n\tvirtual void OnTerminalSelectionChanged(AActor* Selected) = 0;\n\t/** Writes the state of the content to the output log. */\n\tvirtual void LogContent() const = 0;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** Name in the tab of the terminal window. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\")\nFText Label = FText::FromString(TEXT(\"{{#if has.tc_map}}Map{{/if}}{{#if has.tc_nav}}Navigation{{/if}}{{#if has.tc_status}}Status{{/if}}{{#unless has.tc_map}}{{#unless has.tc_nav}}{{#unless has.tc_status}}Content{{/unless}}{{/unless}}{{/unless}}\"));",
+      "/** Only without a terminal, e.g. to test the content on its own: the actor to show. Empty: the pawn of the owning player. In a terminal window the terminal decides. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", AdvancedDisplay, meta=(ExposeOnSpawn=\"true\"))\nTObjectPtr<AActor> TargetActor;",
+      "/** Only without a terminal: how often the content reads its sources. In a terminal window the terminal's interval counts. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", AdvancedDisplay, meta=(ClampMin=\"0.01\", Units=\"s\"))\nfloat RefreshInterval = 0.1f;"
+    ],
+    "publicFunctions": [
+      "/** The actor this content shows: the terminal's actor, without a terminal TargetActor or the pawn of the owning player. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nAActor* GetContentActor() const;",
+      "/** The actor and its components this content reads. With a source filter in the window only components whose name contains it. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nTArray<UObject*> GetContentSources() const;",
+      "/** The terminal this content sits in. Null when used on its own. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nUUserWidget* GetTerminal() const { return Terminal.Get(); }",
+      "UFUNCTION(BlueprintPure, Category=\"Content\")\nFString GetSourceFilter() const { return SourceFilter; }",
+      "/** True while the window shows this content. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nbool IsContentShown() const { return bContentShown; }",
+      "/** The contact selected on the terminal, shared by all windows. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nAActor* GetTerminalSelection() const;",
+      "/** Selects a contact for the whole terminal. Without a terminal only for this content. Null clears. */\nUFUNCTION(BlueprintCallable, Category=\"Content\")\nbool SetTerminalSelection(AActor* Contact);",
+      "/** The contact the terminal handed to the turret systems. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nAActor* GetTerminalHandedOver() const;",
+      "/** Asks the terminal to show another content in a window, e.g. a camera next to the map. False without terminal, window or content. */\nUFUNCTION(BlueprintCallable, Category=\"Content\")\nbool RequestWindowContent(FName WindowSlot, const FString& ContentLabel);",
+      "/** After every refresh. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Content\")\nvoid OnContentRefreshed();",
+      "/** When the window switches to (true) or away from (false) this content. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Content\")\nvoid OnContentShownChanged(bool bShown);",
+      "virtual FText GetContentLabel() const override { return Label; }",
+      "virtual void BindToTerminal(UUserWidget* InTerminal, const FString& InSourceFilter) override;",
+      "virtual void SetContentShown(bool bShown) override;",
+      "virtual void RefreshContent() override;",
+      "virtual void OnTerminalSelectionChanged(AActor* Selected) override;",
+      "virtual void LogContent() const override;"
+    ],
+    "protectedProperties": [
+      "TWeakObjectPtr<UUserWidget> Terminal;",
+      "FString SourceFilter;",
+      "bool bContentShown = true;",
+      "float RefreshElapsed = 0.f;",
+      "/** Selection when used without a terminal. */\nTWeakObjectPtr<AActor> LocalSelection;"
+    ],
+    "protectedFunctions": [
+      "IBcsTerminalHost* GetHost() const;"
+    ],
+    "beginPlay": [
+      "if (!GetHost())\n{\n\tRefreshContent();\n}"
+    ],
+    "tick": [
+      "// In a terminal window the terminal refreshes; on its own the content keeps its own interval\nif (!GetHost())\n{\n\tRefreshElapsed += DeltaTime;\n\tif (RefreshElapsed >= RefreshInterval)\n\t{\n\t\tRefreshElapsed = 0.f;\n\t\tRefreshContent();\n\t}\n}"
+    ],
+    "definitions": [
+      "IBcsTerminalHost* {{Class}}::GetHost() const\n{\n\treturn Cast<IBcsTerminalHost>(Terminal.Get());\n}",
+      "AActor* {{Class}}::GetContentActor() const\n{\n\tif (const IBcsTerminalHost* Host = GetHost())\n\t{\n\t\treturn Host->GetHostActor();\n\t}\n\tif (TargetActor)\n\t{\n\t\treturn TargetActor.Get();\n\t}\n\treturn GetOwningPlayerPawn();\n}",
+      "TArray<UObject*> {{Class}}::GetContentSources() const\n{\n\tconst IBcsTerminalHost* Host = GetHost();\n\tAActor* Actor = GetContentActor();\n\tTArray<UObject*> All = Host ? Host->GetHostSources() : BcsTerminal::GetSources(Actor);\n\tif (SourceFilter.IsEmpty())\n\t{\n\t\treturn All;\n\t}\n\tTArray<UObject*> Filtered;\n\tfor (UObject* Source : All)\n\t{\n\t\tif (Source == Actor || Source->GetName().Contains(SourceFilter))\n\t\t{\n\t\t\tFiltered.Add(Source);\n\t\t}\n\t}\n\treturn Filtered;\n}",
+      "AActor* {{Class}}::GetTerminalSelection() const\n{\n\tconst IBcsTerminalHost* Host = GetHost();\n\treturn Host ? Host->GetHostSelection() : LocalSelection.Get();\n}",
+      "bool {{Class}}::SetTerminalSelection(AActor* Contact)\n{\n\tif (IBcsTerminalHost* Host = GetHost())\n\t{\n\t\treturn Host->SetHostSelection(Contact);\n\t}\n\tLocalSelection = Contact;\n\tOnTerminalSelectionChanged(Contact);\n\treturn true;\n}",
+      "AActor* {{Class}}::GetTerminalHandedOver() const\n{\n\tconst IBcsTerminalHost* Host = GetHost();\n\treturn Host ? Host->GetHostHandedOver() : nullptr;\n}",
+      "bool {{Class}}::RequestWindowContent(FName WindowSlot, const FString& ContentLabel)\n{\n\tIBcsTerminalHost* Host = GetHost();\n\treturn Host && Host->RequestHostContent(WindowSlot, ContentLabel);\n}",
+      "void {{Class}}::BindToTerminal(UUserWidget* InTerminal, const FString& InSourceFilter)\n{\n\tTerminal = InTerminal;\n\tSourceFilter = InSourceFilter;\n\tbContentShown = false;\n}",
+      "void {{Class}}::SetContentShown(bool bShown)\n{\n\tbContentShown = bShown;\n\tOnContentShownChanged(bShown);\n}",
+      "void {{Class}}::RefreshContent()\n{\n{{#if has.tc_map}}\tRefreshContacts();\n{{/if}}{{#if has.tc_nav}}\tRefreshNav();\n{{/if}}{{#if has.tc_status}}\tRefreshSystems();\n{{/if}}\tOnContentRefreshed();\n}",
+      "void {{Class}}::OnTerminalSelectionChanged(AActor* Selected)\n{\n{{#if has.tc_map}}\tApplyMapSelection(Selected);\n{{/if}}}",
+      "void {{Class}}::LogContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetContentActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: content %s for %s, %s, filter '%s', %s, %d sources\"), *GetName(), *Label.ToString(), Actor ? *Actor->GetName() : TEXT(\"no actor\"),\n\t\tTerminal.IsValid() ? *FString::Printf(TEXT(\"in %s\"), *Terminal->GetName()) : TEXT(\"on its own\"), *SourceFilter, bContentShown ? TEXT(\"shown\") : TEXT(\"hidden\"), GetContentSources().Num());\n{{#if has.tc_map}}\tLogMap();\n{{/if}}{{#if has.tc_nav}}\tLogNav();\n{{/if}}{{#if has.tc_status}}\tLogSystems();\n{{/if}}#endif\n}"
+    ]
+  }
+}

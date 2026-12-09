@@ -25,6 +25,7 @@ flowchart TB
         power[Energie<br/><i>Actor Component</i>]
         display[Anzeige<br/><i>User Widget</i>]
         terminal[Terminal<br/><i>User Widget</i>]
+        terminal_content[Terminal-Inhalt<br/><i>User Widget</i>]
         health[Lebenspunkte und Schaden<br/><i>Actor Component</i>]
         none[Leer<br/><i>Actor</i>]
     end
@@ -48,7 +49,8 @@ flowchart TB
 | Antrieb | Actor Component | Schub, Treibstoff, Boost | | 🟡 eingeschränkt | [antrieb.md](antrieb.md) |
 | Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
 | Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | ⚪ lokal | [anzeige.md](anzeige.md) |
-| Terminal | User Widget | Bedienpult aus Modulen: Lageanzeige, zoombare Kontaktkarte, Kontakt an das Turmsystem übergeben, Live-Status aller Komponenten | | 🟡 eingeschränkt | [terminal.md](terminal.md) |
+| Terminal | User Widget | Bedienpult wie ein Computer: feste Fenster mit wechselbaren Inhalten (Reiter, Taste, Blueprint, Konsole), gemeinsame Auswahl eines Kontakts, Übergabe an das Turmsystem | Inhalte aus *Terminal-Inhalt* | 🟡 eingeschränkt | [terminal.md](terminal.md) |
+| Terminal-Inhalt | User Widget | Ein Inhalt für ein Terminal-Fenster: Kontaktkarte, Lageanzeige oder Live-Status (einer pro Klasse) | | 🟡 eingeschränkt | [terminal.md](terminal.md#inhalte) |
 | Lebenspunkte und Schaden | Actor Component | Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch, Ersatz-Kollision, Reaktionen bei Zerstörung, Unreal-Schaden, Reparatur | Replikation (optional) | 🟢 ja | [health.md](health.md) |
 | Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | 🟢 ja | [leer.md](leer.md) |
 

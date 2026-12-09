@@ -1,32 +1,26 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "terminal",
   "label": "Terminal",
-  "beschreibung": "Bedienpult als Widget, aus Modulen zusammengesetzt: Lageanzeige, zoombare Kontaktkarte des Erfassungssystems, Übergabe eines Kontakts an das Turmsystem und Live-Status aller Komponenten. Die Module lesen Werte per Name aus den Komponenten des Actors und hängen an keiner bestimmten Klasse.",
+  "beschreibung": "Bedienpult wie ein Computer: fest positionierte Fenster, die sich nicht schließen lassen, aber per Reiter, Taste, Blueprint oder Konsole ihren Inhalt wechseln. Die Inhalte (Karte, Lage, Status, …) sind eigene Klassen aus dem Preset Terminal-Inhalt. Hält die gemeinsame Auswahl eines Kontakts für alle Fenster und übergibt ihn an das Turmsystem. Liest Werte per Name und hängt an keiner bestimmten Klasse.",
   "standardGrundtyp": "UserWidget",
   "beispielName": "TerminalWidget",
   "klassenGruppe": "UI",
   "funktionen": [
     "tm_core",
-    "tm_nav",
-    "tm_map",
     "tm_aim",
-    "tm_status",
     "tm_debug"
   ],
   "standardAktiv": [
     "tm_core",
-    "tm_nav",
-    "tm_map",
     "tm_aim",
-    "tm_status",
     "tm_debug"
   ],
   "empfohleneModule": [],
   "multiplayer": {
     "status": "eingeschraenkt",
-    "hinweis": "Anzeige läuft lokal und liest replizierte Daten. Auswahl und Übergabe an Erfassungs- und Turmsystem wirken nur, wo Authority ist (Standalone, Listen-Server). Für Clients fehlt noch ein Server-RPC."
+    "hinweis": "Fenster und Inhalte laufen lokal und lesen replizierte Daten. Auswahl und Übergabe an Erfassungs- und Turmsystem wirken nur, wo Authority ist (Standalone, Listen-Server). Für Clients fehlt noch ein Server-RPC."
   }
 }

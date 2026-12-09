@@ -617,60 +617,127 @@ describe('Preset Terminal', () => {
     spec = tweak(spec);
     const r = generateProject(catalog, project(spec));
     expect(errors(r)).toEqual([]);
-    return { r, h: file(r.files, 'Generated/TerminalWidgetBase.h'), cpp: file(r.files, 'Generated/TerminalWidgetBase.cpp') };
+    return { r, h: file(r.files, 'Generated/TerminalWidgetBase.h'), cpp: file(r.files, 'Generated/TerminalWidgetBase.cpp'), shared: file(r.files, 'Generated/BCS_SharedTypes.h') };
   };
 
-  it('ist ein Widget mit allen Modulen als Standard', () => {
+  it('ist ein Widget mit Grundgerüst, Übergabe und Debug als Standard', () => {
     const spec = createClass(catalog, 'terminal', 'TerminalWidget');
     expect(spec.baseType).toBe('UserWidget');
-    expect(Object.keys(spec.features).sort()).toEqual(['tm_aim', 'tm_core', 'tm_debug', 'tm_map', 'tm_nav', 'tm_status']);
+    expect(Object.keys(spec.features).sort()).toEqual(['tm_aim', 'tm_core', 'tm_debug']);
   });
 
-  it('liest jedes aktive Modul beim Aktualisieren, ausgeschaltete Module fehlen ganz', () => {
-    const all = gen();
-    for (const call of ['RefreshNav();', 'RefreshContacts();', 'RefreshSystems();']) expect(all.cpp).toContain(call);
-    const noMap = gen(['tm_map']);
-    expect(noMap.cpp).not.toContain('RefreshContacts');
-    expect(noMap.h).not.toContain('NativePaint');
-    // Die Übergabe an das Turmsystem braucht die Karte und fällt mit ihr weg
-    expect(noMap.h).not.toContain('HandOverToTurret');
-    expect(noMap.cpp).not.toContain('bcs.Terminal.Zoom');
-    expect(gen(['tm_status']).cpp).not.toContain('RefreshSystems');
+  it('hat eine flache Fensterliste mit Platz, Inhalten, Taste und Reitern', () => {
+    const { h, shared } = gen();
+    expect(h).toContain('TArray<FBcsTerminalWindow> Windows;');
+    expect(h).toContain('meta=(TitleProperty="Slot")');
+    for (const field of ['FName Slot;', 'TArray<FBcsTerminalWindowContent> Contents;', 'FKey SwitchKey;', 'bool bShowTabs = true;']) expect(shared).toContain(field);
+    expect(shared).toContain('meta=(GetOptions="GetWindowSlotOptions")');
+    expect(shared).toContain('meta=(MustImplement="/Script/SpaceGame.BcsTerminalContent")');
+    // Pro Inhalt nur Klasse und Quellfilter, keine weitere Verschachtelung
+    const content = shared.slice(shared.indexOf('struct SPACEGAME_API FBcsTerminalWindowContent'), shared.indexOf('struct SPACEGAME_API FBcsTerminalWindow\n'));
+    expect(content.match(/UPROPERTY\(/g)?.length).toBe(2);
+  });
+
+  it('kennt Inhalte nur über die Schnittstelle und ist selbst Gastgeber', () => {
+    const { h, shared, cpp } = gen();
+    expect(h).toContain('class SPACEGAME_API UTerminalWidgetBase : public UUserWidget, public IBcsTerminalHost');
+    expect(shared).toContain('#include "UObject/Interface.h"');
+    expect(shared.indexOf('#include "UObject/Interface.h"')).toBeLessThan(shared.indexOf('#include "BCS_SharedTypes.generated.h"'));
+    expect(shared).toContain('class SPACEGAME_API IBcsTerminalContent');
+    expect(shared).toContain('class SPACEGAME_API IBcsTerminalHost');
+    expect(cpp).toContain('Cast<IBcsTerminalContent>(Content)');
+    expect(cpp).not.toContain('RefreshContacts');
+  });
+
+  it('wechselt Inhalte per Reiter, Taste, Blueprint und Standardpositionen', () => {
+    const { h, cpp } = gen();
+    for (const fn of ['bool SetWindowContent(FName WindowSlot, int32 Index);', 'bool SetWindowContentByLabel(FName WindowSlot, const FString& ContentLabel);', 'bool NextWindowContent(FName WindowSlot);', 'void ResetWindows();', 'bool HandleTerminalKey(FKey Key);']) {
+      expect(h).toContain(fn);
+    }
+    for (const pos of ['Full', 'Left', 'Right', 'Top', 'Bottom', 'TopLeft', 'TopRight', 'BottomLeft', 'BottomRight', 'Center']) expect(cpp).toContain(`TEXT("${pos}")`);
+    expect(cpp).toContain('Content->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);');
+    expect(cpp).toContain('IsUnderLocation(ScreenPosition)');
+  });
+
+  it('hält die Auswahl für alle Fenster und übergibt sie, außer die automatische Übergabe ist aus', () => {
+    expect(gen().h).toContain('bool bAutoHandOver = true;');
+    expect(gen([], (s) => setParam(s, 'tm_aim', 'autoHandOver', false)).h).toContain('bool bAutoHandOver = false;');
+    const { cpp, h } = gen();
+    expect(cpp).toContain('HandOverToTurret(Contact);');
+    expect(cpp).toContain('Contract->OnTerminalSelectionChanged(SelectedContact.Get());');
+    expect(h).toContain('FName ContactListField = TEXT("DetectedActors");');
+    expect(h).toContain('FName AimFunction = TEXT("SetAimTarget");');
+    expect(gen(['tm_aim']).h).not.toContain('HandOverToTurret');
   });
 
   it('liest Werte per Name aus den Komponenten, nicht über feste Klassen', () => {
-    const { cpp, h } = gen();
-    expect(cpp).toContain('FindPropertyByName(TEXT("Data"))');
-    expect(h).toContain('FName ContactListField = TEXT("DetectedActors");');
-    expect(h).toContain('FName AimFunction = TEXT("SetAimTarget");');
-    expect(h).toContain('FName HealthField = TEXT("HealthRatio");');
-  });
-
-  it('übergibt bei jeder Wahl, außer die automatische Übergabe ist aus', () => {
-    expect(gen().h).toContain('bool bAutoHandOver = true;');
-    expect(gen([], (s) => setParam(s, 'tm_aim', 'autoHandOver', false)).h).toContain('bool bAutoHandOver = false;');
-    expect(gen().cpp).toContain('HandOverToTurret(Contact);');
+    const { shared } = gen();
+    expect(shared).toContain('namespace BcsTerminal');
+    expect(shared).toContain('FindPropertyByName(TEXT("Data"))');
   });
 
   it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
     const { cpp, h } = gen();
-    for (const cmd of ['List', 'Refresh', 'Select', 'Next', 'Clear', 'Zoom', 'HandOver', 'AimClear', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
+    for (const cmd of ['List', 'Refresh', 'Windows', 'Show', 'Contents', 'Select', 'Next', 'Clear', 'HandOver', 'AimClear', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
     expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
     expect(h).toContain('void LogTerminal() const;');
     expect(gen(['tm_debug']).cpp).not.toContain('bcs.Terminal');
   });
 
-  it('verträgt sich mit Erfassungs- und Turmsystem im selben Projekt', () => {
+  it('verträgt sich mit Inhalten, Erfassungs- und Turmsystem im selben Projekt', () => {
     const terminal = createClass(catalog, 'terminal', 'TerminalWidget');
+    const map = createClass(catalog, 'terminal_content', 'TerminalMapContent');
+    const nav = enableFeature(catalog, disableFeature(catalog, createClass(catalog, 'terminal_content', 'TerminalNavContent'), 'tc_map').spec, 'tc_nav').spec;
+    const status = enableFeature(catalog, disableFeature(catalog, createClass(catalog, 'terminal_content', 'TerminalStatusContent'), 'tc_map').spec, 'tc_status').spec;
     const detection = createClass(catalog, 'detection', 'ShipDetectionComponent');
     const turret = createClass(catalog, 'turret', 'TurretComponent');
-    const r = generateProject(catalog, { ...project(terminal), classes: [terminal, detection, turret] });
+    const r = generateProject(catalog, { ...project(terminal), classes: [terminal, map, nav, status, detection, turret] });
     expect(errors(r)).toEqual([]);
     expect(r.issues).toEqual([]);
     const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
-    for (const t of ['struct SPACEGAME_API FTerminalContact', 'struct SPACEGAME_API FDetectedActor', 'enum class ETerminalSystemState']) {
+    for (const t of ['struct SPACEGAME_API FTerminalContact', 'struct SPACEGAME_API FDetectedActor', 'enum class ETerminalSystemState', 'class SPACEGAME_API IBcsTerminalContent', 'namespace BcsTerminal']) {
       expect(shared.split(t).length - 1).toBe(1);
     }
+  });
+});
+
+describe('Preset Terminal-Inhalt', () => {
+  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' = 'tc_map', name = 'TerminalMapContent') => {
+    let spec = createClass(catalog, 'terminal_content', name);
+    if (type !== 'tc_map') spec = enableFeature(catalog, disableFeature(catalog, spec, 'tc_map').spec, type).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { spec, h: file(r.files, `Generated/${name}Base.h`), cpp: file(r.files, `Generated/${name}Base.cpp`) };
+  };
+
+  it('hat pro Klasse genau einen Inhaltstyp, Standard ist die Karte', () => {
+    expect(Object.keys(gen().spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_map']);
+    // Ein anderer Typ statt der Karte
+    expect(Object.keys(gen('tc_nav', 'TerminalNavContent').spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_nav']);
+  });
+
+  it('erfüllt die Inhalt-Schnittstelle und frischt nur den eigenen Typ auf', () => {
+    const map = gen();
+    expect(map.h).toContain('class SPACEGAME_API UTerminalMapContentBase : public UUserWidget, public IBcsTerminalContent');
+    expect(map.h).toContain('FText Label = FText::FromString(TEXT("Map"));');
+    expect(map.cpp).toContain('RefreshContacts();');
+    expect(map.cpp).not.toContain('RefreshNav();');
+    const status = gen('tc_status', 'TerminalStatusContent');
+    expect(status.h).toContain('FText Label = FText::FromString(TEXT("Status"));');
+    expect(status.cpp).toContain('RefreshSystems();');
+  });
+
+  it('wählt über das Terminal, damit alle Fenster mitziehen', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('return SetTerminalSelection(Contact);');
+    expect(cpp).toContain('Host->SetHostSelection(Contact)');
+  });
+
+  it('hat Debug-Befehle unter dem Kurznamen ohne Content', () => {
+    const { cpp, h } = gen();
+    for (const cmd of ['List', 'Refresh', 'Zoom', 'Debug']) expect(cpp).toContain(`TEXT("bcs.TerminalMap.${cmd}")`);
+    expect(h).toContain('void LogTerminalMap() const;');
+    expect(gen('tc_nav', 'TerminalNavContent').cpp).not.toContain('bcs.TerminalNav.Zoom');
   });
 });
 

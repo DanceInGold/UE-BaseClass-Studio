@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "terminal_content",
+  "label": "Terminal-Inhalt",
+  "beschreibung": "Ein Inhalt für ein Fenster des Terminals: Kontaktkarte, Lageanzeige oder Live-Status. Pro Klasse genau ein Inhaltstyp, damit jede Klasse klein und ihr Details-Panel kurz bleibt. Funktioniert auch allein ohne Terminal, zum Testen.",
+  "standardGrundtyp": "UserWidget",
+  "beispielName": "TerminalMapContent",
+  "klassenGruppe": "UI",
+  "funktionen": [
+    "tc_core",
+    "tc_map",
+    "tc_nav",
+    "tc_status",
+    "tc_debug"
+  ],
+  "standardAktiv": [
+    "tc_core",
+    "tc_map",
+    "tc_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Anzeige läuft lokal und liest replizierte Daten. Was das Terminal mit einer Auswahl macht, wirkt nur, wo Authority ist."
+  }
+}

@@ -1,6 +1,6 @@
 #pragma once
-#include "CoreMinimal.h"
-class UTextBlock : public UObject
+#include "Components/Widget.h"
+class UTextBlock : public UWidget
 {
 public:
 	void SetText(const FText&) {}

@@ -1,0 +1,57 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tc_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Statuszeile auf dem Bildschirm, Log<Kurzname>() für Blueprints und Konsolenbefehle bcs.<Kurzname>.List, Refresh und bei der Karte Zoom. Die Karte zeichnet im Debug zusätzlich den Klickradius um jeden Kontakt. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tc_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Nur lokale Anzeige und Konsole."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "Engine/Engine.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Status line on screen while shown{{#if has.tc_map}}, click radius on the map{{/if}}. Also switchable for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes actor, terminal, sources and the values of this content to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid Log{{Short}}() const;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;"
+    ],
+    "tick": [
+      "#if !UE_BUILD_SHIPPING\nif (IsDebugOn() && GEngine)\n{\n\tconst AActor* DebugActor = GetContentActor();\n\tconst AActor* DebugSelection = GetTerminalSelection();\n\tFString Line = FString::Printf(TEXT(\"%s [%s] -> %s  %s  selected %s\"), *GetName(), *Label.ToString(), DebugActor ? *DebugActor->GetName() : TEXT(\"no actor\"), Terminal.IsValid() ? TEXT(\"in terminal\") : TEXT(\"on its own\"), DebugSelection ? *DebugSelection->GetName() : TEXT(\"none\"));\n{{#if has.tc_map}}\tLine += FString::Printf(TEXT(\"  contacts %d  radius %.0f m\"), Contacts.Num(), MapRange / 100.f);\n{{/if}}{{#if has.tc_status}}\tLine += FString::Printf(TEXT(\"  systems %d\"), Systems.Num());\n{{/if}}\tGEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Cyan, Line);\n}\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = show a status line on screen for every shown {{Short}}{{#if has.tc_map}} and draw the click radius around the contacts{{/if}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose shown actor contains Filter in its name. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst AActor* ItemActor = Item->GetContentActor();\n\t\t\tif (!Filter.IsEmpty() && (!ItemActor || !ItemActor->GetName().Contains(Filter)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log actor, terminal, sources and values of every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.LogContent();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}RefreshCommand(\n\tTEXT(\"bcs.{{Short}}.Refresh\"),\n\tTEXT(\"bcs.{{Short}}.Refresh [ActorFilter]: read the sources of every {{Short}} now, also hidden ones.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tForEach{{Short}}(World, Filter, []({{Class}}& Item)\n\t{\n\t\tItem.RefreshContent();\n\t});\n}));\n{{#if has.tc_map}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ZoomCommand(\n\tTEXT(\"bcs.{{Short}}.Zoom\"),\n\tTEXT(\"bcs.{{Short}}.Zoom <in|out|RadiusInMeters> [ActorFilter]: zoom the map one step or set its radius.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <in|out|RadiusInMeters> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Zoom\"));\n\t\treturn;\n\t}\n\tconst FString Mode = Args[0];\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tForEach{{Short}}(World, Filter, [&Mode]({{Class}}& Item)\n\t{\n\t\tif (Mode == TEXT(\"in\"))\n\t\t{\n\t\t\tItem.ZoomIn();\n\t\t}\n\t\telse if (Mode == TEXT(\"out\"))\n\t\t{\n\t\t\tItem.ZoomOut();\n\t\t}\n\t\telse\n\t\t{\n\t\t\tItem.SetMapRange(FCString::Atof(*Mode) * 100.f);\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: map radius %.0f m\"), *Item.GetName(), Item.MapRange / 100.f);\n\t});\n}));\n{{/if}}#endif",
+      "void {{Class}}::Log{{Short}}() const\n{\n\tLogContent();\n}",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}"
+    ]
+  }
+}
