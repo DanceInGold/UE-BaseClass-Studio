@@ -29,3 +29,7 @@ class UEnum : public UObject
 public:
 	FString GetNameStringByValue(int64) const { return FString(); }
 };
+
+enum class EUniqueObjectNameOptions : uint8 { None = 0 };
+/** In Unreal aus UObject/UObjectGlobals.h. */
+inline FName MakeUniqueObjectName(UObject* Outer, const UClass* Class, FName BaseName = NAME_None, EUniqueObjectNameOptions Options = EUniqueObjectNameOptions::None) { return BaseName; }

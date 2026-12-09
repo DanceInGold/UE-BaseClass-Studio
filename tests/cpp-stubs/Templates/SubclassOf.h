@@ -8,6 +8,7 @@ public:
 	TSubclassOf() = default;
 	TSubclassOf(UClass* In) : Class(In) {}
 	UClass* Get() const { return Class; }
+	operator UClass*() const { return Class; }
 private:
 	UClass* Class = nullptr;
 };

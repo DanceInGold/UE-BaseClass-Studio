@@ -1,0 +1,98 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_ammo",
+  "label": "Munition und Nachladen",
+  "beschreibung": "Vorrat pro Magazin, Nachladen mit Dauer, von Hand oder automatisch, wenn leer. Sounds für Nachladen, fertig und leer. Scharniere mit „Öffnen beim Nachladen“ gehen dabei auf und wieder zu.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "tu_core",
+    "tu_fire"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Vorrat und Nachladen werden nicht repliziert."
+  },
+  "parameter": [
+    {
+      "key": "maxAmmo",
+      "label": "Magazin",
+      "typ": "int",
+      "standard": 30,
+      "min": 1
+    },
+    {
+      "key": "reloadTime",
+      "label": "Nachladedauer",
+      "typ": "float",
+      "standard": 3,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "autoReload",
+      "label": "Automatisch nachladen, wenn leer",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "int32",
+      "name": "Ammo",
+      "ausdruck": "Ammo"
+    },
+    {
+      "typ": "float",
+      "name": "AmmoRatio",
+      "ausdruck": "MaxAmmo > 0 ? static_cast<float>(Ammo) / MaxAmmo : 0.f"
+    },
+    {
+      "typ": "bool",
+      "name": "bReloading",
+      "ausdruck": "bReloading"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "TimerManager.h",
+      "Kismet/GameplayStatics.h",
+      "Sound/SoundBase.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\", meta=(ClampMin=\"1\"))\nint32 MaxAmmo = {{param.maxAmmo}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\", meta=(ClampMin=\"0\"))\nint32 Ammo = {{param.maxAmmo}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat ReloadTime = {{param.reloadTime}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\")\nbool bAutoReload = {{param.autoReload}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Turret|Ammo\")\nbool bReloading = false;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\")\nTObjectPtr<USoundBase> ReloadSound = nullptr;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\")\nTObjectPtr<USoundBase> ReloadedSound = nullptr;",
+      "/** Played when Fire is called without ammo. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ammo\")\nTObjectPtr<USoundBase> EmptySound = nullptr;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Turret|Ammo\")\nvoid ConsumeAmmo(int32 Count);",
+      "/** Starts reloading. False if already reloading or full. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Ammo\")\nbool Reload();"
+    ],
+    "protectedProperties": [
+      "FTimerHandle ReloadTimer;"
+    ],
+    "protectedFunctions": [
+      "void FinishReload();",
+      "void SetReloadHinges(bool bOpen);",
+      "void PlayEmptySound() const;"
+    ],
+    "definitions": [
+      "void {{Class}}::ConsumeAmmo(int32 Count)\n{\n\tAmmo = FMath::Max(0, Ammo - Count);\n\tif (Ammo == 0 && bAutoReload)\n\t{\n\t\tReload();\n\t}\n}",
+      "bool {{Class}}::Reload()\n{\n\tUWorld* World = GetWorld();\n\tif (bReloading || Ammo >= MaxAmmo || !World)\n\t{\n\t\treturn false;\n\t}\n\tbReloading = true;\n\tSetReloadHinges(true);\n\tif (ReloadSound)\n\t{\n\t\tUGameplayStatics::SpawnSoundAttached(ReloadSound, this);\n\t}\n\tWorld->GetTimerManager().SetTimer(ReloadTimer, this, &ThisClass::FinishReload, FMath::Max(ReloadTime, 0.01f), false);\n\treturn true;\n}",
+      "void {{Class}}::FinishReload()\n{\n\tAmmo = MaxAmmo;\n\tbReloading = false;\n\tSetReloadHinges(false);\n\tif (ReloadedSound)\n\t{\n\t\tUGameplayStatics::SpawnSoundAttached(ReloadedSound, this);\n\t}\n}",
+      "void {{Class}}::SetReloadHinges(bool bOpen)\n{\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::Hinge && Sockets[Index].bOpenWhileReloading)\n\t\t{\n\t\t\tSocketStates[Index].HingeTarget = bOpen ? Sockets[Index].OpenAngle : Sockets[Index].ClosedAngle;\n\t\t}\n\t}\n}",
+      "void {{Class}}::PlayEmptySound() const\n{\n\tif (EmptySound)\n\t{\n\t\tUGameplayStatics::SpawnSoundAttached(EmptySound, const_cast<{{Class}}*>(this));\n\t}\n}"
+    ]
+  },
+  "schliesstAus": []
+}

@@ -57,7 +57,7 @@ describe('Grundtyp (FR-P07)', () => {
   });
 
   it('schaltet beim Wechsel ab, was nicht mehr passt', () => {
-    let spec = createClass(catalog, 'turret');
+    let spec = createClass(catalog, 'none');
     spec = enableFeature(catalog, spec, 'rotate').spec;
     const r = setBaseType(catalog, spec, 'ActorComponent');
     expect(ids(r.spec)).not.toContain('rotate');
@@ -66,7 +66,13 @@ describe('Grundtyp (FR-P07)', () => {
 
   it('sperrt Themen-Bausteine anderer Presets', () => {
     const spec = createClass(catalog, 'detection');
-    expect(enableFeature(catalog, spec, 't_ammo').blocked).toBe('Gehört zu einem anderen Preset.');
+    expect(enableFeature(catalog, spec, 'tu_ammo').blocked).toBe('Gehört zu einem anderen Preset.');
+  });
+
+  it('schließt die allgemeine Ausrichtung und Zielsuche im Turmsystem aus, es nimmt die Ziele vom Erfassungssystem', () => {
+    const spec = createClass(catalog, 'turret');
+    expect(enableFeature(catalog, spec, 'rotate').blocked).toBeTruthy();
+    expect(enableFeature(catalog, spec, 'finder').blocked).toBeTruthy();
   });
 
   it('bietet allgemeine Bausteine in jedem Preset an (FR-P10)', () => {
@@ -98,7 +104,7 @@ describe('Multiplayer-Status (FR-P15)', () => {
     expect(classMultiplayer(catalog, createClass(catalog, 'detection')).status).toBe('ja');
     const weapon = classMultiplayer(catalog, createClass(catalog, 'turret'));
     expect(weapon.status).toBe('eingeschraenkt');
-    expect(weapon.limitedBy).toEqual(['t_rate']);
+    expect(weapon.limitedBy).toEqual(['tu_fire']);
     expect(classMultiplayer(catalog, createClass(catalog, 'display')).status).toBe('lokal');
   });
 

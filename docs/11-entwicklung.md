@@ -23,7 +23,7 @@ UE-BaseClass-Studio/
 │   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
 │   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
 ├── plugin/BaseClassStudio/   Unreal-Editor-Plugin (C++): Bridge-Server, Scan, Dateien schreiben
-├── scripts/                  check-cpp-syntax.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
+├── scripts/                  check-cpp-syntax.mjs, check-unity.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
 ├── prototype/preview/        Preview aus der Konzeptphase
 └── docs/
 ```
@@ -116,7 +116,8 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm test` | Unit- und Snapshot-Tests |
 | `pnpm typecheck` | TypeScript prüfen |
 | `pnpm validate:presets` | Presets gegen Schema und Regeln prüfen |
-| `pnpm check:cpp` | Alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren |
+| `pnpm check:cpp` | Erst `check:unity`, dann alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren, einzeln und zusätzlich zu Unity-Sammeldateien zusammengefasst wie in Unreal |
+| `pnpm check:unity` | Plugin-Quellen ohne Compiler auf Unity-Build-Fallen prüfen: gleichnamige Hilfsfunktionen im anonymen Namespace oder mit `static` in mehreren .cpp-Dateien eines Moduls, und `Set...Field`-Aufrufe ohne Feldnamen. Läuft auch vor jedem `pnpm build:plugin` |
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
@@ -191,9 +192,9 @@ Ist die App mit dem Editor verbunden, speichert und öffnet sie ihn als `<Projek
       "baseType": "SceneComponent",
       "features": {
         "sys_state": {},
-        "t_ammo": { "maxAmmo": 60 },
-        "t_rate": {},
-        "finder": { "tag": "Enemy", "radius": 8000 },
+        "tu_core": { "restDelay": 3 },
+        "tu_fire": { "fireRate": 4 },
+        "tu_ammo": { "maxAmmo": 60 },
         "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["HostileCount"] },
         "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0 }
       }

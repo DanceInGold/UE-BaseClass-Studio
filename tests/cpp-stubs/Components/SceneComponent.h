@@ -5,6 +5,7 @@
 class USceneComponent : public UActorComponent
 {
 public:
+	static UClass* StaticClass() { return nullptr; }
 	FVector GetComponentLocation() const { return FVector(); }
 	FVector GetForwardVector() const { return FVector(); }
 	FRotator GetRelativeRotation() const { return FRotator(); }
@@ -16,4 +17,12 @@ public:
 	void DetachFromComponent(const FDetachmentTransformRules&) {}
 	void SetVisibility(bool bNewVisibility, bool bPropagateToChildren = false) {}
 	void SetHiddenInGame(bool bNewHidden, bool bPropagateToChildren = false) {}
+	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }
+	void SetWorldLocationAndRotation(const FVector& NewLocation, const FQuat& NewRotation) {}
+	FTransform GetRelativeTransform() const { return FTransform(); }
+	void SetRelativeTransform(const FTransform&) {}
+	bool IsAttachedTo(const USceneComponent* Component) const { return false; }
+	virtual TArray<FName> GetAllSocketNames() const { return TArray<FName>(); }
+	virtual bool DoesSocketExist(FName InSocketName) const { return false; }
+	virtual FTransform GetSocketTransform(FName InSocketName) const { return FTransform(); }
 };

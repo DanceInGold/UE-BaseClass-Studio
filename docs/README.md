@@ -36,6 +36,7 @@ flowchart TD
 | [ADRs](adr/README.md) | Architekturentscheidungen |
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
+| [Anleitung: Schiff-Test](anleitungen/schiff-test.md) | Terminal, Erfassungs- und Turmsystem in einem bestehenden Schiff-Blueprint testen, ohne Possession |
 
 ## Entschieden
 
