@@ -1,0 +1,97 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_heat",
+  "label": "Überhitzung",
+  "beschreibung": "Hitze pro Auslösung, Abkühlung über Zeit, Sperre bei 100 % bis unter die Freigabeschwelle. Solange überhitzt, läuft ein Effekt an allen Austrittspunkten, dazu Sounds für überhitzt und abgekühlt.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "tu_core",
+    "tu_fire"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Hitze wird nicht repliziert."
+  },
+  "parameter": [
+    {
+      "key": "heatPerShot",
+      "label": "Hitze pro Auslösung (0 bis 1)",
+      "typ": "float",
+      "standard": 0.08,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "coolingRate",
+      "label": "Abkühlung pro Sekunde (0 bis 1)",
+      "typ": "float",
+      "standard": 0.25,
+      "min": 0
+    },
+    {
+      "key": "cooledBelow",
+      "label": "Wieder frei unter (0 bis 1)",
+      "typ": "float",
+      "standard": 0.3,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "Heat",
+      "ausdruck": "Heat"
+    },
+    {
+      "typ": "bool",
+      "name": "bOverheated",
+      "ausdruck": "bOverheated"
+    }
+  ],
+  "slots": {
+    "forward": [
+      "UNiagaraComponent"
+    ],
+    "includesCpp": [
+      "NiagaraComponent.h",
+      "NiagaraFunctionLibrary.h",
+      "Kismet/GameplayStatics.h",
+      "Sound/SoundBase.h"
+    ],
+    "publicProperties": [
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Turret|Heat\")\nfloat Heat = 0.f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Heat\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat HeatPerShot = {{param.heatPerShot}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Heat\", meta=(ClampMin=\"0\", ToolTip=\"Fraction per second\"))\nfloat CoolingRate = {{param.coolingRate}};",
+      "/** After overheating the turret is free again below this heat. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Heat\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat CooledBelow = {{param.cooledBelow}};",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Turret|Heat\")\nbool bOverheated = false;",
+      "/** Runs at every effect point while overheated, e.g. smoke or glow. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Heat\")\nTObjectPtr<UNiagaraSystem> OverheatEffect = nullptr;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Heat\")\nTObjectPtr<USoundBase> OverheatSound = nullptr;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Heat\")\nTObjectPtr<USoundBase> CooledSound = nullptr;"
+    ],
+    "publicFunctions": [
+      "UFUNCTION(BlueprintCallable, Category=\"Turret|Heat\")\nvoid AddHeat(float Amount);"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTArray<TObjectPtr<UNiagaraComponent>> OverheatEffects;"
+    ],
+    "protectedFunctions": [
+      "void UpdateHeat(float DeltaTime);",
+      "void SetOverheatEffects(bool bActive);"
+    ],
+    "tick": [
+      "UpdateHeat(DeltaTime);"
+    ],
+    "definitions": [
+      "void {{Class}}::AddHeat(float Amount)\n{\n\tHeat = FMath::Clamp(Heat + Amount, 0.f, 1.f);\n\tif (!bOverheated && Heat >= 1.f)\n\t{\n\t\tbOverheated = true;\n\t\tSetOverheatEffects(true);\n\t\tif (OverheatSound)\n\t\t{\n\t\t\tUGameplayStatics::SpawnSoundAttached(OverheatSound, this);\n\t\t}\n\t}\n}",
+      "void {{Class}}::UpdateHeat(float DeltaTime)\n{\n\tHeat = FMath::Max(0.f, Heat - CoolingRate * DeltaTime);\n\tif (bOverheated && Heat <= CooledBelow)\n\t{\n\t\tbOverheated = false;\n\t\tSetOverheatEffects(false);\n\t\tif (CooledSound)\n\t\t{\n\t\t\tUGameplayStatics::SpawnSoundAttached(CooledSound, this);\n\t\t}\n\t}\n}",
+      "void {{Class}}::SetOverheatEffects(bool bActive)\n{\n\tfor (UNiagaraComponent* Running : OverheatEffects)\n\t{\n\t\tif (Running)\n\t\t{\n\t\t\tRunning->Deactivate();\n\t\t}\n\t}\n\tOverheatEffects.Reset();\n\tif (!bActive || !OverheatEffect)\n\t{\n\t\treturn;\n\t}\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::EffectPoint && SocketStates[Index].SocketMesh)\n\t\t{\n\t\t\tOverheatEffects.Add(UNiagaraFunctionLibrary::SpawnSystemAttached(OverheatEffect, SocketStates[Index].SocketMesh, SocketStates[Index].SocketName, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::SnapToTarget, true));\n\t\t}\n\t}\n}"
+    ]
+  },
+  "schliesstAus": []
+}

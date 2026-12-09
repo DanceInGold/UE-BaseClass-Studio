@@ -192,9 +192,9 @@ Ist die App mit dem Editor verbunden, speichert und öffnet sie ihn als `<Projek
       "baseType": "SceneComponent",
       "features": {
         "sys_state": {},
-        "t_ammo": { "maxAmmo": 60 },
-        "t_rate": {},
-        "finder": { "tag": "Enemy", "radius": 8000 },
+        "tu_core": { "restDelay": 3 },
+        "tu_fire": { "fireRate": 4 },
+        "tu_ammo": { "maxAmmo": 60 },
         "consume": { "source": "gen:ShipDetectionComponent", "find": "owner", "fields": ["HostileCount"] },
         "decide": { "value": "in:HostileCount", "op": ">", "threshold": 0 }
       }

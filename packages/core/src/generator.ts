@@ -505,14 +505,7 @@ function generateClass(
       }
     } else if (!('finder' in spec.features)) {
       aim = { expr: 'nullptr', input: false };
-      // Mit einem Ausrichtungspunkt von außen (z. B. vom Terminal) hat die Klasse trotzdem ein Ziel.
-      if (!('t_aim' in spec.features)) {
-        issues.push({ severity: 'warning', code: 'aim', className: spec.name, featureId: 'rotate', message: '„Auf Ziel ausrichten“ hat ohne „Ziele mit Tag finden“ kein Ziel. Entweder die Zielsuche einschalten oder das Ziel von einem gelesenen Wert nehmen.' });
-      }
-    }
-    // Ein von außen gesetzter Ausrichtungspunkt hat Vorrang vor eigener Zielsuche und gelesenem Ziel.
-    if ('t_aim' in spec.features) {
-      aim = { ...aim, expr: aim.expr === 'nullptr' ? 'ExternalAimTarget.Get()' : `(ExternalAimTarget.IsValid() ? ExternalAimTarget.Get() : ${aim.expr})` };
+      issues.push({ severity: 'warning', code: 'aim', className: spec.name, featureId: 'rotate', message: '„Auf Ziel ausrichten“ hat ohne „Ziele mit Tag finden“ kein Ziel. Entweder die Zielsuche einschalten oder das Ziel von einem gelesenen Wert nehmen.' });
     }
   }
 

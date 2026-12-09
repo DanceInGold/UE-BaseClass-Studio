@@ -20,3 +20,20 @@ struct FDetachmentTransformRules
 	static const FDetachmentTransformRules KeepWorldTransform;
 };
 inline const FDetachmentTransformRules FDetachmentTransformRules::KeepWorldTransform;
+
+struct FAttachmentTransformRules
+{
+	static const FAttachmentTransformRules KeepRelativeTransform;
+	static const FAttachmentTransformRules KeepWorldTransform;
+	static const FAttachmentTransformRules SnapToTargetNotIncludingScale;
+};
+inline const FAttachmentTransformRules FAttachmentTransformRules::KeepRelativeTransform;
+inline const FAttachmentTransformRules FAttachmentTransformRules::KeepWorldTransform;
+inline const FAttachmentTransformRules FAttachmentTransformRules::SnapToTargetNotIncludingScale;
+
+namespace EAttachLocation
+{
+	enum Type : int { KeepRelativeOffset, KeepWorldPosition, SnapToTarget, SnapToTargetIncludingScale };
+}
+
+enum class ESpawnActorCollisionHandlingMethod : uint8 { Undefined, AlwaysSpawn, AdjustIfPossibleButAlwaysSpawn, AdjustIfPossibleButDontSpawnIfColliding, DontSpawnIfColliding };

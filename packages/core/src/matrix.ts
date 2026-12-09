@@ -1,5 +1,5 @@
 import type { BaseType, Catalog, ClassSpec, Project } from './types.js';
-import { availability, createClass, enableFeature, setBaseType } from './rules.js';
+import { availability, createClass, disableFeature, enableFeature, setBaseType } from './rules.js';
 import { listSources, listValueOptions } from './generator.js';
 
 /**
@@ -92,12 +92,14 @@ function addParameterVariants(catalog: Catalog, classes: ClassSpec[]): void {
   for (const f of filters) {
     extra.push({ ...detection, features: { ...detection.features, finder: { ...detection.features.finder, ...f } } });
   }
+  // Turmsystem mit Entscheidung (Mode) und gelesenen Werten: Zweige in CheckFire und LogTurret
   let turret = createClass(catalog, 'turret', 'X', 'SceneComponent');
-  for (const id of ['rotate', 'consume', 'decide']) turret = enableFeature(catalog, turret, id).spec;
-  extra.push({ ...turret, features: { ...turret.features, rotate: { ...turret.features.rotate, targetFrom: 'input' } } });
-  // Ausrichtungspunkt von außen zusammen mit gelesenem Ziel: Vorrang-Ausdruck mit beiden Zweigen
-  const aimed = enableFeature(catalog, turret, 't_aim').spec;
-  extra.push({ ...aimed, features: { ...aimed.features, rotate: { ...aimed.features.rotate, targetFrom: 'input' } } });
+  for (const id of ['consume', 'decide', 'tu_heat']) turret = enableFeature(catalog, turret, id).spec;
+  extra.push(turret);
+  // Turmsystem nur mit Grundgerüst, ohne Auslösen und ohne Zustand
+  let bare = createClass(catalog, 'turret', 'X', 'SceneComponent');
+  for (const id of ['tu_fire', 'tu_ammo', 'tu_zones', 'tu_debug', 'sys_state', 'sys_power']) bare = disableFeature(catalog, bare, id).spec;
+  extra.push(bare);
   extra.forEach((spec, i) => classes.push({ ...spec, name: `MV${String(i + 1).padStart(2, '0')}${cap(spec.preset)}` }));
 }
 

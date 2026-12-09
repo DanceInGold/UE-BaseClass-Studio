@@ -1,35 +1,33 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "turret",
   "label": "Turmsystem",
-  "beschreibung": "Dreh- und Schwenkturm mit Munition, Feuerrate und Hitze. Richtet sich auf das Ziel des Erfassungssystems aus oder auf einen Ausrichtungspunkt, den z. B. ein Terminal übergibt.",
+  "beschreibung": "Ausrichtbares Turmsystem aus getrennten Meshes. Sockets aus Blender (Empties SOCKET_Name) bekommen pro Socket einen Typ: Gierachse, Nickachse, Scharnier, Rückstoß, Austrittspunkt oder Auswurf. Richtet sich nur auf Ziele des Erfassungssystems aus, fährt ohne Ziel in die Ruhelage, beachtet Sperrzonen und hat Effekte und Sounds an den Sockets.",
   "standardGrundtyp": "SceneComponent",
   "beispielName": "TurretComponent",
   "klassenGruppe": "Ship",
   "funktionen": [
-    "t_ammo",
-    "t_rate",
-    "t_heat",
-    "t_range",
-    "t_reload",
-    "t_debug",
-    "t_aim"
+    "tu_core",
+    "tu_fire",
+    "tu_ammo",
+    "tu_heat",
+    "tu_zones",
+    "tu_debug"
   ],
   "standardAktiv": [
     "sys_state",
     "sys_power",
-    "t_ammo",
-    "t_rate",
-    "t_debug"
+    "tu_core",
+    "tu_fire",
+    "tu_ammo",
+    "tu_zones",
+    "tu_debug"
   ],
-  "empfohleneModule": [
-    "finder",
-    "rotate"
-  ],
+  "empfohleneModule": [],
   "multiplayer": {
     "status": "eingeschraenkt",
-    "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt."
+    "hinweis": "Zustand wird repliziert. Ausrichtung und Bewegung laufen auf jedem Rechner selbst. Auslösen vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt."
   }
 }

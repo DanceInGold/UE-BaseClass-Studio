@@ -1,0 +1,59 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_zones",
+  "label": "Sperrzonen",
+  "beschreibung": "Bereiche aus Gier und Nick, gemessen an der Ruhelage der ersten Gier- und Nickachse. „Kein Auslösen“ sperrt nur das Auslösen. „Keine Ausrichtung“ lässt das Turmsystem nie hineinzeigen: Es hebt sich über die Zone, wenn die Nickachse das kann, nimmt sonst den anderen Weg herum oder wartet an der Kante.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "tu_core"
+  ],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Reine Einstellung, auf allen Rechnern gleich."
+  },
+  "parameter": [
+    {
+      "key": "margin",
+      "label": "Abstand zur Zonengrenze",
+      "typ": "float",
+      "standard": 2,
+      "min": 0,
+      "einheit": "°"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "F{{Short}}BlockZone",
+        "code": "/** What a block zone forbids. */\nUENUM(BlueprintType)\nenum class E{{Short}}ZoneMode : uint8\n{\n\tNoFire UMETA(DisplayName=\"No firing (may aim through)\"),\n\tNoAim UMETA(DisplayName=\"No aiming (never points into it)\")\n};\n\n/** Range of yaw and pitch, seen from the rest position of the turret, e.g. the superstructure behind it. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} F{{Short}}BlockZone\n{\n\tGENERATED_BODY()\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\")\n\tFName Label;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\")\n\tE{{Short}}ZoneMode Mode = E{{Short}}ZoneMode::NoFire;\n\n\t/** Start of the yaw range, clockwise to YawTo. -180 to 180, positive is right. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(ClampMin=\"-180\", ClampMax=\"180\", Units=\"deg\"))\n\tfloat YawFrom = 150.f;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(ClampMin=\"-180\", ClampMax=\"180\", Units=\"deg\"))\n\tfloat YawTo = -150.f;\n\n\t/** Lowest pitch of the zone. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(ClampMin=\"-90\", ClampMax=\"90\", Units=\"deg\"))\n\tfloat PitchFrom = -90.f;\n\n\t/** Highest pitch of the zone. Above it the turret may aim and fire over the obstacle. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Zone\", meta=(ClampMin=\"-90\", ClampMax=\"90\", Units=\"deg\"))\n\tfloat PitchTo = 15.f;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** Directions the turret must not fire into or must not point into. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Zones\", meta=(TitleProperty=\"Label\"))\nTArray<F{{Short}}BlockZone> BlockZones;",
+      "/** Safety distance to the edge of a zone. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Zones\", meta=(ClampMin=\"0\", Units=\"deg\"))\nfloat ZoneMargin = {{param.margin}};"
+    ],
+    "publicFunctions": [
+      "/** True while the current direction lies in any block zone. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Zones\")\nbool IsFireBlocked() const;"
+    ],
+    "protectedFunctions": [
+      "static bool IsInZone(const F{{Short}}BlockZone& Zone, float Yaw, float Pitch);",
+      "int32 FindBlockZone(float Yaw, float Pitch, bool bAimOnly) const;",
+      "int32 FindZoneOnPath(float From, float Delta, float Pitch) const;",
+      "void ApplyBlockZones();"
+    ],
+    "definitions": [
+      "bool {{Class}}::IsInZone(const F{{Short}}BlockZone& Zone, float Yaw, float Pitch)\n{\n\tconst float Span = FMath::Fmod(Zone.YawTo - Zone.YawFrom + 720.f, 360.f);\n\tconst float Offset = FMath::Fmod(Yaw - Zone.YawFrom + 720.f, 360.f);\n\treturn Offset <= Span && Pitch >= Zone.PitchFrom && Pitch <= Zone.PitchTo;\n}",
+      "int32 {{Class}}::FindBlockZone(float Yaw, float Pitch, bool bAimOnly) const\n{\n\tfor (int32 Index = 0; Index < BlockZones.Num(); ++Index)\n\t{\n\t\tif ((!bAimOnly || BlockZones[Index].Mode == E{{Short}}ZoneMode::NoAim) && IsInZone(BlockZones[Index], Yaw, Pitch))\n\t\t{\n\t\t\treturn Index;\n\t\t}\n\t}\n\treturn INDEX_NONE;\n}",
+      "bool {{Class}}::IsFireBlocked() const\n{\n\treturn FindBlockZone(GetYaw(), GetPitch(), false) != INDEX_NONE;\n}",
+      "int32 {{Class}}::FindZoneOnPath(float From, float Delta, float Pitch) const\n{\n\tconst int32 Steps = FMath::Max(1, FMath::CeilToInt(FMath::Abs(Delta) / 2.f));\n\tfor (int32 Step = 1; Step <= Steps; ++Step)\n\t{\n\t\tconst float Yaw = FRotator::NormalizeAxis(From + Delta * Step / Steps);\n\t\tconst int32 Zone = FindBlockZone(Yaw, Pitch, true);\n\t\tif (Zone != INDEX_NONE)\n\t\t{\n\t\t\treturn Zone;\n\t\t}\n\t}\n\treturn INDEX_NONE;\n}",
+      "void {{Class}}::ApplyBlockZones()\n{\n\tif (BlockZones.Num() == 0 || (YawIndex == INDEX_NONE && PitchIndex == INDEX_NONE))\n\t{\n\t\treturn;\n\t}\n\tconst float MaxPitch = Sockets.IsValidIndex(PitchIndex) ? Sockets[PitchIndex].MaxAngle : 0.f;\n\tconst float CurrentYaw = GetYaw();\n\tconst float CurrentPitch = GetPitch();\n\tfloat WantYaw = DesiredAngles.IsValidIndex(YawIndex) ? DesiredAngles[YawIndex] : 0.f;\n\tfloat WantPitch = DesiredAngles.IsValidIndex(PitchIndex) ? DesiredAngles[PitchIndex] : 0.f;\n\n\t// 1. The wanted direction lies in a zone: aim over it if the pitch axis can, else stop at its nearer edge.\n\tconst int32 Inside = FindBlockZone(WantYaw, WantPitch, true);\n\tif (Inside != INDEX_NONE)\n\t{\n\t\tconst F{{Short}}BlockZone& Zone = BlockZones[Inside];\n\t\tconst float Over = Zone.PitchTo + ZoneMargin;\n\t\tif (PitchIndex != INDEX_NONE && Over <= MaxPitch)\n\t\t{\n\t\t\tWantPitch = Over;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tconst float ToFrom = FMath::Abs(FMath::FindDeltaAngleDegrees(WantYaw, Zone.YawFrom));\n\t\t\tconst float ToTo = FMath::Abs(FMath::FindDeltaAngleDegrees(WantYaw, Zone.YawTo));\n\t\t\tWantYaw = ToFrom < ToTo ? FRotator::NormalizeAxis(Zone.YawFrom - ZoneMargin) : FRotator::NormalizeAxis(Zone.YawTo + ZoneMargin);\n\t\t}\n\t}\n\n\t// 2. A zone lies on the way: first pitch over it, else go round the other way, else wait at its edge.\n\tif (YawIndex != INDEX_NONE)\n\t{\n\t\tconst bool bFull = IsFullCircle(YawIndex);\n\t\tconst float Delta = bFull ? FMath::FindDeltaAngleDegrees(CurrentYaw, WantYaw) : WantYaw - CurrentYaw;\n\t\tconst int32 OnPath = FindZoneOnPath(CurrentYaw, Delta, CurrentPitch);\n\t\tif (OnPath != INDEX_NONE)\n\t\t{\n\t\t\tconst float Over = BlockZones[OnPath].PitchTo + ZoneMargin;\n\t\t\tconst float Other = Delta > 0.f ? Delta - 360.f : Delta + 360.f;\n\t\t\tif (PitchIndex != INDEX_NONE && Over <= MaxPitch)\n\t\t\t{\n\t\t\t\tWantYaw = CurrentYaw;\n\t\t\t\tWantPitch = FMath::Max(WantPitch, Over);\n\t\t\t}\n\t\t\telse if (bFull && FindZoneOnPath(CurrentYaw, Other, CurrentPitch) == INDEX_NONE)\n\t\t\t{\n\t\t\t\tYawDirection = Other > 0.f ? 1.f : -1.f;\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tWantYaw = CurrentYaw;\n\t\t\t}\n\t\t}\n\t}\n\n\t// 3. Never tilt down into a zone below the current direction.\n\tif (PitchIndex != INDEX_NONE)\n\t{\n\t\tfor (const F{{Short}}BlockZone& Zone : BlockZones)\n\t\t{\n\t\t\tif (Zone.Mode == E{{Short}}ZoneMode::NoAim && CurrentPitch >= Zone.PitchTo && WantPitch < Zone.PitchTo + ZoneMargin\n\t\t\t\t&& IsInZone(Zone, CurrentYaw, Zone.PitchTo))\n\t\t\t{\n\t\t\t\tWantPitch = FMath::Min(Zone.PitchTo + ZoneMargin, MaxPitch);\n\t\t\t}\n\t\t}\n\t}\n\n\tif (DesiredAngles.IsValidIndex(YawIndex))\n\t{\n\t\tDesiredAngles[YawIndex] = WantYaw;\n\t}\n\tif (DesiredAngles.IsValidIndex(PitchIndex))\n\t{\n\t\tDesiredAngles[PitchIndex] = WantPitch;\n\t}\n}"
+    ]
+  },
+  "ausgaben": [],
+  "schliesstAus": []
+}

@@ -1,0 +1,251 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_core",
+  "label": "Teile, Sockets und Ausrichtung",
+  "beschreibung": "Grundgerüst des Turmsystems. Bewegliche Teile sind eigene Static Meshes. Ihre Sockets kommen aus Blender (Empties SOCKET_Name). Pro Socket wählt man den Typ: Gierachse, Nickachse, Scharnier, Rückstoß, Austrittspunkt oder Auswurf, und bekommt die passenden Einstellungen. Das Turmsystem richtet sich nur auf Ziele aus der Liste des Erfassungssystems aus (eines unter dem Turm hat Vorrang vor dem des Actors) und fährt ohne Ziel in die Ruhelage zurück. Braucht das Modul Niagara in der Build.cs.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "schliesstAus": [
+    "rotate",
+    "finder"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Ausrichtung und Bewegung laufen auf jedem Rechner selbst. Das Ziel kommt aus dem Erfassungssystem, das auf allen Rechnern dieselbe Liste hat, wenn es repliziert."
+  },
+  "parameter": [
+    {
+      "key": "follow",
+      "label": "Auswahl des Erfassungssystems folgen",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "restDelay",
+      "label": "Zurück in Ruhelage nach",
+      "typ": "float",
+      "standard": 2,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "tolerance",
+      "label": "Ausgerichtet ab Abweichung unter",
+      "typ": "float",
+      "standard": 2,
+      "min": 0,
+      "einheit": "°"
+    },
+    {
+      "key": "speed",
+      "label": "Drehgeschwindigkeit neuer Achsen",
+      "typ": "float",
+      "standard": 60,
+      "min": 0,
+      "einheit": "°/s"
+    },
+    {
+      "key": "acceleration",
+      "label": "Beschleunigung neuer Achsen (0 = sofort)",
+      "typ": "float",
+      "standard": 180,
+      "min": 0
+    },
+    {
+      "key": "recoilDistance",
+      "label": "Rückstoß-Weg neuer Schlitten",
+      "typ": "float",
+      "standard": 20,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "recoilTime",
+      "label": "Rückstoß-Dauer nach hinten",
+      "typ": "float",
+      "standard": 0.05,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "recoilReturn",
+      "label": "Rückstoß-Dauer zurück",
+      "typ": "float",
+      "standard": 0.35,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "TObjectPtr<AActor>",
+      "name": "AimTarget",
+      "ausdruck": "GetCurrentTarget()"
+    },
+    {
+      "typ": "bool",
+      "name": "bAimed",
+      "ausdruck": "IsAimedAtTarget()"
+    },
+    {
+      "typ": "bool",
+      "name": "bAtRest",
+      "ausdruck": "IsAtRest()"
+    },
+    {
+      "typ": "float",
+      "name": "Yaw",
+      "ausdruck": "GetYaw()"
+    },
+    {
+      "typ": "float",
+      "name": "Pitch",
+      "ausdruck": "GetPitch()"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "F{{Short}}Socket",
+        "code": "class UNiagaraSystem;\nclass USoundBase;\nclass USceneComponent;\nclass UStaticMeshComponent;\nclass UAudioComponent;\n\n/** What a socket of the turret meshes does. Sockets come from Blender empties named SOCKET_Name. */\nUENUM(BlueprintType)\nenum class E{{Short}}SocketType : uint8\n{\n\tUnused UMETA(DisplayName=\"Unused\"),\n\tYawAxis UMETA(DisplayName=\"Yaw axis (turns left and right)\"),\n\tPitchAxis UMETA(DisplayName=\"Pitch axis (tilts up and down)\"),\n\tHinge UMETA(DisplayName=\"Hinge (opens and closes)\"),\n\tRecoil UMETA(DisplayName=\"Recoil slide\"),\n\tEffectPoint UMETA(DisplayName=\"Effect point (muzzle)\"),\n\tEjectionPoint UMETA(DisplayName=\"Ejection point\")\n};\n\n/** Local axis of a socket. Auto: Z for yaw, Y for pitch and hinges, -X for recoil, X as forward. */\nUENUM(BlueprintType)\nenum class E{{Short}}Axis : uint8\n{\n\tAuto UMETA(DisplayName=\"Auto\"),\n\tX UMETA(DisplayName=\"X\"),\n\tY UMETA(DisplayName=\"Y\"),\n\tZ UMETA(DisplayName=\"Z\"),\n\tNegX UMETA(DisplayName=\"-X\"),\n\tNegY UMETA(DisplayName=\"-Y\"),\n\tNegZ UMETA(DisplayName=\"-Z\")\n};\n\n/** One socket of the turret meshes and what it does. \"Create Sockets From Meshes\" fills the list. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} F{{Short}}Socket\n{\n\tGENERATED_BODY()\n\n\t/** Socket as Mesh/Socket. In Blender an empty named SOCKET_Name, Unreal imports it as socket Name. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Socket\", meta=(GetOptions=\"GetSocketOptions\"))\n\tFName Socket;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Socket\")\n\tE{{Short}}SocketType Type = E{{Short}}SocketType::Unused;\n\n\t/** Mesh that moves at this socket, e.g. the turntable at the yaw axis or the barrel at the recoil slide. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Socket\", meta=(GetOptions=\"GetMeshComponentNames\", EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis || Type == E{{Short}}SocketType::Hinge || Type == E{{Short}}SocketType::Recoil\", EditConditionHides))\n\tFName MovingPart;\n\n\t/** Axis to turn around (yaw, pitch, hinge) or to slide along (recoil), in the space of the socket. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Socket\", meta=(EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis || Type == E{{Short}}SocketType::Hinge || Type == E{{Short}}SocketType::Recoil\", EditConditionHides))\n\tE{{Short}}Axis Axis = E{{Short}}Axis::Auto;\n\n\t/** Direction the moving part points to at rest. Auto: X. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Axis\", meta=(EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis\", EditConditionHides))\n\tE{{Short}}Axis Forward = E{{Short}}Axis::Auto;\n\n\t/** Lowest angle from the rest position. Yaw: negative is left. Pitch: negative is down. -180 and 180 together turn all around. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Axis\", meta=(ClampMin=\"-180\", ClampMax=\"180\", Units=\"deg\", EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis\", EditConditionHides))\n\tfloat MinAngle = -180.f;\n\n\t/** Highest angle from the rest position. Yaw: positive is right. Pitch: positive is up. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Axis\", meta=(ClampMin=\"-180\", ClampMax=\"180\", Units=\"deg\", EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis\", EditConditionHides))\n\tfloat MaxAngle = 180.f;\n\n\t/** Top turning speed. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Axis\", meta=(ClampMin=\"0\", Units=\"deg/s\", EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis\", EditConditionHides))\n\tfloat Speed = {{param.speed}};\n\n\t/** How fast the axis speeds up and slows down. 0 = full speed at once. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Axis\", meta=(ClampMin=\"0\", EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis\", EditConditionHides, ToolTip=\"Degrees per second squared. 0 = full speed at once.\"))\n\tfloat Acceleration = {{param.acceleration}};\n\n\t/** Looping sound while the axis turns, e.g. a drive motor. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Axis\", meta=(EditCondition=\"Type == E{{Short}}SocketType::YawAxis || Type == E{{Short}}SocketType::PitchAxis\", EditConditionHides))\n\tTObjectPtr<USoundBase> MotorSound = nullptr;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Hinge\", meta=(Units=\"deg\", EditCondition=\"Type == E{{Short}}SocketType::Hinge\", EditConditionHides))\n\tfloat ClosedAngle = 0.f;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Hinge\", meta=(Units=\"deg\", EditCondition=\"Type == E{{Short}}SocketType::Hinge\", EditConditionHides))\n\tfloat OpenAngle = 90.f;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Hinge\", meta=(ClampMin=\"0\", Units=\"deg/s\", EditCondition=\"Type == E{{Short}}SocketType::Hinge\", EditConditionHides))\n\tfloat HingeSpeed = 90.f;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Hinge\", meta=(EditCondition=\"Type == E{{Short}}SocketType::Hinge\", EditConditionHides))\n\tbool bStartOpen = false;\n{{#if has.tu_ammo}}\n\t/** Opens while reloading and closes again afterwards, e.g. a loading hatch. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Hinge\", meta=(EditCondition=\"Type == E{{Short}}SocketType::Hinge\", EditConditionHides))\n\tbool bOpenWhileReloading = false;\n{{/if}}\n\t/** How far the part slides back per shot. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Recoil\", meta=(ClampMin=\"0\", Units=\"cm\", EditCondition=\"Type == E{{Short}}SocketType::Recoil\", EditConditionHides))\n\tfloat RecoilDistance = {{param.recoilDistance}};\n\n\t/** Time to slide back. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Recoil\", meta=(ClampMin=\"0\", Units=\"s\", EditCondition=\"Type == E{{Short}}SocketType::Recoil\", EditConditionHides))\n\tfloat RecoilTime = {{param.recoilTime}};\n\n\t/** Time the part stays back before it returns. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Recoil\", meta=(ClampMin=\"0\", Units=\"s\", EditCondition=\"Type == E{{Short}}SocketType::Recoil\", EditConditionHides))\n\tfloat RecoilHoldTime = 0.f;\n\n\t/** Time to return to the rest position. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Recoil\", meta=(ClampMin=\"0\", Units=\"s\", EditCondition=\"Type == E{{Short}}SocketType::Recoil\", EditConditionHides))\n\tfloat RecoilReturnTime = {{param.recoilReturn}};\n\n\t/** Effect spawned at the socket, e.g. muzzle flash or ejected smoke. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Effect\", meta=(EditCondition=\"Type == E{{Short}}SocketType::EffectPoint || Type == E{{Short}}SocketType::EjectionPoint\", EditConditionHides))\n\tTObjectPtr<UNiagaraSystem> Effect = nullptr;\n\n\t/** Sound played at the socket. */\n\tUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Effect\", meta=(EditCondition=\"Type == E{{Short}}SocketType::EffectPoint || Type == E{{Short}}SocketType::EjectionPoint\", EditConditionHides))\n\tTObjectPtr<USoundBase> Sound = nullptr;\n};\n\n/** Runtime data of one socket: pivot, moving part and current motion. */\nUSTRUCT()\nstruct {{Api}} F{{Short}}SocketState\n{\n\tGENERATED_BODY()\n\n\t/** Mesh that carries the socket. */\n\tUPROPERTY(Transient)\n\tTObjectPtr<UStaticMeshComponent> SocketMesh = nullptr;\n\n\t/** Component created at the socket. The moving part hangs below it, so it turns around the socket. */\n\tUPROPERTY(Transient)\n\tTObjectPtr<USceneComponent> Pivot = nullptr;\n\n\tUPROPERTY(Transient)\n\tTObjectPtr<UStaticMeshComponent> Part = nullptr;\n\n\tUPROPERTY(Transient)\n\tTObjectPtr<UAudioComponent> Motor = nullptr;\n\n\tFName SocketName;\n\tFTransform Rest;\n\tFVector AxisVector = FVector(0.0, 0.0, 1.0);\n\tFVector ForwardVector = FVector(1.0, 0.0, 0.0);\n\t/** +1 or -1, so that positive angles mean right (yaw) and up (pitch). */\n\tfloat Sign = 1.f;\n\tfloat Angle = 0.f;\n\tfloat Velocity = 0.f;\n\tfloat HingeTarget = 0.f;\n\tfloat RecoilElapsed = -1.f;\n\tfloat RecoilOffset = 0.f;\n\t/** Recoil slide: an effect point lies on its part, so it moves only with that effect point. */\n\tbool bLinked = false;\n};"
+      }
+    ],
+    "forward": [
+      "AActor",
+      "UActorComponent",
+      "UStaticMeshComponent",
+      "UNiagaraSystem",
+      "USoundBase",
+      "FProperty"
+    ],
+    "includesCpp": [
+      "Components/StaticMeshComponent.h",
+      "Components/AudioComponent.h",
+      "Engine/BlueprintGeneratedClass.h",
+      "Engine/SCS_Node.h",
+      "Engine/SimpleConstructionScript.h",
+      "GameFramework/Actor.h",
+      "Kismet/GameplayStatics.h",
+      "NiagaraFunctionLibrary.h",
+      "Sound/SoundBase.h",
+      "UObject/UnrealType.h"
+    ],
+    "publicProperties": [
+      "/** Sockets of the turret meshes. Each socket gets a type and the matching settings. \"Create Sockets From Meshes\" adds all sockets found. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Turret|Sockets\", meta=(TitleProperty=\"Socket\"))\nTArray<F{{Short}}Socket> Sockets;",
+      "/** On: the turret also follows the target selected by the detection system. Off: only targets handed over with SetAimTarget. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Target\")\nbool bFollowDetectionSelection = {{param.follow}};",
+      "/** Detection system the turret takes its targets from. Empty: one attached below the turret, else the first one of the owner. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Target\", meta=(GetOptions=\"GetComponentNames\"))\nFName DetectionSource;",
+      "/** Field of the detection system with the list of detected actors (structs with a field Actor). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Target\", AdvancedDisplay)\nFName DetectedListField = TEXT(\"DetectedActors\");",
+      "/** Field of the detection system with the selected actor. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Target\", AdvancedDisplay)\nFName SelectedField = TEXT(\"SelectedTarget\");",
+      "/** Without a target the turret waits this long, then returns to the rest position. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Target\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat ReturnToRestDelay = {{param.restDelay}};",
+      "/** The turret counts as aimed when every axis is this close to the target. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Target\", meta=(ClampMin=\"0\", Units=\"deg\"))\nfloat AimTolerance = {{param.tolerance}};"
+    ],
+    "publicFunctions": [
+      "/** Aims at Actor. Only actors in the list of the detection system are accepted. Returns false otherwise. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Target\")\nbool SetAimTarget(AActor* Actor);",
+      "/** Releases the target and returns to the rest position, until a new target is set or the detection system selects another actor. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Target\")\nvoid ClearAimTarget();",
+      "/** Same as ClearAimTarget. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Target\")\nvoid ReturnToRest() { ClearAimTarget(); }",
+      "/** Target handed over with SetAimTarget, or null. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nAActor* GetAimTarget() const { return ExternalAimTarget.Get(); }",
+      "/** Target the turret is aiming at right now: the handed over one or the selection of the detection system. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nAActor* GetCurrentTarget() const { return CurrentTarget.Get(); }",
+      "/** True if Actor is in the list of the detection system. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nbool IsTargetAllowed(const AActor* Actor) const;",
+      "/** All actors the turret may aim at: the list of its detection system. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nTArray<AActor*> GetAllowedTargets() const;",
+      "/** Detection system in use, or null. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nUActorComponent* GetDetectionSystem() const { return DetectionComponent.Get(); }",
+      "/** True if there is a target and every axis points at it within AimTolerance. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nbool IsAimedAtTarget() const;",
+      "/** True if every axis is back at its rest position. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Target\")\nbool IsAtRest() const;",
+      "/** Angle of the first yaw axis from its rest position. Positive is right. */\nUFUNCTION(BlueprintPure, Category=\"Turret\")\nfloat GetYaw() const;",
+      "/** Angle of the first pitch axis from its rest position. Positive is up. */\nUFUNCTION(BlueprintPure, Category=\"Turret\")\nfloat GetPitch() const;",
+      "/** Opens or closes a hinge socket (Mesh/Socket or only the socket name). */\nUFUNCTION(BlueprintCallable, Category=\"Turret\")\nbool SetHingeOpen(FName Socket, bool bOpen);",
+      "/** Plays the recoil of one slide (Mesh/Socket or socket name) or, with None, of all slides. */\nUFUNCTION(BlueprintCallable, Category=\"Turret\")\nvoid PlayRecoil(FName Socket);",
+      "/** Called when the current target changes, also to null. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Turret|Target\")\nvoid OnAimTargetChanged(AActor* NewTarget);",
+      "/** All sockets of the static meshes of the owner as Mesh/Socket, for the socket dropdown. */\nUFUNCTION()\nTArray<FString> GetSocketOptions() const;",
+      "/** Names of all static mesh components of the owner, for the moving part dropdown. */\nUFUNCTION()\nTArray<FString> GetMeshComponentNames() const;",
+      "/** Names of all components of the owner, for the detection system dropdown. */\nUFUNCTION()\nTArray<FString> GetComponentNames() const;",
+      "/** Adds an entry for every socket of the meshes that has none yet. The type is guessed from the name (Yaw, Pitch, Hinge, Recoil, Muzzle, Eject). */\nUFUNCTION(CallInEditor, Category=\"Turret|Sockets\")\nvoid CreateSocketsFromMeshes();"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTArray<F{{Short}}SocketState> SocketStates;",
+      "TWeakObjectPtr<AActor> ExternalAimTarget;",
+      "TWeakObjectPtr<AActor> CurrentTarget;",
+      "TWeakObjectPtr<AActor> LastSelection;",
+      "TWeakObjectPtr<UActorComponent> DetectionComponent;",
+      "/** Actors of the detection list, read every tick. */\nTArray<TWeakObjectPtr<AActor>> AllowedTargets;",
+      "/** After ClearAimTarget: stay at rest until a new target arrives. */\nbool bHoldRest = false;",
+      "float NoTargetTime = 0.f;",
+      "bool bWarnedNoDetection = false;",
+      "/** Angle each axis wants this tick (limits and block zones applied). */\nTArray<float> DesiredAngles;",
+      "/** Angle each axis would need to point at the target, without limits. */\nTArray<float> TargetAngles;",
+      "/** Turning direction forced by a block zone for the first yaw axis: -1, 0 (shortest way) or 1. */\nfloat YawDirection = 0.f;",
+      "int32 YawIndex = INDEX_NONE;",
+      "int32 PitchIndex = INDEX_NONE;"
+    ],
+    "protectedFunctions": [
+      "void ResolveSockets();",
+      "void UpdateTarget(float DeltaTime);",
+      "void UpdateAim();",
+      "void UpdateSockets(float DeltaTime);",
+      "void StepAxis(F{{Short}}SocketState& Runtime, float Target, float MaxSpeed, float Acceleration, float DeltaTime, bool bWrap, float Direction) const;",
+      "void ApplySocketTransform(const F{{Short}}SocketState& Runtime) const;",
+      "void UpdateMotorSound(int32 Index, bool bMoving);",
+      "/** Angle the axis at Index needs to point at WorldPoint, from its rest position. */\nfloat ComputeAimAngle(int32 Index, const FVector& WorldPoint) const;",
+      "bool IsAxis(int32 Index) const;",
+      "bool IsFullCircle(int32 Index) const;",
+      "int32 FindSocketEntry(FName Socket) const;",
+      "void StartRecoil(int32 Index);",
+      "void SpawnSocketEffect(int32 Index, UNiagaraSystem* Effect, USoundBase* Sound) const;",
+      "UActorComponent* FindDetection() const;",
+      "void ReadAllowedTargets();",
+      "AActor* ReadDetectionSelection() const;",
+      "/** Finds a field by name: first in the Data struct of a generated class, then among the own properties. */\nstatic const FProperty* FindDetectionField(const UObject* Object, FName Field, const void*& OutValue);",
+      "static FVector ResolveAxis(E{{Short}}Axis Axis, const FVector& Fallback);",
+      "static E{{Short}}SocketType GuessSocketType(const FString& Name);",
+      "UStaticMeshComponent* FindMeshByName(FName Name) const;",
+      "/** Static mesh components of the owner with their names, also in the Blueprint editor where there is no owner yet. */\nvoid CollectMeshes(TArray<FName>& OutNames, TArray<UStaticMeshComponent*>& OutMeshes) const;"
+    ],
+    "beginPlay": [
+      "ResolveSockets();"
+    ],
+    "tick": [
+      "UpdateTarget(DeltaTime);\nUpdateAim();\nUpdateSockets(DeltaTime);"
+    ],
+    "definitions": [
+      "FVector {{Class}}::ResolveAxis(E{{Short}}Axis Axis, const FVector& Fallback)\n{\n\tswitch (Axis)\n\t{\n\tcase E{{Short}}Axis::X:\n\t\treturn FVector(1.0, 0.0, 0.0);\n\tcase E{{Short}}Axis::Y:\n\t\treturn FVector(0.0, 1.0, 0.0);\n\tcase E{{Short}}Axis::Z:\n\t\treturn FVector(0.0, 0.0, 1.0);\n\tcase E{{Short}}Axis::NegX:\n\t\treturn FVector(-1.0, 0.0, 0.0);\n\tcase E{{Short}}Axis::NegY:\n\t\treturn FVector(0.0, -1.0, 0.0);\n\tcase E{{Short}}Axis::NegZ:\n\t\treturn FVector(0.0, 0.0, -1.0);\n\tdefault:\n\t\treturn Fallback;\n\t}\n}",
+      "E{{Short}}SocketType {{Class}}::GuessSocketType(const FString& Name)\n{\n\tif (Name.Contains(TEXT(\"Yaw\")) || Name.Contains(TEXT(\"Gier\")) || Name.Contains(TEXT(\"Turn\")) || Name.Contains(TEXT(\"Dreh\")))\n\t{\n\t\treturn E{{Short}}SocketType::YawAxis;\n\t}\n\tif (Name.Contains(TEXT(\"Pitch\")) || Name.Contains(TEXT(\"Nick\")) || Name.Contains(TEXT(\"Elev\")))\n\t{\n\t\treturn E{{Short}}SocketType::PitchAxis;\n\t}\n\tif (Name.Contains(TEXT(\"Hinge\")) || Name.Contains(TEXT(\"Scharnier\")) || Name.Contains(TEXT(\"Hatch\")) || Name.Contains(TEXT(\"Klappe\")))\n\t{\n\t\treturn E{{Short}}SocketType::Hinge;\n\t}\n\tif (Name.Contains(TEXT(\"Recoil\")) || Name.Contains(TEXT(\"Rueck\")) || Name.Contains(TEXT(\"Slide\")))\n\t{\n\t\treturn E{{Short}}SocketType::Recoil;\n\t}\n\tif (Name.Contains(TEXT(\"Eject\")) || Name.Contains(TEXT(\"Auswurf\")) || Name.Contains(TEXT(\"Cartridge\")) || Name.Contains(TEXT(\"Casing\")) || Name.Contains(TEXT(\"Huelse\")))\n\t{\n\t\treturn E{{Short}}SocketType::EjectionPoint;\n\t}\n\tif (Name.Contains(TEXT(\"Muzzle\")) || Name.Contains(TEXT(\"Effect\")) || Name.Contains(TEXT(\"Effekt\")) || Name.Contains(TEXT(\"FX\")) || Name.Contains(TEXT(\"Austritt\")))\n\t{\n\t\treturn E{{Short}}SocketType::EffectPoint;\n\t}\n\treturn E{{Short}}SocketType::Unused;\n}",
+      "void {{Class}}::CollectMeshes(TArray<FName>& OutNames, TArray<UStaticMeshComponent*>& OutMeshes) const\n{\n\tOutNames.Reset();\n\tOutMeshes.Reset();\n\tif (AActor* Owner = GetOwner())\n\t{\n\t\tTInlineComponentArray<UStaticMeshComponent*> Meshes(Owner);\n\t\tfor (UStaticMeshComponent* Mesh : Meshes)\n\t\t{\n\t\t\tif (Mesh)\n\t\t\t{\n\t\t\t\tOutNames.Add(Mesh->GetFName());\n\t\t\t\tOutMeshes.Add(Mesh);\n\t\t\t}\n\t\t}\n\t\treturn;\n\t}\n#if WITH_EDITOR\n\t// Template in the Blueprint editor has no owner yet: read the components from the construction script.\n\tUBlueprintGeneratedClass* BlueprintClass = Cast<UBlueprintGeneratedClass>(GetOuter());\n\tfor (UBlueprintGeneratedClass* GeneratedClass = BlueprintClass; GeneratedClass; GeneratedClass = Cast<UBlueprintGeneratedClass>(GeneratedClass->GetSuperClass()))\n\t{\n\t\tif (!GeneratedClass->SimpleConstructionScript)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (USCS_Node* Node : GeneratedClass->SimpleConstructionScript->GetAllNodes())\n\t\t{\n\t\t\tUStaticMeshComponent* Template = Node ? Cast<UStaticMeshComponent>(Node->ComponentTemplate.Get()) : nullptr;\n\t\t\tif (Template)\n\t\t\t{\n\t\t\t\tOutNames.Add(Node->GetVariableName());\n\t\t\t\tOutMeshes.Add(Template);\n\t\t\t}\n\t\t}\n\t}\n\t// Components declared in C++ live on the class default object.\n\tif (AActor* Defaults = BlueprintClass ? Cast<AActor>(BlueprintClass->GetDefaultObject(false)) : nullptr)\n\t{\n\t\tTInlineComponentArray<UStaticMeshComponent*> Meshes(Defaults);\n\t\tfor (UStaticMeshComponent* Mesh : Meshes)\n\t\t{\n\t\t\tif (Mesh)\n\t\t\t{\n\t\t\t\tOutNames.Add(Mesh->GetFName());\n\t\t\t\tOutMeshes.Add(Mesh);\n\t\t\t}\n\t\t}\n\t}\n#endif\n}",
+      "TArray<FString> {{Class}}::GetSocketOptions() const\n{\n\tTArray<FName> Names;\n\tTArray<UStaticMeshComponent*> Meshes;\n\tCollectMeshes(Names, Meshes);\n\tTArray<FString> Options;\n\tfor (int32 Index = 0; Index < Meshes.Num(); ++Index)\n\t{\n\t\tfor (const FName& SocketName : Meshes[Index]->GetAllSocketNames())\n\t\t{\n\t\t\tOptions.AddUnique(FString::Printf(TEXT(\"%s/%s\"), *Names[Index].ToString(), *SocketName.ToString()));\n\t\t}\n\t}\n\tOptions.Sort();\n\treturn Options;\n}",
+      "TArray<FString> {{Class}}::GetMeshComponentNames() const\n{\n\tTArray<FName> Names;\n\tTArray<UStaticMeshComponent*> Meshes;\n\tCollectMeshes(Names, Meshes);\n\tTArray<FString> Options;\n\tfor (const FName& Name : Names)\n\t{\n\t\tOptions.AddUnique(Name.ToString());\n\t}\n\tOptions.Sort();\n\treturn Options;\n}",
+      "TArray<FString> {{Class}}::GetComponentNames() const\n{\n\tTArray<FString> Options;\n\tif (AActor* Owner = GetOwner())\n\t{\n\t\tTInlineComponentArray<UActorComponent*> Components(Owner);\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\tif (Component && Component != this)\n\t\t\t{\n\t\t\t\tOptions.AddUnique(Component->GetName());\n\t\t\t}\n\t\t}\n\t}\n#if WITH_EDITOR\n\telse if (UBlueprintGeneratedClass* BlueprintClass = Cast<UBlueprintGeneratedClass>(GetOuter()))\n\t{\n\t\tfor (UBlueprintGeneratedClass* GeneratedClass = BlueprintClass; GeneratedClass; GeneratedClass = Cast<UBlueprintGeneratedClass>(GeneratedClass->GetSuperClass()))\n\t\t{\n\t\t\tif (!GeneratedClass->SimpleConstructionScript)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tfor (USCS_Node* Node : GeneratedClass->SimpleConstructionScript->GetAllNodes())\n\t\t\t{\n\t\t\t\tif (Node && Node->ComponentTemplate && Node->ComponentTemplate != this)\n\t\t\t\t{\n\t\t\t\t\tOptions.AddUnique(Node->GetVariableName().ToString());\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n#endif\n\tOptions.Sort();\n\treturn Options;\n}",
+      "void {{Class}}::CreateSocketsFromMeshes()\n{\n\tModify();\n\tfor (const FString& Option : GetSocketOptions())\n\t{\n\t\tconst FName Name(*Option);\n\t\tif (FindSocketEntry(Name) != INDEX_NONE)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tF{{Short}}Socket Entry;\n\t\tEntry.Socket = Name;\n\t\tEntry.Type = GuessSocketType(Option);\n\t\tSockets.Add(Entry);\n\t}\n}",
+      "int32 {{Class}}::FindSocketEntry(FName Socket) const\n{\n\tif (Socket.IsNone())\n\t{\n\t\treturn INDEX_NONE;\n\t}\n\tconst FString Wanted = Socket.ToString();\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tconst FString Entry = Sockets[Index].Socket.ToString();\n\t\tFString MeshPart;\n\t\tFString SocketPart;\n\t\tif (Entry == Wanted || (Entry.Split(TEXT(\"/\"), &MeshPart, &SocketPart) && SocketPart == Wanted))\n\t\t{\n\t\t\treturn Index;\n\t\t}\n\t}\n\treturn INDEX_NONE;\n}",
+      "UStaticMeshComponent* {{Class}}::FindMeshByName(FName Name) const\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner || Name.IsNone())\n\t{\n\t\treturn nullptr;\n\t}\n\tTInlineComponentArray<UStaticMeshComponent*> Meshes(Owner);\n\tfor (UStaticMeshComponent* Mesh : Meshes)\n\t{\n\t\tif (Mesh && Mesh->GetFName() == Name)\n\t\t{\n\t\t\treturn Mesh;\n\t\t}\n\t}\n\treturn nullptr;\n}",
+      "void {{Class}}::ResolveSockets()\n{\n\tAActor* Owner = GetOwner();\n\tSocketStates.SetNum(Sockets.Num());\n\tDesiredAngles.Init(0.f, Sockets.Num());\n\tTargetAngles.Init(0.f, Sockets.Num());\n\tYawIndex = INDEX_NONE;\n\tPitchIndex = INDEX_NONE;\n\tif (!Owner)\n\t{\n\t\treturn;\n\t}\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tconst F{{Short}}Socket& Config = Sockets[Index];\n\t\tF{{Short}}SocketState& Runtime = SocketStates[Index];\n\t\tif (Config.Type == E{{Short}}SocketType::Unused)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tFString MeshPart;\n\t\tFString SocketPart;\n\t\tif (!Config.Socket.ToString().Split(TEXT(\"/\"), &MeshPart, &SocketPart))\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: socket entry %d (%s) is not Mesh/Socket.\"), *GetName(), Index, *Config.Socket.ToString());\n\t\t\tcontinue;\n\t\t}\n\t\tRuntime.SocketMesh = FindMeshByName(FName(*MeshPart));\n\t\tRuntime.SocketName = FName(*SocketPart);\n\t\tif (!Runtime.SocketMesh || !Runtime.SocketMesh->DoesSocketExist(Runtime.SocketName))\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: socket %s not found. Is the mesh imported with its SOCKET_ empties?\"), *GetName(), *Config.Socket.ToString());\n\t\t\tRuntime.SocketMesh = nullptr;\n\t\t\tcontinue;\n\t\t}\n\n\t\tswitch (Config.Type)\n\t\t{\n\t\tcase E{{Short}}SocketType::YawAxis:\n\t\t\tRuntime.AxisVector = ResolveAxis(Config.Axis, FVector(0.0, 0.0, 1.0));\n\t\t\tbreak;\n\t\tcase E{{Short}}SocketType::PitchAxis:\n\t\tcase E{{Short}}SocketType::Hinge:\n\t\t\tRuntime.AxisVector = ResolveAxis(Config.Axis, FVector(0.0, 1.0, 0.0));\n\t\t\tbreak;\n\t\tcase E{{Short}}SocketType::Recoil:\n\t\t\tRuntime.AxisVector = ResolveAxis(Config.Axis, FVector(-1.0, 0.0, 0.0));\n\t\t\tbreak;\n\t\tdefault:\n\t\t\tbreak;\n\t\t}\n\t\tRuntime.ForwardVector = ResolveAxis(Config.Forward, FVector(1.0, 0.0, 0.0));\n\t\t// Positive angles: right for yaw (towards +Y), up for pitch (towards +Z), seen from the socket.\n\t\tconst FVector Turned = FVector::CrossProduct(Runtime.AxisVector, Runtime.ForwardVector);\n\t\tconst FVector Positive = Config.Type == E{{Short}}SocketType::PitchAxis ? FVector(0.0, 0.0, 1.0) : FVector(0.0, 1.0, 0.0);\n\t\tRuntime.Sign = FVector::DotProduct(Turned, Positive) < 0.0 ? -1.f : 1.f;\n\n\t\tconst bool bMoves = Config.Type == E{{Short}}SocketType::YawAxis || Config.Type == E{{Short}}SocketType::PitchAxis\n\t\t\t|| Config.Type == E{{Short}}SocketType::Hinge || Config.Type == E{{Short}}SocketType::Recoil;\n\t\tif (!bMoves)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tRuntime.Part = FindMeshByName(Config.MovingPart);\n\t\tif (!Runtime.Part)\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: socket %s has no moving part. Choose the mesh that moves there.\"), *GetName(), *Config.Socket.ToString());\n\t\t\tcontinue;\n\t\t}\n\t\t// The socket can lie on the moving part itself or on the part it is mounted on.\n\t\tUSceneComponent* PivotParent = Runtime.Part == Runtime.SocketMesh ? Runtime.Part->GetAttachParent() : Runtime.SocketMesh.Get();\n\t\tif (!PivotParent)\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: %s is the root of the actor and cannot move. Put it below another component.\"), *GetName(), *Config.MovingPart.ToString());\n\t\t\tRuntime.Part = nullptr;\n\t\t\tcontinue;\n\t\t}\n\t\tconst FTransform SocketWorld = Runtime.SocketMesh->GetSocketTransform(Runtime.SocketName);\n\t\tconst FName PivotName = MakeUniqueObjectName(Owner, USceneComponent::StaticClass(), FName(*FString::Printf(TEXT(\"%s_Pivot\"), *SocketPart)));\n\t\tUSceneComponent* Pivot = NewObject<USceneComponent>(Owner, PivotName);\n\t\tPivot->SetMobility(EComponentMobility::Movable);\n\t\tPivot->RegisterComponent();\n\t\tPivot->AttachToComponent(PivotParent, FAttachmentTransformRules::KeepRelativeTransform);\n\t\tPivot->SetWorldLocationAndRotation(SocketWorld.GetLocation(), SocketWorld.GetRotation());\n\t\tOwner->AddInstanceComponent(Pivot);\n\t\tRuntime.Part->SetMobility(EComponentMobility::Movable);\n\t\tRuntime.Part->AttachToComponent(Pivot, FAttachmentTransformRules::KeepWorldTransform);\n\t\tRuntime.Pivot = Pivot;\n\t\tRuntime.Rest = Pivot->GetRelativeTransform();\n\n\t\tif (Config.Type == E{{Short}}SocketType::YawAxis && YawIndex == INDEX_NONE)\n\t\t{\n\t\t\tYawIndex = Index;\n\t\t}\n\t\tif (Config.Type == E{{Short}}SocketType::PitchAxis && PitchIndex == INDEX_NONE)\n\t\t{\n\t\t\tPitchIndex = Index;\n\t\t}\n\t\tif (Config.Type == E{{Short}}SocketType::Hinge)\n\t\t{\n\t\t\tRuntime.Angle = Config.bStartOpen ? Config.OpenAngle : Config.ClosedAngle;\n\t\t\tRuntime.HingeTarget = Runtime.Angle;\n\t\t\tApplySocketTransform(Runtime);\n\t\t}\n\t}\n\t// A recoil slide belongs to the effect points that lie on its moving part.\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type != E{{Short}}SocketType::Recoil || !SocketStates[Index].Part)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (int32 Other = 0; Other < Sockets.Num(); ++Other)\n\t\t{\n\t\t\tconst UStaticMeshComponent* PointMesh = SocketStates[Other].SocketMesh;\n\t\t\tif (Sockets[Other].Type == E{{Short}}SocketType::EffectPoint && PointMesh\n\t\t\t\t&& (PointMesh == SocketStates[Index].Part || PointMesh->IsAttachedTo(SocketStates[Index].Part)))\n\t\t\t{\n\t\t\t\tSocketStates[Index].bLinked = true;\n\t\t\t}\n\t\t}\n\t}\n}",
+      "bool {{Class}}::IsAxis(int32 Index) const\n{\n\treturn Sockets.IsValidIndex(Index) && SocketStates.IsValidIndex(Index) && SocketStates[Index].Pivot\n\t\t&& (Sockets[Index].Type == E{{Short}}SocketType::YawAxis || Sockets[Index].Type == E{{Short}}SocketType::PitchAxis);\n}",
+      "bool {{Class}}::IsFullCircle(int32 Index) const\n{\n\treturn Sockets.IsValidIndex(Index) && Sockets[Index].Type == E{{Short}}SocketType::YawAxis && Sockets[Index].MaxAngle - Sockets[Index].MinAngle >= 359.f;\n}",
+      "const FProperty* {{Class}}::FindDetectionField(const UObject* Object, FName Field, const void*& OutValue)\n{\n\tOutValue = nullptr;\n\tif (!Object || Field.IsNone())\n\t{\n\t\treturn nullptr;\n\t}\n\t// Generated classes publish their outputs in a struct property named Data\n\tif (const FStructProperty* DataProperty = CastField<FStructProperty>(Object->GetClass()->FindPropertyByName(TEXT(\"Data\"))))\n\t{\n\t\tconst FProperty* Inner = DataProperty->Struct ? DataProperty->Struct->FindPropertyByName(Field) : nullptr;\n\t\tif (Inner)\n\t\t{\n\t\t\tOutValue = Inner->ContainerPtrToValuePtr<void>(DataProperty->ContainerPtrToValuePtr<void>(Object));\n\t\t\treturn Inner;\n\t\t}\n\t}\n\tif (const FProperty* Own = Object->GetClass()->FindPropertyByName(Field))\n\t{\n\t\tOutValue = Own->ContainerPtrToValuePtr<void>(Object);\n\t\treturn Own;\n\t}\n\treturn nullptr;\n}",
+      "UActorComponent* {{Class}}::FindDetection() const\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn nullptr;\n\t}\n\tUActorComponent* OnOwner = nullptr;\n\tTInlineComponentArray<UActorComponent*> Components(Owner);\n\tfor (UActorComponent* Component : Components)\n\t{\n\t\tconst void* Value = nullptr;\n\t\tif (!Component || Component == this || !CastField<FArrayProperty>(FindDetectionField(Component, DetectedListField, Value)))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!DetectionSource.IsNone())\n\t\t{\n\t\t\tif (Component->GetFName() == DetectionSource)\n\t\t\t{\n\t\t\t\treturn Component;\n\t\t\t}\n\t\t\tcontinue;\n\t\t}\n\t\t// A detection system attached below the turret has priority, e.g. a sensor on the turret itself.\n\t\tconst USceneComponent* Scene = Cast<USceneComponent>(Component);\n\t\tif (Scene && Scene->IsAttachedTo(this))\n\t\t{\n\t\t\treturn Component;\n\t\t}\n\t\tif (!OnOwner)\n\t\t{\n\t\t\tOnOwner = Component;\n\t\t}\n\t}\n\treturn DetectionSource.IsNone() ? OnOwner : nullptr;\n}",
+      "void {{Class}}::ReadAllowedTargets()\n{\n\tAllowedTargets.Reset();\n\tif (!DetectionComponent.IsValid())\n\t{\n\t\tDetectionComponent = FindDetection();\n\t}\n\tconst UActorComponent* Detection = DetectionComponent.Get();\n\tif (!Detection)\n\t{\n\t\tif (!bWarnedNoDetection)\n\t\t{\n\t\t\tbWarnedNoDetection = true;\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no detection system found. The turret accepts no targets until one is on the actor.\"), *GetName());\n\t\t}\n\t\treturn;\n\t}\n\tbWarnedNoDetection = false;\n\tconst void* Value = nullptr;\n\tconst FArrayProperty* List = CastField<FArrayProperty>(FindDetectionField(Detection, DetectedListField, Value));\n\tconst FStructProperty* Entry = List ? CastField<FStructProperty>(List->Inner) : nullptr;\n\tconst FObjectPropertyBase* ActorField = Entry && Entry->Struct ? CastField<FObjectPropertyBase>(Entry->Struct->FindPropertyByName(TEXT(\"Actor\"))) : nullptr;\n\tif (!ActorField || !Value)\n\t{\n\t\treturn;\n\t}\n\tFScriptArrayHelper Helper(List, Value);\n\tfor (int32 Index = 0; Index < Helper.Num(); ++Index)\n\t{\n\t\tconst void* ActorValue = ActorField->ContainerPtrToValuePtr<void>(Helper.GetRawPtr(Index));\n\t\tif (AActor* Actor = Cast<AActor>(ActorField->GetObjectPropertyValue(ActorValue)))\n\t\t{\n\t\t\tAllowedTargets.Add(Actor);\n\t\t}\n\t}\n}",
+      "AActor* {{Class}}::ReadDetectionSelection() const\n{\n\tconst void* Value = nullptr;\n\tconst FObjectPropertyBase* Field = CastField<FObjectPropertyBase>(FindDetectionField(DetectionComponent.Get(), SelectedField, Value));\n\treturn Field && Value ? Cast<AActor>(Field->GetObjectPropertyValue(Value)) : nullptr;\n}",
+      "bool {{Class}}::IsTargetAllowed(const AActor* Actor) const\n{\n\tif (!Actor)\n\t{\n\t\treturn false;\n\t}\n\tfor (const TWeakObjectPtr<AActor>& Allowed : AllowedTargets)\n\t{\n\t\tif (Allowed.Get() == Actor)\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
+      "TArray<AActor*> {{Class}}::GetAllowedTargets() const\n{\n\tTArray<AActor*> Out;\n\tfor (const TWeakObjectPtr<AActor>& Allowed : AllowedTargets)\n\t{\n\t\tif (AActor* Actor = Allowed.Get())\n\t\t{\n\t\t\tOut.Add(Actor);\n\t\t}\n\t}\n\treturn Out;\n}",
+      "bool {{Class}}::SetAimTarget(AActor* Actor)\n{\n\tif (!Actor)\n\t{\n\t\tClearAimTarget();\n\t\treturn false;\n\t}\n\tReadAllowedTargets();\n\tif (!IsTargetAllowed(Actor))\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: %s is not in the list of the detection system and is ignored.\"), *GetName(), *Actor->GetName());\n\t\treturn false;\n\t}\n\tExternalAimTarget = Actor;\n\tbHoldRest = false;\n\treturn true;\n}",
+      "void {{Class}}::ClearAimTarget()\n{\n\tExternalAimTarget = nullptr;\n\tbHoldRest = true;\n\t// Return at once, without waiting for ReturnToRestDelay\n\tNoTargetTime = ReturnToRestDelay;\n}",
+      "void {{Class}}::UpdateTarget(float DeltaTime)\n{\n\tReadAllowedTargets();\n\tAActor* Previous = CurrentTarget.Get();\n\tif (ExternalAimTarget.IsValid() && !IsTargetAllowed(ExternalAimTarget.Get()))\n\t{\n\t\t// The handed over target left the detection list\n\t\tExternalAimTarget = nullptr;\n\t}\n\tAActor* NewTarget = ExternalAimTarget.Get();\n\tif (!NewTarget && bFollowDetectionSelection)\n\t{\n\t\tAActor* Selected = ReadDetectionSelection();\n\t\tif (Selected != LastSelection.Get())\n\t\t{\n\t\t\tLastSelection = Selected;\n\t\t\tbHoldRest = false;\n\t\t}\n\t\tif (!bHoldRest && IsTargetAllowed(Selected))\n\t\t{\n\t\t\tNewTarget = Selected;\n\t\t}\n\t}\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\tNewTarget = nullptr;\n\t}\n{{/if}}\tCurrentTarget = NewTarget;\n\tNoTargetTime = NewTarget ? 0.f : NoTargetTime + DeltaTime;\n\tif (NewTarget != Previous)\n\t{\n\t\tOnAimTargetChanged(NewTarget);\n\t}\n}",
+      "float {{Class}}::ComputeAimAngle(int32 Index, const FVector& WorldPoint) const\n{\n\tconst F{{Short}}SocketState& Runtime = SocketStates[Index];\n\tif (!Runtime.Pivot)\n\t{\n\t\treturn Runtime.Angle;\n\t}\n\t// Transform of the pivot at rest: remove the current turn from its world transform\n\tconst FQuat Turn(Runtime.AxisVector, FMath::DegreesToRadians(Runtime.Angle * Runtime.Sign));\n\tconst FTransform RestWorld = FTransform(Turn.Inverse()) * Runtime.Pivot->GetComponentTransform();\n\tconst FVector Local = RestWorld.InverseTransformVectorNoScale(WorldPoint - RestWorld.GetLocation());\n\tconst FVector Planar = Local - Runtime.AxisVector * FVector::DotProduct(Local, Runtime.AxisVector);\n\tif (Planar.IsNearlyZero())\n\t{\n\t\treturn Runtime.Angle;\n\t}\n\tconst FVector Side = FVector::CrossProduct(Runtime.AxisVector, Runtime.ForwardVector);\n\tconst double Raw = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Planar, Side), FVector::DotProduct(Planar, Runtime.ForwardVector)));\n\treturn static_cast<float>(Raw) * Runtime.Sign;\n}",
+      "void {{Class}}::UpdateAim()\n{\n\tconst AActor* Target = CurrentTarget.Get();\n\tconst bool bRest = !Target && NoTargetTime >= ReturnToRestDelay;\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (!IsAxis(Index))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst F{{Short}}Socket& Config = Sockets[Index];\n\t\tfloat Wanted = SocketStates[Index].Angle;\n\t\tif (Target)\n\t\t{\n\t\t\tWanted = ComputeAimAngle(Index, Target->GetActorLocation());\n\t\t}\n\t\telse if (bRest)\n\t\t{\n\t\t\tWanted = 0.f;\n\t\t}\n\t\tTargetAngles[Index] = Wanted;\n\t\tDesiredAngles[Index] = IsFullCircle(Index) ? Wanted : FMath::Clamp(Wanted, Config.MinAngle, Config.MaxAngle);\n\t}\n\tYawDirection = 0.f;\n{{#if has.tu_zones}}\tApplyBlockZones();\n{{/if}}}",
+      "void {{Class}}::StepAxis(F{{Short}}SocketState& Runtime, float Target, float MaxSpeed, float Acceleration, float DeltaTime, bool bWrap, float Direction) const\n{\n\tfloat Error = Target - Runtime.Angle;\n\tif (bWrap)\n\t{\n\t\tError = FMath::FindDeltaAngleDegrees(Runtime.Angle, Target);\n\t\t// A block zone can force the long way round\n\t\tif (Direction > 0.f && Error < 0.f)\n\t\t{\n\t\t\tError += 360.f;\n\t\t}\n\t\telse if (Direction < 0.f && Error > 0.f)\n\t\t{\n\t\t\tError -= 360.f;\n\t\t}\n\t}\n\tif (FMath::Abs(Error) < 0.01f)\n\t{\n\t\tRuntime.Velocity = 0.f;\n\t\treturn;\n\t}\n\tfloat Step = 0.f;\n\tif (Acceleration <= 0.f)\n\t{\n\t\tStep = FMath::Clamp(Error, -MaxSpeed * DeltaTime, MaxSpeed * DeltaTime);\n\t\tRuntime.Velocity = DeltaTime > 0.f ? Step / DeltaTime : 0.f;\n\t}\n\telse\n\t{\n\t\t// Speed up, cruise, and brake in time to stop at the target\n\t\tconst float StopSpeed = FMath::Sqrt(2.f * Acceleration * FMath::Abs(Error));\n\t\tconst float Wanted = FMath::Sign(Error) * FMath::Min(MaxSpeed, StopSpeed);\n\t\tRuntime.Velocity = FMath::FInterpConstantTo(Runtime.Velocity, Wanted, DeltaTime, Acceleration);\n\t\tStep = Runtime.Velocity * DeltaTime;\n\t\tif (FMath::Abs(Step) > FMath::Abs(Error))\n\t\t{\n\t\t\tStep = Error;\n\t\t\tRuntime.Velocity = 0.f;\n\t\t}\n\t}\n\tRuntime.Angle += Step;\n\tif (bWrap)\n\t{\n\t\tRuntime.Angle = FRotator::NormalizeAxis(Runtime.Angle);\n\t}\n}",
+      "void {{Class}}::ApplySocketTransform(const F{{Short}}SocketState& Runtime) const\n{\n\tif (!Runtime.Pivot)\n\t{\n\t\treturn;\n\t}\n\tconst FQuat Turn(Runtime.AxisVector, FMath::DegreesToRadians(Runtime.Angle * Runtime.Sign));\n\tconst FTransform Local(Turn, Runtime.AxisVector * Runtime.RecoilOffset);\n\tRuntime.Pivot->SetRelativeTransform(Local * Runtime.Rest);\n}",
+      "void {{Class}}::UpdateMotorSound(int32 Index, bool bMoving)\n{\n\tF{{Short}}SocketState& Runtime = SocketStates[Index];\n\tUSoundBase* Sound = Sockets[Index].MotorSound;\n\tif (!Sound || !Runtime.SocketMesh)\n\t{\n\t\treturn;\n\t}\n\tif (bMoving && !Runtime.Motor)\n\t{\n\t\tRuntime.Motor = UGameplayStatics::SpawnSoundAttached(Sound, Runtime.SocketMesh, Runtime.SocketName, FVector::ZeroVector, EAttachLocation::SnapToTarget, true, 1.f, 1.f, 0.f, nullptr, nullptr, false);\n\t}\n\tif (!Runtime.Motor)\n\t{\n\t\treturn;\n\t}\n\tif (bMoving && !Runtime.Motor->IsPlaying())\n\t{\n\t\tRuntime.Motor->FadeIn(0.1f);\n\t}\n\telse if (!bMoving && Runtime.Motor->IsPlaying())\n\t{\n\t\tRuntime.Motor->FadeOut(0.2f, 0.f);\n\t}\n}",
+      "void {{Class}}::UpdateSockets(float DeltaTime)\n{\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tconst F{{Short}}Socket& Config = Sockets[Index];\n\t\tF{{Short}}SocketState& Runtime = SocketStates[Index];\n\t\tif (!Runtime.Pivot)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tswitch (Config.Type)\n\t\t{\n\t\tcase E{{Short}}SocketType::YawAxis:\n\t\tcase E{{Short}}SocketType::PitchAxis:\n\t\t{\n\t\t\tconst float Direction = Index == YawIndex ? YawDirection : 0.f;\n\t\t\tStepAxis(Runtime, DesiredAngles[Index], Config.Speed, Config.Acceleration, DeltaTime, IsFullCircle(Index), Direction);\n\t\t\tif (!IsFullCircle(Index))\n\t\t\t{\n\t\t\t\tRuntime.Angle = FMath::Clamp(Runtime.Angle, Config.MinAngle, Config.MaxAngle);\n\t\t\t}\n\t\t\tUpdateMotorSound(Index, FMath::Abs(Runtime.Velocity) > 0.5f);\n\t\t\tbreak;\n\t\t}\n\t\tcase E{{Short}}SocketType::Hinge:\n\t\t\tStepAxis(Runtime, Runtime.HingeTarget, Config.HingeSpeed, 0.f, DeltaTime, false, 0.f);\n\t\t\tbreak;\n\t\tcase E{{Short}}SocketType::Recoil:\n\t\t{\n\t\t\tif (Runtime.RecoilElapsed < 0.f)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tRuntime.RecoilElapsed += DeltaTime;\n\t\t\tconst float Out = FMath::Max(Config.RecoilTime, KINDA_SMALL_NUMBER);\n\t\t\tconst float Back = FMath::Max(Config.RecoilReturnTime, KINDA_SMALL_NUMBER);\n\t\t\tconst float T = Runtime.RecoilElapsed;\n\t\t\tif (T < Out)\n\t\t\t{\n\t\t\t\tRuntime.RecoilOffset = Config.RecoilDistance * (T / Out);\n\t\t\t}\n\t\t\telse if (T < Out + Config.RecoilHoldTime)\n\t\t\t{\n\t\t\t\tRuntime.RecoilOffset = Config.RecoilDistance;\n\t\t\t}\n\t\t\telse if (T < Out + Config.RecoilHoldTime + Back)\n\t\t\t{\n\t\t\t\tconst float Alpha = (T - Out - Config.RecoilHoldTime) / Back;\n\t\t\t\tRuntime.RecoilOffset = Config.RecoilDistance * (1.f - FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f));\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tRuntime.RecoilOffset = 0.f;\n\t\t\t\tRuntime.RecoilElapsed = -1.f;\n\t\t\t}\n\t\t\tbreak;\n\t\t}\n\t\tdefault:\n\t\t\tcontinue;\n\t\t}\n\t\tApplySocketTransform(Runtime);\n\t}\n}",
+      "bool {{Class}}::IsAimedAtTarget() const\n{\n\tif (!CurrentTarget.IsValid())\n\t{\n\t\treturn false;\n\t}\n\tbool bAnyAxis = false;\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (!IsAxis(Index))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tbAnyAxis = true;\n\t\tif (FMath::Abs(FMath::FindDeltaAngleDegrees(SocketStates[Index].Angle, TargetAngles[Index])) > AimTolerance)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t}\n\treturn bAnyAxis;\n}",
+      "bool {{Class}}::IsAtRest() const\n{\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (IsAxis(Index) && FMath::Abs(SocketStates[Index].Angle) > 0.1f)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t}\n\treturn true;\n}",
+      "float {{Class}}::GetYaw() const\n{\n\treturn SocketStates.IsValidIndex(YawIndex) ? SocketStates[YawIndex].Angle : 0.f;\n}",
+      "float {{Class}}::GetPitch() const\n{\n\treturn SocketStates.IsValidIndex(PitchIndex) ? SocketStates[PitchIndex].Angle : 0.f;\n}",
+      "bool {{Class}}::SetHingeOpen(FName Socket, bool bOpen)\n{\n\tconst int32 Index = FindSocketEntry(Socket);\n\tif (!Sockets.IsValidIndex(Index) || Sockets[Index].Type != E{{Short}}SocketType::Hinge || !SocketStates.IsValidIndex(Index))\n\t{\n\t\treturn false;\n\t}\n\tSocketStates[Index].HingeTarget = bOpen ? Sockets[Index].OpenAngle : Sockets[Index].ClosedAngle;\n\treturn true;\n}",
+      "void {{Class}}::StartRecoil(int32 Index)\n{\n\tif (SocketStates.IsValidIndex(Index) && SocketStates[Index].Pivot)\n\t{\n\t\tSocketStates[Index].RecoilElapsed = 0.f;\n\t}\n}",
+      "void {{Class}}::PlayRecoil(FName Socket)\n{\n\tconst int32 Wanted = FindSocketEntry(Socket);\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::Recoil && (Socket.IsNone() || Index == Wanted))\n\t\t{\n\t\t\tStartRecoil(Index);\n\t\t}\n\t}\n}",
+      "void {{Class}}::SpawnSocketEffect(int32 Index, UNiagaraSystem* Effect, USoundBase* Sound) const\n{\n\tif (!SocketStates.IsValidIndex(Index) || !SocketStates[Index].SocketMesh)\n\t{\n\t\treturn;\n\t}\n\tUStaticMeshComponent* Mesh = SocketStates[Index].SocketMesh;\n\tconst FName SocketName = SocketStates[Index].SocketName;\n\tif (Effect)\n\t{\n\t\tUNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Mesh, SocketName, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::SnapToTarget, true);\n\t}\n\tif (Sound)\n\t{\n\t\tUGameplayStatics::SpawnSoundAttached(Sound, Mesh, SocketName);\n\t}\n}"
+    ]
+  },
+  "benoetigt": []
+}
