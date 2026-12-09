@@ -3,6 +3,8 @@
 
 class APawn;
 class UWidgetAnimation;
+class UWidgetTree;
+class UPanelSlot;
 
 /** Slate-Typen, die in Unreal über UserWidget.h mitkommen. */
 struct FGeometry
@@ -10,6 +12,7 @@ struct FGeometry
 	FVector2D GetLocalSize() const { return FVector2D(); }
 	FVector2D AbsoluteToLocal(FVector2D Absolute) const { return Absolute; }
 	FVector2D LocalToAbsolute(FVector2D Local) const { return Local; }
+	bool IsUnderLocation(const FVector2D& AbsoluteCoordinate) const { return false; }
 };
 struct FPaintArgs {};
 struct FSlateRect {};
@@ -18,6 +21,31 @@ struct FWidgetStyle {};
 struct FKey
 {
 	bool operator==(const FKey&) const { return true; }
+	bool IsValid() const { return false; }
+	FString ToString() const { return FString(); }
+};
+class FKeyEvent
+{
+public:
+	FKey GetKey() const { return FKey(); }
+};
+
+/** Slate- und UMG-Typen, die in Unreal über Widget.h (SlateWrapperTypes, Margin, SlateEnums) mitkommen. */
+enum class ESlateVisibility : uint8 { Visible, Collapsed, Hidden, HitTestInvisible, SelfHitTestInvisible };
+enum EHorizontalAlignment : int { HAlign_Fill, HAlign_Left, HAlign_Center, HAlign_Right };
+enum EVerticalAlignment : int { VAlign_Fill, VAlign_Top, VAlign_Center, VAlign_Bottom };
+struct FMargin
+{
+	FMargin() = default;
+	FMargin(float Uniform) {}
+	FMargin(float Horizontal, float Vertical) {}
+	FMargin(float InLeft, float InTop, float InRight, float InBottom) {}
+};
+namespace ESlateSizeRule { enum Type { Automatic, Fill }; }
+struct FSlateChildSize
+{
+	FSlateChildSize() = default;
+	explicit FSlateChildSize(ESlateSizeRule::Type InRule) {}
 };
 class FReply
 {
@@ -44,6 +72,10 @@ class UWidget : public UObject
 {
 public:
 	const FGeometry& GetCachedGeometry() const { return CachedGeometry; }
+	void SetVisibility(ESlateVisibility InVisibility) {}
+	bool IsDesignTime() const { return false; }
+	/** Wie in Unreal: jedes Widget hat einen Member Slot. Ein Parameter oder eine lokale Variable Slot verdeckt ihn (C4458). */
+	TObjectPtr<UPanelSlot> Slot;
 private:
 	FGeometry CachedGeometry;
 };
@@ -55,10 +87,22 @@ public:
 	bool IsAnimationPlaying(const UWidgetAnimation*) const { return false; }
 	void PlayAnimation(UWidgetAnimation*, float StartAtTime = 0.f, int32 NumLoopsToPlay = 1) {}
 	void StopAnimation(const UWidgetAnimation*) {}
+	void SetIsFocusable(bool bInIsFocusable) {}
+	TObjectPtr<UWidgetTree> WidgetTree;
 protected:
+	virtual void NativeOnInitialized() {}
 	virtual void NativeConstruct() {}
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) {}
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const { return LayerId; }
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) { return FReply::Unhandled(); }
 	virtual FReply NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) { return FReply::Unhandled(); }
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) { return FReply::Unhandled(); }
 };
+
+/** Wie in Unreal: erzeugt ein User Widget, der Besitzer ist ein Widget, eine Welt oder ein Player Controller. */
+template <typename WidgetT = UUserWidget, typename OwnerType = UObject*>
+WidgetT* CreateWidget(OwnerType OwningObject, TSubclassOf<UUserWidget> UserWidgetClass = nullptr, FName WidgetName = NAME_None)
+{
+	static_assert(std::is_base_of_v<UUserWidget, WidgetT>, "CreateWidget braucht ein User Widget");
+	return nullptr;
+}

@@ -29,7 +29,7 @@ export interface ClassNames {
 }
 
 export function shortName(name: string): string {
-  return name.replace(/(Component|Widget|Actor)$/, '') || name;
+  return name.replace(/(Component|Widget|Actor|Content)$/, '') || name;
 }
 
 export function classNames(name: string, baseType: BaseType): ClassNames {

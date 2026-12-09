@@ -51,13 +51,16 @@ flowchart LR
 
 ## 2. Die drei Klassen anlegen und schreiben
 
-In der App drei Klassen anlegen. Die Namen sind Vorschläge, die Konsolenbefehle unten richten sich danach.
+In der App diese Klassen anlegen. Die Namen sind Vorschläge, die Konsolenbefehle unten richten sich danach.
 
 | Klasse | Preset | Grundtyp | Bausteine, die an sein müssen |
 |---|---|---|---|
 | `DetectionComponent` | Erfassungssystem | Scene Component | *Ziele finden* (Tag `Enemy`), *Erfassungsliste und Auswahl*, *Debug und Konsolenbefehle* |
 | `TurretComponent` | Turmsystem | Scene Component | Standardauswahl: *Teile, Sockets und Ausrichtung*, *Auslösen*, *Munition und Nachladen*, *Sperrzonen*, *Debug und Konsolenbefehle* |
-| `TerminalWidget` | Terminal | User Widget | *Terminal-Grundgerüst*, *Kontaktkarte*, *Kontakt an Turmsystem übergeben*, *Live-Status*, *Debug und Konsolenbefehle* (alle Standard) |
+| `TerminalWidget` | Terminal | User Widget | *Terminal-Grundgerüst mit Fenstern*, *Kontakt an Turmsystem übergeben*, *Debug und Konsolenbefehle* (alle Standard) |
+| `TerminalMapContent` | Terminal-Inhalt | User Widget | Standard: *Inhalt-Grundgerüst*, *Inhalt: Kontaktkarte*, *Debug* |
+| `TerminalStatusContent` | Terminal-Inhalt | User Widget | *Inhalt: Kontaktkarte* aus, *Inhalt: Live-Status* an |
+| `TerminalNavContent` | Terminal-Inhalt | User Widget | *Inhalt: Kontaktkarte* aus, *Inhalt: Lageanzeige* an (optional) |
 
 Dann **In Projekt schreiben**. Die `.Build.cs` deines Moduls braucht für das Terminal diese Module, die App zeigt das auch an:
 
@@ -118,30 +121,30 @@ Wenn das klappt, ist bewiesen, dass beide Komponenten ohne Possession laufen.
 
 ## 6. Terminal anlegen
 
-1. *Content Browser* > *Add* > *User Interface* > *Widget Blueprint*, als Elternklasse `TerminalWidget` wählen. Name: `WBP_Terminal`.
-2. Oben rechts im Designer die Vorschaugröße von *Fill Screen* auf **Custom** stellen, **1024 × 1024**. So siehst du das Layout in der Größe, in der es später auf dem Bildschirm am Schiff gerendert wird (Weg B).
-3. Das Layout in der *Hierarchy* so aufbauen. Eine **Size Box hat nur einen Platz für ein Kind**, darum liegen Karte und Texte nebeneinander in einer **Horizontal Box** statt in der Size Box:
+Das Terminal besteht aus **Fenstern**, die fest sitzen und sich nicht schließen lassen. Jedes Fenster zeigt einen von mehreren **Inhalten** und wechselt per Reiter, Taste, Blueprint oder Konsole. Die Inhalte sind eigene kleine Widgets.
 
-   ```
-   WBP_Terminal
-   └─ Border (Hintergrund, Brush Color dunkel)
-      └─ Horizontal Box
-         ├─ Border        Name: ContactMap      Slot: Size = Fill 2
-         └─ Vertical Box                        Slot: Size = Fill 1
-            ├─ Text       Name: ContactListText Slot: Size = Fill
-            └─ Text       Name: StatusListText  Slot: Size = Auto
-   ```
-
-   - `ContactMap` darf **jedes** Widget sein (Border, Overlay, Spacer). Das Terminal nimmt seine tatsächliche Größe aus dem Layout und zeichnet den größten Kreis hinein, der passt. Eine feste Größe brauchst du nicht.
-   - Die Namen müssen genau stimmen. Fehlt ein Element, bleibt nur dieses leer. Ohne `ContactMap` wird über das ganze Widget gezeichnet.
-   - Die Texte bekommen eine Schriftgröße von etwa **18 bis 24** (bei 1024 Pixeln Breite) und *Auto Wrap Text*.
-   - Das Widget selbst und `ContactMap` auf *Visible* stellen, sonst kommen keine Klicks an.
-4. Im Details-Panel des Widgets (*Class Defaults*):
+1. **Inhalte anlegen.** *Content Browser* > *Add* > *User Interface* > *Widget Blueprint*:
+   - `WBP_Map` mit Elternklasse `TerminalMapContent`. Mehr braucht es nicht: Ohne Layout zeichnet die Karte über den ganzen Inhalt. Wer eine Liste daneben möchte, legt eine *Horizontal Box* mit einem Border `ContactMap` (Fill 2) und einem Text `ContactListText` (Fill 1) an.
+   - `WBP_Status` mit Elternklasse `TerminalStatusContent`, darin ein *Text* namens `StatusListText` (Schriftgröße etwa 18 bis 24, *Auto Wrap Text*).
+   - Optional `WBP_Nav` mit Elternklasse `TerminalNavContent` und Texten `HeadingText`, `SpeedText`, `PositionText`.
+   - Bei `WBP_Map` in den *Class Defaults* `LabelFont` = z. B. `Roboto` setzen, sonst stehen auf der Karte keine Namen.
+2. **Terminal anlegen.** Widget Blueprint `WBP_Terminal` mit Elternklasse `TerminalWidget`. Das Layout darf **leer bleiben**: Für Standardpositionen legt das Terminal die Fenster selbst an. Vorschaugröße im Designer auf **Custom 1024 × 1024** stellen (für Weg B).
+3. Im Details-Panel von `WBP_Terminal` (*Class Defaults*):
    - `TargetActorTag` = `Ship`.
-   - `LabelFont` = z. B. `Roboto` (*Engine Content* einblenden), sonst stehen auf der Karte keine Namen. Die Liste rechts hat sie trotzdem.
-   - `bScaleWithMap` bleibt an. Marker, Linien, Namen und Klickradius wachsen dann mit der Karte mit. Ihre Größen (`LabelSize`, `PickRadius`) gelten für einen Kartenradius von `ReferenceMapRadius` = 200 Pixeln.
+   - Unter **Windows** zwei Einträge anlegen:
 
-> **Warum nicht die Size Box?** Im Canvas Panel bestimmt der Slot die Größe (*Size X*, *Size Y*), die Overrides der Size Box (*Width Override*, *Height Override*, jeweils mit Häkchen) wirken dort nicht. Wer bei einem Canvas bleiben will, setzt die Größe also am Slot des `ContactMap`-Widgets. Mit der Horizontal Box oben passt sich alles von selbst an.
+   ```text
+   Windows
+    ├─ [0] Slot: Left        Contents: [WBP_Map]                SwitchKey: F1   Show Tabs: ✓
+    └─ [1] Slot: Right       Contents: [WBP_Status], [WBP_Map]  SwitchKey: F2   Show Tabs: ✓
+   ```
+
+   - *Slot* ist ein Dropdown: Standardpositionen (`Full`, `Left`, `Right`, `Top`, `Bottom`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `Center`) und alle benannten Bereiche deines Layouts.
+   - Der erste Inhalt eines Fensters ist der Standard. Das rechte Fenster zeigt also erst den Status und wechselt per Reiter oder `F2` auf eine zweite Karte.
+   - *Source* bleibt leer. Damit liest der Inhalt alle Komponenten des Schiffs. Mit z. B. `Front` liest er nur Komponenten, deren Name `Front` enthält.
+4. `WBP_Terminal` auf *Visible* stellen, sonst kommen Klicks auf die Reiter nicht an.
+
+> **Eigenes Layout statt Standardpositionen:** Im Designer Bereiche anlegen (z. B. ein Border `Win_Radar` in einem Canvas Panel, Größe über den Slot) und den Namen als *Slot* eintragen. Das Fenster füllt den Bereich. Standardpositionen und eigene Bereiche lassen sich mischen.
 
 Jetzt gibt es zwei Wege, das Terminal anzuzeigen. Für den ersten Test ist **A** einfacher.
 
@@ -173,44 +176,53 @@ In deiner Spielfigur oder im Level Blueprint bei *BeginPlay*:
    Unscharf oder grob wirkt es, wenn wenige Pixel auf eine große Fläche gestreckt werden (kleine Draw Size, große Scale) oder wenn im Widget *Fill Screen* eingestellt war und Texte für einen Monitor mit 1920 Pixeln gedacht sind. Darum oben die Vorschau auf 1024 × 1024 stellen und die Schriftgrößen danach wählen.
 2. Im Event Graph des Schiffs bei *BeginPlay*: Widget Component > *Get User Widget Object* > *Cast To TerminalWidget* > **Set Terminal Actor** (Self). Damit zeigt jeder Bildschirm immer sein eigenes Schiff, auch bei mehreren Schiffen. Alternativ reicht der Tag aus Schritt 6.3, wenn es nur ein Schiff mit dem Tag gibt.
 3. In deiner Spielfigur eine **Widget Interaction Component** an die Kamera hängen (*Interaction Source* = *World*, *Interaction Distance* z. B. 300). Bei linker Maustaste *Press Pointer Key* / *Release Pointer Key* mit *Left Mouse Button* aufrufen, für das Mausrad *Scroll Wheel* mit dem Achsenwert.
+4. **Tasten zum Wechseln (F1, F2):** Ein Bildschirm im Raum hat keinen Tastaturfokus. Darum in der Spielfigur bei *F1* bzw. *F2*: Widget Component > *Get User Widget Object* > *Cast To TerminalWidget* > **Handle Terminal Key** mit der Taste. Reiter funktionieren auch ohne das per Klick.
 
-So bekommt das Terminal Klicks und Zoom von der Figur, die davorsteht, während das Schiff selbst von niemandem gesteuert wird.
+So bekommt das Terminal Klicks, Zoom und Tasten von der Figur, die davorsteht, während das Schiff selbst von niemandem gesteuert wird.
 
 ## 7. Terminal prüfen
 
 | Was | Erwartung |
 |---|---|
+| Fenster | Links die Karte, rechts der Status, jeweils mit Rahmen und einer Reiterleiste. Der aktive Reiter ist heller |
+| Klick auf den Reiter *Map* rechts oder `F2` | Das rechte Fenster zeigt jetzt auch eine Karte. Zoom und Ansicht der beiden Karten sind unabhängig |
 | Karte | Ringe mit Kreuz, das Schiff als cyan Kreis in der Mitte, die Ziele als orange Rauten |
-| Mausrad über der Karte oder `bcs.Terminal.Zoom 40` | Kartenradius ändert sich (hier auf 40 m) |
-| Klick auf eine Raute | Sie wird rot. Das Erfassungssystem wählt dasselbe Ziel (`bcs.Detection.List` zeigt `Tracking`) |
-| Übergabe ans Turmsystem | Ein Ring um die gewählte Raute, das Turmsystem richtet sich auf das Ziel aus. Ein Actor ohne Tag `Enemy` taucht gar nicht erst auf der Karte auf und wird vom Turmsystem auch per Konsole abgelehnt |
+| Mausrad über der Karte oder `bcs.TerminalMap.Zoom 40` | Kartenradius ändert sich (hier auf 40 m) |
+| Klick auf eine Raute | Sie wird rot, **in beiden Karten**, weil die Auswahl dem ganzen Terminal gehört. Das Erfassungssystem wählt dasselbe Ziel (`bcs.Detection.List` zeigt `Tracking`) |
+| Übergabe ans Turmsystem | Ein Ring um die gewählte Raute, das Turmsystem richtet sich auf das Ziel aus. Ein Actor ohne Tag `Enemy` taucht gar nicht erst auf der Karte auf |
 | `bcs.Turret.AimClear` | Das Turmsystem fährt sofort in die Ruhelage. Der Ring bleibt, bis du einen anderen Kontakt wählst |
-| `StatusListText` | Live-Status der Komponenten des Schiffs, z. B. online, überhitzt, beschädigt |
+| Status | Live-Status der Komponenten des Schiffs, z. B. online, überhitzt, beschädigt |
 | Herumlaufen | Alles läuft weiter, auch wenn du dich vom Terminal entfernst |
 
 Helfer in der Konsole:
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Terminal.Debug 1` | Statuszeile pro Terminal auf dem Bildschirm, Klickradius um die Kontakte |
-| `bcs.Terminal.List` | Welcher Actor angezeigt wird, alle Quellen, alle Kontakte und Status ins Output Log |
-| `bcs.Terminal.Select Nord` | Wählt einen Kontakt wie ein Klick |
+| `bcs.Terminal.Debug 1` | Statuszeile pro Terminal: Actor, Auswahl und welcher Inhalt in welchem Fenster zu sehen ist |
+| `bcs.Terminal.Windows` | Jedes Fenster: Platz gefunden oder `NO PLACE`, Standardposition oder Layout, alle Inhalte |
+| `bcs.Terminal.Show Right Map` | Wechselt das Fenster `Right` auf den Inhalt *Map* (auch `next`, `default` oder eine Nummer) |
+| `bcs.Terminal.Contents` | Zustand aller Inhalte: Quelle, sichtbar, Werte |
+| `bcs.Terminal.List` | Welcher Actor angezeigt wird, alle Quellen, Auswahl und Fenster ins Output Log |
+| `bcs.Terminal.Select Nord` | Wählt einen Kontakt für alle Fenster |
 | `bcs.Terminal.HandOver` | Übergibt die Auswahl an die Turmsysteme und meldet, wie viele sie angenommen haben |
-| `bcs.Terminal.Refresh` | Liest sofort neu |
+| `bcs.TerminalMap.List` | Alle Kontakte der Karte mit Entfernung, Peilung und Kartenposition |
+| `bcs.TerminalMap.Debug 1` | Statuszeile der Karte und grüne Klickkreise um jede Raute |
 
 ## 8. Fehlersuche
 
 | Problem | Ursache und Abhilfe |
 |---|---|
+| Fenster fehlt, `bcs.Terminal.Windows` zeigt `NO PLACE` | *Slot* ist weder eine Standardposition noch der Name eines Bereichs im Layout. Oder das Layout hat als Wurzel ein Element, das kein weiteres Kind aufnimmt (z. B. ein Border mit Inhalt): dann eine Overlay oder ein Canvas Panel als Wurzel nehmen |
+| Fenster da, aber leer, `NOT CREATED` | Beim Inhalt ist keine Klasse eingetragen |
+| Reiter reagieren nicht | `WBP_Terminal` nicht *Visible*, oder (Weg B) keine Widget Interaction Component |
 | Terminal leer, `bcs.Terminal.List` zeigt keinen Actor oder deine Spielfigur | Weder `TargetActor` noch `TargetActorTag` gesetzt, oder der Tag am Schiff fehlt bzw. ist anders geschrieben. Tag prüfen oder *Set Terminal Actor* aufrufen |
 | Karte zeigt das Schiff, aber keine Kontakte | `bcs.Detection.List` prüfen. Leer: Tag der Ziele stimmt nicht mit `TargetTag` überein oder `ScanRadius` zu klein |
 | Klick tut nichts | Widget nicht *Visible*, kein Eingabemodus für UI (Weg A) oder keine Widget Interaction Component (Weg B) |
 | Turmsystem dreht sich nicht | `bcs.Turret.Sockets`: ein Socket nicht gefunden oder `pivot 0` (kein bewegliches Teil gewählt). `bcs.Turret.Targets`: Ziel nicht in der Liste des Erfassungssystems. Oder das Ziel liegt außerhalb von `MinAngle`/`MaxAngle` bzw. in einer Sperrzone |
 | `bcs.Terminal.HandOver` meldet 0 angenommen | Das Turmsystem lehnt Ziele ab, die nicht in der Liste seines Erfassungssystems stehen. Hat der Turm ein eigenes Erfassungssystem, zählt nur dessen Liste |
 | Dreht sich um die falsche Achse | Empty in Blender nicht mit X nach vorn und Z nach oben. *Axis* und *Forward* am Socket-Eintrag einstellen |
-| Size Box lässt sich nicht auf 400 × 400 stellen | Im Canvas Panel bestimmt der Slot die Größe. Layout wie in Schritt 6 mit Horizontal Box bauen, `ContactMap` als Border |
 | Bildschirm am Schiff riesig und unscharf | Draw Size ist in Pixeln, 1 Pixel = 1 cm. Draw Size 1024 × 1024 und Scale 0,08 (siehe Weg B) |
 | Bildschirm auf dem Schiff aktualisiert nicht | An der Widget Component *Tick When Offscreen* einschalten oder näher herangehen |
 | Build-Fehler „hat bereits einen Funktionsrumpf“ | Doppelte Hilfsfunktion im Unity-Build. Mit dem aktuellen Stand behoben; `pnpm check:unity` prüft die Plugin-Quellen |
 
-Wenn etwas anders aussieht als hier beschrieben, schick die Ausgabe von `bcs.Terminal.List`, `bcs.Detection.List`, `bcs.Turret.List` und `bcs.Turret.Sockets` aus dem Output Log.
+Wenn etwas anders aussieht als hier beschrieben, schick die Ausgabe von `bcs.Terminal.List`, `bcs.Terminal.Contents`, `bcs.Detection.List`, `bcs.Turret.List` und `bcs.Turret.Sockets` aus dem Output Log.

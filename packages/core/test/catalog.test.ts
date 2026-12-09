@@ -9,7 +9,7 @@ describe('Mitgelieferter Katalog', () => {
   });
 
   it('enthält die acht Presets in Katalog-Reihenfolge', () => {
-    expect(catalog.presets.map((p) => p.id)).toEqual(['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'health', 'none']);
+    expect(catalog.presets.map((p) => p.id)).toEqual(['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'none']);
   });
 
   it('kennzeichnet jedes Preset und jeden Baustein für Multiplayer (FR-P15)', () => {

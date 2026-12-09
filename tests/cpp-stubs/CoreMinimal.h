@@ -54,6 +54,7 @@ public:
 	FString& operator+=(const FString&) { return *this; }
 	void Reset() {}
 	bool Split(const FString&, FString* Left, FString* Right) const { return false; }
+	bool IsNumeric() const { return false; }
 	bool operator<(const FString&) const { return false; }
 };
 
@@ -93,6 +94,8 @@ class FText
 public:
 	static FText FromString(const FString&) { return FText(); }
 	static FText FromName(const FName&) { return FText(); }
+	FString ToString() const { return FString(); }
+	bool IsEmpty() const { return true; }
 	template <typename T>
 	static FText AsNumber(T, const FNumberFormattingOptions* = nullptr)
 	{
@@ -249,6 +252,7 @@ public:
 	void Reset() {}
 	template <typename U> void Add(U&&) {}
 	template <typename U> void AddUnique(U&&) {}
+	T& AddDefaulted_GetRef() { return *Data; }
 	bool Contains(const T&) const { return false; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
 	void Init(const T&, int32) {}
@@ -297,11 +301,23 @@ private:
 	T* Ptr = nullptr;
 };
 
-/** Wie in Unreal: Cast zwischen Klassen ohne Verwandtschaft ergibt immer nullptr, UE 5.8 warnt dann. Hier ist es ein Fehler. */
+class UObject;
+
+/**
+ * Wie in Unreal: Cast zwischen Klassen ohne Verwandtschaft ergibt immer nullptr, UE 5.8 warnt dann. Hier ist es ein Fehler.
+ * Ein Cast auf eine Schnittstelle (I…, kein UObject) prüft wie in Unreal zur Laufzeit.
+ */
 template <typename T, typename U> T* Cast(U* In)
 {
-	static_assert(std::is_base_of_v<std::remove_const_t<U>, T> || std::is_base_of_v<T, std::remove_const_t<U>>, "Cast zwischen nicht verwandten Typen");
-	return static_cast<T*>(static_cast<void*>(In));
+	if constexpr (!std::is_base_of_v<UObject, std::remove_const_t<T>>)
+	{
+		return dynamic_cast<T*>(In);
+	}
+	else
+	{
+		static_assert(std::is_base_of_v<std::remove_const_t<U>, std::remove_const_t<T>> || std::is_base_of_v<std::remove_const_t<T>, std::remove_const_t<U>>, "Cast zwischen nicht verwandten Typen");
+		return static_cast<T*>(static_cast<std::conditional_t<std::is_const_v<U>, const void*, void*>>(In));
+	}
 }
 
 class UWorld;

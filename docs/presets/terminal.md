@@ -1,137 +1,156 @@
-# Preset: Terminal
+# Preset: Terminal und Terminal-Inhalt
 
-Bedienpult als Widget für die Brücke oder eine Station: zeigt Lage, Kontakte und den Zustand der Schiffssysteme und gibt einen gewählten Kontakt an das Turmsystem weiter. Die generierte Klasse wird Elternklasse eines Widget-Blueprints, das Layout baust du im UMG-Designer.
+Bedienpult wie ein Computer: Das Terminal hat **fest positionierte Fenster**, die sich nicht schließen lassen, deren **Inhalt aber wechselbar** ist. Ein Fenster oben rechts zeigt zum Beispiel den Status und wechselt per Reiter oder Taste auf eine zweite Karte. Die Inhalte sind eigene kleine Widgets aus dem Preset **Terminal-Inhalt**. Das Konzept dahinter, inklusive Kamera (Schritt 3), steht in [Konzept: Terminal mit Fenstern und Kamera](../konzepte/terminal-fenster-und-kamera.md).
 
-- **Standard-Grundtyp:** User Widget (`UCLASS(Abstract)`)
-- **Empfohlene Bausteine:** keine. Das [Turmsystem](turm.md) nimmt die Übergabe von sich aus an (`SetAimTarget` ist im Grundgerüst).
-- **Multiplayer:** 🟡 eingeschränkt. Die Anzeige läuft lokal und liest die replizierten Daten. Auswahl im Erfassungssystem und Übergabe an das Turmsystem rufen deren Funktionen direkt auf und wirken nur, wo Authority ist (Standalone, Listen-Server). Für Clients fehlt der Baustein „Server-Aufrufe“.
-- **Systembasis:** nicht verfügbar (Widgets sind keine Schiffssysteme)
-- **Build.cs:** braucht `UMG`, `Slate`, `SlateCore` und `InputCore` in den Abhängigkeiten des Moduls.
+| | Terminal | Terminal-Inhalt |
+|---|---|---|
+| **Standard-Grundtyp** | User Widget (`UCLASS(Abstract)`) | User Widget (`UCLASS(Abstract)`) |
+| **Beispielname** | `TerminalWidget` | `TerminalMapContent`, `TerminalStatusContent`, `TerminalNavContent` |
+| **Erfüllt** | `IBcsTerminalHost` | `IBcsTerminalContent` |
+| **Multiplayer** | 🟡 eingeschränkt: Anzeige lokal, Auswahl und Übergabe an Erfassungs- und Turmsystem nur mit Authority (Standalone, Listen-Server). Für Clients fehlt ein Server-RPC | 🟡 eingeschränkt (wie Terminal) |
+| **Build.cs** | `UMG`, `Slate`, `SlateCore`, `InputCore` | dieselben |
 
-## Aufbau: Kern plus Module
+## Aufbau
 
 ```mermaid
 flowchart LR
-    subgraph Actor["Actor des Terminals (TargetActor, TargetActorTag oder eigener Pawn)"]
-        A[Actor selbst]
-        D[Erfassungssystem<br/>Data.DetectedActors]
-        T[Turmsystem<br/>SetAimTarget, Heat]
-        H[Health<br/>Data.HealthRatio, bDead]
-        X[weitere Komponenten<br/>bOnline, State, …]
+    subgraph Actor["Actor des Terminals (Schiff, Station), ohne Possession"]
+        E[Erfassungssystem<br/>Data.DetectedActors]
+        T[Turmsystem<br/>SetAimTarget]
+        X[weitere Komponenten<br/>bOnline, Heat, HealthRatio, …]
     end
-    C[tm_core<br/>findet den Actor, liest im Takt,<br/>liest Werte per Name] --> N[tm_nav<br/>Lageanzeige]
-    C --> M[tm_map<br/>Kontaktkarte]
-    M --> P[tm_aim<br/>Übergabe an Turmsystem]
-    C --> S[tm_status<br/>Live-Status]
-    A -. Transformation .-> N
-    D -. DetectedActors .-> M
-    M -. SelectTarget .-> D
-    P -. SetAimTarget .-> T
-    T -. Heat, bOverheated .-> S
-    H -. HealthRatio, bDead .-> S
-    X -. bOnline, State .-> S
+    subgraph Terminal["TerminalWidget"]
+        K["Kern: Actor finden, Takt,<br/>gemeinsame Auswahl, Übergabe"]
+        F1["Fenster Left<br/>Map"]
+        F2["Fenster Right<br/>Status | Map"]
+    end
+    K --> F1 & F2
+    E -. Liste .-> F1
+    X -. Werte .-> F2
+    F1 -- Klick: SelectContact --> K
+    K -- SelectTarget --> E
+    K -- SetAimTarget --> T
 ```
 
-Das Terminal hängt an **keiner bestimmten Klasse**. Der Kern liest Werte per Name: zuerst in der Daten-Struct `Data` einer generierten Klasse (dort landen alle Ausgaben), dann in den eigenen Properties der Komponente. Funktionen ruft er per Name über die Reflection von Unreal auf. Dadurch:
+- Das **Terminal** findet den Actor (`TargetActor`, sonst erster Actor mit `TargetActorTag`, sonst eigener Pawn), baut die Fenster, frischt im Takt nur die **sichtbaren** Inhalte auf und hält die **gemeinsame Auswahl** eines Kontakts.
+- Ein **Inhalt** kennt das Terminal nur über `IBcsTerminalHost`, das Terminal den Inhalt nur über `IBcsTerminalContent`. Beide hängen an keiner bestimmten Klasse: Werte werden per Name gelesen, erst aus der `Data`-Struct einer generierten Klasse, dann aus eigenen Properties.
+- Wählt man in irgendeinem Fenster einen Kontakt, sehen ihn alle Fenster, das Erfassungssystem (`bSyncDetection`) und das Turmsystem (`bAutoHandOver`).
 
-- funktioniert dasselbe Terminal mit jedem Erfassungs-, Turm- oder Health-Component, egal wie die Klassen heißen;
-- liest der Live-Status jede Komponente, die einen der bekannten Werte hat, auch mehrere Türme oder eigene Systeme, ohne Verdrahtung;
-- lassen sich alle Feldnamen im Details-Panel ändern (`ContactListField`, `RudderField`, `HealthField`, …), falls eigene Klassen andere Namen nutzen.
+## Fenster
 
-Der Preis: Tippfehler in Feldnamen fallen erst zur Laufzeit auf. Dafür gibt es `bcs.Terminal.List`, das jede Quelle und jeden gefundenen Wert ins Log schreibt.
+Im Details-Panel des Terminals gibt es eine Liste `Windows`. Pro Eintrag vier Felder, pro Inhalt zwei, tiefer geht es nicht:
 
-## Funktionen
+| Feld | Bedeutung |
+|---|---|
+| `Slot` | Dropdown. Eine **Standardposition** (`Full`, `Left`, `Right`, `Top`, `Bottom`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `Center`), dann legt das Terminal das Fenster selbst an, oder der Name eines **Bereichs im eigenen Layout** (Border, Overlay, Canvas Panel, Size Box, …), dann füllt das Fenster diesen Bereich |
+| `Contents` | Die Inhalte, zwischen denen das Fenster wechselt. **Der erste ist der Standard.** Pro Eintrag `Content` (Widget-Klasse eines Inhalts) und `Source` (optionaler Filter: nur Komponenten, deren Name den Text enthält, z. B. `Front`) |
+| `SwitchKey` | Optional, z. B. `F1`: zeigt den nächsten Inhalt |
+| `bShowTabs` | Reiterleiste mit den Namen der Inhalte über dem Fenster, Klick wechselt |
 
-| Baustein | Std. | Benötigt | Liest | Erzeugt |
+Dazu für alle Fenster: `WindowGap` (Abstand an Standardpositionen), `FrameColor`, `ActiveTabColor`. Feldnamen (`ContactListField`) und `bSyncDetection` stehen zugeklappt unter *Erweitert*.
+
+```text
+Windows
+ ├─ [0] Slot: Left        Contents: [WBP_Map]                SwitchKey: F1   Show Tabs: ✓
+ └─ [1] Slot: Right       Contents: [WBP_Status], [WBP_Map]  SwitchKey: F2   Show Tabs: ✓
+```
+
+**Layout:** Für Standardpositionen darf der Widget-Blueprint leer sein, das Terminal legt ein Canvas Panel als Wurzel an. Hat das Layout schon eine Wurzel, nimmt das Terminal sie, wenn es ein Canvas Panel ist, oder hängt sein Canvas in eine Overlay bzw. ein anderes Panel. Standardpositionen und eigene Bereiche lassen sich mischen.
+
+**Wechseln:**
+
+| Weg | Wie |
+|---|---|
+| Reiter | Klick auf den Reiter. Ein Klick **in** einen Inhalt gehört dem Inhalt (z. B. Kontakt wählen) |
+| Taste | `SwitchKey`, wenn das Terminal Fokus hat. Für ein Terminal auf einer Widget Component `HandleTerminalKey(Key)` aus der Spielfigur oder dem Player Controller aufrufen |
+| Blueprint | `SetWindowContent(Slot, Index)`, `SetWindowContentByLabel(Slot, Name)`, `NextWindowContent(Slot)`, `ResetWindows()`, `GetWindowContent`, `GetWindowContentIndex`, Event `OnWindowContentChanged` |
+| aus einem Inhalt | `RequestWindowContent(Slot, Name)`, z. B. ein Knopf in der Karte, der im Nachbarfenster etwas anderes zeigt |
+| Konsole | `bcs.Terminal.Show <Slot> <Name\|Index\|next\|default>` |
+
+Alle Inhalte eines Fensters entstehen einmal beim Erstellen des Terminals. Unsichtbare sind *Collapsed* und pausiert, ihr Zustand (Zoom, Auswahl in Listen) bleibt beim Wechsel erhalten. Derselbe Inhaltstyp darf in mehreren Fenstern stehen, jedes Fenster hat dann eine eigene Instanz.
+
+## Funktionen des Terminals
+
+| Baustein | Std. | Benötigt | Erzeugt |
+|---|---|---|---|
+| **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | | `TargetActor`, `TargetActorTag`, `RefreshInterval`, `Windows`, `WindowGap`, `FrameColor`, `ActiveTabColor`, `bSyncDetection`, `ContactListField`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Auswahl (`GetContactActors`, `GetSelectedContact`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, Event `OnContactSelected`), Fensterfunktionen (siehe oben), `IBcsTerminalHost` |
+| **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | Grundgerüst | `bAutoHandOver`, `AimFunction`, `ClearAimFunction`, `TurretFilter`, `HandOverToTurret`, `HandOverSelectedContact`, `ClearTurretAim`, `GetTurretSystems`, `GetHandedOverContact`, Event `OnContactHandedOver` |
+| **Debug und Konsolenbefehle** `tm_debug` | ✓ | Grundgerüst | `bDrawDebug`, `LogTerminal`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
+
+## Inhalte
+
+Pro Klasse genau ein Inhaltstyp, die Typ-Bausteine schließen sich gegenseitig aus. So bleibt jede Klasse klein und ihr Details-Panel kurz. Für einen anderen Typ in der App *Kontaktkarte* ausschalten und den gewünschten einschalten.
+
+| Baustein | Std. | Inhalt | Liest | Wichtigste Einstellungen und Funktionen |
 |---|---|---|---|---|
-| **Terminal-Grundgerüst** `tm_core` | ✓ | | | `TargetActor` (ExposeOnSpawn), `TargetActorTag` (erster Actor mit diesem Tag, wenn `TargetActor` leer ist; sonst eigener Pawn), `RefreshInterval`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Event `OnTerminalRefreshed`, Lesehilfen `ReadTerminalNumber`, `ReadTerminalText`, `CallTerminalFunction` |
-| **Lageanzeige** `tm_nav` | ✓ | Grundgerüst | Transformation und Geschwindigkeit des Actors, `RudderAngle`, `Throttle` | `FTerminalNavState` (Position, Rotation, Kurs, Geschwindigkeit, Ruder, Fahrstufe), `GetNavState`, Event `OnNavStateUpdated`, Textfelder `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
-| **Kontaktkarte** `tm_map` | ✓ | Grundgerüst | `DetectedActors` (Liste mit `Actor`, `bSelected`) | `FTerminalContact` (Name, Entfernung, Peilung, relative Position, Höhe, Geschwindigkeit, Kartenposition, Auswahl), `GetContacts`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`, Kartenbereich `ContactMap`, Textfelder `ContactListText`, `SelectedContactText` |
-| **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | Kontaktkarte | Funktion `SetAimTarget` | `bAutoHandOver`, `HandOverToTurret`, `HandOverSelectedContact`, `ClearTurretAim`, `GetTurretSystems`, `TurretFilter`, Event `OnContactHandedOver` |
-| **Live-Status der Komponenten** `tm_status` | ✓ | Grundgerüst | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `FTerminalSystemStatus` und `ETerminalSystemState` (Online, Offline, Overheated, Damaged, Destroyed), `GetSystemStatus`, Event `OnSystemStatusUpdated`, Textfeld `StatusListText`, Schwelle `DamagedBelow` |
-| **Debug und Konsolenbefehle** `tm_debug` | ✓ | Grundgerüst | | `bDrawDebug`, `LogTerminal`, Konsolenbefehle `bcs.<Kurzname>.*`, CVar `bcs.<Kurzname>.Debug`. Nicht in Shipping-Builds |
+| **Inhalt-Grundgerüst** `tc_core` | ✓ | erfüllt `IBcsTerminalContent` | über das Terminal | `Label` (Name im Reiter), `GetContentActor`, `GetContentSources`, `GetTerminal`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`, Events `OnContentRefreshed`, `OnContentShownChanged`. Unter *Erweitert* `TargetActor` und `RefreshInterval` für den Betrieb ohne Terminal |
+| **Inhalt: Kontaktkarte** `tc_map` | ✓ | runde, zoombare Karte | `DetectedActors` | `MapRange`, `MinMapRange`, `MaxMapRange`, `ZoomStep`, `bHeadingUp`, Farben, `LabelFont`, `bScaleWithMap`, `PickRadius`, `GetContacts`, `SelectContact`, `SelectNextContact`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`. Layout optional: `ContactMap`, `ContactListText`, `SelectedContactText` |
+| **Inhalt: Lageanzeige** `tc_nav` | | Position, Lage, Kurs, Geschwindigkeit, Ruder, Fahrstufe | Transformation, `RudderAngle`, `Throttle` | `GetNavState`, Event `OnNavStateUpdated`. Layout optional: `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
+| **Inhalt: Live-Status** `tc_status` | | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `DamagedBelow`, `GetSystemStatus`, Event `OnSystemStatusUpdated`. Layout optional: `StatusListText` |
+| **Debug und Konsolenbefehle** `tc_debug` | ✓ | | | `bDrawDebug`, `Log<Kurzname>()`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
 
-Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Blueprint ein Element mit genau diesem Namen, wird es befüllt. Fehlt es, passiert nichts.
+Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Blueprint des Inhalts ein Element mit genau diesem Namen, wird es befüllt. Fehlt es, passiert nichts. Ohne `ContactMap` zeichnet die Karte über den ganzen Inhalt.
+
+**Ohne Terminal:** Ein Inhalt funktioniert auch allein (*Create Widget*, *Add to Viewport*), z. B. zum Testen. Dann nimmt er `TargetActor` oder den eigenen Pawn, frischt mit eigenem `RefreshInterval` auf und hält eine eigene Auswahl.
 
 ## Kontaktkarte
 
 - **Darstellung:** runde Karte, Schiff in der Mitte mit Strich in Fahrtrichtung, Ringe bei vollem und halbem Radius, Kontakte als Rauten. Der gewählte Kontakt ist größer und rot, ein an das Turmsystem übergebener hat einen Ring. Mit `LabelFont` stehen Name und Entfernung daneben.
-- **Ausrichtung:** `bHeadingUp` an (Standard) dreht die Karte mit dem Schiff, Bug zeigt nach oben. Aus: Norden (Welt-X) oben, der Strich zeigt den Kurs.
-- **Zoom:** Mausrad über der Karte, `ZoomIn` und `ZoomOut` (Faktor `ZoomStep`), `SetMapRange` oder `bcs.Terminal.Zoom`. Grenzen `MinMapRange` und `MaxMapRange`.
-- **Wählen:** Linksklick auf einen Kontakt (innerhalb `PickRadius` Pixel), `SelectContact` aus Blueprints (z. B. aus einer Liste), `SelectNextContact` für Gamepad oder Tasten. Mit `bSyncDetection` (Standard an) geht die Wahl auch an das Erfassungssystem (`SelectTarget`), sodass alles, was dessen Auswahl liest, mitzieht.
-- **Eigene Optik:** `bDrawMap` aus und im Widget-Blueprint mit `GetContacts` und `MapPositionToLocal` eigene Icons platzieren. Klicks wählen weiter über C++.
-
-Das Widget muss Klicks bekommen: Sichtbarkeit *Visible* (nicht *Self Hit Test Invisible*), und der Spieler braucht einen Mauszeiger bzw. einen Eingabemodus, der UI erlaubt.
+- **Ausrichtung:** `bHeadingUp` an (Standard) dreht die Karte mit dem Schiff. Aus: Norden (Welt-X) oben.
+- **Zoom:** Mausrad über der Karte, `ZoomIn` und `ZoomOut`, `SetMapRange` oder `bcs.<Kurzname>.Zoom`. Jede Karte hat ihren eigenen Zoom.
+- **Wählen:** Linksklick auf einen Kontakt, `SelectContact`, `SelectNextContact`. Die Wahl geht ans Terminal und damit an alle Fenster, das Erfassungssystem und das Turmsystem.
+- **Größe:** Marker, Linien, Namen und Klickradius wachsen mit der Karte (`bScaleWithMap`, `ReferenceMapRadius`), so sieht sie in jeder Fenstergröße gleich aus.
+- **Eigene Optik:** `bDrawMap` aus und im Widget-Blueprint mit `GetContacts` und `MapPositionToLocal` eigene Icons platzieren.
 
 ## Kontakt an das Turmsystem übergeben
 
 ```mermaid
 sequenceDiagram
     participant U as Spieler
+    participant M as Karte (Inhalt)
     participant W as Terminal
     participant E as Erfassungssystem
     participant T as Turmsystem
-    U->>W: Klick auf Kontakt
-    W->>W: SelectContact
+    U->>M: Klick auf Kontakt
+    M->>W: SetHostSelection(Kontakt)
     W->>E: SelectTarget(Kontakt) (bSyncDetection)
     W->>T: SetAimTarget(Kontakt) (bAutoHandOver)
-    T->>T: nur wenn der Kontakt in der Liste des Erfassungssystems steht
-    W-->>U: OnContactSelected, OnContactHandedOver
+    W-->>M: OnTerminalSelectionChanged (alle Inhalte)
 ```
 
-Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `SetAimTarget` haben (Name änderbar über `AimFunction`), und gibt ihnen den Kontakt. Mit `TurretFilter` lässt sich auf Komponenten einschränken, deren Name einen Text enthält, z. B. `Front`. Ist `bAutoHandOver` aus, übergibt erst `HandOverSelectedContact`, etwa von einem Knopf „Ziel zuweisen“. Wird die Auswahl aufgehoben, gibt das Terminal den Ausrichtungspunkt frei (`ClearAimTarget`).
-
-Im Turmsystem muss nichts eingeschaltet werden. Es nimmt aber nur Kontakte an, die in der Liste seines Erfassungssystems stehen, und gibt sonst `false` zurück. Das Terminal zählt eine Ablehnung nicht als Übergabe, `bcs.Terminal.HandOver` meldet dann weniger angenommene Turmsysteme.
+Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `SetAimTarget` haben (Name über `AimFunction`), und gibt ihnen den Kontakt. Mit `TurretFilter` lässt sich auf Komponenten einschränken, deren Name einen Text enthält. Ist `bAutoHandOver` aus, übergibt erst `HandOverSelectedContact`, etwa von einem Knopf. Das Turmsystem nimmt nur Kontakte aus seiner Erfassungsliste an, eine Ablehnung zählt nicht als Übergabe.
 
 ## Debuggen und Testen zur Laufzeit
 
-`<Kurzname>` ist der Klassenname ohne `Widget`, bei `TerminalWidget` also `Terminal`. Der optionale Filter schränkt auf Terminals ein, deren angezeigter Actor den Text im Namen hat.
+`<Kurzname>` ist der Klassenname ohne `Widget` bzw. `Content`: `TerminalWidget` → `Terminal`, `TerminalMapContent` → `TerminalMap`. Der optionale Filter schränkt auf Terminals bzw. Inhalte ein, deren Actor den Text im Namen hat. Alles nicht in Shipping-Builds.
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Terminal.List [Filter]` | schreibt Actor, alle Quellen (mit Hinweis, wer eine Daten-Struct hat) und die Werte aller Module ins Output Log: Lage, Ruder gefunden oder nicht, Kartenradius, jeder Kontakt mit Entfernung, Peilung und Kartenposition, übergebener Kontakt, Status jeder Komponente |
-| `bcs.Terminal.Refresh [Filter]` | liest alle Module sofort neu |
-| `bcs.Terminal.Select <Kontakt> [Filter]` | wählt den Kontakt, dessen Name den Text enthält (wie ein Klick) |
-| `bcs.Terminal.Next [Filter]` | wählt den nächsten Kontakt der Liste |
-| `bcs.Terminal.Clear [Filter]` | hebt die Auswahl auf |
-| `bcs.Terminal.Zoom <in\|out\|Meter> [Filter]` | zoomt eine Stufe oder setzt den Kartenradius in Metern |
-| `bcs.Terminal.HandOver [Filter]` | übergibt den gewählten Kontakt an die Turmsysteme und meldet, wie viele ihn angenommen haben |
-| `bcs.Terminal.AimClear [Filter]` | gibt den Ausrichtungspunkt der Turmsysteme frei |
-| `bcs.Terminal.Debug 1` | zeigt für jedes Terminal eine Statuszeile auf dem Bildschirm und zeichnet den Klickradius um jeden Kontakt. `0` schaltet ab |
+| `bcs.Terminal.List [Filter]` | Actor, alle Quellen, Kontakte, Auswahl, Übergabe und alle Fenster ins Output Log |
+| `bcs.Terminal.Windows [Filter]` | jedes Fenster: Standardposition oder Layout, Platz gefunden oder `NO PLACE`, Taste, Reiter, gezeigter Inhalt, alle Inhalte (`NOT CREATED`, wenn keine Klasse eingetragen ist) |
+| `bcs.Terminal.Show <Slot> <Name\|Index\|next\|default> [Filter]` | wechselt den Inhalt eines Fensters |
+| `bcs.Terminal.Contents [Filter]` | `LogContent` aller Inhalte: Actor, Terminal, Filter, sichtbar, Werte |
+| `bcs.Terminal.Refresh [Filter]` | liest alle sichtbaren Inhalte sofort neu |
+| `bcs.Terminal.Select <Kontakt> [Filter]` | wählt den Kontakt, dessen Name den Text enthält, für alle Fenster |
+| `bcs.Terminal.Next [Filter]`, `bcs.Terminal.Clear [Filter]` | nächster Kontakt, Auswahl aufheben |
+| `bcs.Terminal.HandOver [Filter]`, `bcs.Terminal.AimClear [Filter]` | Übergabe an die Turmsysteme, Ausrichtungspunkt freigeben |
+| `bcs.Terminal.Debug 1` | Statuszeile pro Terminal: Actor, Auswahl, gezeigter Inhalt jedes Fensters, Übergabe |
+| `bcs.<Inhalt>.List [Filter]` | z. B. `bcs.TerminalMap.List`: Zustand und Werte dieses Inhaltstyps |
+| `bcs.<Inhalt>.Refresh [Filter]` | liest den Inhalt sofort neu, auch wenn er gerade nicht sichtbar ist |
+| `bcs.TerminalMap.Zoom <in\|out\|Meter> [Filter]` | zoomt die Karten |
+| `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, bei der Karte zusätzlich Klickradius um jeden Kontakt |
 
-Pro Instanz gibt es das Häkchen `bDrawDebug` im Details-Panel und das Loggen aus Blueprints über `LogTerminal`. Befehle, CVar und Anzeige werden in Shipping-Builds nicht mitgebaut.
+Pro Instanz gibt es `bDrawDebug` im Details-Panel, aus Blueprints `LogTerminal()` bzw. `Log<Kurzname>()`.
 
-Das Terminal braucht kein possessed Schiff: Läuft der Spieler als eigene Figur auf dem Schiff herum, zeigt es über `TargetActor` oder `TargetActorTag` trotzdem das Schiff. Eine Schritt-für-Schritt-Anleitung für ein bestehendes Schiff steht in [Anleitung: Schiff-Test](../anleitungen/schiff-test.md).
+## Im Editor testen
 
-Ein typischer Test im Editor: Schiff mit Erfassungssystem und Turmsystem spielen, Terminal anzeigen, dann `bcs.Terminal.List` (sind alle Quellen da?), `bcs.Terminal.Select Pirat`, `bcs.Turret.List` (Ausrichtungspunkt gesetzt?).
+Die Schritte für ein bestehendes Schiff stehen in der [Anleitung Schiff-Test](../anleitungen/schiff-test.md). Kurz:
 
-## Im Editor testen (kleinste Testszene)
-
-Die Karte zeichnet sich nur in einem laufenden Spiel und nur, wenn es eine Instanz des Terminals gibt. Die generierte Klasse ist abstrakt, man braucht also einen Widget-Blueprint, der von ihr erbt, und der muss auf dem Bildschirm sein. Ohne ihn gibt es nichts zu sehen, und auch die `bcs.Terminal.*`-Befehle finden nichts, weil sie nur über vorhandene Terminals laufen. `pnpm build:matrix` prüft nur, ob der Code kompiliert.
-
-1. **Klassen anlegen und bauen.** In der App drei Klassen mit Standardauswahl anlegen: Erfassungssystem `DetectionComponent`, Turmsystem `TurretComponent` und Terminal `TerminalWidget`. Ins Projekt schreiben, in der `.Build.cs` des Moduls `UMG`, `Slate`, `SlateCore`, `InputCore` und `Niagara` ergänzen, den Editor schließen und *Development Editor* bauen (Visual Studio oder Rider). Live Coding reicht für neue Klassen nicht.
-2. **Schiff.** Blueprint `BP_TestShip` mit Elternklasse *Pawn* anlegen, die Komponenten `DetectionComponent` und `TurretComponent` hinzufügen, einen sichtbaren Würfel als Rumpf dazu. In die Karte setzen und im Details-Panel *Auto Possess Player* auf *Player 0* stellen.
-3. **Kontakte.** Drei oder vier Würfel (*Cube* aus *Place Actors*) im Umkreis von 80 m um das Schiff verteilen (Standard-Suchradius 8000 cm) und jedem unter *Actor › Tags* den Tag `Enemy` geben.
-4. **Widget.** Im Content Browser *User Interface › Widget Blueprint* anlegen, als Elternklasse `TerminalWidget` wählen, Name `WBP_Terminal`. Im Designer eine *Horizontal Box*, darin ein *Border* namens `ContactMap` (Slot *Fill*) und daneben eine *Vertical Box* mit den Texten `ContactListText` und `StatusListText`. Eine *Size Box* passt hier nicht, weil sie nur ein Kind aufnimmt, und im *Canvas Panel* bestimmt der Slot die Größe, nicht die Size Box. Die Karte nimmt die tatsächliche Größe von `ContactMap` aus dem Layout. Die Namen müssen genau stimmen, sonst bleibt die Stelle leer. Ohne `ContactMap` wird über das ganze Widget gezeichnet. Ausführlich mit Werten für einen Bildschirm am Schiff: [Anleitung Schiff-Test](../anleitungen/schiff-test.md).
-5. **Anzeigen.** Im Level Blueprint an *Event BeginPlay*: *Create Widget* (Class `WBP_Terminal`, Owning Player *Get Player Controller 0*) → *Add to Viewport*, danach am Player Controller *Set Show Mouse Cursor* an und *Set Input Mode Game And UI*.
-6. **Spielen (PIE).** Zu sehen sein sollen zwei grüngraue Ringe mit einem Kreuz, in der Mitte das Schiff als kleiner cyan Kreis mit einem Strich nach oben (Bug) und die Würfel als orange Rauten. Die Würfel liegen anfangs nah an der Mitte, weil die Karte 500 m Radius hat: Mausrad über der Karte oder `bcs.Terminal.Zoom 100` zoomt auf 100 m. Ein Klick auf eine Raute macht sie größer und rot, ein Ring zeigt, dass sie an das Turmsystem übergeben wurde. Die Textliste markiert die Wahl mit `>`.
-
-Hilfreiche Befehle in der Konsole (Taste `^` bzw. `` ` ``):
-
-| Befehl | Was man sieht |
-|---|---|
-| `bcs.Terminal.Debug 1` | Statuszeile oben links (Actor, Anzahl Kontakte, Radius, Auswahl, Turm) und grüne Klickkreise um jede Raute |
-| `bcs.Terminal.List` | im Output Log: gefundene Quellen, jeder Kontakt mit Entfernung und Kartenposition |
-| `bcs.Terminal.Select Cube` | wählt den ersten Würfel wie ein Klick |
-| `bcs.Turret.List` | zeigt `aim point …`, also ob die Übergabe angekommen ist |
-| `bcs.Detection.List` | zeigt, was das Erfassungssystem selbst erfasst |
-
-Wenn nichts erscheint: Zeigt die Statuszeile `no actor`, ist das Schiff nicht possessed (Schritt 2). Steht dort `contacts 0`, findet das Erfassungssystem nichts: Tag und Abstand prüfen, dann `bcs.Detection.List`. Erscheinen Rauten, aber Klicks wirken nicht, fehlt der Mauszeiger bzw. der Eingabemodus (Schritt 5), oder das Widget steht nicht auf *Visible*.
+1. In der App `TerminalWidget` (Terminal), `TerminalMapContent` und `TerminalStatusContent` (Terminal-Inhalt, beim Status *Kontaktkarte* aus- und *Live-Status* einschalten) anlegen, ins Projekt schreiben, *Development Editor* bauen.
+2. Widget Blueprints `WBP_Map` (Elternklasse `TerminalMapContent`) und `WBP_Status` (Elternklasse `TerminalStatusContent`, Text `StatusListText`) anlegen.
+3. `WBP_Terminal` (Elternklasse `TerminalWidget`) mit leerem Layout, `TargetActorTag` = `Ship`, zwei Fenster `Left` (Map) und `Right` (Status, Map).
+4. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Map`, `bcs.Terminal.Select <Name>`, `bcs.Turret.List`.
 
 ## Ideen für später
 
-- Server-RPC für Auswahl und Übergabe, damit das Terminal auch auf Clients steuert.
-- Weitere Module: Energieverteilung (Leistung und Last aus dem Energie-Preset), Antrieb (Schub, Treibstoff), Wegpunkte der Navigation auf der Karte, Munition und Feuerbereitschaft des Turms.
-- Kontakt-Icons nach Freund-Feind-Kennung oder Klasse, Geschwindigkeitsvektor auf der Karte, Spur der letzten Positionen.
-- Ruder-Baustein im Antriebs- oder Navigations-Preset, der `RudderAngle` ausgibt (heute liest die Lageanzeige ihn nur, wenn eine eigene Komponente ihn hat).
-- Common UI als alternative Basis, Fokus- und Gamepad-Navigation über die Kontaktliste.
+Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Als Nächstes geplant: Werteliste für beliebige Ausgaben (Schritt 2), Kamera-Baustein und Kamerasicht (Schritt 3), Viewport-Gizmo, Schnellstart und Rastervorschau in der App (Schritt 4).

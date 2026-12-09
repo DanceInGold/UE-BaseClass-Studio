@@ -34,6 +34,8 @@ export interface OutputDef {
 export interface SharedTypeDef {
   key: string;
   code: string;
+  /** Header, die der Typ braucht. Stehen in der gemeinsamen Header-Datei vor dem .generated.h. */
+  includes?: string[];
 }
 
 export interface Slots {
@@ -49,6 +51,8 @@ export interface Slots {
   tick?: string[];
   definitions?: string[];
   replicated?: string[];
+  /** Schnittstellen (I…), die die Klasse zusätzlich zur Unreal-Basisklasse erfüllt. */
+  interfaces?: string[];
   sharedTypes?: SharedTypeDef[];
 }
 

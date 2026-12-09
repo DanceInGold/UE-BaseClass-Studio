@@ -1,16 +1,16 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "tm_aim",
   "label": "Kontakt an Turmsystem übergeben",
-  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl auf der Karte oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat und der Kontakt in der Liste seines Erfassungssystems steht. Gibt SetAimTarget false zurück, zählt das nicht als Übergabe.",
+  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl, egal in welchem Fenster (z. B. auf der Karte), oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat und der Kontakt in seiner Erfassungsliste steht.",
   "gruppe": "thema",
   "grundtypen": [
     "UserWidget"
   ],
   "benoetigt": [
-    "tm_map"
+    "tm_core"
   ],
   "schliesstAus": [],
   "multiplayer": {
@@ -58,9 +58,9 @@
     ],
     "definitions": [
       "TArray<UObject*> {{Class}}::GetTurretSystems() const\n{\n\tTArray<UObject*> Turrets;\n\tfor (UObject* Source : GetTerminalSources())\n\t{\n\t\tif (Source->FindFunction(AimFunction) && (TurretFilter.IsEmpty() || Source->GetName().Contains(TurretFilter)))\n\t\t{\n\t\t\tTurrets.Add(Source);\n\t\t}\n\t}\n\treturn Turrets;\n}",
-      "int32 {{Class}}::HandOverToTurret(AActor* Contact)\n{\n\tif (!Contact)\n\t{\n\t\treturn ClearTurretAim();\n\t}\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (CallTerminalFunction(Turret, AimFunction, Contact))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = Contact;\n\tfor (FTerminalContact& Known : Contacts)\n\t{\n\t\tKnown.bHandedOver = Known.Actor == Contact;\n\t}\n\tOnContactHandedOver(Contact, Count);\n\treturn Count;\n}",
+      "int32 {{Class}}::HandOverToTurret(AActor* Contact)\n{\n\tif (!Contact)\n\t{\n\t\treturn ClearTurretAim();\n\t}\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (BcsTerminal::CallFunction(Turret, AimFunction, Contact))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = Contact;\n\tNotifySelection();\n\tOnContactHandedOver(Contact, Count);\n\treturn Count;\n}",
       "int32 {{Class}}::HandOverSelectedContact()\n{\n\tAActor* Selected = GetSelectedContact();\n\treturn Selected ? HandOverToTurret(Selected) : 0;\n}",
-      "int32 {{Class}}::ClearTurretAim()\n{\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (CallTerminalFunction(Turret, ClearAimFunction, nullptr))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = nullptr;\n\tfor (FTerminalContact& Known : Contacts)\n\t{\n\t\tKnown.bHandedOver = false;\n\t}\n\tOnContactHandedOver(nullptr, Count);\n\treturn Count;\n}"
+      "int32 {{Class}}::ClearTurretAim()\n{\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (BcsTerminal::CallFunction(Turret, ClearAimFunction, nullptr))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = nullptr;\n\tNotifySelection();\n\tOnContactHandedOver(nullptr, Count);\n\treturn Count;\n}"
     ]
   }
 }

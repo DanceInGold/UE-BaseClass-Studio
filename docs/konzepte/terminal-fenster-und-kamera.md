@@ -1,6 +1,6 @@
 # Konzept: Terminal mit Fenstern, wechselbaren Inhalten und Kameras
 
-> **Status:** Entwurf zur Abstimmung, noch nicht umgesetzt.
+> **Status:** abgestimmt. Schritt 1 (Fenster, Kern, Inhalte Karte, Lage, Status) ist umgesetzt, siehe [Preset Terminal](../presets/terminal.md). Schritte 2 bis 4 folgen.
 > **Baut auf:** Terminal aus PR 7 (Module `tm_*`), `TargetActorTag` und Turmsystem mit Blender-Sockets aus PR 9.
 
 ## Ziel
