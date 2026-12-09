@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "h_stages",
   "label": "Schadensstufen mit Mesh-Tausch",
   "beschreibung": "Pro Zone beliebig viele Stufen (leicht beschädigt, zerstört …) mit Schwelle in Prozent. Jede Stufe kann das Mesh tauschen und Effekt-Komponenten einschalten.",
@@ -31,7 +31,7 @@
       "void ApplyStage(int32 Index, int32 Stage);"
     ],
     "definitions": [
-      "int32 {{Class}}::ComputeStage(int32 Index) const\n{\n\tconst F{{Short}}HitZone& Zone = Zones[Index];\n\tconst F{{Short}}ZoneState& State = ZoneStates[Index];\n\tconst float HealthRatio = Zone.MaxHealth > 0.f ? State.Health / Zone.MaxHealth : 0.f;\n{{#if has.h_armor}}\tconst float ArmorRatio = Zone.MaxArmor > 0.f ? State.Armor / Zone.MaxArmor : 0.f;\n{{/if}}\tint32 Result = INDEX_NONE;\n\tfor (int32 StageIndex = 0; StageIndex < Zone.Stages.Num(); ++StageIndex)\n\t{\n\t\tconst F{{Short}}DamageStage& Stage = Zone.Stages[StageIndex];\n\t\tif (HealthRatio <= Stage.HealthRatioAtOrBelow{{#if has.h_armor}} && ArmorRatio <= Stage.ArmorRatioAtOrBelow{{/if}})\n\t\t{\n\t\t\tResult = StageIndex;\n\t\t}\n\t}\n\treturn Result;\n}",
+      "int32 {{Class}}::ComputeStage(int32 Index) const\n{\n\tconst F{{Short}}HitZone& Zone = Zones[Index];\n\tconst F{{Short}}ZoneState& ZoneState = ZoneStates[Index];\n\tconst float HealthRatio = Zone.MaxHealth > 0.f ? ZoneState.Health / Zone.MaxHealth : 0.f;\n{{#if has.h_armor}}\tconst float ArmorRatio = Zone.MaxArmor > 0.f ? ZoneState.Armor / Zone.MaxArmor : 0.f;\n{{/if}}\tint32 Result = INDEX_NONE;\n\tfor (int32 StageIndex = 0; StageIndex < Zone.Stages.Num(); ++StageIndex)\n\t{\n\t\tconst F{{Short}}DamageStage& Stage = Zone.Stages[StageIndex];\n\t\tif (HealthRatio <= Stage.HealthRatioAtOrBelow{{#if has.h_armor}} && ArmorRatio <= Stage.ArmorRatioAtOrBelow{{/if}})\n\t\t{\n\t\t\tResult = StageIndex;\n\t\t}\n\t}\n\treturn Result;\n}",
       "void {{Class}}::ApplyStage(int32 Index, int32 Stage)\n{\n\tconst int32 Previous = AppliedStages[Index];\n\tAppliedStages[Index] = Stage;\n\tconst TArray<F{{Short}}DamageStage>& Stages = Zones[Index].Stages;\n\n\t// Effects: switch on what the new stages bring, switch off what a repair takes back.\n\tfor (int32 StageIndex = Previous + 1; StageIndex <= Stage; ++StageIndex)\n\t{\n\t\tif (Stages.IsValidIndex(StageIndex))\n\t\t{\n\t\t\tSetComponentsActive(Stages[StageIndex].ActivateComponents, true);\n\t\t}\n\t}\n\tfor (int32 StageIndex = Previous; StageIndex > Stage; --StageIndex)\n\t{\n\t\tif (Stages.IsValidIndex(StageIndex))\n\t\t{\n\t\t\tSetComponentsActive(Stages[StageIndex].ActivateComponents, false);\n\t\t}\n\t}\n\n\t// Mesh: the heaviest reached stage that has one, otherwise the intact mesh.\n\tUStaticMesh* NewMesh = nullptr;\n\tif (IntactMeshes.IsValidIndex(Index))\n\t{\n\t\tNewMesh = IntactMeshes[Index];\n\t}\n\tfor (int32 StageIndex = Stage; StageIndex >= 0; --StageIndex)\n\t{\n\t\tif (Stages.IsValidIndex(StageIndex) && Stages[StageIndex].Mesh)\n\t\t{\n\t\t\tNewMesh = Stages[StageIndex].Mesh;\n\t\t\tbreak;\n\t\t}\n\t}\n\tUStaticMeshComponent* Mesh = nullptr;\n\tif (ZoneMeshes.IsValidIndex(Index))\n\t{\n\t\tMesh = ZoneMeshes[Index];\n\t}\n\tif (Mesh && NewMesh && Mesh->GetStaticMesh() != NewMesh)\n\t{\n\t\tMesh->SetStaticMesh(NewMesh);\n\t}\n\tOnZoneStageChanged.Broadcast(Zones[Index].MeshComponent, Stage);\n}"
     ]
   },

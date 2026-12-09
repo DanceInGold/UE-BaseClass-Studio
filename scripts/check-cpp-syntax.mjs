@@ -131,6 +131,9 @@ for (const { id, project, workspace: ws } of projects) {
   const cpps = writeProject(dir, result.files, ws);
   const flags = [
     '-std=c++20', '-fsyntax-only', '-Wall', '-Wextra', '-Werror',
+    // Unreal baut mit MSVC und meldet verdeckte Namen (C4456, C4457, C4458) als Fehler, z. B. eine lokale
+    // Variable State in einer Klasse mit Member State. -Wshadow fängt dieselben Fälle mit clang und g++.
+    '-Wshadow',
     '-Wno-unused-parameter', '-Wno-unused-variable', '-Wno-unused-private-field', '-Wno-unknown-warning-option',
     `-D${project.module.toUpperCase()}_API=`,
     '-I', stubs, '-I', dir, '-I', join(dir, 'Generated'), '-I', join(dir, '_uht'),

@@ -13,3 +13,9 @@ im Generator und damit auch hier mit.
 
 Die Stubs sind absichtlich streng: Jede Klasse steht im selben Header wie in Unreal. Fehlt im
 generierten Code ein Include, fällt das hier auf.
+
+Was ein echter Build mit UE 5.8 unter Windows schon gemeldet hat, ist hier nachgebildet:
+
+- `-Wshadow`: Eine lokale Variable, die wie ein Member heißt (z. B. `State`), ist bei MSVC in Unreal ein Fehler (C4458).
+- `Cast<>` zwischen nicht verwandten Klassen bricht hier ab. Unreal warnt nur, aber der Cast ergibt immer `nullptr`.
+- Engine-Funktionen, die es in UE 5.8 nicht gibt (z. B. `IsMovable()`), fehlen auch in den Stubs. `packages/core/src/uht.ts` meldet sie zusätzlich schon im Generator.
