@@ -710,3 +710,15 @@ describe('Turmsystem: Ausrichtungspunkt von außen', () => {
     expect(cpp).toContain('aim point %s');
   });
 });
+
+describe('Verdeckte Namen (MSVC C4458 ist in Unreal ein Fehler)', () => {
+  it('Health mit Zustand: keine lokale Variable heißt wie der Member State', () => {
+    let spec = createClass(catalog, 'health', 'ShipHealthComponent');
+    for (const id of ['sys_state', 'h_stages', 'h_repair', 'h_armor', 'h_debug']) spec = enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/ShipHealthComponentBase.cpp');
+    expect(file(r.files, 'Generated/ShipHealthComponentBase.h')).toContain('EShipSystemState State');
+    expect(cpp).not.toMatch(/ZoneState&? State\b/);
+  });
+});

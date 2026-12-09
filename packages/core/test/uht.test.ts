@@ -54,3 +54,17 @@ describe('UHT-Regeln: Einheiten', () => {
     expect([...used].sort()).toEqual([...VERIFIED_UNITS].sort());
   });
 });
+
+describe('UHT-Regeln: Engine-Funktionen, die es in UE 5.8 nicht gibt', () => {
+  it('meldet IsMovable, wie es der echte Build getan hat (C2039)', () => {
+    const found = checkUhtRules('void X()\n{\n\tif (!Mesh->IsMovable())\n\t{\n\t}\n}');
+    expect(found).toHaveLength(1);
+    expect(found[0]?.line).toBe(3);
+    expect(found[0]?.message).toContain('IsMovable() gibt es in UE 5.8 nicht');
+  });
+
+  it('kommt in keiner Kombination der Testmatrix vor', () => {
+    const r = generateProject(catalog, buildMatrixProject(catalog));
+    expect(r.files.filter((f) => f.content.includes('IsMovable(')).map((f) => f.path)).toEqual([]);
+  });
+});

@@ -265,7 +265,12 @@ private:
 	T* Ptr = nullptr;
 };
 
-template <typename T, typename U> T* Cast(U* In) { return static_cast<T*>(static_cast<void*>(In)); }
+/** Wie in Unreal: Cast zwischen Klassen ohne Verwandtschaft ergibt immer nullptr, UE 5.8 warnt dann. Hier ist es ein Fehler. */
+template <typename T, typename U> T* Cast(U* In)
+{
+	static_assert(std::is_base_of_v<std::remove_const_t<U>, T> || std::is_base_of_v<T, std::remove_const_t<U>>, "Cast zwischen nicht verwandten Typen");
+	return static_cast<T*>(static_cast<void*>(In));
+}
 
 class UWorld;
 class UClass;

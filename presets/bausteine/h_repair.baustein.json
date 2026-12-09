@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "h_repair",
   "label": "Reparatur",
   "beschreibung": "Lebenspunkte und Panzerung wieder auffüllen. Stufen laufen rückwärts, Meshes und Effekte gehen zurück, eine zerstörte Zone kommt wieder.",
@@ -18,7 +18,7 @@
       "/** Restores all zones to full. */\nUFUNCTION(BlueprintCallable, Category=\"Health\")\nvoid RepairAll();"
     ],
     "definitions": [
-      "void {{Class}}::RepairZone(FName Zone, float HealthAmount{{#if has.h_armor}}, float ArmorAmount{{/if}})\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\tconst int32 Index = FindZone(Zone);\n\tif (!ZoneStates.IsValidIndex(Index) || !Zones.IsValidIndex(Index))\n\t{\n\t\treturn;\n\t}\n\tF{{Short}}ZoneState& State = ZoneStates[Index];\n\tState.Health = FMath::Clamp(State.Health + FMath::Max(HealthAmount, 0.f), 0.f, Zones[Index].MaxHealth);\n{{#if has.h_armor}}\tState.Armor = FMath::Clamp(State.Armor + FMath::Max(ArmorAmount, 0.f), 0.f, Zones[Index].MaxArmor);\n{{/if}}\tState.bDestroyed = State.Health <= 0.f;\n{{#if has.h_stages}}\tState.Stage = ComputeStage(Index);\n{{/if}}\tRefreshZone(Index);\n\tUpdateDeath();\n}",
+      "void {{Class}}::RepairZone(FName Zone, float HealthAmount{{#if has.h_armor}}, float ArmorAmount{{/if}})\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\tconst int32 Index = FindZone(Zone);\n\tif (!ZoneStates.IsValidIndex(Index) || !Zones.IsValidIndex(Index))\n\t{\n\t\treturn;\n\t}\n\tF{{Short}}ZoneState& ZoneState = ZoneStates[Index];\n\tZoneState.Health = FMath::Clamp(ZoneState.Health + FMath::Max(HealthAmount, 0.f), 0.f, Zones[Index].MaxHealth);\n{{#if has.h_armor}}\tZoneState.Armor = FMath::Clamp(ZoneState.Armor + FMath::Max(ArmorAmount, 0.f), 0.f, Zones[Index].MaxArmor);\n{{/if}}\tZoneState.bDestroyed = ZoneState.Health <= 0.f;\n{{#if has.h_stages}}\tZoneState.Stage = ComputeStage(Index);\n{{/if}}\tRefreshZone(Index);\n\tUpdateDeath();\n}",
       "void {{Class}}::RepairAll()\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\tResetZoneStates();\n\tRefreshAll();\n}"
     ]
   },
