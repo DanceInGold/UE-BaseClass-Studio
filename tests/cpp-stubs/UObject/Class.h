@@ -15,6 +15,7 @@ class UClass : public UStruct
 {
 public:
 	UClass* GetSuperClass() const { return nullptr; }
+	bool IsChildOf(const UStruct* Base) const { return true; }
 	UObject* GetDefaultObject(bool bCreateIfNeeded = true) const { return nullptr; }
 };
 

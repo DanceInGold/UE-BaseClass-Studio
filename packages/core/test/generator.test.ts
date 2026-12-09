@@ -816,9 +816,44 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('spawnt Effekte und Sounds an den Sockets', () => {
     const { cpp } = build(['tu_heat']);
-    expect(cpp).toContain('UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Mesh, SocketName');
-    expect(cpp).toContain('UGameplayStatics::SpawnSoundAttached(Sound, Mesh, SocketName);');
+    expect(cpp).toContain('UNiagaraFunctionLibrary::SpawnSystemAttached(Config.Effect, Mesh, SocketName');
+    expect(cpp).toContain('UGameplayStatics::SpawnSoundAttached(Config.Sound, Mesh, SocketName);');
     expect(cpp).toContain('#include "NiagaraFunctionLibrary.h"');
+  });
+
+  it('hat pro Effekt-Slot eine Effektart: Niagara, Volumen (VDB) oder Actor', () => {
+    const { cpp, h, shared } = build([]);
+    expect(shared).toContain('enum class ETurretEffectType : uint8');
+    for (const t of ['SoundOnly', 'Niagara', 'Volume', 'Actor']) expect(shared).toContain(`\t${t} UMETA(`);
+    expect(shared).toContain('ETurretEffectType EffectType = ETurretEffectType::Niagara;');
+    for (const field of ['VolumeMaterial', 'VolumeFrameRate', 'VolumeStartFrame', 'VolumeEndFrame', 'VolumeDuration', 'bVolumeLoop', 'EffectActorLifeSpan']) {
+      expect(shared).toMatch(new RegExp(`\\s${field} = `));
+    }
+    expect(shared).toContain('TSubclassOf<AActor> EffectActor;');
+    expect(shared).toContain('#include "Templates/SubclassOf.h"');
+    expect(shared).toContain('EffectType == ETurretEffectType::Volume", EditConditionHides');
+    // Volumen über den Heterogeneous Volume Component der Engine, ohne zusätzliche Modul-Abhängigkeit
+    expect(cpp).toContain('TEXT("/Script/Engine.HeterogeneousVolumeComponent")');
+    expect(cpp).toContain('Created->SetMaterial(0, Config.VolumeMaterial);');
+    expect(cpp).toContain('SetVolumeBool(Volume, TEXT("bPlaying"), true);');
+    expect(cpp).toContain('Runtime.Volume->SetVisibility(false);');
+    expect(cpp).toContain('World->SpawnActor<AActor>(Config.EffectActor');
+    expect(h).toContain('int32 PlaySocketEffect(FName Socket);');
+    expect(cpp).toContain('TEXT("bcs.Turret.Effect")');
+  });
+
+  it('bietet nur Meshes und Sockets unter dem Turm-Component zur Auswahl an', () => {
+    const { cpp } = build([]);
+    const collect = cpp.slice(cpp.indexOf('void UTurretComponentBase::CollectMeshes'), cpp.indexOf('TArray<FString> UTurretComponentBase::GetSocketOptions'));
+    expect(collect).toContain('GetChildrenComponents(true, Children);');
+    expect(collect).not.toContain('TInlineComponentArray<UStaticMeshComponent*> Meshes(Owner);');
+    // Im Blueprint-Editor: nur Knoten unter dem eigenen Knoten des Construction Scripts
+    expect(collect).toContain('Node->ParentComponentOrVariableName');
+    expect(collect).toContain('GetChildNodes()');
+    expect(collect).toContain('Mesh->IsAttachedTo(this)');
+    const find = cpp.slice(cpp.indexOf('UStaticMeshComponent* UTurretComponentBase::FindMeshByName'), cpp.indexOf('bool UTurretComponentBase::IsMeshOutsideTurret'));
+    expect(find).toContain('CollectMeshes(Names, Meshes);');
+    expect(cpp).toContain('is not attached below the turret component');
   });
 
   it('ist ohne Auslösen nur ein ausrichtbares Turmsystem', () => {
@@ -830,7 +865,7 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('ist zur Laufzeit per Konsole testbar, außer in Shipping-Builds', () => {
     const { cpp, h } = build(['tu_heat']);
-    for (const cmd of ['List', 'Sockets', 'Targets', 'Aim', 'AimClear', 'Rest', 'Hinge', 'Recoil', 'Fire', 'Reload', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Turret.${cmd}")`);
+    for (const cmd of ['List', 'Sockets', 'Targets', 'Aim', 'AimClear', 'Rest', 'Hinge', 'Recoil', 'Effect', 'Fire', 'Reload', 'Debug']) expect(cpp).toContain(`TEXT("bcs.Turret.${cmd}")`);
     expect(unguardedConsoleLines(cpp)).toEqual([]);
     expect(h).toContain('void LogTurret() const;');
     // Aim sucht nur in der erlaubten Liste

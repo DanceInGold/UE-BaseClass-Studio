@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 
+class UMaterialInterface;
+
 class UPrimitiveComponent : public USceneComponent
 {
 public:
@@ -17,4 +19,5 @@ public:
 	void SetSimulatePhysics(bool) {}
 	void SetPhysicsLinearVelocity(const FVector& NewVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	void SetCastShadow(bool) {}
+	virtual void SetMaterial(int32 ElementIndex, UMaterialInterface* Material) {}
 };

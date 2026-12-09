@@ -33,6 +33,7 @@ public:
 	USceneComponent* GetRootComponent() const { return nullptr; }
 	void SetLifeSpan(float InLifespan) {}
 	void AddInstanceComponent(UActorComponent* Component) {}
+	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }
 	TBcsDynamicMulticastN<AActor*, float, AController*, FVector, UPrimitiveComponent*, FName, FVector, const UDamageType*, AActor*> OnTakePointDamage;
 	TBcsDynamicMulticastN<AActor*, float, const UDamageType*, FVector, const FHitResult&, AController*, AActor*> OnTakeRadialDamage;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}

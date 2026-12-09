@@ -38,7 +38,19 @@ class FBoolProperty : public FProperty
 public:
 	bool GetPropertyValue(const void*) const { return false; }
 	bool GetPropertyValue_InContainer(const void*, int32 ArrayIndex = 0) const { return false; }
+	void SetPropertyValue_InContainer(void*, bool, int32 ArrayIndex = 0) const {}
 };
+
+class FFloatProperty : public FNumericProperty
+{
+public:
+	float GetPropertyValue_InContainer(const void*, int32 ArrayIndex = 0) const { return 0.f; }
+	void SetPropertyValue_InContainer(void*, float, int32 ArrayIndex = 0) const {}
+};
+
+/** Sucht ein Feld eines bestimmten Typs per Name. */
+template <typename T>
+T* FindFProperty(const UStruct* Owner, FName FieldName) { return nullptr; }
 
 class FObjectPropertyBase : public FProperty
 {

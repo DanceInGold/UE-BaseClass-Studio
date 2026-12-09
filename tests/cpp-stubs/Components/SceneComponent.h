@@ -22,6 +22,7 @@ public:
 	FTransform GetRelativeTransform() const { return FTransform(); }
 	void SetRelativeTransform(const FTransform&) {}
 	bool IsAttachedTo(const USceneComponent* Component) const { return false; }
+	void GetChildrenComponents(bool bIncludeAllDescendants, TArray<USceneComponent*>& Children) const {}
 	virtual TArray<FName> GetAllSocketNames() const { return TArray<FName>(); }
 	virtual bool DoesSocketExist(FName InSocketName) const { return false; }
 	virtual FTransform GetSocketTransform(FName InSocketName) const { return FTransform(); }
