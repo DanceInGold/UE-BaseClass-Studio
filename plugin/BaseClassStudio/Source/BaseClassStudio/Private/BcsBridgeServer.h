@@ -47,7 +47,10 @@ private:
 		FGuid Id;
 		INetworkingWebSocket* Socket = nullptr;
 		bool bAuthenticated = false;
-		/** Wird beim naechsten Tick geschlossen, damit die letzte Antwort noch hinausgeht. */
+		/**
+		 * Der Server nimmt nichts mehr an und schickt nichts mehr, die letzte Antwort geht noch hinaus.
+		 * Der Socket bleibt bestehen, bis die App trennt (bClosedByPeer), weil libwebsockets ihn bis dahin benutzt.
+		 */
 		bool bCloseRequested = false;
 		bool bClosedByPeer = false;
 		/** Bytes einer Nachricht, die in mehreren Teilen ankommt. */
