@@ -1,0 +1,278 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "dc_core",
+  "label": "Start, Flug und Orbit mit Zoom",
+  "beschreibung": "Drohnenkamera als Komponente im Schiff-Blueprint. Ihre Lage ist der Startpunkt: Auf Knopfdruck startet die Drohne dort, steigt auf und fliegt nach hinten in die Orbit-Position. Im Orbit dreht man sich mit der Maus um das Schiff und zoomt mit dem Mausrad, auf Wunsch dreht der Orbit mit dem Schiff mit. Die Eingaben der Spielfigur ruhen solange, ein possessbarer Platz (HELM) steuert das Schiff weiter. Tasten nur in den Assets: V Drohne an/aus, Maus Umsehen, Mausrad Zoom, Tab Modus.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [
+    {
+      "key": "launchTime",
+      "label": "Dauer des Startflugs",
+      "typ": "float",
+      "standard": 3,
+      "min": 0.1,
+      "einheit": "s"
+    },
+    {
+      "key": "distance",
+      "label": "Abstand im Orbit",
+      "typ": "float",
+      "standard": 12000,
+      "min": 100,
+      "einheit": "cm"
+    },
+    {
+      "key": "minDistance",
+      "label": "Kleinster Abstand",
+      "typ": "float",
+      "standard": 3000,
+      "min": 100,
+      "einheit": "cm"
+    },
+    {
+      "key": "maxDistance",
+      "label": "Größter Abstand",
+      "typ": "float",
+      "standard": 40000,
+      "min": 100,
+      "einheit": "cm"
+    },
+    {
+      "key": "pitch",
+      "label": "Blickwinkel zu Beginn (negativ = von oben)",
+      "typ": "float",
+      "standard": -18,
+      "min": -89,
+      "max": 89,
+      "einheit": "°"
+    },
+    {
+      "key": "followYaw",
+      "label": "Orbit dreht mit dem Schiff",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "range",
+      "label": "Reichweite zum Starten",
+      "typ": "float",
+      "standard": 50000,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "Camera/CameraActor.h",
+      "Camera/CameraComponent.h",
+      "Camera/PlayerCameraManager.h",
+      "GameFramework/PlayerController.h",
+      "GameFramework/Pawn.h",
+      "GameFramework/Actor.h",
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "forward": [
+      "ACameraActor"
+    ],
+    "publicProperties": [
+      "/** Seconds for the flight from the start point to the orbit position. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\", meta=(ClampMin=\"0.1\", Units=\"s\"))\nfloat LaunchTime = {{param.launchTime}};",
+      "/** Point the orbit turns around, relative to the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\")\nFVector OrbitPivotOffset = FVector(0.0, 0.0, 1000.0);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"100\", Units=\"cm\"))\nfloat OrbitDistance = {{param.distance}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"100\", Units=\"cm\"))\nfloat MinDistance = {{param.minDistance}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"100\", Units=\"cm\"))\nfloat MaxDistance = {{param.maxDistance}};",
+      "/** Distance per mouse wheel step. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"1\", Units=\"cm\"))\nfloat ZoomStep = 1500.f;",
+      "/** How fast the distance follows the zoom. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"0.1\"))\nfloat ZoomSmoothing = 6.f;",
+      "/** Pitch at the start, negative looks down on the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"-89\", ClampMax=\"89\", Units=\"deg\"))\nfloat StartPitch = {{param.pitch}};",
+      "/** Yaw at the start relative to the ship, 0 is behind it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(Units=\"deg\"))\nfloat StartYaw = 0.f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"-89\", ClampMax=\"89\", Units=\"deg\"))\nfloat MinPitch = -80.f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(ClampMin=\"-89\", ClampMax=\"89\", Units=\"deg\"))\nfloat MaxPitch = 10.f;",
+      "/** On: the orbit turns with the ship, the view stays behind it. Off: the orbit keeps its world direction. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\")\nbool bFollowShipYaw = {{param.followYaw}};",
+      "/** The camera never goes lower than this above the ship origin (about the waterline). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Orbit\", meta=(Units=\"cm\"))\nfloat MinHeightAboveShip = 300.f;",
+      "/** Degrees per mouse step. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\", meta=(ClampMin=\"0\"))\nfloat LookSensitivity = 2.5f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\", meta=(ClampMin=\"10\", ClampMax=\"170\", Units=\"deg\"))\nfloat CameraFOV = 80.f;",
+      "/** Seconds for the view to blend to the drone and back. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat BlendTime = 0.4f;",
+      "/** The toggle only reacts when the view of the player is this close to the ship. 0 = always. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat ActivationRange = {{param.range}};",
+      "/** Binds the toggle action for the first local player at begin play. Off: call PushInput yourself. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\")\nbool bBindToggleOnStart = true;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Drone|State\")\nEBcsDroneState DroneState = EBcsDroneState::Off;",
+      "UPROPERTY(BlueprintAssignable, Category=\"Drone\")\nFBcsDroneStateEvent OnDroneStateChanged;"
+    ],
+    "publicFunctions": [
+      "/** Starts the drone for Player: launches from this component and flies to the orbit. */\nUFUNCTION(BlueprintCallable, Category=\"Drone\")\nbool LaunchDrone(APlayerController* Player);",
+      "/** Ends the drone, the view returns to where it was (station or character). */\nUFUNCTION(BlueprintCallable, Category=\"Drone\")\nvoid RecallDrone();",
+      "UFUNCTION(BlueprintCallable, Category=\"Drone\")\nvoid ToggleDrone(APlayerController* Player);",
+      "/** Switches between orbit and free mode (free needs the free mode function). */\nUFUNCTION(BlueprintCallable, Category=\"Drone\")\nvoid SwitchDroneMode();",
+      "UFUNCTION(BlueprintPure, Category=\"Drone\")\nbool IsDroneActive() const { return DroneState != EBcsDroneState::Off; }",
+      "UFUNCTION(BlueprintPure, Category=\"Drone\")\nACameraActor* GetDroneCamera() const { return DroneCamera; }",
+      "/** Sets the orbit distance (zoom), clamped to Min and Max. */\nUFUNCTION(BlueprintCallable, Category=\"Drone\")\nvoid SetZoomDistance(float Distance);",
+      "virtual void Deactivate() override;"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTObjectPtr<ACameraActor> DroneCamera;",
+      "TWeakObjectPtr<AActor> PreviousViewTarget;",
+      "TWeakObjectPtr<APlayerController> DronePlayer;",
+      "float OrbitYaw = 0.f;",
+      "float OrbitPitch = 0.f;",
+      "float CurrentDistance = 0.f;",
+      "float TargetDistance = 0.f;",
+      "float LaunchElapsed = 0.f;",
+      "FVector LaunchStartLocal = FVector::ZeroVector;",
+      "FQuat LaunchStartRotation = FQuat::Identity;",
+      "FVector CameraLocation = FVector::ZeroVector;",
+      "FRotator CameraRotation = FRotator::ZeroRotator;",
+      "FTimerHandle BindTimer;"
+    ],
+    "protectedFunctions": [
+      "void TryBindFirstPlayer();",
+      "void SetDroneState(EBcsDroneState NewState);",
+      "FTransform GetShipFrame() const;",
+      "float GetViewYawOffset() const;",
+      "void ComputeOrbitPose(FVector& OutLocation, FRotator& OutRotation) const;",
+      "void OnToggleInput(const FInputActionValue& Value);",
+      "void OnLookInput(const FInputActionValue& Value);",
+      "void OnZoomInput(const FInputActionValue& Value);",
+      "void OnSwitchModeInput(const FInputActionValue& Value);"
+    ],
+    "ctor": [
+      "// Runs after physics, so the camera sits on the ship of this frame instead of the last one",
+      "PrimaryComponentTick.TickGroup = TG_PostPhysics;"
+    ],
+    "beginPlay": [
+      "if (bBindToggleOnStart)\n{\n\tTryBindFirstPlayer();\n}"
+    ],
+    "endPlay": [
+      "if (IsDroneActive())\n{\n\tRecallDrone();\n}",
+      "GetWorld()->GetTimerManager().ClearTimer(BindTimer);"
+    ],
+    "tick": [
+      "if (DroneState != EBcsDroneState::Off && DroneCamera)\n{\n\tconst float Dt = FMath::Min(DeltaTime, 0.1f);\n\tCurrentDistance = FMath::FInterpTo(CurrentDistance, TargetDistance, Dt, ZoomSmoothing);\n\tif (DroneState == EBcsDroneState::Launching)\n\t{\n\t\tLaunchElapsed += Dt;\n\t\tconst float Alpha = FMath::Clamp(LaunchElapsed / FMath::Max(LaunchTime, 0.1f), 0.f, 1.f);\n\t\tconst float Ease = FMath::SmoothStep(0.f, 1.f, Alpha);\n\t\tconst FTransform Frame = GetShipFrame();\n\t\tFVector OrbitLocation;\n\t\tFRotator OrbitRotation;\n\t\tComputeOrbitPose(OrbitLocation, OrbitRotation);\n\t\t// Up first, then back: quadratic curve over a point straight above the start\n\t\tconst FVector P0 = Frame.TransformPosition(LaunchStartLocal);\n\t\tconst FVector P1(P0.X, P0.Y, OrbitLocation.Z);\n\t\tconst float Inv = 1.f - Ease;\n\t\tCameraLocation = P0 * (Inv * Inv) + P1 * (2.f * Inv * Ease) + OrbitLocation * (Ease * Ease);\n\t\tCameraRotation = FQuat::Slerp(Frame.GetRotation() * LaunchStartRotation, OrbitRotation.Quaternion(), Ease).Rotator();\n\t\tif (Alpha >= 1.f)\n\t\t{\n\t\t\tSetDroneState(EBcsDroneState::Orbit);\n\t\t}\n\t}\n\telse if (DroneState == EBcsDroneState::Orbit)\n\t{\n\t\tComputeOrbitPose(CameraLocation, CameraRotation);\n\t}\n{{#if has.dc_free}}\telse if (DroneState == EBcsDroneState::Free)\n\t{\n\t\tTickFree(Dt);\n\t}\n{{/if}}\tDroneCamera->SetActorLocationAndRotation(CameraLocation, CameraRotation);\n}"
+    ],
+    "definitions": [
+      "void {{Class}}::TryBindFirstPlayer()\n{\n\tUWorld* World = GetWorld();\n\tAPlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;\n\tif (Player && Player->GetLocalPlayer() && PushInput(Player))\n\t{\n\t\tWorld->GetTimerManager().ClearTimer(BindTimer);\n\t\treturn;\n\t}\n\t// The player controller may spawn after this component, try again shortly\n\tif (World && !World->GetTimerManager().IsTimerActive(BindTimer))\n\t{\n\t\tWorld->GetTimerManager().SetTimer(BindTimer, this, &ThisClass::TryBindFirstPlayer, 0.5f, true);\n\t}\n}",
+      "FTransform {{Class}}::GetShipFrame() const\n{\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn GetComponentTransform();\n\t}\n\t// Only the heading of the ship: the drone does not roll and pitch with the waves\n\treturn FTransform(FRotator(0.0, Owner->GetActorRotation().Yaw, 0.0), Owner->GetActorLocation());\n}",
+      "float {{Class}}::GetViewYawOffset() const\n{\n\tconst AActor* Owner = GetOwner();\n\treturn bFollowShipYaw && Owner ? static_cast<float>(Owner->GetActorRotation().Yaw) : 0.f;\n}",
+      "void {{Class}}::ComputeOrbitPose(FVector& OutLocation, FRotator& OutRotation) const\n{\n\tconst FTransform Frame = GetShipFrame();\n\tconst FVector Pivot = Frame.TransformPosition(OrbitPivotOffset);\n\tconst FRotator Orbit(OrbitPitch, OrbitYaw + GetViewYawOffset(), 0.0);\n\tOutLocation = Pivot - Orbit.Vector() * CurrentDistance;\n\tOutLocation.Z = FMath::Max(OutLocation.Z, Frame.GetLocation().Z + MinHeightAboveShip);\n\tOutRotation = (Pivot - OutLocation).Rotation();\n}",
+      "void {{Class}}::SetDroneState(EBcsDroneState NewState)\n{\n\tif (DroneState == NewState)\n\t{\n\t\treturn;\n\t}\n\tDroneState = NewState;\n\tOnDroneStateChanged.Broadcast(NewState);\n}",
+      "bool {{Class}}::LaunchDrone(APlayerController* Player)\n{\n\tUWorld* World = GetWorld();\n\tif (!World || !Player || IsDroneActive() || !IsBcsEnabled())\n\t{\n\t\treturn false;\n\t}\n\tif (InputPlayer.Get() != Player)\n\t{\n\t\tPushInput(Player);\n\t}\n\tFActorSpawnParameters Params;\n\tParams.Owner = GetOwner();\n\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\tParams.ObjectFlags |= RF_Transient;\n\tDroneCamera = World->SpawnActor<ACameraActor>(GetComponentLocation(), GetComponentRotation(), Params);\n\tif (!DroneCamera)\n\t{\n\t\treturn false;\n\t}\n\tDroneCamera->GetCameraComponent()->SetFieldOfView(CameraFOV);\n\tDroneCamera->GetCameraComponent()->bConstrainAspectRatio = false;\n\tconst FTransform Frame = GetShipFrame();\n\tLaunchStartLocal = Frame.InverseTransformPosition(GetComponentLocation());\n\tLaunchStartRotation = Frame.GetRotation().Inverse() * GetComponentQuat();\n\tLaunchElapsed = 0.f;\n\tOrbitYaw = StartYaw;\n\tOrbitPitch = FMath::Clamp(StartPitch, MinPitch, MaxPitch);\n\tCurrentDistance = TargetDistance = FMath::Clamp(OrbitDistance, MinDistance, MaxDistance);\n\tCameraLocation = GetComponentLocation();\n\tCameraRotation = GetComponentRotation();\n\n\tDronePlayer = Player;\n\tPreviousViewTarget = Player->GetViewTarget();\n\tPlayer->SetViewTargetWithBlend(DroneCamera, BlendTime, EViewTargetBlendFunction::VTBlend_Cubic);\n\t// The character rests, a possessed station keeps steering the ship\n\tPlayer->SetIgnoreMoveInput(true);\n\tPlayer->SetIgnoreLookInput(true);\n\tSetInputGroupActive(TEXT(\"Drone\"), true);\n\tSetDroneState(EBcsDroneState::Launching);\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: drone launched from %s\"), *GetNameSafe(GetOwner()), *GetName());\n\treturn true;\n}",
+      "void {{Class}}::RecallDrone()\n{\n\tif (!IsDroneActive())\n\t{\n\t\treturn;\n\t}\n{{#if has.dc_free}}\tif (DroneState == EBcsDroneState::Free)\n\t{\n\t\tLeaveFreeMode();\n\t}\n{{/if}}\tSetInputGroupActive(TEXT(\"Drone\"), false);\n\tAPlayerController* Player = DronePlayer.Get();\n\tif (Player)\n\t{\n\t\tAActor* Back = PreviousViewTarget.Get();\n\t\tif (!Back || Back == DroneCamera)\n\t\t{\n\t\t\tBack = Player->GetPawn();\n\t\t}\n\t\tif (Back)\n\t\t{\n\t\t\tPlayer->SetViewTargetWithBlend(Back, BlendTime, EViewTargetBlendFunction::VTBlend_Cubic);\n\t\t}\n\t\tPlayer->SetIgnoreMoveInput(false);\n\t\tPlayer->SetIgnoreLookInput(false);\n\t}\n\tif (DroneCamera)\n\t{\n\t\tDroneCamera->SetLifeSpan(BlendTime + 0.2f);\n\t}\n\tDroneCamera = nullptr;\n\tDronePlayer = nullptr;\n\tPreviousViewTarget = nullptr;\n\tSetDroneState(EBcsDroneState::Off);\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: drone recalled\"), *GetNameSafe(GetOwner()));\n}",
+      "void {{Class}}::ToggleDrone(APlayerController* Player)\n{\n\tif (IsDroneActive())\n\t{\n\t\tRecallDrone();\n\t\treturn;\n\t}\n\tif (!Player)\n\t{\n\t\treturn;\n\t}\n\tif (ActivationRange > 0.f && Player->PlayerCameraManager && GetOwner())\n\t{\n\t\tconst double Distance = FVector::Dist(Player->PlayerCameraManager->GetCameraLocation(), GetOwner()->GetActorLocation());\n\t\tif (Distance > ActivationRange)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t}\n\tLaunchDrone(Player);\n}",
+      "void {{Class}}::SwitchDroneMode()\n{\n{{#if has.dc_free}}\tif (DroneState == EBcsDroneState::Orbit)\n\t{\n\t\tEnterFreeMode();\n\t}\n\telse if (DroneState == EBcsDroneState::Free)\n\t{\n\t\tLeaveFreeMode();\n\t}\n{{else}}\tUE_LOG(LogTemp, Display, TEXT(\"%s: free mode is not part of this drone camera (function Free mode).\"), *GetNameSafe(GetOwner()));\n{{/if}}}",
+      "void {{Class}}::SetZoomDistance(float Distance)\n{\n\tTargetDistance = FMath::Clamp(Distance, MinDistance, MaxDistance);\n}",
+      "void {{Class}}::Deactivate()\n{\n\tRecallDrone();\n\tSuper::Deactivate();\n}",
+      "void {{Class}}::OnToggleInput(const FInputActionValue& Value)\n{\n\tToggleDrone(InputPlayer.Get());\n}",
+      "void {{Class}}::OnLookInput(const FInputActionValue& Value)\n{\n\tconst FVector2D Axis = Value.Get<FVector2D>();\n{{#if has.dc_free}}\tif (DroneState == EBcsDroneState::Free)\n\t{\n\t\tHandleFreeLook(Axis);\n\t\treturn;\n\t}\n{{/if}}\n\tOrbitYaw = static_cast<float>(FRotator::NormalizeAxis(OrbitYaw + static_cast<float>(Axis.X) * LookSensitivity));\n\tOrbitPitch = FMath::Clamp(OrbitPitch - static_cast<float>(Axis.Y) * LookSensitivity, MinPitch, MaxPitch);\n}",
+      "void {{Class}}::OnZoomInput(const FInputActionValue& Value)\n{\n\tconst float Axis = Value.Get<float>();\n{{#if has.dc_free}}\tif (DroneState == EBcsDroneState::Free)\n\t{\n\t\tHandleFreeZoom(Axis);\n\t\treturn;\n\t}\n{{/if}}\n\tSetZoomDistance(TargetDistance - Axis * ZoomStep);\n}",
+      "void {{Class}}::OnSwitchModeInput(const FInputActionValue& Value)\n{\n\tSwitchDroneMode();\n}"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsDroneTypes",
+        "code": "/** State of the drone camera. */\nUENUM(BlueprintType)\nenum class EBcsDroneState : uint8\n{\n\tOff,\n\t/** Flies from the start point up and back to the orbit position. */\n\tLaunching,\n\t/** Turns around the ship, zoom in and out. */\n\tOrbit,\n\t/** Moves freely in three dimensions inside the free area. */\n\tFree\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBcsDroneStateEvent, EBcsDroneState, NewState);"
+      }
+    ]
+  },
+  "eingabeGruppen": [
+    {
+      "name": "DroneToggle",
+      "prioritaet": 0,
+      "beimStartAktiv": true
+    },
+    {
+      "name": "Drone",
+      "prioritaet": 4,
+      "beimStartAktiv": false
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "Toggle",
+      "label": "Drohne an und aus",
+      "typ": "bool",
+      "gruppe": "DroneToggle",
+      "tasten": [
+        {
+          "taste": "V"
+        },
+        {
+          "taste": "Gamepad_Special_Left"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnToggleInput"
+        }
+      ]
+    },
+    {
+      "name": "Look",
+      "label": "Um das Schiff drehen bzw. umsehen",
+      "typ": "axis2d",
+      "gruppe": "Drone",
+      "tasten": [
+        {
+          "taste": "Mouse2D",
+          "negieren": "Y"
+        },
+        {
+          "taste": "Gamepad_Right2D"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnLookInput"
+        }
+      ]
+    },
+    {
+      "name": "Zoom",
+      "label": "Zoom (im freien Modus: Tempo)",
+      "typ": "axis1d",
+      "gruppe": "Drone",
+      "tasten": [
+        {
+          "taste": "MouseWheelAxis"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnZoomInput"
+        }
+      ]
+    },
+    {
+      "name": "SwitchMode",
+      "label": "Orbit oder frei",
+      "typ": "bool",
+      "gruppe": "Drone",
+      "tasten": [
+        {
+          "taste": "Tab"
+        },
+        {
+          "taste": "Gamepad_RightThumbstick"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnSwitchModeInput"
+        }
+      ]
+    }
+  ]
+}

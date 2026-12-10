@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sm_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Anzeige über dem Schiff (Fahrt in kn, Fahrhebel befohlen/Maschine, Ruder, Krängung, Kurs, Physik oder kinematisch), Pfeil für die Fahrt, Ruderlage am Heck und der aktuelle Drehkreis. LogShipMovement für Blueprints, Konsole bcs.<Kurzname>.List, .Throttle, .Rudder, .Speed, .Stop, .Control und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "sm_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Draws speed, orders, rudder and turning circle at the ship. Also for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes speed, orders, engine, rudder, heel and mode to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogShipMovement() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.05f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw speed, orders, rudder and turning circle of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World || !Item->GetOwner())\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tif (!Filter.IsEmpty() && !Item->GetOwner()->GetName().Contains(Filter))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log speed, orders, rudder and heel of every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.LogShipMovement();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ThrottleCommand(\n\tTEXT(\"bcs.{{Short}}.Throttle\"),\n\tTEXT(\"bcs.{{Short}}.Throttle <-1..1> [ActorFilter]: order the throttle, e.g. 1 full ahead, 0.5 half, -0.5 half astern.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Throttle <-1..1> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Value = FCString::Atof(*Args[0]);\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [Value]({{Class}}& Item)\n\t{\n\t\tItem.SetThrottleOrder(Value);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: throttle order -> %.2f\"), *Item.GetOwner()->GetName(), Item.OrderedThrottle);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}RudderCommand(\n\tTEXT(\"bcs.{{Short}}.Rudder\"),\n\tTEXT(\"bcs.{{Short}}.Rudder <Degrees> [ActorFilter]: order the rudder angle, positive is starboard.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Rudder <Degrees> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Value = FCString::Atof(*Args[0]);\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [Value]({{Class}}& Item)\n\t{\n\t\tItem.SetRudderOrder(Value);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: rudder order -> %.1f deg\"), *Item.GetOwner()->GetName(), Item.OrderedRudder);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}SpeedCommand(\n\tTEXT(\"bcs.{{Short}}.Speed\"),\n\tTEXT(\"bcs.{{Short}}.Speed <Knots> [ActorFilter]: set the speed directly and order the matching throttle.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Speed <Knots> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Knots = FCString::Atof(*Args[0]);\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [Knots]({{Class}}& Item)\n\t{\n\t\tItem.SetSpeedKnots(Knots);\n\t\tconst float Share = Item.MaxSpeedKnots > 0.f ? Knots / Item.MaxSpeedKnots : 0.f;\n\t\tItem.SetThrottleOrder(Share >= 0.f ? Share * Share : -Share * Share / FMath::Max(Item.ReverseThrustRatio, 0.01f));\n\t\tItem.EngineThrottle = Item.OrderedThrottle;\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: speed -> %.1f kn\"), *Item.GetOwner()->GetName(), Knots);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StopCommand(\n\tTEXT(\"bcs.{{Short}}.Stop\"),\n\tTEXT(\"bcs.{{Short}}.Stop [ActorFilter]: all stop and rudder midships.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.AllStop();\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: all stop\"), *Item.GetOwner()->GetName());\n\t});\n}));\n{{#if has.sm_input}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ControlCommand(\n\tTEXT(\"bcs.{{Short}}.Control\"),\n\tTEXT(\"bcs.{{Short}}.Control <0|1> [ActorFilter]: give the ship input to the first local player without a terminal (1) or take it away (0).\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst bool bOn = Args.Num() < 1 || FCString::Atoi(*Args[0]) != 0;\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [bOn, World]({{Class}}& Item)\n\t{\n\t\tif (bOn)\n\t\t{\n\t\t\tconst bool bOk = Item.TakeControlForFirstPlayer();\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: ship input %s\"), *Item.GetOwner()->GetName(), bOk ? TEXT(\"bound to the first player\") : TEXT(\"NOT bound (no local player or component off)\"));\n\t\t}\n\t\telse\n\t\t{\n\t\t\tItem.EndBcsControl(World->GetFirstPlayerController());\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: ship input released\"), *Item.GetOwner()->GetName());\n\t\t}\n\t});\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogShipMovement() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Owner = GetOwner();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: ship movement %s, %s\"), *GetNameSafe(Owner), IsBcsEnabled() ? TEXT(\"enabled\") : TEXT(\"DISABLED\"), bUsingPhysics ? TEXT(\"physics (forces on the root)\") : TEXT(\"kinematic\"));\n\tUE_LOG(LogTemp, Display, TEXT(\"  speed %.1f kn (%.0f cm/s), sideways %.0f cm/s, top speed %.1f kn\"), GetSpeedKnots(), ForwardSpeed, LateralSpeed, MaxSpeedKnots);\n\tUE_LOG(LogTemp, Display, TEXT(\"  throttle order %.2f, engine %.2f (spool up %.1f s, down %.1f s)\"), OrderedThrottle, EngineThrottle, EngineSpoolUpTime, EngineSpoolDownTime);\n\tUE_LOG(LogTemp, Display, TEXT(\"  rudder order %.1f, rudder %.1f deg (max %.1f, %.1f deg/s), turn rate %.2f deg/s\"), OrderedRudder, RudderAngle, MaxRudderAngle, RudderRate, YawRate);\n\tUE_LOG(LogTemp, Display, TEXT(\"  heading %.1f deg, heel %.1f deg (max %.1f), length %.0f m, mass %.0f t\"), GetHeading(), HeelAngle, MaxHeelAngle, ShipLength, MassTons);\n{{#if has.sm_input}}\tUE_LOG(LogTemp, Display, TEXT(\"  controlled by %s\"), *GetNameSafe(InputPlayer.Get()));\n{{/if}}#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || !IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tUWorld* World = GetWorld();\n\tconst FVector Origin = Owner->GetActorLocation();\n\tconst FRotator Heading(0.0, Owner->GetActorRotation().Yaw, 0.0);\n\tconst FVector Forward = Heading.Vector();\n\tconst FVector Right = FRotationMatrix(Heading).GetUnitAxis(EAxis::Y);\n\tconst float HalfLength = ShipLength * 50.f;\n\tconst FString Text = FString::Printf(TEXT(\"%s%s\\n%.1f kn  heading %.0f\\nthrottle %.2f -> engine %.2f\\nrudder %.1f -> %.1f deg  heel %.1f\"),\n\t\t*Owner->GetName(), IsBcsEnabled() ? (bUsingPhysics ? TEXT(\" [physics]\") : TEXT(\" [kinematic]\")) : TEXT(\" [OFF]\"),\n\t\tGetSpeedKnots(), GetHeading(), OrderedThrottle, EngineThrottle, OrderedRudder, RudderAngle, HeelAngle);\n\tDrawDebugString(World, Origin + FVector(0.0, 0.0, 2500.0), Text, nullptr, FColor::White, 0.05f, true);\n\tDrawDebugDirectionalArrow(World, Origin + FVector(0.0, 0.0, 1500.0), Origin + FVector(0.0, 0.0, 1500.0) + Forward * (ForwardSpeed * 2.0), 400.f, ForwardSpeed >= 0.f ? FColor::Green : FColor::Orange, false, 0.05f, 0, 30.f);\n\tconst FVector Stern = Origin - Forward * HalfLength + FVector(0.0, 0.0, 500.0);\n\tconst FVector RudderDir = FRotator(0.0, Heading.Yaw + 180.0 - RudderAngle, 0.0).Vector();\n\tDrawDebugLine(World, Stern, Stern + RudderDir * 1500.0, FColor::Yellow, false, 0.05f, 0, 40.f);\n\tif (FMath::Abs(YawRate) > 0.05f && FMath::Abs(ForwardSpeed) > 10.f)\n\t{\n\t\tconst float Radius = ForwardSpeed / FMath::DegreesToRadians(YawRate);\n\t\tconst FVector Center = Origin + Right * Radius;\n\t\tDrawDebugCircle(World, Center, FMath::Abs(Radius), 96, FColor::Cyan, false, 0.05f, 0, 20.f, FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), false);\n\t}\n#endif\n}"
+    ]
+  }
+}

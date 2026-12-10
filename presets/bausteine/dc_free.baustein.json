@@ -1,0 +1,198 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "dc_free",
+  "label": "Freier Modus im festgelegten Bereich",
+  "beschreibung": "Zweiter Modus der Drohne: frei in alle drei Richtungen fliegen, aber nur innerhalb eines Quaders um das Schiff (Mitte und halbe Größe relativ zum Schiff, fährt mit). Weiche Beschleunigung, Mausrad ändert das Tempo, Shift schneller. Zurück in den Orbit ohne Sprung. Tasten nur in den Assets: WASD, Leertaste hoch, Strg runter, Shift schnell.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "dc_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [
+    {
+      "key": "extentX",
+      "label": "Bereich halbe Länge",
+      "typ": "float",
+      "standard": 20000,
+      "min": 100,
+      "einheit": "cm"
+    },
+    {
+      "key": "extentY",
+      "label": "Bereich halbe Breite",
+      "typ": "float",
+      "standard": 10000,
+      "min": 100,
+      "einheit": "cm"
+    },
+    {
+      "key": "extentZ",
+      "label": "Bereich halbe Höhe",
+      "typ": "float",
+      "standard": 6000,
+      "min": 100,
+      "einheit": "cm"
+    },
+    {
+      "key": "speed",
+      "label": "Tempo",
+      "typ": "float",
+      "standard": 3000,
+      "min": 1,
+      "einheit": "cm/s"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Center of the free area relative to the ship. The area moves and turns with the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Free\")\nFVector FreeAreaCenter = FVector(0.0, 0.0, 4000.0);",
+      "/** Half size of the free area relative to the ship (length, width, height). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Free\")\nFVector FreeAreaExtent = FVector({{param.extentX}}, {{param.extentY}}, {{param.extentZ}});",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Free\", meta=(ClampMin=\"1\", Units=\"cm/s\"))\nfloat FreeSpeed = {{param.speed}};",
+      "/** Speed factor while boost is held. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Free\", meta=(ClampMin=\"1\"))\nfloat FreeBoostFactor = 3.f;",
+      "/** How quickly the drone reaches its speed and stops again. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Free\", meta=(ClampMin=\"0.1\"))\nfloat FreeAcceleration = 4.f;"
+    ],
+    "protectedProperties": [
+      "FVector FreeLocationLocal = FVector::ZeroVector;",
+      "FVector FreeVelocity = FVector::ZeroVector;",
+      "float FreeYaw = 0.f;",
+      "float FreePitch = 0.f;",
+      "float FreeSpeedScale = 1.f;",
+      "FVector2D FreeMoveAxis = FVector2D::ZeroVector;",
+      "float FreeElevateAxis = 0.f;",
+      "bool bFreeBoost = false;"
+    ],
+    "protectedFunctions": [
+      "void OnFreeMoveInput(const FInputActionValue& Value);",
+      "void OnFreeElevateInput(const FInputActionValue& Value);",
+      "void OnFreeBoostInput(const FInputActionValue& Value);",
+      "FVector ClampToFreeArea(const FVector& Local) const;",
+      "void EnterFreeMode();",
+      "void LeaveFreeMode();",
+      "void TickFree(float DeltaTime);",
+      "void HandleFreeLook(const FVector2D& Axis);",
+      "void HandleFreeZoom(float Axis);"
+    ],
+    "definitions": [
+      "FVector {{Class}}::ClampToFreeArea(const FVector& Local) const\n{\n\treturn FVector(\n\t\tFMath::Clamp(Local.X, FreeAreaCenter.X - FreeAreaExtent.X, FreeAreaCenter.X + FreeAreaExtent.X),\n\t\tFMath::Clamp(Local.Y, FreeAreaCenter.Y - FreeAreaExtent.Y, FreeAreaCenter.Y + FreeAreaExtent.Y),\n\t\tFMath::Clamp(Local.Z, FreeAreaCenter.Z - FreeAreaExtent.Z, FreeAreaCenter.Z + FreeAreaExtent.Z));\n}",
+      "void {{Class}}::EnterFreeMode()\n{\n\tconst FTransform Frame = GetShipFrame();\n\tFreeLocationLocal = ClampToFreeArea(Frame.InverseTransformPosition(CameraLocation));\n\tFreeVelocity = FVector::ZeroVector;\n\tFreeYaw = static_cast<float>(FRotator::NormalizeAxis(CameraRotation.Yaw - GetViewYawOffset()));\n\tFreePitch = static_cast<float>(CameraRotation.Pitch);\n\tFreeMoveAxis = FVector2D::ZeroVector;\n\tFreeElevateAxis = 0.f;\n\tbFreeBoost = false;\n\tSetInputGroupActive(TEXT(\"DroneFree\"), true);\n\tSetDroneState(EBcsDroneState::Free);\n}",
+      "void {{Class}}::LeaveFreeMode()\n{\n\tSetInputGroupActive(TEXT(\"DroneFree\"), false);\n\t// Continue the orbit from where the drone is, without a jump\n\tconst FTransform Frame = GetShipFrame();\n\tconst FVector Pivot = Frame.TransformPosition(OrbitPivotOffset);\n\tconst FVector ToPivot = Pivot - CameraLocation;\n\tconst FRotator Direction = ToPivot.Rotation();\n\tOrbitYaw = static_cast<float>(FRotator::NormalizeAxis(Direction.Yaw - GetViewYawOffset()));\n\tOrbitPitch = FMath::Clamp(static_cast<float>(Direction.Pitch), MinPitch, MaxPitch);\n\tCurrentDistance = TargetDistance = FMath::Clamp(static_cast<float>(ToPivot.Size()), MinDistance, MaxDistance);\n\tif (DroneState == EBcsDroneState::Free)\n\t{\n\t\tSetDroneState(EBcsDroneState::Orbit);\n\t}\n}",
+      "void {{Class}}::TickFree(float DeltaTime)\n{\n\tconst FTransform Frame = GetShipFrame();\n\tconst FRotator View(FreePitch, FreeYaw + GetViewYawOffset(), 0.0);\n\tconst FVector Right = FRotationMatrix(View).GetUnitAxis(EAxis::Y);\n\tFVector Wish = View.Vector() * FreeMoveAxis.Y + Right * FreeMoveAxis.X + FVector::UpVector * FreeElevateAxis;\n\tWish = Wish.GetClampedToMaxSize(1.0);\n\tconst float Speed = FreeSpeed * FreeSpeedScale * (bFreeBoost ? FreeBoostFactor : 1.f);\n\tFreeVelocity = FMath::VInterpTo(FreeVelocity, Wish * Speed, DeltaTime, FreeAcceleration);\n\tconst FVector World = Frame.TransformPosition(FreeLocationLocal) + FreeVelocity * DeltaTime;\n\tFreeLocationLocal = ClampToFreeArea(Frame.InverseTransformPosition(World));\n\tCameraLocation = Frame.TransformPosition(FreeLocationLocal);\n\tCameraRotation = View;\n}",
+      "void {{Class}}::HandleFreeLook(const FVector2D& Axis)\n{\n\tFreeYaw = static_cast<float>(FRotator::NormalizeAxis(FreeYaw + static_cast<float>(Axis.X) * LookSensitivity));\n\tFreePitch = FMath::Clamp(FreePitch - static_cast<float>(Axis.Y) * LookSensitivity, -89.f, 89.f);\n}",
+      "void {{Class}}::HandleFreeZoom(float Axis)\n{\n\tFreeSpeedScale = FMath::Clamp(FreeSpeedScale * (Axis > 0.f ? 1.25f : 0.8f), 0.1f, 10.f);\n}",
+      "void {{Class}}::OnFreeMoveInput(const FInputActionValue& Value)\n{\n\tFreeMoveAxis = Value.Get<FVector2D>();\n}",
+      "void {{Class}}::OnFreeElevateInput(const FInputActionValue& Value)\n{\n\tFreeElevateAxis = Value.Get<float>();\n}",
+      "void {{Class}}::OnFreeBoostInput(const FInputActionValue& Value)\n{\n\tbFreeBoost = Value.Get<bool>();\n}"
+    ]
+  },
+  "eingabeGruppen": [
+    {
+      "name": "DroneFree",
+      "prioritaet": 5,
+      "beimStartAktiv": false
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "Move",
+      "label": "Fliegen vor, zurück, seitlich",
+      "typ": "axis2d",
+      "gruppe": "DroneFree",
+      "tasten": [
+        {
+          "taste": "W",
+          "tauschen": true
+        },
+        {
+          "taste": "S",
+          "tauschen": true,
+          "negieren": "Y"
+        },
+        {
+          "taste": "A",
+          "negieren": "X"
+        },
+        {
+          "taste": "D"
+        },
+        {
+          "taste": "Gamepad_Left2D"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnFreeMoveInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnFreeMoveInput"
+        }
+      ]
+    },
+    {
+      "name": "Elevate",
+      "label": "Steigen und sinken",
+      "typ": "axis1d",
+      "gruppe": "DroneFree",
+      "tasten": [
+        {
+          "taste": "SpaceBar"
+        },
+        {
+          "taste": "LeftControl",
+          "negieren": "X"
+        },
+        {
+          "taste": "Gamepad_RightTriggerAxis"
+        },
+        {
+          "taste": "Gamepad_LeftTriggerAxis",
+          "negieren": "X"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnFreeElevateInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnFreeElevateInput"
+        }
+      ]
+    },
+    {
+      "name": "Boost",
+      "label": "Schneller (halten)",
+      "typ": "bool",
+      "gruppe": "DroneFree",
+      "tasten": [
+        {
+          "taste": "LeftShift"
+        },
+        {
+          "taste": "Gamepad_LeftThumbstick"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnFreeBoostInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnFreeBoostInput"
+        }
+      ]
+    }
+  ]
+}

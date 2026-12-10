@@ -102,9 +102,20 @@ Der Status eines Presets ist der schlechteste seiner **Standard**-Bausteine. Sch
 | Actor | `AActor` | `A` | eigenständige Objekte, Stationen | ja | `Tick` |
 | Actor Component | `UActorComponent` | `U` | Logik ohne Position: Energie, Antrieb, Navigation | nein | `TickComponent` |
 | Scene Component | `USceneComponent` | `U` | Logik mit Position: Radar-Mast, Geschütz | ja | `TickComponent` |
+| Pawn | `APawn` | `A` | steuerbare Objekte | ja | `Tick` |
+| Character | `ACharacter` | `A` | Spielfiguren mit Kapsel und Laufbewegung | ja | `Tick` |
 | User Widget | `UUserWidget` | `U` | Anzeigen und HUD | nein | `NativeTick` |
 
-Daraus folgen Regeln wie: „Auf Ziel ausrichten“ braucht eine Transformation, also nur Actor oder Scene Component. Die Systembasis ist für Widgets ausgeblendet.
+Daraus folgen Regeln wie: „Auf Ziel ausrichten“ braucht eine Transformation, also nur Actor oder Scene Component. Die Systembasis ist für Widgets ausgeblendet. Pawn und Character verhalten sich im Generator wie Actor (`{{#if base.actor}}` ist wahr), dazu gibt es `base.pawn` und `base.character`.
+
+### An/Aus-Schalter
+
+Jede Component-Klasse (Actor Component, Scene Component) bekommt vom Generator einen Schalter, ohne dass ein Baustein etwas tun muss:
+
+- `bStartEnabled` im Details-Panel, `SetComponentEnabled(bool)` und `IsComponentEnabled()` für Blueprints. Darunter liegt `Activate`/`Deactivate` von Unreal, also hört auch der Tick auf.
+- Konsole `bcs.<Kurzname>.Enable <0|1|toggle> [ActorFilter]`.
+- Bausteine fragen `IsBcsEnabled()` ab, bevor sie in Timern, Events oder Eingaben etwas tun. Bei Actors, Pawns und Characters ist das immer `true`.
+- Wer beim Abschalten aufräumen muss (z. B. der Terminal-Platz setzt die Figur heraus), überschreibt `Deactivate`.
 
 ## Slots: wo Code landet
 
@@ -135,6 +146,7 @@ Die Reihenfolge der Bausteine ist fest: Systembasis, dann die Themen-Bausteine i
 | `ctor` | Konstruktor | Widgets haben keinen, dort wird der Slot ignoriert. Heißt nicht `constructor`, weil das in JavaScript jedes Objekt schon hat |
 | `beginPlay` | `BeginPlay` bzw. `NativeConstruct` bei Widgets | |
 | `tick` | `Tick`, `TickComponent` bzw. `NativeTick` | Zeilen mit `#` am Anfang werden nicht eingerückt |
+| `endPlay` | `EndPlay` bzw. `NativeDestruct` bei Widgets | wird nur erzeugt, wenn ein Baustein etwas beiträgt. Klassen mit Eingaben geben hier ihre Mapping Contexts frei |
 | `definitions` | Quelle, nach Konstruktor, BeginPlay und Tick | |
 | `replicated` | Liste von Property-Namen | nur wirksam, wenn „Replikation“ aktiv ist: daraus entsteht `GetLifetimeReplicatedProps` |
 | `interfaces` | Klassenkopf, `class … : public UUserWidget, public I…` | Schnittstellen, die die Klasse zusätzlich erfüllt, z. B. `IBcsTerminalContent`. Die Schnittstelle selbst kommt über `sharedTypes` |
@@ -193,6 +205,42 @@ flowchart LR
 ```
 
 Pfeil bedeutet „benötigt“.
+
+## Eingaben (Input Actions)
+
+Tasten stehen nie im Code. Ein Baustein beschreibt seine Eingaben als Daten, der Generator macht daraus Enhanced-Input-Code:
+
+```json
+"eingabeGruppen": [ { "name": "Ship", "prioritaet": 1, "beimStartAktiv": true } ],
+"eingaben": [
+  { "name": "Throttle", "label": "Fahrhebel", "typ": "axis1d", "gruppe": "Ship",
+    "tasten": [ { "taste": "W" }, { "taste": "S", "negieren": "X" } ],
+    "bindungen": [ { "ereignis": "Triggered", "funktion": "OnThrottleInput" },
+                   { "ereignis": "Completed", "funktion": "OnThrottleInput" } ] }
+]
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `eingabeGruppen[].name` | eine Gruppe wird ein Mapping Context `IMC_<Kurzname>_<Gruppe>` |
+| `prioritaet` | Priorität beim Hinzufügen. Höher gewinnt dieselbe Taste. Änderbar über `<Gruppe>InputPriority` |
+| `beimStartAktiv` | Gruppe wird bei `PushInput` gleich aktiv. Sonst schaltet der Baustein sie mit `SetInputGroupActive` |
+| `eingaben[].typ` | `bool`, `axis1d`, `axis2d` |
+| `tasten[]` | Standardtasten mit Unreal-Namen (`W`, `Mouse2D`, `Gamepad_LeftX`). `negieren` (`X`, `Y`, `XY`) und `tauschen` (Y auf X, für W/S an einer 2D-Achse) werden zu Modifiern |
+| `bindungen[]` | `ETriggerEvent` und Name der Funktion des Bausteins, die `const FInputActionValue&` bekommt |
+
+Die Gruppe muss im eigenen Baustein oder in einem benötigten Baustein stehen. Namen von Eingaben und Gruppen müssen in einer Klasse eindeutig sein.
+
+Was jede Klasse mit Eingaben bekommt:
+
+- Pro Eingabe `TSoftObjectPtr<UInputAction> <Name>Action`, pro Gruppe `TSoftObjectPtr<UInputMappingContext> <Gruppe>InputContext`, mit Standardpfad `/Game/BaseClassStudio/Input/<Kurzname>/`.
+- `PushInput(APlayerController*)` und `PopInput()`. Die Klasse legt ihren eigenen `UEnhancedInputComponent` auf den Controller, bindet dort ihre Funktionen und fügt die Mapping Contexts hinzu. `EndPlay` ruft `PopInput`.
+- `SetInputGroupActive`, `IsInputGroupActive`, `GetInputPlayer`.
+- Knopf **Create Input Assets** (`CallInEditor`) und `bcs.<Kurzname>.CreateInput`: legt die Assets mit den Standardtasten an und speichert sie. Vorhandene bleiben unverändert.
+- Fehlen die Assets im Spiel, baut die Klasse Ersatz-Objekte mit denselben Tasten und warnt im Log.
+- `LogInput()` und `bcs.<Kurzname>.Input [ActorFilter]`.
+
+Für den Build braucht das Modul `EnhancedInput` und `AssetRegistry` in der `.Build.cs`.
 
 ## Dateiformat
 

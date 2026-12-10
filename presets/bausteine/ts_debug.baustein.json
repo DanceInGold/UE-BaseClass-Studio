@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ts_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zeichnet Kameraposition und Blickfeld, die Reichweite der Interaktion und die Stelle, an der die Figur beim Verlassen landen würde (grün gefunden, rot nur Notlösung). LogTerminalStation für Blueprints, Konsole bcs.<Kurzname>.List, .Enter, .Leave, .ExitTest und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "ts_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/PlayerController.h"
+    ],
+    "publicProperties": [
+      "/** Draws camera, interaction radius and exit places. Also for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes name, user, camera, controlled components and the exit place to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogTerminalStation() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw camera, interaction radius and exit places of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor or station name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World || !Item->GetOwner())\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tif (!Filter.IsEmpty() && !Item->GetOwner()->GetName().Contains(Filter) && !Item->StationName.Contains(Filter) && !Item->GetName().Contains(Filter))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [Filter]: log every {{Short}} (filter matches actor, component or station name).\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.LogTerminalStation();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}EnterCommand(\n\tTEXT(\"bcs.{{Short}}.Enter\"),\n\tTEXT(\"bcs.{{Short}}.Enter [Filter]: the pawn of the first player enters the first matching station, without walking there.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tAPlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;\n\tAPawn* Pawn = Player ? Player->GetPawn() : nullptr;\n\tbool bDone = false;\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), [Pawn, &bDone]({{Class}}& Item)\n\t{\n\t\tif (!bDone)\n\t\t{\n\t\t\tbDone = Item.EnterStation(Pawn);\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: enter %s -> %s\"), *Item.GetOwner()->GetName(), *Item.StationName, bDone ? TEXT(\"ok\") : TEXT(\"refused (in use, not possessable, off or no player pawn)\"));\n\t\t}\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}LeaveCommand(\n\tTEXT(\"bcs.{{Short}}.Leave\"),\n\tTEXT(\"bcs.{{Short}}.Leave [Filter]: leave every station in use.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tif (Item.IsInUse())\n\t\t{\n\t\t\tItem.LeaveStation();\n\t\t}\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ExitTestCommand(\n\tTEXT(\"bcs.{{Short}}.ExitTest\"),\n\tTEXT(\"bcs.{{Short}}.ExitTest [Filter]: log where the pawn of the first player would stand after leaving.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tAPlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;\n\tAPawn* Pawn = Player ? Player->GetPawn() : nullptr;\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), [Pawn]({{Class}}& Item)\n\t{\n\t\tFVector Place = FVector::ZeroVector;\n\t\tconst bool bFound = Item.FindExitLocation(Pawn, Place);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s %s: exit %s at %s\"), *Item.GetOwner()->GetName(), *Item.StationName, bFound ? TEXT(\"found\") : TEXT(\"NOT found (fallback)\"), *Place.ToString());\n\t});\n}));\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogTerminalStation() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s.%s: station %s, %s, possessable %d, radius %.0f cm\"), *GetNameSafe(GetOwner()), *GetName(), *StationName, IsBcsEnabled() ? TEXT(\"enabled\") : TEXT(\"DISABLED\"), bPossessable ? 1 : 0, InteractionRadius);\n\tUE_LOG(LogTemp, Display, TEXT(\"  user %s, camera %s, look %.0f / %.0f\"), *GetNameSafe(User.Get()), *GetNameSafe(StationCamera), LookYaw, LookPitch);\n\tfor (const TWeakObjectPtr<UActorComponent>& Component : ControlledComponents)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  controls %s\"), *GetNameSafe(Component.Get()));\n\t}\n\tif (bControlOwnerComponents && GetOwner())\n\t{\n\t\tTInlineComponentArray<UActorComponent*> Components(GetOwner());\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\tif (Cast<IBcsControllable>(Component) && Component != this)\n\t\t\t{\n\t\t\t\tconst bool bMatches = ControlFilter.IsEmpty() || Component->GetName().Contains(ControlFilter);\n\t\t\t\tUE_LOG(LogTemp, Display, TEXT(\"  controllable %s%s\"), *Component->GetName(), bMatches ? TEXT(\"\") : TEXT(\" (filtered out)\"));\n\t\t\t}\n\t\t}\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"  last exit place %d (0 = entry place, 1 = Exit Offset, 2+ = ring)\"), LastExitCandidate);\n#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tif (!IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tUWorld* World = GetWorld();\n\tconst FVector Location = GetComponentLocation();\n\tDrawDebugCamera(World, Location, GetComponentRotation(), CameraFOV, 0.5f, IsInUse() ? FColor::Green : FColor::Cyan, false, 0.1f);\n\tDrawDebugSphere(World, Location, InteractionRadius, 16, bPossessable && IsBcsEnabled() ? FColor::Cyan : FColor::Red, false, 0.1f);\n\tDrawDebugString(World, Location + FVector(0.0, 0.0, 40.0), FString::Printf(TEXT(\"%s%s\"), *StationName, IsInUse() ? TEXT(\" [in use]\") : TEXT(\"\")), nullptr, FColor::White, 0.1f, true);\n\tAPlayerController* Player = World->GetFirstPlayerController();\n\tAPawn* Pawn = User.IsValid() ? User.Get() : (Player ? Player->GetPawn() : nullptr);\n\tif (!Pawn)\n\t{\n\t\treturn;\n\t}\n\tTArray<FVector> Candidates;\n\tGetExitCandidates(Candidates);\n\tFVector Chosen = FVector::ZeroVector;\n\tconst bool bFound = FindExitLocation(Pawn, Chosen);\n\tfloat Radius = 34.f;\n\tfloat HalfHeight = 88.f;\n\tPawn->GetSimpleCollisionCylinder(Radius, HalfHeight);\n\tfor (int32 Index = 0; Index < Candidates.Num(); ++Index)\n\t{\n\t\tDrawDebugSphere(World, Candidates[Index], 10.f, 6, Index == LastExitCandidate ? FColor::Yellow : FColor::Red, false, 0.1f);\n\t}\n\tDrawDebugCapsule(World, Chosen, HalfHeight, Radius, FQuat::Identity, bFound ? FColor::Green : FColor::Red, false, 0.1f);\n#endif\n}"
+    ]
+  }
+}

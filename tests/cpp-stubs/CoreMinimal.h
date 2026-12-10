@@ -31,6 +31,7 @@ class UClass;
 enum { INDEX_NONE = -1 };
 #define KINDA_SMALL_NUMBER (1.e-4f)
 #define UE_DOUBLE_PI (3.141592653589793238462643383279502884197169399)
+#define UE_PI (3.1415926535897932f)
 /** Wertet die Argumente aus, ohne dass ein Komma-Ausdruck mit unbenutzten Werten entsteht. */
 template <typename... Args>
 inline void BcsIgnoreLogArgs(const Args&...) {}
@@ -115,6 +116,7 @@ struct FVector
 	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
 	static const FVector ZeroVector;
 	static const FVector ForwardVector;
+	static const FVector UpVector;
 	static double Dist(const FVector&, const FVector&) { return 0; }
 	static double DistSquared(const FVector&, const FVector&) { return 0; }
 	static double DotProduct(const FVector&, const FVector&) { return 0; }
@@ -123,7 +125,9 @@ struct FVector
 	FVector operator-() const { return *this; }
 	FVector operator+(const FVector&) const { return *this; }
 	FVector operator*(double) const { return *this; }
+	FVector& operator+=(const FVector&) { return *this; }
 	bool operator!=(const FVector&) const { return false; }
+	FVector GetClampedToMaxSize(double) const { return *this; }
 	FVector GetSafeNormal() const { return *this; }
 	bool IsNearlyZero(double Tolerance = 1.e-4) const { return false; }
 	double Size() const { return 0; }
@@ -132,6 +136,7 @@ struct FVector
 };
 inline const FVector FVector::ZeroVector;
 inline const FVector FVector::ForwardVector;
+inline const FVector FVector::UpVector;
 
 struct FRotator
 {
@@ -144,6 +149,7 @@ struct FRotator
 	static double ClampAxis(double A) { return A; }
 	FVector UnrotateVector(const FVector& V) const { return V; }
 	FQuat Quaternion() const;
+	FVector Vector() const { return FVector(); }
 	bool operator!=(const FRotator&) const { return false; }
 	FString ToString() const { return FString(); }
 };
@@ -153,11 +159,15 @@ struct FQuat
 {
 	FQuat() = default;
 	FQuat(const FVector& Axis, double AngleRad) {}
+	static const FQuat Identity;
+	static FQuat Slerp(const FQuat& A, const FQuat& B, float Alpha) { return A; }
+	FQuat operator*(const FQuat&) const { return *this; }
 	FRotator Rotator() const { return FRotator(); }
 	FQuat Inverse() const { return *this; }
 	FVector RotateVector(const FVector& V) const { return V; }
 	FVector GetForwardVector() const { return FVector(); }
 };
+inline const FQuat FQuat::Identity;
 inline FQuat FRotator::Quaternion() const { return FQuat(); }
 inline FRotator FVector::Rotation() const { return FRotator(); }
 
@@ -173,6 +183,20 @@ struct FTransform
 	FQuat GetRotation() const { return FQuat(); }
 	FVector TransformVectorNoScale(const FVector& V) const { return V; }
 	FVector InverseTransformVectorNoScale(const FVector& V) const { return V; }
+	FVector TransformPosition(const FVector& V) const { return V; }
+	FVector InverseTransformPosition(const FVector& V) const { return V; }
+	FTransform GetRelativeTransform(const FTransform&) const { return *this; }
+};
+
+namespace EAxis
+{
+	enum Type : int { None, X, Y, Z };
+}
+
+struct FRotationMatrix
+{
+	explicit FRotationMatrix(const FRotator&) {}
+	FVector GetUnitAxis(EAxis::Type) const { return FVector(); }
 };
 
 struct FVector2D
@@ -236,6 +260,11 @@ struct FMath
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
 	static FVector VRandCone(const FVector& Dir, float ConeHalfAngleRad) { return Dir; }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
+	static float FInterpTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
+	static FVector VInterpTo(const FVector& Current, const FVector& Target, float DeltaTime, float Speed) { return Target; }
+	static bool IsNearlyZero(float A, float Tolerance = 1.e-8f) { return std::fabs(A) <= Tolerance; }
+	static float SmoothStep(float A, float B, float X) { return X; }
+	static double ClampAngle(double A, double Lo, double Hi) { return A; }
 	static FRotator RInterpConstantTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float Speed) { return Target; }
 };
 
@@ -273,6 +302,26 @@ public:
 	const T* end() const { return Data; }
 private:
 	T* Data = nullptr;
+};
+
+template <typename T>
+class TSet
+{
+public:
+	bool Contains(const T&) const { return false; }
+	void Add(const T&) {}
+	void Remove(const T&) {}
+	void Reset() {}
+	TArray<T> Array() const { return TArray<T>(); }
+};
+
+template <typename K, typename V>
+class TMap
+{
+public:
+	void Add(const K&, const V&) {}
+	V* Find(const K&) { return nullptr; }
+	const V* Find(const K&) const { return nullptr; }
 };
 
 template <typename T>
@@ -322,9 +371,20 @@ template <typename T, typename U> T* Cast(U* In)
 	}
 }
 
+/** Unreal castet auch TObjectPtr direkt. */
+template <typename T, typename U> T* Cast(const TObjectPtr<U>& In)
+{
+	return Cast<T>(In.Get());
+}
+
 class UWorld;
 class UClass;
 class UFunction;
+class UPackage;
+
+enum EObjectFlags : uint32 { RF_NoFlags = 0, RF_Public = 1, RF_Standalone = 2, RF_Transactional = 8, RF_Transient = 64 };
+inline EObjectFlags operator|(EObjectFlags A, EObjectFlags B) { return static_cast<EObjectFlags>(static_cast<uint32>(A) | static_cast<uint32>(B)); }
+inline EObjectFlags& operator|=(EObjectFlags& A, EObjectFlags B) { A = A | B; return A; }
 
 class UObject
 {
@@ -341,10 +401,36 @@ public:
 	bool IsTemplate() const { return false; }
 	UObject* GetOuter() const { return nullptr; }
 	bool Modify(bool bAlwaysMarkDirty = true) { return true; }
+	UPackage* GetPackage() const { return nullptr; }
+	FString GetPathName() const { return FString(); }
+	template <typename T> T* CreateDefaultSubobject(FName) { return nullptr; }
 	template <typename T> bool IsA() const { return true; }
 };
 
 inline FString GetNameSafe(const UObject*) { return FString(); }
+inline bool IsValid(const UObject* Object) { return Object != nullptr; }
+
+/** In Unreal aus UObject/SoftObjectPath.h und UObject/SoftObjectPtr.h, die CoreMinimal bzw. die Engine-Header mitbringen. */
+struct FSoftObjectPath
+{
+	FSoftObjectPath() = default;
+	explicit FSoftObjectPath(const TCHAR*) {}
+	FString GetLongPackageName() const { return FString(); }
+	FString GetAssetName() const { return FString(); }
+};
+
+template <typename T>
+class TSoftObjectPtr
+{
+public:
+	TSoftObjectPtr() = default;
+	explicit TSoftObjectPtr(const FSoftObjectPath&) {}
+	T* LoadSynchronous() const { return nullptr; }
+	FSoftObjectPath ToSoftObjectPath() const { return FSoftObjectPath(); }
+	FString ToString() const { return FString(); }
+};
+
+template <typename T> T* GetMutableDefault() { return nullptr; }
 
 /** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
 template <typename Arg>

@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "fp_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zeigt Blickstrahl, Untergrund, dessen Geschwindigkeit und den Zustand der Eingaben. LogCrew für Blueprints (Name folgt dem Kurznamen), Konsole bcs.<Kurzname>.List, .Interact und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Character"
+  ],
+  "benoetigt": [
+    "fp_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "Camera/CameraComponent.h",
+      "GameFramework/CharacterMovementComponent.h"
+    ],
+    "publicProperties": [
+      "/** Draws the view trace and the deck below. Also for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes movement, base, input and camera to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid Log{{Short}}() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.05f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw view trace and deck of every {{Short}}.\"));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log movement, base and input of every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\tif (It->IsTemplate() || It->GetWorld() != World || (!Filter.IsEmpty() && !It->GetName().Contains(Filter)))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tIt->Log{{Short}}();\n\t}\n}));\n{{#if has.fp_interact}}\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}InteractCommand(\n\tTEXT(\"bcs.{{Short}}.Interact\"),\n\tTEXT(\"bcs.{{Short}}.Interact [ActorFilter]: the player character uses what it looks at, like the interact key.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\tif (It->IsTemplate() || It->GetWorld() != World || !It->IsPlayerControlled() || (!Filter.IsEmpty() && !It->GetName().Contains(Filter)))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tUObject* Found = It->FindInteractable();\n\t\tconst bool bOk = It->Interact();\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: interact with %s -> %s\"), *It->GetName(), *GetNameSafe(Found), bOk ? TEXT(\"ok\") : TEXT(\"nothing happened\"));\n\t}\n}));\n{{/if}}#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::Log{{Short}}() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst UPrimitiveComponent* Base = GetMovementBase();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: controller %s, input %s\"), *GetName(), *GetNameSafe(Controller), IsCharacterInputBlocked() ? TEXT(\"BLOCKED (station or drone)\") : TEXT(\"free\"));\n\tUE_LOG(LogTemp, Display, TEXT(\"  speed %.0f cm/s, max walk %.0f, mode %d, falling %d\"), GetVelocity().Size(), GetCharacterMovement()->MaxWalkSpeed, static_cast<int32>(GetCharacterMovement()->MovementMode), GetCharacterMovement()->IsFalling() ? 1 : 0);\n\tUE_LOG(LogTemp, Display, TEXT(\"  standing on %s of %s, base speed %.0f cm/s\"), *GetNameSafe(Base), Base ? *GetNameSafe(Base->GetOwner()) : TEXT(\"-\"), Base ? Base->GetComponentVelocity().Size() : 0.0);\n\tUE_LOG(LogTemp, Display, TEXT(\"  camera %s\"), FirstPersonCamera ? *FirstPersonCamera->GetComponentRotation().ToString() : TEXT(\"-\"));\n\tLogInput();\n#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tif (!IsDebugOn() || !FirstPersonCamera)\n\t{\n\t\treturn;\n\t}\n\tUWorld* World = GetWorld();\n\tconst FVector Start = FirstPersonCamera->GetComponentLocation();\n{{#if has.fp_interact}}\tDrawDebugLine(World, Start + FirstPersonCamera->GetForwardVector() * 20.0, Start + FirstPersonCamera->GetForwardVector() * InteractDistance, FocusedInteractable.IsValid() ? FColor::Green : FColor::Red, false, 0.05f, 0, 0.5f);\n{{/if}}\tconst UPrimitiveComponent* Base = GetMovementBase();\n\tDrawDebugString(World, GetActorLocation() + FVector(0.0, 0.0, 110.0), FString::Printf(TEXT(\"on %s  %.0f cm/s%s\"), *GetNameSafe(Base), GetVelocity().Size(), IsCharacterInputBlocked() ? TEXT(\"  [input blocked]\") : TEXT(\"\")), nullptr, FColor::White, 0.05f, true);\n#endif\n}"
+    ]
+  }
+}

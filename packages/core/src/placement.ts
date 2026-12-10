@@ -1,4 +1,5 @@
 import { classNames } from './names.js';
+import { isComponentBase } from './types.js';
 import type { ClassSpec, Issue, Project, Workspace } from './types.js';
 
 /** Ein Blueprint, in dem eine Klasse verwendet werden kann (FR-A04). */
@@ -12,7 +13,7 @@ export interface PlacementTarget {
   present: boolean;
 }
 
-const isComponent = (spec: ClassSpec): boolean => spec.baseType === 'ActorComponent' || spec.baseType === 'SceneComponent';
+const isComponent = (spec: ClassSpec): boolean => isComponentBase(spec.baseType);
 
 /**
  * Wohin eine Klasse kann: Components an Actor-Blueprints, Widgets als Elternklasse von Widget-Blueprints.

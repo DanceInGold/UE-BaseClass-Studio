@@ -117,7 +117,7 @@ function main(argv: string[]): number {
     }
     case 'new': {
       const [presetId, name] = rest;
-      if (!presetId || !name) throw new ExitError('Aufruf: bcs new <preset> <Name> [--base Actor|ActorComponent|SceneComponent|UserWidget]', 1);
+      if (!presetId || !name) throw new ExitError('Aufruf: bcs new <preset> <Name> [--base Actor|Pawn|Character|ActorComponent|SceneComponent|UserWidget]', 1);
       const base = values.base as BaseType | undefined;
       if (base && !BASE_TYPES.includes(base)) throw new ExitError(`Unbekannter Grundtyp ${base}.`, 1);
       const catalog = load(values.presets);

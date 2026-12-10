@@ -1,0 +1,60 @@
+{
+  "format": "bcsproj",
+  "version": 1,
+  "module": "ShipTest",
+  "classes": [
+    {
+      "name": "ShipMovementComponent",
+      "preset": "ship_movement",
+      "baseType": "ActorComponent",
+      "features": {
+        "sm_core": {},
+        "sm_input": {},
+        "sm_debug": {}
+      }
+    },
+    {
+      "name": "TerminalStationComponent",
+      "preset": "terminal_station",
+      "baseType": "SceneComponent",
+      "features": {
+        "ts_core": {},
+        "ts_debug": {}
+      }
+    },
+    {
+      "name": "DroneCameraComponent",
+      "preset": "drone_camera",
+      "baseType": "SceneComponent",
+      "features": {
+        "dc_core": {},
+        "dc_free": {},
+        "dc_debug": {}
+      }
+    },
+    {
+      "name": "CrewCharacter",
+      "preset": "crew_character",
+      "baseType": "Character",
+      "features": {
+        "fp_core": {},
+        "fp_platform": {},
+        "fp_interact": {},
+        "fp_debug": {}
+      }
+    },
+    {
+      "name": "ShipHealthComponent",
+      "preset": "health",
+      "baseType": "ActorComponent",
+      "features": {
+        "h_zones": {},
+        "h_armor": {},
+        "h_stages": {},
+        "h_death": {},
+        "h_ue_damage": {},
+        "h_debug": {}
+      }
+    }
+  ]
+}

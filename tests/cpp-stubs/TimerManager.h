@@ -22,6 +22,8 @@ public:
 		static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Timer-Methode gehört nicht zur Klasse");
 	}
 	void SetTimer(FTimerHandle& Handle, const FTimerDelegate& Delegate, float Rate, bool bLoop, float FirstDelay = -1.f) {}
+	void ClearTimer(FTimerHandle& Handle) {}
+	bool IsTimerActive(FTimerHandle Handle) const { return false; }
 };
 
 inline FTimerManager& UWorld::GetTimerManager() const { static FTimerManager M; return M; }

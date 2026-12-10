@@ -7,6 +7,12 @@ class USceneComponent : public UActorComponent
 public:
 	static UClass* StaticClass() { return nullptr; }
 	FVector GetComponentLocation() const { return FVector(); }
+	FRotator GetComponentRotation() const { return FRotator(); }
+	FQuat GetComponentQuat() const { return FQuat(); }
+	void SetWorldRotation(const FQuat&) {}
+	void SetRelativeLocation(const FVector&) {}
+	virtual FVector GetComponentVelocity() const { return ComponentVelocity; }
+	FVector ComponentVelocity;
 	FVector GetForwardVector() const { return FVector(); }
 	FRotator GetRelativeRotation() const { return FRotator(); }
 	void SetRelativeRotation(const FRotator&) {}

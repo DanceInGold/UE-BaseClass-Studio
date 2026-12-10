@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { buildCatalog, checkCatalog } from '../src/catalog.js';
 import { catalog, exampleProject, exampleWorkspace, project, SNAPSHOTS } from './helpers.js';
 import { generateProject, listSources, listValueOptions, floatLiteral, isDebugFeature } from '../src/generator.js';
 import { classNames } from '../src/names.js';
 import { createClass, enableFeature, disableFeature, setParam } from '../src/rules.js';
 import { buildMatrixProject } from '../src/matrix.js';
 import { BASE_TYPES } from '../src/types.js';
-import type { GeneratedFile } from '../src/types.js';
+import type { GeneratedFile, Project } from '../src/types.js';
 
 const file = (files: GeneratedFile[], path: string): string => {
   const f = files.find((x) => x.path === path);
@@ -101,7 +103,8 @@ describe('Preset Health', () => {
     expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
     expect(h).toContain('void LogZones() const;');
     expect(gen([]).cpp).not.toContain('bcs.HullHealth.Repair');
-    expect(gen([], ['h_debug']).cpp).not.toContain('bcs.HullHealth');
+    // Ohne Debug-Baustein bleibt nur der An/Aus-Schalter, den jedes Component hat
+    expect(gen([], ['h_debug']).cpp).not.toMatch(/bcs\.HullHealth\.(?!Enable\b)/);
   });
 
   it('nimmt Panzerung in die Reparatur auf, wenn sie aktiv ist', () => {
@@ -176,7 +179,7 @@ describe('Preset Erfassungssystem', () => {
     expect(cpp).toContain('#if !UE_BUILD_SHIPPING');
     expect(h).toContain('void LogDetection() const;');
     expect(gen().cpp).not.toContain('bcs.HullDetection.Jam');
-    expect(gen([], ['e_debug']).cpp).not.toContain('bcs.HullDetection');
+    expect(gen([], ['e_debug']).cpp).not.toMatch(/bcs\.HullDetection\.(?!Enable\b)/);
   });
 
   it('verträgt sich nicht mit der allgemeinen Debug-Anzeige, die denselben Befehl hat', () => {
@@ -286,6 +289,8 @@ describe('Debug-Konvention für alle Presets (Projektanweisung)', () => {
         expect(helps.length).toBeGreaterThan(0);
         for (const help of helps) {
           expect(help.startsWith(`bcs.${short}.`)).toBe(true);
+          // CreateInput legt Assets für die Klasse an, nicht für einzelne Instanzen
+          if (help.startsWith(`bcs.${short}.CreateInput`)) continue;
           expect(help).toMatch(/\[(Actor)?Filter\]$/);
         }
       });
@@ -332,7 +337,7 @@ describe('Preset Antrieb, Debug', () => {
     expect(cpp).not.toContain('bcs.MainDrive.Boost');
     expect(cpp).not.toContain('bcs.MainDrive.State');
     expect(cpp).not.toContain('EShipSystemState');
-    expect(gen([], ['d_debug']).cpp).not.toContain('bcs.MainDrive');
+    expect(gen([], ['d_debug']).cpp).not.toMatch(/bcs\.MainDrive\.(?!Enable\b)/);
   });
 });
 
@@ -887,5 +892,89 @@ describe('Verdeckte Namen (MSVC C4458 ist in Unreal ein Fehler)', () => {
     const cpp = file(r.files, 'Generated/ShipHealthComponentBase.cpp');
     expect(file(r.files, 'Generated/ShipHealthComponentBase.h')).toContain('EShipSystemState State');
     expect(cpp).not.toMatch(/ZoneState&? State\b/);
+  });
+});
+
+describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfigur, Health)', () => {
+  const shiptest = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'examples', 'shiptest', 'shiptest.bcsproj'), 'utf8')) as Project;
+  const r = generateProject(catalog, shiptest);
+
+  it('erzeugt ohne Fehler und Hinweise', async () => {
+    expect(r.issues).toEqual([]);
+    for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'example-shiptest', f.path));
+  });
+
+  it('hat keine fest eingebauten Tasten in der Spiellogik, nur als Standard der Input-Assets', () => {
+    for (const f of r.files.filter((x) => x.path.endsWith('.cpp'))) {
+      expect(f.content, f.path).not.toMatch(/EKeys::/);
+      expect(f.content, f.path).not.toMatch(/IsInputKeyDown|WasInputKeyJustPressed/);
+      // Tastennamen stehen nur in MapDefaultKeys
+      const outside = f.content.replace(/void \w+::MapDefaultKeys[\s\S]*?\n\}/, '');
+      expect(outside, f.path).not.toMatch(/AddDefaultKey\(Context, \*Found/);
+    }
+  });
+
+  it('legt Input Actions mit Asset-Pfad, Knopf zum Anlegen und Ersatz zur Laufzeit an', () => {
+    const h = file(r.files, 'Generated/ShipMovementComponentBase.h');
+    const cpp = file(r.files, 'Generated/ShipMovementComponentBase.cpp');
+    expect(h).toContain('TSoftObjectPtr<UInputAction> ThrottleAction;');
+    expect(h).toContain('TSoftObjectPtr<UInputMappingContext> ShipInputContext;');
+    expect(h).toMatch(/UFUNCTION\(CallInEditor, BlueprintCallable, Category="Input"\)\s+void CreateInputAssets\(\);/);
+    expect(cpp).toContain('/Game/BaseClassStudio/Input/ShipMovement/IA_ShipMovement_Throttle.IA_ShipMovement_Throttle');
+    expect(cpp).toContain('AddDefaultKey(Context, *Found, TEXT("W"), false, false, false);');
+    expect(cpp).toContain('AddDefaultKey(Context, *Found, TEXT("S"), true, false, false);');
+    expect(cpp).toContain('Input->BindAction(LoadedThrottleAction.Get(), ETriggerEvent::Triggered, this, &ThisClass::OnThrottleInput);');
+    expect(cpp).toContain('TEXT("bcs.ShipMovement.CreateInput")');
+    expect(cpp).toMatch(/void UShipMovementComponentBase::EndPlay[\s\S]*PopInput\(\);/);
+  });
+
+  it('gibt jedem Component einen An/Aus-Schalter mit Konsolenbefehl', () => {
+    for (const name of ['ShipMovementComponent', 'TerminalStationComponent', 'DroneCameraComponent', 'ShipHealthComponent']) {
+      const h = file(r.files, `Generated/${name}Base.h`);
+      const cpp = file(r.files, `Generated/${name}Base.cpp`);
+      expect(h, name).toContain('bool bStartEnabled = true;');
+      expect(h, name).toContain('void SetComponentEnabled(bool bEnabled);');
+      expect(cpp, name).toContain('bAutoActivate = true;');
+      expect(cpp, name).toMatch(/TEXT\("bcs\.\w+\.Enable"\)/);
+    }
+    // Die Spielfigur ist kein Component
+    expect(file(r.files, 'Generated/CrewCharacterBase.h')).not.toContain('bStartEnabled');
+  });
+
+  it('baut die Spielfigur auf ACharacter auf und bindet Eingaben beim Possessen', () => {
+    const h = file(r.files, 'Generated/CrewCharacterBase.h');
+    const cpp = file(r.files, 'Generated/CrewCharacterBase.cpp');
+    expect(h).toContain('#include "GameFramework/Character.h"');
+    expect(h).toContain('class SHIPTEST_API ACrewCharacterBase : public ACharacter');
+    expect(cpp).toContain('PrimaryActorTick.TickGroup = TG_PostPhysics;');
+    expect(cpp).toMatch(/void ACrewCharacterBase::NotifyControllerChanged\(\)[\s\S]*PushInput\(Player\);/);
+    expect(file(r.files, 'CrewCharacter.h')).toContain('UCLASS(Blueprintable)');
+  });
+
+  it('verbindet Terminal-Platz und Schiffsbewegung nur über Schnittstellen', () => {
+    const station = file(r.files, 'Generated/TerminalStationComponentBase.h');
+    const ship = file(r.files, 'Generated/ShipMovementComponentBase.h');
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    expect(station).toContain('public USceneComponent, public IBcsInteractable');
+    expect(ship).toContain('public UActorComponent, public IBcsControllable');
+    expect(shared.match(/class SHIPTEST_API IBcsControllable/g)).toHaveLength(1);
+    expect(station).not.toMatch(/#include "ShipMovement|UShipMovementComponent/);
+  });
+});
+
+describe('Input Actions im Katalog', () => {
+  it('meldet eine Eingabe ohne bekannte Gruppe', () => {
+    const f = { ...catalog.featureById.get('sm_input')!, id: 'x_input', eingabeGruppen: [], benoetigt: [] };
+    const issues = checkCatalog(buildCatalog(catalog.presets, [...catalog.features, f]));
+    expect(issues.some((i) => i.featureId === 'x_input' && /Gruppe Ship/.test(i.message))).toBe(true);
+  });
+
+  it('meldet doppelte Input Actions in einer Klasse', () => {
+    const twin = { ...catalog.featureById.get('fp_interact')!, id: 'fp_twin', eingabeGruppen: [] };
+    const cat = buildCatalog(catalog.presets.map((p) => (p.id === 'crew_character' ? { ...p, funktionen: [...p.funktionen, 'fp_twin'] } : p)), [...catalog.features, twin]);
+    let spec = createClass(cat, 'crew_character', 'TwinCharacter');
+    spec = enableFeature(cat, spec, 'fp_twin').spec;
+    const r = generateProject(cat, project(spec));
+    expect(r.issues.some((i) => i.code === 'input' && /Interact/.test(i.message))).toBe(true);
   });
 });

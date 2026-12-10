@@ -1,6 +1,6 @@
 # Preset-Katalog
 
-Stand der ersten Version: **Systembasis**, **neun Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
+Stand: **Systembasis**, **vierzehn Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
 
 Legende in den Tabellen:
 
@@ -27,6 +27,10 @@ flowchart TB
         terminal[Terminal<br/><i>User Widget</i>]
         terminal_content[Terminal-Inhalt<br/><i>User Widget</i>]
         health[Lebenspunkte und Schaden<br/><i>Actor Component</i>]
+        ship[Schiffsbewegung<br/><i>Actor Component</i>]
+        station[Terminal-Platz<br/><i>Scene Component</i>]
+        drone[Drohnenkamera<br/><i>Scene Component</i>]
+        crew[Spielfigur<br/><i>Character</i>]
         none[Leer<br/><i>Actor</i>]
     end
     subgraph MOD["Allgemeine Bausteine"]
@@ -52,6 +56,10 @@ flowchart TB
 | Terminal | User Widget | Bedienpult wie ein Computer: feste Fenster mit wechselbaren Inhalten (Reiter, Taste, Blueprint, Konsole), gemeinsame Auswahl eines Kontakts, Übergabe an das Turmsystem | Inhalte aus *Terminal-Inhalt* | 🟡 eingeschränkt | [terminal.md](terminal.md) |
 | Terminal-Inhalt | User Widget | Ein Inhalt für ein Terminal-Fenster: Kontaktkarte, Lageanzeige oder Live-Status (einer pro Klasse) | | 🟡 eingeschränkt | [terminal.md](terminal.md#inhalte) |
 | Lebenspunkte und Schaden | Actor Component | Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch, Ersatz-Kollision, Reaktionen bei Zerstörung, Unreal-Schaden, Reparatur | Replikation (optional) | 🟢 ja | [health.md](health.md) |
+| Schiffsbewegung | Actor Component | Maschine, Ruder, Fahrt, Drehkreis, Krängung, mit Wasserphysik oder kinematisch, Tasten als Input Actions | | 🟡 eingeschränkt | [schiff-und-figur.md](schiff-und-figur.md#schiffsbewegung) |
+| Terminal-Platz (possessbar) | Scene Component | Platz mit fester Kameraposition, weicher Kamerafahrt, Steuerung übergeben, sicheres Verlassen bei Fahrt | | 🔴 nein | [schiff-und-figur.md](schiff-und-figur.md#terminal-platz-possessbar) |
+| Drohnenkamera | Scene Component | Startflug, Orbit mit Zoom, freier Flug in einem Bereich | | ⚪ lokal | [schiff-und-figur.md](schiff-und-figur.md#drohnenkamera) |
+| Spielfigur (Ego-Perspektive) | Character | Laufen, Umsehen, Springen, Sprinten, Interaktion, ruhig auf bewegtem Deck | | 🟡 eingeschränkt | [schiff-und-figur.md](schiff-und-figur.md#spielfigur-ego-perspektive) |
 | Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | 🟢 ja | [leer.md](leer.md) |
 
 ## Multiplayer-Tauglichkeit
@@ -62,7 +70,7 @@ Multiplayer ist vorerst nicht geplant. Damit später klar ist, was ohne Umbau ge
 |---|---|
 | 🟢 ja | Mit dem Baustein „Replikation“ direkt multiplayerfähig: Logik auf dem Server, Werte repliziert. |
 | 🟡 eingeschränkt | Zustand wird repliziert, aber Eingaben vom Client (Feuern, Gashebel) brauchen noch einen Server-RPC oder Vorhersage. |
-| 🔴 nein | Nicht für Multiplayer gedacht. Im aktuellen Katalog gibt es keinen. |
+| 🔴 nein | Nicht für Multiplayer gedacht. Im aktuellen Katalog nur der Terminal-Platz. |
 | ⚪ lokal | Läuft nur auf dem eigenen Rechner (Widgets, Debug). Verträgt sich mit Multiplayer. |
 
 Was für 🟡 fehlt, ist überall dasselbe Muster: Der Client ruft eine Funktion auf, die auf dem Server laufen muss. Das wird später ein allgemeiner Baustein „Server-Aufrufe“, der für markierte Funktionen einen `UFUNCTION(Server, Reliable)`-Wrapper erzeugt. Damit würden Turmsystem und Navigation-Autopilot 🟢. Der Antrieb bleibt 🟡, weil flüssige Bewegung im Netz Vorhersage auf dem Client braucht; das übernimmt besser eine Movement Component.

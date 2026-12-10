@@ -8,7 +8,7 @@
  * "static" dürfen nur in einer Datei des Moduls vorkommen (scripts/lib/unity-check.mjs).
  * Einzeln übersetzt fällt eine doppelte Hilfsfunktion sonst nie auf.
  *
- *   node scripts/check-cpp-syntax.mjs [--keep]
+ *   node scripts/check-cpp-syntax.mjs [--keep] [--only matrix|example|shiptest]
  *
  * Voraussetzung: pnpm --filter @bcs/core build
  */
@@ -133,10 +133,13 @@ const stubs = join(root, 'tests', 'cpp-stubs');
 
 const workspace = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'workspace.json'), 'utf8'));
 const example = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'spacegame.bcsproj'), 'utf8'));
+const shiptest = JSON.parse(readFileSync(join(root, 'examples', 'shiptest', 'shiptest.bcsproj'), 'utf8'));
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 const projects = [
   { id: 'matrix', project: core.buildMatrixProject(catalog), workspace: undefined },
   { id: 'example', project: example, workspace },
-];
+  { id: 'shiptest', project: shiptest, workspace: undefined },
+].filter((p) => !only || p.id === only);
 
 let failed = 0;
 let total = 0;

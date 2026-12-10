@@ -1,0 +1,109 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "fp_interact",
+  "label": "Interagieren (Terminal-Platz benutzen)",
+  "beschreibung": "Blickstrahl aus der Kamera: Mit der Interaktionstaste (Standard E) benutzt die Figur den nächsten Terminal-Platz oder alles andere mit der Schnittstelle IBcsInteractable, z. B. HELM possessen. Meldet per Event, was gerade im Blick ist, und zeigt außerhalb von Shipping einen Hinweis auf dem Bildschirm.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Character"
+  ],
+  "benoetigt": [
+    "fp_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Interaktion läuft lokal beim Spieler. Für Clients im Netz fehlt ein Server-RPC."
+  },
+  "parameter": [
+    {
+      "key": "distance",
+      "label": "Reichweite",
+      "typ": "float",
+      "standard": 300,
+      "min": 10,
+      "einheit": "cm"
+    },
+    {
+      "key": "hint",
+      "label": "Hinweis auf dem Bildschirm",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "Engine/Engine.h",
+      "TimerManager.h",
+      "CollisionQueryParams.h",
+      "Camera/CameraComponent.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Length of the view trace. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Interact\", meta=(ClampMin=\"10\", Units=\"cm\"))\nfloat InteractDistance = {{param.distance}};",
+      "/** Shows \"[E] HELM\" on screen while a station is in view (not in shipping builds). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Interact\")\nbool bShowInteractHint = {{param.hint}};",
+      "UPROPERTY(BlueprintAssignable, Category=\"Character|Interact\")\nFBcsInteractFocusEvent OnInteractFocusChanged;"
+    ],
+    "publicFunctions": [
+      "/** Uses the interactable in view. */\nUFUNCTION(BlueprintCallable, Category=\"Character|Interact\")\nbool Interact();",
+      "/** The interactable in view (component or actor) or null. */\nUFUNCTION(BlueprintCallable, Category=\"Character|Interact\")\nUObject* FindInteractable();"
+    ],
+    "protectedProperties": [
+      "TWeakObjectPtr<UObject> FocusedInteractable;",
+      "FTimerHandle FocusTimer;"
+    ],
+    "protectedFunctions": [
+      "void OnInteractInput(const FInputActionValue& Value);",
+      "void UpdateFocus();"
+    ],
+    "beginPlay": [
+      "GetWorld()->GetTimerManager().SetTimer(FocusTimer, this, &ThisClass::UpdateFocus, 0.1f, true);"
+    ],
+    "definitions": [
+      "UObject* {{Class}}::FindInteractable()\n{\n\tUWorld* World = GetWorld();\n\tif (!World || !FirstPersonCamera)\n\t{\n\t\treturn nullptr;\n\t}\n\tconst FVector Start = FirstPersonCamera->GetComponentLocation();\n\tconst FVector End = Start + FirstPersonCamera->GetForwardVector() * InteractDistance;\n\tFHitResult Hit;\n\tFCollisionQueryParams Query(SCENE_QUERY_STAT(BcsInteract), false, this);\n\tconst bool bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Query);\n\tconst FVector Point = bHit ? FVector(Hit.ImpactPoint) : End;\n\t// The actor in view and the one the character stands on (e.g. the ship with its stations)\n\tTArray<AActor*> Actors;\n\tif (bHit && Hit.GetActor())\n\t{\n\t\tActors.Add(Hit.GetActor());\n\t}\n\tif (const UPrimitiveComponent* Base = GetMovementBase())\n\t{\n\t\tActors.AddUnique(Base->GetOwner());\n\t}\n\tUObject* Best = nullptr;\n\tfloat BestDistance = TNumericLimits<float>::Max();\n\tfor (AActor* Actor : Actors)\n\t{\n\t\tif (!Actor)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfloat Distance = 0.f;\n\t\tif (IBcsInteractable* Own = Cast<IBcsInteractable>(Actor))\n\t\t{\n\t\t\tif (Own->CanBcsInteract(this, Point, Distance) && Distance < BestDistance)\n\t\t\t{\n\t\t\t\tBest = Actor;\n\t\t\t\tBestDistance = Distance;\n\t\t\t}\n\t\t}\n\t\tTInlineComponentArray<UActorComponent*> Components(Actor);\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\tIBcsInteractable* Interactable = Cast<IBcsInteractable>(Component);\n\t\t\tif (Interactable && Interactable->CanBcsInteract(this, Point, Distance) && Distance < BestDistance)\n\t\t\t{\n\t\t\t\tBest = Component;\n\t\t\t\tBestDistance = Distance;\n\t\t\t}\n\t\t}\n\t}\n\treturn Best;\n}",
+      "bool {{Class}}::Interact()\n{\n\tif (IsCharacterInputBlocked())\n\t{\n\t\treturn false;\n\t}\n\tIBcsInteractable* Interactable = Cast<IBcsInteractable>(FindInteractable());\n\treturn Interactable ? Interactable->BcsInteract(this) : false;\n}",
+      "void {{Class}}::OnInteractInput(const FInputActionValue& Value)\n{\n\tInteract();\n}",
+      "void {{Class}}::UpdateFocus()\n{\n\tUObject* Found = IsCharacterInputBlocked() ? nullptr : FindInteractable();\n\tIBcsInteractable* Interactable = Cast<IBcsInteractable>(Found);\n\tif (Found != FocusedInteractable.Get())\n\t{\n\t\tFocusedInteractable = Found;\n\t\tOnInteractFocusChanged.Broadcast(Interactable != nullptr, Interactable ? Interactable->GetBcsInteractText() : FText());\n\t}\n#if !UE_BUILD_SHIPPING\n\tif (bShowInteractHint && Interactable && GEngine && IsLocallyControlled())\n\t{\n\t\tGEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.15f, FColor::Yellow, FString::Printf(TEXT(\"[Interact] %s\"), *Interactable->GetBcsInteractText().ToString()));\n\t}\n#endif\n}"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsControl",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class APawn;\nclass APlayerController;\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsInteractable : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Something a player can use with the interact action, e.g. a terminal station. The character only knows this interface. */\nclass {{Api}} IBcsInteractable\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** True if Pawn may use it now. HitLocation is where the view trace ended, OutDistance picks the nearest. */\n\tvirtual bool CanBcsInteract(APawn* Pawn, const FVector& HitLocation, float& OutDistance) const = 0;\n\tvirtual bool BcsInteract(APawn* Pawn) = 0;\n\t/** Short name for a hint, e.g. HELM. */\n\tvirtual FText GetBcsInteractText() const = 0;\n};\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsControllable : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Something a terminal station hands its player input to while possessed, e.g. the ship movement. */\nclass {{Api}} IBcsControllable\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual bool BeginBcsControl(APlayerController* Player) = 0;\n\tvirtual void EndBcsControl(APlayerController* Player) = 0;\n\tvirtual bool IsBcsControlled() const = 0;\n};"
+      },
+      {
+        "key": "BcsInteractFocus",
+        "code": "/** The interactable in view changed. Text is empty when nothing is in view. */\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBcsInteractFocusEvent, bool, bHasTarget, FText, Text);"
+      }
+    ]
+  },
+  "eingabeGruppen": [],
+  "eingaben": [
+    {
+      "name": "Interact",
+      "label": "Interagieren",
+      "typ": "bool",
+      "gruppe": "Character",
+      "tasten": [
+        {
+          "taste": "E"
+        },
+        {
+          "taste": "Gamepad_FaceButton_Left"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnInteractInput"
+        }
+      ]
+    }
+  ]
+}

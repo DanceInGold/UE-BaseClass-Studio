@@ -3,7 +3,7 @@ import { useStudio } from '../context';
 import { TargetFolderCard } from './TargetFolder';
 
 type Kind = 'component' | 'widget' | 'actor';
-const kindOf = (spec: ClassSpec): Kind => (spec.baseType === 'UserWidget' ? 'widget' : spec.baseType === 'Actor' ? 'actor' : 'component');
+const kindOf = (spec: ClassSpec): Kind => (spec.baseType === 'UserWidget' ? 'widget' : spec.baseType === 'Actor' || spec.baseType === 'Pawn' || spec.baseType === 'Character' ? 'actor' : 'component');
 
 /** So zeigt Unreal eine Klasse in Menüs: ohne Endung „Component“ und mit Leerzeichen, z. B. „Ship Detection“. */
 function editorName(name: string): string {

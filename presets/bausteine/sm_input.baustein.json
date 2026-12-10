@@ -1,0 +1,166 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sm_input",
+  "label": "Steuerung per Input Actions",
+  "beschreibung": "Fahrhebel, Ruder, Ruder mittschiffs und Alle Maschinen stopp als generierte Input Actions mit eigenem Mapping Context. Ein possessbarer Terminal-Platz (z. B. HELM) übergibt seine Eingaben automatisch, zum Testen geht es auch per Konsole. Tasten stehen nur in den Assets: W/S Fahrhebel, A/D Ruder, R mittschiffs, X Stopp.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "sm_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [],
+  "ausgaben": [],
+  "slots": {
+    "interfaces": [
+      "IBcsControllable"
+    ],
+    "publicFunctions": [
+      "/** Called by a terminal station when a player possesses it. Binds the ship input for that player. */\nvirtual bool BeginBcsControl(APlayerController* Player) override;",
+      "virtual void EndBcsControl(APlayerController* Player) override;",
+      "virtual bool IsBcsControlled() const override { return InputPlayer.IsValid(); }",
+      "/** Gives the ship input to the first local player without a terminal, for tests. */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nbool TakeControlForFirstPlayer();"
+    ],
+    "protectedFunctions": [
+      "void OnThrottleInput(const FInputActionValue& Value);",
+      "void OnRudderInput(const FInputActionValue& Value);",
+      "void OnCenterRudderInput(const FInputActionValue& Value);",
+      "void OnAllStopInput(const FInputActionValue& Value);"
+    ],
+    "definitions": [
+      "bool {{Class}}::BeginBcsControl(APlayerController* Player)\n{\n\tif (!IsBcsEnabled())\n\t{\n\t\treturn false;\n\t}\n\treturn PushInput(Player);\n}",
+      "void {{Class}}::EndBcsControl(APlayerController* Player)\n{\n\tPopInput();\n\tThrottleAxis = 0.f;\n\tRudderAxis = 0.f;\n}",
+      "bool {{Class}}::TakeControlForFirstPlayer()\n{\n\tUWorld* World = GetWorld();\n\treturn World ? BeginBcsControl(World->GetFirstPlayerController()) : false;\n}",
+      "void {{Class}}::OnThrottleInput(const FInputActionValue& Value)\n{\n\tSetThrottleInput(Value.Get<float>());\n}",
+      "void {{Class}}::OnRudderInput(const FInputActionValue& Value)\n{\n\tSetRudderInput(Value.Get<float>());\n}",
+      "void {{Class}}::OnCenterRudderInput(const FInputActionValue& Value)\n{\n\tCenterRudder();\n}",
+      "void {{Class}}::OnAllStopInput(const FInputActionValue& Value)\n{\n\tAllStop();\n}"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsControl",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class APawn;\nclass APlayerController;\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsInteractable : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Something a player can use with the interact action, e.g. a terminal station. The character only knows this interface. */\nclass {{Api}} IBcsInteractable\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** True if Pawn may use it now. HitLocation is where the view trace ended, OutDistance picks the nearest. */\n\tvirtual bool CanBcsInteract(APawn* Pawn, const FVector& HitLocation, float& OutDistance) const = 0;\n\tvirtual bool BcsInteract(APawn* Pawn) = 0;\n\t/** Short name for a hint, e.g. HELM. */\n\tvirtual FText GetBcsInteractText() const = 0;\n};\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsControllable : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Something a terminal station hands its player input to while possessed, e.g. the ship movement. */\nclass {{Api}} IBcsControllable\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual bool BeginBcsControl(APlayerController* Player) = 0;\n\tvirtual void EndBcsControl(APlayerController* Player) = 0;\n\tvirtual bool IsBcsControlled() const = 0;\n};"
+      }
+    ]
+  },
+  "eingabeGruppen": [
+    {
+      "name": "Ship",
+      "prioritaet": 1,
+      "beimStartAktiv": true
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "Throttle",
+      "label": "Fahrhebel (halten: vor/zurück)",
+      "typ": "axis1d",
+      "gruppe": "Ship",
+      "tasten": [
+        {
+          "taste": "W"
+        },
+        {
+          "taste": "S",
+          "negieren": "X"
+        },
+        {
+          "taste": "Gamepad_RightTriggerAxis"
+        },
+        {
+          "taste": "Gamepad_LeftTriggerAxis",
+          "negieren": "X"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnThrottleInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnThrottleInput"
+        }
+      ]
+    },
+    {
+      "name": "Rudder",
+      "label": "Ruder (halten: Backbord/Steuerbord)",
+      "typ": "axis1d",
+      "gruppe": "Ship",
+      "tasten": [
+        {
+          "taste": "D"
+        },
+        {
+          "taste": "A",
+          "negieren": "X"
+        },
+        {
+          "taste": "Gamepad_LeftX"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnRudderInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnRudderInput"
+        }
+      ]
+    },
+    {
+      "name": "CenterRudder",
+      "label": "Ruder mittschiffs",
+      "typ": "bool",
+      "gruppe": "Ship",
+      "tasten": [
+        {
+          "taste": "R"
+        },
+        {
+          "taste": "Gamepad_FaceButton_Top"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnCenterRudderInput"
+        }
+      ]
+    },
+    {
+      "name": "AllStop",
+      "label": "Alle Maschinen stopp",
+      "typ": "bool",
+      "gruppe": "Ship",
+      "tasten": [
+        {
+          "taste": "X"
+        },
+        {
+          "taste": "Gamepad_FaceButton_Right"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnAllStopInput"
+        }
+      ]
+    }
+  ]
+}

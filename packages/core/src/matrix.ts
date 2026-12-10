@@ -120,5 +120,5 @@ function cap(s: string): string {
 }
 
 function shortBase(t: BaseType): string {
-  return { Actor: 'Actor', ActorComponent: 'Component', SceneComponent: 'SceneComponent', UserWidget: 'Widget' }[t];
+  return { Actor: 'Actor', ActorComponent: 'Component', SceneComponent: 'SceneComponent', UserWidget: 'Widget', Pawn: 'Pawn', Character: 'Character' }[t];
 }

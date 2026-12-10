@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "decide",
   "label": "Entscheidung nach Werten",
   "beschreibung": "Schaltet zwischen zwei Modi, wenn ein Wert eine Schwelle kreuzt.",
@@ -87,7 +87,7 @@
       "GetWorld()->GetTimerManager().SetTimer(DecisionTimer, this, &ThisClass::EvaluateDecision, 0.2f, true);"
     ],
     "definitions": [
-      "void {{Class}}::EvaluateDecision()\n{\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\t// Rule: {{decide.label}} {{param.op}} threshold -> {{param.activeLabel}}\n\tconst float Value = {{decide.expr}};\n\tconst {{ModeEnum}} NewMode = (Value {{param.op}} ActivateThreshold) ? {{ModeEnum}}::Active : {{ModeEnum}}::Idle;\n\tif (NewMode != Mode)\n\t{\n\t\tMode = NewMode;\n{{#if has.ui_warn}}\t\tSetWarning(Mode == {{ModeEnum}}::Active);\n{{/if}}\t\tOnModeChanged(Mode);\n\t}\n}"
+      "void {{Class}}::EvaluateDecision()\n{\n\tif (!IsBcsEnabled())\n\t{\n\t\treturn;\n\t}\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn;\n\t}\n{{/if}}\t// Rule: {{decide.label}} {{param.op}} threshold -> {{param.activeLabel}}\n\tconst float Value = {{decide.expr}};\n\tconst {{ModeEnum}} NewMode = (Value {{param.op}} ActivateThreshold) ? {{ModeEnum}}::Active : {{ModeEnum}}::Idle;\n\tif (NewMode != Mode)\n\t{\n\t\tMode = NewMode;\n{{#if has.ui_warn}}\t\tSetWarning(Mode == {{ModeEnum}}::Active);\n{{/if}}\t\tOnModeChanged(Mode);\n\t}\n}"
     ],
     "replicated": [
       "Mode"

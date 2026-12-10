@@ -1,6 +1,16 @@
 /** Grundtyp einer Klasse. Entscheidet über Basisklasse, Präfix, Tick und erlaubte Bausteine. */
-export type BaseType = 'Actor' | 'ActorComponent' | 'SceneComponent' | 'UserWidget';
-export const BASE_TYPES: readonly BaseType[] = ['Actor', 'ActorComponent', 'SceneComponent', 'UserWidget'];
+export type BaseType = 'Actor' | 'ActorComponent' | 'SceneComponent' | 'UserWidget' | 'Pawn' | 'Character';
+export const BASE_TYPES: readonly BaseType[] = ['Actor', 'ActorComponent', 'SceneComponent', 'UserWidget', 'Pawn', 'Character'];
+
+/** Grundtypen, die selbst ein Actor sind (Actor, Pawn, Character). */
+export function isActorBase(t: BaseType): boolean {
+  return t === 'Actor' || t === 'Pawn' || t === 'Character';
+}
+
+/** Grundtypen, die ein Component sind. */
+export function isComponentBase(t: BaseType): boolean {
+  return t === 'ActorComponent' || t === 'SceneComponent';
+}
 
 export type MultiplayerStatus = 'ja' | 'eingeschraenkt' | 'nein' | 'lokal';
 export interface Multiplayer {
@@ -50,6 +60,8 @@ export interface Slots {
   beginPlay?: string[];
   tick?: string[];
   definitions?: string[];
+  /** Code in EndPlay (bzw. NativeDestruct bei Widgets). */
+  endPlay?: string[];
   replicated?: string[];
   /** Schnittstellen (I…), die die Klasse zusätzlich zur Unreal-Basisklasse erfüllt. */
   interfaces?: string[];
@@ -57,6 +69,43 @@ export interface Slots {
 }
 
 export type FeatureGroup = 'system' | 'thema' | 'allgemein';
+
+/** Wertart einer Input Action (Enhanced Input). */
+export type InputValueType = 'bool' | 'axis1d' | 'axis2d';
+
+/** Eine Standardtaste einer Input Action. Landet im erzeugten Mapping Context, nie fest in der Logik. */
+export interface InputKeyDef {
+  /** Name des FKey, z. B. W, SpaceBar, Mouse2D, MouseWheelAxis, Gamepad_Left2D. */
+  taste: string;
+  /** Achsen umkehren (Modifier Negate), z. B. X oder Y. */
+  negieren?: 'X' | 'Y' | 'XY';
+  /** X und Y tauschen (Modifier Swizzle YXZ), z. B. für W/S auf einer 2D-Achse. */
+  tauschen?: boolean;
+}
+
+export interface InputBindingDef {
+  ereignis: 'Started' | 'Triggered' | 'Ongoing' | 'Completed' | 'Canceled';
+  /** Member-Funktion mit Signatur void Name(const FInputActionValue& Value), kommt aus dem Baustein. */
+  funktion: string;
+}
+
+/** Input Action, die der Generator samt Asset-Pfad, Mapping und Ersatz zur Laufzeit erzeugt. */
+export interface InputActionDef {
+  name: string;
+  label: string;
+  typ: InputValueType;
+  gruppe: string;
+  tasten: InputKeyDef[];
+  bindungen: InputBindingDef[];
+}
+
+/** Gruppe von Input Actions mit eigenem Mapping Context, einzeln an- und abschaltbar. */
+export interface InputGroupDef {
+  name: string;
+  prioritaet: number;
+  /** Mapping Context gleich beim PushInput hinzufügen. */
+  beimStartAktiv: boolean;
+}
 
 /** Baustein, in der Oberfläche „Funktion“. */
 export interface Feature {
@@ -74,6 +123,8 @@ export interface Feature {
   parameter: ParamDef[];
   ausgaben: OutputDef[];
   slots: Slots;
+  eingabeGruppen?: InputGroupDef[];
+  eingaben?: InputActionDef[];
 }
 
 export interface Preset {
