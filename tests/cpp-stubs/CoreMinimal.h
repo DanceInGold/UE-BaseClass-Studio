@@ -54,6 +54,7 @@ public:
 	FString& operator+=(const FString&) { return *this; }
 	void Reset() {}
 	bool Split(const FString&, FString* Left, FString* Right) const { return false; }
+	bool RemoveFromEnd(const FString&) { return false; }
 	bool IsNumeric() const { return false; }
 	bool operator<(const FString&) const { return false; }
 };
@@ -254,6 +255,7 @@ public:
 	template <typename U> void AddUnique(U&&) {}
 	T& AddDefaulted_GetRef() { return *Data; }
 	bool Contains(const T&) const { return false; }
+	int32 Find(const T&) const { return -1; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
 	void Init(const T&, int32) {}
 	void Reserve(int32) {}

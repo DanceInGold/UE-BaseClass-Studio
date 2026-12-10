@@ -16,6 +16,7 @@ public:
 	virtual void Activate(bool bReset = false) {}
 	virtual void Deactivate() {}
 	void RegisterComponent() {}
+	void MarkRenderStateDirty() {}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}
 	FActorComponentTickFunction PrimaryComponentTick;
 protected:
@@ -27,6 +28,11 @@ public:
 /** In Unreal aus UObject/UObjectGlobals.h, das über diesen Header mitkommt. */
 template <typename T>
 T* NewObject(UObject* Outer = nullptr, FName Name = FName())
+{
+	return nullptr;
+}
+template <typename T>
+T* NewObject(UObject* Outer, const UClass* Class, FName Name = FName())
 {
 	return nullptr;
 }

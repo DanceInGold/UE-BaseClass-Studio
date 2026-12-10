@@ -68,7 +68,7 @@ Dann **In Projekt schreiben**. Die `.Build.cs` deines Moduls braucht für das Te
 PublicDependencyModuleNames.AddRange(new string[] { "UMG", "Slate", "SlateCore", "InputCore", "Niagara" });
 ```
 
-`Niagara` braucht das neue Turmsystem für die Effekte an den Sockets.
+`Niagara` braucht das Turmsystem für die Effekte an den Sockets. Volumen-Effekte (VDB) und Actor-Effekte brauchen kein weiteres Modul.
 
 Editor schließen und das Projekt bauen: unter Windows in Visual Studio oder Rider (*Development Editor*), unter macOS in Xcode oder Rider. Danach den Editor wieder öffnen.
 
@@ -82,9 +82,20 @@ Editor schließen und das Projekt bauen: unter Windows in Visual Studio oder Rid
 2. **Erfassungssystem:** *Add* > `DetectionComponent`. An einen Mast oder die Brücke hängen, damit die Position stimmt. Im Details-Panel:
    - `TargetTag` = `Enemy`
    - `ScanRadius` = z. B. `8000` (80 m), für den ersten Test lieber großzügig
-3. **Turmsystem:** Die Teile des Turms als eigene Static Meshes ins Schiff hängen und so verschachteln wie in Blender, z. B. `SM_Drehkranz` unter `SM_Sockel`, `SM_Rohr` unter `SM_Drehkranz`. Alle auf *Movable*. Dann *Add* > `TurretComponent` (am besten unter den Sockel).
-   - In den Details der Komponente **Create Sockets From Meshes** drücken. Jeder `SOCKET_`-Empty aus Blender wird ein Eintrag, der Typ ist aus dem Namen geraten.
-   - Pro Eintrag den **Typ** prüfen und das **bewegliche Teil** wählen: an der Gierachse den Drehkranz, an der Nickachse das Rohr oder die Wiege.
+3. **Turmsystem:** Erst *Add* > `TurretComponent` dort, wo der Turm sitzen soll. Dann die Teile des Turms als eigene Static Meshes **unter die `TurretComponent`** ziehen und so verschachteln wie in Blender, z. B. `SM_Sockel` direkt unter der Komponente, `SM_Drehkranz` unter `SM_Sockel`, `SM_Rohr` unter `SM_Drehkranz`. Alle auf *Movable*.
+
+   ```text
+   BP_Schiff
+    ├─ ... (Rumpf und Rest, taucht in den Listen nicht auf)
+    └─ TurretComponent
+        └─ SM_Sockel
+            └─ SM_Drehkranz
+                └─ SM_Rohr
+   ```
+
+   - In den Details der Komponente **Create Sockets From Meshes** drücken. Jeder `SOCKET_`-Empty der Meshes unter dem Turm wird ein Eintrag, der Typ ist aus dem Namen geraten.
+   - Pro Eintrag den **Typ** prüfen und das **bewegliche Teil** wählen: an der Gierachse den Drehkranz, an der Nickachse das Rohr oder die Wiege. Die Dropdowns zeigen nur die Meshes und Sockets unter der `TurretComponent`, nicht die des ganzen Schiffs.
+   - Am Austrittspunkt die **Effektart** wählen (`EffectType`): *Niagara system*, *Volume* für eine VDB-Sequenz als Sparse Volume Texture oder *Actor* für andere gebackene Simulationen wie einen Geometry Cache aus Alembic. Wie das Volumen-Material aussieht, steht in [Preset Turmsystem](../presets/turm.md#effekte-niagara-volumen-vdb-oder-actor).
    - Für einen ersten Test reichen eine Gierachse (`MinAngle` −120, `MaxAngle` 120) und eine Nickachse (`MinAngle` −5, `MaxAngle` 60). Die Ruhelage ist die Stellung im Blueprint.
    - Wie die Meshes und Sockets in Blender aussehen müssen und was jeder Socket-Typ kann, steht in [Preset Turmsystem](../presets/turm.md).
    - Noch keine Meshes aus Blender? Zwei Würfel aus dem Editor gehen auch. Dann fehlen die Sockets, und du legst die Einträge von Hand an, sobald die Meshes Sockets haben (Static-Mesh-Editor, *Socket Manager*).
@@ -106,13 +117,14 @@ Spiel starten (*Play in Editor*), als deine normale Spielfigur, nicht im Schiff.
 | `bcs.Detection.Debug 1` | Kreis für die Reichweite, Linien zu allen erfassten Zielen, das gewählte rot |
 | `bcs.Detection.List` | Im Output Log: Status `Detected` oder `Tracking` und die Liste der Ziele mit Abstand |
 | `bcs.Detection.Select Nord` | Das Ziel mit `Nord` im Namen wird gewählt (Status `Tracking`) |
-| `bcs.Turret.Sockets` | Jeder Socket mit Typ, `socket found 1` und `pivot 1` bei den Achsen. Eine 0 heißt: Name oder bewegliches Teil stimmt nicht |
+| `bcs.Turret.Sockets` | Oben die Meshes unter der `TurretComponent`, dann jeder Socket mit Typ, `socket found 1` und `pivot 1` bei den Achsen. Eine 0 heißt: Name oder bewegliches Teil stimmt nicht |
 | `bcs.Turret.Targets` | Das genutzte Erfassungssystem und genau die Ziele, die auch `bcs.Detection.List` zeigt |
 | `bcs.Turret.Debug 1` | Achsgrenzen, Blickrichtung, Austrittspunkte, Sperrzonen und eine Linie zum Ziel |
 | `bcs.Turret.Aim Ost` | Drehkranz und Rohr richten sich auf `Ziel_Ost` aus |
 | `bcs.Turret.Aim Wuerfel` | Ein Actor **ohne** Tag `Enemy` wird abgelehnt: `no detected actor matches` |
 | `bcs.Turret.List` | Im Output Log: Ziel, Winkel, ausgerichtet, Ruhelage, Munition, Grund für eine Auslösesperre |
 | `bcs.Turret.AimClear` | Ziel frei, das Turmsystem fährt **sofort** in die Ruhelage und bleibt dort, bis ein neues Ziel kommt |
+| `bcs.Turret.Effect all` | Effekt und Sound an allen Austrittspunkten und Auswürfen, ohne auszulösen. So prüfst du Niagara, Volumen und Actor getrennt vom Rest |
 | `bcs.Turret.Fire` | Einmal auslösen mit Effekt, Rückstoß und Hülse, sonst steht der Grund im Log |
 
 Wenn das klappt, ist bewiesen, dass beide Komponenten ohne Possession laufen.
@@ -218,6 +230,8 @@ Helfer in der Konsole:
 | Terminal leer, `bcs.Terminal.List` zeigt keinen Actor oder deine Spielfigur | Weder `TargetActor` noch `TargetActorTag` gesetzt, oder der Tag am Schiff fehlt bzw. ist anders geschrieben. Tag prüfen oder *Set Terminal Actor* aufrufen |
 | Karte zeigt das Schiff, aber keine Kontakte | `bcs.Detection.List` prüfen. Leer: Tag der Ziele stimmt nicht mit `TargetTag` überein oder `ScanRadius` zu klein |
 | Klick tut nichts | Widget nicht *Visible*, kein Eingabemodus für UI (Weg A) oder keine Widget Interaction Component (Weg B) |
+| Dropdowns am Turmsystem leer oder Log `is not attached below the turret component` | Die Turm-Meshes hängen nicht unter der `TurretComponent`. Im Blueprint darunter ziehen |
+| Volumen-Effekt nicht zu sehen | `bcs.Turret.Effect all` und das Output Log prüfen. Material muss *Material Domain* Volume haben, `VolumeEndFrame` größer als `VolumeStartFrame`, Größe über `VolumeTransform` |
 | Turmsystem dreht sich nicht | `bcs.Turret.Sockets`: ein Socket nicht gefunden oder `pivot 0` (kein bewegliches Teil gewählt). `bcs.Turret.Targets`: Ziel nicht in der Liste des Erfassungssystems. Oder das Ziel liegt außerhalb von `MinAngle`/`MaxAngle` bzw. in einer Sperrzone |
 | `bcs.Terminal.HandOver` meldet 0 angenommen | Das Turmsystem lehnt Ziele ab, die nicht in der Liste seines Erfassungssystems stehen. Hat der Turm ein eigenes Erfassungssystem, zählt nur dessen Liste |
 | Dreht sich um die falsche Achse | Empty in Blender nicht mit X nach vorn und Z nach oben. *Axis* und *Forward* am Socket-Eintrag einstellen |
