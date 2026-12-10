@@ -10,6 +10,11 @@ public:
 	bool IsLookInputIgnored() const { return false; }
 	virtual void SetIgnoreMoveInput(bool bNewMoveInput) {}
 	virtual void SetIgnoreLookInput(bool bNewLookInput) {}
-	APawn* GetPawn() const { return nullptr; }
+	/** Wie in UE 5.8: liefert eine Referenz auf TObjectPtr. Ein ?: mit APawn* auf der anderen Seite ist mehrdeutig. */
+	const TObjectPtr<APawn>& GetPawn() const { return Pawn; }
+	template <class T> T* GetPawn() const { return nullptr; }
+protected:
+	TObjectPtr<APawn> Pawn;
+public:
 	bool IsLocalController() const { return true; }
 };
