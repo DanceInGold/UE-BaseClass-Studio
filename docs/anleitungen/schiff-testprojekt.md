@@ -106,15 +106,27 @@ Heißt dein Projekt nicht `ShipTest`, vorher in der `.bcsproj` das Feld `"module
 
 ### Module in der Build.cs
 
-Öffne `Source/ShipTest/ShipTest.Build.cs` und ergänze die Liste so:
+Öffne `Source/ShipTest/ShipTest.Build.cs`. Am sichersten ersetzt du den **ganzen Inhalt** durch diese Datei (bei anderem Projektnamen `ShipTest` an beiden Stellen ersetzen):
 
 ```csharp
-PublicDependencyModuleNames.AddRange(new string[] {
-    "Core", "CoreUObject", "Engine", "InputCore",
-    "EnhancedInput", "AssetRegistry",
-    "UMG", "Slate", "SlateCore"
-});
+using UnrealBuildTool;
+
+public class ShipTest : ModuleRules
+{
+    public ShipTest(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+        PublicDependencyModuleNames.AddRange(new string[] {
+            "Core", "CoreUObject", "Engine", "InputCore",
+            "EnhancedInput", "AssetRegistry",
+            "UMG", "Slate", "SlateCore"
+        });
+    }
+}
 ```
+
+Die Datei ist C#: Ein fehlendes Komma, Anführungszeichen oder eine Klammer lässt das Unreal Build Tool abbrechen, bevor überhaupt C++ übersetzt wird. Die Meldung steht dann im Ausgabefenster der IDE oder in `%LOCALAPPDATA%\UnrealBuildTool\Log.txt` (Windows) bzw. `~/Library/Application Support/Epic/UnrealBuildTool/Log.txt` (macOS), nicht im Log des Editors.
 
 `EnhancedInput` brauchen alle Klassen mit Tasten, `AssetRegistry` der Knopf, der die Input-Assets anlegt.
 
@@ -127,7 +139,7 @@ Editor geschlossen lassen und das Projekt bauen:
 
 Danach den Editor öffnen.
 
-> Schlägt der Build fehl, schick die Fehlermeldungen aus dem Ausgabefenster der IDE oder die Datei `Saved/Logs/ShipTest.log`.
+> Schlägt der Build fehl, schick die Fehlermeldungen aus dem Ausgabefenster der IDE oder die `Log.txt` des Unreal Build Tool (Pfad oben). `Saved/Logs/ShipTest.log` ist das Log des Editors und enthält keine Build-Fehler.
 
 ## 4. Input-Assets anlegen (einmal)
 
