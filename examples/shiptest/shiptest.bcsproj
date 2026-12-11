@@ -9,6 +9,7 @@
       "baseType": "ActorComponent",
       "features": {
         "sm_core": {},
+        "sm_stabilize": {},
         "sm_input": {},
         "sm_debug": {}
       }

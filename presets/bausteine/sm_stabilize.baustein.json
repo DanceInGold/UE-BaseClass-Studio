@@ -1,0 +1,74 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sm_stabilize",
+  "label": "Wasserlage beruhigen",
+  "beschreibung": "Nur mit Physik (Water-Plugin, BuoyancyComponent): dämpft das Auf und Ab (Tauchen) sowie Rollen und Stampfen, ohne die Fahrt zu bremsen. Wirkt nur auf die senkrechte Geschwindigkeit und die Drehung um Längs- und Querachse, nicht auf Vortrieb und Kurs. Dazu eine Obergrenze für die senkrechte Geschwindigkeit gegen starkes Springen. Alles im Details-Panel und zur Laufzeit mit bcs.<Kurzname>.Damping einstellbar.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "sm_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Wirkt dort, wo die Physik des Rumpfs gerechnet wird. Für Multiplayer gilt dasselbe wie für die Schiffsbewegung."
+  },
+  "parameter": [
+    {
+      "key": "heave",
+      "label": "Dämpfung Auf und Ab",
+      "typ": "float",
+      "standard": 1.0,
+      "min": 0,
+      "einheit": "1/s"
+    },
+    {
+      "key": "heaveLimit",
+      "label": "Größte senkrechte Geschwindigkeit (0 = aus)",
+      "typ": "float",
+      "standard": 100,
+      "min": 0,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "roll",
+      "label": "Dämpfung Rollen",
+      "typ": "float",
+      "standard": 0.8,
+      "min": 0,
+      "einheit": "1/s"
+    },
+    {
+      "key": "pitch",
+      "label": "Dämpfung Stampfen",
+      "typ": "float",
+      "standard": 1.5,
+      "min": 0,
+      "einheit": "1/s"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Calms the ship in the water: damps heave, roll and pitch of the simulating hull without braking forward speed. Physics only. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Water\")\nbool bStabilizeInWater = true;",
+      "/** Damping of the vertical speed (heave) per second. 0 = off, 1 = loses about 63 percent of its vertical speed per second, 3 = very calm. Does not touch the forward speed. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Water\", meta=(ClampMin=\"0\", UIMax=\"5\", EditCondition=\"bStabilizeInWater\"))\nfloat HeaveDamping = {{param.heave}};",
+      "/** Vertical speed above this is cut back quickly, against strong bouncing. In cm/s, 0 = no limit. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Water\", meta=(ClampMin=\"0\", Units=\"cm/s\", EditCondition=\"bStabilizeInWater\"))\nfloat MaxHeaveSpeed = {{param.heaveLimit}};",
+      "/** Damping of the roll rate (about the length axis) per second. The heel in turns stays, it only builds up a little slower. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Water\", meta=(ClampMin=\"0\", UIMax=\"5\", EditCondition=\"bStabilizeInWater\"))\nfloat RollDamping = {{param.roll}};",
+      "/** Damping of the pitch rate (bow up and down) per second. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Water\", meta=(ClampMin=\"0\", UIMax=\"5\", EditCondition=\"bStabilizeInWater\"))\nfloat PitchDamping = {{param.pitch}};"
+    ],
+    "publicFunctions": [
+      "/** Sets all water damping values at once, e.g. from a Blueprint or for tuning while playing. */\nUFUNCTION(BlueprintCallable, Category=\"Ship|Water\")\nvoid SetWaterDamping(float NewHeave, float NewRoll, float NewPitch, float NewMaxHeaveSpeed = -1.f);"
+    ],
+    "protectedFunctions": [
+      "/** Damps heave, roll and pitch of the simulating hull. Called from StepShip in physics mode. */\nvoid StabilizeInWater(UPrimitiveComponent* Body, float DeltaTime);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetWaterDamping(float NewHeave, float NewRoll, float NewPitch, float NewMaxHeaveSpeed)\n{\n\tHeaveDamping = FMath::Max(NewHeave, 0.f);\n\tRollDamping = FMath::Max(NewRoll, 0.f);\n\tPitchDamping = FMath::Max(NewPitch, 0.f);\n\tif (NewMaxHeaveSpeed >= 0.f)\n\t{\n\t\tMaxHeaveSpeed = NewMaxHeaveSpeed;\n\t}\n}",
+      "void {{Class}}::StabilizeInWater(UPrimitiveComponent* Body, float DeltaTime)\n{\n\tconst AActor* Owner = GetOwner();\n\tif (!bStabilizeInWater || !Body || !Owner || DeltaTime <= 0.f)\n\t{\n\t\treturn;\n\t}\n\t// Never take away more than 90 percent of a rate in one step, so strong damping cannot overshoot\n\tconst float MaxShare = 0.9f / DeltaTime;\n\n\t// Heave: only the world vertical speed, the forward and sideways speed stay untouched\n\tconst float VerticalSpeed = static_cast<float>(Body->GetPhysicsLinearVelocity().Z);\n\tfloat HeaveAccel = -FMath::Min(HeaveDamping, MaxShare) * VerticalSpeed;\n\tif (MaxHeaveSpeed > 0.f && FMath::Abs(VerticalSpeed) > MaxHeaveSpeed)\n\t{\n\t\tconst float Excess = FMath::Abs(VerticalSpeed) - MaxHeaveSpeed;\n\t\tHeaveAccel -= FMath::Sign(VerticalSpeed) * Excess * 0.5f / DeltaTime;\n\t}\n\tHeaveAccel = FMath::Clamp(HeaveAccel, -FMath::Abs(VerticalSpeed) * MaxShare, FMath::Abs(VerticalSpeed) * MaxShare);\n\tBody->AddForce(FVector::UpVector * HeaveAccel, NAME_None, true);\n\n\t// Roll and pitch: damp the turn rate about the ship's length and cross axis, the yaw stays with the rudder\n\tconst FVector AngularVelocity = Body->GetPhysicsAngularVelocityInRadians();\n\tconst FVector LengthAxis = Owner->GetActorForwardVector();\n\tconst FVector CrossAxis = Owner->GetActorRightVector();\n\tconst float RollRate = static_cast<float>(FVector::DotProduct(AngularVelocity, LengthAxis));\n\tconst float PitchRate = static_cast<float>(FVector::DotProduct(AngularVelocity, CrossAxis));\n\tconst FVector Torque = LengthAxis * (-FMath::Min(RollDamping, MaxShare) * RollRate) + CrossAxis * (-FMath::Min(PitchDamping, MaxShare) * PitchRate);\n\tBody->AddTorqueInRadians(Torque, NAME_None, true);\n}"
+    ]
+  }
+}

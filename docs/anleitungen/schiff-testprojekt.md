@@ -277,6 +277,39 @@ Fang **ohne Wasser** an. So siehst du zuerst, ob Steuerung, Platz und Kamera sti
 
 > Die Pontoon-Werte sind Startwerte zum Ausprobieren. Wie gut ein Rumpf schwimmt, hängt von deiner Form ab. Mit `bcs.ShipMovement.Debug 1` siehst du, ob die Komponente im Modus *Physics* läuft.
 
+### 6.3 Schiff wippt zu stark: Wasserlage beruhigen
+
+*Linear Damping* am Rumpf bremst jede Bewegung, also auch die Fahrt. Darum hat die `ShipMovementComponent` den Baustein **Wasserlage beruhigen** (`sm_stabilize`, Standard an). Er dämpft nur die **senkrechte Geschwindigkeit** und die Drehung um **Längs- und Querachse** (Rollen, Stampfen). Vortrieb, Seitenwiderstand und Kurs bleiben unberührt. Er wirkt nur mit Physik.
+
+| Einstellung (Kategorie *Ship › Water*) | Standard | Wirkung |
+|---|---|---|
+| `bStabilizeInWater` | an | An/Aus |
+| `HeaveDamping` | 1,0 | Dämpfung Auf und Ab pro Sekunde. 1 nimmt pro Sekunde etwa zwei Drittel der senkrechten Geschwindigkeit weg, 3 ist sehr ruhig |
+| `MaxHeaveSpeed` | 100 cm/s | Darüber wird die senkrechte Geschwindigkeit schnell abgebaut. Gegen starkes Springen. 0 = keine Grenze |
+| `RollDamping` | 0,8 | Dämpfung Rollen. Die Krängung in der Kurve bleibt, sie baut sich nur etwas langsamer auf |
+| `PitchDamping` | 1,5 | Dämpfung Stampfen (Bug auf und ab) |
+
+So stellst du es ein, ohne das Spiel zu beenden:
+
+```text
+bcs.ShipMovement.Stabilize 0              zum Vergleich aus
+bcs.ShipMovement.Stabilize 1              wieder an
+bcs.ShipMovement.Damping                  aktuelle Werte ins Output Log
+bcs.ShipMovement.Damping 2 1 2.5          Auf/Ab 2, Rollen 1, Stampfen 2,5
+bcs.ShipMovement.Damping 2 1 2.5 60       dazu höchstens 60 cm/s senkrecht
+bcs.ShipMovement.List                     zeigt senkrechte Geschwindigkeit, Roll- und Stampfrate
+```
+
+Gefallen dir Werte, trägst du sie im `BP_Ship` an der `ShipMovementComponent` ein. Konsolenwerte gelten nur bis zum Ende des Spiels.
+
+Damit es gar nicht erst stark wippt, hilft auch:
+
+- Am Rumpf *Linear Damping* zurück auf 0,1 und *Angular Damping* auf 0,5 bis 1. Die Dämpfung macht jetzt die Komponente.
+- Mehr und **kleinere Pontoons** statt weniger großer. Wenige große Pontoons tauchen ruckartig ein und aus und schaukeln das Schiff auf.
+- Die Pontoons nicht unter, sondern **auf Höhe der Wasserlinie** setzen. Liegen sie tief, drückt der Auftrieb das Schiff hoch und es springt.
+
+> Ob die Werte für deinen Rumpf passen, lässt sich nur im Spiel sehen. Fang mit den Standardwerten an und erhöhe `HeaveDamping` und `PitchDamping` in Schritten von 0,5.
+
 ## 7. Spielfigur und GameMode
 
 1. *Add* > *Blueprint Class* > Elternklasse **CrewCharacter**, Name `BP_CrewCharacter`. Keine Änderung nötig. Die Kamera sitzt schon auf Augenhöhe.
@@ -436,7 +469,8 @@ Eigene Assets an anderer Stelle trägst du in den Details der Komponente unter *
 | Schiff fährt seitwärts oder rückwärts | Rumpf zeigt nicht nach +X. Meshes im Blueprint um 90° drehen, nicht den Actor im Level |
 | Warnung *Move Mode is Physics, but the root component does not simulate physics* | `MoveMode` auf *Physics*, aber der Rumpf simuliert nicht. *Simulate Physics* am Rumpf an, oder `MoveMode` *Auto* |
 | Mit Wasser: Schiff kommt kaum auf Fahrt | *Apply Drag Forces In Water* an der Buoyancy ausschalten, *Linear Damping* am Rumpf verkleinern |
-| Mit Wasser: Schiff sinkt oder springt | Pontoons zu klein oder zu groß, siehe 6.2 |
+| Mit Wasser: Schiff sinkt | Pontoons zu klein, siehe 6.2 |
+| Mit Wasser: Schiff wippt oder springt | *Wasserlage beruhigen*, siehe 6.3. Nicht *Linear Damping* erhöhen, das bremst auch die Fahrt |
 | Figur rutscht über das Deck | Deck zu schräg oder das Deck ist kein Teil des Schiffs-Blueprints. `bcs.Crew.Debug 1` zeigt den Untergrund |
 | Beim Verlassen von HELM steht die Figur woanders als erwartet | `bcs.TerminalStation.ExitTest HELM` und `bcs.TerminalStation.Debug 1` zeigen, wo die Figur landen würde. `ExitOffset` auf eine freie Stelle hinter dem Pult setzen |
 | V startet die Drohne nicht | Du bist weiter als `ActivationRange` vom Schiff weg, oder die Drohne ist abgeschaltet. `bcs.DroneCamera.List` |

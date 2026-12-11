@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "ship_movement",
   "label": "Schiffsbewegung",
   "beschreibung": "Realistisch träge Schiffsbewegung mit Maschine, Ruder, Drehkreis und Krängung. Kompatibel mit dem Water-Plugin und der BuoyancyComponent (Kräfte auf die simulierende Wurzel), läuft ohne Wasser kinematisch. Steuerung über generierte Input Actions, die ein Terminal-Platz beim Possessen übernimmt.",
@@ -10,11 +10,13 @@
   "klassenGruppe": "Ship",
   "funktionen": [
     "sm_core",
+    "sm_stabilize",
     "sm_input",
     "sm_debug"
   ],
   "standardAktiv": [
     "sm_core",
+    "sm_stabilize",
     "sm_input",
     "sm_debug"
   ],

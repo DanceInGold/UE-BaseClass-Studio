@@ -17,6 +17,7 @@ Wie man alles zusammen in einem neuen Projekt testet: [Anleitung: Schiff-Testpro
 | Baustein | Std. | Inhalt |
 |---|---|---|
 | **Bewegung** `sm_core` | ✓ | Maschine mit Hoch- und Herunterfahrzeit, Fahrt aus Schub und quadratischem Wasserwiderstand (Zeit bis 90 % Höchstfahrt), Auslaufen, Ruder mit Grad pro Sekunde, Drehkreis und Drehträgheit, Fahrtverlust in der Kurve, Krängung in oder aus der Kurve. Mit Physik als Beschleunigungen auf die simulierende Wurzel (verträgt sich mit Water-Plugin und BuoyancyComponent), sonst kinematisch. Ausgaben `SpeedKnots`, `Throttle`, `Rudder`, `Heel`, `Heading`, `TurnRate` u. a. Funktionen `SetThrottleOrder`, `SetRudderOrder`, `CenterRudder`, `AllStop`, `SetSpeedKnots` |
+| **Wasserlage beruhigen** `sm_stabilize` | ✓ | Nur mit Physik: dämpft senkrechte Geschwindigkeit, Rollen und Stampfen, ohne die Fahrt zu bremsen (`HeaveDamping`, `MaxHeaveSpeed`, `RollDamping`, `PitchDamping`, `bStabilizeInWater`). `bcs.ShipMovement.Stabilize`, `.Damping` zum Einstellen im Spiel |
 | **Steuerung** `sm_input` | ✓ | Gruppe *Ship* (Priorität 1): Fahrhebel W/S, Ruder D/A, Ruder mittschiffs R, Alle Maschinen stopp X. Erfüllt `IBcsControllable` |
 | **Debug** `sm_debug` | ✓ | Anzeige über dem Schiff, Fahrtpfeil, Ruderlinie, Drehkreis. `bcs.ShipMovement.List`, `.Throttle`, `.Rudder`, `.Speed`, `.Stop`, `.Control`, `LogShipMovement` |
 
