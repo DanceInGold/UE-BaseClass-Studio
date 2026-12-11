@@ -2,6 +2,8 @@
 
 Stand: **Systembasis**, **vierzehn Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
 
+**Schnell nachschlagen:** [Kurzreferenz](kurzreferenz.md) mit Schnittstellen aller Presets auf einer Seite und „Um X einzustellen, ändere Y“.
+
 Legende in den Tabellen:
 
 - **Std.**: beim Wählen des Presets standardmäßig aktiv.
