@@ -175,7 +175,7 @@ Pro Instanz gibt es `bDrawDebug` im Details-Panel, aus Blueprints `LogTerminal()
 
 ## Im Editor testen
 
-Die Schritte für ein bestehendes Schiff stehen in der [Anleitung Schiff-Test](../anleitungen/schiff-test.md). Kurz:
+Die Schritte im Schiff-Testprojekt, mit Steuerstand und Live-Status, stehen in der [Anleitung HELM-Terminal testen](../anleitungen/terminal-helm-test.md). Kurz:
 
 1. In der App `TerminalWidget` (Terminal), `TerminalMapContent` und `TerminalStatusContent` (Terminal-Inhalt, beim Status *Kontaktkarte* aus- und *Live-Status* einschalten) anlegen, ins Projekt schreiben, *Development Editor* bauen.
 2. Widget Blueprints `WBP_Map` (Elternklasse `TerminalMapContent`) und `WBP_Status` (Elternklasse `TerminalStatusContent`, Text `StatusListText`) anlegen.

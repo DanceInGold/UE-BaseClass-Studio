@@ -766,7 +766,7 @@ describe('Preset Terminal-Inhalt', () => {
     ]) {
       expect(h).toContain(`FName ${prop} = TEXT("${value}");`);
     }
-    expect(cpp).toContain('BcsTerminal::CallFunction(Source, TEXT("ToggleDrone"), GetOwningPlayer())');
+    expect(cpp).toContain('BcsTerminal::CallFunction(Source, TEXT("ToggleDrone"), Player)');
   });
 
   it('HELM zeichnet Kompassband, Kompassrose, Krängung, Ruder, Fahrhebel und Text, jedes Teil abschaltbar', () => {
@@ -950,7 +950,8 @@ describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfig
 
   it('hat keine fest eingebauten Tasten in der Spiellogik, nur als Standard der Input-Assets', () => {
     for (const f of r.files.filter((x) => x.path.endsWith('.cpp'))) {
-      expect(f.content, f.path).not.toMatch(/EKeys::/);
+      // Klicks auf Reiter im Terminal sind Bedienung der Oberfläche, keine Spieltaste
+      expect(f.content.replace(/GetEffectingButton\(\) == EKeys::LeftMouseButton/g, ''), f.path).not.toMatch(/EKeys::/);
       expect(f.content, f.path).not.toMatch(/IsInputKeyDown|WasInputKeyJustPressed/);
       // Tastennamen stehen nur in MapDefaultKeys
       const outside = f.content.replace(/void \w+::MapDefaultKeys[\s\S]*?\n\}/, '');

@@ -56,6 +56,35 @@
         "h_ue_damage": {},
         "h_debug": {}
       }
+    },
+    {
+      "name": "TerminalWidget",
+      "preset": "terminal",
+      "baseType": "UserWidget",
+      "features": {
+        "tm_core": {},
+        "tm_debug": {}
+      }
+    },
+    {
+      "name": "TerminalHelmContent",
+      "preset": "terminal_content",
+      "baseType": "UserWidget",
+      "features": {
+        "tc_core": {},
+        "tc_helm": {},
+        "tc_debug": {}
+      }
+    },
+    {
+      "name": "TerminalStatusContent",
+      "preset": "terminal_content",
+      "baseType": "UserWidget",
+      "features": {
+        "tc_core": {},
+        "tc_status": {},
+        "tc_debug": {}
+      }
     }
   ]
 }

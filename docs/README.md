@@ -37,7 +37,7 @@ flowchart TD
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
 | [Anleitung: Schiff-Testprojekt](anleitungen/schiff-testprojekt.md) | Neues Projekt mit fahrbarem Schiff, Ego-Spielfigur, possessbarem HELM-Platz, Drohnenkamera, Wasserphysik und Lebenspunkten Schritt für Schritt testen |
-| [Anleitung: Schiff-Test](anleitungen/schiff-test.md) | Terminal, Erfassungs- und Turmsystem in einem bestehenden Schiff-Blueprint testen, ohne Possession |
+| [Anleitung: HELM-Terminal testen](anleitungen/terminal-helm-test.md) | Terminal mit Steuerstand (HELM) und Live-Status als Bildschirm an der Brücke des Schiff-Testprojekts einrichten und testen |
 
 ## Entschieden
 
