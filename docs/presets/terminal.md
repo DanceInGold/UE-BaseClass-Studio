@@ -87,6 +87,7 @@ Pro Klasse genau ein Inhaltstyp, die Typ-Bausteine schließen sich gegenseitig a
 | **Inhalt: Kontaktkarte** `tc_map` | ✓ | runde, zoombare Karte | `DetectedActors` | `MapRange`, `MinMapRange`, `MaxMapRange`, `ZoomStep`, `bHeadingUp`, Farben, `LabelFont`, `bScaleWithMap`, `PickRadius`, `GetContacts`, `SelectContact`, `SelectNextContact`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`. Layout optional: `ContactMap`, `ContactListText`, `SelectedContactText` |
 | **Inhalt: Lageanzeige** `tc_nav` | | Position, Lage, Kurs, Geschwindigkeit, Ruder, Fahrstufe | Transformation, `RudderAngle`, `Throttle` | `GetNavState`, Event `OnNavStateUpdated`. Layout optional: `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `DamagedBelow`, `GetSystemStatus`, Event `OnSystemStatusUpdated`. Layout optional: `StatusListText` |
+| **Inhalt: HELM** `tc_helm` | | Steuerstand: Kompassband, Kompassrose, Krängung im Querschnitt, Ruderlage, Fahrhebel und Fahrt, Drehrate, Drohne, Status | `Heading`, `SpeedKnots`, `MaxSpeedKnots`, `Throttle`, `OrderedThrottle`, `Rudder`, `OrderedRudder`, `MaxRudderAngle`, `Heel`, `TurnRate`, `DroneState`, `bOnline`, `HealthRatio`, `bDead` | Teile einzeln abschaltbar unter *Helm › Parts*, `TapeSpan`, `bRoseHeadingUp`, `HeelScale`, Farben, `LabelFont`, `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode`, Event `OnHelmStateUpdated`. Layout optional: Bereiche `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` und Texte `SpeedText`, `HeadingText`, `TurnRateText`, `RudderText`, `HeelText`, `ThrottleText`, `DroneText`, `HelmStatusText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | | | `bDrawDebug`, `Log<Kurzname>()`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
 
 Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Blueprint des Inhalts ein Element mit genau diesem Namen, wird es befüllt. Fehlt es, passiert nichts. Ohne `ContactMap` zeichnet die Karte über den ganzen Inhalt.
@@ -101,6 +102,35 @@ Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Bluepr
 - **Wählen:** Linksklick auf einen Kontakt, `SelectContact`, `SelectNextContact`. Die Wahl geht ans Terminal und damit an alle Fenster, das Erfassungssystem und das Turmsystem.
 - **Größe:** Marker, Linien, Namen und Klickradius wachsen mit der Karte (`bScaleWithMap`, `ReferenceMapRadius`), so sieht sie in jeder Fenstergröße gleich aus.
 - **Eigene Optik:** `bDrawMap` aus und im Widget-Blueprint mit `GetContacts` und `MapPositionToLocal` eigene Icons platzieren.
+
+## HELM
+
+Der Steuerstand für das Schiff. Er liest die Ausgaben der **Schiffsbewegung** und der **Drohnenkamera** und braucht sonst nichts. Ohne Schiffsbewegung nimmt er Kurs, Krängung und Fahrt aus der Lage und Geschwindigkeit des Actors.
+
+```
+┌──────────────────────── Kompassband ────────────────────────┐
+│  330    W    300 ... 030    N    030 ...      ▲ Kurs         │
+├────────────────────┬──────────────────────┬─────────────────┤
+│                    │  Krängung (Heck-     │  THR      KN    │
+│   Kompassrose      │  ansicht, Rumpf      │   █        █    │
+│   mit Kurs und     │  kippt, Skala oben)  │   █ ─ Befehl █  │
+│   Drehrate         ├──────────────────────┤   █        █    │
+│                    │  Ruderlage P ◄─► S   │  +60 %   12.4   │
+├────────────────────┴──────────────────────┴─────────────────┤
+│ SPD 12.4 kn   HDG 042   ROT +1.2   │ RUD +10   HEEL -3.1 ... │
+│ THR +60 %     DRONE Orbit           │ SYS 5/5 online  100 %  │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- **Kompassband** oben: zeigt `TapeSpan` Grad (Standard 90) um den Kurs, Striche alle 5°, Beschriftung alle 30° (N, E, S, W an den Hauptrichtungen), Steuerstrich in der Mitte.
+- **Kompassrose:** `bRoseHeadingUp` an (Standard) dreht die Rose, der Bug zeigt nach oben. Aus: Norden oben, das Schiffssymbol dreht sich. Der orange Bogen zeigt, wohin der Bug in zehn Sekunden zeigt (Drehrate).
+- **Krängung** als Querschnitt von hinten: Rumpf kippt um die Krängung, Wasserlinie bleibt waagerecht, Skala bis `HeelScale`. Zählt das Schiff die Rolle andersherum, `bInvertHeel` (*Erweitert*).
+- **Ruderlage:** Zeiger für das Ist-Ruder, orange Marke für das befohlene, Skala bis `MaxRudderAngle` der Schiffsbewegung. Steuerbord rechts.
+- **Fahrhebel und Fahrt:** links der Hebel von voll zurück bis voll voraus mit oranger Befehlsmarke, rechts die Fahrt bis `MaxSpeedKnots`.
+- **Textblock:** Fahrt, Kurs, Drehrate, Ruder, Krängung, Hebel, Drohne und Systeme. Ist ein System offline oder zerstört, steht die Zeile `SYS` in `WarningColor`.
+- **Drohne:** `ToggleDrone` startet oder holt die Drohne für den Spieler, der das Widget besitzt, `SwitchDroneMode` wechselt zwischen Umkreisen und Freiflug. Gedacht für Knöpfe im Widget-Blueprint.
+- **Eigene Aufteilung:** Ohne Layout gilt die Standardaufteilung oben. Wer es anders will, legt im Widget-Blueprint Elemente (z. B. leere *Border*) mit den Namen `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` an, das Teil wird dann genau dort gezeichnet. Einzelne Teile schaltet *Helm › Parts* ab, `bDrawHelm` aus zeichnet gar nichts und überlässt alles dem Blueprint (`GetHelmState`).
+- **Andere Namen:** Die Namen der gelesenen Werte stehen unter *Helm › Erweitert* (`HeadingField` usw.), falls eine eigene Komponente sie anders nennt.
 
 ## Kontakt an das Turmsystem übergeben
 
@@ -138,7 +168,8 @@ Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `Se
 | `bcs.<Inhalt>.List [Filter]` | z. B. `bcs.TerminalMap.List`: Zustand und Werte dieses Inhaltstyps |
 | `bcs.<Inhalt>.Refresh [Filter]` | liest den Inhalt sofort neu, auch wenn er gerade nicht sichtbar ist |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter> [Filter]` | zoomt die Karten |
-| `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, bei der Karte zusätzlich Klickradius um jeden Kontakt |
+| `bcs.TerminalHelm.Drone [toggle\|mode] [Filter]` | startet oder holt die Drohne des gezeigten Schiffs bzw. wechselt ihren Modus |
+| `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, bei der Karte zusätzlich Klickradius um jeden Kontakt, beim HELM Kurs, Fahrt, Ruder und Krängung |
 
 Pro Instanz gibt es `bDrawDebug` im Details-Panel, aus Blueprints `LogTerminal()` bzw. `Log<Kurzname>()`.
 
@@ -149,7 +180,8 @@ Die Schritte für ein bestehendes Schiff stehen in der [Anleitung Schiff-Test](.
 1. In der App `TerminalWidget` (Terminal), `TerminalMapContent` und `TerminalStatusContent` (Terminal-Inhalt, beim Status *Kontaktkarte* aus- und *Live-Status* einschalten) anlegen, ins Projekt schreiben, *Development Editor* bauen.
 2. Widget Blueprints `WBP_Map` (Elternklasse `TerminalMapContent`) und `WBP_Status` (Elternklasse `TerminalStatusContent`, Text `StatusListText`) anlegen.
 3. `WBP_Terminal` (Elternklasse `TerminalWidget`) mit leerem Layout, `TargetActorTag` = `Ship`, zwei Fenster `Left` (Map) und `Right` (Status, Map).
-4. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Map`, `bcs.Terminal.Select <Name>`, `bcs.Turret.List`.
+4. Für den Steuerstand zusätzlich `TerminalHelmContent` (*Kontaktkarte* aus, *HELM* an) und `WBP_Helm` anlegen, z. B. als Fenster `Full` oder als zweiten Inhalt im Fenster `Left`.
+5. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Map`, `bcs.Terminal.Select <Name>`, `bcs.Turret.List`.
 
 ## Ideen für später
 

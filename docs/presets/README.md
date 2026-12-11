@@ -54,7 +54,7 @@ flowchart TB
 | Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
 | Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | ⚪ lokal | [anzeige.md](anzeige.md) |
 | Terminal | User Widget | Bedienpult wie ein Computer: feste Fenster mit wechselbaren Inhalten (Reiter, Taste, Blueprint, Konsole), gemeinsame Auswahl eines Kontakts, Übergabe an das Turmsystem | Inhalte aus *Terminal-Inhalt* | 🟡 eingeschränkt | [terminal.md](terminal.md) |
-| Terminal-Inhalt | User Widget | Ein Inhalt für ein Terminal-Fenster: Kontaktkarte, Lageanzeige oder Live-Status (einer pro Klasse) | | 🟡 eingeschränkt | [terminal.md](terminal.md#inhalte) |
+| Terminal-Inhalt | User Widget | Ein Inhalt für ein Terminal-Fenster: Kontaktkarte, Lageanzeige, Live-Status oder HELM (einer pro Klasse) | | 🟡 eingeschränkt | [terminal.md](terminal.md#inhalte) |
 | Lebenspunkte und Schaden | Actor Component | Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch, Ersatz-Kollision, Reaktionen bei Zerstörung, Unreal-Schaden, Reparatur | Replikation (optional) | 🟢 ja | [health.md](health.md) |
 | Schiffsbewegung | Actor Component | Maschine, Ruder, Fahrt, Drehkreis, Krängung, mit Wasserphysik oder kinematisch, Tasten als Input Actions | | 🟡 eingeschränkt | [schiff-und-figur.md](schiff-und-figur.md#schiffsbewegung) |
 | Terminal-Platz (possessbar) | Scene Component | Platz mit fester Kameraposition, weicher Kamerafahrt, Steuerung übergeben, sicheres Verlassen bei Fahrt | | 🔴 nein | [schiff-und-figur.md](schiff-und-figur.md#terminal-platz-possessbar) |

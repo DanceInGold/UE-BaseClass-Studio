@@ -47,6 +47,7 @@ public:
 	FString(const TCHAR*) {}
 	const TCHAR* operator*() const { return u""; }
 	bool IsEmpty() const { return true; }
+	int32 Len() const { return 0; }
 	bool Contains(const FString&) const { return false; }
 	template <typename... Args>
 	static FString Printf(const TCHAR*, Args...) { return FString(); }
@@ -254,6 +255,7 @@ struct FMath
 	static double RadiansToDegrees(double A) { return A; }
 	template <typename T> static T Sign(T A) { return A > 0 ? T(1) : (A < 0 ? T(-1) : T(0)); }
 	static float Sqrt(float A) { return std::sqrt(A); }
+	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
 	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }

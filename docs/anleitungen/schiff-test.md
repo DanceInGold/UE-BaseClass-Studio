@@ -61,6 +61,7 @@ In der App diese Klassen anlegen. Die Namen sind Vorschläge, die Konsolenbefehl
 | `TerminalMapContent` | Terminal-Inhalt | User Widget | Standard: *Inhalt-Grundgerüst*, *Inhalt: Kontaktkarte*, *Debug* |
 | `TerminalStatusContent` | Terminal-Inhalt | User Widget | *Inhalt: Kontaktkarte* aus, *Inhalt: Live-Status* an |
 | `TerminalNavContent` | Terminal-Inhalt | User Widget | *Inhalt: Kontaktkarte* aus, *Inhalt: Lageanzeige* an (optional) |
+| `TerminalHelmContent` | Terminal-Inhalt | User Widget | *Inhalt: Kontaktkarte* aus, *Inhalt: HELM* an (Steuerstand, optional) |
 
 Dann **In Projekt schreiben**. Die `.Build.cs` deines Moduls braucht für das Terminal diese Module, die App zeigt das auch an:
 
@@ -139,6 +140,7 @@ Das Terminal besteht aus **Fenstern**, die fest sitzen und sich nicht schließen
    - `WBP_Map` mit Elternklasse `TerminalMapContent`. Mehr braucht es nicht: Ohne Layout zeichnet die Karte über den ganzen Inhalt. Wer eine Liste daneben möchte, legt eine *Horizontal Box* mit einem Border `ContactMap` (Fill 2) und einem Text `ContactListText` (Fill 1) an.
    - `WBP_Status` mit Elternklasse `TerminalStatusContent`, darin ein *Text* namens `StatusListText` (Schriftgröße etwa 18 bis 24, *Auto Wrap Text*).
    - Optional `WBP_Nav` mit Elternklasse `TerminalNavContent` und Texten `HeadingText`, `SpeedText`, `PositionText`.
+   - Optional `WBP_Helm` mit Elternklasse `TerminalHelmContent`. Das Layout darf leer bleiben, der Steuerstand zeichnet Kompass, Krängung, Ruder, Fahrhebel und Status selbst. Knöpfe für die Drohne rufen `ToggleDrone` bzw. `SwitchDroneMode`.
    - Bei `WBP_Map` in den *Class Defaults* `LabelFont` = z. B. `Roboto` setzen, sonst stehen auf der Karte keine Namen.
 2. **Terminal anlegen.** Widget Blueprint `WBP_Terminal` mit Elternklasse `TerminalWidget`. Das Layout darf **leer bleiben**: Für Standardpositionen legt das Terminal die Fenster selbst an. Vorschaugröße im Designer auf **Custom 1024 × 1024** stellen (für Weg B).
 3. Im Details-Panel von `WBP_Terminal` (*Class Defaults*):
