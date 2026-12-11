@@ -13,6 +13,8 @@ export const BASE_INFO: Record<BaseType, BaseInfo> = {
   ActorComponent: { label: 'Actor Component', cppClass: 'UActorComponent', include: 'Components/ActorComponent.h', prefix: 'U', hasTransform: false },
   SceneComponent: { label: 'Scene Component', cppClass: 'USceneComponent', include: 'Components/SceneComponent.h', prefix: 'U', hasTransform: true },
   UserWidget: { label: 'User Widget', cppClass: 'UUserWidget', include: 'Blueprint/UserWidget.h', prefix: 'U', hasTransform: false },
+  Pawn: { label: 'Pawn', cppClass: 'APawn', include: 'GameFramework/Pawn.h', prefix: 'A', hasTransform: true },
+  Character: { label: 'Character', cppClass: 'ACharacter', include: 'GameFramework/Character.h', prefix: 'A', hasTransform: true },
 };
 
 export interface ClassNames {
@@ -29,7 +31,7 @@ export interface ClassNames {
 }
 
 export function shortName(name: string): string {
-  return name.replace(/(Component|Widget|Actor|Content)$/, '') || name;
+  return name.replace(/(Component|Widget|Actor|Content|Character|Pawn)$/, '') || name;
 }
 
 export function classNames(name: string, baseType: BaseType): ClassNames {

@@ -19,5 +19,10 @@ public:
 	void SetSimulatePhysics(bool) {}
 	void SetPhysicsLinearVelocity(const FVector& NewVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	void SetCastShadow(bool) {}
+	FVector GetPhysicsLinearVelocity(FName BoneName = NAME_None) const { return FVector(); }
+	FVector GetPhysicsAngularVelocityInRadians(FName BoneName = NAME_None) const { return FVector(); }
+	void AddForce(const FVector& Force, FName BoneName = NAME_None, bool bAccelChange = false) {}
+	void AddTorqueInRadians(const FVector& Torque, FName BoneName = NAME_None, bool bAccelChange = false) {}
+	void SetMassOverrideInKg(FName BoneName = NAME_None, float MassInKg = 1.f, bool bOverrideMass = true) {}
 	virtual void SetMaterial(int32 ElementIndex, UMaterialInterface* Material) {}
 };

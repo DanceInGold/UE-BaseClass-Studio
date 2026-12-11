@@ -93,7 +93,7 @@ export function buildCatalog(presets: Preset[], features: Feature[]): Catalog {
 }
 
 /** Mitgelieferte Presets in der Reihenfolge des Katalogs, eigene danach alphabetisch. */
-const BUILTIN_ORDER = ['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'none'];
+const BUILTIN_ORDER = ['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'ship_movement', 'terminal_station', 'drone_camera', 'crew_character', 'none'];
 function presetOrder(id: string): number {
   const i = BUILTIN_ORDER.indexOf(id);
   return i < 0 ? BUILTIN_ORDER.length : i;
@@ -120,6 +120,25 @@ export function checkCatalog(catalog: Catalog): Issue[] {
     for (const p of f.parameter) {
       if (keys.has(p.key)) err(`Baustein ${f.id}: Parameter ${p.key} doppelt`, f.id);
       keys.add(p.key);
+    }
+    // Input Actions: Gruppe muss im selben Baustein stehen, Namen eindeutig, keine Widgets
+    const groups = new Set<string>();
+    const addGroups = (id: string, seen: Set<string>): void => {
+      const x = catalog.featureById.get(id);
+      if (!x || seen.has(id)) return;
+      seen.add(id);
+      for (const g of x.eingabeGruppen ?? []) groups.add(g.name);
+      for (const dep of x.benoetigt) addGroups(dep, seen);
+    };
+    addGroups(f.id, new Set());
+    const actionNames = new Set<string>();
+    for (const a of f.eingaben ?? []) {
+      if (!groups.has(a.gruppe)) err(`Baustein ${f.id}: Eingabe ${a.name} nennt Gruppe ${a.gruppe}, die weder er noch ein benötigter Baustein anlegt`, f.id);
+      if (actionNames.has(a.name)) err(`Baustein ${f.id}: Eingabe ${a.name} doppelt`, f.id);
+      actionNames.add(a.name);
+    }
+    if ((f.eingaben?.length || f.eingabeGruppen?.length) && f.grundtypen.includes('UserWidget')) {
+      err(`Baustein ${f.id}: Eingaben gibt es nicht für User Widgets`, f.id);
     }
     const sources: string[] = [];
     for (const list of Object.values(f.slots)) {

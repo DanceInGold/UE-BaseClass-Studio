@@ -17,6 +17,7 @@ struct FActorSpawnParameters
 	AActor* Owner = nullptr;
 	APawn* Instigator = nullptr;
 	ESpawnActorCollisionHandlingMethod SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::Undefined;
+	EObjectFlags ObjectFlags = RF_Transactional;
 };
 
 class UWorld : public UObject
@@ -26,5 +27,9 @@ public:
 	double GetTimeSeconds() const { return 0.0; }
 	template <typename T>
 	T* SpawnActor(UClass* Class, const FTransform& Transform, const FActorSpawnParameters& Params = FActorSpawnParameters()) { return nullptr; }
+	template <typename T>
+	T* SpawnActor(const FVector& Location, const FRotator& Rotation, const FActorSpawnParameters& Params = FActorSpawnParameters()) { return nullptr; }
+	class APlayerController* GetFirstPlayerController() const { return nullptr; }
+	bool OverlapBlockingTestByChannel(const FVector& Pos, const FQuat& Rot, ECollisionChannel TraceChannel, const FCollisionShape& CollisionShape, const FCollisionQueryParams& Params) const { return false; }
 	bool LineTraceSingleByChannel(FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel Channel, const FCollisionQueryParams& Params) const { return false; }
 };

@@ -4,6 +4,8 @@ import { MpBadge } from './Badges';
 
 const BASE_HINT: Record<string, string> = {
   Actor: 'Eigenständiges Objekt mit Position, z. B. eine Station.',
+  Pawn: 'Steuerbares Objekt, das ein Controller übernehmen kann.',
+  Character: 'Spielfigur mit Kapsel und Laufbewegung, z. B. eine Crew-Figur.',
   ActorComponent: 'Logik ohne Position, z. B. Energie oder Antrieb.',
   SceneComponent: 'Logik mit Position, z. B. Mast eines Erfassungssystems oder Turm.',
   UserWidget: 'Anzeige und HUD.',

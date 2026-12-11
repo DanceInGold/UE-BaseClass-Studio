@@ -8,8 +8,8 @@ describe('Mitgelieferter Katalog', () => {
     expect(catalogIssues).toEqual([]);
   });
 
-  it('enthält die acht Presets in Katalog-Reihenfolge', () => {
-    expect(catalog.presets.map((p) => p.id)).toEqual(['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'none']);
+  it('enthält die Presets in Katalog-Reihenfolge', () => {
+    expect(catalog.presets.map((p) => p.id)).toEqual(['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'ship_movement', 'terminal_station', 'drone_camera', 'crew_character', 'none']);
   });
 
   it('kennzeichnet jedes Preset und jeden Baustein für Multiplayer (FR-P15)', () => {

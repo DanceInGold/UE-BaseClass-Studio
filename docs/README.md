@@ -36,6 +36,7 @@ flowchart TD
 | [ADRs](adr/README.md) | Architekturentscheidungen |
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
+| [Anleitung: Schiff-Testprojekt](anleitungen/schiff-testprojekt.md) | Neues Projekt mit fahrbarem Schiff, Ego-Spielfigur, possessbarem HELM-Platz, Drohnenkamera, Wasserphysik und Lebenspunkten Schritt für Schritt testen |
 | [Anleitung: Schiff-Test](anleitungen/schiff-test.md) | Terminal, Erfassungs- und Turmsystem in einem bestehenden Schiff-Blueprint testen, ohne Possession |
 
 ## Entschieden

@@ -20,6 +20,8 @@ class FSlateWindowElementList {};
 struct FWidgetStyle {};
 struct FKey
 {
+	FKey() = default;
+	FKey(const TCHAR*) {}
 	bool operator==(const FKey&) const { return true; }
 	bool IsValid() const { return false; }
 	FString ToString() const { return FString(); }

@@ -21,7 +21,61 @@
     "multiplayer": { "$ref": "common.schema.json#/$defs/multiplayer" },
     "parameter": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
     "ausgaben": { "type": "array", "items": { "$ref": "#/$defs/ausgabe" } },
-    "slots": { "$ref": "#/$defs/slots" }
+    "slots": { "$ref": "#/$defs/slots" },
+    "eingabeGruppen": {
+      "type": "array",
+      "description": "Gruppen von Input Actions. Jede Gruppe bekommt einen eigenen Mapping Context, der sich einzeln an- und abschalten lässt.",
+      "items": {
+        "type": "object",
+        "required": ["name", "prioritaet", "beimStartAktiv"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "prioritaet": { "type": "integer" },
+          "beimStartAktiv": { "type": "boolean" }
+        }
+      }
+    },
+    "eingaben": {
+      "type": "array",
+      "description": "Input Actions (Enhanced Input). Der Generator erzeugt Asset-Pfade, Standardtasten im Mapping Context, einen Knopf zum Anlegen der Assets und einen Ersatz zur Laufzeit. Tasten stehen nie fest in der Logik.",
+      "items": {
+        "type": "object",
+        "required": ["name", "label", "typ", "gruppe", "tasten", "bindungen"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "label": { "type": "string" },
+          "typ": { "enum": ["bool", "axis1d", "axis2d"] },
+          "gruppe": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "tasten": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["taste"],
+              "additionalProperties": false,
+              "properties": {
+                "taste": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+                "negieren": { "enum": ["X", "Y", "XY"] },
+                "tauschen": { "type": "boolean" }
+              }
+            }
+          },
+          "bindungen": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["ereignis", "funktion"],
+              "additionalProperties": false,
+              "properties": {
+                "ereignis": { "enum": ["Started", "Triggered", "Ongoing", "Completed", "Canceled"] },
+                "funktion": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" }
+              }
+            }
+          }
+        }
+      }
+    }
   },
   "$defs": {
     "code": { "type": "array", "items": { "type": "string" } },
@@ -90,6 +144,7 @@
         "beginPlay": { "$ref": "#/$defs/code" },
         "tick": { "$ref": "#/$defs/code" },
         "definitions": { "$ref": "#/$defs/code" },
+        "endPlay": { "$ref": "#/$defs/code", "description": "Code in EndPlay bzw. NativeDestruct bei Widgets." },
         "replicated": { "$ref": "#/$defs/code" },
         "interfaces": { "$ref": "#/$defs/code", "description": "Schnittstellen (I…), die die Klasse zusätzlich erfüllt, z. B. IBcsTerminalContent. Die Schnittstelle selbst kommt über sharedTypes." },
         "sharedTypes": {

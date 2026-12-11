@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "terminal_station",
+  "label": "Terminal-Platz (possessbar)",
+  "beschreibung": "Komponente für einen Platz an einer Konsole, z. B. HELM. Lässt sich mit der Interaktionstaste der Spielfigur possessen: feste Kameraposition mit weichem Übergang, Kamera dreht mit dem Schiff, Eingaben gehen an steuerbare Komponenten wie die Schiffsbewegung, sicheres Verlassen ohne Durchfallen oder Wand-Clipping. Ergänzt das Terminal-Widget, das unverändert bleibt.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "TerminalStationComponent",
+  "klassenGruppe": "Terminal",
+  "funktionen": [
+    "ts_core",
+    "ts_debug"
+  ],
+  "standardAktiv": [
+    "ts_core",
+    "ts_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "nein",
+    "hinweis": "Für Einzelspieler. Possessen, Kamera und Eingaben laufen lokal."
+  }
+}

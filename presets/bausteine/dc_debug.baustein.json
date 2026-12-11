@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "dc_debug",
+  "label": "Debug und Konsolenbefehle",
+  "beschreibung": "Zeichnet Startpunkt, Orbit-Mittelpunkt, Orbit-Kreis und den freien Bereich. LogDroneCamera für Blueprints, Konsole bcs.<Kurzname>.List, .Toggle, .Mode, .Zoom und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "dc_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Läuft auf dem Rechner des Spielers, Eingaben und Kamera sind lokal."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h",
+      "GameFramework/PlayerController.h"
+    ],
+    "publicProperties": [
+      "/** Draws start point, orbit and free area. Also for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes state, distance, angles and areas to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogDroneCamera() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "bool IsDebugOn() const;",
+      "void DrawDebugState();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawDebugState, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw start point, orbit and free area of every {{Short}}.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World || !Item->GetOwner())\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tif (!Filter.IsEmpty() && !Item->GetOwner()->GetName().Contains(Filter))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.LogDroneCamera();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ToggleCommand(\n\tTEXT(\"bcs.{{Short}}.Toggle\"),\n\tTEXT(\"bcs.{{Short}}.Toggle [ActorFilter]: launch or recall the drone for the first player (ignores the activation range).\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tAPlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), [Player]({{Class}}& Item)\n\t{\n\t\tif (Item.IsDroneActive())\n\t\t{\n\t\t\tItem.RecallDrone();\n\t\t}\n\t\telse if (!Item.LaunchDrone(Player))\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: drone not launched (no player or component off)\"), *Item.GetOwner()->GetName());\n\t\t}\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ModeCommand(\n\tTEXT(\"bcs.{{Short}}.Mode\"),\n\tTEXT(\"bcs.{{Short}}.Mode [ActorFilter]: switch between orbit and free mode.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.SwitchDroneMode();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ZoomCommand(\n\tTEXT(\"bcs.{{Short}}.Zoom\"),\n\tTEXT(\"bcs.{{Short}}.Zoom <Meters> [ActorFilter]: set the orbit distance.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Zoom <Meters> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Meters = FCString::Atof(*Args[0]);\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [Meters]({{Class}}& Item)\n\t{\n\t\tItem.SetZoomDistance(Meters * 100.f);\n\t});\n}));\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::LogDroneCamera() const\n{\n#if !UE_BUILD_SHIPPING\n\tstatic const TCHAR* StateNames[] = { TEXT(\"off\"), TEXT(\"launching\"), TEXT(\"orbit\"), TEXT(\"free\") };\n\tUE_LOG(LogTemp, Display, TEXT(\"%s.%s: drone %s, %s, player %s, camera %s\"), *GetNameSafe(GetOwner()), *GetName(), StateNames[static_cast<int32>(DroneState)], IsBcsEnabled() ? TEXT(\"enabled\") : TEXT(\"DISABLED\"), *GetNameSafe(DronePlayer.Get()), *GetNameSafe(DroneCamera));\n\tUE_LOG(LogTemp, Display, TEXT(\"  orbit yaw %.0f pitch %.0f distance %.0f m (target %.0f, %.0f..%.0f m), follows ship %d\"), OrbitYaw, OrbitPitch, CurrentDistance / 100.f, TargetDistance / 100.f, MinDistance / 100.f, MaxDistance / 100.f, bFollowShipYaw ? 1 : 0);\n{{#if has.dc_free}}\tUE_LOG(LogTemp, Display, TEXT(\"  free area center %s extent %s, position %s, speed x%.2f\"), *FreeAreaCenter.ToString(), *FreeAreaExtent.ToString(), *FreeLocationLocal.ToString(), FreeSpeedScale);\n{{/if}}\tUE_LOG(LogTemp, Display, TEXT(\"  toggle bound for %s, activation range %.0f m\"), *GetNameSafe(InputPlayer.Get()), ActivationRange / 100.f);\n#endif\n}",
+      "void {{Class}}::DrawDebugState()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tif (!IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tUWorld* World = GetWorld();\n\tconst FTransform Frame = GetShipFrame();\n\tDrawDebugSphere(World, GetComponentLocation(), 100.f, 8, FColor::Yellow, false, 0.1f);\n\tDrawDebugDirectionalArrow(World, GetComponentLocation(), GetComponentLocation() + GetForwardVector() * 500.0, 200.f, FColor::Yellow, false, 0.1f, 0, 10.f);\n\tconst FVector Pivot = Frame.TransformPosition(OrbitPivotOffset);\n\tDrawDebugSphere(World, Pivot, 200.f, 8, FColor::Cyan, false, 0.1f);\n\tconst float Radius = (IsDroneActive() ? CurrentDistance : OrbitDistance) * FMath::Cos(FMath::DegreesToRadians(OrbitPitch));\n\tDrawDebugCircle(World, Pivot, Radius, 64, FColor::Cyan, false, 0.1f, 0, 20.f, FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), false);\n{{#if has.dc_free}}\tDrawDebugBox(World, Frame.TransformPosition(FreeAreaCenter), FreeAreaExtent, Frame.GetRotation(), FColor::Orange, false, 0.1f, 0, 20.f);\n{{/if}}#endif\n}"
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { isActorBase, isComponentBase } from './types.js';
 import type { BaseType, Catalog, ClassSpec, Feature, GeneratedFile, GenerateResult, Issue, ParamDef, ParamValue, Project, Workspace } from './types.js';
 import { BASE_INFO, apiMacro, asciiText, checkClassName, classNames, shortName, tagText, type ClassNames } from './names.js';
 import { checkRules, orderedActive, resolvedParams } from './rules.js';
@@ -7,6 +8,7 @@ import { stampContent } from './stamp.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
 import { checkUhtRules } from './uht.js';
 import { checkPlacement } from './placement.js';
+import { collectInput, renderInput, type InputModel } from './input.js';
 
 export const SHARED_HEADER = 'BCS_SharedTypes';
 export const GENERATED_DIR = 'Generated';
@@ -56,15 +58,16 @@ interface ClassModel {
   params: Record<string, Record<string, ParamValue>>;
   outputs: Output[];
   provides: boolean;
+  input: InputModel | null;
 }
 
 type SlotName =
   | 'includesH' | 'includesCpp' | 'forward' | 'publicProperties' | 'publicFunctions'
   | 'protectedProperties' | 'protectedFunctions' | 'ctor' | 'beginPlay' | 'tick'
-  | 'definitions' | 'replicated' | 'interfaces';
+  | 'definitions' | 'endPlay' | 'replicated' | 'interfaces';
 const SLOT_NAMES: SlotName[] = [
   'includesH', 'includesCpp', 'forward', 'publicProperties', 'publicFunctions',
-  'protectedProperties', 'protectedFunctions', 'ctor', 'beginPlay', 'tick', 'definitions', 'replicated', 'interfaces',
+  'protectedProperties', 'protectedFunctions', 'ctor', 'beginPlay', 'tick', 'definitions', 'endPlay', 'replicated', 'interfaces',
 ];
 
 interface SharedOut {
@@ -91,24 +94,32 @@ const LOCATION: Record<BaseType, string> = {
   SceneComponent: 'GetComponentLocation()',
   ActorComponent: 'GetOwner()->GetActorLocation()',
   UserWidget: 'FVector::ZeroVector',
+  Pawn: 'GetActorLocation()',
+  Character: 'GetActorLocation()',
 };
 const OWNER: Record<BaseType, string> = {
   Actor: 'this',
   SceneComponent: 'GetOwner()',
   ActorComponent: 'GetOwner()',
   UserWidget: 'GetOwningPlayerPawn()',
+  Pawn: 'this',
+  Character: 'this',
 };
 const AUTHORITY: Record<BaseType, string> = {
   Actor: 'HasAuthority()',
   SceneComponent: 'GetOwner()->HasAuthority()',
   ActorComponent: 'GetOwner()->HasAuthority()',
   UserWidget: 'false',
+  Pawn: 'HasAuthority()',
+  Character: 'HasAuthority()',
 };
 const FORWARD: Record<BaseType, string> = {
   Actor: 'GetActorForwardVector()',
   SceneComponent: 'GetForwardVector()',
   ActorComponent: 'GetOwner()->GetActorForwardVector()',
   UserWidget: 'FVector::ForwardVector',
+  Pawn: 'GetActorForwardVector()',
+  Character: 'GetActorForwardVector()',
 };
 
 export function floatLiteral(n: number): string {
@@ -188,14 +199,17 @@ function baseContext(catalog: Catalog, model: Pick<ClassModel, 'spec' | 'names'>
     Module: moduleName,
     Location: LOCATION[t],
     Owner: OWNER[t],
-    OwnerName: t === 'Actor' ? 'GetName()' : 'GetOwner()->GetName()',
-    ItemOwnerName: t === 'Actor' ? 'Item.GetName()' : 'Item.GetOwner()->GetName()',
+    OwnerName: isActorBase(t) ? 'GetName()' : 'GetOwner()->GetName()',
+    ItemOwnerName: isActorBase(t) ? 'Item.GetName()' : 'Item.GetOwner()->GetName()',
     HasAuthority: AUTHORITY[t],
     Forward: FORWARD[t],
     ModeEnum: `E${model.names.short}Mode`,
     DataStruct: `F${model.names.short}Data`,
     base: {
-      actor: t === 'Actor',
+      actor: isActorBase(t),
+      pawn: t === 'Pawn' || t === 'Character',
+      character: t === 'Character',
+      component: isComponentBase(t),
       actorComponent: t === 'ActorComponent',
       scene: t === 'SceneComponent',
       widget: t === 'UserWidget',
@@ -259,7 +273,8 @@ function buildModel(catalog: Catalog, spec: ClassSpec, moduleName: string, issue
       }
     }
   }
-  return { spec, names, active, params, outputs, provides: outputs.length > 0 };
+  const input = spec.baseType === 'UserWidget' ? null : collectInput(active, spec.name, issues);
+  return { spec, names, active, params, outputs, provides: outputs.length > 0, input };
 }
 
 const ACTOR_KINDS = new Set(['Actor', 'Pawn', 'Character']);
@@ -276,7 +291,7 @@ function sourcesFromModels(models: ClassModel[], workspace: Workspace | undefine
       type: m.names.base,
       short: m.names.short,
       include: `${m.names.baseFile}.h`,
-      isActor: m.spec.baseType === 'Actor',
+      isActor: isActorBase(m.spec.baseType),
       fields: m.outputs.map((o) => ({ type: o.type, name: o.name })),
       dataStruct: `F${m.names.short}Data`,
       event: `On${m.names.short}DataChanged`,
@@ -420,7 +435,8 @@ function renderProvider(model: ClassModel, api: string, rep: boolean, into: Rend
 
   const assign = model.outputs.map((o) => `\tNewData.${o.name} = ${o.expr};\n`).join('');
   const compare = model.outputs.map((o) => `NewData.${o.name} != Data.${o.name}`).join('\n\t\t|| ');
-  const auth = rep ? `\tif (!${AUTHORITY[model.spec.baseType]})\n\t{\n\t\treturn;\n\t}\n` : '';
+  const auth = (rep ? `\tif (!${AUTHORITY[model.spec.baseType]})\n\t{\n\t\treturn;\n\t}\n` : '')
+    + (isComponentBase(model.spec.baseType) ? '\tif (!IsBcsEnabled())\n\t{\n\t\treturn;\n\t}\n' : '');
   s.definitions.push(
     `void ${C}::PublishData()\n{\n${auth}\t${D} NewData;\n${assign}\tconst bool bChanged = ${compare};\n\tif (!bChanged)\n\t{\n\t\treturn;\n\t}\n\tNewData.Timestamp = GetWorld()->GetTimeSeconds();\n\tData = NewData;\n\t${ev}.Broadcast(Data);\n}`,
   );
@@ -445,6 +461,8 @@ function uniq(list: string[]): string[] {
 function tickSignature(t: BaseType): { decl: string; def: (cls: string) => string; superCall: string } {
   switch (t) {
     case 'Actor':
+    case 'Pawn':
+    case 'Character':
       return { decl: 'virtual void Tick(float DeltaTime) override;', def: (c) => `void ${c}::Tick(float DeltaTime)`, superCall: 'Super::Tick(DeltaTime);' };
     case 'UserWidget':
       return {
@@ -459,6 +477,33 @@ function tickSignature(t: BaseType): { decl: string; def: (cls: string) => strin
         superCall: 'Super::TickComponent(DeltaTime, TickType, ThisTickFunction);',
       };
   }
+}
+
+/**
+ * An/Aus-Schalter für jede Klasse. Components: `bStartEnabled` im Details-Panel, `SetComponentEnabled`,
+ * `IsComponentEnabled` und `bcs.<Kurzname>.Enable`. Aus heißt deaktiviert (Activate/Deactivate): kein Tick,
+ * Timer der Bausteine fragen `IsBcsEnabled()` und tun nichts. Andere Grundtypen bekommen nur `IsBcsEnabled()`,
+ * damit Bausteine überall dieselbe Abfrage nutzen.
+ */
+function renderEnableSwitch(t: BaseType, cls: string, short: string, into: Rendered): void {
+  const s = into.slots;
+  if (!isComponentBase(t)) {
+    s.protectedFunctions.push('/** Always true here. Components return IsActive(), so their timers pause while switched off. */\nbool IsBcsEnabled() const { return true; }');
+    return;
+  }
+  s.publicProperties.push('/** Simple on/off switch. Off: no tick, no timers, no output. Same as Activate/Deactivate. At runtime: SetComponentEnabled or bcs.' + short + '.Enable 0|1. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Component")\nbool bStartEnabled = true;');
+  s.publicFunctions.push(
+    '/** Switches the whole component on or off. */\nUFUNCTION(BlueprintCallable, Category="Component")\nvoid SetComponentEnabled(bool bEnabled);',
+    'UFUNCTION(BlueprintPure, Category="Component")\nbool IsComponentEnabled() const { return IsActive(); }',
+  );
+  s.protectedFunctions.push('bool IsBcsEnabled() const { return IsActive(); }');
+  s.ctor.push('bAutoActivate = true;');
+  s.beginPlay.push('if (!bStartEnabled)\n{\n\tSetComponentEnabled(false);\n}');
+  s.includesCpp.push('HAL/IConsoleManager.h', 'UObject/UObjectIterator.h');
+  s.definitions.push(
+    `void ${cls}::SetComponentEnabled(bool bEnabled)\n{\n\tif (bEnabled)\n\t{\n\t\tActivate(false);\n\t}\n\telse\n\t{\n\t\tDeactivate();\n\t}\n}`,
+    `#if !UE_BUILD_SHIPPING\nstatic FAutoConsoleCommandWithWorldAndArgs G${short}EnableCommand(\n\tTEXT("bcs.${short}.Enable"),\n\tTEXT("bcs.${short}.Enable <0|1|toggle> [ActorFilter]: switch every ${short} on or off."),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Mode = Args.Num() > 0 ? Args[0] : FString(TEXT("toggle"));\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tfor (TObjectIterator<${cls}> It; It; ++It)\n\t{\n\t\tif (It->IsTemplate() || It->GetWorld() != World || !It->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !It->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst bool bOn = Mode == TEXT("toggle") ? !It->IsComponentEnabled() : FCString::Atoi(*Mode) != 0;\n\t\tIt->SetComponentEnabled(bOn);\n\t\tUE_LOG(LogTemp, Display, TEXT("%s.%s: %s"), *It->GetOwner()->GetName(), *It->GetName(), bOn ? TEXT("enabled") : TEXT("disabled"));\n\t}\n}));\n#endif`,
+  );
 }
 
 interface ClassOutput {
@@ -558,6 +603,11 @@ function generateClass(
     renderFeature(f, { ...ctxBase, repProps, param: ctxBase.params[f.id] ?? {} }, out, issues, spec.name);
   }
   if (model.provides) renderProvider(model, api, rep, out);
+  if (model.input) {
+    const inp = renderInput(model.input, names.base, names.short, OWNER[t]);
+    for (const k of Object.keys(inp) as (keyof typeof inp)[]) out.slots[k].push(...inp[k]);
+  }
+  renderEnableSwitch(t, names.base, names.short, out);
 
   const s = out.slots;
   const tick = s.tick;
@@ -590,7 +640,9 @@ function generateClass(
   if (pub.length) body.push(indent(pub.join('\n')), '');
   if (pubProps.length) body.push(indent(pubProps.join('\n\n')), '');
   if (pubFuncs.length) body.push(indent(pubFuncs.join('\n\n')), '');
+  const end = widget ? 'NativeDestruct' : 'EndPlay';
   body.push('protected:', indent(`virtual void ${begin}() override;`));
+  if (s.endPlay.length) body.push(indent(widget ? 'virtual void NativeDestruct() override;' : 'virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;'));
   if (tick.length) body.push(indent(sig.decl));
   if (s.protectedProperties.length) body.push('', indent(s.protectedProperties.join('\n\n')));
   if (s.protectedFunctions.length) body.push('', indent(s.protectedFunctions.join('\n\n')));
@@ -621,21 +673,24 @@ function generateClass(
   const ctorBody = widget ? [] : [
     `${names.base}::${names.base}()`,
     '{',
-    `\t${t === 'Actor' ? 'PrimaryActorTick' : 'PrimaryComponentTick'}.bCanEverTick = ${tick.length ? 'true' : 'false'};`,
+    `\t${isActorBase(t) ? 'PrimaryActorTick' : 'PrimaryComponentTick'}.bCanEverTick = ${tick.length ? 'true' : 'false'};`,
     ...s.ctor.map((l) => indent(l)),
     '}',
     '',
   ];
   const beginBody = [`void ${names.base}::${begin}()`, '{', `\tSuper::${begin}();`, ...s.beginPlay.map((l) => indent(l)), '}', ''];
+  const endBody = !s.endPlay.length ? [] : widget
+    ? [`void ${names.base}::NativeDestruct()`, '{', ...s.endPlay.map((l) => indent(l)), `\tSuper::NativeDestruct();`, '}', '']
+    : [`void ${names.base}::${end}(const EEndPlayReason::Type EndPlayReason)`, '{', ...s.endPlay.map((l) => indent(l)), `\tSuper::${end}(EndPlayReason);`, '}', ''];
   const tickBody = tick.length ? [sig.def(names.base), '{', `\t${sig.superCall}`, ...tick.map((l) => indent(l)), '}', ''] : [];
   const defs = s.definitions.length ? [s.definitions.join('\n\n'), ''] : [];
-  const cppCode = [...ctorBody, ...beginBody, ...tickBody, ...defs].join('\n');
+  const cppCode = [...ctorBody, ...beginBody, ...endBody, ...tickBody, ...defs].join('\n');
 
   // Includes, die sich aus der Verwendung ergeben (IWYU), plus die der Bausteine.
   const autoIncludes: string[] = [];
   if (cppCode.includes('GetWorld()')) autoIncludes.push('Engine/World.h');
   if (cppCode.includes('GetTimerManager()')) autoIncludes.push('TimerManager.h');
-  if (t !== 'Actor' && /GetOwner\(\)|AActor/.test(cppCode)) autoIncludes.push('GameFramework/Actor.h');
+  if (!isActorBase(t) && /GetOwner\(\)|AActor/.test(cppCode)) autoIncludes.push('GameFramework/Actor.h');
   const cppIncludes = uniq([...s.includesCpp, ...autoIncludes].map((i) => i.trim()).filter(Boolean)).sort();
 
   const cpp = [
@@ -649,7 +704,7 @@ function generateClass(
 
   // ---- Eigene Unterklasse (gehört dem Nutzer)
   const group = preset?.klassenGruppe ?? 'Custom';
-  const userUclass = t === 'Actor'
+  const userUclass = isActorBase(t)
     ? 'UCLASS(Blueprintable)'
     : widget
       ? 'UCLASS()'
@@ -704,7 +759,7 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
       if (existing.has(n)) issues.push({ severity: 'error', code: 'name', className: spec.name, message: `${n} gibt es im Projekt schon.` });
     }
     // Debug-Bausteine (`debug` und `<x>_debug`) registrieren Konsolenbefehle bcs.<Kurzname>.*, die dürfen nicht doppelt sein.
-    const needsShort = m.provides || 'decide' in spec.features || Object.keys(spec.features).some(isDebugFeature);
+    const needsShort = m.provides || !!m.input || isComponentBase(spec.baseType) || 'decide' in spec.features || Object.keys(spec.features).some(isDebugFeature);
     if (needsShort) {
       const other = seenShort.get(names.short);
       if (other && other !== spec.name) {

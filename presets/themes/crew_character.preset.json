@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "crew_character",
+  "label": "Spielfigur (Ego-Perspektive)",
+  "beschreibung": "First-Person-Character, der auf einem fahrenden Schiff läuft, sich mit ihm dreht und Terminal-Plätze per Interaktionstaste possesst. Alle Eingaben als generierte Input Actions.",
+  "standardGrundtyp": "Character",
+  "beispielName": "CrewCharacter",
+  "klassenGruppe": "Character",
+  "funktionen": [
+    "fp_core",
+    "fp_platform",
+    "fp_interact",
+    "fp_debug"
+  ],
+  "standardAktiv": [
+    "fp_core",
+    "fp_platform",
+    "fp_interact",
+    "fp_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Bewegung repliziert der Character, Interaktion und Kamera sind für Einzelspieler."
+  }
+}

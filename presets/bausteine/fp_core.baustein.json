@@ -1,0 +1,220 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "fp_core",
+  "label": "Ego-Perspektive: Kamera, Laufen, Umsehen, Springen, Sprinten",
+  "beschreibung": "First-Person-Spielfigur mit Kamera auf Augenhöhe. Laufen, Umsehen, Springen und Sprinten als generierte Input Actions (WASD, Maus, Leertaste, Shift nur als Standard in den Assets). Die Eingaben werden gebunden, sobald ein Spieler die Figur possesst, und ruhen, solange ein Terminal-Platz oder die Drohne aktiv ist.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Character"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Bewegung repliziert die Character Movement Component von selbst. Interaktion und Kamera sind für Einzelspieler gedacht."
+  },
+  "parameter": [
+    {
+      "key": "walk",
+      "label": "Gehen",
+      "typ": "float",
+      "standard": 450,
+      "min": 1,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "sprint",
+      "label": "Sprinten",
+      "typ": "float",
+      "standard": 750,
+      "min": 1,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "jump",
+      "label": "Sprungkraft",
+      "typ": "float",
+      "standard": 450,
+      "min": 0,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "eye",
+      "label": "Augenhöhe über der Kapselmitte",
+      "typ": "float",
+      "standard": 64,
+      "einheit": "cm"
+    },
+    {
+      "key": "fov",
+      "label": "Sichtfeld",
+      "typ": "float",
+      "standard": 90,
+      "min": 10,
+      "max": 170,
+      "einheit": "°"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesH": [],
+    "includesCpp": [
+      "Camera/CameraComponent.h",
+      "Components/CapsuleComponent.h",
+      "GameFramework/CharacterMovementComponent.h",
+      "GameFramework/PlayerController.h",
+      "GameFramework/Controller.h"
+    ],
+    "forward": [
+      "UCameraComponent"
+    ],
+    "publicProperties": [
+      "/** First person camera at eye height. */\nUPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category=\"Character\")\nTObjectPtr<UCameraComponent> FirstPersonCamera;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Movement\", meta=(ClampMin=\"1\", Units=\"cm/s\"))\nfloat WalkSpeed = {{param.walk}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Movement\", meta=(ClampMin=\"1\", Units=\"cm/s\"))\nfloat SprintSpeed = {{param.sprint}};",
+      "/** Multiplies the look input. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Camera\", meta=(ClampMin=\"0\"))\nfloat LookSensitivity = 1.f;"
+    ],
+    "publicFunctions": [
+      "/** True while a terminal station or the drone has the input. */\nUFUNCTION(BlueprintPure, Category=\"Character\")\nbool IsCharacterInputBlocked() const;"
+    ],
+    "protectedFunctions": [
+      "virtual void NotifyControllerChanged() override;",
+      "void OnMoveInput(const FInputActionValue& Value);",
+      "void OnLookInput(const FInputActionValue& Value);",
+      "void OnJumpStarted(const FInputActionValue& Value);",
+      "void OnJumpCompleted(const FInputActionValue& Value);",
+      "void OnSprintStarted(const FInputActionValue& Value);",
+      "void OnSprintCompleted(const FInputActionValue& Value);"
+    ],
+    "ctor": [
+      "GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);\nFirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT(\"FirstPersonCamera\"));\nFirstPersonCamera->SetupAttachment(GetCapsuleComponent());\nFirstPersonCamera->SetRelativeLocation(FVector(0.0, 0.0, {{param.eye}}));\nFirstPersonCamera->SetFieldOfView({{param.fov}});\nFirstPersonCamera->bUsePawnControlRotation = true;\nbUseControllerRotationYaw = true;\nbUseControllerRotationPitch = false;\nbUseControllerRotationRoll = false;\nGetCharacterMovement()->bOrientRotationToMovement = false;\nGetCharacterMovement()->MaxWalkSpeed = {{param.walk}};\nGetCharacterMovement()->JumpZVelocity = {{param.jump}};\nGetCharacterMovement()->AirControl = 0.35f;"
+    ],
+    "beginPlay": [
+      "GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;"
+    ],
+    "definitions": [
+      "void {{Class}}::NotifyControllerChanged()\n{\n\tSuper::NotifyControllerChanged();\n\tPopInput();\n\tif (APlayerController* Player = Cast<APlayerController>(Controller))\n\t{\n\t\tPushInput(Player);\n\t}\n}",
+      "bool {{Class}}::IsCharacterInputBlocked() const\n{\n\treturn !Controller || Controller->IsMoveInputIgnored();\n}",
+      "void {{Class}}::OnMoveInput(const FInputActionValue& Value)\n{\n\tconst FVector2D Axis = Value.Get<FVector2D>();\n\t// AddMovementInput does nothing while a station or the drone ignores move input\n\tAddMovementInput(GetActorForwardVector(), static_cast<float>(Axis.Y));\n\tAddMovementInput(GetActorRightVector(), static_cast<float>(Axis.X));\n}",
+      "void {{Class}}::OnLookInput(const FInputActionValue& Value)\n{\n\tconst FVector2D Axis = Value.Get<FVector2D>();\n\tAddControllerYawInput(static_cast<float>(Axis.X) * LookSensitivity);\n\tAddControllerPitchInput(static_cast<float>(Axis.Y) * LookSensitivity);\n}",
+      "void {{Class}}::OnJumpStarted(const FInputActionValue& Value)\n{\n\tif (!IsCharacterInputBlocked())\n\t{\n\t\tJump();\n\t}\n}",
+      "void {{Class}}::OnJumpCompleted(const FInputActionValue& Value)\n{\n\tStopJumping();\n}",
+      "void {{Class}}::OnSprintStarted(const FInputActionValue& Value)\n{\n\tGetCharacterMovement()->MaxWalkSpeed = SprintSpeed;\n}",
+      "void {{Class}}::OnSprintCompleted(const FInputActionValue& Value)\n{\n\tGetCharacterMovement()->MaxWalkSpeed = WalkSpeed;\n}"
+    ]
+  },
+  "eingabeGruppen": [
+    {
+      "name": "Character",
+      "prioritaet": 0,
+      "beimStartAktiv": true
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "Move",
+      "label": "Laufen",
+      "typ": "axis2d",
+      "gruppe": "Character",
+      "tasten": [
+        {
+          "taste": "W",
+          "tauschen": true
+        },
+        {
+          "taste": "S",
+          "tauschen": true,
+          "negieren": "Y"
+        },
+        {
+          "taste": "A",
+          "negieren": "X"
+        },
+        {
+          "taste": "D"
+        },
+        {
+          "taste": "Gamepad_Left2D"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnMoveInput"
+        }
+      ]
+    },
+    {
+      "name": "Look",
+      "label": "Umsehen",
+      "typ": "axis2d",
+      "gruppe": "Character",
+      "tasten": [
+        {
+          "taste": "Mouse2D",
+          "negieren": "Y"
+        },
+        {
+          "taste": "Gamepad_Right2D",
+          "negieren": "Y"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnLookInput"
+        }
+      ]
+    },
+    {
+      "name": "Jump",
+      "label": "Springen",
+      "typ": "bool",
+      "gruppe": "Character",
+      "tasten": [
+        {
+          "taste": "SpaceBar"
+        },
+        {
+          "taste": "Gamepad_FaceButton_Bottom"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnJumpStarted"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnJumpCompleted"
+        }
+      ]
+    },
+    {
+      "name": "Sprint",
+      "label": "Sprinten (halten)",
+      "typ": "bool",
+      "gruppe": "Character",
+      "tasten": [
+        {
+          "taste": "LeftShift"
+        },
+        {
+          "taste": "Gamepad_LeftThumbstick"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnSprintStarted"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnSprintCompleted"
+        }
+      ]
+    }
+  ]
+}

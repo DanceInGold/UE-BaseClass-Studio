@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "consume",
   "label": "Werte lesen von …",
   "beschreibung": "Liest Werte einer anderen Klasse: einer generierten Klasse über ihr Event oder vorhandenem C++ per Timer.",
@@ -104,7 +104,7 @@
     ],
     "definitions": [
       "{{#if src.generated}}void {{Class}}::Handle{{src.short}}Data(const {{src.dataStruct}}& Incoming)\n{\n\tLast{{src.short}}Data = Incoming;\n{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}\tOn{{src.short}}DataReceived(Incoming);\n}{{/if}}",
-      "{{#if src.polled}}void {{Class}}::PollSource()\n{\n\t// Reads public UPROPERTYs of {{src.type}} (found by the workspace analysis)\n\tif (!{{src.var}})\n\t{\n\t\treturn;\n\t}\n{{#each fields}}\tSrc{{this.name}} = {{src.var}}->{{this.name}};\n{{/each}}{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}}{{/if}}"
+      "{{#if src.polled}}void {{Class}}::PollSource()\n{\n\tif (!IsBcsEnabled())\n\t{\n\t\treturn;\n\t}\n\t// Reads public UPROPERTYs of {{src.type}} (found by the workspace analysis)\n\tif (!{{src.var}})\n\t{\n\t\treturn;\n\t}\n{{#each fields}}\tSrc{{this.name}} = {{src.var}}->{{this.name}};\n{{/each}}{{#if has.ui_bind}}\tRefreshDisplay();\n{{/if}}}{{/if}}"
     ],
     "includesH": [
       "{{#if find.classProp}}Templates/SubclassOf.h{{/if}}"

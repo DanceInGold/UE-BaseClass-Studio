@@ -9,7 +9,7 @@
       "description": "Kleinbuchstaben, Ziffern und Unterstrich. Muss im Katalog eindeutig sein."
     },
     "grundtyp": {
-      "enum": ["Actor", "ActorComponent", "SceneComponent", "UserWidget"]
+      "enum": ["Actor", "ActorComponent", "SceneComponent", "UserWidget", "Pawn", "Character"]
     },
     "multiplayer": {
       "type": "object",

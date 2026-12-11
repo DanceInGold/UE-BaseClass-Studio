@@ -1,0 +1,59 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "fp_platform",
+  "label": "Laufen auf fahrendem Schiff",
+  "beschreibung": "Damit die Figur auf einem fahrenden, krängenden Schiff ruhig steht: Bewegung und Kamera rechnen nach der Physik (kein Ruckeln auf einem simulierten Rumpf), die Figur dreht mit dem Schiff mit, und die Kamera neigt sich auf Wunsch mit Krängen und Stampfen des Decks. Funktioniert mit Physik (Water-Plugin) und mit der kinematischen Schiffsbewegung.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Character"
+  ],
+  "benoetigt": [
+    "fp_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Auf bewegten Physik-Untergründen braucht Multiplayer zusätzliche Arbeit an der Vorhersage."
+  },
+  "parameter": [
+    {
+      "key": "tilt",
+      "label": "Kamera neigt sich mit dem Deck",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "tiltFactor",
+      "label": "Anteil der Neigung",
+      "typ": "float",
+      "standard": 1,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** The camera rolls and pitches with the deck the character stands on. Off: the camera stays level with the horizon. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bCameraFollowsDeckTilt = {{param.tilt}};",
+      "/** Share of the deck tilt the camera takes (1 = all of it). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat DeckTiltFactor = {{param.tiltFactor}};",
+      "/** How fast the camera follows the deck tilt. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0.1\"))\nfloat DeckTiltSmoothing = 8.f;"
+    ],
+    "publicFunctions": [
+      "/** The component the character stands on, e.g. the hull. */\nUFUNCTION(BlueprintPure, Category=\"Character|Ship\")\nUPrimitiveComponent* GetStandingOn() const { return GetMovementBase(); }"
+    ],
+    "protectedProperties": [
+      "FQuat DeckTilt = FQuat::Identity;"
+    ],
+    "ctor": [
+      "// Move and update the camera after physics: on a simulated hull the character would lag one frame behind and jitter\nPrimaryActorTick.TickGroup = TG_PostPhysics;\nGetCharacterMovement()->PrimaryComponentTick.TickGroup = TG_PostPhysics;\n// Turn with the ship and take its speed along when jumping\nGetCharacterMovement()->bIgnoreBaseRotation = false;\nGetCharacterMovement()->bImpartBaseVelocityX = true;\nGetCharacterMovement()->bImpartBaseVelocityY = true;\nGetCharacterMovement()->bImpartBaseAngularVelocity = true;"
+    ],
+    "beginPlay": [
+      "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\t// The tick sets the camera rotation itself: control rotation plus deck tilt\n\tFirstPersonCamera->bUsePawnControlRotation = false;\n}"
+    ],
+    "tick": [
+      "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\tFQuat Target = FQuat::Identity;\n\tif (const UPrimitiveComponent* Base = GetMovementBase())\n\t{\n\t\tconst FRotator BaseRotation = Base->GetComponentRotation();\n\t\t// Roll and pitch of the deck without its heading\n\t\tconst FQuat Tilt = BaseRotation.Quaternion() * FRotator(0.0, BaseRotation.Yaw, 0.0).Quaternion().Inverse();\n\t\tTarget = FQuat::Slerp(FQuat::Identity, Tilt, DeckTiltFactor);\n\t}\n\tDeckTilt = FQuat::Slerp(DeckTilt, Target, FMath::Clamp(DeltaTime * DeckTiltSmoothing, 0.f, 1.f));\n\tconst FRotator View = Controller ? Controller->GetControlRotation() : GetActorRotation();\n\tFirstPersonCamera->SetWorldRotation(DeckTilt * View.Quaternion());\n}"
+    ]
+  }
+}

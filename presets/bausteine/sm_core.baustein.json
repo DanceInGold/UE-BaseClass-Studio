@@ -1,0 +1,299 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 2,
+  "id": "sm_core",
+  "label": "Fahrphysik: Maschine, Ruder, Widerstand, Krängung",
+  "beschreibung": "Bewegt das Schiff realistisch träge. Maschine dreht mit einstellbarer Zeit hoch und runter, Fahrt folgt über Schub und Wasserwiderstand (Zeit bis 90 % Höchstfahrt, Auslaufen), Ruder dreht mit Grad pro Sekunde, Drehkreis und Drehträgheit wie bei einem Schiff, Fahrtverlust in der Kurve, Krängung in oder aus der Kurve. Mit Physik (Water-Plugin, BuoyancyComponent) als Kräfte auf die Wurzel, ohne Physik kinematisch auf ebener Fläche. Standardwerte für ein Schiff von 150 m, 9500 t und 35 kn.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Rechnet auf jedem Rechner selbst. Für Multiplayer müssten Befehle per Server-RPC laufen und die Physik repliziert werden."
+  },
+  "parameter": [
+    {
+      "key": "maxSpeed",
+      "label": "Höchstfahrt",
+      "typ": "float",
+      "standard": 35,
+      "min": 1,
+      "einheit": "kn"
+    },
+    {
+      "key": "accelTime",
+      "label": "Zeit bis 90 % Höchstfahrt",
+      "typ": "float",
+      "standard": 100,
+      "min": 1,
+      "einheit": "s"
+    },
+    {
+      "key": "reverseRatio",
+      "label": "Schub rückwärts (Anteil)",
+      "typ": "float",
+      "standard": 0.2,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "spoolUp",
+      "label": "Maschine hochfahren (0 → 100 %)",
+      "typ": "float",
+      "standard": 20,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "spoolDown",
+      "label": "Maschine herunterfahren (100 → 0 %)",
+      "typ": "float",
+      "standard": 10,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "maxRudder",
+      "label": "Größter Ruderwinkel",
+      "typ": "float",
+      "standard": 35,
+      "min": 1,
+      "max": 80,
+      "einheit": "°"
+    },
+    {
+      "key": "rudderRate",
+      "label": "Ruderdrehgeschwindigkeit",
+      "typ": "float",
+      "standard": 5,
+      "min": 0.1,
+      "einheit": "°/s"
+    },
+    {
+      "key": "turnDiameter",
+      "label": "Drehkreis bei Hartruder",
+      "typ": "float",
+      "standard": 675,
+      "min": 10,
+      "einheit": "m"
+    },
+    {
+      "key": "yawResponse",
+      "label": "Drehträgheit (Zeit bis Drehrate)",
+      "typ": "float",
+      "standard": 6,
+      "min": 0.1,
+      "einheit": "s"
+    },
+    {
+      "key": "heelMax",
+      "label": "Größte Krängung in der Kurve",
+      "typ": "float",
+      "standard": 6,
+      "min": 0,
+      "max": 45,
+      "einheit": "°"
+    },
+    {
+      "key": "heelDirection",
+      "label": "Krängung",
+      "typ": "enum",
+      "standard": "IntoTurn",
+      "optionen": [
+        {
+          "wert": "IntoTurn",
+          "label": "in die Kurve"
+        },
+        {
+          "wert": "OutOfTurn",
+          "label": "nach außen (wie echte Verdränger)"
+        }
+      ]
+    },
+    {
+      "key": "heelResponse",
+      "label": "Krängung aufbauen",
+      "typ": "float",
+      "standard": 4,
+      "min": 0.1,
+      "einheit": "s"
+    },
+    {
+      "key": "mode",
+      "label": "Bewegung",
+      "typ": "enum",
+      "standard": "Auto",
+      "optionen": [
+        {
+          "wert": "Auto",
+          "label": "Automatisch (Physik, wenn die Wurzel simuliert)"
+        },
+        {
+          "wert": "Physics",
+          "label": "Immer Physik"
+        },
+        {
+          "wert": "Kinematic",
+          "label": "Immer kinematisch"
+        }
+      ]
+    },
+    {
+      "key": "massTons",
+      "label": "Masse",
+      "typ": "float",
+      "standard": 9500,
+      "min": 1,
+      "einheit": "t"
+    },
+    {
+      "key": "length",
+      "label": "Länge",
+      "typ": "float",
+      "standard": 150,
+      "min": 1,
+      "einheit": "m"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "SpeedKnots",
+      "ausdruck": "GetSpeedKnots()"
+    },
+    {
+      "typ": "float",
+      "name": "CurrentSpeed",
+      "ausdruck": "ForwardSpeed"
+    },
+    {
+      "typ": "float",
+      "name": "Throttle",
+      "ausdruck": "EngineThrottle"
+    },
+    {
+      "typ": "float",
+      "name": "OrderedThrottle",
+      "ausdruck": "OrderedThrottle"
+    },
+    {
+      "typ": "float",
+      "name": "Rudder",
+      "ausdruck": "RudderAngle"
+    },
+    {
+      "typ": "float",
+      "name": "OrderedRudder",
+      "ausdruck": "OrderedRudder"
+    },
+    {
+      "typ": "float",
+      "name": "Heel",
+      "ausdruck": "HeelAngle"
+    },
+    {
+      "typ": "float",
+      "name": "Heading",
+      "ausdruck": "GetHeading()"
+    },
+    {
+      "typ": "float",
+      "name": "TurnRate",
+      "ausdruck": "YawRate"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Components/PrimitiveComponent.h",
+      "GameFramework/Actor.h",
+      "Engine/World.h"
+    ],
+    "publicProperties": [
+      "/** Top speed in knots at full ahead in calm water. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Engine\", meta=(ClampMin=\"1\", ToolTip=\"Top speed in knots at full ahead.\"))\nfloat MaxSpeedKnots = {{param.maxSpeed}};",
+      "/** Seconds from standstill to 90 percent of top speed at full ahead. Sets thrust and water drag together. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Engine\", meta=(ClampMin=\"1\", Units=\"s\"))\nfloat AccelerationTime = {{param.accelTime}};",
+      "/** Astern thrust as a share of ahead thrust. 0.2 gives about 45 percent of top speed astern. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Engine\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat ReverseThrustRatio = {{param.reverseRatio}};",
+      "/** Seconds for the engine to go from stop to full. How fast it spools up. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Engine\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat EngineSpoolUpTime = {{param.spoolUp}};",
+      "/** Seconds for the engine to go from full to stop. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Engine\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat EngineSpoolDownTime = {{param.spoolDown}};",
+      "/** How fast the ordered throttle changes while the throttle input is held, per second (1 = stop to full in one second). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Engine\", meta=(ClampMin=\"0.01\"))\nfloat ThrottleChangeRate = 0.25f;",
+      "/** Extra drag at low speed, per second. Lets the ship come to rest instead of drifting forever. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\", meta=(ClampMin=\"0\"))\nfloat CoastDrag = 0.004f;",
+      "/** Drag sideways relative to drag ahead. High values keep the ship on its track like a keel. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\", meta=(ClampMin=\"0\"))\nfloat LateralDrag = 30.f;",
+      "/** Share of speed lost in a hard-over turn (0.8 loses about a quarter). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\", meta=(ClampMin=\"0\"))\nfloat TurnSpeedLoss = 0.8f;",
+      "/** Largest rudder angle to each side. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\", meta=(ClampMin=\"1\", ClampMax=\"80\", Units=\"deg\"))\nfloat MaxRudderAngle = {{param.maxRudder}};",
+      "/** How fast the rudder itself turns towards the ordered angle. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\", meta=(ClampMin=\"0.1\", Units=\"deg/s\"))\nfloat RudderRate = {{param.rudderRate}};",
+      "/** How fast the ordered rudder angle moves while the rudder input is held (mode Incremental). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\", meta=(ClampMin=\"0.1\", Units=\"deg/s\"))\nfloat RudderOrderRate = 15.f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\")\nEBcsRudderInputMode RudderInputMode = EBcsRudderInputMode::Incremental;",
+      "/** Diameter of the turning circle at top speed and full rudder, in meters. About 4.5 ship lengths is typical. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\", meta=(ClampMin=\"10\", ToolTip=\"Turning circle diameter in meters at full rudder.\"))\nfloat TurningCircleDiameter = {{param.turnDiameter}};",
+      "/** Seconds the hull needs to build up (or lose) its turn rate. Higher feels heavier. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\", meta=(ClampMin=\"0.1\", Units=\"s\"))\nfloat YawResponseTime = {{param.yawResponse}};",
+      "/** Steering at low speed from the propeller wash, as a share of top speed at full throttle. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Rudder\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat LowSpeedSteering = 0.15f;",
+      "/** Heel at top speed and full rudder. 0 switches heeling off. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Heel\", meta=(ClampMin=\"0\", ClampMax=\"45\", Units=\"deg\"))\nfloat MaxHeelAngle = {{param.heelMax}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Heel\")\nEBcsHeelDirection HeelDirection = EBcsHeelDirection::{{param.heelDirection}};",
+      "/** Seconds to build up the heel. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Heel\", meta=(ClampMin=\"0.1\", Units=\"s\"))\nfloat HeelResponseTime = {{param.heelResponse}};",
+      "/** Physics only: how strongly the heel is held against buoyancy (1 = reaches the angle, lower lets waves roll the ship more). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Heel\", meta=(ClampMin=\"0\"))\nfloat HeelStrength = 1.f;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\")\nEBcsShipMoveMode MoveMode = EBcsShipMoveMode::{{param.mode}};",
+      "/** Displacement in tonnes. The forces above already behave like this mass. Only used when Apply Mass To Body is on. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\", meta=(ClampMin=\"1\", ToolTip=\"Mass in tonnes.\"))\nfloat MassTons = {{param.massTons}};",
+      "/** Sets the mass of the simulating root to Mass Tons at begin play. Pontoons of the BuoyancyComponent must then carry that mass. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\")\nbool bApplyMassToBody = false;",
+      "/** Length in meters, for the debug display and as a hint for the turning circle. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Ship|Hull\", meta=(ClampMin=\"1\", ToolTip=\"Ship length in meters.\"))\nfloat ShipLength = {{param.length}};",
+      "/** Ordered throttle from -1 (full astern) to 1 (full ahead). */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\")\nfloat OrderedThrottle = 0.f;",
+      "/** Actual engine output, follows the order with the spool times. */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\")\nfloat EngineThrottle = 0.f;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\")\nfloat OrderedRudder = 0.f;",
+      "/** Actual rudder angle, positive is starboard (turns right). */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\")\nfloat RudderAngle = 0.f;",
+      "/** Speed ahead in cm/s (negative astern). */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\", meta=(Units=\"cm/s\"))\nfloat ForwardSpeed = 0.f;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\", meta=(Units=\"cm/s\"))\nfloat LateralSpeed = 0.f;",
+      "/** Turn rate, positive to starboard. */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\", meta=(Units=\"deg/s\"))\nfloat YawRate = 0.f;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\", meta=(Units=\"deg\"))\nfloat HeelAngle = 0.f;",
+      "/** True while forces act on a simulating root, false while moving kinematically. */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Ship|State\")\nbool bUsingPhysics = false;"
+    ],
+    "publicFunctions": [
+      "/** Sets the ordered throttle (-1 full astern, 0 stop, 1 full ahead). The engine follows with its spool time. */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid SetThrottleOrder(float NewThrottle);",
+      "/** Held throttle input from -1 to 1, changes the order with Throttle Change Rate. Reset to 0 when released. */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid SetThrottleInput(float Axis);",
+      "/** Sets the ordered rudder angle in degrees, positive is starboard. */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid SetRudderOrder(float NewAngle);",
+      "/** Held rudder input from -1 (port) to 1 (starboard). */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid SetRudderInput(float Axis);",
+      "UFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid CenterRudder();",
+      "/** Stop engine and center rudder. The ship coasts to a stop. */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid AllStop();",
+      "UFUNCTION(BlueprintPure, Category=\"Ship\")\nfloat GetSpeedKnots() const { return ForwardSpeed / KnotsToCmPerSecond; }",
+      "/** Compass heading from 0 to 360 degrees. */\nUFUNCTION(BlueprintPure, Category=\"Ship\")\nfloat GetHeading() const;",
+      "/** Sets the speed directly, e.g. to start a test at cruising speed. */\nUFUNCTION(BlueprintCallable, Category=\"Ship\")\nvoid SetSpeedKnots(float Knots);"
+    ],
+    "protectedProperties": [
+      "static constexpr float KnotsToCmPerSecond = 51.4444f;",
+      "float ThrottleAxis = 0.f;",
+      "float RudderAxis = 0.f;",
+      "FVector KinematicVelocity = FVector::ZeroVector;",
+      "float KinematicYawRate = 0.f;",
+      "float KinematicRoll = 0.f;",
+      "bool bWarnedNoPhysics = false;"
+    ],
+    "protectedFunctions": [
+      "UPrimitiveComponent* GetSimulatingRoot() const;",
+      "void StepShip(float DeltaTime);"
+    ],
+    "beginPlay": [
+      "if (bApplyMassToBody)\n{\n\tif (UPrimitiveComponent* Body = GetSimulatingRoot())\n\t{\n\t\tBody->SetMassOverrideInKg(NAME_None, MassTons * 1000.f, true);\n\t}\n}"
+    ],
+    "tick": [
+      "StepShip(DeltaTime);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetThrottleOrder(float NewThrottle)\n{\n\tOrderedThrottle = FMath::Clamp(NewThrottle, -1.f, 1.f);\n}",
+      "void {{Class}}::SetThrottleInput(float Axis)\n{\n\tThrottleAxis = FMath::Clamp(Axis, -1.f, 1.f);\n}",
+      "void {{Class}}::SetRudderOrder(float NewAngle)\n{\n\tOrderedRudder = FMath::Clamp(NewAngle, -MaxRudderAngle, MaxRudderAngle);\n}",
+      "void {{Class}}::SetRudderInput(float Axis)\n{\n\tRudderAxis = FMath::Clamp(Axis, -1.f, 1.f);\n}",
+      "void {{Class}}::CenterRudder()\n{\n\tOrderedRudder = 0.f;\n\tRudderAxis = 0.f;\n}",
+      "void {{Class}}::AllStop()\n{\n\tOrderedThrottle = 0.f;\n\tThrottleAxis = 0.f;\n\tCenterRudder();\n}",
+      "float {{Class}}::GetHeading() const\n{\n\tconst AActor* Owner = GetOwner();\n\treturn Owner ? static_cast<float>(FRotator::ClampAxis(Owner->GetActorRotation().Yaw)) : 0.f;\n}",
+      "void {{Class}}::SetSpeedKnots(float Knots)\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn;\n\t}\n\tconst FVector Forward = FRotator(0.0, Owner->GetActorRotation().Yaw, 0.0).Vector();\n\tconst FVector Velocity = Forward * (Knots * KnotsToCmPerSecond);\n\tif (UPrimitiveComponent* Body = GetSimulatingRoot())\n\t{\n\t\tBody->SetPhysicsLinearVelocity(Velocity);\n\t}\n\tKinematicVelocity = Velocity;\n\tForwardSpeed = Knots * KnotsToCmPerSecond;\n}",
+      "UPrimitiveComponent* {{Class}}::GetSimulatingRoot() const\n{\n\tconst AActor* Owner = GetOwner();\n\tUPrimitiveComponent* Root = Owner ? Cast<UPrimitiveComponent>(Owner->GetRootComponent()) : nullptr;\n\treturn Root && Root->IsSimulatingPhysics() ? Root : nullptr;\n}",
+      "void {{Class}}::StepShip(float DeltaTime)\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner || DeltaTime <= 0.f)\n\t{\n\t\treturn;\n\t}\n\tconst float Dt = FMath::Min(DeltaTime, 0.1f);\n\n\t// Orders from held input\n\tif (!FMath::IsNearlyZero(ThrottleAxis))\n\t{\n\t\tOrderedThrottle = FMath::Clamp(OrderedThrottle + ThrottleAxis * ThrottleChangeRate * Dt, -1.f, 1.f);\n\t}\n\tif (RudderInputMode == EBcsRudderInputMode::Hold)\n\t{\n\t\tOrderedRudder = RudderAxis * MaxRudderAngle;\n\t}\n\telse if (!FMath::IsNearlyZero(RudderAxis))\n\t{\n\t\tOrderedRudder = FMath::Clamp(OrderedRudder + RudderAxis * RudderOrderRate * Dt, -MaxRudderAngle, MaxRudderAngle);\n\t}\n\n\t// Engine spools towards the order, faster down than up by default\n\tconst bool bSpoolingUp = FMath::Abs(OrderedThrottle) > FMath::Abs(EngineThrottle) && OrderedThrottle * EngineThrottle >= 0.f;\n\tconst float SpoolTime = FMath::Max(bSpoolingUp ? EngineSpoolUpTime : EngineSpoolDownTime, 0.01f);\n\tEngineThrottle = FMath::FInterpConstantTo(EngineThrottle, OrderedThrottle, Dt, 1.f / SpoolTime);\n\tRudderAngle = FMath::FInterpConstantTo(RudderAngle, OrderedRudder, Dt, RudderRate);\n\n\tUPrimitiveComponent* Body = GetSimulatingRoot();\n\tconst bool bPhysics = MoveMode != EBcsShipMoveMode::Kinematic && Body != nullptr;\n\tif (MoveMode == EBcsShipMoveMode::Physics && !Body && !bWarnedNoPhysics)\n\t{\n\t\tbWarnedNoPhysics = true;\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: Move Mode is Physics, but the root component does not simulate physics. Moving kinematically.\"), *Owner->GetName());\n\t}\n\tbUsingPhysics = bPhysics;\n\n\tconst FRotator Rotation = Owner->GetActorRotation();\n\tconst FRotator Heading(0.0, Rotation.Yaw, 0.0);\n\tconst FVector Forward = Heading.Vector();\n\tconst FVector Right = FRotationMatrix(Heading).GetUnitAxis(EAxis::Y);\n\tconst FVector Velocity = bPhysics ? Body->GetPhysicsLinearVelocity() : KinematicVelocity;\n\t// FRotator yaw turns about +Z, roll about -X (see FRotator::Quaternion)\n\tconst float YawRateRad = bPhysics ? static_cast<float>(Body->GetPhysicsAngularVelocityInRadians().Z) : KinematicYawRate;\n\tForwardSpeed = static_cast<float>(FVector::DotProduct(Velocity, Forward));\n\tLateralSpeed = static_cast<float>(FVector::DotProduct(Velocity, Right));\n\tYawRate = FMath::RadiansToDegrees(YawRateRad);\n\n\t// Thrust and quadratic water drag: full ahead settles exactly at top speed,\n\t// 90 percent of it is reached after AccelerationTime (atanh(0.9) = 1.472).\n\tconst float MaxSpeed = FMath::Max(MaxSpeedKnots * KnotsToCmPerSecond, 1.f);\n\tconst float ThrustAccel = 1.472f * MaxSpeed / FMath::Max(AccelerationTime, 1.f);\n\tconst float DragK = ThrustAccel / (MaxSpeed * MaxSpeed);\n\tconst float RudderShare = MaxRudderAngle > 0.f ? RudderAngle / MaxRudderAngle : 0.f;\n\tconst float Thrust = EngineThrottle >= 0.f ? EngineThrottle * ThrustAccel : EngineThrottle * ThrustAccel * ReverseThrustRatio;\n\tconst float LongDrag = -DragK * (1.f + TurnSpeedLoss * FMath::Abs(RudderShare)) * ForwardSpeed * FMath::Abs(ForwardSpeed) - CoastDrag * ForwardSpeed;\n\tconst float LongAccel = Thrust + LongDrag;\n\tconst float LatAccel = -DragK * LateralDrag * LateralSpeed * FMath::Abs(LateralSpeed) - 0.5f * LateralSpeed;\n\n\t// Turning: the rudder asks for the turn rate of the turning circle at the current speed,\n\t// the hull follows that rate with its inertia.\n\tconst float Radius = FMath::Max(TurningCircleDiameter * 50.f, 100.f);\n\tconst float SteerSpeed = FMath::Abs(ForwardSpeed) + LowSpeedSteering * FMath::Abs(EngineThrottle) * MaxSpeed;\n\tconst float Direction = ForwardSpeed >= -10.f ? 1.f : -1.f;\n\tconst float TargetYawRate = RudderShare * SteerSpeed / Radius * Direction;\n\tconst float YawAccel = (TargetYawRate - YawRateRad) / FMath::Max(YawResponseTime, 0.1f);\n\n\t// Heel from the centripetal acceleration, normalized to top speed with full rudder\n\tconst float MaxCentripetal = MaxSpeed * MaxSpeed / Radius;\n\tconst float HeelShare = FMath::Clamp(ForwardSpeed * YawRateRad / MaxCentripetal, -1.f, 1.f);\n\tconst float HeelTarget = MaxHeelAngle * HeelShare * (HeelDirection == EBcsHeelDirection::IntoTurn ? 1.f : -1.f);\n\n\tif (bPhysics)\n\t{\n\t\tBody->AddForce(Forward * LongAccel + Right * LatAccel, NAME_None, true);\n\t\tBody->AddTorqueInRadians(FVector::UpVector * YawAccel, NAME_None, true);\n\t\tif (HeelStrength > 0.f)\n\t\t{\n\t\t\tconst FVector ShipForward = Owner->GetActorForwardVector();\n\t\t\tconst float RollRate = -static_cast<float>(FVector::DotProduct(Body->GetPhysicsAngularVelocityInRadians(), ShipForward));\n\t\t\tconst float RollError = FMath::DegreesToRadians(HeelTarget - static_cast<float>(Rotation.Roll));\n\t\t\tconst float Omega = 2.f * UE_PI / FMath::Max(HeelResponseTime * 2.f, 0.5f);\n\t\t\tconst float RollAccel = HeelStrength * (Omega * Omega * RollError - 2.f * Omega * RollRate);\n\t\t\tBody->AddTorqueInRadians(-ShipForward * RollAccel, NAME_None, true);\n\t\t}\n{{#if has.sm_stabilize}}\t\tStabilizeInWater(Body, Dt);\n{{/if}}\t\tHeelAngle = static_cast<float>(Rotation.Roll);\n\t}\n\telse\n\t{\n\t\tKinematicVelocity += (Forward * LongAccel + Right * LatAccel) * Dt;\n\t\tKinematicYawRate += YawAccel * Dt;\n\t\tKinematicRoll = FMath::FInterpTo(KinematicRoll, HeelTarget, Dt, 3.f / FMath::Max(HeelResponseTime, 0.1f));\n\t\tHeelAngle = KinematicRoll;\n\t\tconst FVector NewLocation = Owner->GetActorLocation() + KinematicVelocity * Dt;\n\t\tconst FRotator NewRotation(0.0, Rotation.Yaw + FMath::RadiansToDegrees(KinematicYawRate * Dt), KinematicRoll);\n\t\tOwner->SetActorLocationAndRotation(NewLocation, NewRotation, false, nullptr, ETeleportType::None);\n\t\tif (USceneComponent* Root = Owner->GetRootComponent())\n\t\t{\n\t\t\t// Characters standing on the deck take this velocity along when they jump\n\t\t\tRoot->ComponentVelocity = KinematicVelocity;\n\t\t}\n\t}\n}"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsShipMovementTypes",
+        "code": "/** How the ship movement moves its actor. */\nUENUM(BlueprintType)\nenum class EBcsShipMoveMode : uint8\n{\n\t/** Forces on the simulating root (water plugin, BuoyancyComponent), otherwise kinematic. */\n\tAuto,\n\t/** Always forces on the root. Needs Simulate Physics on the root component. */\n\tPhysics,\n\t/** Moves the actor directly on a flat plane, no water needed. Good for a first test. */\n\tKinematic\n};\n\n/** Which way the ship leans in a turn. */\nUENUM(BlueprintType)\nenum class EBcsHeelDirection : uint8\n{\n\t/** Leans into the turn. */\n\tIntoTurn,\n\t/** Leans outward, like a real displacement hull at speed. */\n\tOutOfTurn\n};\n\n/** How the rudder input works. */\nUENUM(BlueprintType)\nenum class EBcsRudderInputMode : uint8\n{\n\t/** Holding the key moves the ordered rudder angle, it stays when released. Center with its own action. */\n\tIncremental,\n\t/** The ordered angle follows the key and returns to midships on release. */\n\tHold\n};"
+      }
+    ]
+  }
+}

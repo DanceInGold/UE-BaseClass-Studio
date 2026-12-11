@@ -7,4 +7,5 @@ struct FBcsStatId {};
 struct FCollisionQueryParams
 {
 	FCollisionQueryParams(FBcsStatId, bool bTraceComplex, const AActor* IgnoreActor) {}
+	void AddIgnoredActor(const AActor*) {}
 };

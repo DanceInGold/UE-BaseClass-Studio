@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "drone_camera",
+  "label": "Drohnenkamera",
+  "beschreibung": "Third-Person-Kamera wie eine Drohne. Startet an einem Punkt im Blueprint, steigt auf und fliegt nach hinten in den Orbit. Orbit-Modus: um das Schiff drehen und zoomen. Freier Modus: in einem festgelegten Bereich frei in drei Dimensionen fliegen. Ein possessbarer Platz steuert dabei weiter, Eingaben über generierte Input Actions.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "DroneCameraComponent",
+  "klassenGruppe": "Camera",
+  "funktionen": [
+    "dc_core",
+    "dc_free",
+    "dc_debug"
+  ],
+  "standardAktiv": [
+    "dc_core",
+    "dc_free",
+    "dc_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Kamera und Eingaben sind lokal und vertragen sich mit Multiplayer."
+  }
+}

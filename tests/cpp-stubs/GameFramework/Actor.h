@@ -3,7 +3,7 @@
 #include "UObject_Net.h"
 #include "Components/ActorComponent.h"
 
-struct FActorTickFunction { bool bCanEverTick = false; };
+struct FActorTickFunction { bool bCanEverTick = false; ETickingGroup TickGroup = TG_PrePhysics; };
 class USceneComponent;
 class UPrimitiveComponent;
 class AController;
@@ -15,6 +15,15 @@ public:
 	FVector GetActorLocation() const { return FVector(); }
 	FRotator GetActorRotation() const { return FRotator(); }
 	FVector GetActorForwardVector() const { return FVector(); }
+	FVector GetActorRightVector() const { return FVector(); }
+	FTransform GetActorTransform() const { return FTransform(); }
+	void SetActorEnableCollision(bool) {}
+	void SetActorHiddenInGame(bool) {}
+	void DetachFromActor(const FDetachmentTransformRules&) {}
+	bool SetActorLocationAndRotation(const FVector&, const FRotator&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }
+	void SetActorRelativeRotation(const FRotator&) {}
+	virtual void GetSimpleCollisionCylinder(float& CollisionRadius, float& CollisionHalfHeight) const {}
+	bool Destroy() { return true; }
 	FVector GetVelocity() const { return FVector(); }
 	bool SetActorRotation(const FRotator&) { return true; }
 	bool HasAuthority() const { return true; }
@@ -42,6 +51,7 @@ public:
 	bool bReplicates = false;
 protected:
 	virtual void BeginPlay() {}
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) {}
 };
 
 template <typename T>
