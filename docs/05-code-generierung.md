@@ -180,7 +180,39 @@ flowchart TB
     H -- "nein, kein Kopf vom Tool" --> S4([Bleibt: fremde Datei])
 ```
 
-Die Regeln stehen als reine Funktion in `packages/core/src/plan.ts`. Kommandozeile, Mock-Plugin und App benutzen sie direkt, das Unreal-Plugin bildet sie in C++ nach. Fremde Dateien und eigene Klassen überschreibt das Tool nie, auch nicht auf Wunsch.
+Die Regeln stehen als reine Funktion in `packages/core/src/plan.ts`. Kommandozeile, Mock-Plugin und App benutzen sie direkt, das Unreal-Plugin bildet sie in C++ nach. Fremde Dateien und eigene Klassen überschreibt das Tool nie, auch nicht auf Wunsch. Dafür gibt es das Ersetzen im nächsten Abschnitt: Es verschiebt die alte Klasse vorher weg, statt sie zu überschreiben.
+
+## Vorhandene Klasse ersetzen
+
+Eine Klasse, die im Projekt schon verwendet wird, etwa als Component in Blueprints, lässt sich durch eine generierte ersetzen, ohne die Blueprints neu aufzusetzen. Drei Fälle:
+
+| Fall | Was der Nutzer tut | Was beim Schreiben passiert |
+|---|---|---|
+| Eigene, früher erzeugte Klasse neu generieren (anderes Preset, andere Funktionen) | nichts | Die Base wird überschrieben, die eigene Klasse bleibt. Der Workspace meldet sie mit `bcsOwned`, darum gilt der Name nicht als Konflikt. Liegt sie noch in einem anderen Zielordner, wandern die alten Dateien weg. |
+| Eigene Klasse umbenennen oder Grundtyp wechseln (anderes Präfix) | Name oder Grundtyp ändern | Die App merkt sich die alte Klasse unter `replaces`. Alte Dateien samt Base wandern weg, ein Core Redirect lässt die Blueprints auf die neue Klasse zeigen. |
+| Fremde Klasse (von Hand geschrieben) ablösen | im Schritt „Klasse“ unter „Ersetzt vorhandene Klasse“ auswählen | Header und `.cpp` der alten Klasse wandern weg. Heißt die neue anders, kommt ein Core Redirect dazu. |
+
+Ablauf (`packages/core/src/replace.ts`, im Plugin `BcsFilePlan.cpp`):
+
+1. **Sichern statt löschen.** Die Dateien der alten Klasse werden nach `Saved/BaseClassStudio/Replaced/<JJJJMMTT-hhmmss>/<alter Pfad>` verschoben. Zur `.cpp` sucht das Tool neben dem Header, unter `Private/` statt `Public/` und notfalls im ganzen Modul. Stammt die alte Klasse vom Tool, gehört ihre Base unter `Generated/` dazu, aber nur Dateien mit Kopf des Tools.
+2. **Neue Dateien schreiben.** Eine neue Datei an genau der Stelle einer verschobenen wird neu angelegt.
+3. **Core Redirect.** Unterscheidet sich der Klassenpfad (`/Script/<Modul>.<Name ohne Präfix>`), trägt das Tool in `Config/DefaultEngine.ini` ein:
+
+   ```ini
+   [CoreRedirects]
+   +ClassRedirects=(OldName="/Script/SpaceGame.ShipMover",NewName="/Script/SpaceGame.ShipMovementComponent")
+   ```
+
+   Blueprints laden danach die neue Klasse. Werte von Properties mit gleichem Namen bleiben erhalten, andere fallen auf die Standardwerte zurück. Zeigte ein älterer Redirect auf die alte Klasse (A→B, jetzt B→C), wird er auf die neue umgebogen (A→C). Doppelte Einträge gibt es nicht.
+
+Sicherungen:
+
+- Das Tool verschiebt nur Dateien unter `Source/<Modul>/` und nur, wenn der Header die alte Klasse wirklich deklariert.
+- Steht im Header außer der Klasse noch ein weiterer `UCLASS`, `USTRUCT`, `UENUM` oder `UINTERFACE`, verweigert der Plan das Ersetzen. Sonst verschwänden Typen, die andere Klassen brauchen.
+- Danach ist immer ein voller Build mit geschlossenem Editor nötig, weil Header wegfallen und Redirects erst beim Start gelesen werden.
+- Hängen Blueprint-Pins an Structs oder Events der alten Klasse, muss man sie im Blueprint neu verbinden. Struct-Redirects schreibt das Tool nicht.
+
+Die Kommandozeile (`bcs generate --out`) schreibt nur in den Zielordner. Bei einer Ersetzung gibt sie aus, welche Dateien von Hand zu entfernen sind und welche Zeile in die `DefaultEngine.ini` gehört.
 
 ## Build-Testmatrix
 

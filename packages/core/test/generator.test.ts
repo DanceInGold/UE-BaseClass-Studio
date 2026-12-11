@@ -557,7 +557,7 @@ describe('Prüfungen', () => {
     const c = createClass(catalog, 'none', '1Kaputt');
     const msgs = generateProject(catalog, project(a, b, c), exampleWorkspace).issues.filter((i) => i.severity === 'error').map((i) => i.message);
     expect(msgs).toContain('Der Klassenname ShipPawn ist doppelt vergeben.');
-    expect(msgs).toContain('AShipPawn gibt es im Projekt schon.');
+    expect(msgs.some((m) => m.startsWith('AShipPawn gibt es im Projekt schon.'))).toBe(true);
     expect(msgs).toContain('Nur Buchstaben, Ziffern und Unterstrich, beginnend mit einem Buchstaben.');
   });
 

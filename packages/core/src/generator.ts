@@ -1,5 +1,5 @@
 import { isActorBase, isComponentBase } from './types.js';
-import type { BaseType, Catalog, ClassSpec, Feature, GeneratedFile, GenerateResult, Issue, ParamDef, ParamValue, Project, Workspace } from './types.js';
+import type { BaseType, Catalog, ClassSpec, Feature, GeneratedFile, GenerateResult, Issue, ParamDef, ParamValue, Project, Replacement, Workspace, WorkspaceCppClass } from './types.js';
 import { BASE_INFO, apiMacro, asciiText, checkClassName, classNames, shortName, tagText, type ClassNames } from './names.js';
 import { checkRules, orderedActive, resolvedParams } from './rules.js';
 import { renderTemplate, TemplateError } from './template.js';
@@ -9,6 +9,7 @@ import { TOOL_NAME, TOOL_VERSION } from './version.js';
 import { checkUhtRules } from './uht.js';
 import { checkPlacement } from './placement.js';
 import { collectInput, renderInput, type InputModel } from './input.js';
+import { targetDir } from './plan.js';
 
 export const SHARED_HEADER = 'BCS_SharedTypes';
 export const GENERATED_DIR = 'Generated';
@@ -748,7 +749,7 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
   if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(project.module)) {
     issues.push({ severity: 'error', code: 'module', message: `Ungültiger Modulname „${project.module}“.` });
   }
-  const existing = new Set((workspace?.cppClasses ?? []).map((c) => c.name));
+  const existing = new Map((workspace?.cppClasses ?? []).map((c) => [c.name, c]));
   const seenNames = new Map<string, number>();
   const seenShort = new Map<string, string>();
   for (const m of models) {
@@ -756,7 +757,15 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
     for (const p of checkClassName(spec.name)) issues.push({ severity: p.severity, code: 'name', className: spec.name, message: p.message });
     seenNames.set(spec.name, (seenNames.get(spec.name) ?? 0) + 1);
     for (const n of [names.user, names.base]) {
-      if (existing.has(n)) issues.push({ severity: 'error', code: 'name', className: spec.name, message: `${n} gibt es im Projekt schon.` });
+      const found = existing.get(n);
+      // Eigene, früher erzeugte Klassen werden aktualisiert, ausgewählte vorhandene ersetzt (replace.ts).
+      if (!found || found.bcsOwned || spec.replaces === n) continue;
+      issues.push({
+        severity: 'error',
+        code: 'name',
+        className: spec.name,
+        message: `${n} gibt es im Projekt schon${found.header ? ` (${found.header})` : ''}. Unter „Ersetzt vorhandene Klasse“ auswählen, damit das Tool sie ersetzt, oder einen anderen Namen wählen.`,
+      });
     }
     // Debug-Bausteine (`debug` und `<x>_debug`) registrieren Konsolenbefehle bcs.<Kurzname>.*, die dürfen nicht doppelt sein.
     const needsShort = m.provides || !!m.input || isComponentBase(spec.baseType) || 'decide' in spec.features || Object.keys(spec.features).some(isDebugFeature);
@@ -774,6 +783,87 @@ function checkProject(catalog: Catalog, project: Project, models: ClassModel[], 
   return issues;
 }
 
+const KIND_GROUP: Record<string, string> = {
+  ActorComponent: 'Component',
+  SceneComponent: 'Component',
+  Actor: 'Actor',
+  Pawn: 'Actor',
+  Character: 'Actor',
+  UserWidget: 'Widget',
+};
+
+/**
+ * Welche vorhandenen Klassen beim Schreiben ersetzt werden (replace.ts):
+ * - die mit `replaces` gewählte Klasse,
+ * - eine früher erzeugte Klasse gleichen Namens, die noch in einem anderen Ordner liegt (Zielordner gewechselt).
+ */
+function resolveReplacements(project: Project, models: ClassModel[], workspace: Workspace | undefined, issues: Issue[]): Replacement[] {
+  const out: Replacement[] = [];
+  const classes = new Map((workspace?.cppClasses ?? []).map((c) => [c.name, c]));
+  const generated = new Set(models.map((m) => m.names.user));
+  const claimed = new Map<string, string>();
+  let dir: string | undefined;
+  try {
+    dir = targetDir({ module: project.module, folder: project.folder ?? '' });
+  } catch {
+    dir = undefined; // ungültiger Ordner meldet die Platzierung
+  }
+
+  for (const { spec, names } of models) {
+    const newHeader = dir ? `${dir}/${names.name}.h` : undefined;
+    const add = (old: WorkspaceCppClass) => {
+      const other = claimed.get(old.name);
+      if (other && other !== spec.name) {
+        issues.push({ severity: 'error', code: 'replace', className: spec.name, message: `${old.name} wird schon von ${other} ersetzt.` });
+        return;
+      }
+      claimed.set(old.name, spec.name);
+      out.push({ className: spec.name, newClass: names.user, newModule: project.module, oldClass: old.name, oldModule: old.module, ...(old.header ? { oldHeader: old.header } : {}) });
+    };
+
+    const same = classes.get(names.user);
+    const moved = same?.bcsOwned && same.header && newHeader && same.header !== newHeader;
+    if (!spec.replaces || spec.replaces === names.user) {
+      if (moved) {
+        add(same!);
+        issues.push({ severity: 'info', code: 'replace', className: spec.name, message: `${names.user} liegt noch unter ${same!.header}. Die alten Dateien wandern beim Schreiben nach Saved/BaseClassStudio/Replaced/.` });
+      } else if (spec.replaces && same && !same.bcsOwned) {
+        add(same);
+        issues.push({ severity: 'info', code: 'replace', className: spec.name, message: `Ersetzt das vorhandene ${names.user}. Blueprints behalten die Klasse, Werte gleichnamiger Properties bleiben.` });
+      }
+      continue;
+    }
+
+    if (generated.has(spec.replaces)) {
+      issues.push({ severity: 'error', code: 'replace', className: spec.name, message: `${spec.replaces} wird in diesem Arbeitsstand noch erzeugt und lässt sich darum nicht ersetzen. Die Klasse vorher entfernen.` });
+      continue;
+    }
+    if (!workspace) continue; // ohne Workspace lässt sich nichts prüfen, der Plan im Editor prüft selbst
+    const old = classes.get(spec.replaces);
+    if (!old) {
+      issues.push({ severity: 'warning', code: 'replace', className: spec.name, message: `${spec.replaces} gibt es im Projekt nicht (mehr). Es wird nichts ersetzt.` });
+      continue;
+    }
+    add(old);
+    if (moved && same) add(same);
+    const oldGroup = KIND_GROUP[old.kind] ?? old.kind;
+    const newGroup = KIND_GROUP[spec.baseType] ?? spec.baseType;
+    if (oldGroup !== newGroup) {
+      issues.push({ severity: 'warning', code: 'replace', className: spec.name, message: `${old.name} ist ein ${old.kind}, ${names.user} ein ${spec.baseType}. Blueprints, die ${old.name} verwenden, passen danach nicht mehr dazu.` });
+    }
+    if (!old.header) {
+      issues.push({ severity: 'warning', code: 'replace', className: spec.name, message: `Der Workspace kennt den Header von ${old.name} nicht. Seine Dateien bitte selbst entfernen, der Redirect wird trotzdem eingetragen.` });
+    }
+    issues.push({
+      severity: 'info',
+      code: 'replace',
+      className: spec.name,
+      message: `Ersetzt ${old.name}: alte Dateien wandern nach Saved/BaseClassStudio/Replaced/, ${old.module === project.module && old.name.slice(1) === names.user.slice(1) ? 'Blueprints behalten die Klasse' : `ein Core Redirect lässt Blueprints auf ${names.user} zeigen`}. Werte gleichnamiger Properties bleiben erhalten.`,
+    });
+  }
+  return out;
+}
+
 /**
  * Erzeugt alle Dateien eines Arbeitsstands. Reine Funktion: gleiche Eingabe ergibt Byte für Byte
  * gleiche Ausgabe (FR-G05). Pfade sind relativ zum Zielordner im Modul.
@@ -784,6 +874,7 @@ export function generateProject(catalog: Catalog, project: Project, workspace?: 
     .filter((c) => catalog.presetById.has(c.preset))
     .map((c) => buildModel(catalog, c, project.module, issues));
   issues.unshift(...checkProject(catalog, project, models, workspace));
+  const replacements = resolveReplacements(project, models, workspace, issues);
   for (const c of project.classes) {
     if (!catalog.presetById.has(c.preset)) issues.push({ severity: 'error', code: 'preset', className: c.name, message: `Unbekanntes Preset ${c.preset}.` });
   }
@@ -835,7 +926,7 @@ export function generateProject(catalog: Catalog, project: Project, workspace?: 
 
   issues.push(...checkPlacement(project, workspace));
 
-  return { files, issues };
+  return { files, issues, replacements };
 }
 
 /** Bequemer Einstieg für eine einzelne Klasse, z. B. für die Live-Vorschau. */
@@ -844,6 +935,7 @@ export function generateClassFiles(catalog: Catalog, project: Project, className
   return {
     files: all.files.filter((f) => f.className === className || !f.className),
     issues: all.issues.filter((i) => !i.className || i.className === className),
+    replacements: all.replacements.filter((r) => r.className === className),
   };
 }
 

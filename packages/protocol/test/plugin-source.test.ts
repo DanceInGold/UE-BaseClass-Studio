@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { BACKUP_ROOT, REDIRECT_INI } from '@bcs/core';
 import { DEFAULT_PORT, ErrorCode, EVENTS, METHODS, PROTOCOL_VERSION, SESSION_FILE } from '../src/index.js';
 
 /**
@@ -76,7 +77,7 @@ describe('Quelltexte des Unreal-Plugins', () => {
 
   it('melden nur Fähigkeiten, die es gibt', () => {
     const line = /const TArray<FString> Capabilities = \{([^}]*)\}/.exec(server)?.[1] ?? '';
-    expect(all(line, /TEXT\("([^"]+)"\)/g)).toEqual(['workspace.fast', 'generate', 'restart', 'project.store']);
+    expect(all(line, /TEXT\("([^"]+)"\)/g)).toEqual(['workspace.fast', 'generate', 'restart', 'project.store', 'generate.replace']);
   });
 
   it('füllen jedes Pflichtfeld der Antworten', () => {
@@ -92,8 +93,15 @@ describe('Quelltexte des Unreal-Plugins', () => {
   });
 
   it('schreiben beim Plan dieselben Arten und Gründe wie der Generator', () => {
-    for (const kind of ['createFile', 'overwriteFile', 'skipFile']) expect(server).toContain(`TEXT("${kind}")`);
+    for (const kind of ['createFile', 'overwriteFile', 'skipFile', 'removeFile', 'addRedirect']) expect(server).toContain(`TEXT("${kind}")`);
+    for (const field of ['backup', 'from', 'to', 'removed']) expect(server).toContain(`TEXT("${field}")`);
+    for (const field of ['newClass', 'newModule', 'oldClass', 'oldModule', 'oldHeader']) expect(server).toContain(`TEXT("${field}")`);
     const plan = file('BcsFilePlan.cpp');
     for (const reason of ['userOwned', 'unchanged', 'handEdited', 'foreign']) expect(plan).toContain(`TEXT("${reason}")`);
+    // Ersetzen: derselbe Ordner für die Sicherung und dieselbe Config wie packages/core/src/replace.ts.
+    expect(plan).toContain(`TEXT("${BACKUP_ROOT}/%s")`);
+    expect(plan).toContain(`TEXT("${REDIRECT_INI}")`);
+    expect(scan).toContain('TEXT("bcsOwned")');
+    expect(scan).toContain('TEXT("header")');
   });
 });

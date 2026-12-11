@@ -127,17 +127,16 @@ namespace
 		return Path;
 	}
 
-	/** Dateien, die das Tool selbst erzeugt, sind keine "vorhandenen" Klassen. */
-	bool IsGeneratedByTool(const FString& Module, const FString& ModuleRelativePath)
+	/** Woher der Header einer Klasse stammt. Fehlt er, gilt er als fremd. */
+	EBcsFileOrigin HeaderOrigin(const FString& Module, const FString& ModuleRelativePath)
 	{
 		const FString Header = FPaths::Combine(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()), TEXT("Source"), Module, ModuleRelativePath);
 		FString Text;
 		if (!FFileHelper::LoadFileToString(Text, *Header))
 		{
-			return false;
+			return EBcsFileOrigin::Foreign;
 		}
-		const EBcsFileOrigin Origin = BcsStamp::Inspect(Text);
-		return Origin == EBcsFileOrigin::Tool || Origin == EBcsFileOrigin::ToolEdited;
+		return BcsStamp::Inspect(Text);
 	}
 
 	TArray<TSharedPtr<FJsonValue>> CppClasses(const TArray<FString>& Modules)
@@ -163,7 +162,14 @@ namespace
 				continue;
 			}
 			const FString ModuleRelativePath = Class->GetMetaData(TEXT("ModuleRelativePath"));
-			if (ModuleRelativePath.IsEmpty() || IsGeneratedByTool(Module, ModuleRelativePath))
+			if (ModuleRelativePath.IsEmpty())
+			{
+				continue;
+			}
+			// Generierte Bases gehoeren dem Tool und sind keine "vorhandenen" Klassen. Die eigene Klasse dazu
+			// erscheint mit bcsOwned, damit Neu-Generieren sie nicht als Namenskonflikt meldet.
+			const EBcsFileOrigin Origin = HeaderOrigin(Module, ModuleRelativePath);
+			if (Origin == EBcsFileOrigin::Tool || Origin == EBcsFileOrigin::ToolEdited)
 			{
 				continue;
 			}
@@ -191,6 +197,11 @@ namespace
 			Json->SetStringField(TEXT("include"), IncludePath(ModuleRelativePath));
 			Json->SetStringField(TEXT("module"), Module);
 			Json->SetArrayField(TEXT("properties"), Properties);
+			Json->SetStringField(TEXT("header"), FString::Printf(TEXT("Source/%s/%s"), *Module, *ModuleRelativePath));
+			if (Origin == EBcsFileOrigin::User)
+			{
+				Json->SetBoolField(TEXT("bcsOwned"), true);
+			}
 			Entries.Add({ CppName(Class), Json });
 		}
 

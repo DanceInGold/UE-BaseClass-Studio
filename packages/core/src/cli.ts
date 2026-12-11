@@ -8,6 +8,7 @@ import { generateProject } from './generator.js';
 import { buildMatrixProject } from './matrix.js';
 import { createClass, classMultiplayer } from './rules.js';
 import { createZip } from './zip.js';
+import { needsRedirect, redirectLine, REDIRECT_INI, scriptPath, sourceCandidates } from './replace.js';
 import { BASE_INFO } from './names.js';
 import { BASE_TYPES, type BaseType, type Catalog, type Issue, type Project, type Workspace } from './types.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
@@ -150,6 +151,12 @@ function main(argv: string[]): number {
           console.log(`behalten      ${k.path} (${k.reason === 'handEdited' ? 'von Hand geändert, mit --overwrite-edited überschreiben' : 'stammt nicht vom Tool'})`);
         }
         if (report.unchanged.length) console.log(`unverändert   ${report.unchanged.length} Dateien`);
+      }
+      // Ersetzen verschiebt Dateien außerhalb des Zielordners und ändert die Config. Das macht nur das Plugin.
+      for (const r of result.replacements) {
+        console.log(`ersetzen      ${r.oldClass} durch ${r.newClass}: geht automatisch nur über App und Editor-Plugin. Von Hand:`);
+        if (r.oldHeader) console.log(`              alte Dateien entfernen: ${[r.oldHeader, ...sourceCandidates(r.oldHeader).slice(0, 1)].join(', ')}`);
+        if (needsRedirect(r)) console.log(`              in ${REDIRECT_INI} unter [CoreRedirects]: ${redirectLine(scriptPath(r.oldModule, r.oldClass), scriptPath(r.newModule, r.newClass))}`);
       }
       if (values.zip) {
         mkdirSync(dirname(resolve(values.zip)), { recursive: true });
