@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "n_head",
   "label": "Kurs",
   "beschreibung": "Aktueller Kurs des Besitzers in Grad (0 bis 360).",
@@ -14,7 +14,9 @@
     {
       "typ": "float",
       "name": "Heading",
-      "ausdruck": "GetHeading()"
+      "ausdruck": "GetHeading()",
+      "label": "Kurs",
+      "einheit": "°"
     }
   ],
   "slots": {

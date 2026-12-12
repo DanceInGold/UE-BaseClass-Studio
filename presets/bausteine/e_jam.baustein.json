@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "e_jam",
   "label": "Störbarkeit",
   "beschreibung": "Ein gestörtes Erfassungssystem meldet keine Kontakte.",
@@ -24,7 +24,8 @@
     {
       "typ": "bool",
       "name": "bJammed",
-      "ausdruck": "bJammed"
+      "ausdruck": "bJammed",
+      "label": "Gestört"
     }
   ],
   "slots": {

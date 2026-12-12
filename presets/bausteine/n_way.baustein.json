@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "n_way",
   "label": "Wegpunkte",
   "beschreibung": "Liste von Wegpunkten, schaltet bei Ankunft weiter.",
@@ -24,12 +24,15 @@
     {
       "typ": "int32",
       "name": "CurrentWaypoint",
-      "ausdruck": "CurrentWaypoint"
+      "ausdruck": "CurrentWaypoint",
+      "label": "Wegpunkt"
     },
     {
       "typ": "float",
       "name": "DistanceToWaypoint",
-      "ausdruck": "GetDistanceToWaypoint()"
+      "ausdruck": "GetDistanceToWaypoint()",
+      "label": "Entfernung zum Wegpunkt",
+      "einheit": "cm"
     }
   ],
   "slots": {

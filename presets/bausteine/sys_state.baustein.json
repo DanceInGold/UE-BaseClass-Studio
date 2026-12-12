@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "sys_state",
   "label": "Zustand und Event",
   "beschreibung": "Offline, Online, Beschädigt plus Event bei jedem Wechsel.",
@@ -15,7 +15,8 @@
     {
       "typ": "bool",
       "name": "bOnline",
-      "ausdruck": "IsOnline()"
+      "ausdruck": "IsOnline()",
+      "label": "Online"
     }
   ],
   "slots": {

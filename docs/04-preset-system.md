@@ -47,6 +47,8 @@ classDiagram
         typ : bool | int32 | float | FVector | Enum | TObjectPtr<A…> | TArray<F…> | …
         standard : Anfangswert in der Struct
         name : string
+        label : Anzeigename (optional)
+        einheit : string (optional)
         ausdruck : string
     }
     class Slots {
@@ -80,7 +82,7 @@ classDiagram
 - **Baustein** (in der Oberfläche „Funktion“): die kleinste Einheit. Bringt Code-Schnipsel für bestimmte Stellen der Klasse mit (Slots), dazu Regeln, Parameter und Ausgaben.
 - **Preset**: eine thematische Zusammenstellung von Bausteinen mit einem vorgeschlagenen Grundtyp und Standardauswahl. Ein Preset enthält selbst keinen Code.
 - **Gruppen**: `system` (Systembasis für alle Schiffssysteme), `thema` (gehört zu genau einem Preset), `allgemein` (in jedem Preset nutzbar).
-- **Ausgabe**: ein Wert, den andere Klassen lesen können. Alle Ausgaben aktiver Bausteine bilden zusammen die Daten-Struct der Klasse (siehe [Schnittstellen](06-schnittstellen.md)).
+- **Ausgabe**: ein Wert, den andere Klassen lesen können. Alle Ausgaben aktiver Bausteine bilden zusammen die Daten-Struct der Klasse (siehe [Schnittstellen](06-schnittstellen.md)). Optional mit `label` (Anzeigename, z. B. „Munition“) und `einheit` (`cm`, `cm/s`, `°`, `°/s`, `s`, `kW`, `kn`). Beides landet als `meta=(DisplayName, Units, BcsUnit)` am Feld, die Struct selbst ist mit `meta=(BcsData)` markiert. So bietet die [Werteliste](presets/terminal.md#werteliste) jede Ausgabe im Dropdown an. `Units` steht nur bei Einheiten, die Unreal kennt, `BcsUnit` immer.
 
 ## Multiplayer-Kennzeichnung
 
@@ -203,6 +205,7 @@ flowchart LR
     tc_status[Terminal-Inhalt: Live-Status] --> tc_core
     tc_helm[Terminal-Inhalt: HELM] --> tc_core
     tc_camera[Terminal-Inhalt: Kamerasicht] --> tc_core
+    tc_values[Terminal-Inhalt: Werteliste] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
 ```
 
@@ -305,8 +308,8 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
     { "key": "reloadTime", "label": "Nachladedauer", "typ": "float", "standard": 3, "min": 0, "einheit": "s" }
   ],
   "ausgaben": [
-    { "typ": "int32", "name": "Ammo", "ausdruck": "Ammo" },
-    { "typ": "float", "name": "AmmoRatio", "ausdruck": "MaxAmmo > 0 ? static_cast<float>(Ammo) / MaxAmmo : 0.f" }
+    { "typ": "int32", "name": "Ammo", "label": "Munition", "ausdruck": "Ammo" },
+    { "typ": "float", "name": "AmmoRatio", "label": "Munition Anteil", "ausdruck": "MaxAmmo > 0 ? static_cast<float>(Ammo) / MaxAmmo : 0.f" }
   ],
   "slots": {
     "publicProperties": [

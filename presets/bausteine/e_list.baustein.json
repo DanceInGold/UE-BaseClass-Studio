@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "e_list",
   "label": "Erfassungsliste und Auswahl",
   "beschreibung": "Führt die Actors in Reichweite als Liste, nach Entfernung sortiert, und wählt einen davon aus: automatisch den nächsten oder von Hand. Liste, Auswahl und Status stehen in der Daten-Struct, damit Turmsystem, Anzeige oder ein Terminal sie lesen können.",
@@ -40,27 +40,34 @@
       "typ": "EDetectionStatus",
       "name": "DetectionStatus",
       "ausdruck": "GetStatus()",
-      "standard": "EDetectionStatus::Offline"
+      "standard": "EDetectionStatus::Offline",
+      "label": "Erfassungsstatus"
     },
     {
       "typ": "TObjectPtr<AActor>",
       "name": "SelectedTarget",
-      "ausdruck": "GetSelectedTarget()"
+      "ausdruck": "GetSelectedTarget()",
+      "label": "Gewähltes Ziel"
     },
     {
       "typ": "float",
       "name": "SelectedDistance",
-      "ausdruck": "GetSelectedDistance()"
+      "ausdruck": "GetSelectedDistance()",
+      "label": "Entfernung zum Ziel",
+      "einheit": "cm"
     },
     {
       "typ": "TArray<FDetectedActor>",
       "name": "DetectedActors",
-      "ausdruck": "GetDetectedActors()"
+      "ausdruck": "GetDetectedActors()",
+      "label": "Erfasste Kontakte"
     },
     {
       "typ": "float",
       "name": "ScanRadius",
-      "ausdruck": "ScanRadius"
+      "ausdruck": "ScanRadius",
+      "label": "Erfassungsradius",
+      "einheit": "cm"
     }
   ],
   "slots": {
