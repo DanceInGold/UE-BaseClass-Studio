@@ -89,7 +89,7 @@ export function StepWrite() {
       // Der Arbeitsstand gehört zu den erzeugten Dateien: wer später weiterarbeitet, braucht genau diesen Stand (FR-P11).
       if (store.available && saveProject) {
         try {
-          setSavedAs(await store.save({ ...project, written }));
+          setSavedAs((await store.saveAfterWrite({ ...project, written })));
         } catch (e) {
           dispatch({ type: 'toast', kind: 'warn', text: `Die Dateien sind geschrieben, aber der Arbeitsstand ließ sich nicht speichern: ${(e as Error).message}` });
         }

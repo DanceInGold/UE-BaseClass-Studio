@@ -45,6 +45,8 @@ export type Action =
   | { type: 'setFolder'; folder: string }
   | { type: 'loadProject'; project: Project }
   | { type: 'markWritten'; written: WrittenState }
+  /** Arbeitsstand ersetzen, ohne Auswahl und Schritt zurückzusetzen (z. B. nach dem Zusammenführen mit der Datei im Projekt). */
+  | { type: 'mergeProject'; project: Project }
   | { type: 'openOverview'; request: OverviewRequest | null }
   | { type: 'loadWorkspace'; workspace: Workspace | null; name: string }
   | { type: 'addPresets'; files: CatalogFile[] }
@@ -128,6 +130,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, project: action.project, selected: 0, step: 'class' };
     case 'markWritten':
       return { ...state, project: { ...state.project, written: action.written } };
+    case 'mergeProject':
+      return { ...state, project: action.project };
     case 'openOverview':
       return { ...state, view: 'overview', overviewRequest: action.request };
     case 'loadWorkspace':

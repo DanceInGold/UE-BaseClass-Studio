@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadCatalogFromDirs, readJson, writeFiles } from './node.js';
@@ -10,6 +10,7 @@ import { createClass, classMultiplayer } from './rules.js';
 import { createZip } from './zip.js';
 import { needsRedirect, redirectLine, REDIRECT_INI, scriptPath, sourceCandidates } from './replace.js';
 import { BASE_INFO } from './names.js';
+import { markWritten, mergeProjects } from './status.js';
 import { BASE_TYPES, type BaseType, type Catalog, type Issue, type Project, type Workspace } from './types.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
 
@@ -27,6 +28,8 @@ Befehle:
       --out <ordner>               Dateien schreiben (eigene Klassen werden nie überschrieben)
       --overwrite-edited           Auch erzeugte Dateien überschreiben, die von Hand geändert wurden
       --zip <datei>                Alles als ZIP speichern
+      --no-project-file            Liegt --out in einem Unreal-Projekt, wird dort sonst die
+                                   <Projekt>.bcsproj angelegt oder ergänzt (für die Projektübersicht der App)
   matrix --out <ordner>            Klassen für die Build-Testmatrix erzeugen
       --module <Name>              Modulname (Standard: BcsMatrix)
 
@@ -52,6 +55,58 @@ function printIssues(issues: Issue[]): void {
     const tag = i.severity === 'error' ? 'FEHLER ' : i.severity === 'warning' ? 'WARNUNG' : 'INFO   ';
     console.error(`${tag} ${where ? `[${where}] ` : ''}${i.message}`);
   }
+}
+
+/** Sucht vom Ordner aufwärts die .uproject-Datei. */
+function findUproject(start: string): string | null {
+  for (let dir = resolve(start); ; dir = dirname(dir)) {
+    if (existsSync(dir)) {
+      const found = readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.uproject'));
+      if (found.length === 1) return join(dir, found[0]!);
+    }
+    if (dirname(dir) === dir) return null;
+  }
+}
+
+/**
+ * Legt die <Projekt>.bcsproj neben der .uproject an oder ergänzt sie um die eben erzeugten Klassen.
+ * Andere Klassen in der Datei bleiben stehen. So findet die App später alles, was im Projekt liegt.
+ */
+function recordInProject(out: string, generated: Project): void {
+  const uproject = findUproject(out);
+  if (!uproject) return;
+  const root = dirname(uproject);
+  const parts = relative(root, resolve(out)).split(sep).filter(Boolean);
+  if (parts[0] !== 'Source' || !parts[1]) {
+    console.log(`Hinweis       ${out} liegt nicht unter Source/<Modul>/, die .bcsproj im Projekt bleibt unverändert.`);
+    return;
+  }
+  if (parts[1] !== generated.module) {
+    console.log(`Hinweis       Modul ${parts[1]} im Pfad passt nicht zum Modul ${generated.module} der Projektdatei, die .bcsproj im Projekt bleibt unverändert.`);
+    return;
+  }
+  const folder = parts.slice(2).join('/');
+  const file = join(root, uproject.slice(root.length + 1).replace(/\.uproject$/i, '.bcsproj'));
+  const fromCli: Project = { ...generated, ...(folder ? { folder } : {}) };
+  if (!folder) delete fromCli.folder;
+  let merged: Project = fromCli;
+  if (existsSync(file)) {
+    const existing = readJson(file) as Project;
+    if (existing.format !== 'bcsproj') {
+      console.log(`Hinweis       ${file} ist kein Arbeitsstand und bleibt unverändert.`);
+      return;
+    }
+    if ((existing.folder ?? '') !== folder) {
+      console.log(`Hinweis       ${file} nutzt den Ordner "${existing.folder ?? ''}", --out zeigt auf "${folder}". Die .bcsproj bleibt unverändert.`);
+      return;
+    }
+    const r = mergeProjects(existing, fromCli, 'replace');
+    merged = r.project;
+    const others = existing.classes.length - r.replaced.length;
+    if (others > 0) console.log(`Arbeitsstand  ${others} weitere Klassen in der Datei bleiben stehen`);
+  }
+  writeFileSync(file, JSON.stringify(merged, null, 2) + '\n');
+  console.log(`Arbeitsstand  ${file} (${merged.classes.length} Klassen)`);
 }
 
 function load(dirs: string[] | undefined): Catalog {
@@ -83,6 +138,7 @@ function main(argv: string[]): number {
       module: { type: 'string' },
       json: { type: 'boolean' },
       'overwrite-edited': { type: 'boolean' },
+      'no-project-file': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -151,6 +207,11 @@ function main(argv: string[]): number {
           console.log(`behalten      ${k.path} (${k.reason === 'handEdited' ? 'von Hand geändert, mit --overwrite-edited überschreiben' : 'stammt nicht vom Tool'})`);
         }
         if (report.unchanged.length) console.log(`unverändert   ${report.unchanged.length} Dateien`);
+        if (!values['no-project-file']) {
+          const kept = new Set(report.kept.map((k) => k.path));
+          const done = project.classes.map((c) => c.name).filter((n) => result.files.every((f) => f.className !== n || f.owner !== 'tool' || !kept.has(f.path)));
+          recordInProject(values.out, { ...project, written: markWritten(project, result, done) });
+        }
       }
       // Ersetzen verschiebt Dateien außerhalb des Zielordners und ändert die Config. Das macht nur das Plugin.
       for (const r of result.replacements) {

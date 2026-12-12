@@ -1,7 +1,8 @@
 import type { ClassGraph } from './graph.js';
 import { GENERATED_DIR, SHARED_HEADER } from './generator.js';
 import type { PlanAction } from './plan.js';
-import type { Catalog, ClassStamp, GeneratedFile, GenerateResult, Project, WrittenState } from './types.js';
+import { classNames } from './names.js';
+import type { Catalog, ClassStamp, GeneratedFile, GenerateResult, Project, Workspace, WorkspaceCppClass, WrittenState } from './types.js';
 import { TOOL_VERSION } from './version.js';
 
 /**
@@ -176,4 +177,53 @@ export function markWritten(project: Project, result: GenerateResult, names: str
     if (stamp) classes[name] = stamp;
   }
   return { tool: TOOL_VERSION, classes };
+}
+
+export interface MergeResult {
+  project: Project;
+  /** Klassen, die aus `from` neu dazukamen. */
+  added: string[];
+  /** Klassen, die durch die Fassung aus `from` ersetzt wurden (nur bei `replace`). */
+  replaced: string[];
+}
+
+/**
+ * Führt zwei Arbeitsstände zusammen, damit Klassen nicht verloren gehen, wenn nur ein Teil des Projekts geschrieben wird.
+ * `keep`: Klassen aus `into` bleiben, aus `from` kommen nur die dazu, die es in `into` noch nicht gibt.
+ * `replace`: Klassen aus `from` ersetzen gleichnamige in `into`.
+ * Modul und Ordner kommen aus `into`. Vermerke (`written`) wandern mit ihrer Klasse.
+ */
+export function mergeProjects(into: Project, from: Project, mode: 'keep' | 'replace'): MergeResult {
+  const classes = [...into.classes];
+  const stamps: Record<string, ClassStamp> = { ...(into.written?.classes ?? {}) };
+  const added: string[] = [];
+  const replaced: string[] = [];
+  for (const spec of from.classes) {
+    const i = classes.findIndex((c) => c.name === spec.name);
+    const stamp = from.written?.classes[spec.name];
+    if (i < 0) {
+      classes.push(spec);
+      added.push(spec.name);
+    } else if (mode === 'replace') {
+      classes[i] = spec;
+      replaced.push(spec.name);
+      delete stamps[spec.name];
+    } else continue;
+    if (stamp) stamps[spec.name] = stamp;
+  }
+  const folder = into.folder ?? from.folder;
+  const hasStamps = Object.keys(stamps).length > 0 || !!into.written;
+  const project: Project = {
+    ...into,
+    ...(folder ? { folder } : {}),
+    classes,
+    ...(hasStamps ? { written: { tool: into.written?.tool ?? from.written?.tool ?? TOOL_VERSION, classes: stamps } } : {}),
+  };
+  return { project, added, replaced };
+}
+
+/** Eigene Klassen im Projekt, die das Tool angelegt hat, die aber im Arbeitsstand fehlen. */
+export function untrackedClasses(project: Project, workspace: Workspace | null | undefined): WorkspaceCppClass[] {
+  const known = new Set(project.classes.map((c) => classNames(c.name, c.baseType).user));
+  return (workspace?.cppClasses ?? []).filter((c) => c.bcsOwned && !known.has(c.name));
 }

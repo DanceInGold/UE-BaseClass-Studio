@@ -104,6 +104,8 @@ pnpm bcs generate examples/shiptest/shiptest.bcsproj --out "<Pfad>/ShipTest/Sour
 
 Heißt dein Projekt nicht `ShipTest`, vorher in der `.bcsproj` das Feld `"module"` auf deinen Modulnamen ändern.
 
+Der Befehl legt außerdem `ShipTest.bcsproj` neben die `ShipTest.uproject` (oder ergänzt sie). Daraus kennt die App später alle Klassen im Projekt, zum Beispiel für die Projektübersicht.
+
 ### Module in der Build.cs
 
 Öffne `Source/ShipTest/ShipTest.Build.cs`. Am sichersten ersetzt du den **ganzen Inhalt** durch diese Datei (bei anderem Projektnamen `ShipTest` an beiden Stellen ersetzen):
