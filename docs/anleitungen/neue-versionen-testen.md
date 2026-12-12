@@ -81,6 +81,14 @@ Einmal pro Testprojekt: Projekt anlegen, Plugins aktivieren, `Build.cs` mit den 
 
 ## Teil B: Bei jedem neuen Stand
 
+> **Abkürzung:** Das Skript `update-tool.mjs` im Repo-Ordner erledigt B2, B4 und B5 in einem Rutsch:
+>
+> ```bash
+> node update-tool.mjs <branch> "<Pfad>/ShipTest/ShipTest.uproject"
+> ```
+>
+> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). B1 (Editor schließen), B6 bis B8 bleiben von Hand. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
+
 ### B1. Unreal-Editor schließen
 
 Vor allem anderen. Das Plugin-Installieren und der Projekt-Build scheitern, solange der Editor die Dateien festhält.
