@@ -73,7 +73,7 @@ Alle Inhalte eines Fensters entstehen einmal beim Erstellen des Terminals. Unsic
 
 | Baustein | Std. | Benötigt | Erzeugt |
 |---|---|---|---|
-| **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | | `TargetActor`, `TargetActorTag`, `RefreshInterval`, `Windows`, `WindowGap`, `FrameColor`, `ActiveTabColor`, `bSyncDetection`, `ContactListField`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Auswahl (`GetContactActors`, `GetSelectedContact`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, Event `OnContactSelected`), Fensterfunktionen (siehe oben), `IBcsTerminalHost` |
+| **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | | `TargetActor`, `TargetActorTag`, `RefreshInterval`, `Brightness`, `SetBrightness`, `Windows`, `WindowGap`, `FrameColor`, `ActiveTabColor`, `bSyncDetection`, `ContactListField`, `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, Auswahl (`GetContactActors`, `GetSelectedContact`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, Event `OnContactSelected`), Fensterfunktionen (siehe oben), `IBcsTerminalHost` |
 | **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | Grundgerüst | `bAutoHandOver`, `AimFunction`, `ClearAimFunction`, `TurretFilter`, `HandOverToTurret`, `HandOverSelectedContact`, `ClearTurretAim`, `GetTurretSystems`, `GetHandedOverContact`, Event `OnContactHandedOver` |
 | **Debug und Konsolenbefehle** `tm_debug` | ✓ | Grundgerüst | `bDrawDebug`, `LogTerminal`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
 
@@ -83,11 +83,11 @@ Pro Klasse genau ein Inhaltstyp, die Typ-Bausteine schließen sich gegenseitig a
 
 | Baustein | Std. | Inhalt | Liest | Wichtigste Einstellungen und Funktionen |
 |---|---|---|---|---|
-| **Inhalt-Grundgerüst** `tc_core` | ✓ | erfüllt `IBcsTerminalContent` | über das Terminal | `Label` (Name im Reiter), `GetContentActor`, `GetContentSources`, `GetTerminal`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`, Events `OnContentRefreshed`, `OnContentShownChanged`. Unter *Erweitert* `TargetActor` und `RefreshInterval` für den Betrieb ohne Terminal |
-| **Inhalt: Kontaktkarte** `tc_map` | ✓ | runde, zoombare Karte | `DetectedActors` | `MapRange`, `MinMapRange`, `MaxMapRange`, `ZoomStep`, `bHeadingUp`, Farben, `LabelFont`, `bScaleWithMap`, `PickRadius`, `GetContacts`, `SelectContact`, `SelectNextContact`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`. Layout optional: `ContactMap`, `ContactListText`, `SelectedContactText` |
+| **Inhalt-Grundgerüst** `tc_core` | ✓ | erfüllt `IBcsTerminalContent` | über das Terminal | `Label` (Name im Reiter), `Brightness`, `SetContentBrightness`, `GetContentActor`, `GetContentSources`, `GetTerminal`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`, Events `OnContentRefreshed`, `OnContentShownChanged`. Unter *Erweitert* `TargetActor` und `RefreshInterval` für den Betrieb ohne Terminal |
+| **Inhalt: Kontaktkarte** `tc_map` | ✓ | runde, zoombare Karte | `DetectedActors` | `MapRange`, `MinMapRange`, `MaxMapRange`, `ZoomStep`, `bHeadingUp`, Farben, `LabelFont`, Bilder `ShipImage` und `ContactImage`, `bScaleWithMap`, `PickRadius`, `GetContacts`, `SelectContact`, `SelectNextContact`, `ZoomIn`, `ZoomOut`, `SetMapRange`, `MapPositionToLocal`, Events `OnContactsUpdated`, `OnContactSelected`. Layout optional: `ContactMap`, `ContactListText`, `SelectedContactText` |
 | **Inhalt: Lageanzeige** `tc_nav` | | Position, Lage, Kurs, Geschwindigkeit, Ruder, Fahrstufe | Transformation, `RudderAngle`, `Throttle` | `GetNavState`, Event `OnNavStateUpdated`. Layout optional: `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `DamagedBelow`, `GetSystemStatus`, Event `OnSystemStatusUpdated`. Layout optional: `StatusListText` |
-| **Inhalt: HELM** `tc_helm` | | Steuerstand: Kompassband, Kompassrose, Krängung im Querschnitt, Ruderlage, Fahrhebel und Fahrt, Drehrate, Drohne, Status | `Heading`, `SpeedKnots`, `MaxSpeedKnots`, `Throttle`, `OrderedThrottle`, `Rudder`, `OrderedRudder`, `MaxRudderAngle`, `Heel`, `TurnRate`, `DroneState`, `bOnline`, `HealthRatio`, `bDead` | Teile einzeln abschaltbar unter *Helm › Parts*, `TapeSpan`, `bRoseHeadingUp`, `HeelScale`, Farben, `LabelFont`, `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode`, Event `OnHelmStateUpdated`. Layout optional: Bereiche `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` und Texte `SpeedText`, `HeadingText`, `TurnRateText`, `RudderText`, `HeelText`, `ThrottleText`, `DroneText`, `HelmStatusText` |
+| **Inhalt: HELM** `tc_helm` | | Steuerstand: Kompassband, Kompassrose, Krängung im Querschnitt, Ruderlage, Fahrhebel und Fahrt, Drehrate, Drohne, Status | `Heading`, `SpeedKnots`, `MaxSpeedKnots`, `Throttle`, `OrderedThrottle`, `Rudder`, `OrderedRudder`, `MaxRudderAngle`, `Heel`, `TurnRate`, `DroneState`, `bOnline`, `HealthRatio`, `bDead` | Teile einzeln abschaltbar unter *Helm › Parts*, `TapeSpan`, `bRoseHeadingUp`, `HeelScale`, Farben, `LabelFont`, Bilder `HullImage`, `ShipImage` und `RoseImage`, `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode`, Event `OnHelmStateUpdated`. Layout optional: Bereiche `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` und Texte `SpeedText`, `HeadingText`, `TurnRateText`, `RudderText`, `HeelText`, `ThrottleText`, `DroneText`, `HelmStatusText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | | | `bDrawDebug`, `Log<Kurzname>()`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
 
 Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Blueprint des Inhalts ein Element mit genau diesem Namen, wird es befüllt. Fehlt es, passiert nichts. Ohne `ContactMap` zeichnet die Karte über den ganzen Inhalt.
@@ -132,6 +132,35 @@ Der Steuerstand für das Schiff. Er liest die Ausgaben der **Schiffsbewegung** u
 - **Eigene Aufteilung:** Ohne Layout gilt die Standardaufteilung oben. Wer es anders will, legt im Widget-Blueprint Elemente (z. B. leere *Border*) mit den Namen `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` an, das Teil wird dann genau dort gezeichnet. Einzelne Teile schaltet *Helm › Parts* ab, `bDrawHelm` aus zeichnet gar nichts und überlässt alles dem Blueprint (`GetHelmState`).
 - **Andere Namen:** Die Namen der gelesenen Werte stehen unter *Helm › Erweitert* (`HeadingField` usw.), falls eine eigene Komponente sie anders nennt.
 
+## Helligkeit
+
+Ein Bildschirm im Raum (Widget Component) wird von der automatischen Belichtung mit hochgezogen. In einem dunklen Raum mit hellen Fenstern ist er dann überstrahlt. Dagegen gibt es `Brightness`:
+
+| Wo | Einstellung | Wirkung |
+|---|---|---|
+| Terminal | `Brightness` (Kategorie *Terminal*) | alles: Rahmen, Reiter und alle Inhalte |
+| Inhalt | `Brightness` (Kategorie *Content*) | nur dieser Inhalt, zusätzlich zum Terminal. 0,5 am Terminal und 0,5 am Inhalt ergibt 0,25 |
+
+1 ist normal, kleiner dunkler, größer heller (bis 2 im Regler, mehr per Eingabe). Für eine dunkle Brücke ist 0,2 bis 0,4 ein guter Anfang. Zur Laufzeit ändern `SetBrightness` am Terminal und `SetContentBrightness` am Inhalt den Wert, z. B. für einen Dimmer oder Tag und Nacht.
+
+Ausprobieren ohne Neustart: `bcs.Terminal.Brightness 0.3` und `bcs.<Inhalt>.Brightness 0.8`. Gefällt der Wert, trägst du ihn in den *Class Defaults* ein, die Konsole gilt nur bis zum Ende des Spiels.
+
+`Brightness` setzt die Farbe von *Color and Opacity* des Widgets. Texte, Bilder und Rahmen dunkeln dadurch von selbst ab. Was die Inhalte selbst zeichnen (Karte, Steuerstand, eigene Bilder), rechnen sie mit derselben Helligkeit.
+
+## Eigene Bilder statt Symbolen
+
+Die gezeichneten Symbole sind der Standard. Jedes lässt sich durch ein eigenes Bild ersetzen: Im Details-Panel des Inhalts unter *Helm › Images* bzw. *Map › Images* ein Bild (Textur oder Material) eintragen. Leer heißt: das gezeichnete Symbol.
+
+| Inhalt | Bild | Ersetzt | So muss das Bild aussehen |
+|---|---|---|---|
+| HELM | `HullImage` | Rumpf im Querschnitt der Krängung | von hinten gesehen, Kiel unten, die Rollachse in der Bildmitte. Die Breite folgt der Anzeige, die Höhe dem Seitenverhältnis von *Image Size* |
+| HELM | `ShipImage` | Pfeil des Schiffs auf der Kompassrose | von oben, Bug oben, quadratisch |
+| HELM | `RoseImage` | Kompassrose mit Strichen und Buchstaben | Norden oben, quadratisch, die Rose füllt das Bild |
+| Kontaktkarte | `ShipImage` | eigenes Schiff in der Mitte | von oben, Bug oben, quadratisch |
+| Kontaktkarte | `ContactImage` | Rauten der Kontakte | wird mit `ContactColor` bzw. `SelectedColor` eingefärbt: weiß zeichnen, dann übernimmt es die Farbe ganz |
+
+Die Bilder drehen sich wie die Symbole (Rumpf mit der Krängung, Schiff mit dem Kurs, Rose mit dem Kurs bei *Kurs oben*) und werden mit der Helligkeit verrechnet. PNG mit Transparenz eignet sich am besten.
+
 ## Kontakt an das Turmsystem übergeben
 
 ```mermaid
@@ -168,6 +197,7 @@ Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `Se
 | `bcs.<Inhalt>.List [Filter]` | z. B. `bcs.TerminalMap.List`: Zustand und Werte dieses Inhaltstyps |
 | `bcs.<Inhalt>.Refresh [Filter]` | liest den Inhalt sofort neu, auch wenn er gerade nicht sichtbar ist |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter> [Filter]` | zoomt die Karten |
+| `bcs.Terminal.Brightness <Wert> [Filter]`, `bcs.<Inhalt>.Brightness <Wert> [Filter]` | Helligkeit des ganzen Terminals bzw. eines Inhaltstyps |
 | `bcs.TerminalHelm.Drone [toggle\|mode] [Filter]` | startet oder holt die Drohne des gezeigten Schiffs bzw. wechselt ihren Modus |
 | `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, bei der Karte zusätzlich Klickradius um jeden Kontakt, beim HELM Kurs, Fahrt, Ruder und Krängung |
 

@@ -643,6 +643,15 @@ describe('Preset Terminal', () => {
     expect(content.match(/UPROPERTY\(/g)?.length).toBe(2);
   });
 
+  it('hat eine Helligkeit für alle Fenster und Inhalte, einstellbar im Editor, Blueprint und per Konsole', () => {
+    const { h, cpp } = gen();
+    expect(h).toMatch(/Category="Terminal", meta=\(ClampMin="0", UIMax="2"\)\)\s+float Brightness = 1\.f;/);
+    expect(h).toContain('void SetBrightness(float NewBrightness);');
+    expect(cpp).toContain('SetColorAndOpacity(FLinearColor(Brightness, Brightness, Brightness, GetColorAndOpacity().A));');
+    expect(cpp).toContain('TEXT("bcs.Terminal.Brightness")');
+    expect(gen(['tm_debug']).cpp).not.toContain('bcs.Terminal.Brightness');
+  });
+
   it('kennt Inhalte nur über die Schnittstelle und ist selbst Gastgeber', () => {
     const { h, shared, cpp } = gen();
     expect(h).toContain('class SPACEGAME_API UTerminalWidgetBase : public UUserWidget, public IBcsTerminalHost');
@@ -781,6 +790,29 @@ describe('Preset Terminal-Inhalt', () => {
     // Der Kurzname ohne Content, Drohne per Konsole
     expect(cpp).toContain('TEXT("bcs.TerminalHelm.Drone")');
     expect(h).toContain('void LogTerminalHelm() const;');
+  });
+
+  it('Helligkeit pro Inhalt, eigene Zeichnungen und Bilder folgen der Helligkeit des Terminals', () => {
+    for (const [type, name] of [['tc_map', 'TerminalMapContent'], ['tc_helm', 'TerminalHelmContent']] as const) {
+      const { h, cpp } = gen(type, name);
+      expect(h).toContain('float Brightness = 1.f;');
+      expect(h).toContain('void SetContentBrightness(float NewBrightness);');
+      expect(cpp).toContain('BeginContentPaint(InWidgetStyle);');
+      expect(cpp).toContain('InWidgetStyle.GetColorAndOpacityTint()');
+      expect(cpp).toContain(`TEXT("bcs.${name.replace('Content', '')}.Brightness")`);
+    }
+  });
+
+  it('Symbole lassen sich durch eigene Bilder ersetzen, ohne Bild bleibt die Zeichnung', () => {
+    const helm = gen('tc_helm', 'TerminalHelmContent');
+    for (const brush of ['HullImage', 'ShipImage', 'RoseImage']) {
+      expect(helm.h).toContain(`FSlateBrush ${brush};`);
+      expect(helm.cpp).toContain(`HasContentImage(${brush})`);
+    }
+    expect(helm.cpp).toContain('DrawContentImage(Context, HullImage, Center');
+    const map = gen();
+    for (const brush of ['ShipImage', 'ContactImage']) expect(map.h).toContain(`FSlateBrush ${brush};`);
+    expect(map.cpp).toContain('FSlateDrawElement::MakeRotatedBox');
   });
 
   it('HELM schließt die anderen Inhaltstypen aus', () => {

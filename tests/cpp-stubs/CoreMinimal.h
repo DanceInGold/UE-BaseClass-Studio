@@ -214,6 +214,23 @@ struct FVector2D
 };
 inline const FVector2D FVector2D::ZeroVector;
 
+/** Wie in Unreal: Vektor mit float, nur explizit aus FVector2D. */
+struct FVector2f
+{
+	float X = 0.f, Y = 0.f;
+	FVector2f() = default;
+	FVector2f(float InX, float InY) : X(InX), Y(InY) {}
+	explicit FVector2f(const FVector2D& V) : X(static_cast<float>(V.X)), Y(static_cast<float>(V.Y)) {}
+};
+
+template <typename T>
+struct TOptional
+{
+	TOptional() = default;
+	TOptional(const T&) {}
+	bool IsSet() const { return false; }
+};
+
 struct FLinearColor
 {
 	float R = 0, G = 0, B = 0, A = 1;
