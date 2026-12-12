@@ -16,6 +16,7 @@ public:
 	virtual void Activate(bool bReset = false) {}
 	virtual void Deactivate() {}
 	bool IsActive() const { return true; }
+	virtual void SetActive(bool bNewActive, bool bReset = false) {}
 	bool bAutoActivate = false;
 	void DestroyComponent(bool bPromoteChildren = false) {}
 	void RegisterComponent() {}

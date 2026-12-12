@@ -1028,6 +1028,25 @@ describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfig
     expect(file(r.files, 'CrewCharacter.h')).toContain('UCLASS(Blueprintable)');
   });
 
+  it('schaltet am Platz per Taste auf Mauszeiger um, Klick und Mausrad gehen an den Bildschirm', () => {
+    const h = file(r.files, 'Generated/TerminalStationComponentBase.h');
+    const cpp = file(r.files, 'Generated/TerminalStationComponentBase.cpp');
+    expect(h).toContain('bool SetCursorMode(bool bOn);');
+    expect(h).toContain('FKey CursorClickKey = EKeys::LeftMouseButton;');
+    // Taste nur als Standard der Input-Assets, eigene Gruppe über dem Platz
+    expect(cpp).toContain('/Game/BaseClassStudio/Input/TerminalStation/IA_TerminalStation_CursorMode.IA_TerminalStation_CursorMode');
+    expect(cpp).toContain('AddDefaultKey(Context, *Found, TEXT("LeftAlt"), false, false, false);');
+    expect(cpp).toContain('SetInputGroupActive(TEXT("Cursor"), bOn);');
+    // Eigene Mapping Contexts: ein schon angelegtes IMC des Platzes muss nicht neu angelegt werden
+    expect(cpp).toContain('/Game/BaseClassStudio/Input/TerminalStation/IMC_TerminalStation_CursorSwitch.IMC_TerminalStation_CursorSwitch');
+    expect(cpp).toContain('CursorInteraction->InteractionSource = EWidgetInteractionSource::Mouse;');
+    expect(cpp).toContain('CursorInteraction->PressPointerKey(CursorClickKey);');
+    // Umsehen ruht im Zeiger-Modus, Verlassen schaltet ihn ab
+    expect(cpp).toContain('if (!StationCamera || bCursorMode)');
+    expect(cpp).toMatch(/void UTerminalStationComponentBase::LeaveStation\(\)[\s\S]*?SetCursorMode\(false\);/);
+    expect(cpp).toContain('TEXT("bcs.TerminalStation.Cursor")');
+  });
+
   it('verbindet Terminal-Platz und Schiffsbewegung nur über Schnittstellen', () => {
     const station = file(r.files, 'Generated/TerminalStationComponentBase.h');
     const ship = file(r.files, 'Generated/ShipMovementComponentBase.h');

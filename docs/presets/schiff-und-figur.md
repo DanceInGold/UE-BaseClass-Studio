@@ -33,7 +33,8 @@ Das Modell: Schubbeschleunigung `A = 1,472 · Vmax / AccelerationTime`, Widersta
 | Baustein | Std. | Inhalt |
 |---|---|---|
 | **Platz** `ts_core` | ✓ | Die Lage der Komponente ist die feste Kameraposition. Die Figur benutzt den Platz mit der Interaktionstaste, die Kamera fährt weich hinein (`TransitionTime`) und dreht mit dem Schiff. Steuerbare Komponenten des Actors (gefiltert mit `ControlFilter`) bekommen die Eingaben. Gruppe *Station* (Priorität 3): Verlassen E, Umsehen Maus. Sicheres Verlassen: alte Stelle, `ExitOffset`, zwei Ringe, jeweils mit Bodentest, Kapseltest und Wandtest. Abschaltbar mit `bPossessable` |
-| **Debug** `ts_debug` | ✓ | Kamera, Blickfeld, Reichweite, Ausstiegsstelle. `bcs.TerminalStation.List`, `.Enter`, `.Leave`, `.ExitTest`, `LogTerminalStation` |
+| **Mauszeiger am Platz** `ts_cursor` | ✓ | Linke Alt-Taste (Gruppe *CursorSwitch*, Priorität 3) schaltet zwischen Umsehen und Mauszeiger um. Im Zeiger-Modus steht die Kamera, Klick und Mausrad (Gruppe *Cursor*, Priorität 6) gehen an den Bildschirm unter dem Zeiger, die Schiffstasten bleiben aktiv. Der Platz hat dafür eine eigene Widget Interaction Component (Quelle Maus), an der Figur ist nichts nötig. `CursorReach`, `bCursorOnEnter`, `SetCursorMode`, `ToggleCursorMode`, `IsCursorMode`, `GetCursorScreen`, Event `OnCursorModeChanged`. Beim Verlassen geht der Zeiger von selbst aus |
+| **Debug** `ts_debug` | ✓ | Kamera, Blickfeld, Reichweite, Ausstiegsstelle. `bcs.TerminalStation.List`, `.Enter`, `.Leave`, `.ExitTest`, `.Cursor`, `LogTerminalStation` |
 
 Die Figur bleibt possessed. Sie wird versteckt, ihre Kollision ausgeschaltet und sie fährt am Platz mit. Die Kamera ist ein eigener `ACameraActor` am Platz, der per `SetViewTargetWithBlend` übernommen wird. So gibt es keinen Wechsel des Pawns und nichts, was beim Zurückwechseln verloren gehen kann.
 
