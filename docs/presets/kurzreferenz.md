@@ -186,17 +186,18 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 
 | | |
 |---|---|
-| **Einstellen** | `StationName` („Terminal“), `bPossessable` (an), `InteractionRadius` (200 cm), `TransitionTime` (0,8 s), `CameraFOV` (75), `LookYawLimit` (70°), `LookPitchLimit` (45°), `LookSensitivity` (2,5), `bControlOwnerComponents` (an), `ControlFilter`, `bHideUserWhileUsing` (an), `ExitOffset`, `ExitSearchRadius` (120 cm), `MaxFloorDistance` (250 cm) |
+| **Einstellen** | `StationName` („Terminal“), `bPossessable` (an), `InteractionRadius` (200 cm), `TransitionTime` (0,8 s), `CameraFOV` (75), `LookYawLimit` (70°), `LookPitchLimit` (45°), `LookSensitivity` (2,5), `bControlOwnerComponents` (an), `ControlFilter`, `bHideUserWhileUsing` (an), `ExitOffset`, `ExitSearchRadius` (120 cm), `MaxFloorDistance` (250 cm), `CursorReach` (500 cm), `bCursorOnEnter` (aus) |
 | **Lesen** | `bInUse` |
-| **Aufrufen** | `EnterStation`, `LeaveStation`, `IsInUse`, `GetUser`, `GetStationCamera`, `FindExitLocation`, `LogTerminalStation` |
-| **Events** | `OnStationEntered`, `OnStationLeft` |
+| **Aufrufen** | `EnterStation`, `LeaveStation`, `IsInUse`, `GetUser`, `GetStationCamera`, `FindExitLocation`, `SetCursorMode`, `ToggleCursorMode`, `IsCursorMode`, `GetCursorScreen`, `LogTerminalStation` |
+| **Events** | `OnStationEntered`, `OnStationLeft`, `OnCursorModeChanged` |
 | **Schnittstelle** | `IBcsInteractable` (`CanBcsInteract`, `BcsInteract`, `GetBcsInteractText`) |
-| **Tasten** | Gruppe *Station*: Verlassen E, Umsehen Maus |
-| **Konsole** | `List`, `Enter <Name>`, `Leave`, `ExitTest <Name>`, `Input`, `CreateInput`, `Debug` |
+| **Tasten** | Gruppe *Station*: Verlassen E, Umsehen Maus. *CursorSwitch*: Mauszeiger an/aus linke Alt-Taste. *Cursor* (nur im Zeiger-Modus): Klick linke Maustaste, Mausrad |
+| **Konsole** | `List`, `Enter <Name>`, `Leave`, `ExitTest <Name>`, `Cursor [on\|off\|toggle]`, `Input`, `CreateInput`, `Debug` |
 
 **Um … einzustellen, ändere …**
 
 - Kameraposition: die Lage der Komponente selbst im Blueprint.
+- Bildschirme an der Konsole anklicken: linke Alt-Taste am Platz (Taste im Asset `IMC_TerminalStation_CursorSwitch`), Reichweite `CursorReach`.
 - Welche Komponenten gesteuert werden: `ControlFilter` (Name enthält Text), ganz aus mit `bControlOwnerComponents`.
 - Wo man beim Verlassen landet: `ExitOffset`, `ExitSearchRadius`.
 - Umsehen begrenzen: `LookYawLimit`, `LookPitchLimit`.

@@ -39,9 +39,10 @@ Wer gerade die Tasten bekommt, regelt die **Priorität** der Mapping Contexts. D
 |---|---|---|
 | 0 | Spielfigur (laufen, umsehen, E) und Drohne an/aus (V) | immer, solange du die Figur bist |
 | 1 | Schiff (W/S, A/D, R, X) | während du an HELM sitzt |
-| 3 | Platz (E verlassen, Maus umsehen) | während du an HELM sitzt |
+| 3 | Platz (E verlassen, Maus umsehen, Alt Mauszeiger) | während du an HELM sitzt |
 | 4 | Drohne (Maus, Mausrad, Tab) | während die Drohne fliegt |
 | 5 | Drohne frei (WASD, Leertaste, Strg, Shift) | im freien Flug |
+| 6 | Mauszeiger (Klick, Mausrad auf Bildschirme) | an HELM mit Alt eingeschaltet |
 
 Darum kannst du an HELM sitzen, die Drohne starten und mit W/S weiter Fahrt machen, während die Maus die Drohne dreht. Im freien Flug gehört WASD der Drohne.
 
@@ -335,6 +336,7 @@ Die Figur steht auf dem fahrenden Deck ruhig, dreht mit dem Schiff mit und die K
 | Shift | Figur | sprinten |
 | E | Figur | Platz übernehmen, wenn du auf die Konsole schaust |
 | E | an HELM | Platz verlassen |
+| Alt (links) | an HELM | Mauszeiger an oder aus. Mit Zeiger steht die Kamera, Klick und Mausrad gehen an Bildschirme |
 | Maus | an HELM | umsehen (70° zur Seite, 45° hoch und runter) |
 | W / S | an HELM | Fahrhebel vor / zurück |
 | D / A | an HELM | Ruder steuerbord / backbord |
@@ -390,6 +392,7 @@ Gamepad-Belegungen liegen in denselben Assets.
 | `bcs.TerminalStation.List` | alle Plätze, frei oder belegt, an oder aus |
 | `bcs.TerminalStation.Enter HELM` | Platz HELM übernehmen, egal wo du stehst |
 | `bcs.TerminalStation.Leave` | Platz verlassen |
+| `bcs.TerminalStation.Cursor` | Mauszeiger an HELM an oder aus (`on`, `off`, `toggle`) |
 | `bcs.TerminalStation.ExitTest HELM` | schreibt ins Output Log, wo du beim Verlassen stehen würdest. Mit `bcs.TerminalStation.Debug 1` siehst du die Kapsel dazu |
 
 **Drohnenkamera**

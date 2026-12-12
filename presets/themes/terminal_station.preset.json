@@ -10,10 +10,12 @@
   "klassenGruppe": "Terminal",
   "funktionen": [
     "ts_core",
+    "ts_cursor",
     "ts_debug"
   ],
   "standardAktiv": [
     "ts_core",
+    "ts_cursor",
     "ts_debug"
   ],
   "empfohleneModule": [],

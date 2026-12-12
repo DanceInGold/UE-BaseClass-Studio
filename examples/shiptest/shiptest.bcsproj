@@ -20,6 +20,7 @@
       "baseType": "SceneComponent",
       "features": {
         "ts_core": {},
+        "ts_cursor": {},
         "ts_debug": {}
       }
     },

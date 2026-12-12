@@ -170,11 +170,17 @@ Das Terminal liegt jetzt über dem ganzen Bild. Zum Klicken auf die Reiter brauc
 
 **Eigene Bilder (optional):** Querschnitt, Schiffssymbol und Kompassrose kannst du durch eigene Bilder ersetzen: in `WBP_Helm` unter *Helm › Images* `HullImage`, `ShipImage` und `RoseImage`. Wie die Bilder aussehen müssen, steht in [Preset Terminal, Eigene Bilder](../presets/terminal.md#eigene-bilder-statt-symbolen).
 
-**Reiter anklicken (optional):** In `BP_CrewCharacter` eine **Widget Interaction Component** an die Kamera hängen (*Interaction Source* = *World*, *Interaction Distance* = 300). Bei der linken Maustaste *Press Pointer Key* und *Release Pointer Key* mit *Left Mouse Button* aufrufen. Dann kannst du vor dem Pult stehend auf die Reiter klicken.
+**Klicken an HELM:** Sitzt du an HELM, drückst du die **linke Alt-Taste**. Die Kamera bleibt stehen, der Mauszeiger erscheint in der Bildmitte, und ein Linksklick klickt auf den Bildschirm unter dem Zeiger (Reiter, Knöpfe), das Mausrad scrollt bzw. zoomt dort. W/S und A/D steuern weiter das Schiff. Nochmal Alt, und die Maus dreht wieder die Kamera. Beim Verlassen mit E geht der Zeiger von selbst aus. Dafür ist an der Spielfigur nichts nötig, der Platz bringt seinen eigenen Zeiger mit.
+
+- Einmal `bcs.TerminalStation.CreateInput` eingeben, damit die neuen Assets `IMC_TerminalStation_CursorSwitch`, `IMC_TerminalStation_Cursor` und die drei Actions angelegt werden. Ohne das läuft es mit den eingebauten Ersatz-Assets und einer Warnung im Log.
+- Andere Taste: im Asset `IMC_TerminalStation_CursorSwitch` die Taste von `IA_TerminalStation_CursorMode` ändern.
+- Reicht der Zeiger nicht bis zum Bildschirm: `CursorReach` am HELM-Platz (Standard 500 cm).
+
+**Klicken im Stehen (optional):** Vor dem Pult stehend, ohne an HELM zu sitzen, brauchst du die Widget Interaction Component an der Kamera der Spielfigur (*Interaction Source* = *World*, *Interaction Distance* = 300) und bei der linken Maustaste *Press Pointer Key* und *Release Pointer Key* mit *Left Mouse Button*. An HELM übernimmt das der Platz.
 
 **Tasten F1 und F2 (optional):** Ein Bildschirm im Raum bekommt keine Tastatur. Im **Level Blueprint** bei den Tasten *F1* und *F2*: Referenz auf `BP_Ship` > `HelmScreen` > *Get User Widget Object* > *Cast To TerminalWidget* > **Handle Terminal Key** mit der gedrückten Taste. Das funktioniert auch, während du an HELM sitzt.
 
-**Knopf für die Drohne (optional):** In `WBP_Helm` einen *Button* anlegen und bei *On Clicked* **Toggle Drone** aufrufen, für den Modus **Switch Drone Mode**. Klicken geht nur mit der Widget Interaction Component von oben. Auf dem Bildschirm ohne Besitzer nimmt der Steuerstand den ersten lokalen Spieler.
+**Knopf für die Drohne (optional):** In `WBP_Helm` einen *Button* anlegen und bei *On Clicked* **Toggle Drone** aufrufen, für den Modus **Switch Drone Mode**. Klicken geht an HELM mit dem Mauszeiger (Alt), im Stehen mit der Widget Interaction Component von oben. Auf dem Bildschirm ohne Besitzer nimmt der Steuerstand den ersten lokalen Spieler.
 
 ## 7. Testen
 
@@ -192,7 +198,7 @@ Das Terminal liegt jetzt über dem ganzen Bild. Zum Klicken auf die Reiter brauc
 | 6. **V** | `DRONE` wechselt auf `Launching`, dann `Orbit` |
 | 7. **Tab** in der Drohne | `DRONE Free` |
 | 8. **V** | `DRONE Off` |
-| 9. `F2` oder Klick auf den Reiter *Helm N* rechts | Rechts der zweite Steuerstand mit Norden oben. Die Rose steht, das Schiffssymbol zeigt den Kurs. Beide Steuerstände zeigen dieselben Werte |
+| 9. An HELM **Alt**, dann Klick auf den Reiter *Helm N* rechts (oder `F2`) | Rechts der zweite Steuerstand mit Norden oben. Die Rose steht, das Schiffssymbol zeigt den Kurs. Beide Steuerstände zeigen dieselben Werte |
 | 10. `bcs.ShipHealth.Damage Mast 200` | Im Status rechts sinkt die Gesundheit des Schiffs, im Steuerstand die Zeile `SYS` (`health`) |
 | 11. `bcs.ShipHealth.Kill Hull` | `SYS` zeigt `destroyed 1` in Rot |
 | 12. **X** an HELM | Fahrhebel-Marke auf 0, Fahrt sinkt langsam |
@@ -207,6 +213,7 @@ Das Terminal liegt jetzt über dem ganzen Bild. Zum Klicken auf die Reiter brauc
 
 | Befehl | Wirkung |
 |---|---|
+| `bcs.TerminalStation.Cursor` | Mauszeiger an HELM an oder aus, wie Alt |
 | `bcs.Terminal.Debug 1` | Statuszeile pro Terminal: Schiff und welcher Inhalt in welchem Fenster zu sehen ist |
 | `bcs.Terminal.Windows` | Jedes Fenster: Platz gefunden oder `NO PLACE`, Taste, Reiter, alle Inhalte |
 | `bcs.Terminal.Show Right next` | Rechtes Fenster auf den nächsten Inhalt. Auch `default`, eine Nummer (`bcs.Terminal.Show Right 1`) oder ein Name ohne Leerzeichen |
@@ -249,7 +256,8 @@ Zum Prüfen ohne zu steuern: `bcs.ShipMovement.Throttle 1`, `bcs.ShipMovement.Ru
 | Keine Zahlen und Buchstaben, nur Linien | `LabelFont` ist leer und die Engine-Schrift wurde nicht gefunden. In `WBP_Helm` `LabelFont` = `Roboto` setzen |
 | Bildschirm riesig oder unscharf | Draw Size ist in Pixeln, 1 Pixel = 1 cm. 1600 × 900 mit Scale 0,05 |
 | Bild friert ein, wenn du wegschaust | *Tick When Offscreen* an der Widget Component |
-| Reiter reagieren nicht auf Klicks | `WBP_Terminal` nicht *Visible* oder keine Widget Interaction Component. Mit `bcs.Terminal.Show` geht es immer |
+| Reiter reagieren nicht auf Klicks | `WBP_Terminal` nicht *Visible*. An HELM: Zeiger mit Alt eingeschaltet? `bcs.TerminalStation.List` zeigt `mouse pointer on` und den Bildschirm unter dem Zeiger (`screen under pointer`). Steht dort `none`, reicht `CursorReach` nicht oder etwas verdeckt den Bildschirm. Mit `bcs.Terminal.Show` geht es immer |
+| Alt tut nichts | Assets nicht angelegt und der alte Stand der Klasse läuft noch: neu erzeugen, bauen, `bcs.TerminalStation.CreateInput`. `bcs.TerminalStation.Input` zeigt die aktiven Gruppen |
 | `bcs.TerminalHelm.Drone` meldet `not possible` | Keine `DroneCameraComponent` am Schiff, oder du bist weiter als `ActivationRange` weg (`bcs.DroneCamera.List`) |
 
 Wenn etwas anders aussieht als hier beschrieben, schick die Ausgabe von `bcs.Terminal.Windows`, `bcs.Terminal.List`, `bcs.TerminalHelm.List` und `bcs.ShipMovement.List` aus dem Output Log.

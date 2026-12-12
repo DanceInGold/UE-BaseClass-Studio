@@ -1,0 +1,160 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ts_cursor",
+  "label": "Mauszeiger am Platz (Bildschirme anklicken)",
+  "beschreibung": "Eine Taste (Standard: linke Alt-Taste) schaltet am Platz zwischen Umsehen und Mauszeiger um. Im Mauszeiger-Modus steht die Kamera still, der Zeiger ist sichtbar, und Klick und Mausrad gehen an den Bildschirm (Widget Component) unter dem Zeiger, z. B. Reiter und Knöpfe des Terminals oder Zoom der Karte. Die Tasten für das Schiff bleiben aktiv. Der Platz bringt dafür eine eigene Widget Interaction Component mit, an der Spielfigur ist nichts nötig. Beim Verlassen schaltet er den Zeiger von selbst ab.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "ts_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Zeiger, Klicks und Bildschirme sind lokal beim Spieler."
+  },
+  "parameter": [
+    {
+      "key": "reach",
+      "label": "Reichweite des Zeigers",
+      "typ": "float",
+      "standard": 500,
+      "min": 10,
+      "einheit": "cm"
+    },
+    {
+      "key": "onEnter",
+      "label": "Beim Betreten gleich mit Mauszeiger",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "eingabeGruppen": [
+    {
+      "name": "CursorSwitch",
+      "prioritaet": 3,
+      "beimStartAktiv": true
+    },
+    {
+      "name": "Cursor",
+      "prioritaet": 6,
+      "beimStartAktiv": false
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "CursorMode",
+      "label": "Mauszeiger an oder aus",
+      "typ": "bool",
+      "gruppe": "CursorSwitch",
+      "tasten": [
+        {
+          "taste": "LeftAlt"
+        },
+        {
+          "taste": "Gamepad_Special_Right"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnCursorModeInput"
+        }
+      ]
+    },
+    {
+      "name": "CursorClick",
+      "label": "Klick auf den Bildschirm",
+      "typ": "bool",
+      "gruppe": "Cursor",
+      "tasten": [
+        {
+          "taste": "LeftMouseButton"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnCursorClickInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnCursorClickInput"
+        }
+      ]
+    },
+    {
+      "name": "CursorScroll",
+      "label": "Mausrad auf dem Bildschirm",
+      "typ": "axis1d",
+      "gruppe": "Cursor",
+      "tasten": [
+        {
+          "taste": "MouseWheelAxis"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnCursorScrollInput"
+        }
+      ]
+    }
+  ],
+  "slots": {
+    "forward": [
+      "UWidgetInteractionComponent",
+      "UWidgetComponent"
+    ],
+    "includesH": [
+      "InputCoreTypes.h"
+    ],
+    "includesCpp": [
+      "Components/WidgetInteractionComponent.h",
+      "Components/WidgetComponent.h",
+      "GameFramework/PlayerController.h",
+      "Engine/World.h"
+    ],
+    "publicProperties": [
+      "/** How far the pointer reaches from the camera to a screen. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Cursor\", meta=(ClampMin=\"10\", Units=\"cm\"))\nfloat CursorReach = {{param.reach}};",
+      "/** Show the mouse pointer right away when entering, e.g. for a station that is only a screen. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Cursor\")\nbool bCursorOnEnter = {{param.onEnter}};",
+      "/** Key the pointer presses on the screen for a click. Left mouse button like a real click. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Cursor\", AdvancedDisplay)\nFKey CursorClickKey = EKeys::LeftMouseButton;",
+      "/** Virtual user of the pointer. Change it only if another Widget Interaction Component uses the same number at the same time. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Cursor\", AdvancedDisplay, meta=(ClampMin=\"0\"))\nint32 CursorUserIndex = 0;",
+      "UPROPERTY(BlueprintAssignable, Category=\"Station|Cursor\")\nFBcsStationCursorEvent OnCursorModeChanged;"
+    ],
+    "publicFunctions": [
+      "/** Mouse pointer on (the camera stands still, clicks go to the screens) or off (look around). Only while the station is in use. */\nUFUNCTION(BlueprintCallable, Category=\"Station|Cursor\")\nbool SetCursorMode(bool bOn);",
+      "UFUNCTION(BlueprintCallable, Category=\"Station|Cursor\")\nbool ToggleCursorMode() { return SetCursorMode(!bCursorMode); }",
+      "UFUNCTION(BlueprintPure, Category=\"Station|Cursor\")\nbool IsCursorMode() const { return bCursorMode; }",
+      "/** The screen under the pointer, null if none. */\nUFUNCTION(BlueprintPure, Category=\"Station|Cursor\")\nUWidgetComponent* GetCursorScreen() const;"
+    ],
+    "protectedProperties": [
+      "bool bCursorMode = false;",
+      "bool bCursorPressed = false;",
+      "UPROPERTY(Transient)\nTObjectPtr<UWidgetInteractionComponent> CursorInteraction;"
+    ],
+    "protectedFunctions": [
+      "void OnCursorModeInput(const FInputActionValue& Value);",
+      "void OnCursorClickInput(const FInputActionValue& Value);",
+      "void OnCursorScrollInput(const FInputActionValue& Value);"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsStationCursorEvent",
+        "code": "/** The mouse pointer of a terminal station was switched on (true) or off (false). */\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBcsStationCursorEvent, bool, bCursorOn);"
+      }
+    ],
+    "definitions": [
+      "bool {{Class}}::SetCursorMode(bool bOn)\n{\n\tAPlayerController* Player = UserPlayer.Get();\n\tif (bOn && (!Player || !IsInUse()))\n\t{\n\t\treturn false;\n\t}\n\tif (bOn == bCursorMode)\n\t{\n\t\treturn true;\n\t}\n\tbCursorMode = bOn;\n\tif (bOn && !CursorInteraction && GetOwner())\n\t{\n\t\t// Own pointer at the station: traces from the mouse position through the station camera\n\t\tCursorInteraction = NewObject<UWidgetInteractionComponent>(GetOwner());\n\t\tCursorInteraction->InteractionSource = EWidgetInteractionSource::Mouse;\n\t\tCursorInteraction->SetupAttachment(this);\n\t\tCursorInteraction->RegisterComponent();\n\t}\n\tif (CursorInteraction)\n\t{\n\t\tCursorInteraction->InteractionDistance = CursorReach;\n\t\tCursorInteraction->VirtualUserIndex = CursorUserIndex;\n\t\tCursorInteraction->SetActive(bOn);\n\t\tif (!bOn && bCursorPressed)\n\t\t{\n\t\t\tCursorInteraction->ReleasePointerKey(CursorClickKey);\n\t\t}\n\t}\n\tbCursorPressed = false;\n\tSetInputGroupActive(TEXT(\"Cursor\"), bOn);\n\tif (Player)\n\t{\n\t\tPlayer->SetShowMouseCursor(bOn);\n\t\tif (bOn)\n\t\t{\n\t\t\t// Game and UI: the ship keys keep working, the pointer stays visible on clicks\n\t\t\tFInputModeGameAndUI CursorInputMode;\n\t\t\tCursorInputMode.SetHideCursorDuringCapture(false);\n\t\t\tCursorInputMode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);\n\t\t\tPlayer->SetInputMode(CursorInputMode);\n\t\t\tint32 SizeX = 0;\n\t\t\tint32 SizeY = 0;\n\t\t\tPlayer->GetViewportSize(SizeX, SizeY);\n\t\t\tPlayer->SetMouseLocation(SizeX / 2, SizeY / 2);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tPlayer->SetInputMode(FInputModeGameOnly());\n\t\t}\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: station %s mouse pointer %s\"), *GetNameSafe(GetOwner()), *StationName, bOn ? TEXT(\"on\") : TEXT(\"off\"));\n\tOnCursorModeChanged.Broadcast(bOn);\n\treturn true;\n}",
+      "UWidgetComponent* {{Class}}::GetCursorScreen() const\n{\n\treturn bCursorMode && CursorInteraction ? CursorInteraction->GetHoveredWidgetComponent() : nullptr;\n}",
+      "void {{Class}}::OnCursorModeInput(const FInputActionValue& Value)\n{\n\tToggleCursorMode();\n}",
+      "void {{Class}}::OnCursorClickInput(const FInputActionValue& Value)\n{\n\tif (!bCursorMode || !CursorInteraction)\n\t{\n\t\treturn;\n\t}\n\tconst bool bDown = Value.Get<bool>();\n\tif (bDown && !bCursorPressed)\n\t{\n\t\tCursorInteraction->PressPointerKey(CursorClickKey);\n\t}\n\telse if (!bDown && bCursorPressed)\n\t{\n\t\tCursorInteraction->ReleasePointerKey(CursorClickKey);\n\t}\n\tbCursorPressed = bDown;\n}",
+      "void {{Class}}::OnCursorScrollInput(const FInputActionValue& Value)\n{\n\tif (bCursorMode && CursorInteraction)\n\t{\n\t\tCursorInteraction->ScrollWheel(Value.Get<float>());\n\t}\n}"
+    ]
+  }
+}
