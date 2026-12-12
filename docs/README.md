@@ -38,6 +38,7 @@ flowchart TD
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
 | [Anleitung: Schiff-Testprojekt](anleitungen/schiff-testprojekt.md) | Neues Projekt mit fahrbarem Schiff, Ego-Spielfigur, possessbarem HELM-Platz, Drohnenkamera, Wasserphysik und Lebenspunkten Schritt für Schritt testen |
 | [Anleitung: Schiff-Test](anleitungen/schiff-test.md) | Terminal, Erfassungs- und Turmsystem in einem bestehenden Schiff-Blueprint testen, ohne Possession |
+| [Anleitung: Neue Versionen testen](anleitungen/neue-versionen-testen.md) | Neuen Stand oder PR-Branch holen und im Unreal-Projekt testen: was einmalig ist, was bei jedem Wechsel, und wie man mit mehreren offenen PRs umgeht |
 
 ## Entschieden
 
