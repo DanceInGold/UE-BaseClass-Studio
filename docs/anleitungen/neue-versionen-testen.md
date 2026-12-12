@@ -157,6 +157,8 @@ pnpm build:packages
 pnpm build:plugin --install "<Pfad>/ShipTest/ShipTest.uproject"
 ```
 
+**Was „`plugin/` geändert“ heißt:** Im Repo liegt unter `plugin/BaseClassStudio/` der C++-Code des Unreal-Editor-Plugins (Fenster unter *Tools > BaseClass Studio*, Verbindung zur App, Dateien schreiben, Workspace-Scan). Dein Unreal-Projekt hat davon eine **Kopie** in `<Projekt>/Plugins/BaseClassStudio`, und die aktualisiert sich nicht von selbst. Zeigt `git diff --stat` aus B3 Dateien, deren Pfad mit `plugin/` beginnt, ist deine Kopie veraltet und du führst diesen Schritt aus. Änderungen an Presets, am Generator oder an der App betreffen das Plugin nicht.
+
 Das baut das Plugin aus dem gerade ausgecheckten Branch und ersetzt `<Projekt>/Plugins/BaseClassStudio` komplett. Der Editor muss geschlossen sein. Bei Problemen stehen die Details in `out/plugin/build.log`.
 
 Varianten:
@@ -169,14 +171,18 @@ Pfade mit Leerzeichen immer in Anführungszeichen. Unter Windows sieht der Pfad 
 
 ### B6. Code neu erzeugen (wenn sich Presets oder Generator geändert haben)
 
+**Woher das Tool weiß, was in deinem Projekt ist:** Die Presets selbst (Bausteine, Vorlagen, Regeln) liest das Tool immer aus dem Repo, also aus dem Ordner `presets/` des ausgecheckten Branches. Welche Klassen dein Projekt mit welchem Preset und welchen Einstellungen hat, steht im Arbeitsstand `<Projektname>.bcsproj` neben deiner `.uproject`. Das Tool liest dafür nicht die C++-Dateien im Projekt aus. Neu erzeugen heißt also: denselben Arbeitsstand mit dem neuen Preset-Stand noch einmal schreiben. Der Plan vor dem Schreiben zeigt pro Datei, ob sie neu ist, überschrieben wird oder unverändert bleibt.
+
 Entweder in der App (Weg A) oder per Kommandozeile (Weg B):
 
-- **App:** `pnpm dev`, Editor öffnen, unter **Tools > BaseClass Studio** verbinden, Arbeitsstand laden und **In Projekt schreiben**. Dafür muss der Editor laufen, also danach für B7 wieder schließen.
+- **App:** `pnpm dev`, Editor öffnen, unter **Tools > BaseClass Studio** verbinden. Die App lädt die `.bcsproj` aus dem Projekt beim Verbinden von selbst, wenn sie noch das unveränderte Beispiel zeigt, sonst über **Öffnen**. Dann **In Projekt schreiben**. Dafür muss der Editor laufen, also danach für B7 wieder schließen.
 - **Kommandozeile** (Editor kann geschlossen bleiben):
 
   ```bash
-  pnpm bcs generate examples/shiptest/shiptest.bcsproj --out "<Pfad>/ShipTest/Source/ShipTest/BaseClassStudio"
+  pnpm bcs generate "<Pfad>/ShipTest/ShipTest.bcsproj" --out "<Pfad>/ShipTest/Source/ShipTest/BaseClassStudio"
   ```
+
+  Hast du noch keine eigene `.bcsproj` im Projekt (nur mit dem Beispiel gearbeitet), nimmst du stattdessen `examples/shiptest/shiptest.bcsproj`.
 
 Überschrieben werden nur die Dateien unter `Generated/`. Deine eigenen Unterklassen bleiben unangetastet und werden als *übersprungen* gemeldet. Hast du eine generierte Datei von Hand geändert, bleibt sie ebenfalls, bis du `--overwrite-edited` anhängst.
 
