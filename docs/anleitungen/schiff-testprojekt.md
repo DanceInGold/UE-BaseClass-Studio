@@ -96,7 +96,7 @@ Es gibt zwei Wege. Beide ergeben dieselben Dateien.
 
 ### Weg B: mit der Kommandozeile
 
-Das Beispielprojekt `examples/shiptest/shiptest.bcsproj` enthält genau diese fünf Klassen.
+Das Beispielprojekt `examples/shiptest/shiptest.bcsproj` enthält diese fünf Klassen und dazu die drei Terminal-Klassen aus der [Anleitung HELM-Terminal testen](terminal-helm-test.md). Die stören nicht, solange du sie nicht benutzt.
 
 ```bash
 pnpm bcs generate examples/shiptest/shiptest.bcsproj --out "<Pfad>/ShipTest/Source/ShipTest/BaseClassStudio"
