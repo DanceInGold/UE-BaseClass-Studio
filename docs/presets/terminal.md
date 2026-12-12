@@ -219,6 +219,13 @@ Angezeigt wird nach Typ: Zahlen mit `Decimals` Nachkommastellen und Einheit, Wah
 
 Gezeichnet wird zweispaltig mit `ValueFont`. Ohne Schrift füllt der Inhalt nur `ValueListText` im Layout, mit `GetValueLines` oder `OnValuesUpdated` baut man eine eigene Liste in Blueprints. Die Anzeigenamen kommen nur im Editor aus der Ausgabe: Zeilen, die zur Laufzeit per `AddValueRow` dazukommen, zeigen den Feldnamen, bis man `Label` setzt.
 
+## Schnellstart und Fenster-Vorschau in der App
+
+Wer beim Preset **Terminal** im Schritt *Klasse* ist, sieht zwei zusätzliche Karten:
+
+- **Terminal mit Standardinhalten:** Ein Klick legt `TerminalMapContent`, `TerminalNavContent`, `TerminalStatusContent`, `TerminalCameraContent` und `TerminalValuesContent` an, auf Wunsch auch `TerminalHelmContent`, und das Terminal, falls es noch keins gibt. Jeder Typ ist abwählbar, Typen, die das Projekt schon hat, werden übersprungen. Jede Klasse ist danach eine normale Klasse und lässt sich vor dem Schreiben einzeln ändern oder entfernen.
+- **Fenster-Vorschau:** Raster wählen (*Groß links, zwei rechts*, *2 × 2*, *Links und rechts*, *Oben und unten*, *Ein Fenster*). Die Vorschau verteilt die Inhalte des Projekts auf die Standardpositionen, jedes Fenster bekommt einen eigenen Standardinhalt und eine Taste `F1`, `F2`, …, übrige Inhalte kommen als weitere Reiter dazu. Darunter steht, was im Widget-Blueprint unter `Windows` einzutragen ist.
+
 ## Debuggen und Testen zur Laufzeit
 
 `<Kurzname>` ist der Klassenname ohne `Widget` bzw. `Content`: `TerminalWidget` → `Terminal`, `TerminalMapContent` → `TerminalMap`. Der optionale Filter schränkt auf Terminals bzw. Inhalte ein, deren Actor den Text im Namen hat. Alles nicht in Shipping-Builds.
@@ -252,7 +259,7 @@ Pro Instanz gibt es `bDrawDebug` im Details-Panel, aus Blueprints `LogTerminal()
 
 Die Schritte im Schiff-Testprojekt, mit Steuerstand und Live-Status, stehen in der [Anleitung HELM-Terminal testen](../anleitungen/terminal-helm-test.md). Kurz:
 
-1. In der App `TerminalWidget` (Terminal), `TerminalMapContent` und `TerminalStatusContent` (Terminal-Inhalt, beim Status *Kontaktkarte* aus- und *Live-Status* einschalten) anlegen, ins Projekt schreiben, *Development Editor* bauen.
+1. In der App `TerminalWidget` (Terminal) anlegen und mit **Terminal mit Standardinhalten** die Inhalte dazu, oder `TerminalMapContent` und `TerminalStatusContent` (Terminal-Inhalt, beim Status *Kontaktkarte* aus- und *Live-Status* einschalten) von Hand anlegen, ins Projekt schreiben, *Development Editor* bauen.
 2. Widget Blueprints `WBP_Map` (Elternklasse `TerminalMapContent`) und `WBP_Status` (Elternklasse `TerminalStatusContent`, Text `StatusListText`) anlegen.
 3. `WBP_Terminal` (Elternklasse `TerminalWidget`) mit leerem Layout, `TargetActorTag` = `Ship`, zwei Fenster `Left` (Map) und `Right` (Status, Map).
 4. Für den Steuerstand zusätzlich `TerminalHelmContent` (*Kontaktkarte* aus, *HELM* an) und `WBP_Helm` anlegen, z. B. als Fenster `Full` oder als zweiten Inhalt im Fenster `Left`.
@@ -262,4 +269,4 @@ Die Schritte im Schiff-Testprojekt, mit Steuerstand und Live-Status, stehen in d
 
 ## Ideen für später
 
-Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Als Nächstes geplant: Viewport-Gizmo, Schnellstart und Rastervorschau in der App (Schritt 4).
+Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Alle vier Schritte des Konzepts sind umgesetzt.

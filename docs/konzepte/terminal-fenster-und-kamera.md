@@ -1,6 +1,6 @@
 # Konzept: Terminal mit Fenstern, wechselbaren Inhalten und Kameras
 
-> **Status:** abgestimmt. Schritt 1 (Fenster, Kern, Inhalte Karte, Lage, Status), Schritt 2 (Datenmarkierung, Inhalt Werteliste) und Schritt 3 (Kamera-Baustein `cam`, Inhalt Kamerasicht) sind umgesetzt, siehe [Preset Terminal](../presets/terminal.md#werteliste). Schritt 4 folgt.
+> **Status:** abgestimmt. alle vier Schritte sind umgesetzt: Fenster, Kern und Inhalte Karte, Lage, Status (1), Datenmarkierung und Werteliste (2), Kamera-Baustein `cam` und Kamerasicht (3), Gizmo im Plugin, Schnellstart und Fenster-Vorschau in der App (4). Siehe [Preset Terminal](../presets/terminal.md). Offene Ideen stehen in Abschnitt 10.
 > **Baut auf:** Terminal aus PR 7 (Module `tm_*`), `TargetActorTag` und Turmsystem mit Blender-Sockets aus PR 9.
 
 ## Ziel
@@ -293,13 +293,19 @@ Jeder Schritt ist für sich testbar und wird in Unreal 5.8 auf Windows und macOS
 
 ## 10. Ideen für später
 
-- **Layout-Vorlagen über das Plugin:** Widget-Blueprint mit fertigem Raster (2 × 2, groß links plus zwei rechts) direkt im Editor anlegen lassen.
-- **Automatischer Wechsel bei Ereignissen:** Ein Fenster springt bei Überhitzung oder Treffer auf *Status* und nach einer Zeit zurück (Priorität pro Inhalt).
-- **Kamerasicht bedienen:** in der Kamera auf einen Kontakt klicken, um ihn zu wählen; Zoom per Mausrad (FoV); Kamera einem Ziel folgen lassen.
-- **Bild im Bild:** kleine Kamera in einer Ecke eines anderen Inhalts.
-- **Verlauf:** Werte als Kurve über die Zeit (Energie, Hitze, Geschwindigkeit).
-- **Konsole als Inhalt:** ein Fenster, das `bcs.*`-Befehle annimmt und die Antwort zeigt, für das „echter Computer“-Gefühl und zum Testen im Spiel.
-- **Aktives Fenster mit Fokus:** Gamepad oder Tasten wählen ein Fenster, dessen Rahmen hervorgehoben wird; Eingaben gehen dorthin (Common UI).
-- **Weitere Kameras:** Antrieb (Heckansicht), Andockkamera, freie Kamera als eigenes Actor-Preset.
-- **Server-RPCs** für Auswahl, Übergabe und Kamera an/aus.
-- **Terminals teilen:** zwei Terminals zeigen dieselbe Auswahl (Brücke und Feuerleitstand).
+Gesammelt, nicht beauftragt. Jede Idee ist für sich umsetzbar und baut auf dem fertigen Stand auf.
+
+| Idee | Was | Wie es andocken würde |
+|---|---|---|
+| **Automatischer Wechsel bei Ereignissen** | Ein Fenster springt bei Überhitzung, Treffer oder neuem Kontakt auf *Status* bzw. *Karte* und nach einer Haltezeit zurück. | Pro Fenster-Eintrag optional `AutoShowOn` (Ereignis) und `HoldTime`, pro Inhalt eine Priorität. Das Terminal hört auf die `On…`-Events der Komponenten und ruft `SetWindowContent`. Ein Wechsel von Hand sperrt den Automatismus für die Haltezeit. |
+| **Bild im Bild** | Kleine Kamera in einer Ecke eines anderen Inhalts, z. B. die Turmkamera über der Karte. | Als Option im Inhalt-Grundgerüst: `PictureInPicture` (Kamera-Filter, Ecke, Größe). Nutzt `AcquireCameraView` wie die Kamerasicht, zählt also beim Limit `bcs.Camera.MaxActive` mit. |
+| **Verlauf als Kurve** | Werte über die Zeit (Energie, Hitze, Geschwindigkeit) als Linie, mit Grenzen als Strich. | Neuer Inhaltstyp `tc_graph` mit denselben Zeilen wie die Werteliste (`Value`, `Source`, `Unit`), dazu `HistorySeconds` und Ringpuffer pro Zeile, gezeichnet in `NativePaint`. |
+| **Konsole als Inhalt** | Ein Fenster, das `bcs.*`-Befehle annimmt und die Antwort zeigt, für das „echter Computer“-Gefühl und zum Testen im Spiel ohne Tilde-Konsole. | Inhaltstyp `tc_console`: Eingabezeile, Verlauf, `GEngine->Exec` nur mit Befehlen, die mit `bcs.` beginnen. Antworten über ein eigenes Output Device. Nicht in Shipping. |
+| **Fokus per Gamepad** | Gamepad oder Tasten wählen ein aktives Fenster, sein Rahmen leuchtet, Eingaben gehen nur dorthin. | `FocusedWindow` im Terminal, Tasten für vor/zurück, `HandleContentKey` nur an das aktive Fenster. Später auf Common UI umstellbar. |
+| **Gemeinsame Auswahl über zwei Terminals** | Brücke und Feuerleitstand zeigen dieselbe Auswahl, wer wählt, wählt für beide. | Die Auswahl wandert aus dem Terminal in eine kleine Komponente am Actor (`SelectionGroup`), die Terminals lesen und schreiben dort. Ein Terminal ohne Gruppe verhält sich wie heute. |
+| **Multiplayer: Server-RPCs** | Auswahl, Übergabe und Kamera an/aus wirken auch auf dem Server und bei anderen Spielern. | Ein Terminal ist ein Widget und hat keine RPCs. Deshalb über die Komponente am Actor (wie oben) mit `Server_SetSelection`, `Server_HandOver`, `Server_SetCameraEnabled`. Die Kamera selbst bleibt lokal, nur der Schalter wird repliziert. |
+| **Layout-Vorlagen über das Plugin** | Widget-Blueprint mit fertigem Raster direkt im Editor anlegen. | Die Raster der Fenster-Vorschau in der App gibt es schon. Das Plugin könnte daraus einen Widget-Blueprint mit gefüllter `Windows`-Liste erzeugen. |
+| **Kamerasicht bedienen** | In der Kamera auf einen Kontakt klicken, um ihn zu wählen; Zoom per Mausrad; Kamera folgt einem Ziel. | Klick über `ProjectToCamera` rückwärts, Zoom über `SetCameraZoom`. |
+| **Werteliste zur Laufzeit beschriften** | Zeilen aus `AddValueRow` zeigen heute den Feldnamen. | Anzeigenamen und Einheiten als kleine Tabelle in die generierte Klasse schreiben, damit sie auch im gepackten Spiel da sind. |
+| **Gizmo für Actor-Klassen** | Der Viewport-Gizmo geht heute nur bei Scene Components. | Zweiter Visualizer für die Wurzel-Komponente eines Actors mit Kamera. |
+| **Weitere Kameras** | Antrieb (Heckansicht), Andockkamera, freie Kamera als eigenes Actor-Preset. | Baustein `cam` ist allgemein, es fehlen nur Presets und Sockets. |
