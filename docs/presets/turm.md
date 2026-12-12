@@ -79,7 +79,7 @@ Mit dem allgemeinen Baustein **Kamera für Terminal** `cam` (in der App unter *A
 
 - **In Blender** ein Empty `SOCKET_Camera` als Kind der Wiege oder eines Rohrs anlegen, X nach vorn, Z nach oben. Mehrere Kameras: `SOCKET_Camera_Front` usw. Weil die Wiege zur Laufzeit unter ihrem Drehpunkt hängt, schwenkt die Kamera mit.
 - **Create Sockets From Meshes** legt für `Camera…` keinen Socket-Eintrag an, sondern trägt Mesh und Socket in `CameraMesh` und `CameraSocket` ein. Leer lassen geht auch: Dann nimmt die Kamera beim Start den ersten Socket `Camera…`, zuerst am Mesh, an dem die Komponente hängt, dann an den Meshes darunter.
-- **Feinjustieren** mit `CameraOffset`. Mit dem Plugin BaseClass Studio zeigt der Viewport den Blickkegel und einen Gizmo dafür.
+- **Feinjustieren** mit `CameraOffset`, am einfachsten im Viewport: Mit dem Plugin BaseClass Studio zeichnet der Editor bei ausgewähltem Actor den Blickkegel jeder Kamera (hellblau, grau wenn aus). Ein Klick auf den Kegel setzt den Gizmo an die Kamera, `W` verschiebt, `E` dreht, mit lokalem Koordinatensystem entlang der Blickrichtung. Das ändert nur `CameraOffset` relativ zum Socket, ein Zug ist ein Schritt für *Rückgängig*. Geht im Level und im Blueprint-Editor, nicht bei Actor-Klassen mit Kamera, dort bleibt das Details-Panel.
 - **Testen:** `bcs.Turret.Camera show` legt das Bild klein oben rechts auf den Bildschirm, auch ohne Terminal. `bcs.Turret.Debug 1` zeichnet zusätzlich den Blickkegel (grün, solange sie aufnimmt). `bcs.Turret.Camera log` nennt Mesh, Socket, Betrachter, Auflösung und Rate.
 
 Ohne Zustand *Online* (Baustein Zustand) liefert die Kamera kein Bild.

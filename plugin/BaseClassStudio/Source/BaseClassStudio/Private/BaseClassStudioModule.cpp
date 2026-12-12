@@ -1,11 +1,16 @@
 #include "BaseClassStudioModule.h"
 
 #include "BcsBridgeServer.h"
+#include "BcsCameraVisualizer.h"
+#include "Components/SceneComponent.h"
 #include "BcsLog.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Docking/TabManager.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "Misc/CoreDelegates.h"
 #include "Modules/ModuleManager.h"
+#include "UnrealEdGlobals.h"
+#include "Editor/UnrealEdEngine.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
@@ -63,10 +68,40 @@ void FBaseClassStudioModule::StartupModule()
 		.SetDisplayName(FText::FromString(TEXT("BaseClass Studio")))
 		.SetTooltipText(FText::FromString(TEXT("Zeigt, ob die App UE BaseClass Studio mit diesem Editor verbunden ist.")))
 		.SetGroup(WorkspaceMenu::GetMenuStructure().GetToolsCategory());
+
+	// Gizmo fuer Kameras aus dem Baustein cam. GUnrealEd gibt es erst nach dem Start der Engine
+	if (GUnrealEd)
+	{
+		RegisterVisualizers();
+	}
+	else
+	{
+		PostEngineInitHandle = FCoreDelegates::OnPostEngineInit.AddRaw(this, &FBaseClassStudioModule::RegisterVisualizers);
+	}
+}
+
+void FBaseClassStudioModule::RegisterVisualizers()
+{
+	if (!GUnrealEd || CameraVisualizer.IsValid())
+	{
+		return;
+	}
+	// Fuer USceneComponent: Unreal sucht den Visualizer entlang der Elternklassen, so erreicht er jede
+	// generierte Komponente. Der Visualizer selbst zeichnet nur bei Klassen mit GetCameraTransform und CameraOffset.
+	// Hat eine Klasse einen eigenen Visualizer (z. B. Spline, Licht), gewinnt der.
+	CameraVisualizer = MakeShared<FBcsCameraVisualizer>();
+	GUnrealEd->RegisterComponentVisualizer(USceneComponent::StaticClass()->GetFName(), CameraVisualizer);
+	CameraVisualizer->OnRegister();
 }
 
 void FBaseClassStudioModule::ShutdownModule()
 {
+	FCoreDelegates::OnPostEngineInit.Remove(PostEngineInitHandle);
+	if (GUnrealEd && CameraVisualizer.IsValid())
+	{
+		GUnrealEd->UnregisterComponentVisualizer(USceneComponent::StaticClass()->GetFName());
+	}
+	CameraVisualizer.Reset();
 	if (FSlateApplication::IsInitialized())
 	{
 		FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(StatusTabName);

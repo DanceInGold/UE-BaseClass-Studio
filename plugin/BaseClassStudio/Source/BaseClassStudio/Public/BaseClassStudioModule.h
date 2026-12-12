@@ -4,10 +4,11 @@
 #include "Modules/ModuleInterface.h"
 
 class FBcsBridgeServer;
+class FBcsCameraVisualizer;
 class FSpawnTabArgs;
 class SDockTab;
 
-/** Editor-Modul von BaseClass Studio: startet den Bridge-Server und zeigt das Statusfenster (FR-E07). */
+/** Editor-Modul von BaseClass Studio: startet den Bridge-Server, zeigt das Statusfenster (FR-E07) und den Kamera-Gizmo. */
 class FBaseClassStudioModule : public IModuleInterface
 {
 public:
@@ -16,6 +17,9 @@ public:
 
 private:
 	TSharedRef<SDockTab> SpawnStatusTab(const FSpawnTabArgs& Args);
+	void RegisterVisualizers();
 
 	TSharedPtr<FBcsBridgeServer> Server;
+	TSharedPtr<FBcsCameraVisualizer> CameraVisualizer;
+	FDelegateHandle PostEngineInitHandle;
 };
