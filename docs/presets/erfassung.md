@@ -100,7 +100,7 @@ Wer statt `e_debug` die allgemeine **Debug-Anzeige** `debug` nimmt, bekommt `Lis
 
 - Die Suche prüft alle Actors mit dem Tag bzw. der Klasse in festem Abstand (`ScanInterval`, Standard 0,5 s). Für sehr große Szenen später durch eine Overlap-Abfrage oder ein Register ersetzen.
 - Der Klassenfilter prüft die Klasse des Actors und ihre Unterklassen, nicht Interfaces.
-- Die Auswahl liegt auf dem Server. `SelectTarget` und `SelectNext` vom Client aus brauchen einen Server-RPC, den es noch nicht als Baustein gibt (siehe [Multiplayer-Tauglichkeit](README.md#multiplayer-tauglichkeit)).
+- Die Auswahl liegt auf dem Server. `SelectTarget` und `SelectNext` vom Client aus brauchen einen Server-RPC, den es noch nicht als Baustein gibt (siehe [Multiplayer-Tauglichkeit](multiplayer.md)).
 - Wie alle Generator-Klassen ist das noch nicht in einem echten Unreal 5.8 gebaut. Generator, Snapshots und die Syntaxprüfung gegen die Stubs laufen in CI.
 
 ## Ideen für später

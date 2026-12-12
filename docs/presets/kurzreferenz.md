@@ -1,6 +1,6 @@
 # Kurzreferenz aller Presets
 
-Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt man was ein. Ausführlich (Diagramme, Aufbau in Blender, Ideen) steht es auf den einzelnen Preset-Seiten im [Katalog](README.md).
+Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt man was ein. Ausführlich (Diagramme, Aufbau in Blender, Ideen) steht es auf den einzelnen Preset-Seiten, die [Übersicht](README.md) verlinkt sie alle.
 
 **So liest du die Tabellen**
 
@@ -274,11 +274,11 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 
 | | |
 |---|---|
-| **Einstellen** | Alle: `Label`, `TargetActor`, `RefreshInterval` (0,1 s). Karte (tc_map): `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5), `bHeadingUp` (an), `ContactListField`, `bDrawMap`, `PickRadius` (16), Farben `ShipColor`, `ContactColor`, `SelectedColor`, `GridColor`, `LabelFont`, `LabelSize`, `bScaleWithMap`, `ReferenceMapRadius`. Lageanzeige (tc_nav): `RudderField` („RudderAngle“), `ThrottleField` („Throttle“). Live-Status (tc_status): `DamagedBelow` (0,5) und die Feldnamen `OnlineField`, `StateField`, `HeatField`, `OverheatedField`, `HealthField`, `DeadField` |
+| **Einstellen** | Alle: `Label`, `TargetActor`, `RefreshInterval` (0,1 s). Karte (tc_map): `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5), `bHeadingUp` (an), `ContactListField`, `bDrawMap`, `PickRadius` (16), Farben `ShipColor`, `ContactColor`, `SelectedColor`, `GridColor`, `LabelFont`, `LabelSize`, `bScaleWithMap`, `ReferenceMapRadius`. Lageanzeige (tc_nav): `RudderField` („RudderAngle“), `ThrottleField` („Throttle“). HELM (tc_helm): Teile unter *Helm › Parts*, `TapeSpan` (90°), `bRoseHeadingUp` (an), `HeelScale`, Farben, `LabelFont`, Feldnamen unter *Helm › Erweitert*. Live-Status (tc_status): `DamagedBelow` (0,5) und die Feldnamen `OnlineField`, `StateField`, `HeatField`, `OverheatedField`, `HealthField`, `DeadField` |
 | **Lesen** | `NavState` (tc_nav) |
-| **Aufrufen** | Alle: `GetContentActor`, `GetContentSources`, `GetTerminal`, `GetSourceFilter`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`. Karte: `GetContacts`, `GetSelectedContact`, `GetSelectedContactData`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `SetMapRange`, `ZoomIn`, `ZoomOut`, `MapPositionToLocal`. Lage: `GetNavState`. Status: `GetSystemStatus` |
-| **Events** | `OnContentRefreshed`, `OnContentShownChanged`, `OnContactsUpdated`, `OnContactSelected`, `OnNavStateUpdated`, `OnSystemStatusUpdated` (alle BP) |
-| **Konsole** | `List`, `Refresh`, `Zoom <in\|out\|Meter>` (Karte), `Debug` |
+| **Aufrufen** | Alle: `GetContentActor`, `GetContentSources`, `GetTerminal`, `GetSourceFilter`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`. Karte: `GetContacts`, `GetSelectedContact`, `GetSelectedContactData`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `SetMapRange`, `ZoomIn`, `ZoomOut`, `MapPositionToLocal`. Lage: `GetNavState`. Status: `GetSystemStatus`. HELM: `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode` |
+| **Events** | `OnContentRefreshed`, `OnContentShownChanged`, `OnContactsUpdated`, `OnContactSelected`, `OnNavStateUpdated`, `OnSystemStatusUpdated`, `OnHelmStateUpdated` (alle BP) |
+| **Konsole** | `List`, `Refresh`, `Zoom <in\|out\|Meter>` (Karte), `Drone [toggle\|mode]` (HELM), `Debug` |
 
 **Um … einzustellen, ändere …**
 
@@ -291,4 +291,4 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 
 `CustomActor` · Actor · Kurzname `CustomActor` · [Details](leer.md)
 
-Nur Systembasis und allgemeine Bausteine (siehe oben). Konsole mit *Debug*: `List`, `State`, `Damage <Menge>`, `Debug`.
+Nur Systembasis und allgemeine Bausteine (siehe oben und [Bausteine](bausteine.md)). Konsole mit *Debug*: `List`, `State`, `Damage <Menge>`, `Debug`.

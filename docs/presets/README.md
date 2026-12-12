@@ -1,149 +1,149 @@
-# Preset-Katalog
+# Presets auf einen Blick
 
-Stand: **Systembasis**, **vierzehn Themen-Presets** und **sechs allgemeine Bausteine**. Jedes Preset hat eine eigene Seite mit allen Funktionen, Properties, Ausgaben und Ideen für später.
+Ein Preset ist eine Vorlage für eine Unreal-Klasse. Du wählst es in der App, schaltest Bausteine an oder aus und schreibst die Klasse ins Projekt. Alle Werte stellst du danach im **Details-Panel** des Blueprints ein.
 
-**Schnell nachschlagen:** [Kurzreferenz](kurzreferenz.md) mit Schnittstellen aller Presets auf einer Seite und „Um X einzustellen, ändere Y“.
+**Weiterlesen:** [Einrichtung und Verbindungen](setup.md) · [Kurzreferenz](kurzreferenz.md) (alle Properties, Funktionen, Konsolenbefehle) · [Systembasis und allgemeine Bausteine](bausteine.md) · [Multiplayer](multiplayer.md)
 
-Legende in den Tabellen:
-
-- **Std.**: beim Wählen des Presets standardmäßig aktiv.
-- **Ausgaben**: landen in der Daten-Struct der Klasse und sind für andere Klassen lesbar.
-- **Ideen für später**: vorgedacht, noch nicht umgesetzt. Kandidaten für neue Bausteine. Vorschläge gern als Issue mit der Vorlage „Preset oder Funktionsbaustein vorschlagen“.
-
-## Überblick
-
-```mermaid
-flowchart TB
-    subgraph SYS["Systembasis (alle Nicht-Widgets)"]
-        sys_state[Zustand und Event]
-        sys_power[Energiebedarf]
-        sys_health[Schaden]
-    end
-    subgraph THEMEN["Themen-Presets"]
-        detection[Erfassungssystem<br/><i>Scene Component</i>]
-        turret[Turmsystem<br/><i>Scene Component</i>]
-        nav[Navigation<br/><i>Actor Component</i>]
-        drive[Antrieb<br/><i>Actor Component</i>]
-        power[Energie<br/><i>Actor Component</i>]
-        display[Anzeige<br/><i>User Widget</i>]
-        terminal[Terminal<br/><i>User Widget</i>]
-        terminal_content[Terminal-Inhalt<br/><i>User Widget</i>]
-        health[Lebenspunkte und Schaden<br/><i>Actor Component</i>]
-        ship[Schiffsbewegung<br/><i>Actor Component</i>]
-        station[Terminal-Platz<br/><i>Scene Component</i>]
-        drone[Drohnenkamera<br/><i>Scene Component</i>]
-        crew[Spielfigur<br/><i>Character</i>]
-        none[Leer<br/><i>Actor</i>]
-    end
-    subgraph MOD["Allgemeine Bausteine"]
-        finder[Ziele finden]
-        rotate[Auf Ziel ausrichten]
-        consume[Werte lesen von …]
-        decide[Entscheidung nach Werten]
-        rep[Replikation]
-        debug[Debug-Anzeige und Konsolenbefehle]
-    end
-    SYS --- THEMEN
-    THEMEN --- MOD
-```
-
-| Preset | Standard-Grundtyp | Funktionen | Empfohlene Bausteine | Multiplayer | Seite |
-|---|---|---|---|---|---|
-| Erfassungssystem | Scene Component | Liste in Reichweite (Tag oder Klasse, nach Entfernung), Auswahl, Status, Kontakte, Freund-Feind, Abtastwinkel, Störbarkeit | Ziele finden | 🟢 ja | [erfassung.md](erfassung.md) |
-| Turmsystem | Scene Component | Munition, Feuerrate, Überhitzung, Reichweite, Nachladen, richtet sich auf das Ziel des Erfassungssystems oder einen übergebenen Ausrichtungspunkt aus | Ausrichten, Werte lesen | 🟡 eingeschränkt | [turm.md](turm.md) |
-| Navigation | Actor Component | Wegpunkte, Kurs, Autopilot, Kollisionswarnung | | 🟢 ja | [navigation.md](navigation.md) |
-| Antrieb | Actor Component | Schub, Treibstoff, Boost | | 🟡 eingeschränkt | [antrieb.md](antrieb.md) |
-| Energie | Actor Component | Leistung, Verbraucher-Last, Überlast-Abschaltung | | 🟢 ja | [energie.md](energie.md) |
-| Anzeige | User Widget | Werte anzeigen, Statuszeile, Warn-Animation | Werte lesen | ⚪ lokal | [anzeige.md](anzeige.md) |
-| Terminal | User Widget | Bedienpult wie ein Computer: feste Fenster mit wechselbaren Inhalten (Reiter, Taste, Blueprint, Konsole), gemeinsame Auswahl eines Kontakts, Übergabe an das Turmsystem | Inhalte aus *Terminal-Inhalt* | 🟡 eingeschränkt | [terminal.md](terminal.md) |
-| Terminal-Inhalt | User Widget | Ein Inhalt für ein Terminal-Fenster: Kontaktkarte, Lageanzeige, Live-Status oder HELM (einer pro Klasse) | | 🟡 eingeschränkt | [terminal.md](terminal.md#inhalte) |
-| Lebenspunkte und Schaden | Actor Component | Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch, Ersatz-Kollision, Reaktionen bei Zerstörung, Unreal-Schaden, Reparatur | Replikation (optional) | 🟢 ja | [health.md](health.md) |
-| Schiffsbewegung | Actor Component | Maschine, Ruder, Fahrt, Drehkreis, Krängung, mit Wasserphysik oder kinematisch, Tasten als Input Actions | | 🟡 eingeschränkt | [schiff-und-figur.md](schiff-und-figur.md#schiffsbewegung) |
-| Terminal-Platz (possessbar) | Scene Component | Platz mit fester Kameraposition, weicher Kamerafahrt, Steuerung übergeben, sicheres Verlassen bei Fahrt | | 🔴 nein | [schiff-und-figur.md](schiff-und-figur.md#terminal-platz-possessbar) |
-| Drohnenkamera | Scene Component | Startflug, Orbit mit Zoom, freier Flug in einem Bereich | | ⚪ lokal | [schiff-und-figur.md](schiff-und-figur.md#drohnenkamera) |
-| Spielfigur (Ego-Perspektive) | Character | Laufen, Umsehen, Springen, Sprinten, Interaktion, ruhig auf bewegtem Deck | | 🟡 eingeschränkt | [schiff-und-figur.md](schiff-und-figur.md#spielfigur-ego-perspektive) |
-| Leer | Actor | keine, nur Systembasis und allgemeine Bausteine | | 🟢 ja | [leer.md](leer.md) |
-
-## Multiplayer-Tauglichkeit
-
-Multiplayer ist vorerst nicht geplant. Damit später klar ist, was ohne Umbau geht, ist jedes Preset und jeder Baustein gekennzeichnet (Format: [Preset-System › Multiplayer-Kennzeichnung](../04-preset-system.md#multiplayer-kennzeichnung)).
-
-| Symbol | Bedeutung |
-|---|---|
-| 🟢 ja | Mit dem Baustein „Replikation“ direkt multiplayerfähig: Logik auf dem Server, Werte repliziert. |
-| 🟡 eingeschränkt | Zustand wird repliziert, aber Eingaben vom Client (Feuern, Gashebel) brauchen noch einen Server-RPC oder Vorhersage. |
-| 🔴 nein | Nicht für Multiplayer gedacht. Im aktuellen Katalog nur der Terminal-Platz. |
-| ⚪ lokal | Läuft nur auf dem eigenen Rechner (Widgets, Debug). Verträgt sich mit Multiplayer. |
-
-Was für 🟡 fehlt, ist überall dasselbe Muster: Der Client ruft eine Funktion auf, die auf dem Server laufen muss. Das wird später ein allgemeiner Baustein „Server-Aufrufe“, der für markierte Funktionen einen `UFUNCTION(Server, Reliable)`-Wrapper erzeugt. Damit würden Turmsystem und Navigation-Autopilot 🟢. Der Antrieb bleibt 🟡, weil flüssige Bewegung im Netz Vorhersage auf dem Client braucht; das übernimmt besser eine Movement Component.
-
-| Baustein | Status | Hinweis |
-|---|---|---|
-| Zustand und Event | 🟢 | `State` repliziert, `OnRep_State` sendet das Event auf Clients |
-| Energiebedarf | 🟢 | nur Konfigurationswerte |
-| Schaden | 🟢 | `Health` repliziert, `ApplySystemDamage` nur mit Authority |
-| Ziele mit Tag finden | 🟢 | Suche nur auf dem Server |
-| Auf Ziel ausrichten | 🟢 | Server dreht, Rotation wird über die Component-Replikation übertragen |
-| Werte lesen von … | 🟢 | liest replizierte `Data`, Events kommen per `OnRep_Data` auch auf Clients |
-| Entscheidung nach Werten | 🟢 | läuft auf dem Server, `Mode` repliziert |
-| Replikation | 🟢 | der Baustein, der alles oben einschaltet |
-| Debug-Anzeige | ⚪ | zeichnet lokal |
-
-## Systembasis
-
-Gilt für jedes Schiffssystem (alle Grundtypen außer Widget). Erzeugt den gemeinsamen Enum `EShipSystemState` und das Delegate `FOnSystemStateChanged`.
-
-| Baustein | Std. | Properties | Funktionen und Events | Ausgaben |
-|---|---|---|---|---|
-| **Zustand und Event** `sys_state` | ✓ | `State` (Offline, Online, Beschädigt) | `SetState`, `IsOnline`, Event `OnStateChanged` | `bOnline` |
-| **Energiebedarf** `sys_power` | ✓ | `PowerDraw` (kW), `PowerPriority` | | |
-| **Schaden** `sys_health` | | `MaxHealth`, `Health` | `ApplySystemDamage`, Event `OnSystemDamaged`. Bei 0 → Zustand Beschädigt | `HealthRatio` |
-
-```mermaid
-stateDiagram-v2
-    [*] --> Offline
-    Offline --> Online: BeginPlay / SetState(Online)
-    Online --> Offline: SetState(Offline)
-    Online --> Damaged: Health ≤ 0
-    Damaged --> Online: Reparatur (SetState)
-    note right of Online
-        Andere Bausteine prüfen IsOnline():
-        Turmsystem feuert nicht, Antrieb schiebt nicht,
-        Energie liefert 0
-    end note
-```
-
-**Ideen für später:** Reparatur über Zeit, Wartungsintervall und Verschleiß, Abhängigkeit von anderem System („Turmsystem braucht Energiekern online“), Hitze als gemeinsame Größe aller Systeme, Crew-Besetzung.
-
-## Allgemeine Bausteine
-
-In jedem Preset nutzbar, soweit der Grundtyp passt.
-
-| Baustein | Grundtypen | Benötigt | Parameter | Erzeugt |
-|---|---|---|---|---|
-| **Ziele finden** `finder` | alle außer Widget | | Nach Tag filtern, Ziel-Tag (aus Workspace), nach Klasse filtern, Radius, Intervall | `TargetTag` und/oder `TargetClass`, `ScanRadius`, `ScanInterval`, Timer mit `ScanForTargets` (Besitzer ausgenommen, nach Entfernung sortiert), `GetBestTarget` (gewähltes, sonst nächstes Ziel), `GetNearestTarget` |
-| **Auf Ziel ausrichten** `rotate` | Actor, Scene Component | | Ziel (eigene Zielsuche oder gelesenes Ziel), Drehgeschwindigkeit, max. Gier aus Ruhelage | `TurnSpeed`, `MaxYawFromRest`, `UpdateAim` im Tick, `IsAimedAt`. Bei Scene Components im Raum des Eltern-Components, damit das Limit mit dem Schiff mitfährt |
-| **Werte lesen von …** `consume` | alle | | Quelle (aus Workspace), Quelle finden (gleicher Actor, Tag, Klasse, Referenz), Felder | Referenz auf die Quelle, Bindung an deren Event oder Timer, `Last<Quelle>Data`, Event `On<Quelle>DataReceived` |
-| **Entscheidung nach Werten** `decide` | alle | | Wert (eigene Ausgabe oder gelesener Wert), Vergleich, Schwelle | Enum `E<Name>Mode` (Idle, Active), `Mode`, `EvaluateDecision`, Event `OnModeChanged`. Andere Bausteine wie „Ausrichten“ oder „Feuern“ prüfen den Modus |
-| **Replikation** `rep` | alle außer Widget | | | `bReplicates` bzw. `SetIsReplicatedByDefault`, `GetLifetimeReplicatedProps` mit allen als repliziert markierten Properties, `OnRep_State`. Zielsuche nur auf dem Server |
-| **Debug-Anzeige und Konsolenbefehle** `debug` | alle außer Widget | | Anzeige beim Start an | `bDrawDebug`, Name, Zustand und Lebenspunkte im Viewport, mit *Ziele finden* auch Suchradius und Linie zum Ziel, `LogState`, Konsolenbefehle `bcs.<Kurzname>.List`, `.State`, `.Damage` und CVar `bcs.<Kurzname>.Debug`. Nicht in Shipping-Builds. Jedes Themen-Preset außer Leer bringt einen eigenen Debug-Baustein mit, der diesen ersetzt |
+## So hängt alles zusammen
 
 ```mermaid
 flowchart LR
-    T((Timer<br/>ScanInterval)) --> S[ScanForTargets<br/>Actors mit TargetTag<br/>im ScanRadius]
-    S --> L[(Targets)]
-    L --> B[GetBestTarget<br/>nächstes Ziel]
-    B --> A[UpdateAim<br/>im Tick]
-    D{Mode == Active?} -- nein --> X[nicht ausrichten]
-    D -- ja --> A
-    O{IsOnline?} -- nein --> X
-    O -- ja --> D
+    Figur[Spielfigur] -- E --> Platz[Terminal-Platz]
+    Platz -- Tasten --> Bewegung[Schiffsbewegung]
+    Erfassung[Erfassungssystem] -- Kontakte --> Terminal
+    Terminal -- Auswahl --> Erfassung
+    Terminal -- Ziel --> Turm[Turmsystem]
+    Erfassung -- Liste --> Turm
+    Bewegung -- Fahrt, Kurs --> Terminal
+    Drohne[Drohnenkamera] -- Zustand --> Terminal
+    Health[Lebenspunkte] -- Zustand --> Terminal
 ```
 
-**Ideen für später:**
+Klassen kennen sich nicht direkt. Sie lesen Werte **per Name** aus der `Data`-Struct der anderen Klasse. Darum kann man jede Klasse weglassen oder durch eine eigene ersetzen.
 
-- *Ziele finden:* Zielauswahl nach Priorität statt Entfernung (Bedrohung, Tag-Gewichtung, zuletzt angegriffen), Sichtlinienprüfung, Overlap-Query oder Registry-Subsystem statt `GetAllActorsWithTag` für große Szenen, Filter nach Klasse oder Interface.
-- *Ausrichten:* Nick-Limit (Pitch), getrennte Achsen für Drehkranz und Rohr, Vorhalt für bewegte Ziele, Rückkehr in Ruhelage ohne Ziel.
-- *Entscheidung:* mehr als zwei Modi, Hysterese gegen Flackern, Kombination mehrerer Bedingungen (UND, ODER).
-- *Werte lesen:* mehrere Quellen, Glättung von Werten, Timeout „Quelle weg“.
-- *Allgemein:* Gameplay-Tags statt Actor-Tags, Speichern und Laden (SaveGame-Flags), Audio- und VFX-Hooks als Blueprint-Events, Gameplay Ability System als optionaler Anschluss.
+## Für jede Klasse gleich
+
+- **An/Aus (Components):** `bStartEnabled` im Editor, `bcs.<Kurzname>.Enable 0|1` in der Konsole.
+- **Debug:** CVar `bcs.<Kurzname>.Debug 1` zeichnet Infos im Viewport, `bcs.<Kurzname>.List` schreibt den Zustand ins Log. Nicht in Shipping-Builds.
+- **Tasten:** Klassen mit Eingaben legen ihre Input Actions selbst an (Knopf *Create Input Assets*).
+
+---
+
+## Schiff und Steuerung
+
+### Schiffsbewegung · [Details](schiff-und-figur.md#schiffsbewegung)
+
+Fährt und lenkt ein Schiff mit Maschine, Ruder und Krängung.
+
+- **Wofür:** jedes fahrbare Wasserfahrzeug, mit Water-Plugin oder ohne.
+- **Im Editor:** `MaxSpeedKnots` Höchstfahrt · `AccelerationTime` wie träge es anfährt · `TurningCircleDiameter` wie eng es dreht · `MaxHeelAngle` Schräglage in der Kurve · `MoveMode` Physik oder kinematisch · `RollDamping`/`PitchDamping` gegen Schaukeln.
+- **Verbindung:** bekommt Tasten vom Terminal-Platz, liefert Fahrt, Kurs, Ruder und Krängung an HELM.
+
+### Terminal-Platz · [Details](schiff-und-figur.md#terminal-platz-possessbar)
+
+Ein Sitzplatz an einer Konsole. Die Figur drückt E, die Kamera fährt an den Platz.
+
+- **Wofür:** Brücke, Steuerstand, jede Konsole, an der man etwas bedient.
+- **Im Editor:** Lage der Komponente = Kameraposition · `ControlFilter` welche Komponenten gesteuert werden · `LookYawLimit`/`LookPitchLimit` Umsehen begrenzen · `ExitOffset` wo man beim Verlassen landet.
+- **Verbindung:** gibt die Tasten an alle Komponenten mit `IBcsControllable` weiter (z. B. Schiffsbewegung). Die Spielfigur findet ihn über `IBcsInteractable`.
+
+### Drohnenkamera · [Details](schiff-und-figur.md#drohnenkamera)
+
+Kamera, die vom Schiff aufsteigt, es umkreist oder frei fliegt.
+
+- **Wofür:** Außenansicht des eigenen Schiffs.
+- **Im Editor:** Lage der Komponente = Startpunkt · `OrbitDistance`, `MinDistance`, `MaxDistance` Zoom · `bFollowShipYaw` dreht mit dem Schiff · `FreeAreaExtent` Bereich im freien Flug.
+- **Verbindung:** HELM zeigt ihren Zustand und kann sie starten (`ToggleDrone`).
+
+### Spielfigur · [Details](schiff-und-figur.md#spielfigur-ego-perspektive)
+
+Ego-Figur, die ruhig auf einem fahrenden Deck läuft.
+
+- **Wofür:** Crew an Bord, Erkunden des Schiffs.
+- **Im Editor:** `WalkSpeed`/`SprintSpeed` · `InteractDistance` Reichweite für E · `bCameraFollowsDeckTilt` Kamera neigt sich mit dem Deck.
+- **Verbindung:** benutzt alles mit `IBcsInteractable`, z. B. den Terminal-Platz.
+
+## Systeme
+
+### Erfassungssystem · [Details](erfassung.md)
+
+Findet Actors in Reichweite, sortiert nach Entfernung, und hält eine Auswahl.
+
+- **Wofür:** Kontakte für Terminal und Turmsystem liefern.
+- **Im Editor:** `ScanRadius` Reichweite · `TargetTag` oder `TargetClass` was erfasst wird · `ScanInterval` wie oft gesucht wird · `bAutoSelect` nächsten Kontakt automatisch wählen.
+- **Verbindung:** liefert `DetectedActors` und `SelectedTarget` an Turmsystem und Terminal. Das Terminal setzt die Auswahl zurück.
+
+### Turmsystem · [Details](turm.md)
+
+Richtet bewegliche Teile auf ein Ziel aus und löst aus, mit Munition und Überhitzung.
+
+- **Wofür:** drehbare Aufbauten mit Gier- und Nickachse, Rückstoß, Klappen, Effekten.
+- **Im Editor:** `Sockets` (Knopf *Create Sockets From Meshes*) mit Drehbereich und Tempo pro Achse · `FireRate`, `FirePattern` · `MaxAmmo`, `ReloadTime` · `BlockZones` Bereiche ohne Auslösen · `bFollowDetectionSelection` folgt der Auswahl.
+- **Verbindung:** nimmt nur Ziele aus der Liste eines Erfassungssystems (`DetectionSource`). Bekommt sein Ziel vom Terminal.
+
+### Lebenspunkte und Schaden · [Details](health.md)
+
+Trefferzonen pro Mesh mit Panzerung, Schadensstufen und Zerstörung.
+
+- **Wofür:** alles, was beschädigt werden kann.
+- **Im Editor:** `Zones` (Knopf *Create Zones From Meshes*) · pro Zone `MaxHealth`, `bCritical`, `Stages` (Ersatz-Mesh, Rauch) · `DestroyOwnerAfter` an der Komponente.
+- **Verbindung:** liefert `HealthRatio` und `bDead`, die HELM und Live-Status anzeigen. Nimmt auch normalen Unreal-Schaden an (`ApplyPointDamage`, `ApplyRadialDamage`).
+
+### Energie · [Details](energie.md)
+
+Energiekern mit Leistung, Last und Überlast-Abschaltung.
+
+- **Wofür:** ein einfaches Energienetz an Bord.
+- **Im Editor:** `MaxOutput` Leistung · `OverloadFactor` ab wann abgeschaltet wird.
+- **Verbindung:** Verbraucher melden ihre Last mit `RegisterLoad` an. Jedes System hat dafür `PowerDraw`.
+
+### Navigation · [Details](navigation.md)
+
+Wegpunkte, Kurs, Autopilot-Schalter und Kollisionswarnung.
+
+- **Wofür:** Kursinfo für Anzeige, KI oder Autopilot. Bewegt selbst nichts.
+- **Im Editor:** `Waypoints` · `AcceptRadius` ab wann ein Wegpunkt erreicht ist · `WarnDistance`.
+- **Verbindung:** andere Klassen lesen `CurrentWaypoint`, `Heading` und `bCollisionWarning`.
+
+### Antrieb · [Details](antrieb.md)
+
+Einfacher Schub mit Treibstoff und Boost.
+
+- **Wofür:** Fahrzeuge ohne Wasserphysik, schnelle Prototypen.
+- **Im Editor:** `MaxSpeed` · `Acceleration` · `FuelCapacity`, `BurnRate`.
+- **Verbindung:** liefert `CurrentSpeed`, `Throttle`, `FuelRatio` für Anzeigen. Für Schiffe besser die Schiffsbewegung.
+
+## Bedienung (Widgets)
+
+### Terminal · [Details](terminal.md)
+
+Bedienpult mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt.
+
+- **Wofür:** Konsolen, Cockpits, Steuerstände.
+- **Im Editor:** `Windows` (pro Fenster Position, Inhalte, Taste) · `TargetActor`/`TargetActorTag` welches Schiff · `bAutoHandOver` Auswahl ans Turmsystem geben · `FrameColor`.
+- **Verbindung:** hält die gemeinsame Auswahl für alle Fenster, gibt sie an Erfassungs- und Turmsystem weiter.
+
+### Terminal-Inhalt · [Details](terminal.md#inhalte)
+
+Ein Inhalt für ein Terminal-Fenster. Pro Klasse ein Typ: **Kontaktkarte**, **Lageanzeige**, **Live-Status** oder **HELM**.
+
+- **Wofür:** Karte mit Kontakten, Kurs und Fahrt, Zustand aller Systeme, Steuerstand.
+- **Im Editor:** `Label` Name im Reiter · Karte: `MapRange`, `bHeadingUp` · HELM: *Helm › Parts* Teile an/aus, Farben · Status: `DamagedBelow`.
+- **Verbindung:** liest über das Terminal. Karte nutzt das Erfassungssystem, HELM die Schiffsbewegung und Drohnenkamera, Status alle Systeme.
+
+### Anzeige · [Details](anzeige.md)
+
+Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt.
+
+- **Wofür:** einfache HUD-Elemente und Instrumente.
+- **Im Editor:** Quelle und Felder im Baustein *Werte lesen von …* (in der App) · Layout im UMG-Designer.
+- **Verbindung:** liest die `Data` einer beliebigen Klasse. Textfeld `<Wert>Text` wird automatisch befüllt.
+
+## Sonstiges
+
+### Leer · [Details](leer.md)
+
+Keine Themen-Funktionen, nur Systembasis und [allgemeine Bausteine](bausteine.md).
+
+- **Wofür:** eigene Objekte und Prototypen für neue Presets.
+- **Verbindung:** frei über *Werte lesen von …* und *Ziele finden*.
