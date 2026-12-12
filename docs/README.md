@@ -24,7 +24,7 @@ flowchart TD
 | [02 Anforderungen](02-anforderungen.md) | FR und NFR mit IDs und Priorität |
 | [03 Architektur](03-architektur.md) | Komponenten, Verantwortlichkeiten, Abläufe |
 | [04 Preset-System](04-preset-system.md) | Datenmodell, Slots, Regeln, Dateiformat |
-| [Preset-Katalog](presets/README.md) | Systembasis, vierzehn Presets, allgemeine Bausteine |
+| [Preset-Katalog](presets/README.md) | Alle Presets auf einen Blick, Einrichtung und Verbindungen, Kurzreferenz, Bausteine |
 | [Kurzreferenz der Presets](presets/kurzreferenz.md) | Schnittstellen aller Presets auf einer Seite, wo man was einstellt |
 | [05 Code-Generierung](05-code-generierung.md) | Pipeline, Dateien, Base plus eigene Klasse |
 | [06 Schnittstellen](06-schnittstellen.md) | Wie Klassen Werte austauschen |
@@ -46,7 +46,7 @@ flowchart TD
 | Frage | Entscheidung | Betrifft |
 |---|---|---|
 | Unreal-Version | **UE 5.8** als Zielversion | Plugin, Generator, Testmatrix |
-| Multiplayer | **Vorerst nicht geplant.** Jedes Preset und jeder Baustein ist trotzdem gekennzeichnet, ob er multiplayerfähig ist (siehe [Preset-Katalog](presets/README.md#multiplayer-tauglichkeit)). Der Baustein „Replikation“ bleibt optional | Generator, Schnittstellen, Katalog |
+| Multiplayer | **Vorerst nicht geplant.** Jedes Preset und jeder Baustein ist trotzdem gekennzeichnet, ob er multiplayerfähig ist (siehe [Preset-Katalog](presets/multiplayer.md)). Der Baustein „Replikation“ bleibt optional | Generator, Schnittstellen, Katalog |
 | Lizenz | MIT | Repo |
 | Plattformen | **Windows und macOS gleichwertig**, Linux läuft in CI mit ([ADR 0006](adr/0006-windows-und-macos-gleichwertig.md)) | alles |
 | Technologie der App | Tauri 2, TypeScript, React mit Vite ([ADR 0004](adr/0004-app-technologie.md)) | App |

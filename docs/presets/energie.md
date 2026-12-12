@@ -11,7 +11,7 @@ Ein Energiekern, der Leistung bereitstellt und an Verbraucher verteilt. Zusammen
 | Baustein | Std. | Benötigt | Properties | Funktionen | Ausgaben |
 |---|---|---|---|---|---|
 | **Leistung** `p_out` | ✓ | | `MaxOutput` (kW) | `GetAvailablePower` | `AvailablePower` |
-| **Verbraucher-Last** `p_load` | ✓ | | `CurrentLoad` | `RegisterConsumer`, `UnregisterConsumer` | `CurrentLoad` |
+| **Verbraucher-Last** `p_load` | ✓ | | `CurrentLoad` | `RegisterLoad` (positiv anmelden, negativ abmelden) | `CurrentLoad` |
 | **Überlast-Abschaltung** `p_over` | | Leistung, Last | `OverloadFactor` | Prüfung im Tick, setzt Zustand | |
 | **Debug und Konsolenbefehle** `p_debug` | ✓ | | `bDrawDebug` | `LogPower`, Konsolenbefehle `bcs.<Kurzname>.*` | |
 
@@ -22,9 +22,9 @@ flowchart LR
     Core[Energiekern<br/>MaxOutput 500 kW] -->|AvailablePower| R[Erfassungssystem<br/>PowerDraw 25]
     Core --> W[Turmsystem<br/>PowerDraw 80]
     Core --> D[Antrieb<br/>PowerDraw 200]
-    R -.->|RegisterConsumer| Core
-    W -.->|RegisterConsumer| Core
-    D -.->|RegisterConsumer| Core
+    R -.->|RegisterLoad| Core
+    W -.->|RegisterLoad| Core
+    D -.->|RegisterLoad| Core
 ```
 
 ```mermaid

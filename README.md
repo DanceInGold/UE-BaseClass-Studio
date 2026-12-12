@@ -81,7 +81,7 @@ Warum diese Aufteilung: [ADR 0001](docs/adr/0001-plugin-plus-app.md).
 | [Anforderungen](docs/02-anforderungen.md) | Funktionale und nicht-funktionale Anforderungen mit Priorität |
 | [Architektur](docs/03-architektur.md) | Komponenten, Datenfluss, Abläufe |
 | [Preset-System](docs/04-preset-system.md) | Bausteine, Slots, Regeln, Preset-Format |
-| [Preset-Katalog](docs/presets/README.md) | Alle Presets mit Funktionen, Properties und Ausgaben |
+| [Preset-Katalog](docs/presets/README.md) | Alle Presets auf einen Blick, mit Links zu Einrichtung, Kurzreferenz und Detailseiten |
 | [Code-Generierung](docs/05-code-generierung.md) | Pipeline, Dateilayout, Base plus eigene Klasse |
 | [Schnittstellen](docs/06-schnittstellen.md) | Daten-Structs, Events, Quellen finden |
 | [Workspace-Analyse](docs/07-workspace-analyse.md) | Asset Registry, Index, Cache, Level-Filter |
