@@ -114,6 +114,7 @@ public:
 protected:
 	virtual void NativeOnInitialized() {}
 	virtual void NativeConstruct() {}
+	virtual void NativeDestruct() {}
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) {}
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const { return LayerId; }
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) { return FReply::Unhandled(); }

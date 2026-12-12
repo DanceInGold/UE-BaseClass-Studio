@@ -58,6 +58,7 @@ public:
 	bool Split(const FString&, FString* Left, FString* Right) const { return false; }
 	bool RemoveFromEnd(const FString&) { return false; }
 	bool IsNumeric() const { return false; }
+	bool StartsWith(const FString&) const { return false; }
 	bool operator<(const FString&) const { return false; }
 };
 
@@ -186,7 +187,9 @@ struct FTransform
 	FVector InverseTransformVectorNoScale(const FVector& V) const { return V; }
 	FVector TransformPosition(const FVector& V) const { return V; }
 	FVector InverseTransformPosition(const FVector& V) const { return V; }
+	FVector InverseTransformPositionNoScale(const FVector& V) const { return V; }
 	FTransform GetRelativeTransform(const FTransform&) const { return *this; }
+	FRotator Rotator() const { return FRotator(); }
 };
 
 namespace EAxis
@@ -267,6 +270,7 @@ struct FMath
 	static double Cos(double A) { return std::cos(A); }
 	static double Sin(double A) { return std::sin(A); }
 	static double Atan2(double Y, double X) { return std::atan2(Y, X); }
+	static double Tan(double A) { return std::tan(A); }
 	static float DegreesToRadians(float A) { return A; }
 	static double DegreesToRadians(double A) { return A; }
 	static double RadiansToDegrees(double A) { return A; }
@@ -312,6 +316,7 @@ public:
 	bool operator==(const TArray&) const { return true; }
 	bool operator!=(const TArray&) const { return false; }
 	template <typename Predicate> void Sort(Predicate&&) {}
+	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	bool IsValidIndex(int32) const { return true; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
@@ -490,6 +495,14 @@ public:
 	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
 
 struct FTimerHandle {};
+
+/** In Unreal aus Delegates/IDelegateInstance.h, das CoreMinimal mitbringt. */
+class FDelegateHandle
+{
+public:
+	bool IsValid() const { return false; }
+	void Reset() {}
+};
 
 /** In Unreal aus HAL/UnrealMemory.h, das CoreMinimal mitbringt. */
 struct FMemory

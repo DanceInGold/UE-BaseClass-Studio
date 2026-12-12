@@ -822,6 +822,132 @@ describe('Preset Terminal-Inhalt', () => {
   });
 });
 
+describe('Kamera für Terminal (allgemeiner Baustein cam)', () => {
+  const gen = (presetId: string, name: string, ids: string[] = ['cam'], base?: Parameters<typeof createClass>[3]) => {
+    let spec = createClass(catalog, presetId, name, base);
+    for (const id of ids) {
+      const r = enableFeature(catalog, spec, id);
+      expect(r.blocked).toBeUndefined();
+      spec = r.spec;
+    }
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    const n = classNames(spec.name, spec.baseType);
+    return { spec, short: n.short, h: file(r.files, `Generated/${n.baseFile}.h`), cpp: file(r.files, `Generated/${n.baseFile}.cpp`), shared: file(r.files, 'Generated/BCS_SharedTypes.h') };
+  };
+
+  it('ist standardmäßig aus und nur für Scene Component und Actor', () => {
+    expect('cam' in createClass(catalog, 'turret', 'TurretComponent').features).toBe(false);
+    expect(enableFeature(catalog, createClass(catalog, 'health', 'HealthComponent'), 'cam').blocked).toBeTruthy();
+    expect(enableFeature(catalog, createClass(catalog, 'terminal', 'TerminalWidget'), 'cam').blocked).toBeTruthy();
+  });
+
+  it('erfüllt IBcsCameraSource und sitzt am Socket Camera… oder am gewählten Mesh', () => {
+    const { h, cpp, shared } = gen('turret', 'TurretComponent');
+    expect(h).toContain('class SPACEGAME_API UTurretComponentBase : public USceneComponent, public IBcsCameraSource');
+    expect(shared).toContain('class SPACEGAME_API IBcsCameraSource');
+    expect(h).toContain('meta=(GetOptions="GetCameraMeshOptions"))\n\tFName CameraMesh;');
+    expect(h).toContain('meta=(GetOptions="GetCameraSocketOptions"))\n\tFName CameraSocket;');
+    expect(h).toContain('FTransform CameraOffset;');
+    expect(cpp).toContain('SocketName.ToString().StartsWith(TEXT("Camera"))');
+    expect(cpp).toContain('CameraCapture->SetupAttachment(Parent, Socket);');
+    expect(cpp).toContain('return CameraOffset * Base;');
+    // Am Actor ohne Socket die Wurzel, am Component das Component selbst
+    expect(cpp).toContain('return const_cast<UTurretComponentBase*>(this);');
+    expect(gen('none', 'CameraMastActor').cpp).toContain('return GetRootComponent();');
+  });
+
+  it('nimmt nur auf, solange jemand zusieht, mit Bildrate, günstiger Qualität und Obergrenze', () => {
+    const { h, cpp } = gen('turret', 'TurretComponent');
+    expect(cpp).toContain('CameraCapture->bCaptureEveryFrame = false;');
+    expect(cpp).toContain('if (CameraViewers.Num() == 0 || !IsCameraAvailable())');
+    expect(cpp).toContain('BcsCamera::TakeSlot(this, GetMaxActiveCameras())');
+    expect(cpp).toContain('TEXT("bcs.Camera.MaxActive")');
+    expect(cpp).toContain('CameraCapture->CaptureScene();');
+    expect(h).toContain('EBcsCameraQuality CameraQuality = EBcsCameraQuality::Cheap;');
+    expect(h).toContain('float CaptureRate = 30.f;');
+    expect(cpp).toContain('Flags.SetLumenGlobalIllumination(bFull);');
+    expect(cpp).toContain('Flags.SetEyeAdaptation(false);');
+    // Mit Zustand nimmt eine Kamera offline nicht auf
+    expect(cpp).toContain('return bCameraEnabled && IsBcsEnabled() && IsOnline();');
+  });
+
+  it('ist per Konsole und Blueprint testbar, außer in Shipping-Builds', () => {
+    const { h, cpp } = gen('turret', 'TurretComponent');
+    expect(cpp).toContain('TEXT("bcs.Turret.Camera")');
+    expect(unguardedConsoleLines(cpp)).toEqual([]);
+    expect(h).toMatch(/UFUNCTION\(BlueprintCallable, Category="Debug"\)\s+void LogCamera\(\) const;/);
+    expect(cpp).toContain('TEXT("bcs.Turret.Debug")');
+    expect(cpp).toContain('DrawDebugCamera(GetWorld()');
+    expect(cpp).toContain('UDebugDrawService::Register(TEXT("Game")');
+  });
+
+  it('Create Sockets From Meshes legt für Camera-Sockets keinen Turm-Socket an und füllt die Kamera', () => {
+    const withCam = gen('turret', 'TurretComponent');
+    expect(withCam.cpp).toContain('CameraSocket = FName(*SocketPart);');
+    const without = gen('turret', 'TurretComponent', []);
+    expect(without.cpp).toContain('SocketPart.StartsWith(TEXT("Camera"))');
+    expect(without.cpp).not.toContain('CameraSocket = FName(*SocketPart);');
+  });
+});
+
+describe('Terminal-Inhalt Kamerasicht', () => {
+  const content = () => enableFeature(catalog, disableFeature(catalog, createClass(catalog, 'terminal_content', 'TerminalCameraContent'), 'tc_map').spec, 'tc_camera').spec;
+  const gen = () => {
+    const spec = content();
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { spec, h: file(r.files, 'Generated/TerminalCameraContentBase.h'), cpp: file(r.files, 'Generated/TerminalCameraContentBase.cpp') };
+  };
+
+  it('ist ein eigener Inhaltstyp, der die anderen ausschließt', () => {
+    const { spec, h } = gen();
+    expect(Object.keys(spec.features).sort()).toEqual(['tc_camera', 'tc_core', 'tc_debug']);
+    expect(h).toContain('FText Label = FText::FromString(TEXT("Camera"));');
+    expect(enableFeature(catalog, spec, 'tc_map').blocked).toBeTruthy();
+  });
+
+  it('sieht der Kamera nur zu, solange das Fenster den Inhalt zeigt', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('bContentShown = bShown;\n\t// The camera only captures while a window shows it\n\tUpdateCameraWatch();');
+    expect(cpp).toContain('UObject* Wanted = bContentShown ? GetShownCamera() : nullptr;');
+    expect(cpp).toContain('Watched->AcquireCameraView(this);');
+    expect(cpp).toMatch(/void UTerminalCameraContentBase::NativeDestruct\(\)\n\{\n\tif \(IBcsCameraSource\* Watched/);
+  });
+
+  it('zeichnet Bild, Mittelmarkierung und Markierung der gemeinsamen Auswahl', () => {
+    const { h, cpp } = gen();
+    for (const p of ['bool bShowCrosshair = true;', 'bool bShowTargetMarker = true;', 'bool bShowInfo = true;', 'FKey NextCameraKey = FKey(TEXT("C"));']) expect(h).toContain(p);
+    expect(cpp).toContain('FSlateDrawElement::MakeBox(');
+    expect(cpp).toContain('const AActor* Selected = GetTerminalSelection();');
+    expect(cpp).toContain('ProjectToCamera(*Camera, Aspect, Selected->GetActorLocation(), Picture)');
+  });
+
+  it('schaltet per Taste durch die Kameras, das Terminal reicht die Taste weiter', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('return NextCameraKey.IsValid() && Key == NextCameraKey && NextCamera();');
+    expect(cpp).toContain('bool UTerminalCameraContentBase::HandleContentKey(const FKey& Key)\n{\n\treturn HandleCameraKey(Key);');
+    expect(cpp).toContain('TEXT("bcs.TerminalCamera.NextCamera")');
+    const terminal = generateProject(catalog, project(createClass(catalog, 'terminal', 'TerminalWidget')));
+    const tcpp = file(terminal.files, 'Generated/TerminalWidgetBase.cpp');
+    expect(tcpp).toContain('bUsed |= Contract->HandleContentKey(Key);');
+    expect(tcpp).toContain('TEXT("bcs.Terminal.Cameras")');
+  });
+
+  it('verträgt sich mit Terminal, Turmsystem mit Kamera und Erfassungssystem mit Kamera im selben Projekt', () => {
+    const terminal = createClass(catalog, 'terminal', 'TerminalWidget');
+    const turret = enableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 'cam').spec;
+    const detection = enableFeature(catalog, createClass(catalog, 'detection', 'ShipDetectionComponent'), 'cam').spec;
+    const r = generateProject(catalog, { ...project(terminal), classes: [terminal, content(), createClass(catalog, 'terminal_content', 'TerminalMapContent'), turret, detection] });
+    expect(errors(r)).toEqual([]);
+    expect(r.issues).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    for (const t of ['class SPACEGAME_API IBcsCameraSource', 'namespace BcsCamera', 'enum class EBcsCameraQuality', 'class SPACEGAME_API IBcsTerminalContent']) {
+      expect(shared.split(t).length - 1).toBe(1);
+    }
+  });
+});
+
 describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
   const build = (ids: string[], name = 'TurretComponent') => {
     let spec = createClass(catalog, 'turret', name);

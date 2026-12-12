@@ -202,6 +202,7 @@ flowchart LR
     tc_nav[Terminal-Inhalt: Lageanzeige] --> tc_core
     tc_status[Terminal-Inhalt: Live-Status] --> tc_core
     tc_helm[Terminal-Inhalt: HELM] --> tc_core
+    tc_camera[Terminal-Inhalt: Kamerasicht] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
 ```
 
