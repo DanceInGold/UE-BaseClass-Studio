@@ -22,12 +22,13 @@
  *   --skip-build         Nicht bauen, nur die Quellen installieren. Für C++-Projekte: Unreal baut das Plugin
  *                        dann beim nächsten Build des Projekts mit. Braucht keine Engine.
  */
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { findEngine, runLogged, UnrealSetupError } from './lib/unreal.mjs';
+import { askRetry, isLockError, isOwnPluginDir, replaceDir, runningEditorPid } from './lib/plugin-install.mjs';
 
 const PLUGIN = 'BaseClassStudio';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,9 +81,23 @@ function findProject(input) {
 // Erst alles prüfen, was ohne Unreal geht. Der Build dauert Minuten und soll nicht an einem Tippfehler scheitern.
 const projectFile = values.install ? findProject(values.install) : undefined;
 const installDir = projectFile ? join(dirname(projectFile), 'Plugins', PLUGIN) : undefined;
-if (installDir && existsSync(installDir) && !existsSync(join(installDir, `${PLUGIN}.uplugin`))) {
+if (installDir && !isOwnPluginDir(installDir, PLUGIN)) {
   fail(`${installDir} gibt es schon, ist aber nicht dieses Plugin. Das Skript fasst den Ordner nicht an.`, 2);
 }
+
+/**
+ * Wartet, bis der Editor dieses Projekt geschlossen hat. Im Terminal fragt das Skript nach, statt abzubrechen.
+ * Ohne Terminal (CI, Pipe) bricht es wie bisher ab.
+ */
+async function waitForEditorClosed() {
+  const projectDir = dirname(projectFile);
+  for (let pid = runningEditorPid(projectDir, PLUGIN); pid; pid = runningEditorPid(projectDir, PLUGIN)) {
+    console.log(`\nDer Unreal-Editor hat das Projekt noch offen (Prozess ${pid}). Bitte den Editor schließen.`);
+    if (!(await askRetry('Editor geschlossen?'))) fail('Abgebrochen, der Editor läuft noch. Editor schließen und den Befehl erneut ausführen.');
+  }
+}
+
+if (installDir) await waitForEditorClosed();
 
 // Unreal fasst die .cpp-Dateien beim Bauen im Projekt zu Sammeldateien zusammen (Unity-Build).
 // Doppelte Hilfsfunktionen fallen dann erst beim Kompilieren des Projekts auf, nicht bei BuildPlugin,
@@ -121,17 +136,23 @@ if (engine) {
 
 if (installDir) {
   console.log(`\n== Plugin installieren nach ${installDir}`);
-  if (existsSync(join(dirname(projectFile), 'Saved', PLUGIN, 'session.json'))) {
-    console.log('Hinweis: Im Projekt liegt eine Sitzungsdatei. Läuft der Editor noch? Dann bitte erst schließen.');
-  }
+  // Der Build dauert Minuten. Wer den Editor in der Zeit wieder geöffnet hat, wird hier noch einmal gefragt.
+  await waitForEditorClosed();
   const source = engine ? packageDir : pluginDir;
   // Zwischenstände des Builds braucht das Projekt nicht.
   const skipped = new Set(['Intermediate', 'HostProject', 'Saved']);
-  try {
-    rmSync(installDir, { recursive: true, force: true });
-    cpSync(source, installDir, { recursive: true, filter: (from) => !skipped.has(basename(from)) });
-  } catch (error) {
-    fail(`Das Plugin lässt sich nicht kopieren (${error.code ?? error.message}). Läuft der Editor noch? Dann hält er die Dateien fest.`);
+  // Der alte Stand wird erst beiseitegelegt, nicht Datei für Datei gelöscht. Hält ein Programm eine Datei
+  // fest, bleibt der Ordner so vollständig. Saved/ statt Plugins/, damit Unreal dort kein zweites Plugin findet.
+  const asideDir = join(dirname(projectFile), 'Saved', PLUGIN, 'old-plugin');
+  for (;;) {
+    try {
+      replaceDir(source, installDir, asideDir, skipped);
+      break;
+    } catch (error) {
+      if (!isLockError(error)) fail(`Das Plugin lässt sich nicht kopieren (${error.code ?? error.message}).`);
+      console.log(`\nDas Plugin lässt sich nicht ersetzen (${error.code}): Ein Programm hält Dateien im Ordner fest, meist der Unreal-Editor, manchmal ein Explorer- oder Finder-Fenster oder die IDE. Bitte schließen.`);
+      if (!(await askRetry('Nochmal versuchen?'))) fail('Abgebrochen. Den alten Stand des Plugins hat das Skript nicht angefasst.');
+    }
   }
   console.log(
     engine

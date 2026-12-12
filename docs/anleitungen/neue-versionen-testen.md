@@ -167,7 +167,7 @@ pnpm build:plugin --install "<Pfad>/ShipTest/ShipTest.uproject"
 
 **Was „`plugin/` geändert“ heißt:** Im Repo liegt unter `plugin/BaseClassStudio/` der C++-Code des Unreal-Editor-Plugins (Fenster unter *Tools > BaseClass Studio*, Verbindung zur App, Dateien schreiben, Workspace-Scan). Dein Unreal-Projekt hat davon eine **Kopie** in `<Projekt>/Plugins/BaseClassStudio`, und die aktualisiert sich nicht von selbst. Zeigt `git diff --stat` aus B3 Dateien, deren Pfad mit `plugin/` beginnt, ist deine Kopie veraltet und du führst diesen Schritt aus. Änderungen an Presets, am Generator oder an der App betreffen das Plugin nicht.
 
-Das baut das Plugin aus dem gerade ausgecheckten Branch und ersetzt `<Projekt>/Plugins/BaseClassStudio` komplett. Der Editor muss geschlossen sein. Bei Problemen stehen die Details in `out/plugin/build.log`.
+Das baut das Plugin aus dem gerade ausgecheckten Branch und ersetzt `<Projekt>/Plugins/BaseClassStudio` komplett. Der Editor muss geschlossen sein. Ist er noch offen, sagt das Skript Bescheid und wartet: Editor schließen, dann Enter oder `y` drücken, `n` bricht ab. Bei Problemen stehen die Details in `out/plugin/build.log`.
 
 Varianten:
 
@@ -306,7 +306,8 @@ Und beim Zurückwechseln auf `main` dieselbe Liste noch einmal, damit dein Proje
 |---|---|
 | `git switch` meldet „Your local changes would be overwritten“ | `git stash`, wechseln, später `git stash pop` |
 | `git switch` findet den Branch nicht | Vorher `git fetch origin`. Branchnamen aus dem PR genau übernehmen |
-| `pnpm build:plugin` meldet „Das Plugin lässt sich nicht kopieren“ | Editor läuft noch. Schließen und erneut ausführen |
+| `pnpm build:plugin` meldet „Das Plugin lässt sich nicht ersetzen“ | Editor, IDE oder ein Explorer-/Finder-Fenster hält Dateien im Plugin-Ordner fest. Schließen, dann Enter drücken |
+| „gibt es schon, ist aber nicht dieses Plugin“ | Mit dem aktuellen Stand erkennt das Skript Reste eines abgebrochenen Versuchs selbst. Kommt die Meldung trotzdem, liegt dort wirklich ein anderes Plugin |
 | `pnpm build:plugin` findet Unreal nicht | `UE_ROOT` setzen (A3) oder `--engine "<Ordner>"` anhängen |
 | App startet nicht: „Cannot find native binding“ | `pnpm install`. Hilft das nicht, Ordner `node_modules` löschen und `pnpm install` erneut |
 | App zeigt alten Stand | `pnpm dev` beenden, neu starten, Browser neu laden |

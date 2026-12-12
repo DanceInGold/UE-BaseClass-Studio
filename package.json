@@ -11,7 +11,7 @@
     "build": "pnpm -r run build",
     "build:packages": "pnpm --filter @bcs/core --filter @bcs/protocol --filter @bcs/mock-plugin run build",
     "typecheck": "pnpm build:packages && pnpm -r run typecheck",
-    "test": "pnpm build:packages && pnpm -r run test && node --test scripts/test/unity-check.test.mjs scripts/test/bridge-lifetime.test.mjs",
+    "test": "pnpm build:packages && pnpm -r run test && node --test scripts/test/unity-check.test.mjs scripts/test/bridge-lifetime.test.mjs scripts/test/plugin-install.test.mjs",
     "validate:presets": "node packages/core/dist/cli.js validate",
     "bcs": "node packages/core/dist/cli.js",
     "dev": "pnpm --filter @bcs/app run dev",

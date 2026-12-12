@@ -146,7 +146,7 @@ pnpm build:plugin --install "<Projekt>" --test          zusätzlich die Tests de
 pnpm build:plugin --install "<Projekt>" --skip-build    nur die Quellen kopieren, Unreal baut beim nächsten Projekt-Build mit
 ```
 
-`<Projekt>` ist der Projektordner oder die `.uproject`-Datei. Die Engine findet das Skript wie `pnpm build:matrix`: über `--engine "<Ordner>"`, die Umgebungsvariable `UE_ROOT` oder den Standardort des Epic Games Launchers. Der Editor muss beim Installieren geschlossen sein. Ausgaben stehen in `out/plugin/build.log` und `out/plugin/test.log`.
+`<Projekt>` ist der Projektordner oder die `.uproject`-Datei. Die Engine findet das Skript wie `pnpm build:matrix`: über `--engine "<Ordner>"`, die Umgebungsvariable `UE_ROOT` oder den Standardort des Epic Games Launchers. Der Editor muss beim Installieren geschlossen sein. Hat er das Projekt noch offen oder hält ein Programm Dateien im Plugin-Ordner fest, wartet das Skript im Terminal und versucht es nach Enter oder `y` erneut. Ohne Terminal (CI) bricht es ab. Der alte Stand wird dabei erst beiseitegelegt und nie halb gelöscht. Ausgaben stehen in `out/plugin/build.log` und `out/plugin/test.log`.
 
 Gebaut wird mit `RunUAT BuildPlugin`, also ohne Projekt und nur gegen die Engine. So fällt auf, wenn dem Plugin eine Abhängigkeit fehlt, die ein bestimmtes Projekt zufällig mitbringt. Das gebaute Plugin läuft auch in Projekten ohne eigenen C++-Code.
 
