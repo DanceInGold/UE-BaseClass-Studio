@@ -121,6 +121,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
+| `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`. Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 
