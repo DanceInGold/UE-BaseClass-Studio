@@ -1,4 +1,4 @@
-import type { GeneratedFile, PlanAction, PlanOptions, Workspace, WriteTarget } from '@bcs/core';
+import type { GeneratedFile, PlanAction, PlanOptions, Replacement, Workspace, WriteTarget } from '@bcs/core';
 
 /**
  * Protokoll zwischen App und Plugin: JSON-RPC 2.0 über eine lokale WebSocket-Verbindung.
@@ -50,7 +50,9 @@ export type Capability =
   | 'liveCoding'
   | 'blueprint.attach'
   /** Arbeitsstand (.bcsproj) neben der .uproject lesen und schreiben. */
-  | 'project.store';
+  | 'project.store'
+  /** `generate.plan` versteht `replacements`: vorhandene Klassen sichern, entfernen und per Core Redirect umleiten. */
+  | 'generate.replace';
 
 export interface HelloParams {
   token: string;
@@ -78,6 +80,8 @@ export interface PlanParams {
   target: WriteTarget;
   files: Pick<GeneratedFile, 'path' | 'content' | 'owner'>[];
   handEdited?: PlanOptions['handEdited'];
+  /** Vorhandene Klassen, die ersetzt werden. Nur, wenn das Plugin `generate.replace` meldet. */
+  replacements?: Replacement[];
 }
 
 export interface PlanResult {
@@ -96,6 +100,8 @@ export interface ApplyParams {
 export interface ApplyResult {
   written: string[];
   skipped: string[];
+  /** Verschobene Dateien ersetzter Klassen (Pfad vorher). Die Sicherung steht in der removeFile-Aktion des Plans. */
+  removed: string[];
   needsFullBuild: boolean;
 }
 

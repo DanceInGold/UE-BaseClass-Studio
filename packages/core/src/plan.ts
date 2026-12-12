@@ -25,7 +25,11 @@ export type SkipReason =
 export type PlanAction =
   | { kind: 'createFile'; path: string }
   | { kind: 'overwriteFile'; path: string; handEdited: boolean }
-  | { kind: 'skipFile'; path: string; reason: SkipReason };
+  | { kind: 'skipFile'; path: string; reason: SkipReason }
+  /** Datei einer ersetzten Klasse: wird nach `backup` verschoben, nicht gelöscht (replace.ts). */
+  | { kind: 'removeFile'; path: string; backup: string }
+  /** Core Redirect in `Config/DefaultEngine.ini`, damit Blueprints die neue Klasse finden. */
+  | { kind: 'addRedirect'; path: string; from: string; to: string };
 
 export interface PlanOptions {
   /** Was mit erzeugten Dateien passiert, die von Hand geändert wurden. Standard: behalten. */
@@ -38,7 +42,7 @@ export interface FilePlan {
   needsFullBuild: boolean;
 }
 
-const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+export const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 
 /** Prüft Modul und Ordner und liefert den Zielordner relativ zum Projekt, z. B. `Source/SpaceGame/Systems`. */
 export function targetDir(target: WriteTarget): string {

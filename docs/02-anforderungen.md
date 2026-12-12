@@ -82,6 +82,7 @@ mindmap
 | FR-G07 | Kategorien, Tooltips und `meta`-Angaben (ClampMin, Units) werden gesetzt, damit die Properties im Details-Panel sauber aussehen. `Units` nur mit Einheiten, die Unreal kennt, sonst steht die Einheit im Tooltip. | S | M1 |
 | FR-G08 | Die Ausgabe lässt sich ohne Plugin als Text kopieren oder als ZIP exportieren. | M | M1 |
 | FR-G09 | Ziel-Modul und Ordner im Projekt sind wählbar (z. B. `Source/MyGame/Systems/`). | S | M2 |
+| FR-G10 | Eine Klasse, die im Projekt schon verwendet wird, lässt sich durch eine generierte ersetzen, ohne Blueprints neu aufzusetzen: alte Dateien werden gesichert, bei anderem Namen leitet ein Core Redirect um. Früher erzeugte eigene Klassen gelten beim Neu-Generieren nicht als Namenskonflikt. | M | M2 |
 
 ### Schnittstellen (FR-S)
 

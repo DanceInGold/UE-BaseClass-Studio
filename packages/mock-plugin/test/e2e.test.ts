@@ -251,6 +251,51 @@ describe('Planen und Schreiben (FR-E01, FR-E05, FR-G06, FR-G09)', () => {
     expect(readFileSync(abs, 'utf8')).toBe('// inzwischen angelegt\n');
   });
 
+  it('ersetzt eine vorhandene Klasse: sichert ihre Dateien und trägt einen Core Redirect ein', async () => {
+    const { mkdirSync } = await import('node:fs');
+    const c = client();
+    await c.connect();
+    expect(c.hello?.capabilities).toContain('generate.replace');
+    const oldHeader = 'Source/SpaceGame/Public/Ship/OldMover.h';
+    const oldSource = 'Source/SpaceGame/Private/Ship/OldMover.cpp';
+    const abs = (p: string) => join(dir, ...p.split('/'));
+    for (const [p, text] of [
+      [oldHeader, '#pragma once\n\nUCLASS()\nclass SPACEGAME_API UOldMover : public UActorComponent\n{\n\tGENERATED_BODY()\n};\n'],
+      [oldSource, '#include "Ship/OldMover.h"\n'],
+      ['Config/DefaultEngine.ini', '[/Script/EngineSettings.GameMapsSettings]\r\nGameDefaultMap=/Game/Map\r\n'],
+    ] as const) {
+      mkdirSync(dirname(abs(p)), { recursive: true });
+      writeFileSync(abs(p), text);
+    }
+    const replacements = [{ className: 'ShipDriveComponent', newClass: 'UShipDriveComponent', newModule: 'SpaceGame', oldClass: 'UOldMover', oldModule: 'SpaceGame', oldHeader }];
+    const plan = await c.request('generate.plan', { target, files, replacements });
+    expect(valid('PlanResult', plan)).toEqual([]);
+    const removes = plan.actions.filter((a) => a.kind === 'removeFile');
+    expect(removes.map((a) => a.path)).toEqual([oldHeader, oldSource]);
+    expect(plan.actions.at(-1)).toEqual({ kind: 'addRedirect', path: 'Config/DefaultEngine.ini', from: '/Script/SpaceGame.OldMover', to: '/Script/SpaceGame.ShipDriveComponent' });
+
+    const done = await c.request('generate.apply', { planId: plan.planId });
+    expect(valid('ApplyResult', done)).toEqual([]);
+    expect(done.removed).toEqual([oldHeader, oldSource]);
+    expect(existsSync(abs(oldHeader))).toBe(false);
+    for (const a of removes) expect(existsSync(abs((a as { backup: string }).backup))).toBe(true);
+    expect(readFileSync(abs('Config/DefaultEngine.ini'), 'utf8')).toBe(
+      '[/Script/EngineSettings.GameMapsSettings]\r\nGameDefaultMap=/Game/Map\r\n\r\n[CoreRedirects]\r\n+ClassRedirects=(OldName="/Script/SpaceGame.OldMover",NewName="/Script/SpaceGame.ShipDriveComponent")\r\n',
+    );
+    expect(existsSync(abs('Source/SpaceGame/Systems/ShipDriveComponent.h'))).toBe(true);
+
+    // Beim zweiten Mal ist nichts mehr zu ersetzen.
+    const again = await c.request('generate.plan', { target, files, replacements });
+    expect(again.actions.some((a) => a.kind === 'removeFile' || a.kind === 'addRedirect')).toBe(false);
+  });
+
+  it('verweigert das Ersetzen von Dateien außerhalb des Moduls', async () => {
+    const c = client();
+    await c.connect();
+    const replacements = [{ className: 'ShipDriveComponent', newClass: 'UShipDriveComponent', newModule: 'SpaceGame', oldClass: 'UOldMover', oldModule: 'SpaceGame', oldHeader: 'Source/SpaceGame/../../evil.h' }];
+    await expect(c.request('generate.plan', { target, files, replacements })).rejects.toMatchObject({ code: ErrorCode.PathOutsideProject });
+  });
+
   it('schreibt nie außerhalb des Projekts', async () => {
     const c = client();
     await c.connect();

@@ -1,4 +1,4 @@
-import { BASE_INFO, BASE_TYPES, changePreset, checkClassName, classMultiplayer, createClass, setBaseType, availability } from '@bcs/core';
+import { BASE_INFO, BASE_TYPES, changePreset, checkClassName, classMultiplayer, classNames, createClass, setBaseType, availability, trackReplacement, type ClassSpec } from '@bcs/core';
 import { useStudio } from '../context';
 import { MpBadge } from './Badges';
 
@@ -12,8 +12,18 @@ const BASE_HINT: Record<string, string> = {
 };
 
 export function StepClass() {
-  const { catalog, spec, index, update, dispatch, project } = useStudio();
+  const { catalog, spec, index, update, dispatch, project, workspace } = useStudio();
   if (!spec) return null;
+  const own = classNames(spec.name, spec.baseType).user;
+  const generated = new Set(project.classes.map((c) => classNames(c.name, c.baseType).user));
+  // Ersetzen lässt sich jede vorhandene Klasse, die nicht gerade selbst in diesem Arbeitsstand erzeugt wird.
+  const replaceable = (workspace?.cppClasses ?? []).filter((c) => c.name === spec.replaces || !generated.has(c.name) || (c.name === own && !c.bcsOwned));
+  const replaced = workspace?.cppClasses.find((c) => c.name === spec.replaces);
+  const setReplaces = (value: string) => {
+    const { replaces: _old, ...rest } = spec;
+    update(value ? { ...rest, replaces: value } : rest);
+  };
+  const rename = (next: ClassSpec) => update(trackReplacement(spec, next, workspace));
   const names = checkClassName(spec.name);
   const lostOnBase = (t: typeof spec.baseType) => Object.keys(spec.features).filter((id) => !catalog.featureById.get(id)?.grundtypen.includes(t));
 
@@ -27,7 +37,7 @@ export function StepClass() {
             className="name-input"
             value={spec.name}
             spellCheck={false}
-            onChange={(e) => update({ ...spec, name: e.target.value.trim() })}
+            onChange={(e) => rename({ ...spec, name: e.target.value.trim() })}
             aria-label="Klassenname"
           />
         </div>
@@ -35,6 +45,34 @@ export function StepClass() {
           Erzeugt <code>{BASE_INFO[spec.baseType].prefix}{spec.name}Base</code> (gehört dem Tool) und einmalig <code>{BASE_INFO[spec.baseType].prefix}{spec.name}</code> (gehört dir).
         </p>
         {names.map((n, i) => <div key={i} className={`issue ${n.severity}`}>{n.message}</div>)}
+      </section>
+
+      <section className="card">
+        <h2>Ersetzt vorhandene Klasse</h2>
+        <p className="muted">
+          Für eine Klasse, die im Projekt schon verwendet wird, etwa als Component in Blueprints. Beim Schreiben wandern ihre Dateien nach{' '}
+          <code>Saved/BaseClassStudio/Replaced/</code>. Heißt die neue Klasse anders, trägt das Tool einen Core Redirect in{' '}
+          <code>Config/DefaultEngine.ini</code> ein, damit die Blueprints auf <code>{own}</code> zeigen. Werte gleichnamiger Properties bleiben erhalten.
+        </p>
+        <label className="field">
+          <span>Vorhandene Klasse</span>
+          <select value={spec.replaces ?? ''} onChange={(e) => setReplaces(e.target.value)} aria-label="Ersetzt vorhandene Klasse">
+            <option value="">Keine, neue Klasse</option>
+            {spec.replaces && !replaced && <option value={spec.replaces}>{spec.replaces} (nicht im Workspace)</option>}
+            {replaceable.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name} · {c.kind}{c.bcsOwned ? ' · vom Tool angelegt' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!workspace && <p className="muted">Ohne Workspace kennt die App die Klassen im Projekt nicht. Mit dem Editor verbinden, dann erscheinen sie hier.</p>}
+        {replaced && (
+          <p className="muted">
+            {replaced.header ? <>Liegt unter <code>{replaced.header}</code>. </> : null}
+            {replaced.name.slice(1) === own.slice(1) && replaced.module === project.module ? 'Gleicher Name: Blueprints behalten die Klasse, ein Redirect ist nicht nötig.' : `Redirect: ${replaced.name} → ${own}.`}
+          </p>
+        )}
       </section>
 
       <section className="card">
@@ -80,7 +118,7 @@ export function StepClass() {
                 disabled={empty}
                 onClick={() => {
                   const r = setBaseType(catalog, spec, t);
-                  update(r.spec, r.changes);
+                  update(trackReplacement(spec, r.spec, workspace), r.changes);
                 }}
               >
                 <span className="base-title">{BASE_INFO[t].label} <code>{BASE_INFO[t].cppClass}</code></span>

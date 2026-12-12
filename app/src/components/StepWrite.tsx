@@ -15,6 +15,8 @@ const SKIP: Record<SkipReason, string> = {
 
 function describe(a: PlanAction): { cls: string; verb: string; note: string } {
   if (a.kind === 'createFile') return { cls: 'create', verb: 'Neu', note: '' };
+  if (a.kind === 'removeFile') return { cls: 'overwrite', verb: 'Ersetzt', note: `alte Klasse, wird gesichert nach ${a.backup}` };
+  if (a.kind === 'addRedirect') return { cls: 'overwrite', verb: 'Redirect', note: `${a.from} → ${a.to}` };
   if (a.kind === 'overwriteFile') return { cls: a.handEdited ? 'danger' : 'overwrite', verb: 'Überschreiben', note: a.handEdited ? 'deine Änderungen von Hand gehen verloren' : 'erzeugte Datei, wird aktualisiert' };
   return { cls: 'skip', verb: 'Bleibt', note: SKIP[a.reason] };
 }
@@ -38,6 +40,9 @@ export function StepWrite() {
   const errors = result.issues.filter((i) => i.severity === 'error');
   const target = useMemo(() => resolveTarget(project), [project]);
   const moduleUnknown = connected && hello && !hello.modules.includes(project.module);
+  const replacing = result.replacements.length > 0;
+  // Ältere Plugins kennen das Ersetzen nicht und würden die Angabe still ignorieren.
+  const replaceUnsupported = connected && replacing && !hello?.capabilities.includes('generate.replace');
 
   // Ein Plan gilt nur für genau den Stand, für den er erstellt wurde.
   useEffect(() => {
@@ -54,6 +59,7 @@ export function StepWrite() {
         target: { module: project.module, folder },
         files: result.files.map(({ path, content, owner }) => ({ path, content, owner })),
         handEdited: handEdited ? 'overwrite' : 'keep',
+        ...(replacing ? { replacements: result.replacements } : {}),
       }));
     } catch (e) {
       setPlan(null);
@@ -80,7 +86,8 @@ export function StepWrite() {
           dispatch({ type: 'toast', kind: 'warn', text: `Die Dateien sind geschrieben, aber der Arbeitsstand ließ sich nicht speichern: ${(e as Error).message}` });
         }
       }
-      dispatch({ type: 'toast', kind: 'info', text: r.written.length ? `${r.written.length} Dateien nach ${plan.targetDir} geschrieben.` : 'Nichts zu schreiben, alles war schon aktuell.' });
+      const replacedNote = r.removed.length ? ` ${r.removed.length} alte Dateien gesichert.` : '';
+      dispatch({ type: 'toast', kind: 'info', text: r.written.length || r.removed.length ? `${r.written.length} Dateien geschrieben.${replacedNote}` : 'Nichts zu schreiben, alles war schon aktuell.' });
     } catch (e) {
       setPlan(null);
       setFailure(`${(e as Error).message} Bitte den Plan neu erstellen.`);
@@ -91,13 +98,15 @@ export function StepWrite() {
 
   const groups = plan
     ? {
+        replace: plan.actions.filter((a) => a.kind === 'removeFile' || a.kind === 'addRedirect'),
         create: plan.actions.filter((a) => a.kind === 'createFile'),
         overwrite: plan.actions.filter((a) => a.kind === 'overwriteFile'),
         skip: plan.actions.filter((a) => a.kind === 'skipFile'),
       }
     : null;
   const keptEdited = plan?.actions.filter((a) => a.kind === 'skipFile' && a.reason === 'handEdited').length ?? 0;
-  const willWrite = groups ? groups.create.length + groups.overwrite.length : 0;
+  const willWrite = groups ? groups.create.length + groups.overwrite.length + groups.replace.length : 0;
+  const shown = (path: string) => (plan && path.startsWith(`${plan.targetDir}/`) ? path.slice(plan.targetDir.length + 1) : path);
 
   return (
     <div className="step">
@@ -140,9 +149,10 @@ export function StepWrite() {
             </p>
             {errors.length > 0 && <div className="issue error">Der Arbeitsstand hat noch {errors.length} Fehler, zum Beispiel: {errors[0]!.message} Bitte erst beheben.</div>}
             {failure && <div className="issue error">{failure}</div>}
+            {replaceUnsupported && <div className="issue error">Das Plugin im Editor kann vorhandene Klassen noch nicht ersetzen. Bitte das Plugin aktualisieren und den Editor neu bauen.</div>}
             {!plan && (
               <div className="step-actions">
-                <button className="primary" disabled={busy !== null || errors.length > 0 || !!target.error || !!moduleUnknown} onClick={() => void makePlan(overwriteEdited)}>
+                <button className="primary" disabled={busy !== null || errors.length > 0 || !!target.error || !!moduleUnknown || replaceUnsupported} onClick={() => void makePlan(overwriteEdited)}>
                   {busy === 'plan' ? 'Prüfe …' : done ? 'Erneut prüfen' : 'Plan anzeigen'}
                 </button>
                 <span className="spacer" />
@@ -152,17 +162,18 @@ export function StepWrite() {
             {plan && groups && (
               <div className="plan" aria-live="polite">
                 <div className="plan-summary">
+                  {groups.replace.length > 0 && <span className="plan-count overwrite">{groups.replace.filter((a) => a.kind === 'removeFile').length} ersetzt</span>}
                   <span className="plan-count create">{groups.create.length} neu</span>
                   <span className="plan-count overwrite">{groups.overwrite.length} überschreiben</span>
                   <span className="plan-count skip">{groups.skip.length} bleiben</span>
                 </div>
                 <ul className="plan-list">
-                  {[...groups.create, ...groups.overwrite, ...groups.skip].map((a) => {
+                  {[...groups.replace, ...groups.create, ...groups.overwrite, ...groups.skip].map((a) => {
                     const d = describe(a);
                     return (
-                      <li key={a.path} className={`plan-item ${d.cls}`}>
+                      <li key={`${a.kind}:${a.path}:${a.kind === 'addRedirect' ? a.from : ''}`} className={`plan-item ${d.cls}`}>
                         <span className="plan-verb">{d.verb}</span>
-                        <code>{a.path.slice(plan.targetDir.length + 1)}</code>
+                        <code>{shown(a.path)}</code>
                         {d.note && <span className="plan-note">{d.note}</span>}
                       </li>
                     );
@@ -199,7 +210,14 @@ export function StepWrite() {
               <div className="plan" aria-live="polite">
                 <div className="issue info">
                   {done.written.length > 0 ? `${done.written.length} Dateien geschrieben, ${done.skipped.length} unberührt.` : 'Alles war schon aktuell, es wurde nichts geschrieben.'}
+                  {done.removed.length > 0 && ` ${done.removed.length} Dateien der ersetzten Klasse liegen jetzt unter Saved/BaseClassStudio/Replaced/.`}
                 </div>
+                {done.removed.length > 0 && (
+                  <p className="muted">
+                    Nach dem Build lädt der Editor die Blueprints mit der neuen Klasse. Öffne jeden betroffenen Blueprint einmal, prüfe die Werte und speichere ihn.
+                    Der Redirect in <code>Config/DefaultEngine.ini</code> kann danach bleiben, er stört nicht.
+                  </p>
+                )}
                 {savedAs && <p className="muted">Arbeitsstand gespeichert: <code>{savedAs}</code>. Checke die Datei mit ein, dann kann jeder im Team hier weitermachen.</p>}
                 {done.written.length > 0 && done.needsFullBuild && (
                   <p className="muted">
