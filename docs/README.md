@@ -24,7 +24,8 @@ flowchart TD
 | [02 Anforderungen](02-anforderungen.md) | FR und NFR mit IDs und Priorität |
 | [03 Architektur](03-architektur.md) | Komponenten, Verantwortlichkeiten, Abläufe |
 | [04 Preset-System](04-preset-system.md) | Datenmodell, Slots, Regeln, Dateiformat |
-| [Preset-Katalog](presets/README.md) | Systembasis, acht Presets, allgemeine Bausteine |
+| [Preset-Katalog](presets/README.md) | Systembasis, vierzehn Presets, allgemeine Bausteine |
+| [Kurzreferenz der Presets](presets/kurzreferenz.md) | Schnittstellen aller Presets auf einer Seite, wo man was einstellt |
 | [05 Code-Generierung](05-code-generierung.md) | Pipeline, Dateien, Base plus eigene Klasse |
 | [06 Schnittstellen](06-schnittstellen.md) | Wie Klassen Werte austauschen |
 | [07 Workspace-Analyse](07-workspace-analyse.md) | Was das Plugin im Projekt findet und wie |
@@ -37,7 +38,7 @@ flowchart TD
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
 | [Anleitung: Schiff-Testprojekt](anleitungen/schiff-testprojekt.md) | Neues Projekt mit fahrbarem Schiff, Ego-Spielfigur, possessbarem HELM-Platz, Drohnenkamera, Wasserphysik und Lebenspunkten Schritt für Schritt testen |
-| [Anleitung: Schiff-Test](anleitungen/schiff-test.md) | Terminal, Erfassungs- und Turmsystem in einem bestehenden Schiff-Blueprint testen, ohne Possession |
+| [Anleitung: HELM-Terminal testen](anleitungen/terminal-helm-test.md) | Terminal mit Steuerstand (HELM) und Live-Status als Bildschirm an der Brücke des Schiff-Testprojekts einrichten und testen |
 
 ## Entschieden
 

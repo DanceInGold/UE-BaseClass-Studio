@@ -96,7 +96,7 @@ Es gibt zwei Wege. Beide ergeben dieselben Dateien.
 
 ### Weg B: mit der Kommandozeile
 
-Das Beispielprojekt `examples/shiptest/shiptest.bcsproj` enthält genau diese fünf Klassen.
+Das Beispielprojekt `examples/shiptest/shiptest.bcsproj` enthält diese fünf Klassen und dazu die drei Terminal-Klassen aus der [Anleitung HELM-Terminal testen](terminal-helm-test.md). Die stören nicht, solange du sie nicht benutzt.
 
 ```bash
 pnpm bcs generate examples/shiptest/shiptest.bcsproj --out "<Pfad>/ShipTest/Source/ShipTest/BaseClassStudio"
@@ -471,6 +471,7 @@ Eigene Assets an anderer Stelle trägst du in den Details der Komponente unter *
 | Mit Wasser: Schiff kommt kaum auf Fahrt | *Apply Drag Forces In Water* an der Buoyancy ausschalten, *Linear Damping* am Rumpf verkleinern |
 | Mit Wasser: Schiff sinkt | Pontoons zu klein, siehe 6.2 |
 | Mit Wasser: Schiff wippt oder springt | *Wasserlage beruhigen*, siehe 6.3. Nicht *Linear Damping* erhöhen, das bremst auch die Fahrt |
+| Figur schubst das Schiff weg, wenn sie gegen eine Ecke läuft | Mit dem aktuellen Stand behoben: Die Figur übt keine Kräfte auf Physik-Objekte aus. Wer das doch will, schaltet an `BP_CrewCharacter` `bPushPhysicsObjects` ein |
 | Figur rutscht über das Deck | Deck zu schräg oder das Deck ist kein Teil des Schiffs-Blueprints. `bcs.Crew.Debug 1` zeigt den Untergrund |
 | Beim Verlassen von HELM steht die Figur woanders als erwartet | `bcs.TerminalStation.ExitTest HELM` und `bcs.TerminalStation.Debug 1` zeigen, wo die Figur landen würde. `ExitOffset` auf eine freie Stelle hinter dem Pult setzen |
 | V startet die Drohne nicht | Du bist weiter als `ActivationRange` vom Schiff weg, oder die Drohne ist abgeschaltet. `bcs.DroneCamera.List` |

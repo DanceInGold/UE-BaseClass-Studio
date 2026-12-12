@@ -86,6 +86,7 @@ class UUserWidget : public UWidget
 {
 public:
 	APawn* GetOwningPlayerPawn() const { return nullptr; }
+	class APlayerController* GetOwningPlayer() const { return nullptr; }
 	bool IsAnimationPlaying(const UWidgetAnimation*) const { return false; }
 	void PlayAnimation(UWidgetAnimation*, float StartAtTime = 0.f, int32 NumLoopsToPlay = 1) {}
 	void StopAnimation(const UWidgetAnimation*) {}

@@ -59,7 +59,7 @@
         "protocolVersion": { "type": "integer" },
         "capabilities": {
           "type": "array",
-          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store"] }
+          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store", "generate.replace"] }
         }
       }
     },
@@ -136,6 +136,8 @@
         "kind": { "type": "string" },
         "include": { "type": "string" },
         "module": { "type": "string" },
+        "header": { "type": "string" },
+        "bcsOwned": { "type": "boolean" },
         "properties": {
           "type": "array",
           "items": {
@@ -175,7 +177,21 @@
             }
           }
         },
-        "handEdited": { "enum": ["keep", "overwrite"] }
+        "handEdited": { "enum": ["keep", "overwrite"] },
+        "replacements": { "type": "array", "items": { "$ref": "#/$defs/Replacement" } }
+      }
+    },
+    "Replacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["className", "newClass", "newModule", "oldClass", "oldModule"],
+      "properties": {
+        "className": { "type": "string" },
+        "newClass": { "type": "string", "pattern": "^[AU][A-Za-z0-9_]+$" },
+        "newModule": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "oldClass": { "type": "string", "pattern": "^[AU][A-Za-z0-9_]+$" },
+        "oldModule": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "oldHeader": { "type": "string" }
       }
     },
     "PlanAction": {
@@ -201,6 +217,18 @@
             "path": { "type": "string" },
             "reason": { "enum": ["userOwned", "unchanged", "handEdited", "foreign"] }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "backup"],
+          "properties": { "kind": { "const": "removeFile" }, "path": { "type": "string" }, "backup": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "from", "to"],
+          "properties": { "kind": { "const": "addRedirect" }, "path": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" } }
         }
       ]
     },
@@ -224,10 +252,11 @@
     "ApplyResult": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["written", "skipped", "needsFullBuild"],
+      "required": ["written", "skipped", "removed", "needsFullBuild"],
       "properties": {
         "written": { "type": "array", "items": { "type": "string" } },
         "skipped": { "type": "array", "items": { "type": "string" } },
+        "removed": { "type": "array", "items": { "type": "string" } },
         "needsFullBuild": { "type": "boolean" }
       }
     },

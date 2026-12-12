@@ -557,7 +557,7 @@ describe('Prüfungen', () => {
     const c = createClass(catalog, 'none', '1Kaputt');
     const msgs = generateProject(catalog, project(a, b, c), exampleWorkspace).issues.filter((i) => i.severity === 'error').map((i) => i.message);
     expect(msgs).toContain('Der Klassenname ShipPawn ist doppelt vergeben.');
-    expect(msgs).toContain('AShipPawn gibt es im Projekt schon.');
+    expect(msgs.some((m) => m.startsWith('AShipPawn gibt es im Projekt schon.'))).toBe(true);
     expect(msgs).toContain('Nur Buchstaben, Ziffern und Unterstrich, beginnend mit einem Buchstaben.');
   });
 
@@ -707,7 +707,7 @@ describe('Preset Terminal', () => {
 });
 
 describe('Preset Terminal-Inhalt', () => {
-  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' = 'tc_map', name = 'TerminalMapContent') => {
+  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' = 'tc_map', name = 'TerminalMapContent') => {
     let spec = createClass(catalog, 'terminal_content', name);
     if (type !== 'tc_map') spec = enableFeature(catalog, disableFeature(catalog, spec, 'tc_map').spec, type).spec;
     const r = generateProject(catalog, project(spec));
@@ -743,6 +743,50 @@ describe('Preset Terminal-Inhalt', () => {
     for (const cmd of ['List', 'Refresh', 'Zoom', 'Debug']) expect(cpp).toContain(`TEXT("bcs.TerminalMap.${cmd}")`);
     expect(h).toContain('void LogTerminalMap() const;');
     expect(gen('tc_nav', 'TerminalNavContent').cpp).not.toContain('bcs.TerminalNav.Zoom');
+  });
+
+  it('HELM liest die Werte der Schiffsbewegung und der Drohnenkamera per Name', () => {
+    const { h, cpp, spec } = gen('tc_helm', 'TerminalHelmContent');
+    expect(Object.keys(spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_helm']);
+    expect(h).toContain('FText Label = FText::FromString(TEXT("Helm"));');
+    expect(cpp).toContain('RefreshHelm();');
+    expect(cpp).toContain('LogHelm();');
+    for (const [prop, value] of [
+      ['HeadingField', 'Heading'],
+      ['SpeedField', 'SpeedKnots'],
+      ['MaxSpeedField', 'MaxSpeedKnots'],
+      ['ThrottleField', 'Throttle'],
+      ['OrderedThrottleField', 'OrderedThrottle'],
+      ['RudderField', 'Rudder'],
+      ['OrderedRudderField', 'OrderedRudder'],
+      ['MaxRudderField', 'MaxRudderAngle'],
+      ['HeelField', 'Heel'],
+      ['TurnRateField', 'TurnRate'],
+      ['DroneStateField', 'DroneState'],
+    ]) {
+      expect(h).toContain(`FName ${prop} = TEXT("${value}");`);
+    }
+    expect(cpp).toContain('BcsTerminal::CallFunction(Source, TEXT("ToggleDrone"), Player)');
+  });
+
+  it('HELM zeichnet Kompassband, Kompassrose, Krängung, Ruder, Fahrhebel und Text, jedes Teil abschaltbar', () => {
+    const { h, cpp } = gen('tc_helm', 'TerminalHelmContent');
+    for (const part of ['Tape', 'Rose', 'Heel', 'Rudder', 'Throttle', 'Info']) {
+      expect(h).toContain(`bool bShow${part} = true;`);
+      expect(h).toContain(`TObjectPtr<UWidget> Helm${part};`);
+    }
+    for (const fn of ['DrawCompassTape', 'DrawCompassRose', 'DrawHeel', 'DrawRudder', 'DrawThrottle', 'DrawInfo']) expect(cpp).toContain(`${fn}(Context, Min, Size, Scale);`);
+    expect(h).toContain('float TapeSpan = 90.f;');
+    expect(h).toContain('bool bRoseHeadingUp = true;');
+    // Der Kurzname ohne Content, Drohne per Konsole
+    expect(cpp).toContain('TEXT("bcs.TerminalHelm.Drone")');
+    expect(h).toContain('void LogTerminalHelm() const;');
+  });
+
+  it('HELM schließt die anderen Inhaltstypen aus', () => {
+    const { spec } = gen('tc_helm', 'TerminalHelmContent');
+    // Ein zweiter Inhaltstyp lässt sich nicht dazuschalten
+    expect(enableFeature(catalog, spec, 'tc_map').blocked).toBeTruthy();
   });
 });
 
@@ -906,7 +950,8 @@ describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfig
 
   it('hat keine fest eingebauten Tasten in der Spiellogik, nur als Standard der Input-Assets', () => {
     for (const f of r.files.filter((x) => x.path.endsWith('.cpp'))) {
-      expect(f.content, f.path).not.toMatch(/EKeys::/);
+      // Klicks auf Reiter im Terminal sind Bedienung der Oberfläche, keine Spieltaste
+      expect(f.content.replace(/GetEffectingButton\(\) == EKeys::LeftMouseButton/g, ''), f.path).not.toMatch(/EKeys::/);
       expect(f.content, f.path).not.toMatch(/IsInputKeyDown|WasInputKeyJustPressed/);
       // Tastennamen stehen nur in MapDefaultKeys
       const outside = f.content.replace(/void \w+::MapDefaultKeys[\s\S]*?\n\}/, '');

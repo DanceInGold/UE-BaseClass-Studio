@@ -87,6 +87,7 @@ export function diskState(files: Pick<GeneratedFile, 'path' | 'owner' | 'classNa
   files.forEach((file, i) => {
     const a = actions[i];
     if (!a || file.owner !== 'tool') return;
+    if (a.kind !== 'createFile' && a.kind !== 'overwriteFile' && a.kind !== 'skipFile') return;
     const kind = a.kind === 'createFile' ? 'missing' : a.kind === 'overwriteFile' ? 'outdated' : a.reason === 'handEdited' || a.reason === 'foreign' ? 'handEdited' : 'unchanged';
     if (!file.className) {
       if (file.path === SHARED_FILE || file.path.endsWith(`/${SHARED_FILE}`)) state.shared = kind;

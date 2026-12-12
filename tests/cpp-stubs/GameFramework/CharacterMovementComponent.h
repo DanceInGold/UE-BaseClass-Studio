@@ -13,6 +13,7 @@ public:
 	float AirControl = 0.05f;
 	bool bOrientRotationToMovement = false;
 	bool bIgnoreBaseRotation = false;
+	bool bEnablePhysicsInteraction = true;
 	bool bImpartBaseVelocityX = true;
 	bool bImpartBaseVelocityY = true;
 	bool bImpartBaseVelocityZ = true;

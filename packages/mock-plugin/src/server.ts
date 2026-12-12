@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { planFiles, targetDir, type PlanAction, type Workspace } from '@bcs/core';
+import { addRedirects, backupDir, planWrite, targetDir, type PlanAction, type Workspace } from '@bcs/core';
 import {
   APP_ORIGINS,
   DEFAULT_PORT,
@@ -119,7 +119,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         modules: options.workspace.modules,
         pluginVersion: PLUGIN_VERSION,
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: ['workspace.fast', 'generate', 'restart', 'project.store'],
+        capabilities: ['workspace.fast', 'generate', 'restart', 'project.store', 'generate.replace'],
       };
       return hello;
     },
@@ -134,11 +134,11 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         dir = targetDir(params.target);
         if (!options.workspace.modules.includes(params.target.module)) throw new Error(`Modul "${params.target.module}" gibt es im Projekt nicht.`);
         const seen = new Map<string, string | null>();
-        const plan = planFiles(params.files.map((f) => ({ ...f })), params.target, (path) => {
+        const plan = planWrite(params.files.map((f) => ({ ...f })), params.target, (path) => {
           const content = read(path);
           seen.set(path, content ?? null);
           return content;
-        }, { handEdited: params.handEdited ?? 'keep' });
+        }, { handEdited: params.handEdited ?? 'keep', replacements: params.replacements ?? [], backupDir: backupDir(new Date()), find: findInModule });
         const result: PlanResult = { planId: randomBytes(8).toString('hex'), targetDir: dir, actions: plan.actions, needsFullBuild: plan.needsFullBuild };
         plans.clear(); // nur der jüngste Plan gilt
         plans.set(result.planId, { result, files: params.files, seen });
@@ -157,10 +157,23 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         if ((read(path) ?? null) !== before) throw new RpcError(ErrorCode.PlanStale, `Das Projekt hat sich seit dem Plan geändert (${path}). Bitte neu planen.`);
       }
       const dir = plan.result.targetDir;
-      const result: ApplyResult = { written: [], skipped: [], needsFullBuild: plan.result.needsFullBuild };
+      const result: ApplyResult = { written: [], skipped: [], removed: [], needsFullBuild: plan.result.needsFullBuild };
+      const redirects: { from: string; to: string; path: string }[] = [];
       for (const action of plan.result.actions) {
         if (action.kind === 'skipFile') {
           result.skipped.push(action.path);
+          continue;
+        }
+        if (action.kind === 'removeFile') {
+          // Verschieben statt löschen: die alte Klasse bleibt unter Saved/ erhalten.
+          const backup = inProject(action.backup);
+          mkdirSync(dirname(backup), { recursive: true });
+          renameSync(inProject(action.path), backup);
+          result.removed.push(action.path);
+          continue;
+        }
+        if (action.kind === 'addRedirect') {
+          redirects.push(action);
           continue;
         }
         const file = plan.files.find((f) => `${dir}/${f.path}` === action.path);
@@ -169,6 +182,10 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         mkdirSync(dirname(abs), { recursive: true });
         writeFileSync(abs, file.content, 'utf8');
         result.written.push(action.path);
+      }
+      for (const path of new Set(redirects.map((r) => r.path))) {
+        writeFileSync(inProject(path), addRedirects(read(path), redirects.filter((r) => r.path === path)), 'utf8');
+        result.written.push(path);
       }
       log(`Plan ${params.planId} ausgeführt: ${result.written.length} geschrieben, ${result.skipped.length} übersprungen`);
       return result;
@@ -196,7 +213,22 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
 
   function summary(actions: PlanAction[]): string {
     const n = (kind: PlanAction['kind']) => actions.filter((a) => a.kind === kind).length;
-    return `${n('createFile')} neu, ${n('overwriteFile')} überschreiben, ${n('skipFile')} übersprungen`;
+    return `${n('createFile')} neu, ${n('overwriteFile')} überschreiben, ${n('skipFile')} übersprungen, ${n('removeFile')} ersetzt, ${n('addRedirect')} Redirects`;
+  }
+
+  /** Alle Dateien mit diesem Namen unter Source/<Modul>/, Pfade relativ zum Projekt. */
+  function findInModule(module: string, fileName: string): string[] {
+    const out: string[] = [];
+    const walk = (rel: string) => {
+      const abs = inProject(rel);
+      if (!existsSync(abs)) return;
+      for (const entry of readdirSync(abs, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(`${rel}/${entry.name}`);
+        else if (entry.name === fileName) out.push(`${rel}/${entry.name}`);
+      }
+    };
+    walk(`Source/${module}`);
+    return out.sort();
   }
 
   function onMessage(socket: WebSocket, text: string): void {

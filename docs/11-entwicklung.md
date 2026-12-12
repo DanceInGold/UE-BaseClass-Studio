@@ -121,6 +121,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
+| `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`. Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 
@@ -211,6 +212,7 @@ Ist die App mit dem Editor verbunden, speichert und öffnet sie ihn als `<Projek
 | `classes[].baseType` | `Actor`, `ActorComponent`, `SceneComponent` oder `UserWidget` |
 | `classes[].features` | aktive Bausteine, jeweils mit geänderten Parametern |
 | `classes[].placement.blueprints` | optional: Paketpfade der Blueprints, in denen die Klasse verwendet werden soll (Schritt „Platzierung“). Ändert den erzeugten Code nicht |
+| `classes[].replaces` | optional: C++-Name einer vorhandenen Klasse, die diese ersetzt, z. B. `UShipMover` ([Vorhandene Klasse ersetzen](05-code-generierung.md#vorhandene-klasse-ersetzen)) |
 | `folder` | optional: Unterordner im Modul, in den geschrieben wird |
 | `consume.source` | `gen:<Klasse>` für eine generierte Klasse, `cpp:<C++-Klasse>` für vorhandenes C++ |
 | `consume.find` | wie die Quelle gefunden wird: `owner`, `tag`, `class` oder `reference` ([06 Schnittstellen](06-schnittstellen.md#quelle-finden)) |
@@ -248,6 +250,8 @@ classDiagram
         kind : Actor | Pawn | Character | ActorComponent | SceneComponent | Object
         include : string
         module : string
+        header? : string
+        bcsOwned? : boolean
     }
     class Property {
         type, name
@@ -259,7 +263,7 @@ classDiagram
     CppClass *-- Property
 ```
 
-M1 nutzt daraus die Tags (Vorschläge und Warnung bei unbekanntem Tag), die C++-Klassen als Quellen für „Werte lesen von …“ und deren Namen für die Kollisionsprüfung. Blueprints und Level werden ab M3 für die Platzierung gebraucht.
+M1 nutzt daraus die Tags (Vorschläge und Warnung bei unbekanntem Tag), die C++-Klassen als Quellen für „Werte lesen von …“ und deren Namen für die Kollisionsprüfung. `header` (Pfad relativ zum Projekt) braucht das Ersetzen, `bcsOwned` markiert eigene Klassen, die das Tool einmal angelegt hat: Sie gelten beim Neu-Generieren nicht als Namenskonflikt. Blueprints und Level werden ab M3 für die Platzierung gebraucht.
 
 ## Wie die Prüfungen zusammenspielen
 

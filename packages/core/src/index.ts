@@ -9,6 +9,7 @@ export * from './zip.js';
 export * from './uht.js';
 export * from './stamp.js';
 export * from './plan.js';
+export * from './replace.js';
 export * from './graph.js';
 export * from './placement.js';
 export { fnv1a, canonicalJson } from './hash.js';

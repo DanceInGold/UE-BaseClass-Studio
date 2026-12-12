@@ -254,7 +254,7 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
           <div className="plan-summary">
             <span className="plan-count create">{counts.create} neu</span>
             <span className="plan-count overwrite">{counts.overwrite} überschreiben</span>
-            <span className="plan-count skip">{pending.plan.actions.length - willWrite} bleiben</span>
+            <span className="plan-count skip">{pending.plan.actions.filter((a) => a.kind === 'skipFile').length} bleiben</span>
           </div>
           {counts.kept > 0 && <div className="issue info">{counts.kept} von Hand geänderte Dateien bleiben stehen. Überschreiben kannst du sie im Schritt „Schreiben“ der Klasse.</div>}
           {willWrite > 0 && pending.plan.needsFullBuild && <div className="issue warning">Danach ist ein voller Build nötig, weil Header neu sind oder sich geändert haben. Dafür muss der Editor geschlossen sein.</div>}

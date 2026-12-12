@@ -93,7 +93,7 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 | `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
 | `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.liveCoding`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
-Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`). Die App zeigt nur an, was das Plugin kann.
+Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`, `generate.replace`). Die App zeigt nur an, was das Plugin kann. Ohne `generate.replace` schickt die App keine Ersetzungen und sagt, dass das Plugin aktualisiert werden muss.
 
 ## Plan und Ausführung
 
@@ -107,7 +107,16 @@ Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace
 }
 ```
 
-`handEdited` ist `keep` (Standard) oder `overwrite`. Das Plugin antwortet mit einer Liste, die die App dem Nutzer zur Bestätigung zeigt:
+`handEdited` ist `keep` (Standard) oder `overwrite`. Optional kommt `replacements` dazu, vorhandene Klassen, die ersetzt werden ([Code-Generierung](05-code-generierung.md#vorhandene-klasse-ersetzen)):
+
+```json
+"replacements": [
+  { "className": "ShipMovementComponent", "newClass": "UShipMovementComponent", "newModule": "SpaceGame",
+    "oldClass": "UShipMover", "oldModule": "SpaceGame", "oldHeader": "Source/SpaceGame/Public/Ship/ShipMover.h" }
+]
+```
+
+Das Plugin antwortet mit einer Liste, die die App dem Nutzer zur Bestätigung zeigt:
 
 ```json
 {
@@ -115,7 +124,8 @@ Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace
     { "kind": "createFile", "path": "Source/SpaceGame/Systems/Generated/RadarComponentBase.h" },
     { "kind": "overwriteFile", "path": "Source/SpaceGame/Systems/Generated/BCS_SharedTypes.h", "handEdited": false },
     { "kind": "createFile", "path": "Source/SpaceGame/Systems/RadarComponent.h" },
-    { "kind": "skipFile", "path": "Source/SpaceGame/Systems/TurretComponent.h", "reason": "userOwned" }
+    { "kind": "skipFile", "path": "Source/SpaceGame/Systems/TurretComponent.h", "reason": "userOwned" },
+    { "kind": "addRedirect", "path": "Config/DefaultEngine.ini", "from": "/Script/SpaceGame.ShipMover", "to": "/Script/SpaceGame.ShipMovementComponent" }
   ],
   "needsFullBuild": true,
   "targetDir": "Source/SpaceGame/Systems",
@@ -130,7 +140,9 @@ Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace
 | `handEdited` | erzeugte Datei wurde von Hand geändert und `handEdited` ist `keep` |
 | `foreign` | am Zielort liegt eine Datei, die nicht vom Tool stammt |
 
-`needsFullBuild` ist wahr, sobald eine Datei neu ist oder sich ein Header ändert. Ändern sich nur vorhandene `.cpp`-Dateien, reicht Live Coding. Aktionen an Blueprints (`attachComponent`) kommen mit Meilenstein 3 dazu. Die Regeln im Einzelnen: [Code-Generierung](05-code-generierung.md#was-beim-schreiben-mit-vorhandenen-dateien-passiert-fr-g06-fr-e01).
+Mit `replacements` stehen am Anfang `removeFile`-Aktionen (`{ "kind": "removeFile", "path": "…", "backup": "Saved/BaseClassStudio/Replaced/…" }`) und am Ende `addRedirect`-Aktionen. In dieser Reihenfolge führt das Plugin sie aus: verschieben, schreiben, Redirects. `generate.apply` meldet die verschobenen Pfade in `removed`. Eine Ersetzung, die sich nicht sicher ausführen lässt (Datei außerhalb des Moduls, weitere Typen im Header, mehrdeutige `.cpp`), lehnt `generate.plan` mit `-32021` und einer Erklärung ab.
+
+`needsFullBuild` ist wahr, sobald eine Datei neu ist, sich ein Header ändert oder etwas ersetzt wird. Ändern sich nur vorhandene `.cpp`-Dateien, reicht Live Coding. Aktionen an Blueprints (`attachComponent`) kommen mit Meilenstein 3 dazu. Die Regeln im Einzelnen: [Code-Generierung](05-code-generierung.md#was-beim-schreiben-mit-vorhandenen-dateien-passiert-fr-g06-fr-e01).
 
 `generate.apply` nimmt nur die `planId` entgegen. So kann zwischen Bestätigung und Ausführung nichts anderes untergeschoben werden. Es gilt immer nur der jüngste Plan, und jeder Plan lässt sich genau einmal ausführen. Hat sich eine der Zieldateien seit dem Plan geändert, antwortet das Plugin mit `-32020` und schreibt nichts. Aktionen mit `afterBuild: true` landen ab Meilenstein 3 in `Saved/BaseClassStudio/pending.json` und werden nach dem Neustart ausgeführt.
 
