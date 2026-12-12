@@ -352,3 +352,18 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .menu-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; border: none; background: transparent; padding: 7px 10px; }
 .menu-entry:hover { background: var(--panel-2); }
 .menu-hint { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+/* Projektübersicht */
+.overview-head { display: flex; align-items: center; gap: 8px; }
+.overview-head h2 { margin: 0; }
+.overview-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+.overview-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.overview-table td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.overview-reasons ul { margin: 0; padding-left: 16px; }
+.state { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel-2); margin-right: 4px; white-space: nowrap; }
+.state-ok { color: var(--ok); }
+.state-warn { color: var(--warn); background: rgba(242, 184, 75, 0.15); }
+.state-new { color: var(--accent); }
+.state-err { color: var(--err); }
+.state-muted { color: var(--muted); }
+.found-list { margin: 4px 0 10px; padding-left: 18px; font-size: 13px; }

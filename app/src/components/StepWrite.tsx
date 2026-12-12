@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { PlanAction, SkipReason } from '@bcs/core';
+import { markWritten, type PlanAction, type SkipReason } from '@bcs/core';
 import type { ApplyResult, PlanResult } from '@bcs/protocol';
 import { useStudio } from '../context';
 import { ConnectDialog } from './Connection';
@@ -72,10 +72,18 @@ export function StepWrite() {
       setDone(r);
       setPlan(null);
       setSavedAs(null);
+      // Vermerken, mit welchem Stand jede Klasse jetzt im Projekt liegt (für die Projektübersicht).
+      // Klassen mit stehen gebliebenen, von Hand geänderten Dateien zählen nicht als geschrieben.
+      const kept = new Set(plan.actions.filter((a) => a.kind === 'skipFile' && (a.reason === 'handEdited' || a.reason === 'foreign')).map((a) => a.path));
+      const names = project.classes
+        .map((c) => c.name)
+        .filter((name) => result.files.every((f) => f.className !== name || f.owner !== 'tool' || !kept.has(`${plan.targetDir}/${f.path}`)));
+      const written = markWritten(project, result, names);
+      dispatch({ type: 'markWritten', written });
       // Der Arbeitsstand gehört zu den erzeugten Dateien: wer später weiterarbeitet, braucht genau diesen Stand (FR-P11).
       if (store.available && saveProject) {
         try {
-          setSavedAs(await store.save());
+          setSavedAs(await store.save({ ...project, written }));
         } catch (e) {
           dispatch({ type: 'toast', kind: 'warn', text: `Die Dateien sind geschrieben, aber der Arbeitsstand ließ sich nicht speichern: ${(e as Error).message}` });
         }

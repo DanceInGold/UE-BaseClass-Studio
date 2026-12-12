@@ -10,12 +10,13 @@ import { StepFeatures } from './components/StepFeatures';
 import { StepInterfaces } from './components/StepInterfaces';
 import { StepPlacement } from './components/StepPlacement';
 import { ClassGraphView } from './components/ClassGraph';
+import { ProjectOverview } from './components/ProjectOverview';
 import { StepCode } from './components/StepCode';
 import { StepWrite } from './components/StepWrite';
 import { useBridge } from './bridge';
 import { FileViewer } from './components/FileViewer';
 import { Toasts } from './components/Toasts';
-import { ProjectFileSync } from './projectFile';
+import { ProjectFileSync } from './components/ProjectFileSync';
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
@@ -55,7 +56,7 @@ export function App() {
 
   const previewFiles = spec ? result.files.filter((f) => f.className === spec.name && f.owner === 'tool') : [];
   const graph = state.view === 'graph';
-  const showPreview = state.showPreview && !graph && state.step !== 'code' && state.step !== 'write' && !!spec;
+  const showPreview = state.showPreview && state.view === 'steps' && state.step !== 'code' && state.step !== 'write' && !!spec;
   const stepIndex = STEPS.findIndex((s) => s.id === state.step);
 
   return (
@@ -65,7 +66,9 @@ export function App() {
         <Header workspaceName={state.workspaceName} showPreview={state.showPreview} />
         <ClassList view={state.view} />
         <main className="main">
-          {graph ? (
+          {state.view === 'overview' ? (
+            <ProjectOverview request={state.overviewRequest} />
+          ) : graph ? (
             <ClassGraphView />
           ) : spec ? (
             <>

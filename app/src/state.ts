@@ -1,9 +1,11 @@
-import type { CatalogFile, ClassSpec, FeatureChange, Project, Workspace } from '@bcs/core';
+import type { CatalogFile, ClassSpec, FeatureChange, Project, Workspace, WrittenState } from '@bcs/core';
 import { sampleProject, sampleWorkspace } from './data';
 
 export type Step = 'class' | 'features' | 'interfaces' | 'placement' | 'code' | 'write';
-/** Hauptbereich: die Schritte der gewählten Klasse oder der Graph aller Klassen (FR-S07). */
-export type View = 'steps' | 'graph';
+/** Hauptbereich: die Schritte der gewählten Klasse, der Graph aller Klassen (FR-S07) oder die Projektübersicht. */
+export type View = 'steps' | 'graph' | 'overview';
+/** Was die Projektübersicht beim Öffnen gleich tun soll: nur im Projekt prüfen oder auch das Aktualisieren vorbereiten. */
+export type OverviewRequest = 'check' | 'update';
 export const STEPS: { id: Step; label: string; hint: string }[] = [
   { id: 'class', label: 'Klasse', hint: 'Name, Preset und Grundtyp' },
   { id: 'features', label: 'Funktionen', hint: 'An- und abschalten, Parameter' },
@@ -29,6 +31,7 @@ export interface AppState {
   workspace: Workspace | null;
   workspaceName: string;
   showPreview: boolean;
+  overviewRequest: OverviewRequest | null;
 }
 
 export type Action =
@@ -41,6 +44,8 @@ export type Action =
   | { type: 'setModule'; module: string }
   | { type: 'setFolder'; folder: string }
   | { type: 'loadProject'; project: Project }
+  | { type: 'markWritten'; written: WrittenState }
+  | { type: 'openOverview'; request: OverviewRequest | null }
   | { type: 'loadWorkspace'; workspace: Workspace | null; name: string }
   | { type: 'addPresets'; files: CatalogFile[] }
   | { type: 'toast'; kind: Toast['kind']; text: string }
@@ -71,6 +76,7 @@ export function initialState(): AppState {
     workspace: sampleWorkspace,
     workspaceName: 'Beispiel: SpaceGame',
     showPreview: true,
+    overviewRequest: null,
   };
 }
 
@@ -120,6 +126,10 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'loadProject':
       return { ...state, project: action.project, selected: 0, step: 'class' };
+    case 'markWritten':
+      return { ...state, project: { ...state.project, written: action.written } };
+    case 'openOverview':
+      return { ...state, view: 'overview', overviewRequest: action.request };
     case 'loadWorkspace':
       return { ...state, workspace: action.workspace, workspaceName: action.name };
     case 'addPresets':
