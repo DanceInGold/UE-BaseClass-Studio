@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "fp_platform",
   "label": "Laufen auf fahrendem Schiff",
-  "beschreibung": "Damit die Figur auf einem fahrenden, krängenden Schiff ruhig steht: Bewegung und Kamera rechnen nach der Physik (kein Ruckeln auf einem simulierten Rumpf), die Figur dreht mit dem Schiff mit, und die Kamera neigt sich auf Wunsch mit Krängen und Stampfen des Decks. Funktioniert mit Physik (Water-Plugin) und mit der kinematischen Schiffsbewegung.",
+  "beschreibung": "Damit die Figur auf einem fahrenden, krängenden Schiff ruhig steht: Bewegung und Kamera rechnen nach der Physik (kein Ruckeln auf einem simulierten Rumpf), die Figur dreht mit dem Schiff mit, und die Kamera neigt sich auf Wunsch mit Krängen und Stampfen des Decks. Funktioniert mit Physik (Water-Plugin) und mit der kinematischen Schiffsbewegung. Die Figur schubst keine Physik-Objekte an, auch nicht den simulierten Rumpf (abschaltbar mit bPushPhysicsObjects).",
   "gruppe": "thema",
   "grundtypen": [
     "Character"
@@ -38,7 +38,8 @@
     "publicProperties": [
       "/** The camera rolls and pitches with the deck the character stands on. Off: the camera stays level with the horizon. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bCameraFollowsDeckTilt = {{param.tilt}};",
       "/** Share of the deck tilt the camera takes (1 = all of it). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat DeckTiltFactor = {{param.tiltFactor}};",
-      "/** How fast the camera follows the deck tilt. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0.1\"))\nfloat DeckTiltSmoothing = 8.f;"
+      "/** How fast the camera follows the deck tilt. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0.1\"))\nfloat DeckTiltSmoothing = 8.f;",
+      "/** The character pushes simulated objects when walking into or standing on them. Off by default, so the character never moves the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bPushPhysicsObjects = false;"
     ],
     "publicFunctions": [
       "/** The component the character stands on, e.g. the hull. */\nUFUNCTION(BlueprintPure, Category=\"Character|Ship\")\nUPrimitiveComponent* GetStandingOn() const { return GetMovementBase(); }"
@@ -47,9 +48,10 @@
       "FQuat DeckTilt = FQuat::Identity;"
     ],
     "ctor": [
-      "// Move and update the camera after physics: on a simulated hull the character would lag one frame behind and jitter\nPrimaryActorTick.TickGroup = TG_PostPhysics;\nGetCharacterMovement()->PrimaryComponentTick.TickGroup = TG_PostPhysics;\n// Turn with the ship and take its speed along when jumping\nGetCharacterMovement()->bIgnoreBaseRotation = false;\nGetCharacterMovement()->bImpartBaseVelocityX = true;\nGetCharacterMovement()->bImpartBaseVelocityY = true;\nGetCharacterMovement()->bImpartBaseAngularVelocity = true;"
+      "// Move and update the camera after physics: on a simulated hull the character would lag one frame behind and jitter\nPrimaryActorTick.TickGroup = TG_PostPhysics;\nGetCharacterMovement()->PrimaryComponentTick.TickGroup = TG_PostPhysics;\n// Turn with the ship and take its speed along when jumping\nGetCharacterMovement()->bIgnoreBaseRotation = false;\nGetCharacterMovement()->bImpartBaseVelocityX = true;\nGetCharacterMovement()->bImpartBaseVelocityY = true;\nGetCharacterMovement()->bImpartBaseAngularVelocity = true;\n// No impact, touch or standing forces on simulated bodies: walking into the hull must not shove the ship\nGetCharacterMovement()->bEnablePhysicsInteraction = false;"
     ],
     "beginPlay": [
+      "GetCharacterMovement()->bEnablePhysicsInteraction = bPushPhysicsObjects;",
       "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\t// The tick sets the camera rotation itself: control rotation plus deck tilt\n\tFirstPersonCamera->bUsePawnControlRotation = false;\n}"
     ],
     "tick": [
