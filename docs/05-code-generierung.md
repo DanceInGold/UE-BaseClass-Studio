@@ -103,6 +103,11 @@ Mit Verbindung fragt sie zusätzlich das Plugin per `generate.plan`, wie die Dat
 
 Aktualisiert man eine Klasse, nimmt die App veraltete Klassen mit, die Werte von ihr lesen oder deren Werte sie liest (aus dem Graph), und weiter so. Ändert sich die gemeinsame Typen-Datei `BCS_SharedTypes.h`, kommen alle veralteten Klassen mit, die dort Typen haben. Sonst passen Struct und Code nicht mehr zusammen. Geschrieben wird erst nach Bestätigung, danach speichert die App die `.bcsproj` mit dem neuen Vermerk.
 
+Damit keine Klasse aus der `.bcsproj` verschwindet:
+- `bcs generate … --out <Projekt>/Source/<Modul>/<Ordner>` legt die `<Projekt>.bcsproj` neben der `.uproject` an oder ergänzt sie um die erzeugten Klassen, mit Vermerk. Andere Klassen in der Datei bleiben. Abschalten mit `--no-project-file`.
+- Speichert die App nach dem Schreiben, führt sie ihren Stand mit der Datei im Projekt zusammen: Klassen, die nur in der Datei stehen, bleiben und kommen in die App. Nur „Speichern → Im Projekt“ überschreibt die Datei bewusst.
+- Findet die App im Projekt eigene Klassen des Tools (Kopf `Created once by`), die im Arbeitsstand fehlen, warnt die Übersicht. „Klassen aus Datei übernehmen“ holt sie aus einer `.bcsproj`, ohne vorhandene zu ändern.
+
 Beim Verbinden fragt die App einmal pro Sitzung, ob die Klassen aus der `.bcsproj` nur aufgelistet oder gleich aktualisiert werden sollen. Einen abweichenden Arbeitsstand in der App ersetzt sie nur nach dieser Frage.
 
 ## Aufbau einer generierten Base

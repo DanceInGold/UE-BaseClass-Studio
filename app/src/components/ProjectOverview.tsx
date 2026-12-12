@@ -4,6 +4,8 @@ import {
   buildGraph,
   diskState,
   markWritten,
+  mergeProjects,
+  untrackedClasses,
   mergeStatus,
   recordedStatus,
   updateGroup,
@@ -16,7 +18,8 @@ import {
 } from '@bcs/core';
 import type { PlanResult } from '@bcs/protocol';
 import { useStudio } from '../context';
-import { useProjectStore } from '../projectFile';
+import { asProject, useProjectStore } from '../projectFile';
+import { readJsonFiles } from '../util';
 import { ConnectDialog } from './Connection';
 import { resolveTarget } from './TargetFolder';
 
@@ -61,6 +64,35 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
   const recorded = useMemo(() => recordedStatus(catalog, project, result), [catalog, project, result]);
   const status = useMemo(() => mergeStatus(recorded, disk), [recorded, disk]);
   const outdated = status.filter(needsUpdate);
+  const untracked = useMemo(() => untrackedClasses(project, workspace), [project, workspace]);
+  const importInput = useRef<HTMLInputElement>(null);
+  const recheck = useRef(false);
+
+  /** Übernimmt Klassen aus einer .bcsproj-Datei, die im Arbeitsstand fehlen. Vorhandene bleiben, wie sie sind. */
+  const importFrom = async (list: FileList | null) => {
+    try {
+      const [f] = await readJsonFiles(list);
+      if (!f) return;
+      const r = mergeProjects(project, asProject(f.data), 'keep');
+      if (!r.added.length) {
+        dispatch({ type: 'toast', kind: 'info', text: `${f.name} enthält keine Klassen, die hier fehlen.` });
+        return;
+      }
+      recheck.current = true;
+      dispatch({ type: 'mergeProject', project: r.project });
+      let saved = '';
+      if (store.available) {
+        try {
+          saved = ` und in ${await store.save(r.project)} gespeichert`;
+        } catch (e) {
+          dispatch({ type: 'toast', kind: 'warn', text: `Übernommen, aber nicht im Projekt gespeichert: ${(e as Error).message}` });
+        }
+      }
+      dispatch({ type: 'toast', kind: 'info', text: `${r.added.length} Klassen aus ${f.name} übernommen${saved}: ${r.added.join(', ')}.` });
+    } catch (e) {
+      dispatch({ type: 'toast', kind: 'error', text: `Datei nicht lesbar: ${(e as Error).message}` });
+    }
+  };
   const blocked = !connected || errors.length > 0 || !!target.error;
 
   // Prüfung und Plan gelten nur für genau den Stand, für den sie erstellt wurden.
@@ -115,6 +147,13 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
     [project, graph, result.files, plan],
   );
 
+  // Nach dem Übernehmen von Klassen neu prüfen, sobald der neue Stand erzeugt ist.
+  useEffect(() => {
+    if (!recheck.current || !connected) return;
+    recheck.current = false;
+    void check();
+  }, [check, connected]);
+
   // Aus der Frage beim Verbinden: gleich prüfen und auf Wunsch das Aktualisieren vorbereiten.
   const handled = useRef<string | null>(null);
   useEffect(() => {
@@ -150,7 +189,7 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
       dispatch({ type: 'markWritten', written });
       if (store.available) {
         try {
-          await store.save({ ...project, written });
+          await store.saveAfterWrite({ ...project, written });
         } catch (e) {
           dispatch({ type: 'toast', kind: 'warn', text: `Die Dateien sind geschrieben, aber ${store.fileName} ließ sich nicht speichern: ${(e as Error).message}` });
         }
@@ -184,6 +223,8 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
         <div className="overview-head">
           <h2>Projektübersicht</h2>
           <span className="spacer" />
+          <button className="ghost small" onClick={() => importInput.current?.click()} title="Klassen aus einer .bcsproj-Datei übernehmen, die hier fehlen. Vorhandene bleiben unverändert.">Klassen aus Datei übernehmen …</button>
+          <input ref={importInput} type="file" accept=".bcsproj,.json" hidden onChange={(e) => { void importFrom(e.target.files); e.target.value = ''; }} />
           {connected && (
             <button className="ghost small" disabled={busy !== null} onClick={() => void check()}>{busy === 'check' ? 'Prüfe …' : disk ? 'Erneut prüfen' : 'Im Projekt prüfen'}</button>
           )}
@@ -198,6 +239,12 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
         </p>
         {!connected && bridge.connection.status === 'offline' && (
           <div className="step-actions"><button className="ghost" onClick={() => setDialog(true)}>Mit dem Editor verbinden</button></div>
+        )}
+        {untracked.length > 0 && (
+          <div className="issue warning">
+            Im Projekt {untracked.length === 1 ? 'liegt eine Klasse' : `liegen ${untracked.length} Klassen`} vom Tool, die im Arbeitsstand fehlen: {untracked.map((c) => c.name).join(', ')}.
+            Übernimm sie mit „Klassen aus Datei übernehmen“ aus der .bcsproj, mit der du sie erzeugt hast. Vorhandene Klassen bleiben dabei, wie sie sind.
+          </div>
         )}
         {errors.length > 0 && <div className="issue error">Der Arbeitsstand hat {errors.length} Fehler, zum Beispiel: {errors[0]!.message} Aktualisieren geht erst danach.</div>}
         {target.error && <div className="issue error">{target.error}</div>}

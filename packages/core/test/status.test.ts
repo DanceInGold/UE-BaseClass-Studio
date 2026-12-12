@@ -4,7 +4,7 @@ import { generateProject } from '../src/generator.js';
 import { buildGraph } from '../src/graph.js';
 import { planAt } from '../src/plan.js';
 import { stampContent } from '../src/stamp.js';
-import { diskState, markWritten, mergeStatus, recordedStatus, SHARED_FILE, stampReasons, updateGroup } from '../src/status.js';
+import { diskState, markWritten, mergeProjects, mergeStatus, untrackedClasses, recordedStatus, SHARED_FILE, stampReasons, updateGroup } from '../src/status.js';
 import type { ClassStamp, Project } from '../src/types.js';
 
 const result = generateProject(catalog, exampleProject, exampleWorkspace);
@@ -89,5 +89,31 @@ describe('Projektübersicht: abhängige Klassen', () => {
 
   it('gelesenes C++ zieht nichts mit', () => {
     expect(updateGroup(exampleProject, graph, outdated, ['ShipDriveComponent']).names).toEqual(['ShipDriveComponent']);
+  });
+});
+
+describe('Arbeitsstand zusammenführen', () => {
+  const [a, b, c] = exampleProject.classes;
+  const base: Project = { ...exampleProject, classes: [a!], folder: 'Systems' };
+  const other: Project = { ...exampleProject, classes: [{ ...a!, baseType: 'ActorComponent' }, b!, c!], written: markWritten({ ...exampleProject, classes: [b!] }, result, [b!.name]) };
+
+  it('keep: ergänzt fehlende Klassen, vorhandene bleiben, Vermerke wandern mit', () => {
+    const r = mergeProjects(base, other, 'keep');
+    expect(r.added).toEqual([b!.name, c!.name]);
+    expect(r.project.classes[0]).toEqual(a);
+    expect(r.project.folder).toBe('Systems');
+    expect(Object.keys(r.project.written!.classes)).toEqual([b!.name]);
+  });
+
+  it('replace: gleichnamige Klassen kommen aus der zweiten Datei', () => {
+    const r = mergeProjects(base, other, 'replace');
+    expect(r.replaced).toEqual([a!.name]);
+    expect(r.project.classes[0]!.baseType).toBe('ActorComponent');
+  });
+
+  it('findet vom Tool angelegte Klassen im Projekt, die im Arbeitsstand fehlen', () => {
+    const ws = { ...exampleWorkspace, cppClasses: [...exampleWorkspace.cppClasses, { name: `U${b!.name}`, kind: b!.baseType, include: '', module: 'SpaceGame', properties: [], bcsOwned: true }, { name: 'UFremd', kind: 'ActorComponent' as const, include: '', module: 'SpaceGame', properties: [] }] };
+    expect(untrackedClasses(base, ws).map((x) => x.name)).toEqual([`U${b!.name}`]);
+    expect(untrackedClasses(exampleProject, ws)).toEqual([]);
   });
 });
