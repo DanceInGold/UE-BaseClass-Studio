@@ -14,3 +14,4 @@ export * from './graph.js';
 export * from './placement.js';
 export { fnv1a, canonicalJson } from './hash.js';
 export { TOOL_NAME, TOOL_VERSION } from './version.js';
+export * from './status.js';

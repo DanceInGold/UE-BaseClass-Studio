@@ -23,6 +23,10 @@ export function ClassList({ view }: { view: View }) {
         <span className="class-name">Graph</span>
         <span className="class-meta">Alle Klassen und wer von wem liest</span>
       </button>
+      <button className={`class-item graph-link ${view === 'overview' ? 'active' : ''}`} aria-pressed={view === 'overview'} onClick={() => dispatch(view === 'overview' ? { type: 'view', view: 'steps' } : { type: 'openOverview', request: null })}>
+        <span className="class-name">Projektübersicht</span>
+        <span className="class-meta">Presets im Projekt, Status und Aktualisieren</span>
+      </button>
       <div className="section-title">Klassen</div>
       <ul>
         {project.classes.map((c, i) => {

@@ -179,6 +179,33 @@ export interface Project {
   /** Unterordner im Modul, in den die Dateien geschrieben werden, z. B. `Systems` (FR-G09). Fehlt er, landen sie direkt im Modulordner. */
   folder?: string;
   classes: ClassSpec[];
+  /**
+   * Mit welchem Stand jede Klasse zuletzt ins Projekt geschrieben wurde. Die App trägt das beim Schreiben ein.
+   * Daraus liest die Projektübersicht, welche Klasse veraltet ist und warum (siehe status.ts).
+   */
+  written?: WrittenState;
+}
+
+/** Fingerabdruck einer Klasse beim Erzeugen: Versionen und Teil-Prüfsummen der Eingabe. */
+export interface ClassStamp {
+  /** Version des Tools. */
+  tool: string;
+  preset: { id: string; version: number };
+  /** Aktive Bausteine mit ihrer Version. */
+  features: Record<string, number>;
+  /** Prüfsumme über die ganze Eingabe, steht auch als `input` im Kopfkommentar der Base. */
+  input: string;
+  /** Prüfsumme über Name, Modul, Grundtyp und Parameter. */
+  settings: string;
+  /** Prüfsumme über die gelesene Quelle und ihre Felder. Leer, wenn die Klasse nichts liest. */
+  source: string;
+}
+
+/** Stand beim letzten Schreiben ins Projekt. */
+export interface WrittenState {
+  /** Version des Tools beim letzten Schreiben. Pro Klasse steht sie im Fingerabdruck. */
+  tool: string;
+  classes: Record<string, ClassStamp>;
 }
 
 export interface WorkspaceProperty {
@@ -249,6 +276,8 @@ export interface GeneratedFile {
 export interface GenerateResult {
   files: GeneratedFile[];
   issues: Issue[];
+  /** Fingerabdruck jeder erzeugten Klasse, nach Klassenname. */
+  stamps?: Record<string, ClassStamp>;
   /** Vorhandene Klassen, die beim Schreiben ersetzt werden (siehe replace.ts). */
   replacements: Replacement[];
 }
