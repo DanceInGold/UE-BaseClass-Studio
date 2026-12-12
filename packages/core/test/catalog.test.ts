@@ -19,9 +19,9 @@ describe('Mitgelieferter Katalog', () => {
     }
   });
 
-  it('hat Systembasis und sechs allgemeine Bausteine', () => {
+  it('hat Systembasis und sieben allgemeine Bausteine', () => {
     expect(catalog.features.filter((f) => f.gruppe === 'system').map((f) => f.id)).toEqual(['sys_state', 'sys_power', 'sys_health']);
-    expect(catalog.features.filter((f) => f.gruppe === 'allgemein').map((f) => f.id)).toEqual(['finder', 'rotate', 'debug', 'consume', 'decide', 'rep']);
+    expect(catalog.features.filter((f) => f.gruppe === 'allgemein').map((f) => f.id)).toEqual(['finder', 'rotate', 'cam', 'debug', 'consume', 'decide', 'rep']);
   });
 });
 

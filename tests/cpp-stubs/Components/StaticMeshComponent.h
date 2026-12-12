@@ -1,10 +1,10 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "Components/PrimitiveComponent.h"
+#include "Components/MeshComponent.h"
 
 class UStaticMesh;
 
-class UStaticMeshComponent : public UPrimitiveComponent
+class UStaticMeshComponent : public UMeshComponent
 {
 public:
 	UStaticMesh* GetStaticMesh() const { return nullptr; }
