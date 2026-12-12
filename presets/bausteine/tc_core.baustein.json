@@ -27,7 +27,8 @@
     ],
     "includesCpp": [
       "GameFramework/Actor.h",
-      "GameFramework/Pawn.h"
+      "GameFramework/Pawn.h",
+      "Rendering/DrawElements.h"
     ],
     "sharedTypes": [
       {
@@ -51,6 +52,7 @@
     ],
     "publicProperties": [
       "/** Name in the tab of the terminal window. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\")\nFText Label = FText::FromString(TEXT(\"{{#if has.tc_map}}Map{{/if}}{{#if has.tc_nav}}Navigation{{/if}}{{#if has.tc_status}}Status{{/if}}{{#if has.tc_helm}}Helm{{/if}}{{#unless has.tc_map}}{{#unless has.tc_nav}}{{#unless has.tc_status}}{{#unless has.tc_helm}}Content{{/unless}}{{/unless}}{{/unless}}{{/unless}}\"));",
+      "/** Brightness of this content, on top of the Brightness of the terminal. Below 1 darker, above 1 brighter. Sets the color tint (Color and Opacity) of the widget, so it also darkens texts and images of the layout. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", meta=(ClampMin=\"0\", UIMax=\"2\"))\nfloat Brightness = 1.f;",
       "/** Only without a terminal, e.g. to test the content on its own: the actor to show. Empty: the pawn of the owning player. In a terminal window the terminal decides. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", AdvancedDisplay, meta=(ExposeOnSpawn=\"true\"))\nTObjectPtr<AActor> TargetActor;",
       "/** Only without a terminal: how often the content reads its sources. In a terminal window the terminal's interval counts. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", AdvancedDisplay, meta=(ClampMin=\"0.01\", Units=\"s\"))\nfloat RefreshInterval = 0.1f;"
     ],
@@ -59,6 +61,7 @@
       "/** The actor and its components this content reads. With a source filter in the window only components whose name contains it. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nTArray<UObject*> GetContentSources() const;",
       "/** The terminal this content sits in. Null when used on its own. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nUUserWidget* GetTerminal() const { return Terminal.Get(); }",
       "UFUNCTION(BlueprintPure, Category=\"Content\")\nFString GetSourceFilter() const { return SourceFilter; }",
+      "/** Changes Brightness of this content at runtime. */\nUFUNCTION(BlueprintCallable, Category=\"Content\")\nvoid SetContentBrightness(float NewBrightness);",
       "/** True while the window shows this content. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nbool IsContentShown() const { return bContentShown; }",
       "/** The contact selected on the terminal, shared by all windows. */\nUFUNCTION(BlueprintPure, Category=\"Content\")\nAActor* GetTerminalSelection() const;",
       "/** Selects a contact for the whole terminal. Without a terminal only for this content. Null clears. */\nUFUNCTION(BlueprintCallable, Category=\"Content\")\nbool SetTerminalSelection(AActor* Contact);",
@@ -78,13 +81,18 @@
       "FString SourceFilter;",
       "bool bContentShown = true;",
       "float RefreshElapsed = 0.f;",
-      "/** Selection when used without a terminal. */\nTWeakObjectPtr<AActor> LocalSelection;"
+      "/** Selection when used without a terminal. */\nTWeakObjectPtr<AActor> LocalSelection;",
+      "/** Brightness of the terminal and this content, for own drawings. Set at the start of every paint. */\nmutable FLinearColor PaintTint = FLinearColor(1.f, 1.f, 1.f, 1.f);"
     ],
     "protectedFunctions": [
-      "IBcsTerminalHost* GetHost() const;"
+      "IBcsTerminalHost* GetHost() const;",
+      "/** Call at the start of NativePaint: takes the brightness of the terminal and of this content for Tinted and DrawContentImage. */\nvoid BeginContentPaint(const FWidgetStyle& InWidgetStyle) const;",
+      "/** A color for own drawings, darkened or brightened like the rest of the terminal. */\nFLinearColor Tinted(const FLinearColor& Color) const;",
+      "/** True if the brush has an image, i.e. a symbol is replaced by an own picture. */\nstatic bool HasContentImage(const FSlateBrush& Brush) { return Brush.GetResourceObject() != nullptr; }",
+      "/** Draws the image of a brush centered at Center, turned by AngleDegrees clockwise. Does nothing without an image. */\nvoid DrawContentImage(FPaintContext& Context, const FSlateBrush& Brush, const FVector2D& Center, const FVector2D& Size, double AngleDegrees, const FLinearColor& Tint) const;"
     ],
     "beginPlay": [
-      "if (!GetHost())\n{\n\tRefreshContent();\n}"
+      "SetContentBrightness(Brightness);\nif (!GetHost())\n{\n\tRefreshContent();\n}"
     ],
     "tick": [
       "// In a terminal window the terminal refreshes; on its own the content keeps its own interval\nif (!GetHost())\n{\n\tRefreshElapsed += DeltaTime;\n\tif (RefreshElapsed >= RefreshInterval)\n\t{\n\t\tRefreshElapsed = 0.f;\n\t\tRefreshContent();\n\t}\n}"
@@ -101,7 +109,14 @@
       "void {{Class}}::SetContentShown(bool bShown)\n{\n\tbContentShown = bShown;\n\tOnContentShownChanged(bShown);\n}",
       "void {{Class}}::RefreshContent()\n{\n{{#if has.tc_map}}\tRefreshContacts();\n{{/if}}{{#if has.tc_nav}}\tRefreshNav();\n{{/if}}{{#if has.tc_status}}\tRefreshSystems();\n{{/if}}{{#if has.tc_helm}}\tRefreshHelm();\n{{/if}}\tOnContentRefreshed();\n}",
       "void {{Class}}::OnTerminalSelectionChanged(AActor* Selected)\n{\n{{#if has.tc_map}}\tApplyMapSelection(Selected);\n{{/if}}}",
-      "void {{Class}}::LogContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetContentActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: content %s for %s, %s, filter '%s', %s, %d sources\"), *GetName(), *Label.ToString(), Actor ? *Actor->GetName() : TEXT(\"no actor\"),\n\t\tTerminal.IsValid() ? *FString::Printf(TEXT(\"in %s\"), *Terminal->GetName()) : TEXT(\"on its own\"), *SourceFilter, bContentShown ? TEXT(\"shown\") : TEXT(\"hidden\"), GetContentSources().Num());\n{{#if has.tc_map}}\tLogMap();\n{{/if}}{{#if has.tc_nav}}\tLogNav();\n{{/if}}{{#if has.tc_status}}\tLogSystems();\n{{/if}}{{#if has.tc_helm}}\tLogHelm();\n{{/if}}#endif\n}"
+      "void {{Class}}::LogContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetContentActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: content %s for %s, %s, filter '%s', %s, %d sources\"), *GetName(), *Label.ToString(), Actor ? *Actor->GetName() : TEXT(\"no actor\"),\n\t\tTerminal.IsValid() ? *FString::Printf(TEXT(\"in %s\"), *Terminal->GetName()) : TEXT(\"on its own\"), *SourceFilter, bContentShown ? TEXT(\"shown\") : TEXT(\"hidden\"), GetContentSources().Num());\n\tUE_LOG(LogTemp, Display, TEXT(\"  brightness %.2f, with terminal %.2f\"), Brightness, PaintTint.R);\n{{#if has.tc_map}}\tLogMap();\n{{/if}}{{#if has.tc_nav}}\tLogNav();\n{{/if}}{{#if has.tc_status}}\tLogSystems();\n{{/if}}{{#if has.tc_helm}}\tLogHelm();\n{{/if}}#endif\n}",
+      "void {{Class}}::SetContentBrightness(float NewBrightness)\n{\n\tBrightness = FMath::Max(NewBrightness, 0.f);\n\tSetColorAndOpacity(FLinearColor(Brightness, Brightness, Brightness, GetColorAndOpacity().A));\n}",
+      "void {{Class}}::BeginContentPaint(const FWidgetStyle& InWidgetStyle) const\n{\n\t// The terminal's tint comes with the style of the parent, this content's own is its Color and Opacity\n\tconst FLinearColor Parent = InWidgetStyle.GetColorAndOpacityTint();\n\tconst FLinearColor Own = GetColorAndOpacity();\n\tPaintTint = FLinearColor(Parent.R * Own.R, Parent.G * Own.G, Parent.B * Own.B, Parent.A * Own.A);\n}",
+      "FLinearColor {{Class}}::Tinted(const FLinearColor& Color) const\n{\n\treturn FLinearColor(Color.R * PaintTint.R, Color.G * PaintTint.G, Color.B * PaintTint.B, Color.A * PaintTint.A);\n}",
+      "void {{Class}}::DrawContentImage(FPaintContext& Context, const FSlateBrush& Brush, const FVector2D& Center, const FVector2D& Size, double AngleDegrees, const FLinearColor& Tint) const\n{\n\tif (!HasContentImage(Brush) || Size.X <= 0.0 || Size.Y <= 0.0)\n\t{\n\t\treturn;\n\t}\n\t++Context.MaxLayer;\n\tconst FVector2D TopLeft(Center.X - Size.X * 0.5, Center.Y - Size.Y * 0.5);\n\tconst FPaintGeometry ImageGeometry = Context.AllottedGeometry.ToPaintGeometry(FVector2f(static_cast<float>(Size.X), static_cast<float>(Size.Y)), FSlateLayoutTransform(FVector2f(static_cast<float>(TopLeft.X), static_cast<float>(TopLeft.Y))));\n\tFSlateDrawElement::MakeRotatedBox(Context.OutDrawElements, Context.MaxLayer, ImageGeometry, &Brush, ESlateDrawEffect::None,\n\t\tFMath::DegreesToRadians(static_cast<float>(AngleDegrees)), TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement, Tinted(Tint));\n}"
+    ],
+    "includesH": [
+      "Styling/SlateBrush.h"
     ]
   }
 }

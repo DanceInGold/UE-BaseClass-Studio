@@ -165,7 +165,10 @@ Das Terminal liegt jetzt über dem ganzen Bild. Zum Klicken auf die Reiter brauc
 
    Ein Pixel der Draw Size ist ein Zentimeter in der Welt. Ohne Scale wäre der Bildschirm 16 m breit. Faustregel: **Scale = gewünschte Breite in cm ÷ Breite der Draw Size**.
 4. Event Graph von `BP_Ship`, an *BeginPlay*: `HelmScreen` > *Get User Widget Object* > *Cast To TerminalWidget* > **Set Terminal Actor** mit *Self*. Damit zeigt der Bildschirm immer sein eigenes Schiff, auch wenn später mehrere Schiffe im Level stehen.
-5. Kompilieren, speichern.
+5. **Helligkeit:** Auf der dunklen Brücke zieht die automatische Belichtung den Bildschirm so hoch, dass er überstrahlt. In `WBP_Terminal` unter *Terminal* `Brightness` auf etwa **0,3** stellen. Am besten im Spiel ausprobieren: an HELM sitzen, Konsole auf, `bcs.Terminal.Brightness 0.3`, dann 0.2 oder 0.5, bis es passt. Den Wert danach in `WBP_Terminal` eintragen. Soll ein Fenster heller oder dunkler sein als der Rest, hat jeder Inhalt zusätzlich ein eigenes `Brightness` (Kategorie *Content*).
+6. Kompilieren, speichern.
+
+**Eigene Bilder (optional):** Querschnitt, Schiffssymbol und Kompassrose kannst du durch eigene Bilder ersetzen: in `WBP_Helm` unter *Helm › Images* `HullImage`, `ShipImage` und `RoseImage`. Wie die Bilder aussehen müssen, steht in [Preset Terminal, Eigene Bilder](../presets/terminal.md#eigene-bilder-statt-symbolen).
 
 **Reiter anklicken (optional):** In `BP_CrewCharacter` eine **Widget Interaction Component** an die Kamera hängen (*Interaction Source* = *World*, *Interaction Distance* = 300). Bei der linken Maustaste *Press Pointer Key* und *Release Pointer Key* mit *Left Mouse Button* aufrufen. Dann kannst du vor dem Pult stehend auf die Reiter klicken.
 
@@ -210,6 +213,7 @@ Das Terminal liegt jetzt über dem ganzen Bild. Zum Klicken auf die Reiter brauc
 | `bcs.Terminal.Contents` | Zustand aller Inhalte mit ihren Werten |
 | `bcs.Terminal.List` | Angezeigtes Schiff, alle Komponenten, Fenster |
 | `bcs.Terminal.Refresh` | Alle sichtbaren Inhalte sofort neu lesen |
+| `bcs.Terminal.Brightness 0.3` | Helligkeit von allem, was das Terminal zeigt. 1 = normal |
 
 **Steuerstand**
 
@@ -218,6 +222,7 @@ Das Terminal liegt jetzt über dem ganzen Bild. Zum Klicken auf die Reiter brauc
 | `bcs.TerminalHelm.Debug 1` | Statuszeile pro sichtbarem Steuerstand: Kurs, Fahrt, Ruder, Krängung |
 | `bcs.TerminalHelm.List` | Alle Zeilen des Textblocks und welche Werte gefunden wurden (`heading 1, speed 1, ...`) ins Output Log |
 | `bcs.TerminalHelm.Refresh` | Sofort neu lesen, auch wenn er gerade nicht zu sehen ist |
+| `bcs.TerminalHelm.Brightness 0.8` | Helligkeit nur der Steuerstände, zusätzlich zum Terminal |
 | `bcs.TerminalHelm.Drone` | Drohne starten oder zurückholen, wie der Knopf. `bcs.TerminalHelm.Drone mode` wechselt Orbit und frei |
 
 **Status**
@@ -239,6 +244,8 @@ Zum Prüfen ohne zu steuern: `bcs.ShipMovement.Throttle 1`, `bcs.ShipMovement.Ru
 | `bcs.TerminalHelm.List` zeigt `heading 0, speed 0, ...` | Der Steuerstand findet die Schiffsbewegung nicht. Hängt die `ShipMovementComponent` an `BP_Ship`? Ist *Source* am Inhalt leer? Hast du die Werte unter *Helm › Erweitert* umbenannt? |
 | Kompass und Krängung bewegen sich, Ruder und Fahrhebel nicht | Ohne Schiffsbewegung nimmt der Steuerstand Kurs, Krängung und Fahrt aus dem Actor. Ruder und Fahrhebel gibt es nur aus der Komponente, siehe Zeile darüber |
 | Krängung zeigt in die falsche Richtung | `bInvertHeel` unter *Helm › Erweitert* einschalten |
+| Bildschirm auf der Brücke überstrahlt, nichts zu erkennen | Automatische Belichtung des dunklen Raums. `Brightness` am Terminal kleiner, siehe Schritt 6.5 |
+| Eigenes Bild erscheint nicht | Bild im richtigen Feld unter *Helm › Images* von `WBP_Helm` eingetragen, nicht im Terminal? Bei einem Material muss die *Material Domain* *User Interface* sein |
 | Keine Zahlen und Buchstaben, nur Linien | `LabelFont` ist leer und die Engine-Schrift wurde nicht gefunden. In `WBP_Helm` `LabelFont` = `Roboto` setzen |
 | Bildschirm riesig oder unscharf | Draw Size ist in Pixeln, 1 Pixel = 1 cm. 1600 × 900 mit Scale 0,05 |
 | Bild friert ein, wenn du wegschaust | *Tick When Offscreen* an der Widget Component |

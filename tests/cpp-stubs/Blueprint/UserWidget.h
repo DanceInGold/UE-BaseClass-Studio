@@ -7,8 +7,17 @@ class UWidgetTree;
 class UPanelSlot;
 
 /** Slate-Typen, die in Unreal über UserWidget.h mitkommen. */
+struct FSlateLayoutTransform
+{
+	FSlateLayoutTransform() = default;
+	explicit FSlateLayoutTransform(const FVector2f& InTranslation) {}
+};
+struct FPaintGeometry {};
+
 struct FGeometry
 {
+	FPaintGeometry ToPaintGeometry() const { return FPaintGeometry(); }
+	FPaintGeometry ToPaintGeometry(const FVector2f& InLocalSize, const FSlateLayoutTransform& InLayoutTransform) const { return FPaintGeometry(); }
 	FVector2D GetLocalSize() const { return FVector2D(); }
 	FVector2D AbsoluteToLocal(FVector2D Absolute) const { return Absolute; }
 	FVector2D LocalToAbsolute(FVector2D Local) const { return Local; }
@@ -17,7 +26,11 @@ struct FGeometry
 struct FPaintArgs {};
 struct FSlateRect {};
 class FSlateWindowElementList {};
-struct FWidgetStyle {};
+struct FWidgetStyle
+{
+	const FLinearColor& GetColorAndOpacityTint() const { return Tint; }
+	FLinearColor Tint;
+};
 struct FKey
 {
 	FKey() = default;
@@ -66,7 +79,10 @@ public:
 struct FPaintContext
 {
 	FPaintContext(const FGeometry& InAllottedGeometry, const FSlateRect& InMyCullingRect, FSlateWindowElementList& InOutDrawElements, const int32 InLayerId, const FWidgetStyle& InWidgetStyle, const bool bInParentEnabled)
-		: MaxLayer(InLayerId) {}
+		: AllottedGeometry(InAllottedGeometry), OutDrawElements(InOutDrawElements), WidgetStyle(InWidgetStyle), MaxLayer(InLayerId) {}
+	const FGeometry& AllottedGeometry;
+	FSlateWindowElementList& OutDrawElements;
+	const FWidgetStyle& WidgetStyle;
 	int32 MaxLayer = 0;
 };
 
@@ -91,6 +107,9 @@ public:
 	void PlayAnimation(UWidgetAnimation*, float StartAtTime = 0.f, int32 NumLoopsToPlay = 1) {}
 	void StopAnimation(const UWidgetAnimation*) {}
 	void SetIsFocusable(bool bInIsFocusable) {}
+	void SetColorAndOpacity(FLinearColor InColorAndOpacity) {}
+	const FLinearColor& GetColorAndOpacity() const { return ColorAndOpacity; }
+	FLinearColor ColorAndOpacity;
 	TObjectPtr<UWidgetTree> WidgetTree;
 protected:
 	virtual void NativeOnInitialized() {}
