@@ -56,7 +56,7 @@ Die Figur bleibt possessed. Sie wird versteckt, ihre Kollision ausgeschaltet und
 | Baustein | Std. | Inhalt |
 |---|---|---|
 | **Figur** `fp_core` | ✓ | Kamera auf Augenhöhe, Gehen, Sprinten, Springen. Gruppe *Character* (Priorität 0): WASD, Maus, Leertaste, Shift. Eingaben werden beim Possessen gebunden und ruhen, solange ein Platz oder die Drohne aktiv ist |
-| **Bewegter Untergrund** `fp_platform` | ✓ | Bewegung und Kamera nach der Physik, Figur dreht mit dem Schiff, Kamera neigt sich mit dem Deck (`bCameraFollowsDeckTilt`, `DeckTiltFactor`) |
+| **Bewegter Untergrund** `fp_platform` | ✓ | Bewegung und Kamera nach der Physik, Figur dreht mit dem Schiff, Kamera neigt sich mit dem Deck (`bCameraFollowsDeckTilt`, `DeckTiltFactor`), schubst keine Physik-Objekte wie den simulierten Rumpf (`bPushPhysicsObjects`, Standard aus) |
 | **Interaktion** `fp_interact` | ✓ | Blickstrahl, Taste E, benutzt alles mit `IBcsInteractable` am Actor im Blick oder am Untergrund. Event `OnInteractFocusChanged`, Hinweis auf dem Bildschirm |
 | **Debug** `fp_debug` | ✓ | Blickstrahl, Untergrund, Eingaben. `bcs.Crew.List`, `.Interact`, `LogCrew` |
 

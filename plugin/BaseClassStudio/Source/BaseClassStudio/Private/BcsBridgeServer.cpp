@@ -468,7 +468,7 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSh
 	Result->SetArrayField(TEXT("modules"), BcsJson::ToJsonArray(BcsWorkspace::ProjectModules()));
 	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
 	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
-	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")) };
+	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")) };
 	Result->SetArrayField(TEXT("capabilities"), BcsJson::ToJsonArray(Capabilities));
 	return Result;
 }
@@ -529,9 +529,33 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandlePlan(const TSharedRef<FJsonObjec
 	Params->TryGetStringField(TEXT("handEdited"), HandEdited);
 	const bool bOverwriteHandEdited = HandEdited.Equals(TEXT("overwrite"), ESearchCase::CaseSensitive);
 
+	// Vorhandene Klassen, die ersetzt werden (Faehigkeit generate.replace).
+	TArray<FBcsReplacement> Replacements;
+	const TArray<TSharedPtr<FJsonValue>>* ReplacementValues = nullptr;
+	if (Params->TryGetArrayField(TEXT("replacements"), ReplacementValues) && ReplacementValues)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *ReplacementValues)
+		{
+			const TSharedPtr<FJsonObject>* ReplacementObject = nullptr;
+			FBcsReplacement Replacement;
+			if (!Value.IsValid() || !Value->TryGetObject(ReplacementObject) || !ReplacementObject || !ReplacementObject->IsValid()
+				|| !(*ReplacementObject)->TryGetStringField(TEXT("newClass"), Replacement.NewClass)
+				|| !(*ReplacementObject)->TryGetStringField(TEXT("newModule"), Replacement.NewModule)
+				|| !(*ReplacementObject)->TryGetStringField(TEXT("oldClass"), Replacement.OldClass)
+				|| !(*ReplacementObject)->TryGetStringField(TEXT("oldModule"), Replacement.OldModule))
+			{
+				OutError.Code = ErrInvalidParams;
+				OutError.Message = TEXT("Jede Ersetzung braucht newClass, newModule, oldClass und oldModule.");
+				return nullptr;
+			}
+			(*ReplacementObject)->TryGetStringField(TEXT("oldHeader"), Replacement.OldHeader);
+			Replacements.Add(MoveTemp(Replacement));
+		}
+	}
+
 	FBcsPlan Plan;
 	FString PlanError;
-	const EBcsPlanError Outcome = BcsFilePlan::MakePlan(Module, Folder, MoveTemp(Files), bOverwriteHandEdited, BcsWorkspace::ProjectModules(), Plan, PlanError);
+	const EBcsPlanError Outcome = BcsFilePlan::MakePlan(Module, Folder, MoveTemp(Files), bOverwriteHandEdited, Replacements, BcsWorkspace::ProjectModules(), Plan, PlanError);
 	if (Outcome != EBcsPlanError::None)
 	{
 		OutError.Code = ErrPathOutsideProject;
@@ -556,6 +580,15 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandlePlan(const TSharedRef<FJsonObjec
 		case EBcsPlanKind::SkipFile:
 			Json->SetStringField(TEXT("kind"), TEXT("skipFile"));
 			Json->SetStringField(TEXT("reason"), Action.Reason);
+			break;
+		case EBcsPlanKind::RemoveFile:
+			Json->SetStringField(TEXT("kind"), TEXT("removeFile"));
+			Json->SetStringField(TEXT("backup"), Action.Backup);
+			break;
+		case EBcsPlanKind::AddRedirect:
+			Json->SetStringField(TEXT("kind"), TEXT("addRedirect"));
+			Json->SetStringField(TEXT("from"), Action.From);
+			Json->SetStringField(TEXT("to"), Action.To);
 			break;
 		}
 		Actions.Add(MakeShared<FJsonValueObject>(Json));
@@ -589,8 +622,9 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleApply(const TSharedRef<FJsonObje
 
 	TArray<FString> Written;
 	TArray<FString> Skipped;
+	TArray<FString> Removed;
 	FString ApplyError;
-	const EBcsPlanError Outcome = BcsFilePlan::Apply(Plan, Written, Skipped, ApplyError);
+	const EBcsPlanError Outcome = BcsFilePlan::Apply(Plan, Written, Skipped, Removed, ApplyError);
 	if (Outcome != EBcsPlanError::None)
 	{
 		OutError.Code = Outcome == EBcsPlanError::Stale ? ErrPlanStale : ErrInternal;
@@ -598,10 +632,11 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleApply(const TSharedRef<FJsonObje
 		return nullptr;
 	}
 
-	UE_LOG(LogBaseClassStudio, Log, TEXT("Plan %s ausgefuehrt: %d geschrieben, %d uebersprungen."), *Plan.PlanId, Written.Num(), Skipped.Num());
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Plan %s ausgefuehrt: %d geschrieben, %d uebersprungen, %d ersetzt."), *Plan.PlanId, Written.Num(), Skipped.Num(), Removed.Num());
 	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
 	Result->SetArrayField(TEXT("written"), BcsJson::ToJsonArray(Written));
 	Result->SetArrayField(TEXT("skipped"), BcsJson::ToJsonArray(Skipped));
+	Result->SetArrayField(TEXT("removed"), BcsJson::ToJsonArray(Removed));
 	Result->SetBoolField(TEXT("needsFullBuild"), Plan.bNeedsFullBuild);
 	return Result;
 }

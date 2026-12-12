@@ -157,6 +157,12 @@ export interface ClassSpec {
   features: Record<string, Record<string, ParamValue>>;
   /** Wo die Klasse verwendet werden soll (FR-A04). Ändert den erzeugten Code nicht. */
   placement?: ClassPlacement;
+  /**
+   * C++-Name einer Klasse, die schon im Projekt liegt und durch diese ersetzt wird, z. B. `UShipMover`.
+   * Ihre Dateien wandern beim Schreiben nach `Saved/BaseClassStudio/Replaced/`, und heißt sie anders,
+   * zeigen Blueprints per Core Redirect auf die neue Klasse (docs/05-code-generierung.md).
+   */
+  replaces?: string;
 }
 
 export interface ClassPlacement {
@@ -187,6 +193,10 @@ export interface WorkspaceCppClass {
   include: string;
   module: string;
   properties: WorkspaceProperty[];
+  /** Header relativ zum Projektordner, z. B. `Source/SpaceGame/Systems/Radar.h`. Braucht das Ersetzen. */
+  header?: string;
+  /** Eigene Klasse, die das Tool einmal angelegt hat (Kopf `Created once by`). Neu-Generieren ersetzt sie nicht, sondern aktualisiert ihre Base. */
+  bcsOwned?: boolean;
 }
 
 export interface WorkspaceComponent {
@@ -239,4 +249,20 @@ export interface GeneratedFile {
 export interface GenerateResult {
   files: GeneratedFile[];
   issues: Issue[];
+  /** Vorhandene Klassen, die beim Schreiben ersetzt werden (siehe replace.ts). */
+  replacements: Replacement[];
+}
+
+/** Eine vorhandene Klasse im Projekt, die eine generierte Klasse ablöst. */
+export interface Replacement {
+  /** Name der generierten Klasse ohne Präfix, wie in `.bcsproj`. */
+  className: string;
+  /** C++-Name der neuen Klasse, z. B. `UShipMovementComponent`. */
+  newClass: string;
+  newModule: string;
+  /** C++-Name der vorhandenen Klasse. */
+  oldClass: string;
+  oldModule: string;
+  /** Header der vorhandenen Klasse relativ zum Projektordner. Fehlt er, bleiben ihre Dateien liegen. */
+  oldHeader?: string;
 }

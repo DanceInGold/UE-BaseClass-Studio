@@ -54,7 +54,7 @@ bool FBcsFilePlanPathTest::RunTest(const FString& Parameters)
 		}
 		FBcsPlan Plan;
 		FString Error;
-		return BcsFilePlan::MakePlan(Module, Folder, MoveTemp(Files), false, Modules, Plan, Error) == EBcsPlanError::PathOutsideProject && !Error.IsEmpty();
+		return BcsFilePlan::MakePlan(Module, Folder, MoveTemp(Files), false, TArray<FBcsReplacement>(), Modules, Plan, Error) == EBcsPlanError::PathOutsideProject && !Error.IsEmpty();
 	};
 
 	TestTrue(TEXT("Unbekanntes Modul"), Refused(TEXT("Other"), TEXT("Systems"), nullptr));
@@ -66,6 +66,28 @@ bool FBcsFilePlanPathTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Leeres Segment"), Refused(TEXT("Demo"), TEXT("Systems//Radar"), nullptr));
 	TestTrue(TEXT("Laufwerksbuchstabe"), Refused(TEXT("Demo"), TEXT("C:/Windows"), nullptr));
 	TestTrue(TEXT("Rueckstrich"), Refused(TEXT("Demo"), TEXT("Systems\\..\\Other"), nullptr));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBcsFilePlanRedirectTest, "BaseClassStudio.FilePlan.Redirects", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBcsFilePlanRedirectTest::RunTest(const FString& Parameters)
+{
+	// Dieselben Faelle wie in packages/core/test/replace.test.ts (addRedirects).
+	using FRedirect = TPair<FString, FString>;
+	const FRedirect AToB(TEXT("/Script/Demo.A"), TEXT("/Script/Demo.B"));
+	const FRedirect BToC(TEXT("/Script/Demo.B"), TEXT("/Script/Demo.C"));
+
+	TestEqual(TEXT("Ohne Datei"), BcsFilePlan::AddRedirects(FString(), { AToB }),
+		FString(TEXT("[CoreRedirects]\n+ClassRedirects=(OldName=\"/Script/Demo.A\",NewName=\"/Script/Demo.B\")\n")));
+	TestEqual(TEXT("Abschnitt fehlt, CRLF bleibt"), BcsFilePlan::AddRedirects(TEXT("[/Script/EngineSettings.GameMapsSettings]\r\nGameDefaultMap=/Game/Map\r\n"), { AToB }),
+		FString(TEXT("[/Script/EngineSettings.GameMapsSettings]\r\nGameDefaultMap=/Game/Map\r\n\r\n[CoreRedirects]\r\n+ClassRedirects=(OldName=\"/Script/Demo.A\",NewName=\"/Script/Demo.B\")\r\n")));
+	TestEqual(TEXT("In vorhandenen Abschnitt, vor dem naechsten"), BcsFilePlan::AddRedirects(TEXT("[CoreRedirects]\n+ClassRedirects=(OldName=\"/Script/Demo.X\",NewName=\"/Script/Demo.Y\")\n\n[Other]\nKey=1\n"), { AToB }),
+		FString(TEXT("[CoreRedirects]\n+ClassRedirects=(OldName=\"/Script/Demo.X\",NewName=\"/Script/Demo.Y\")\n+ClassRedirects=(OldName=\"/Script/Demo.A\",NewName=\"/Script/Demo.B\")\n\n[Other]\nKey=1\n")));
+	const FString Once = BcsFilePlan::AddRedirects(FString(), { AToB });
+	TestEqual(TEXT("Doppelt bleibt einfach"), BcsFilePlan::AddRedirects(Once, { AToB }), Once);
+	TestEqual(TEXT("Kette wird umgebogen"), BcsFilePlan::AddRedirects(Once, { BToC }),
+		FString(TEXT("[CoreRedirects]\n+ClassRedirects=(OldName=\"/Script/Demo.A\",NewName=\"/Script/Demo.C\")\n+ClassRedirects=(OldName=\"/Script/Demo.B\",NewName=\"/Script/Demo.C\")\n")));
 	return true;
 }
 

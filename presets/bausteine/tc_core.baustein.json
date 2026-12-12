@@ -50,7 +50,7 @@
       }
     ],
     "publicProperties": [
-      "/** Name in the tab of the terminal window. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\")\nFText Label = FText::FromString(TEXT(\"{{#if has.tc_map}}Map{{/if}}{{#if has.tc_nav}}Navigation{{/if}}{{#if has.tc_status}}Status{{/if}}{{#unless has.tc_map}}{{#unless has.tc_nav}}{{#unless has.tc_status}}Content{{/unless}}{{/unless}}{{/unless}}\"));",
+      "/** Name in the tab of the terminal window. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\")\nFText Label = FText::FromString(TEXT(\"{{#if has.tc_map}}Map{{/if}}{{#if has.tc_nav}}Navigation{{/if}}{{#if has.tc_status}}Status{{/if}}{{#if has.tc_helm}}Helm{{/if}}{{#unless has.tc_map}}{{#unless has.tc_nav}}{{#unless has.tc_status}}{{#unless has.tc_helm}}Content{{/unless}}{{/unless}}{{/unless}}{{/unless}}\"));",
       "/** Only without a terminal, e.g. to test the content on its own: the actor to show. Empty: the pawn of the owning player. In a terminal window the terminal decides. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", AdvancedDisplay, meta=(ExposeOnSpawn=\"true\"))\nTObjectPtr<AActor> TargetActor;",
       "/** Only without a terminal: how often the content reads its sources. In a terminal window the terminal's interval counts. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Content\", AdvancedDisplay, meta=(ClampMin=\"0.01\", Units=\"s\"))\nfloat RefreshInterval = 0.1f;"
     ],
@@ -99,9 +99,9 @@
       "bool {{Class}}::RequestWindowContent(FName WindowSlot, const FString& ContentLabel)\n{\n\tIBcsTerminalHost* Host = GetHost();\n\treturn Host && Host->RequestHostContent(WindowSlot, ContentLabel);\n}",
       "void {{Class}}::BindToTerminal(UUserWidget* InTerminal, const FString& InSourceFilter)\n{\n\tTerminal = InTerminal;\n\tSourceFilter = InSourceFilter;\n\tbContentShown = false;\n}",
       "void {{Class}}::SetContentShown(bool bShown)\n{\n\tbContentShown = bShown;\n\tOnContentShownChanged(bShown);\n}",
-      "void {{Class}}::RefreshContent()\n{\n{{#if has.tc_map}}\tRefreshContacts();\n{{/if}}{{#if has.tc_nav}}\tRefreshNav();\n{{/if}}{{#if has.tc_status}}\tRefreshSystems();\n{{/if}}\tOnContentRefreshed();\n}",
+      "void {{Class}}::RefreshContent()\n{\n{{#if has.tc_map}}\tRefreshContacts();\n{{/if}}{{#if has.tc_nav}}\tRefreshNav();\n{{/if}}{{#if has.tc_status}}\tRefreshSystems();\n{{/if}}{{#if has.tc_helm}}\tRefreshHelm();\n{{/if}}\tOnContentRefreshed();\n}",
       "void {{Class}}::OnTerminalSelectionChanged(AActor* Selected)\n{\n{{#if has.tc_map}}\tApplyMapSelection(Selected);\n{{/if}}}",
-      "void {{Class}}::LogContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetContentActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: content %s for %s, %s, filter '%s', %s, %d sources\"), *GetName(), *Label.ToString(), Actor ? *Actor->GetName() : TEXT(\"no actor\"),\n\t\tTerminal.IsValid() ? *FString::Printf(TEXT(\"in %s\"), *Terminal->GetName()) : TEXT(\"on its own\"), *SourceFilter, bContentShown ? TEXT(\"shown\") : TEXT(\"hidden\"), GetContentSources().Num());\n{{#if has.tc_map}}\tLogMap();\n{{/if}}{{#if has.tc_nav}}\tLogNav();\n{{/if}}{{#if has.tc_status}}\tLogSystems();\n{{/if}}#endif\n}"
+      "void {{Class}}::LogContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetContentActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: content %s for %s, %s, filter '%s', %s, %d sources\"), *GetName(), *Label.ToString(), Actor ? *Actor->GetName() : TEXT(\"no actor\"),\n\t\tTerminal.IsValid() ? *FString::Printf(TEXT(\"in %s\"), *Terminal->GetName()) : TEXT(\"on its own\"), *SourceFilter, bContentShown ? TEXT(\"shown\") : TEXT(\"hidden\"), GetContentSources().Num());\n{{#if has.tc_map}}\tLogMap();\n{{/if}}{{#if has.tc_nav}}\tLogNav();\n{{/if}}{{#if has.tc_status}}\tLogSystems();\n{{/if}}{{#if has.tc_helm}}\tLogHelm();\n{{/if}}#endif\n}"
     ]
   }
 }

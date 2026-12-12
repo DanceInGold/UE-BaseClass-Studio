@@ -280,7 +280,7 @@ Blueprint: `LogTerminal()` (jetzt mit Fenstern), `LogContent()` pro Inhalt, `Log
 
 ## 8. Umstieg vom heutigen Terminal
 
-Das heutige Terminal ist noch nicht im Einsatz. Empfehlung: **sauberer Schnitt** auf Preset-Version 2. Die Kartenlogik, Lageanzeige und Status ziehen fast unverändert in die Inhalte um, `tm_core` und `tm_aim` bleiben im Terminal. Die Anleitungen (`docs/presets/terminal.md`, `docs/anleitungen/schiff-test.md`) werden auf Fenster umgeschrieben. Ein alter Widget-Blueprint mit `ContactMap` muss danach neu auf ein Fenster mit Inhalt *Karte* gestellt werden.
+Das heutige Terminal ist noch nicht im Einsatz. Empfehlung: **sauberer Schnitt** auf Preset-Version 2. Die Kartenlogik, Lageanzeige und Status ziehen fast unverändert in die Inhalte um, `tm_core` und `tm_aim` bleiben im Terminal. Die Anleitungen (`docs/presets/terminal.md`, `docs/anleitungen/terminal-helm-test.md`) werden auf Fenster umgeschrieben. Ein alter Widget-Blueprint mit `ContactMap` muss danach neu auf ein Fenster mit Inhalt *Karte* gestellt werden.
 
 ## 9. Umsetzung in Schritten
 

@@ -12,11 +12,28 @@ struct FBcsGeneratedFile
 	bool bUserOwned = false;
 };
 
+/** Eine vorhandene Klasse, die durch eine generierte ersetzt wird. Gegenstueck zu Replacement in packages/core/src/types.ts. */
+struct FBcsReplacement
+{
+	/** C++-Name der neuen Klasse, z. B. UShipMovementComponent. */
+	FString NewClass;
+	FString NewModule;
+	/** C++-Name der vorhandenen Klasse. */
+	FString OldClass;
+	FString OldModule;
+	/** Header der alten Klasse relativ zum Projekt. Leer: Dateien bleiben liegen, nur der Redirect kommt. */
+	FString OldHeader;
+};
+
 enum class EBcsPlanKind : uint8
 {
 	CreateFile,
 	OverwriteFile,
 	SkipFile,
+	/** Datei einer ersetzten Klasse, wird nach Backup verschoben. */
+	RemoveFile,
+	/** Core Redirect in Config/DefaultEngine.ini. */
+	AddRedirect,
 };
 
 struct FBcsPlanAction
@@ -30,6 +47,11 @@ struct FBcsPlanAction
 	FString Reason;
 	/** Index der Datei in FBcsPlan::Files. */
 	int32 FileIndex = INDEX_NONE;
+	/** Nur bei RemoveFile: Ziel der Sicherung relativ zum Projekt. */
+	FString Backup;
+	/** Nur bei AddRedirect: alter und neuer Klassenpfad, z. B. /Script/SpaceGame.ShipMover. */
+	FString From;
+	FString To;
 };
 
 struct FBcsPlan
@@ -67,10 +89,17 @@ namespace BcsFilePlan
 		const FString& Folder,
 		TArray<FBcsGeneratedFile> Files,
 		bool bOverwriteHandEdited,
+		const TArray<FBcsReplacement>& Replacements,
 		const TArray<FString>& ProjectModules,
 		FBcsPlan& OutPlan,
 		FString& OutError);
 
-	/** Fuehrt einen Plan aus. Schreibt nichts, wenn sich eine Zieldatei seit dem Plan geaendert hat. */
-	EBcsPlanError Apply(const FBcsPlan& Plan, TArray<FString>& OutWritten, TArray<FString>& OutSkipped, FString& OutError);
+	/**
+	 * Fuehrt einen Plan aus. Schreibt nichts, wenn sich eine Zieldatei seit dem Plan geaendert hat.
+	 * Reihenfolge wie im Plan: erst verschieben, dann schreiben, dann Redirects (packages/core/src/replace.ts).
+	 */
+	EBcsPlanError Apply(const FBcsPlan& Plan, TArray<FString>& OutWritten, TArray<FString>& OutSkipped, TArray<FString>& OutRemoved, FString& OutError);
+
+	/** Traegt Class Redirects in [CoreRedirects] ein. Wie addRedirects in replace.ts. Oeffentlich fuer Tests. */
+	FString AddRedirects(const FString& Ini, const TArray<TPair<FString, FString>>& Redirects);
 }
