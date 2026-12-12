@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "sm_core",
   "label": "Fahrphysik: Maschine, Ruder, Widerstand, Krängung",
   "beschreibung": "Bewegt das Schiff realistisch träge. Maschine dreht mit einstellbarer Zeit hoch und runter, Fahrt folgt über Schub und Wasserwiderstand (Zeit bis 90 % Höchstfahrt, Auslaufen), Ruder dreht mit Grad pro Sekunde, Drehkreis und Drehträgheit wie bei einem Schiff, Fahrtverlust in der Kurve, Krängung in oder aus der Kurve. Mit Physik (Water-Plugin, BuoyancyComponent) als Kräfte auf die Wurzel, ohne Physik kinematisch auf ebener Fläche. Standardwerte für ein Schiff von 150 m, 9500 t und 35 kn.",
@@ -163,47 +163,63 @@
     {
       "typ": "float",
       "name": "SpeedKnots",
-      "ausdruck": "GetSpeedKnots()"
+      "ausdruck": "GetSpeedKnots()",
+      "label": "Fahrt",
+      "einheit": "kn"
     },
     {
       "typ": "float",
       "name": "CurrentSpeed",
-      "ausdruck": "ForwardSpeed"
+      "ausdruck": "ForwardSpeed",
+      "label": "Geschwindigkeit",
+      "einheit": "cm/s"
     },
     {
       "typ": "float",
       "name": "Throttle",
-      "ausdruck": "EngineThrottle"
+      "ausdruck": "EngineThrottle",
+      "label": "Fahrhebel"
     },
     {
       "typ": "float",
       "name": "OrderedThrottle",
-      "ausdruck": "OrderedThrottle"
+      "ausdruck": "OrderedThrottle",
+      "label": "Befohlener Fahrhebel"
     },
     {
       "typ": "float",
       "name": "Rudder",
-      "ausdruck": "RudderAngle"
+      "ausdruck": "RudderAngle",
+      "label": "Ruderlage",
+      "einheit": "°"
     },
     {
       "typ": "float",
       "name": "OrderedRudder",
-      "ausdruck": "OrderedRudder"
+      "ausdruck": "OrderedRudder",
+      "label": "Befohlene Ruderlage",
+      "einheit": "°"
     },
     {
       "typ": "float",
       "name": "Heel",
-      "ausdruck": "HeelAngle"
+      "ausdruck": "HeelAngle",
+      "label": "Krängung",
+      "einheit": "°"
     },
     {
       "typ": "float",
       "name": "Heading",
-      "ausdruck": "GetHeading()"
+      "ausdruck": "GetHeading()",
+      "label": "Kurs",
+      "einheit": "°"
     },
     {
       "typ": "float",
       "name": "TurnRate",
-      "ausdruck": "YawRate"
+      "ausdruck": "YawRate",
+      "label": "Drehrate",
+      "einheit": "°/s"
     }
   ],
   "slots": {

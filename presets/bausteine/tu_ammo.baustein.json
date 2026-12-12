@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "tu_ammo",
   "label": "Munition und Nachladen",
   "beschreibung": "Vorrat pro Magazin, Nachladen mit Dauer, von Hand oder automatisch, wenn leer. Sounds für Nachladen, fertig und leer. Scharniere mit „Öffnen beim Nachladen“ gehen dabei auf und wieder zu.",
@@ -44,17 +44,20 @@
     {
       "typ": "int32",
       "name": "Ammo",
-      "ausdruck": "Ammo"
+      "ausdruck": "Ammo",
+      "label": "Munition"
     },
     {
       "typ": "float",
       "name": "AmmoRatio",
-      "ausdruck": "MaxAmmo > 0 ? static_cast<float>(Ammo) / MaxAmmo : 0.f"
+      "ausdruck": "MaxAmmo > 0 ? static_cast<float>(Ammo) / MaxAmmo : 0.f",
+      "label": "Munition (Anteil)"
     },
     {
       "typ": "bool",
       "name": "bReloading",
-      "ausdruck": "bReloading"
+      "ausdruck": "bReloading",
+      "label": "Lädt nach"
     }
   ],
   "slots": {

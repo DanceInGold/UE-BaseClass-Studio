@@ -12,6 +12,17 @@ class FField
 {
 public:
 	virtual ~FField() = default;
+	FName GetFName() const { return FName(); }
+	FString GetName() const { return FString(); }
+	/** In Unreal nur mit Editor-Daten. */
+	bool HasMetaData(const TCHAR*) const { return false; }
+	const FString& GetMetaData(const TCHAR*) const { static FString Empty; return Empty; }
+};
+
+/** In Unreal aus UObject/UnrealType.h. */
+struct FPropertyChangedEvent
+{
+	FProperty* Property = nullptr;
 };
 
 class FProperty : public FField

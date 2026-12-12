@@ -57,6 +57,7 @@ public:
 	void Reset() {}
 	bool Split(const FString&, FString* Left, FString* Right) const { return false; }
 	bool RemoveFromEnd(const FString&) { return false; }
+	FString Replace(const TCHAR*, const TCHAR*) const { return *this; }
 	bool IsNumeric() const { return false; }
 	bool StartsWith(const FString&) const { return false; }
 	bool operator<(const FString&) const { return false; }
@@ -90,6 +91,7 @@ struct FCString
 
 struct FNumberFormattingOptions
 {
+	int32 MinimumFractionalDigits = 0;
 	int32 MaximumFractionalDigits = 3;
 };
 
@@ -410,9 +412,14 @@ enum EObjectFlags : uint32 { RF_NoFlags = 0, RF_Public = 1, RF_Standalone = 2, R
 inline EObjectFlags operator|(EObjectFlags A, EObjectFlags B) { return static_cast<EObjectFlags>(static_cast<uint32>(A) | static_cast<uint32>(B)); }
 inline EObjectFlags& operator|=(EObjectFlags& A, EObjectFlags B) { A = A | B; return A; }
 
+struct FPropertyChangedEvent;
+
 class UObject
 {
 public:
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent&) {}
+#endif
 	UClass* GetClass() const { return nullptr; }
 	uint32_t GetUniqueID() const { return 0; }
 	UFunction* FindFunction(FName) const { return nullptr; }

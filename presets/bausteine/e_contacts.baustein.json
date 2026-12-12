@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "e_contacts",
   "label": "Kontakte erfassen",
   "beschreibung": "Anzahl und Abstand des nächsten gefundenen Ziels.",
@@ -17,12 +17,15 @@
     {
       "typ": "int32",
       "name": "ContactCount",
-      "ausdruck": "{{#if has.e_jam}}(bJammed ? 0 : Targets.Num()){{else}}Targets.Num(){{/if}}"
+      "ausdruck": "{{#if has.e_jam}}(bJammed ? 0 : Targets.Num()){{else}}Targets.Num(){{/if}}",
+      "label": "Kontakte"
     },
     {
       "typ": "float",
       "name": "NearestDistance",
-      "ausdruck": "GetNearestDistance()"
+      "ausdruck": "GetNearestDistance()",
+      "label": "Nächster Kontakt",
+      "einheit": "cm"
     }
   ],
   "slots": {

@@ -6,6 +6,9 @@ class FProperty;
 class UStruct : public UObject
 {
 public:
+	/** In Unreal aus UField, nur mit Editor-Daten. */
+	bool HasMetaData(const TCHAR*) const { return false; }
+	const FString& GetMetaData(const TCHAR*) const { static FString Empty; return Empty; }
 	FProperty* FindPropertyByName(FName) const { return nullptr; }
 };
 

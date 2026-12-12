@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "e_sweep",
   "label": "Sweep-Winkel",
   "beschreibung": "Umlaufender Abtastwinkel, z. B. für die Animation im Display.",
@@ -24,7 +24,9 @@
     {
       "typ": "float",
       "name": "SweepAngle",
-      "ausdruck": "SweepAngle"
+      "ausdruck": "SweepAngle",
+      "label": "Abtastwinkel",
+      "einheit": "°"
     }
   ],
   "slots": {

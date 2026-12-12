@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "tu_heat",
   "label": "Überhitzung",
   "beschreibung": "Hitze pro Auslösung, Abkühlung über Zeit, Sperre bei 100 % bis unter die Freigabeschwelle. Solange überhitzt, läuft ein Effekt an allen Austrittspunkten, dazu Sounds für überhitzt und abgekühlt.",
@@ -46,12 +46,14 @@
     {
       "typ": "float",
       "name": "Heat",
-      "ausdruck": "Heat"
+      "ausdruck": "Heat",
+      "label": "Hitze (Anteil)"
     },
     {
       "typ": "bool",
       "name": "bOverheated",
-      "ausdruck": "bOverheated"
+      "ausdruck": "bOverheated",
+      "label": "Überhitzt"
     }
   ],
   "slots": {

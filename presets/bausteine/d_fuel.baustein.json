@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "d_fuel",
   "label": "Treibstoff",
   "beschreibung": "Verbrauch abhängig vom Gashebel.",
@@ -30,7 +30,8 @@
     {
       "typ": "float",
       "name": "FuelRatio",
-      "ausdruck": "FuelCapacity > 0.f ? Fuel / FuelCapacity : 0.f"
+      "ausdruck": "FuelCapacity > 0.f ? Fuel / FuelCapacity : 0.f",
+      "label": "Treibstoff (Anteil)"
     }
   ],
   "slots": {

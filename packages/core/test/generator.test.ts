@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { buildCatalog, checkCatalog } from '../src/catalog.js';
 import { catalog, exampleProject, exampleWorkspace, project, SNAPSHOTS } from './helpers.js';
-import { generateProject, listSources, listValueOptions, floatLiteral, isDebugFeature } from '../src/generator.js';
+import { generateProject, listSources, listValueOptions, floatLiteral, isDebugFeature, unitText } from '../src/generator.js';
 import { classNames } from '../src/names.js';
 import { createClass, enableFeature, disableFeature, setParam } from '../src/rules.js';
 import { buildMatrixProject } from '../src/matrix.js';
@@ -945,6 +945,83 @@ describe('Terminal-Inhalt Kamerasicht', () => {
     for (const t of ['class SPACEGAME_API IBcsCameraSource', 'namespace BcsCamera', 'enum class EBcsCameraQuality', 'class SPACEGAME_API IBcsTerminalContent']) {
       expect(shared.split(t).length - 1).toBe(1);
     }
+  });
+});
+
+describe('Ausgaben mit Anzeigenamen und Einheit (für die Werteliste)', () => {
+  it('markiert die Data-Struktur und schreibt Anzeigename und Einheit in die Felder', () => {
+    const spec = enableFeature(catalog, createClass(catalog, 'detection', 'ShipDetectionComponent'), 'e_sweep').spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    expect(shared).toContain('USTRUCT(BlueprintType, meta=(BcsData))\nstruct SPACEGAME_API FShipDetectionData');
+    // Umlaute werden für den generierten Code umschrieben, Units nur für Einheiten, die UHT kennt
+    expect(shared).toContain('meta=(DisplayName="Naechster Kontakt", Units="cm", BcsUnit="cm"))\n\tfloat NearestDistance');
+    expect(shared).toContain('meta=(DisplayName="Abtastwinkel", Units="deg", BcsUnit="deg"))\n\tfloat SweepAngle');
+    expect(shared).toContain('meta=(DisplayName="Kontakte"))\n\tint32 ContactCount');
+  });
+
+  it('gibt Einheiten, die UHT nicht prüft, nur als BcsUnit aus', () => {
+    const outputs = catalog.features.flatMap((b) => b.ausgaben ?? []);
+    expect(outputs.length).toBeGreaterThan(40);
+    for (const o of outputs) expect(o.label, o.name).toBeTruthy();
+    const kw = outputs.find((o) => o.einheit === 'kW');
+    expect(kw).toBeDefined();
+    expect(unitText('kW')).toBe('kW');
+    expect(unitText('°/s')).toBe('deg/s');
+    expect(unitText('cm/s²')).toBe('cm/s2');
+  });
+});
+
+describe('Terminal-Inhalt Werteliste', () => {
+  const content = (extra: string[] = []) => {
+    let spec = enableFeature(catalog, disableFeature(catalog, createClass(catalog, 'terminal_content', 'TerminalValuesContent'), 'tc_map').spec, 'tc_values').spec;
+    for (const id of extra) spec = enableFeature(catalog, spec, id).spec;
+    return spec;
+  };
+  const gen = () => {
+    const spec = content();
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { spec, r, h: file(r.files, 'Generated/TerminalValuesContentBase.h'), cpp: file(r.files, 'Generated/TerminalValuesContentBase.cpp') };
+  };
+
+  it('ist ein eigener Inhaltstyp, der die anderen ausschließt', () => {
+    const { spec, h } = gen();
+    expect(Object.keys(spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_values']);
+    expect(h).toContain('FText Label = FText::FromString(TEXT("Values"));');
+    for (const other of ['tc_map', 'tc_nav', 'tc_status', 'tc_helm', 'tc_camera']) expect(enableFeature(catalog, spec, other).blocked, other).toBeTruthy();
+  });
+
+  it('bietet im Dropdown alle Ausgaben der generierten Klassen an und übernimmt Name und Einheit', () => {
+    const { r, h, cpp } = gen();
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    expect(shared).toContain('struct SPACEGAME_API FBcsValueRow');
+    expect(shared).toContain('meta=(GetOptions="GetValueOptions"))\n\tFName Value;');
+    expect(h).toContain('TArray<FBcsValueRow> Rows;');
+    expect(cpp).toContain('if (!It->HasMetaData(TEXT("BcsData")))');
+    expect(cpp).toContain('Field->GetMetaData(TEXT("BcsUnit"))');
+    expect(cpp).toMatch(/#if WITH_EDITOR\nvoid UTerminalValuesContentBase::PostEditChangeProperty/);
+  });
+
+  it('liest die Zeilen bei jeder Aktualisierung und zeigt sie nach Typ an', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('\tRefreshValues();\n');
+    expect(cpp).toContain('Line.Text = bOn ? TEXT("Yes") : TEXT("No");');
+    expect(cpp).toContain('FScriptArrayHelper Entries(ArrayProperty, Value);');
+    expect(cpp).toContain('Line.Number = Number * Row.Scale;');
+    expect(cpp).toContain('ValueListText->SetText(FText::FromString(Text));');
+    expect(cpp).toContain('\tLogValues();\n');
+  });
+
+  it('bleibt ASCII und verträgt sich mit Erfassungssystem und Turmsystem im selben Projekt', () => {
+    const detection = createClass(catalog, 'detection', 'ShipDetectionComponent');
+    const turret = createClass(catalog, 'turret', 'TurretComponent');
+    const r = generateProject(catalog, { ...project(content()), classes: [content(), createClass(catalog, 'terminal', 'TerminalWidget'), detection, turret] });
+    expect(errors(r)).toEqual([]);
+    expect(r.issues).toEqual([]);
+    for (const f of r.files) if (/\.(h|cpp)$/.test(f.path)) expect(/[^\x00-\x7F]/.test(f.content), f.path).toBe(false);
+    expect(file(r.files, 'Generated/BCS_SharedTypes.h').split('USTRUCT(BlueprintType, meta=(BcsData))').length - 1).toBe(2);
   });
 });
 

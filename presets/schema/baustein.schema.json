@@ -126,7 +126,9 @@
         },
         "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
         "ausdruck": { "type": "string", "description": "C++-Ausdruck, darf Platzhalter enthalten." },
-        "standard": { "type": "string", "description": "C++-Anfangswert in der Daten-Struct, z. B. EDetectionStatus::Offline. Nötig für Enums." }
+        "standard": { "type": "string", "description": "C++-Anfangswert in der Daten-Struct, z. B. EDetectionStatus::Offline. Nötig für Enums." },
+        "label": { "type": "string", "description": "Anzeigename, z. B. Munition. Landet als meta=(DisplayName) in der Daten-Struct, die Werteliste im Terminal zeigt ihn." },
+        "einheit": { "type": "string", "description": "Einheit des Werts, z. B. cm, °, kW. Geprüfte Einheiten werden zu meta=(Units), alle als meta=(BcsUnit) für die Werteliste." }
       }
     },
     "slots": {

@@ -1,0 +1,96 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tc_values",
+  "label": "Inhalt: Werteliste",
+  "beschreibung": "Zeigt beliebige Ausgaben der Komponenten als Zeilen: pro Zeile ein Wert aus dem Dropdown aller Ausgaben der generierten Klassen im Projekt, optional ein Quellfilter, dazu Anzeigename und Einheit, die beim Auswählen aus der Ausgabe übernommen werden. Braucht keinen Code pro Preset. Zeichnet mit eigener Schrift oder füllt einen Text ValueListText im Layout.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tc_core"
+  ],
+  "schliesstAus": [
+    "tc_map",
+    "tc_nav",
+    "tc_status",
+    "tc_helm",
+    "tc_camera"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Liest die replizierten Daten der Komponenten."
+  },
+  "parameter": [
+    {
+      "key": "decimals",
+      "label": "Nachkommastellen",
+      "typ": "int",
+      "standard": 1,
+      "min": 0,
+      "max": 6
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "UTextBlock",
+      "UFont"
+    ],
+    "includesCpp": [
+      "Components/TextBlock.h",
+      "Blueprint/WidgetBlueprintLibrary.h",
+      "Engine/Font.h",
+      "GameFramework/Actor.h",
+      "UObject/UnrealType.h",
+      "UObject/UObjectIterator.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "FBcsValueRow",
+        "code": "/** One row of a value list in a terminal: which output to show and how. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsValueRow\n{\n\tGENERATED_BODY()\n\n\t/** Output to show, from the dropdown of all outputs of the generated classes in the project (e.g. Ammo). Any property name of a component works too. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\", meta=(GetOptions=\"GetValueOptions\"))\n\tFName Value;\n\n\t/** Optional: only components whose name contains this text, e.g. Front. Empty: the first component that has the value. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\n\tFString Source;\n\n\t/** Name in the row. Empty: the editor fills in the display name of the output, else the field name is shown. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\n\tFText Label;\n\n\t/** Unit after the number, e.g. m or kW. The editor fills it in from the output. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\n\tFString Unit;\n\n\t/** The number is multiplied by this before it is shown, e.g. 0.01 for cm to m or 100 for a ratio in percent. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\n\tfloat Scale = 1.f;\n};\n\n/** One shown row of a value list, as read in the last refresh. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsValueLine\n{\n\tGENERATED_BODY()\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Values\")\n\tFText Label;\n\n\t/** Value as text with unit, e.g. 42 or 1.5 km. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Values\")\n\tFString Text;\n\n\t/** Value as number (after Scale), 0 for texts. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Values\")\n\tdouble Number = 0.0;\n\n\t/** A source has the value. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Values\")\n\tbool bFound = false;\n\n\t/** Component the value came from. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Values\")\n\tFString SourceName;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** The rows: per row an output (dropdown), optionally a source filter, name, unit and scale. Name and unit fill in when choosing the output. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\", meta=(TitleProperty=\"Value\"))\nTArray<FBcsValueRow> Rows;",
+      "/** Digits after the point for numbers. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\", meta=(ClampMin=\"0\", ClampMax=\"6\"))\nint32 Decimals = {{param.decimals}};",
+      "/** Shown when no source has the value. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\nFString MissingText = TEXT(\"-\");",
+      "/** Font for drawing the list. Empty: nothing drawn, ValueListText in the layout still gets the rows. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\nTObjectPtr<UFont> ValueFont;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\", meta=(ClampMin=\"4\"))\nint32 ValueSize = 14;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\nFLinearColor LabelColor = FLinearColor(0.5f, 0.8f, 0.85f, 1.f);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Values\")\nFLinearColor ValueColor = FLinearColor(0.9f, 1.f, 1.f, 1.f);"
+    ],
+    "publicFunctions": [
+      "/** The rows as read in the last refresh. */\nUFUNCTION(BlueprintPure, Category=\"Values\")\nTArray<FBcsValueLine> GetValueLines() const { return Lines; }",
+      "/** Adds a row at runtime, e.g. from a menu. Label and unit stay empty. */\nUFUNCTION(BlueprintCallable, Category=\"Values\")\nvoid AddValueRow(FName Value, const FString& Source);",
+      "UFUNCTION(BlueprintCallable, Category=\"Values\")\nvoid ClearValueRows();",
+      "/** After every refresh. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Values\")\nvoid OnValuesUpdated(const TArray<FBcsValueLine>& NewLines);",
+      "/** Every output of the generated classes in the project (structs marked BcsData), for the Value dropdown. Only in the editor. */\nUFUNCTION()\nTArray<FString> GetValueOptions() const;"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTArray<FBcsValueLine> Lines;",
+      "/** Text of the layout that gets the rows, one per line. */\nUPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UTextBlock> ValueListText;"
+    ],
+    "protectedFunctions": [
+      "void RefreshValues();",
+      "FBcsValueLine ReadRow(const FBcsValueRow& Row) const;",
+      "/** Number as text with Decimals digits after the point. */\nFString FormatNumber(double Value) const;",
+      "virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;",
+      "void LogValues() const;",
+      "#if WITH_EDITOR\nvirtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;\n\n/** Fills empty names and units of the rows from the display name and unit of the outputs. */\nvoid FillRowsFromOutputs();\n#endif"
+    ],
+    "definitions": [
+      "FString {{Class}}::FormatNumber(double Value) const\n{\n\tFNumberFormattingOptions Format;\n\tFormat.MinimumFractionalDigits = FMath::Clamp(Decimals, 0, 6);\n\tFormat.MaximumFractionalDigits = FMath::Clamp(Decimals, 0, 6);\n\treturn FText::AsNumber(Value, &Format).ToString();\n}",
+      "FBcsValueLine {{Class}}::ReadRow(const FBcsValueRow& Row) const\n{\n\tFBcsValueLine Line;\n\tLine.Label = Row.Label.IsEmpty() ? FText::FromName(Row.Value) : Row.Label;\n\tLine.Text = MissingText;\n\tif (Row.Value.IsNone())\n\t{\n\t\treturn Line;\n\t}\n\tconst AActor* Actor = GetContentActor();\n\tfor (UObject* Source : GetContentSources())\n\t{\n\t\t// The source filter of the row comes on top of the one of the window; the actor always counts\n\t\tif (!Row.Source.IsEmpty() && Source != Actor && !Source->GetName().Contains(Row.Source))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst void* Value = nullptr;\n\t\tconst FProperty* Property = BcsTerminal::FindField(Source, Row.Value, Value);\n\t\tif (!Property || !Value)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tLine.bFound = true;\n\t\tLine.SourceName = Source->GetName();\n\t\tconst FString Unit = Row.Unit.IsEmpty() ? FString() : FString::Printf(TEXT(\" %s\"), *Row.Unit);\n\t\tif (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(Property))\n\t\t{\n\t\t\tconst bool bOn = BoolProperty->GetPropertyValue(Value);\n\t\t\tLine.Number = bOn ? 1.0 : 0.0;\n\t\t\tLine.Text = bOn ? TEXT(\"Yes\") : TEXT(\"No\");\n\t\t}\n\t\telse if (const FArrayProperty* ArrayProperty = CastField<FArrayProperty>(Property))\n\t\t{\n\t\t\t// Lists show their length, e.g. the number of detected contacts\n\t\t\tFScriptArrayHelper Entries(ArrayProperty, Value);\n\t\t\tLine.Number = static_cast<double>(Entries.Num());\n\t\t\tLine.Text = FString::Printf(TEXT(\"%d\"), Entries.Num());\n\t\t}\n\t\telse if (const FObjectPropertyBase* ObjectProperty = CastField<FObjectPropertyBase>(Property))\n\t\t{\n\t\t\tconst UObject* Object = ObjectProperty->GetObjectPropertyValue(Value);\n\t\t\tLine.Text = Object ? Object->GetName() : MissingText;\n\t\t}\n\t\telse if (CastField<FNumericProperty>(Property))\n\t\t{\n\t\t\tdouble Number = 0.0;\n\t\t\tBcsTerminal::ReadNumber(Source, Row.Value, Number);\n\t\t\tLine.Number = Number * Row.Scale;\n\t\t\tLine.Text = FormatNumber(Line.Number);\n\t\t\tLine.Text += Unit;\n\t\t}\n\t\telse\n\t\t{\n\t\t\t// Enums by their name (e.g. Online), everything else as Unreal writes it\n\t\t\tBcsTerminal::ReadText(Source, Row.Value, Line.Text);\n\t\t}\n\t\tbreak;\n\t}\n\treturn Line;\n}",
+      "void {{Class}}::RefreshValues()\n{\n\tLines.Reset();\n\tfor (const FBcsValueRow& Row : Rows)\n\t{\n\t\tLines.Add(ReadRow(Row));\n\t}\n\tif (ValueListText)\n\t{\n\t\tFString Text;\n\t\tfor (const FBcsValueLine& Line : Lines)\n\t\t{\n\t\t\tText += FString::Printf(TEXT(\"%s  %s\\n\"), *Line.Label.ToString(), *Line.Text);\n\t\t}\n\t\tValueListText->SetText(FText::FromString(Text));\n\t}\n\tOnValuesUpdated(Lines);\n}",
+      "void {{Class}}::AddValueRow(FName Value, const FString& Source)\n{\n\tFBcsValueRow Row;\n\tRow.Value = Value;\n\tRow.Source = Source;\n\tRows.Add(Row);\n\tRefreshValues();\n}",
+      "void {{Class}}::ClearValueRows()\n{\n\tRows.Reset();\n\tRefreshValues();\n}",
+      "TArray<FString> {{Class}}::GetValueOptions() const\n{\n\tTArray<FString> Options;\n#if WITH_EDITOR\n\t// Every generated Data struct is marked BcsData: list their fields, without the time stamp\n\tfor (TObjectIterator<UScriptStruct> It; It; ++It)\n\t{\n\t\tif (!It->HasMetaData(TEXT(\"BcsData\")))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (TFieldIterator<FProperty> Field(*It); Field; ++Field)\n\t\t{\n\t\t\tif (Field->GetFName() != FName(TEXT(\"Timestamp\")))\n\t\t\t{\n\t\t\t\tOptions.AddUnique(Field->GetName());\n\t\t\t}\n\t\t}\n\t}\n\tOptions.Sort();\n#endif\n\treturn Options;\n}",
+      "#if WITH_EDITOR\nvoid {{Class}}::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)\n{\n\tSuper::PostEditChangeProperty(PropertyChangedEvent);\n\tFillRowsFromOutputs();\n}\n\nvoid {{Class}}::FillRowsFromOutputs()\n{\n\tfor (FBcsValueRow& Row : Rows)\n\t{\n\t\tif (Row.Value.IsNone() || !Row.Label.IsEmpty())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (TObjectIterator<UScriptStruct> It; It; ++It)\n\t\t{\n\t\t\tconst FProperty* Field = It->HasMetaData(TEXT(\"BcsData\")) ? It->FindPropertyByName(Row.Value) : nullptr;\n\t\t\tif (!Field)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tRow.Label = FText::FromString(Field->HasMetaData(TEXT(\"DisplayName\")) ? Field->GetMetaData(TEXT(\"DisplayName\")) : Row.Value.ToString());\n\t\t\t// Centimeters read better as meters on a screen\n\t\t\tconst FString Unit = Field->GetMetaData(TEXT(\"BcsUnit\"));\n\t\t\tif (Unit == TEXT(\"cm\") || Unit == TEXT(\"cm/s\"))\n\t\t\t{\n\t\t\t\tRow.Unit = Unit == TEXT(\"cm\") ? TEXT(\"m\") : TEXT(\"m/s\");\n\t\t\t\tRow.Scale = 0.01f;\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\t// Degree sign as code point, so the generated code stays ASCII\n\t\t\t\tconst TCHAR Degree[] = { TCHAR(0x00B0), TCHAR(0) };\n\t\t\t\tRow.Unit = Unit.Replace(TEXT(\"deg\"), Degree);\n\t\t\t}\n\t\t\tbreak;\n\t\t}\n\t}\n}\n#endif",
+      "int32 {{Class}}::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const\n{\n\tconst int32 MaxLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);\n\tif (!ValueFont)\n\t{\n\t\treturn MaxLayer;\n\t}\n\tBeginContentPaint(InWidgetStyle);\n\tFPaintContext Context(AllottedGeometry, MyCullingRect, OutDrawElements, MaxLayer, InWidgetStyle, bParentEnabled);\n\t// Two columns: names on the left, values from 60 percent of the width\n\tconst FVector2D Size = AllottedGeometry.GetLocalSize();\n\tconst double LineHeight = ValueSize * 1.6;\n\tconst double Margin = ValueSize * 0.5;\n\tfor (int32 Index = 0; Index < Lines.Num(); ++Index)\n\t{\n\t\tconst double Y = Margin + Index * LineHeight;\n\t\tif (Y + LineHeight > Size.Y)\n\t\t{\n\t\t\tbreak;\n\t\t}\n\t\tconst FBcsValueLine& Line = Lines[Index];\n\t\tUWidgetBlueprintLibrary::DrawTextFormatted(Context, Line.Label, FVector2D(Margin, Y), ValueFont.Get(), ValueSize, FName(TEXT(\"Regular\")), Tinted(LabelColor));\n\t\tUWidgetBlueprintLibrary::DrawTextFormatted(Context, FText::FromString(Line.Text), FVector2D(Size.X * 0.6, Y), ValueFont.Get(), ValueSize, FName(TEXT(\"Regular\")), Tinted(Line.bFound ? ValueColor : LabelColor));\n\t}\n\treturn Context.MaxLayer;\n}",
+      "void {{Class}}::LogValues() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"  %d rows\"), Rows.Num());\n\tfor (int32 Index = 0; Index < Rows.Num(); ++Index)\n\t{\n\t\tconst FBcsValueLine Line = ReadRow(Rows[Index]);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    [%d] %s (%s, source '%s'): %s%s\"), Index, *Line.Label.ToString(), *Rows[Index].Value.ToString(), *Rows[Index].Source,\n\t\t\t*Line.Text, Line.bFound ? *FString::Printf(TEXT(\" from %s\"), *Line.SourceName) : TEXT(\" NOT FOUND in any source\"));\n\t}\n#endif\n}"
+    ]
+  }
+}

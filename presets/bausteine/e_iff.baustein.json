@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "e_iff",
   "label": "Freund-Feind-Kennung",
   "beschreibung": "Zählt Kontakte ohne Freund-Tag als feindlich.",
@@ -25,7 +25,8 @@
     {
       "typ": "int32",
       "name": "HostileCount",
-      "ausdruck": "CountHostiles()"
+      "ausdruck": "CountHostiles()",
+      "label": "Feindliche Kontakte"
     }
   ],
   "slots": {
