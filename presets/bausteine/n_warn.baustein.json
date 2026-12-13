@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "n_warn",
   "label": "Kollisionswarnung",
   "beschreibung": "Linetrace nach vorn, setzt eine Warnung.",
@@ -24,7 +24,8 @@
     {
       "typ": "bool",
       "name": "bCollisionWarning",
-      "ausdruck": "bCollisionWarning"
+      "ausdruck": "bCollisionWarning",
+      "label": "Kollisionswarnung"
     }
   ],
   "slots": {

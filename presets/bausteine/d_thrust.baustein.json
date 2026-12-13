@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "d_thrust",
   "label": "Schub und Geschwindigkeit",
   "beschreibung": "Gashebel von -1 bis 1, die Geschwindigkeit folgt mit Beschleunigung.",
@@ -32,12 +32,15 @@
     {
       "typ": "float",
       "name": "CurrentSpeed",
-      "ausdruck": "CurrentSpeed"
+      "ausdruck": "CurrentSpeed",
+      "label": "Geschwindigkeit",
+      "einheit": "cm/s"
     },
     {
       "typ": "float",
       "name": "Throttle",
-      "ausdruck": "Throttle"
+      "ausdruck": "Throttle",
+      "label": "Schub"
     }
   ],
   "slots": {

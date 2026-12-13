@@ -16,7 +16,8 @@
     "tc_map",
     "tc_nav",
     "tc_status",
-    "tc_helm"
+    "tc_helm",
+    "tc_values"
   ],
   "multiplayer": {
     "status": "lokal",

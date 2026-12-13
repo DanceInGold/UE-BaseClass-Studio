@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "tu_core",
   "label": "Teile, Sockets und Ausrichtung",
   "beschreibung": "Grundgerüst des Turmsystems. Bewegliche Teile sind eigene Static Meshes, die als Kinder unter dem Turm-Component hängen. Nur diese Meshes und ihre Sockets stehen in den Auswahllisten. Ihre Sockets kommen aus Blender (Empties SOCKET_Name). Pro Socket wählt man den Typ: Gierachse, Nickachse, Scharnier, Rückstoß, Austrittspunkt oder Auswurf, und bekommt die passenden Einstellungen. Das Turmsystem richtet sich nur auf Ziele aus der Liste des Erfassungssystems aus (eines unter dem Turm hat Vorrang vor dem des Actors) und fährt ohne Ziel in die Ruhelage zurück. Pro Austrittspunkt und Auswurf wählt man die Effektart: Niagara, Volumen (VDB als Sparse Volume Texture, abgespielt mit einem Heterogeneous Volume) oder ein Actor für andere gebackene Simulationen, z. B. einen Geometry Cache aus Alembic. Braucht das Modul Niagara in der Build.cs.",
@@ -84,27 +84,34 @@
     {
       "typ": "TObjectPtr<AActor>",
       "name": "AimTarget",
-      "ausdruck": "GetCurrentTarget()"
+      "ausdruck": "GetCurrentTarget()",
+      "label": "Ziel"
     },
     {
       "typ": "bool",
       "name": "bAimed",
-      "ausdruck": "IsAimedAtTarget()"
+      "ausdruck": "IsAimedAtTarget()",
+      "label": "Ausgerichtet"
     },
     {
       "typ": "bool",
       "name": "bAtRest",
-      "ausdruck": "IsAtRest()"
+      "ausdruck": "IsAtRest()",
+      "label": "In Ruhelage"
     },
     {
       "typ": "float",
       "name": "Yaw",
-      "ausdruck": "GetYaw()"
+      "ausdruck": "GetYaw()",
+      "label": "Gierwinkel",
+      "einheit": "°"
     },
     {
       "typ": "float",
       "name": "Pitch",
-      "ausdruck": "GetPitch()"
+      "ausdruck": "GetPitch()",
+      "label": "Nickwinkel",
+      "einheit": "°"
     }
   ],
   "slots": {

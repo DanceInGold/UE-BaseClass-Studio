@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "sys_health",
   "label": "Schaden",
   "beschreibung": "Lebenspunkte des Systems. Bei 0 wird es beschädigt.",
@@ -24,7 +24,8 @@
     {
       "typ": "float",
       "name": "HealthRatio",
-      "ausdruck": "MaxHealth > 0.f ? Health / MaxHealth : 0.f"
+      "ausdruck": "MaxHealth > 0.f ? Health / MaxHealth : 0.f",
+      "label": "Lebenspunkte (Anteil)"
     }
   ],
   "slots": {

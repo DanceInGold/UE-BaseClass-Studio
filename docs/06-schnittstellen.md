@@ -36,31 +36,34 @@ flowchart LR
 
 Warum Structs und Events statt direkter Property-Zugriffe: Der Anbieter bestimmt, was öffentlich ist. Leser hängen nicht an internen Namen. Ein Event spart Polling. Und eine Struct lässt sich in einem Rutsch replizieren und an Blueprints geben.
 
-## Generierte Typen am Beispiel Radar
+## Generierte Typen am Beispiel Erfassungssystem
 
 ```cpp
-USTRUCT(BlueprintType)
-struct SPACEGAME_API FRadarData
+/** Outputs of UDetectionComponentBase. Marked BcsData, so the value list of a terminal offers its fields in the editor. */
+USTRUCT(BlueprintType, meta=(BcsData))
+struct SPACEGAME_API FDetectionData
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadOnly, Category="Data")
+	UPROPERTY(BlueprintReadOnly, Category="Data", meta=(DisplayName="Online"))
 	bool bOnline = false;
 
-	UPROPERTY(BlueprintReadOnly, Category="Data")
+	UPROPERTY(BlueprintReadOnly, Category="Data", meta=(DisplayName="Kontakte"))
 	int32 ContactCount = 0;
 
-	UPROPERTY(BlueprintReadOnly, Category="Data")
+	UPROPERTY(BlueprintReadOnly, Category="Data", meta=(DisplayName="Naechster Kontakt", Units="cm", BcsUnit="cm"))
 	float NearestDistance = 0.f;
 
 	UPROPERTY(BlueprintReadOnly, Category="Data")
 	double Timestamp = 0.0;
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRadarDataChanged, const FRadarData&, Data);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDetectionDataChanged, const FDetectionData&, Data);
 ```
 
 Die Felder ergeben sich nur aus den aktiven Bausteinen. Schaltet man „Freund-Feind-Kennung“ ein, kommt `HostileCount` dazu.
+
+Anzeigename und Einheit kommen aus `label` und `einheit` der Ausgabe im Baustein. `meta=(BcsData)` an der Struct und `DisplayName`/`BcsUnit` an den Feldern sind nur im Editor sichtbar. Die [Werteliste](presets/terminal.md#werteliste) des Terminals sammelt darüber alle Ausgaben des Projekts für ihr Dropdown und übernimmt Name und Einheit in ihre Zeilen.
 
 ### Listen, Actor-Zeiger und Enums als Ausgabe
 

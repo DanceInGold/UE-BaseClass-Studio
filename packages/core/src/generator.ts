@@ -6,7 +6,7 @@ import { renderTemplate, TemplateError } from './template.js';
 import { canonicalJson, fnv1a } from './hash.js';
 import { stampContent } from './stamp.js';
 import { TOOL_NAME, TOOL_VERSION } from './version.js';
-import { checkUhtRules } from './uht.js';
+import { checkUhtRules, VERIFIED_UNITS } from './uht.js';
 import { checkPlacement } from './placement.js';
 import { collectInput, renderInput, type InputModel } from './input.js';
 import { targetDir } from './plan.js';
@@ -23,6 +23,8 @@ export interface Output {
   featureId: string;
   /** Anfangswert in der Daten-Struct, leer wenn der Typ von selbst sauber startet. */
   init: string;
+  label?: string;
+  unit?: string;
 }
 
 export interface SourceField {
@@ -270,7 +272,7 @@ function buildModel(catalog: Catalog, spec: ClassSpec, moduleName: string, issue
           issues.push({ severity: 'error', code: 'output', className: spec.name, featureId: f.id, message: 'Eine Ausgabe darf nicht Timestamp heißen.' });
           continue;
         }
-        outputs.push({ type: o.typ, name: o.name, expr, featureId: f.id, init: defaultInit(o.typ, o.standard) });
+        outputs.push({ type: o.typ, name: o.name, expr, featureId: f.id, init: defaultInit(o.typ, o.standard), ...(o.label ? { label: o.label } : {}), ...(o.einheit ? { unit: o.einheit } : {}) });
       }
     }
   }
@@ -404,6 +406,26 @@ function renderFeature(f: Feature, ctx: Record<string, unknown>, into: Rendered,
   into.shared.push(...local.shared);
 }
 
+/** Einheit für Code: ASCII, Grad als deg wie in Unreal. */
+export function unitText(unit: string): string {
+  return asciiText(unit.replace(/°/g, 'deg').replace(/²/g, '2').replace(/³/g, '3'));
+}
+
+/**
+ * Meta einer Ausgabe in der Daten-Struct: Anzeigename, Einheit für die Werteliste (BcsUnit, beliebig) und
+ * Units nur, wenn Unreal sie sicher kennt (sonst bricht UHT ab, siehe uht.ts).
+ */
+function outputMeta(o: Output): string {
+  const parts: string[] = [];
+  if (o.label) parts.push(`DisplayName="${asciiText(o.label)}"`);
+  if (o.unit) {
+    const unit = unitText(o.unit);
+    if (VERIFIED_UNITS.includes(unit)) parts.push(`Units="${unit}"`);
+    parts.push(`BcsUnit="${unit}"`);
+  }
+  return parts.length ? `, meta=(${parts.join(', ')})` : '';
+}
+
 /** Daten-Struct, Getter, Event und PublishData für Klassen mit Ausgaben (FR-S01). */
 function renderProvider(model: ClassModel, api: string, rep: boolean, into: Rendered): void {
   const S = model.names.short;
@@ -412,12 +434,12 @@ function renderProvider(model: ClassModel, api: string, rep: boolean, into: Rend
   const ev = `On${S}DataChanged`;
   const C = model.names.base;
   const fields = model.outputs
-    .map((o) => `\tUPROPERTY(BlueprintReadOnly, Category="Data")\n\t${o.type} ${o.name}${o.init};\n`)
+    .map((o) => `\tUPROPERTY(BlueprintReadOnly, Category="Data"${outputMeta(o)})\n\t${o.type} ${o.name}${o.init};\n`)
     .join('\n');
   into.shared.push({
     key: D,
     includes: [],
-    code: `USTRUCT(BlueprintType)\nstruct ${api} ${D}\n{\n\tGENERATED_BODY()\n\n${fields}\n\tUPROPERTY(BlueprintReadOnly, Category="Data")\n\tdouble Timestamp = 0.0;\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(${E}, const ${D}&, Data);`,
+    code: `/** Outputs of ${C}. Marked BcsData, so the value list of a terminal offers its fields in the editor. */\nUSTRUCT(BlueprintType, meta=(BcsData))\nstruct ${api} ${D}\n{\n\tGENERATED_BODY()\n\n${fields}\n\tUPROPERTY(BlueprintReadOnly, Category="Data")\n\tdouble Timestamp = 0.0;\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(${E}, const ${D}&, Data);`,
   });
   const s = into.slots;
   s.publicProperties.push(

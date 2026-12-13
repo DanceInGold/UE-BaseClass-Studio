@@ -89,6 +89,7 @@ Pro Klasse genau ein Inhaltstyp, die Typ-Bausteine schließen sich gegenseitig a
 | **Inhalt: Live-Status** `tc_status` | | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `DamagedBelow`, `GetSystemStatus`, Event `OnSystemStatusUpdated`. Layout optional: `StatusListText` |
 | **Inhalt: HELM** `tc_helm` | | Steuerstand: Kompassband, Kompassrose, Krängung im Querschnitt, Ruderlage, Fahrhebel und Fahrt, Drehrate, Drohne, Status | `Heading`, `SpeedKnots`, `MaxSpeedKnots`, `Throttle`, `OrderedThrottle`, `Rudder`, `OrderedRudder`, `MaxRudderAngle`, `Heel`, `TurnRate`, `DroneState`, `bOnline`, `HealthRatio`, `bDead` | Teile einzeln abschaltbar unter *Helm › Parts*, `TapeSpan`, `bRoseHeadingUp`, `HeelScale`, Farben, `LabelFont`, Bilder `HullImage`, `ShipImage` und `RoseImage`, `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode`, Event `OnHelmStateUpdated`. Layout optional: Bereiche `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` und Texte `SpeedText`, `HeadingText`, `TurnRateText`, `RudderText`, `HeelText`, `ThrottleText`, `DroneText`, `HelmStatusText` |
 | **Inhalt: Kamerasicht** `tc_camera` | | Bild einer Kamera des Actors mit Mittelmarkierung und Markierung des gewählten Kontakts | jede Klasse mit dem Baustein *Kamera für Terminal* (`IBcsCameraSource`), gemeinsame Auswahl | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey`, Farben, `InfoFont`, `NextCamera`, `SetCameraIndex`, `GetShownCamera`, `GetShownCameraTexture`, `GetTargetPicturePosition`, Event `OnCameraChanged`. Layout optional: Bereich `CameraView`, Text `CameraInfoText` |
+| **Inhalt: Werteliste** `tc_values` | | beliebige Ausgaben als Zeilen *Name  Wert Einheit* | jede Ausgabe einer generierten Klasse und jede Eigenschaft einer Komponente | `Rows` (pro Zeile `Value` aus dem Dropdown, `Source`, `Label`, `Unit`, `Scale`), `Decimals`, `MissingText`, `ValueFont`, `ValueSize`, Farben, `GetValueLines`, `AddValueRow`, `ClearValueRows`, Event `OnValuesUpdated`. Layout optional: Text `ValueListText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | | | `bDrawDebug`, `Log<Kurzname>()`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
 
 Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Blueprint des Inhalts ein Element mit genau diesem Namen, wird es befüllt. Fehlt es, passiert nichts. Ohne `ContactMap` zeichnet die Karte über den ganzen Inhalt.
@@ -205,6 +206,19 @@ flowchart LR
 - **Tasten:** Das Terminal gibt Tasten, die keine `SwitchKey` eines Fensters sind, an die sichtbaren Inhalte weiter. Für ein Terminal auf einer Widget Component wie bisher `HandleTerminalKey(Key)` aus der Spielfigur aufrufen.
 - **Eigene Optik:** `GetShownCameraTexture` in ein eigenes Image legen und `GetTargetPicturePosition` für eigene Marker nutzen.
 
+## Werteliste
+
+Zeigt beliebige Ausgaben als Liste, ganz ohne Code pro Preset. Jede Zeile in `Rows` hat:
+
+- **Value:** Dropdown mit allen Ausgaben aller generierten Klassen im Projekt, z. B. `Ammo`, `Heat`, `NearestDistance`. Die App markiert dafür die Data-Struktur jeder Klasse mit `BcsData` und schreibt Anzeigename und Einheit der Ausgabe dazu. Jeder andere Eigenschaftsname einer Komponente geht auch, dann von Hand eintragen.
+- **Source:** optional, nur Komponenten, deren Name den Text enthält (z. B. `Front` für das vordere Turmsystem). Leer: die erste Komponente, die den Wert hat. Der `Source` des Fensters gilt zusätzlich.
+- **Label** und **Unit:** werden beim Auswählen im Editor aus der Ausgabe übernommen, solange `Label` leer ist. Zentimeter werden dabei zu Metern (`Scale` 0,01), Grad bekommt das Zeichen °. Beides ist frei änderbar.
+- **Scale:** Faktor vor der Anzeige, z. B. 100 für einen Anteil in Prozent.
+
+Angezeigt wird nach Typ: Zahlen mit `Decimals` Nachkommastellen und Einheit, Wahrheitswerte als *Yes*/*No*, Aufzählungen mit ihrem Namen (z. B. *Online*), Listen mit ihrer Länge (z. B. Zahl der erfassten Kontakte), Objekte mit ihrem Namen. Fehlt der Wert in jeder Quelle, steht `MissingText` (Standard `-`) da, `LogValues` sagt dann `NOT FOUND`.
+
+Gezeichnet wird zweispaltig mit `ValueFont`. Ohne Schrift füllt der Inhalt nur `ValueListText` im Layout, mit `GetValueLines` oder `OnValuesUpdated` baut man eine eigene Liste in Blueprints. Die Anzeigenamen kommen nur im Editor aus der Ausgabe: Zeilen, die zur Laufzeit per `AddValueRow` dazukommen, zeigen den Feldnamen, bis man `Label` setzt.
+
 ## Debuggen und Testen zur Laufzeit
 
 `<Kurzname>` ist der Klassenname ohne `Widget` bzw. `Content`: `TerminalWidget` → `Terminal`, `TerminalMapContent` → `TerminalMap`. Der optionale Filter schränkt auf Terminals bzw. Inhalte ein, deren Actor den Text im Namen hat. Alles nicht in Shipping-Builds.
@@ -228,6 +242,7 @@ flowchart LR
 | `bcs.TerminalCamera.NextCamera [Filter]` | nächste Kamera in jeder Kamerasicht |
 | `bcs.<Kurzname>.Camera <on\|off\|show\|hide\|log> [Filter]` | an jeder Klasse mit Kamera, z. B. `bcs.Turret.Camera show`: Bild klein auf den Bildschirm, ganz ohne Terminal |
 | `bcs.Camera.MaxActive <n>` | höchstens so viele Kameras nehmen gleichzeitig auf, Standard 4 |
+| `bcs.TerminalValues.List [Filter]` | jede Zeile: Name, Feld, Quellfilter, Wert und aus welcher Komponente, oder `NOT FOUND in any source` |
 | `bcs.TerminalHelm.Drone [toggle\|mode] [Filter]` | startet oder holt die Drohne des gezeigten Schiffs bzw. wechselt ihren Modus |
 | `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, bei der Karte zusätzlich Klickradius um jeden Kontakt, beim HELM Kurs, Fahrt, Ruder und Krängung |
 
@@ -242,8 +257,9 @@ Die Schritte im Schiff-Testprojekt, mit Steuerstand und Live-Status, stehen in d
 3. `WBP_Terminal` (Elternklasse `TerminalWidget`) mit leerem Layout, `TargetActorTag` = `Ship`, zwei Fenster `Left` (Map) und `Right` (Status, Map).
 4. Für den Steuerstand zusätzlich `TerminalHelmContent` (*Kontaktkarte* aus, *HELM* an) und `WBP_Helm` anlegen, z. B. als Fenster `Full` oder als zweiten Inhalt im Fenster `Left`.
 5. Für die Kamera: im Turmsystem *Kamera für Terminal* einschalten, in Blender `SOCKET_Camera` an die Wiege, `TerminalCameraContent` (*Kontaktkarte* aus, *Kamerasicht* an) anlegen, `WBP_Camera` als zweiten Inhalt ins Fenster `Right`.
-6. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Camera`, `bcs.Terminal.Select <Name>`, `bcs.Terminal.Cameras`, `bcs.Turret.List`.
+6. Für die Werteliste: `TerminalValuesContent` (*Kontaktkarte* aus, *Werteliste* an) und `WBP_Values` anlegen, im Details-Panel unter *Values › Rows* Zeilen hinzufügen und je `Value` aus dem Dropdown wählen, z. B. `Heat` mit `Source` `Front`, `ValueFont` setzen.
+7. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Camera`, `bcs.Terminal.Select <Name>`, `bcs.Terminal.Cameras`, `bcs.TerminalValues.List`, `bcs.Turret.List`.
 
 ## Ideen für später
 
-Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Als Nächstes geplant: Werteliste für beliebige Ausgaben (Schritt 2), Viewport-Gizmo, Schnellstart und Rastervorschau in der App (Schritt 4).
+Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Als Nächstes geplant: Viewport-Gizmo, Schnellstart und Rastervorschau in der App (Schritt 4).
