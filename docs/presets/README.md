@@ -83,6 +83,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | 🛠️ [Einrichtung](_gemeinsam/einrichtung.md) | Vom Preset zur Klasse im Spiel: Ablauf, Module in der `.Build.cs`, Kurzname, Tasten |
 | 🔗 [Verbindungen](_gemeinsam/verbindungen.md) | Wer liest was von wem und wo man es einstellt, Beispiel eines ganzen Schiffs |
 | 🧩 [Bausteine](_gemeinsam/bausteine.md) | Systembasis und allgemeine Bausteine, die in fast jedes Preset passen |
+| 🧭 [Socket-Achsen](_gemeinsam/socket-achsen.md) | Wie Sockets aus Blender gedreht ankommen und welche Achse vorn und oben ist, für Turmsystem und Kamera |
 | 🌐 [Multiplayer](_gemeinsam/multiplayer.md) | Was mit Replikation geht und was noch fehlt |
 | 🧪 [Beispielprojekt ShipTest](_gemeinsam/beispielprojekt-shiptest.md) | Ein ganzes Schiff von Grund auf, Schritt für Schritt über alle beteiligten Presets |
 

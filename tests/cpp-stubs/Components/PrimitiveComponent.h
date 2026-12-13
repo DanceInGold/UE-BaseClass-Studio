@@ -4,9 +4,19 @@
 
 class UMaterialInterface;
 
+struct FBodyInstance
+{
+	uint8 bAutoWeld : 1;
+	FBodyInstance() : bAutoWeld(1) {}
+};
+
 class UPrimitiveComponent : public USceneComponent
 {
 public:
+	FBodyInstance BodyInstance;
+	virtual void UnWeldFromParent() {}
+	bool IsWelded() const { return false; }
+	virtual float GetMass() const { return 0.f; }
 	void SetCollisionEnabled(ECollisionEnabled::Type) {}
 	ECollisionEnabled::Type GetCollisionEnabled() const { return ECollisionEnabled::QueryAndPhysics; }
 	void SetCollisionObjectType(ECollisionChannel) {}

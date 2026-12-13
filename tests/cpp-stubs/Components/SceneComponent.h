@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 
+enum ERelativeTransformSpace : int { RTS_World, RTS_Actor, RTS_Component, RTS_ParentBoneSpace };
+
 class USceneComponent : public UActorComponent
 {
 public:
@@ -31,5 +33,5 @@ public:
 	void GetChildrenComponents(bool bIncludeAllDescendants, TArray<USceneComponent*>& Children) const {}
 	virtual TArray<FName> GetAllSocketNames() const { return TArray<FName>(); }
 	virtual bool DoesSocketExist(FName InSocketName) const { return false; }
-	virtual FTransform GetSocketTransform(FName InSocketName) const { return FTransform(); }
+	virtual FTransform GetSocketTransform(FName InSocketName, ERelativeTransformSpace TransformSpace = RTS_World) const { return FTransform(); }
 };
