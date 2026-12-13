@@ -367,3 +367,17 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .state-err { color: var(--err); }
 .state-muted { color: var(--muted); }
 .found-list { margin: 4px 0 10px; padding-left: 18px; font-size: 13px; }
+
+/* Terminal: Schnellstart und Rastervorschau */
+.terminal-kit-actions { margin-top: 10px; }
+.terminal-layout-pick { max-width: 260px; margin: 10px 0; }
+.terminal-grid { position: relative; width: 100%; max-width: 520px; aspect-ratio: 16 / 9; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.terminal-window { position: absolute; box-sizing: border-box; padding: 3px; }
+.terminal-window > * { position: relative; }
+.terminal-window::before { content: ''; position: absolute; inset: 3px; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent-weak); }
+.terminal-tabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 6px 0; font-size: 11px; }
+.terminal-tabs span { padding: 0 6px; border-radius: 3px; background: var(--panel); color: var(--muted); }
+.terminal-tabs span.active { color: var(--accent); font-weight: 600; }
+.terminal-slot { position: absolute; left: 9px; bottom: 6px; font-size: 11px; color: var(--muted); }
+.terminal-slot kbd { font-size: 10px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; }
+.terminal-plan { margin: 10px 0 0; padding-left: 20px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }

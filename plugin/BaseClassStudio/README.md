@@ -5,7 +5,8 @@ Die Brücke zwischen Unreal Editor und der App. Das Plugin
 - startet beim Öffnen des Editors einen WebSocket-Server auf `127.0.0.1` und legt Port und Token in `Saved/BaseClassStudio/session.json` ab,
 - meldet der App Blueprints, Widget-Blueprints, Level und die C++-Klassen des Projekts (schneller Scan),
 - schreibt die erzeugten Dateien ins Projekt, nach denselben Regeln wie die Kommandozeile: eigene Klassen und von Hand geänderte Dateien bleiben,
-- zeigt im Editor unter **Tools > BaseClass Studio**, ob eine App verbunden ist.
+- zeigt im Editor unter **Tools > BaseClass Studio**, ob eine App verbunden ist,
+- zeichnet im Viewport den Blickkegel jeder Kamera aus dem Baustein *Kamera für Terminal* und bringt einen Gizmo, um sie auszurichten.
 
 Es ist ein reines Editor-Plugin. Der erzeugte Code braucht es nicht, ein ausgeliefertes Spiel enthält es nicht.
 
@@ -25,6 +26,7 @@ Das baut das Plugin mit Unreal Engine 5.8 und kopiert es nach `<Projekt>/Plugins
 | `BcsBridgeServer` | WebSocket-Server, Anmeldung, Methoden des Protokolls ([docs/08](../../docs/08-protokoll-app-plugin.md)) |
 | `BcsWorkspaceScan` | Schneller Scan über Asset Registry und Reflection |
 | `BcsFilePlan` | Plan und Ausführung fürs Schreiben, Gegenstück zu `packages/core/src/plan.ts` |
+| `BcsCameraVisualizer` | Blickkegel und Gizmo für `CameraOffset` an jeder Scene Component mit `GetCameraTransform` und `CameraOffset` |
 | `BcsStamp` | Prüfsumme im Kopfkommentar, Gegenstück zu `packages/core/src/stamp.ts` |
 | `Tests/BcsStampTest` | Automation-Tests mit denselben Erwartungswerten wie die Tests der App |
 

@@ -1,6 +1,7 @@
 import { BASE_INFO, BASE_TYPES, changePreset, checkClassName, classMultiplayer, classNames, createClass, setBaseType, availability, trackReplacement, type ClassSpec } from '@bcs/core';
 import { useStudio } from '../context';
 import { MpBadge } from './Badges';
+import { TerminalGridPreview, TerminalStarter } from './TerminalKit';
 
 const BASE_HINT: Record<string, string> = {
   Actor: 'Eigenständiges Objekt mit Position, z. B. eine Station.',
@@ -131,6 +132,13 @@ export function StepClass() {
           })}
         </div>
       </section>
+
+      {spec.preset === 'terminal' && (
+        <>
+          <TerminalStarter />
+          <TerminalGridPreview />
+        </>
+      )}
 
       <div className="step-actions">
         {project.classes.length > 1 && (

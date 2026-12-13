@@ -39,6 +39,8 @@ export type Action =
   | { type: 'step'; step: Step }
   | { type: 'view'; view: View }
   | { type: 'addClass'; spec: ClassSpec }
+  /** Mehrere Klassen auf einmal, z. B. Terminal mit Standardinhalten. Auswahl und Schritt bleiben. */
+  | { type: 'addClasses'; specs: ClassSpec[] }
   | { type: 'removeClass'; index: number }
   | { type: 'updateClass'; index: number; spec: ClassSpec; changes?: FeatureChange[]; labels?: Record<string, string> }
   | { type: 'setModule'; module: string }
@@ -106,6 +108,8 @@ export function reducer(state: AppState, action: Action): AppState {
       const classes = [...state.project.classes, action.spec];
       return { ...state, project: { ...state.project, classes }, selected: classes.length - 1, step: 'class', view: 'steps' };
     }
+    case 'addClasses':
+      return { ...state, project: { ...state.project, classes: [...state.project.classes, ...action.specs] } };
     case 'removeClass': {
       const classes = state.project.classes.filter((_, i) => i !== action.index);
       return { ...state, project: { ...state.project, classes }, selected: Math.max(0, Math.min(state.selected, classes.length - 1)) };
