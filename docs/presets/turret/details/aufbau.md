@@ -57,7 +57,7 @@ Die Meshes werden dabei [physikneutral](physik.md): kein Welding an den Rumpf, k
 |---|---|---|
 | **Gierachse** | Drehkranz | `MinAngle`/`MaxAngle` (−180 und 180 = rundum), `Speed`, `Acceleration`, `MotorSound`, `Axis`, `Forward` |
 | **Nickachse** | Wiege oder Rohr | wie Gierachse, positive Winkel = nach oben |
-| **Scharnier** | Klappe, Luke | `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `bStartOpen`, `bOpenWhileReloading` |
+| **Scharnier** | Klappe, Luke | `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `bStartOpen`, `bOpenWhileReloading`, beim Schuss öffnen: `bOpenOnFire` ([Ziele und Auslösen](ziele-und-ausloesen.md#klappe-beim-auslösen)) |
 | **Rückstoß** | Rohr | `RecoilDistance` (cm), `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, `Axis` (Auto = nach hinten) |
 | **Austrittspunkt** | – | `EffectType` und Effekt ([Effekte](effekte.md)), `Sound` |
 | **Auswurf** | – | `CasingMesh`: [Hülse](huelsen.md) pro Schuss, dazu optional Effekt und `Sound` |
