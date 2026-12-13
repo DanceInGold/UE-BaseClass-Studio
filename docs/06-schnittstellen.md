@@ -88,7 +88,7 @@ struct SPACEGAME_API FDetectedActor
 
 Dafür kennt ein Baustein neben den einfachen Typen Enums (`E…`), Actor-Zeiger (`TObjectPtr<A…>`) und Listen von Structs (`TArray<F…>`). Die Typen selbst legt der Baustein im Slot `sharedTypes` an. Enums brauchen in `standard` einen Anfangswert. `PublishData` sendet nur bei Änderung, deshalb muss eine Struct in einer Liste `operator==` haben. Beim Anzeigen als Text (Baustein „Gelesene Werte anzeigen“) erscheinen Listen als Anzahl, Zeiger als Name und Enums als Zahl.
 
-Ein Leser nutzt `SelectedTarget` zum Beispiel für „Auf Ziel ausrichten“ (Parameter *Ziel* auf *Gelesenes Ziel*), siehe [Turmsystem](presets/turm.md).
+Ein Leser nutzt `SelectedTarget` zum Beispiel für „Auf Ziel ausrichten“ (Parameter *Ziel* auf *Gelesenes Ziel*), siehe [Turmsystem](presets/turret/README.md).
 
 ## Quelle finden
 
@@ -178,4 +178,4 @@ Ist der Baustein „Replikation“ aktiv:
 - Zielsuche, Entscheidung und Zustandswechsel laufen nur mit Authority.
 - Leser auf Clients bekommen dieselben Events wie auf dem Server.
 
-Multiplayer ist vorerst nicht geplant ([Entscheidung](README.md#entschieden)). Ohne den Baustein entsteht kein Netzwerk-Code. Welche Presets sich später ohne Umbau multiplayerfähig machen lassen, steht im [Preset-Katalog](presets/multiplayer.md).
+Multiplayer ist vorerst nicht geplant ([Entscheidung](README.md#entschieden)). Ohne den Baustein entsteht kein Netzwerk-Code. Welche Presets sich später ohne Umbau multiplayerfähig machen lassen, steht im [Preset-Katalog](presets/_gemeinsam/multiplayer.md).

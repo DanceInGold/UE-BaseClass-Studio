@@ -322,6 +322,6 @@ flowchart LR
 2. Preset als `presets/themes/<id>.preset.json` anlegen, Themen-Bausteine in `funktionen` auflisten.
 3. `pnpm validate:presets`, dann `pnpm test` (legt Snapshots für das neue Preset an) und `pnpm check:cpp`.
 4. Einmal `pnpm build:matrix` mit Unreal laufen lassen.
-5. Seite im [Preset-Katalog](presets/README.md) ergänzen.
+5. Doku anlegen: Ordner `docs/presets/<id>/` aus der [Vorlage](presets/_vorlage/README.md) mit `README.md` und `details/`, Zeile in der [Übersicht](presets/README.md). `pnpm test` prüft das (`scripts/test/preset-docs.test.mjs`). Regeln: [CONTRIBUTING › Doku für Presets](../CONTRIBUTING.md#doku-für-presets).
 
 In der App lassen sich eigene Preset- und Baustein-Dateien ohne Neubau über „Presets hinzufügen“ laden (FR-P12). Bei gleicher ID gewinnt die geladene Datei.

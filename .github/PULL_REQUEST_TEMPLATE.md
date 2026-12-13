@@ -20,5 +20,6 @@
 
 - [ ] Doku unter `docs/` passt noch (Anforderungen, Diagramme, Preset-Katalog)
 - [ ] Neue Presets oder Bausteine haben Regeln (erlaubte Grundtypen, benötigt, schließt aus)
+- [ ] Neue oder geänderte Presets: Seite unter `docs/presets/<id>/` nach der Doku-Konvention (CONTRIBUTING.md › Doku für Presets) angepasst
 - [ ] Erzeugter Code wurde mindestens einmal in Unreal kompiliert, falls betroffen
 - [ ] Läuft unter Windows und macOS (CI ist auf allen Systemen grün, keine Shell- oder Pfad-Sonderfälle)

@@ -1,0 +1,125 @@
+# 🗼 Turmsystem
+
+> Richtet bewegliche Teile (Drehkranz, Wiege, Rohre, Klappen) auf ein erfasstes Ziel aus und löst aus, mit Munition, Hitze, Sperrzonen und optionaler Kamera.
+
+| Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
+|---|---|---|---|:-:|---|
+| `turret` | Scene Component | `TurretComponent` | `Turret` | 🟡 | `Niagara` |
+
+🟡 Ausrichtung läuft auf jedem Rechner, das Ziel kommt aus dem Erfassungssystem. `Fire` vom Client braucht noch einen Server-RPC. Läuft ganz ohne Possession.
+
+## Was es macht
+
+- **Teile aus Blender:** jedes bewegliche Teil ein Static Mesh, Drehpunkte und Effektstellen als `SOCKET_…`-Empties.
+- **Ausrichten:** Gier- und Nickachse mit Grenzen, Tempo und Beschleunigung, ohne Ziel zurück in die Ruhelage.
+- **Nur erfasste Ziele:** nimmt ausschließlich Actors aus der Liste eines [Erfassungssystems](../detection/README.md).
+- **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, Hülsen, Effekte (Niagara, Volumen, Actor), Munition, Überhitzung.
+- **Sperrzonen:** Bereiche, in die es nicht zeigt oder in denen es nicht auslöst.
+- **Kamera:** mit dem Baustein `cam` ein Bild für die [Kamerasicht](../terminal_content/details/kamerasicht.md).
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+    L["Liste des<br/>Erfassungssystems"] --> X{"Ziel von<br/>SetAimTarget<br/>in der Liste?"}
+    X -- ja --> A[ausrichten]
+    X -- nein --> F{"Auswahl folgen?<br/>bFollowDetectionSelection"}
+    F -- ja --> A
+    F -- nein --> R["nach ReturnToRestDelay<br/>zurück in Ruhelage"]
+    A --> Z{Sperrzone?}
+    Z -- frei --> Fire["Fire: Effekt, Rückstoß,<br/>Hülse, Projektil"]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class L,X,F,R,Z s
+    class A,Fire go
+```
+
+Ziele, Sperrzonen und die ganze Auslöse-Kette: [Ziele und Auslösen](details/ziele-und-ausloesen.md).
+
+## Kompatible Presets
+
+```mermaid
+flowchart LR
+    me((🗼 Turmsystem))
+    det[📡 Erfassungssystem] -- "DetectedActors,<br/>SelectedTarget" --> me
+    term[🖥️ Terminal] -- SetAimTarget --> me
+    me -- "Kamerabild (cam)" --> cam[🪟 Kamerasicht]
+    me -- "Ammo, Heat, Yaw …" --> val[🪟 Werteliste, Live-Status]
+    me -. Projektil .-> hp[❤️ Lebenspunkte]
+    pow[⚡ Energie] -. PowerDraw .-> me
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class me self
+    class det,term,cam,val partner
+    class hp,pow optional
+```
+
+| Preset | Verbindung | Einstellen |
+|---|---|---|
+| [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst das erste am Actor |
+| [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget` | `bAutoHandOver`, `TurretFilter` am Terminal |
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
+| [❤️ Lebenspunkte](../health/README.md) | Projektile mit Unreal-Schaden treffen Zonen | `ProjectileClass` |
+| [⚡ Energie](../power/README.md) | Last über die Systembasis | `PowerDraw` |
+
+## Bausteine
+
+| Baustein | | Was er bringt |
+|---|:-:|---|
+| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, Event `OnAimTargetChanged` |
+| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen. `Fire`, `CanFire`, `GetFireBlockReason`, Event `OnFired` |
+| **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
+| **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
+| **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
+| **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets, Achsgrenzen, Zonen, Ziellinie im Viewport. `LogTurret`, `LogSockets` |
+| **Kamera für Terminal** `cam` | | allgemeiner Baustein, siehe [Kamera](details/kamera.md) |
+
+Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Ziele immer vom Erfassungssystem.
+
+## Einstellungen
+
+| Ich will … | Einstellung | Wo |
+|---|---|---|
+| Sockets anlegen | Knopf **Create Sockets From Meshes** | *Turret › Sockets* |
+| Drehbereich und Tempo links/rechts | Socket *Gierachse*: `MinAngle`, `MaxAngle` (−180/180 = rundum), `Speed`, `Acceleration` | *Turret › Sockets* |
+| Höhenbereich | Socket *Nickachse*, gleiche Felder, positiv = nach oben | *Turret › Sockets* |
+| Rückstoß | Socket *Rückstoß*: `RecoilDistance`, `RecoilTime`, `RecoilReturnTime` | *Turret › Sockets* |
+| Klappe | Socket *Scharnier*: `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `bOpenWhileReloading` | *Turret › Sockets* |
+| Effekt am Austrittspunkt | `EffectType` (Niagara, Volumen, Actor, nur Sound), `Sound` | *Turret › Sockets* |
+| welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
+| nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
+| schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
+| Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd, alle zugleich) | *Turret › Fire* |
+| selbst auslösen | `bAutoFire` an | *Turret › Fire* |
+| Magazin und Nachladen | `MaxAmmo` (30), `ReloadTime` (3 s), `bAutoReload` | *Turret › Ammo* |
+| Hitze | `HeatPerShot` (0,08), `CoolingRate` (0,25), `CooledBelow` (0,3) | *Turret › Heat* |
+| Bereich sperren (z. B. Brücke) | `BlockZones`: `YawFrom`, `YawTo`, `PitchFrom`, `PitchTo`, Modus | *Turret › Zones* |
+
+## Konsole und Debug
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.Turret.List` | Ziel, Winkel, ausgerichtet, Ruhelage, Zustand, Munition, Hitze, Sperrgrund |
+| `bcs.Turret.Sockets` | Meshes unter der Komponente, jeder Socket mit Typ, Effektart, gefunden ja/nein |
+| `bcs.Turret.Targets` | welches Erfassungssystem, welche Actors erlaubt |
+| `bcs.Turret.Aim <Name>` / `.AimClear` / `.Rest` | auf erfassten Actor ausrichten / frei, sofort Ruhelage |
+| `bcs.Turret.Fire` / `.Reload` | einmal auslösen (sonst der Grund) / nachladen |
+| `bcs.Turret.Hinge <Socket> <0\|1>` / `.Recoil` | Klappe / Rückstoß testen |
+| `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
+| `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Kamera (mit `cam`) |
+| `bcs.Turret.Debug 1` | Sockets, Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Ziellinie |
+
+Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTurret()`. Nicht in Shipping-Builds.
+
+## Mehr dazu
+
+| Seite | Inhalt |
+|---|---|
+| [Aufbau in Blender und Blueprint](details/aufbau.md) | Empties, Hierarchie, Socket-Typen, Umstieg von älteren Versionen |
+| [Ziele und Auslösen](details/ziele-und-ausloesen.md) | Zielregeln, Sperrzonen, Auslöse-Kette, Rückstoß pro Rohr |
+| [Effekte](details/effekte.md) | Niagara, Volumen (VDB) oder Actor an Mündung und Auswurf |
+| [Kamera](details/kamera.md) | `SOCKET_Camera`, Gizmo im Viewport, Kamerasicht im Terminal |
+| [Fehlersuche](details/fehlersuche.md) | typische Fehler und wie man sie findet |

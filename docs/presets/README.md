@@ -1,149 +1,112 @@
-# Presets auf einen Blick
+# Presets
 
-Ein Preset ist eine Vorlage für eine Unreal-Klasse. Du wählst es in der App, schaltest Bausteine an oder aus und schreibst die Klasse ins Projekt. Alle Werte stellst du danach im **Details-Panel** des Blueprints ein.
-
-**Weiterlesen:** [Einrichtung und Verbindungen](setup.md) · [Kurzreferenz](kurzreferenz.md) (alle Properties, Funktionen, Konsolenbefehle) · [Systembasis und allgemeine Bausteine](bausteine.md) · [Multiplayer](multiplayer.md)
-
-## So hängt alles zusammen
-
-```mermaid
-flowchart LR
-    Figur[Spielfigur] -- E --> Platz[Terminal-Platz]
-    Platz -- Tasten --> Bewegung[Schiffsbewegung]
-    Erfassung[Erfassungssystem] -- Kontakte --> Terminal
-    Terminal -- Auswahl --> Erfassung
-    Terminal -- Ziel --> Turm[Turmsystem]
-    Erfassung -- Liste --> Turm
-    Bewegung -- Fahrt, Kurs --> Terminal
-    Drohne[Drohnenkamera] -- Zustand --> Terminal
-    Health[Lebenspunkte] -- Zustand --> Terminal
-```
+Ein **Preset** ist eine Vorlage für eine Unreal-Klasse. In der App wählst du es aus, schaltest Bausteine an oder aus und schreibst die Klasse ins Projekt. Alle Werte stellst du danach im **Details-Panel** des Blueprints ein.
 
 Klassen kennen sich nicht direkt. Sie lesen Werte **per Name** aus der `Data`-Struct der anderen Klasse. Darum kann man jede Klasse weglassen oder durch eine eigene ersetzen.
 
+## Landkarte
+
+```mermaid
+flowchart LR
+    subgraph S["🚢 Schiff und Steuerung"]
+        direction TB
+        crew[🧍 Spielfigur] -- E --> station[🪑 Terminal-Platz] -- Tasten --> ship[🚢 Schiffsbewegung]
+        drone[🛸 Drohnenkamera]
+    end
+    subgraph Y["⚙️ Systeme"]
+        direction TB
+        det[📡 Erfassungssystem] -- Kontakte --> tur[🗼 Turmsystem]
+        hp[❤️ Lebenspunkte]
+        nav[🧭 Navigation] -. Kurs .-> drv[🚀 Antrieb]
+        pow[⚡ Energie]
+    end
+    subgraph B["🖥️ Bedienung"]
+        direction TB
+        term[🖥️ Terminal] === cont[🪟 Terminal-Inhalt]
+        disp[📟 Anzeige]
+    end
+
+    S -- "Kurs, Fahrt, Drohne" --> B
+    Y -- "Kontakte, Zustand, Kamerabild" --> B
+    B -- "Auswahl, Ziel" --> Y
+
+    classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class S,Y,B grp
+    class crew,station,ship,drone,det,tur,hp,pow,nav,drv,term,cont,disp pre
+```
+
+Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
+
+## Alle Presets
+
+**Multiplayer:** 🟢 ja · 🟡 eingeschränkt · 🔴 nein · ⚪ lokal ([was das heißt](_gemeinsam/multiplayer.md))
+
+### 🚢 Schiff und Steuerung
+
+| | Preset | Was es macht | Grundtyp | MP |
+|---|---|---|---|:-:|
+| 🚢 | [**Schiffsbewegung**](ship_movement/README.md) | Fährt und lenkt ein Schiff mit Maschine, Ruder und Krängung, mit Wasserphysik oder ohne | Actor Component | 🟡 |
+| 🪑 | [**Terminal-Platz**](terminal_station/README.md) | Sitzplatz an einer Konsole: E drücken, Kamera fährt hin, Tasten gehen ans Schiff, Alt holt den Mauszeiger | Scene Component | 🔴 |
+| 🛸 | [**Drohnenkamera**](drone_camera/README.md) | Kamera steigt vom Schiff auf, umkreist es mit Zoom oder fliegt frei in einem Bereich | Scene Component | ⚪ |
+| 🧍 | [**Spielfigur**](crew_character/README.md) | Ego-Figur, die ruhig auf einem fahrenden Deck läuft und Plätze benutzt | Character | 🟡 |
+
+### ⚙️ Systeme
+
+| | Preset | Was es macht | Grundtyp | MP |
+|---|---|---|---|:-:|
+| 📡 | [**Erfassungssystem**](detection/README.md) | Findet Actors in Reichweite, sortiert nach Entfernung, hält eine Auswahl | Scene Component | 🟢 |
+| 🗼 | [**Turmsystem**](turret/README.md) | Richtet bewegliche Teile auf ein erfasstes Ziel aus, löst aus, mit Munition, Hitze, Sperrzonen | Scene Component | 🟡 |
+| ❤️ | [**Lebenspunkte und Schaden**](health/README.md) | Trefferzonen pro Mesh mit Panzerung, Schadensstufen und Zerstörung | Actor Component | 🟢 |
+| ⚡ | [**Energie**](power/README.md) | Energiekern mit Leistung, Last und Überlast-Abschaltung | Actor Component | 🟢 |
+| 🧭 | [**Navigation**](nav/README.md) | Wegpunkte, Kurs, Autopilot-Schalter, Kollisionswarnung. Bewegt selbst nichts | Actor Component | 🟢 |
+| 🚀 | [**Antrieb**](drive/README.md) | Einfacher Schub mit Treibstoff und Boost für Fahrzeuge ohne Wasserphysik | Actor Component | 🟡 |
+
+### 🖥️ Bedienung (Widgets)
+
+| | Preset | Was es macht | Grundtyp | MP |
+|---|---|---|---|:-:|
+| 🖥️ | [**Terminal**](terminal/README.md) | Bildschirm mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt. Hält die gemeinsame Auswahl | User Widget | 🟡 |
+| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht oder Werteliste | User Widget | 🟡 |
+| 📟 | [**Anzeige**](display/README.md) | Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt | User Widget | ⚪ |
+
+### 📦 Sonstiges
+
+| | Preset | Was es macht | Grundtyp | MP |
+|---|---|---|---|:-:|
+| 📦 | [**Leer**](none/README.md) | Keine Themen-Funktionen, nur Systembasis und allgemeine Bausteine. Für eigene Objekte und Prototypen | Actor | 🟢 |
+
+## Gemeinsam für alle
+
+| Seite | Inhalt |
+|---|---|
+| 🛠️ [Einrichtung](_gemeinsam/einrichtung.md) | Vom Preset zur Klasse im Spiel: Ablauf, Module in der `.Build.cs`, Kurzname, Tasten |
+| 🔗 [Verbindungen](_gemeinsam/verbindungen.md) | Wer liest was von wem und wo man es einstellt, Beispiel eines ganzen Schiffs |
+| 🧩 [Bausteine](_gemeinsam/bausteine.md) | Systembasis und allgemeine Bausteine, die in fast jedes Preset passen |
+| 🌐 [Multiplayer](_gemeinsam/multiplayer.md) | Was mit Replikation geht und was noch fehlt |
+| 🧪 [Beispielprojekt ShipTest](_gemeinsam/beispielprojekt-shiptest.md) | Ein ganzes Schiff von Grund auf, Schritt für Schritt über alle beteiligten Presets |
+
 ## Für jede Klasse gleich
 
-- **An/Aus (Components):** `bStartEnabled` im Editor, `bcs.<Kurzname>.Enable 0|1` in der Konsole.
-- **Debug:** CVar `bcs.<Kurzname>.Debug 1` zeichnet Infos im Viewport, `bcs.<Kurzname>.List` schreibt den Zustand ins Log. Nicht in Shipping-Builds.
-- **Tasten:** Klassen mit Eingaben legen ihre Input Actions selbst an (Knopf *Create Input Assets*).
+| Was | Wie |
+|---|---|
+| **An/Aus** (Components) | `bStartEnabled` im Editor, `bcs.<Kurzname>.Enable 0\|1\|toggle` in der Konsole |
+| **Debug** | CVar `bcs.<Kurzname>.Debug 1` zeichnet im Viewport, `bcs.<Kurzname>.List` schreibt den Zustand ins Log, `Log…()` aus Blueprints. Nicht in Shipping-Builds |
+| **Filter** | Fast jeder Befehl nimmt am Ende `[ActorFilter]`: nur Besitzer, deren Name den Text enthält |
+| **Tasten** | Klassen mit Eingaben legen ihre Input Actions selbst an: Knopf *Create Input Assets* oder `bcs.<Kurzname>.CreateInput` |
 
----
+Der **Kurzname** ist der Klassenname ohne `Component`, `Widget`, `Actor`, `Content`, `Character` oder `Pawn`: aus `ShipMovementComponent` wird `ShipMovement`.
 
-## Schiff und Steuerung
+## So ist diese Doku aufgebaut
 
-### Schiffsbewegung · [Details](schiff-und-figur.md#schiffsbewegung)
+```text
+docs/presets/
+ ├─ README.md                 diese Übersicht
+ ├─ <preset-id>/
+ │   ├─ README.md             das Preset auf einer Seite
+ │   └─ details/              Vertiefung: Setup im Beispielprojekt, einzelne Funktionen
+ ├─ _gemeinsam/               was für alle Presets gilt
+ └─ _vorlage/                 Vorlage für ein neues Preset
+```
 
-Fährt und lenkt ein Schiff mit Maschine, Ruder und Krängung.
-
-- **Wofür:** jedes fahrbare Wasserfahrzeug, mit Water-Plugin oder ohne.
-- **Im Editor:** `MaxSpeedKnots` Höchstfahrt · `AccelerationTime` wie träge es anfährt · `TurningCircleDiameter` wie eng es dreht · `MaxHeelAngle` Schräglage in der Kurve · `MoveMode` Physik oder kinematisch · `RollDamping`/`PitchDamping` gegen Schaukeln.
-- **Verbindung:** bekommt Tasten vom Terminal-Platz, liefert Fahrt, Kurs, Ruder und Krängung an HELM.
-
-### Terminal-Platz · [Details](schiff-und-figur.md#terminal-platz-possessbar)
-
-Ein Sitzplatz an einer Konsole. Die Figur drückt E, die Kamera fährt an den Platz.
-
-- **Wofür:** Brücke, Steuerstand, jede Konsole, an der man etwas bedient.
-- **Im Editor:** Lage der Komponente = Kameraposition · `ControlFilter` welche Komponenten gesteuert werden · `LookYawLimit`/`LookPitchLimit` Umsehen begrenzen · `ExitOffset` wo man beim Verlassen landet.
-- **Verbindung:** gibt die Tasten an alle Komponenten mit `IBcsControllable` weiter (z. B. Schiffsbewegung). Die Spielfigur findet ihn über `IBcsInteractable`.
-
-### Drohnenkamera · [Details](schiff-und-figur.md#drohnenkamera)
-
-Kamera, die vom Schiff aufsteigt, es umkreist oder frei fliegt.
-
-- **Wofür:** Außenansicht des eigenen Schiffs.
-- **Im Editor:** Lage der Komponente = Startpunkt · `OrbitDistance`, `MinDistance`, `MaxDistance` Zoom · `bFollowShipYaw` dreht mit dem Schiff · `FreeAreaExtent` Bereich im freien Flug.
-- **Verbindung:** HELM zeigt ihren Zustand und kann sie starten (`ToggleDrone`).
-
-### Spielfigur · [Details](schiff-und-figur.md#spielfigur-ego-perspektive)
-
-Ego-Figur, die ruhig auf einem fahrenden Deck läuft.
-
-- **Wofür:** Crew an Bord, Erkunden des Schiffs.
-- **Im Editor:** `WalkSpeed`/`SprintSpeed` · `InteractDistance` Reichweite für E · `bCameraFollowsDeckTilt` Kamera neigt sich mit dem Deck.
-- **Verbindung:** benutzt alles mit `IBcsInteractable`, z. B. den Terminal-Platz.
-
-## Systeme
-
-### Erfassungssystem · [Details](erfassung.md)
-
-Findet Actors in Reichweite, sortiert nach Entfernung, und hält eine Auswahl.
-
-- **Wofür:** Kontakte für Terminal und Turmsystem liefern.
-- **Im Editor:** `ScanRadius` Reichweite · `TargetTag` oder `TargetClass` was erfasst wird · `ScanInterval` wie oft gesucht wird · `bAutoSelect` nächsten Kontakt automatisch wählen.
-- **Verbindung:** liefert `DetectedActors` und `SelectedTarget` an Turmsystem und Terminal. Das Terminal setzt die Auswahl zurück.
-
-### Turmsystem · [Details](turm.md)
-
-Richtet bewegliche Teile auf ein Ziel aus und löst aus, mit Munition und Überhitzung.
-
-- **Wofür:** drehbare Aufbauten mit Gier- und Nickachse, Rückstoß, Klappen, Effekten.
-- **Im Editor:** `Sockets` (Knopf *Create Sockets From Meshes*) mit Drehbereich und Tempo pro Achse · `FireRate`, `FirePattern` · `MaxAmmo`, `ReloadTime` · `BlockZones` Bereiche ohne Auslösen · `bFollowDetectionSelection` folgt der Auswahl.
-- **Verbindung:** nimmt nur Ziele aus der Liste eines Erfassungssystems (`DetectionSource`). Bekommt sein Ziel vom Terminal.
-
-### Lebenspunkte und Schaden · [Details](health.md)
-
-Trefferzonen pro Mesh mit Panzerung, Schadensstufen und Zerstörung.
-
-- **Wofür:** alles, was beschädigt werden kann.
-- **Im Editor:** `Zones` (Knopf *Create Zones From Meshes*) · pro Zone `MaxHealth`, `bCritical`, `Stages` (Ersatz-Mesh, Rauch) · `DestroyOwnerAfter` an der Komponente.
-- **Verbindung:** liefert `HealthRatio` und `bDead`, die HELM und Live-Status anzeigen. Nimmt auch normalen Unreal-Schaden an (`ApplyPointDamage`, `ApplyRadialDamage`).
-
-### Energie · [Details](energie.md)
-
-Energiekern mit Leistung, Last und Überlast-Abschaltung.
-
-- **Wofür:** ein einfaches Energienetz an Bord.
-- **Im Editor:** `MaxOutput` Leistung · `OverloadFactor` ab wann abgeschaltet wird.
-- **Verbindung:** Verbraucher melden ihre Last mit `RegisterLoad` an. Jedes System hat dafür `PowerDraw`.
-
-### Navigation · [Details](navigation.md)
-
-Wegpunkte, Kurs, Autopilot-Schalter und Kollisionswarnung.
-
-- **Wofür:** Kursinfo für Anzeige, KI oder Autopilot. Bewegt selbst nichts.
-- **Im Editor:** `Waypoints` · `AcceptRadius` ab wann ein Wegpunkt erreicht ist · `WarnDistance`.
-- **Verbindung:** andere Klassen lesen `CurrentWaypoint`, `Heading` und `bCollisionWarning`.
-
-### Antrieb · [Details](antrieb.md)
-
-Einfacher Schub mit Treibstoff und Boost.
-
-- **Wofür:** Fahrzeuge ohne Wasserphysik, schnelle Prototypen.
-- **Im Editor:** `MaxSpeed` · `Acceleration` · `FuelCapacity`, `BurnRate`.
-- **Verbindung:** liefert `CurrentSpeed`, `Throttle`, `FuelRatio` für Anzeigen. Für Schiffe besser die Schiffsbewegung.
-
-## Bedienung (Widgets)
-
-### Terminal · [Details](terminal.md)
-
-Bedienpult mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt.
-
-- **Wofür:** Konsolen, Cockpits, Steuerstände.
-- **Im Editor:** `Windows` (pro Fenster Position, Inhalte, Taste) · `TargetActor`/`TargetActorTag` welches Schiff · `bAutoHandOver` Auswahl ans Turmsystem geben · `FrameColor`.
-- **Verbindung:** hält die gemeinsame Auswahl für alle Fenster, gibt sie an Erfassungs- und Turmsystem weiter.
-
-### Terminal-Inhalt · [Details](terminal.md#inhalte)
-
-Ein Inhalt für ein Terminal-Fenster. Pro Klasse ein Typ: **Kontaktkarte**, **Lageanzeige**, **Live-Status** oder **HELM**.
-
-- **Wofür:** Karte mit Kontakten, Kurs und Fahrt, Zustand aller Systeme, Steuerstand.
-- **Im Editor:** `Label` Name im Reiter · Karte: `MapRange`, `bHeadingUp` · HELM: *Helm › Parts* Teile an/aus, Farben · Status: `DamagedBelow`.
-- **Verbindung:** liest über das Terminal. Karte nutzt das Erfassungssystem, HELM die Schiffsbewegung und Drohnenkamera, Status alle Systeme.
-
-### Anzeige · [Details](anzeige.md)
-
-Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt.
-
-- **Wofür:** einfache HUD-Elemente und Instrumente.
-- **Im Editor:** Quelle und Felder im Baustein *Werte lesen von …* (in der App) · Layout im UMG-Designer.
-- **Verbindung:** liest die `Data` einer beliebigen Klasse. Textfeld `<Wert>Text` wird automatisch befüllt.
-
-## Sonstiges
-
-### Leer · [Details](leer.md)
-
-Keine Themen-Funktionen, nur Systembasis und [allgemeine Bausteine](bausteine.md).
-
-- **Wofür:** eigene Objekte und Prototypen für neue Presets.
-- **Verbindung:** frei über *Werte lesen von …* und *Ziele finden*.
+Jedes neue Preset bekommt genau diese Struktur. Regeln und Vorlage: [Vorlage für neue Presets](_vorlage/README.md), Konvention in [CONTRIBUTING](../../CONTRIBUTING.md#doku-für-presets).

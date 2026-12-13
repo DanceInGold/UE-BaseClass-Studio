@@ -1,6 +1,6 @@
 # Konzept: Terminal mit Fenstern, wechselbaren Inhalten und Kameras
 
-> **Status:** abgestimmt. Schritt 1 (Fenster, Kern, Inhalte Karte, Lage, Status) ist umgesetzt, siehe [Preset Terminal](../presets/terminal.md). Schritte 2 bis 4 folgen.
+> **Status:** abgestimmt. Schritt 1 (Fenster, Kern, Inhalte Karte, Lage, Status) ist umgesetzt, siehe [Preset Terminal](../presets/terminal/README.md). Schritte 2 bis 4 folgen.
 > **Baut auf:** Terminal aus PR 7 (Module `tm_*`), `TargetActorTag` und Turmsystem mit Blender-Sockets aus PR 9.
 
 ## Ziel
@@ -280,7 +280,7 @@ Blueprint: `LogTerminal()` (jetzt mit Fenstern), `LogContent()` pro Inhalt, `Log
 
 ## 8. Umstieg vom heutigen Terminal
 
-Das heutige Terminal ist noch nicht im Einsatz. Empfehlung: **sauberer Schnitt** auf Preset-Version 2. Die Kartenlogik, Lageanzeige und Status ziehen fast unverändert in die Inhalte um, `tm_core` und `tm_aim` bleiben im Terminal. Die Anleitungen (`docs/presets/terminal.md`, `docs/anleitungen/terminal-helm-test.md`) werden auf Fenster umgeschrieben. Ein alter Widget-Blueprint mit `ContactMap` muss danach neu auf ein Fenster mit Inhalt *Karte* gestellt werden.
+Das heutige Terminal ist noch nicht im Einsatz. Empfehlung: **sauberer Schnitt** auf Preset-Version 2. Die Kartenlogik, Lageanzeige und Status ziehen fast unverändert in die Inhalte um, `tm_core` und `tm_aim` bleiben im Terminal. Die Anleitungen (heute `docs/presets/terminal/` und `docs/presets/terminal_content/`) werden auf Fenster umgeschrieben. Ein alter Widget-Blueprint mit `ContactMap` muss danach neu auf ein Fenster mit Inhalt *Karte* gestellt werden.
 
 ## 9. Umsetzung in Schritten
 

@@ -1,0 +1,130 @@
+# 🪟 Terminal-Inhalt
+
+> Ein Inhalt für ein Fenster des [Terminals](../terminal/README.md). Pro Klasse genau ein Typ: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht oder Werteliste.
+
+| Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
+|---|---|---|---|:-:|---|
+| `terminal_content` | User Widget (`Abstract`) | `TerminalMapContent` | `TerminalMap` | 🟡 | `UMG`, `Slate`, `SlateCore`, `InputCore` |
+
+🟡 Anzeige lokal, was das Terminal mit einer Auswahl macht, wirkt nur mit Authority.
+
+## Was es macht
+
+| | Typ | Zeigt | Liest |
+|---|---|---|---|
+| 🗺️ | [**Kontaktkarte**](details/kontaktkarte.md) | runde, zoombare Karte mit Kontakten, Klick wählt | `DetectedActors` |
+| 🧭 | **Lageanzeige** | Position, Lage, Kurs, Fahrt, Ruder, Fahrstufe | Transformation, `RudderAngle`, `Throttle` |
+| 🩺 | **Live-Status** | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `HealthRatio`, `bDead` |
+| 🎛️ | [**HELM**](details/helm.md) | Steuerstand: Kompass, Krängung, Ruder, Fahrhebel, Drohne | Schiffsbewegung, Drohnenkamera |
+| 📷 | [**Kamerasicht**](details/kamerasicht.md) | Kamerabild mit Markierung des gewählten Kontakts | jede Klasse mit `cam` |
+| 📋 | [**Werteliste**](details/werteliste.md) | beliebige Ausgaben als Zeilen *Name Wert Einheit* | jede Ausgabe jeder Klasse |
+
+Funktioniert auch **ohne Terminal** (*Create Widget*, *Add to Viewport*), dann mit eigenem `TargetActor`, `RefreshInterval` und eigener Auswahl.
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+    T[🖥️ Terminal] -- "Quellen (Source-Filter),<br/>Auswahl, Takt" --> C[Inhalt<br/>tc_core]
+    C --> V{sichtbar?}
+    V -- ja --> R[Werte per Name lesen<br/>und zeichnen]
+    V -- nein --> P[pausiert,<br/>Zustand bleibt]
+    R -- "Klick: SetTerminalSelection" --> T
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef core fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class T,V,R,P s
+    class C core
+```
+
+Werte kommen per Name, erst aus der `Data`-Struct einer generierten Klasse, dann aus eigenen Properties einer Komponente. Textfelder und Bereiche im Layout sind `BindWidgetOptional`: Gibt es ein Element mit genau dem Namen, wird es befüllt, sonst zeichnet der Inhalt selbst.
+
+## Kompatible Presets
+
+```mermaid
+flowchart LR
+    me((🪟 Terminal-Inhalt))
+    term[🖥️ Terminal] === me
+    det[📡 Erfassungssystem] -- Kontakte --> me
+    sm[🚢 Schiffsbewegung] -- "Kurs, Fahrt, Ruder" --> me
+    dc[🛸 Drohnenkamera] -- DroneState --> me
+    hp[❤️ Lebenspunkte] -- "HealthRatio, bDead" --> me
+    tur[🗼 Turmsystem] -- "Kamera, Ammo, Heat" --> me
+    any[jede Klasse] -. Ausgaben .-> me
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class me self
+    class term,det,sm,dc,hp,tur partner
+    class any optional
+```
+
+| Preset | Gelesen von | Einstellen |
+|---|---|---|
+| [🖥️ Terminal](../terminal/README.md) | allen, liefert Quellen und Auswahl | `Windows` › `Contents` |
+| [📡 Erfassungssystem](../detection/README.md) | Kontaktkarte, Kamerasicht (Markierung) | `ContactListField` |
+| [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige | Feldnamen unter *Helm › Erweitert* |
+| [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
+| [❤️ Lebenspunkte](../health/README.md) | HELM, Live-Status | `DamagedBelow` |
+| [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste | Baustein `cam`, `Source` |
+
+## Bausteine
+
+Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für einen anderen Typ in der App *Kontaktkarte* aus- und den gewünschten einschalten.
+
+| Baustein | | Was er bringt |
+|---|:-:|---|
+| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, Events `OnContentRefreshed`, `OnContentShownChanged` |
+| **Inhalt: Kontaktkarte** `tc_map` | ✓ | Karte, Zoom, Klick wählt. Layout optional `ContactMap`, `ContactListText`, `SelectedContactText` |
+| **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
+| **Inhalt: Live-Status** `tc_status` | | `DamagedBelow`, `GetSystemStatus`. Layout optional `StatusListText` |
+| **Inhalt: HELM** `tc_helm` | | Steuerstand, Teile einzeln abschaltbar, eigene Bilder, `ToggleDrone`, `SwitchDroneMode` |
+| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, `NextCamera` |
+| **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
+| **Debug und Konsolenbefehle** `tc_debug` | ✓ | Statuszeile pro Inhalt, `Log<Kurzname>()` |
+
+## Einstellungen
+
+| Ich will … | Einstellung | Wo |
+|---|---|---|
+| Name im Reiter | `Label` | *Content* |
+| nur dieser Inhalt dunkler | `Brightness` | *Content* |
+| nur eine Komponente zeigen (z. B. vorderer Turm) | `Source` im Fenster-Eintrag des Terminals | Terminal › *Windows* |
+| Kartenmaßstab | `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5) | *Map* |
+| Karte Norden oben | `bHeadingUp` aus | *Map* |
+| Kompassrose Norden oben | `bRoseHeadingUp` aus | *Helm* |
+| HELM-Teile ausblenden | `bShowTape`, `bShowRose`, `bShowHeel`, `bShowRudder`, `bShowThrottle`, `bShowInfo` | *Helm › Parts* |
+| eigene Symbole | `ShipImage`, `ContactImage` bzw. `HullImage`, `ShipImage`, `RoseImage` | *Map › Images*, *Helm › Images* |
+| ab wann „beschädigt“ | `DamagedBelow` (0,5) | *Status* |
+| Lageanzeige liest andere Werte | `RudderField`, `ThrottleField` | *Navigation* |
+| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C) | *Camera View* |
+| Zeilen der Werteliste | `Rows`, `Decimals` (1), `MissingText` („-“), `ValueFont` | *Values* |
+
+## Konsole und Debug
+
+`<Inhalt>` ist der Kurzname der Klasse: `TerminalMapContent` → `TerminalMap`.
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.<Inhalt>.List [Filter]` | Zustand und Werte dieses Inhaltstyps |
+| `bcs.<Inhalt>.Refresh [Filter]` | sofort neu lesen, auch unsichtbar |
+| `bcs.<Inhalt>.Brightness <Wert>` | Helligkeit dieses Typs |
+| `bcs.TerminalMap.Zoom <in\|out\|Meter>` | Karten zoomen |
+| `bcs.TerminalHelm.Drone [toggle\|mode]` | Drohne starten, holen, Modus wechseln |
+| `bcs.TerminalCamera.NextCamera` | nächste Kamera |
+| `bcs.TerminalValues.List` | jede Zeile mit Wert und Quelle oder `NOT FOUND in any source` |
+| `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, Karte mit Klickradius, HELM mit Kurs, Fahrt, Ruder, Krängung |
+
+Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Builds.
+
+## Mehr dazu
+
+| Seite | Inhalt |
+|---|---|
+| [Kontaktkarte](details/kontaktkarte.md) | Darstellung, Zoom, Wählen, eigene Optik |
+| [HELM](details/helm.md) | Aufbau des Steuerstands, eigene Aufteilung, Feldnamen |
+| [Kamerasicht](details/kamerasicht.md) | welche Kamera, Kosten, Overlay, Tasten |
+| [Werteliste](details/werteliste.md) | Zeilen aus dem Dropdown, Anzeige nach Typ |
+| [Eigene Bilder](details/eigene-bilder.md) | Symbole durch eigene Texturen ersetzen |
+| [Setup im ShipTest](../terminal/details/setup-shiptest.md) | HELM und Live-Status am Bildschirm der Brücke |
