@@ -1364,3 +1364,26 @@ describe('Hülsen am Auswurf (tu_fire)', () => {
     expect(file(r.files, 'Generated/BCS_SharedTypes.h')).not.toContain('CasingMesh');
   });
 });
+
+describe('Scharnier öffnet beim Auslösen (tu_fire)', () => {
+  it('öffnet nach Verzögerung, hält offen und schließt in einstellbarer Zeit', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
+    for (const f of ['bool bOpenOnFire = false;', 'float FireOpenDelay = 0.f;', 'float FireOpenTime = 0.1f;', 'float FireHoldTime = 0.3f;', 'float FireCloseTime = 0.3f;']) expect(shared).toContain(f);
+    expect(cpp).toContain('PlayFireHinges(NAME_None);\n\t++ShotCounter;');
+    expect(cpp).toContain('UpdateFireHinges(DeltaTime);');
+    expect(cpp).toContain('HingeSpeed = Span / Config.FireOpenTime;');
+    expect(cpp).toContain('if (!(bReloading && Config.bOpenWhileReloading))');
+    expect(cpp).toContain('TEXT("bcs.Turret.HingeFire")');
+  });
+
+  it('ohne Auslösen gibt es die Felder nicht', () => {
+    const spec = disableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 'tu_fire').spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    expect(file(r.files, 'Generated/BCS_SharedTypes.h')).not.toContain('bOpenOnFire');
+    expect(file(r.files, 'Generated/TurretComponentBase.cpp')).not.toContain('Span / Config.FireOpenTime');
+  });
+});

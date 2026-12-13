@@ -45,7 +45,7 @@ flowchart LR
     A -- ja --> H{nicht<br/>überhitzt?}
     H -- ja --> Z{keine<br/>Sperrzone?}
     Z -- ja --> Aim{ausgerichtet?<br/>bRequireAim}
-    Aim -- ja --> Y["Effekt, Sound, Rückstoß,<br/>Hülse, Projektil, OnFired"]
+    Aim -- ja --> Y["Effekt, Sound, Rückstoß,<br/>Klappe, Hülse, Projektil, OnFired"]
     R & O & A & H & Z & Aim -- nein --> X[GetFireBlockReason]
 
     classDef ok fill:#2563eb,stroke:#1e40af,color:#ffffff
@@ -59,3 +59,31 @@ flowchart LR
 ## Rückstoß und Rohre
 
 Ein Rückstoß gehört zu den Austrittspunkten auf seinem Rohr. Bei *abwechselnd* gleitet also nur das Rohr zurück, das gerade auslöst. Ein Rückstoß ohne Austrittspunkt auf seinem Rohr spielt bei jeder Auslösung.
+
+## Klappe beim Auslösen
+
+Ein Socket *Scharnier* mit `bOpenOnFire` öffnet sich bei jedem Schuss und schließt danach wieder, z. B. eine Mündungsklappe oder ein Lüftungsschlitz. Ein Schuss, während sie offen ist, hält sie länger offen.
+
+```mermaid
+flowchart LR
+    S["Schuss"] --> W["warten<br/>FireOpenDelay"]
+    W --> O["öffnen<br/>FireOpenTime"]
+    O --> H["offen halten<br/>FireHoldTime"]
+    H --> C["schließen<br/>FireCloseTime"]
+    S2["weiterer Schuss"] -. "Haltezeit neu" .-> H
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class W,O,H,C s
+    class S,S2 go
+```
+
+| Einstellung (Eintrag › *Hinge*) | Standard | Wirkung |
+|---|---|---|
+| `bOpenOnFire` | aus | bei jedem Schuss öffnen |
+| `FireOpenDelay` | 0 s | Wartezeit vom Schuss bis zum Öffnen |
+| `FireOpenTime` | 0,1 s | Dauer des Öffnens, 0 = `HingeSpeed` |
+| `FireHoldTime` | 0,3 s | bleibt so lange offen nach dem letzten Schuss |
+| `FireCloseTime` | 0,3 s | Dauer des Schließens, 0 = `HingeSpeed` |
+
+Winkel kommen aus `ClosedAngle` und `OpenAngle`. Mit `bOpenWhileReloading` bleibt die Klappe beim Nachladen offen. Testen ohne Schuss: `bcs.Turret.HingeFire all`, Phase steht in `bcs.Turret.Sockets` (`fire phase` 0 ruhig, 1 warten, 2 öffnen, 3 offen, 4 schließen).
