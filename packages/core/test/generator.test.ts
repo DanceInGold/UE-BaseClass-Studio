@@ -1412,3 +1412,14 @@ describe('Weiche Bewegungen und zurückfallende Effekte (tu_core)', () => {
     expect(cpp).toContain('UpdateTrailingEffects(DeltaTime);');
   });
 });
+
+describe('Nickachse zielt unabhängig von der Gierachse (tu_core)', () => {
+  it('rechnet die Höhe über der Turmebene, nicht nur in der Nickebene', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
+    expect(cpp).toContain('if (Sockets[Index].Type == ETurretSocketType::PitchAxis)');
+    expect(cpp).toContain('const double Horizontal = FMath::Sqrt(Along * Along + Across * Across);');
+    expect(cpp).toContain('return static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Height, Horizontal))) * Runtime.Sign;');
+  });
+});

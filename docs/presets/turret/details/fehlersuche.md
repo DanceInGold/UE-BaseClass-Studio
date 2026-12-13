@@ -12,6 +12,7 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | `pivot 0` bei einer Achse | kein Moving Part gewählt, oder das Teil ist die Root-Komponente. Unter eine andere Komponente hängen |
 | dreht falsch herum oder um die falsche Achse | [`SocketAxes`](../../_gemeinsam/socket-achsen.md) passt nicht zum Export. `bcs.Turret.SocketAxes` und `bcs.Turret.Debug 1` (rot = vorn) prüfen, sonst *Axis* und *Forward* am Socket |
 | Kamera schaut nach oben oder zur Seite | ebenfalls `SocketAxes` |
+| Nickachse kippt ganz nach oben oder unten, während der Turm sich zu einem Ziel hinter ihm dreht | behoben ab `tu_core` v8: die Höhe wird über der Turmebene gerechnet, nicht in der Nickebene. Klasse neu erzeugen |
 | Schiff ruckelt oder driftet, wenn der Turm dreht | Turmteile nicht physikneutral. `bcs.Turret.Physics` zeigt `can move the actor`, siehe [Physik](physik.md) |
 | `bcs.Turret.Aim` lehnt ab | Actor nicht in der Liste des Erfassungssystems. `bcs.Turret.Targets` zeigt die erlaubten |
 | löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, Sperrzone, nicht ausgerichtet |
