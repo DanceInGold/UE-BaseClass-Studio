@@ -1,0 +1,133 @@
+# 🖥️ Terminal
+
+> Bildschirm wie ein Computer: feste Fenster, deren Inhalt per Reiter, Taste oder Blueprint wechselt. Hält die gemeinsame Auswahl und gibt sie an Erfassungs- und Turmsystem weiter.
+
+| Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
+|---|---|---|---|:-:|---|
+| `terminal` | User Widget (`Abstract`) | `TerminalWidget` | `Terminal` | 🟡 | `UMG`, `Slate`, `SlateCore`, `InputCore` |
+
+🟡 Anzeige lokal, Auswahl und Übergabe nur mit Authority (Standalone, Listen-Server).
+
+## Was es macht
+
+- **Fenster:** fest positioniert (Standardposition oder eigener Bereich im Layout), nicht schließbar.
+- **Wechselbare Inhalte:** pro Fenster eine Liste von [Terminal-Inhalten](../terminal_content/README.md), der erste ist Standard.
+- **Schiff finden:** `TargetActor`, sonst Actor mit `TargetActorTag`, sonst eigener Pawn.
+- **Gemeinsame Auswahl:** ein Kontakt, den alle Fenster, das Erfassungssystem und das Turmsystem sehen.
+- **Helligkeit:** gegen überstrahlte Bildschirme in dunklen Räumen.
+- **Schnellstart in der App:** Terminal mit allen Standardinhalten und Fenster-Vorschau mit einem Klick.
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+    subgraph Actor["Schiff (ohne Possession)"]
+        E[📡 Erfassungssystem]
+        T[🗼 Turmsystem]
+        X[weitere Komponenten]
+    end
+    subgraph Terminal["🖥️ TerminalWidget"]
+        K["Kern: Actor, Takt,<br/>Auswahl, Übergabe"]
+        F1["Fenster Left<br/>HELM"]
+        F2["Fenster Right<br/>Status | Karte | Kamera"]
+    end
+    K --> F1 & F2
+    E -. Liste .-> F2
+    X -. Werte .-> F1
+    F2 -- Klick auf Kontakt --> K
+    K -- SelectTarget --> E
+    K -- SetAimTarget --> T
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef core fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class E,T,X,F1,F2 s
+    class K core
+    classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    class Actor,Terminal grp
+```
+
+Inhalt und Terminal kennen sich nur über `IBcsTerminalHost` und `IBcsTerminalContent`. Werte werden per Name gelesen. Im Takt werden nur **sichtbare** Inhalte aufgefrischt, unsichtbare sind pausiert und behalten ihren Zustand.
+
+## Kompatible Presets
+
+```mermaid
+flowchart LR
+    me((🖥️ Terminal))
+    me === cont[🪟 Terminal-Inhalt]
+    det[📡 Erfassungssystem] -- DetectedActors --> me
+    me -- SelectTarget --> det
+    me -- SetAimTarget --> tur[🗼 Turmsystem]
+    st[🪑 Terminal-Platz] -- "Klick, Mausrad" --> me
+    sm[🚢 Schiffsbewegung] -. "über die Inhalte" .-> me
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class me self
+    class cont,det,tur,st partner
+    class sm optional
+```
+
+| Preset | Verbindung | Einstellen |
+|---|---|---|
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) | **Pflicht**: die Inhalte der Fenster | `Windows` › `Contents` |
+| [📡 Erfassungssystem](../detection/README.md) | liefert Kontakte, bekommt die Auswahl | `ContactListField`, `bSyncDetection` |
+| [🗼 Turmsystem](../turret/README.md) | bekommt den gewählten Kontakt | `bAutoHandOver`, `TurretFilter` |
+| [🪑 Terminal-Platz](../terminal_station/README.md) | bedient das Terminal auf einer Widget Component mit dem Mauszeiger | `CursorReach` am Platz |
+| alle Systeme | Werte für die Inhalte, über das Terminal | `Source` pro Inhalt |
+
+## Bausteine
+
+| Baustein | | Was er bringt |
+|---|:-:|---|
+| **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | `TargetActor`, `TargetActorTag`, `Windows`, `Brightness`, Auswahl (`SelectContact`, `SelectNextContact`, `ClearContactSelection`), Fensterfunktionen, `HandleTerminalKey`, `IBcsTerminalHost` |
+| **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | `bAutoHandOver`, `TurretFilter`, `HandOverSelectedContact`, `ClearTurretAim`, Event `OnContactHandedOver` |
+| **Debug und Konsolenbefehle** `tm_debug` | ✓ | Statuszeile pro Terminal. `LogTerminal` |
+
+## Einstellungen
+
+| Ich will … | Einstellung | Wo |
+|---|---|---|
+| welches Schiff angezeigt wird | `TargetActor` oder `TargetActorTag`, im Schiff `SetTerminalActor(Self)` | *Terminal* |
+| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
+| Rahmen und Reiter | `FrameColor`, `ActiveTabColor`, `WindowGap` (8) | *Terminal › Windows* |
+| ganzes Terminal dunkler | `Brightness` (1, z. B. 0,3 auf dunkler Brücke) | *Terminal* |
+| schneller auffrischen | `RefreshInterval` (0,1 s) | *Terminal* |
+| Auswahl nicht ans Turmsystem | `bAutoHandOver` aus | *Terminal › Turret* |
+| nur bestimmte Turmsysteme | `TurretFilter` (Name enthält Text) | *Terminal › Turret* |
+| Auswahl nicht ans Erfassungssystem | `bSyncDetection` aus | *Terminal* (Erweitert) |
+
+## Konsole und Debug
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.Terminal.List [Filter]` | Actor, Quellen, Kontakte, Auswahl, Übergabe, Fenster |
+| `bcs.Terminal.Windows [Filter]` | jedes Fenster: Platz oder `NO PLACE`, Taste, Reiter, Inhalte (`NOT CREATED` ohne Klasse) |
+| `bcs.Terminal.Show <Slot> <Name\|Index\|next\|default>` | Inhalt eines Fensters wechseln |
+| `bcs.Terminal.Contents [Filter]` | Zustand aller Inhalte |
+| `bcs.Terminal.Refresh [Filter]` | sichtbare Inhalte sofort neu lesen |
+| `bcs.Terminal.Select <Kontakt>` / `.Next` / `.Clear` | Auswahl für alle Fenster |
+| `bcs.Terminal.HandOver` / `.AimClear` | Übergabe ans Turmsystem / freigeben |
+| `bcs.Terminal.Brightness <Wert>` | Helligkeit ausprobieren |
+| `bcs.Terminal.Cameras [Filter]` | alle Kameras am Actor, wer gerade aufnimmt |
+| `bcs.Terminal.Debug 1` | Statuszeile pro Terminal: Actor, Auswahl, Inhalt jedes Fensters |
+
+Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminal()`. Nicht in Shipping-Builds. Befehle der Inhalte: [Terminal-Inhalt › Konsole](../terminal_content/README.md#konsole-und-debug).
+
+## Mehr dazu
+
+| Seite | Inhalt |
+|---|---|
+| [Setup im ShipTest](details/setup-shiptest.md) | Bildschirm mit HELM und Live-Status an der Brücke, Schritt für Schritt |
+| [Fenster](details/fenster.md) | Standardpositionen, eigenes Layout, Wechseln per Reiter, Taste, Blueprint |
+| [Kontakt-Übergabe](details/kontakt-uebergabe.md) | gemeinsame Auswahl, Erfassungssystem, Turmsystem |
+| [Helligkeit](details/helligkeit.md) | überstrahlte Bildschirme, Terminal und Inhalt einzeln |
+| [Schnellstart in der App](details/app-schnellstart.md) | Terminal mit Standardinhalten, Fenster-Vorschau |
+| [Konzept](../../konzepte/terminal-fenster-und-kamera.md) | Hintergrund und Entscheidungen zu Fenstern und Kamera |
+
+<details>
+<summary>💡 Ideen für später</summary>
+
+Siehe [Konzept, Abschnitt 10](../../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später).
+
+</details>

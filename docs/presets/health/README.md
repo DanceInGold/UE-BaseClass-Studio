@@ -1,0 +1,126 @@
+# ❤️ Lebenspunkte und Schaden
+
+> Gibt jedem Mesh eines Blueprints eigene Lebenspunkte, Panzerung und Schadensstufen. Fällt ein Teil oder das Ganze, lösen Reaktionen aus.
+
+| Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
+|---|---|---|---|:-:|---|
+| `health` | Actor Component | `HealthComponent` | `Health` | 🟢 | – |
+
+🟢 Zustand aller Zonen repliziert, Schaden rechnet nur der Server, jeder Client tauscht Meshes selbst. Reparatur vom Client braucht noch einen Server-RPC.
+
+## Was es macht
+
+- **Trefferzonen:** pro Mesh eine Zone mit `MaxHealth`, Gewicht und *kritisch*. Meshes ohne Zone nehmen keinen Schaden.
+- **Panzerung:** schluckt einen Anteil jedes Treffers, solange sie reicht.
+- **Schadensstufen:** Mesh tauschen, Rauch, Feuer, Alarm je nach Lebenspunkten.
+- **Zerstörung:** Teile ausblenden, abfallen lassen, Komponenten aktivieren (z. B. Sinken), Besitzer entfernen.
+- **Unreal-Schaden:** nimmt `ApplyPointDamage` und `ApplyRadialDamage` an.
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+    A([Treffer]) --> Z{Mesh hat<br/>eine Zone?}
+    Z -- nein --> FB{FallbackZone?}
+    FB -- nein --> X([ignoriert])
+    FB -- ja --> P
+    Z -- ja --> P[Panzerung nimmt<br/>ArmorAbsorption]
+    P --> H[Rest auf<br/>Lebenspunkte]
+    H --> S[Stufe:<br/>Mesh, Effekte]
+    S --> D{0?}
+    D -- ja --> R[OnZoneDestroyed]
+    R --> T{kritisch oder<br/>alle zerstört?}
+    T -- ja --> O[OnDeath]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef bad fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    class Z,FB,P,H,S,D,T s
+    class R,O bad
+```
+
+`GetHealthRatio` ist der gewichtete Mittelwert aller Zonen mit `Weight > 0`. Tot ist der Besitzer, sobald eine kritische Zone oder alle gewichteten Zonen zerstört sind. Ablauf und Stufen im Detail: [Treffer und Schadensstufen](details/treffer-und-stufen.md).
+
+## Kompatible Presets
+
+```mermaid
+flowchart LR
+    me((❤️ Lebenspunkte))
+    me -- "HealthRatio, bDead" --> cont[🪟 Terminal-Inhalt<br/>HELM, Live-Status, Werteliste]
+    me -- "HealthRatio, bDead" --> disp[📟 Anzeige]
+    tur[🗼 Turmsystem] -. "Projektil mit<br/>Unreal-Schaden" .-> me
+    me -. "ersetzt den Baustein<br/>Schaden sys_health" .-x sys[Systembasis]
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class me self
+    class cont,disp partner
+    class tur,sys optional
+```
+
+| Preset | Verbindung | Einstellen |
+|---|---|---|
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) | HELM-Zeile `SYS`, Live-Status, Werteliste lesen `HealthRatio`, `bDead` | `DamagedBelow` am Live-Status |
+| [📟 Anzeige](../display/README.md) | Werte in Textfelder | Quelle in der App |
+| [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | `FallbackZone` für Treffer ohne Zone |
+| [Systembasis](../_gemeinsam/bausteine.md#systembasis) | verträgt sich nicht mit *Schaden* `sys_health`, die Zonen ersetzen ihn | – |
+
+## Bausteine
+
+| Baustein | | Was er bringt |
+|---|:-:|---|
+| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
+| **Panzerung** `h_armor` | ✓ | pro Zone `MaxArmor`, `ArmorAbsorption`, `GetZoneArmorRatio` |
+| **Schadensstufen mit Mesh-Tausch** `h_stages` | ✓ | pro Zone `Stages`, Event `OnZoneStageChanged` |
+| **Ersatz-Kollision** `h_collision` | | pro Zone `CollisionMesh`, unsichtbare Kollision zur Laufzeit |
+| **Reaktionen bei Zerstörung** `h_death` | ✓ | pro Zone `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed`. `ActivateOnDeath`, `DestroyOwnerAfter` |
+| **Unreal-Schaden empfangen** `h_ue_damage` | ✓ | `ApplyPointDamage`, `ApplyRadialDamage`, `FallbackZone` |
+| **Reparatur** `h_repair` | | `RepairZone`, `RepairAll` |
+| **Debug und Konsolenbefehle** `h_debug` | ✓ | Anzeige an jedem Mesh, Treffer im Log. `LogZones` |
+
+## Einstellungen
+
+| Ich will … | Einstellung | Wo |
+|---|---|---|
+| festlegen, was getroffen werden kann | eine Zone pro Mesh, Knopf *Create Zones From Meshes* | *Health* › `Zones` |
+| Lebenspunkte eines Teils | `MaxHealth` (100) | Zone |
+| Teil zählt mehr oder gar nicht zum Ganzen | `Weight` (1, 0 = zählt nicht) | Zone |
+| Teil zerstört = alles zerstört | `bCritical` | Zone |
+| Panzerung | `MaxArmor`, `ArmorAbsorption` (0 bis 1) | Zone |
+| Schadensbilder | `Stages`: Schwelle, `Mesh`, `ActivateComponents` | Zone |
+| was beim Zerstören passiert | `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed` | Zone |
+| was beim Tod passiert | `ActivateOnDeath`, `DestroyOwnerAfter` (−1 = nie) | *Health › Death* |
+| Treffer ohne Zone trotzdem zählen | `FallbackZone` | *Health* |
+| vereinfachte Trefferform | `CollisionMesh` | Zone |
+
+## Konsole und Debug
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.Health.List [Filter]` | alle Zonen: Leben, Panzerung, Stufe, zerstört, kritisch, Gewicht. Nicht gefundene Meshes sind markiert |
+| `bcs.Health.Damage <Zone> <Menge> [Filter]` | Schaden auf eine Zone, z. B. `bcs.Health.Damage Hull 250` |
+| `bcs.Health.Kill [Zone\|*] [Filter]` | Zone oder alle zerstören, zum Testen von Sinken und Tod |
+| `bcs.Health.Repair [Filter]` | alles auf voll (mit *Reparatur*) |
+| `bcs.Health.Enable <0\|1>` | aus: Schaden wird ignoriert |
+| `bcs.Health.Debug 1` | Name, Leben, Panzerung, Stufe über jedem Mesh (grün, kritisch orange, zerstört rot), Treffer im Log |
+
+Pro Instanz `bDebugHealth`, aus Blueprints `LogZones()`. Nicht in Shipping-Builds. Schaden aus der Konsole wirkt nur mit Authority (Standalone, Listen-Server).
+
+## Mehr dazu
+
+| Seite | Inhalt |
+|---|---|
+| [Setup im ShipTest](details/setup-shiptest.md) | Zonen für das Testschiff, Rumpf kritisch, testen |
+| [Treffer und Schadensstufen](details/treffer-und-stufen.md) | Panzerung, Stufen-Beispiel, Effekte per Komponentenname |
+| [Grenzen](details/grenzen.md) | was generiert wird und was im Editor passiert, was noch nicht geht |
+
+<details>
+<summary>💡 Ideen für später</summary>
+
+- Meshes des Blueprints schon in der App zeigen und Zonen dort vorbereiten.
+- Skeletal Meshes mit Zonen pro Bone, Instanced Static Meshes pro Instanz.
+- Schadensarten als Multiplikator pro Zone über `UDamageType`.
+- Überlauf auf eine Eltern-Zone, Reparatur über Zeit, Einschusslöcher als Event.
+- Speichern und Laden des Zonen-Zustands, Server-RPC für Reparatur.
+
+</details>

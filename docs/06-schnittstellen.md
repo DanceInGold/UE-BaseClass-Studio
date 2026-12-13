@@ -63,7 +63,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDetectionDataChanged, const FDete
 
 Die Felder ergeben sich nur aus den aktiven Bausteinen. Schaltet man „Freund-Feind-Kennung“ ein, kommt `HostileCount` dazu.
 
-Anzeigename und Einheit kommen aus `label` und `einheit` der Ausgabe im Baustein. `meta=(BcsData)` an der Struct und `DisplayName`/`BcsUnit` an den Feldern sind nur im Editor sichtbar. Die [Werteliste](presets/terminal.md#werteliste) des Terminals sammelt darüber alle Ausgaben des Projekts für ihr Dropdown und übernimmt Name und Einheit in ihre Zeilen.
+Anzeigename und Einheit kommen aus `label` und `einheit` der Ausgabe im Baustein. `meta=(BcsData)` an der Struct und `DisplayName`/`BcsUnit` an den Feldern sind nur im Editor sichtbar. Die [Werteliste](presets/terminal_content/details/werteliste.md) des Terminals sammelt darüber alle Ausgaben des Projekts für ihr Dropdown und übernimmt Name und Einheit in ihre Zeilen.
 
 ### Listen, Actor-Zeiger und Enums als Ausgabe
 
@@ -91,7 +91,7 @@ struct SPACEGAME_API FDetectedActor
 
 Dafür kennt ein Baustein neben den einfachen Typen Enums (`E…`), Actor-Zeiger (`TObjectPtr<A…>`) und Listen von Structs (`TArray<F…>`). Die Typen selbst legt der Baustein im Slot `sharedTypes` an. Enums brauchen in `standard` einen Anfangswert. `PublishData` sendet nur bei Änderung, deshalb muss eine Struct in einer Liste `operator==` haben. Beim Anzeigen als Text (Baustein „Gelesene Werte anzeigen“) erscheinen Listen als Anzahl, Zeiger als Name und Enums als Zahl.
 
-Ein Leser nutzt `SelectedTarget` zum Beispiel für „Auf Ziel ausrichten“ (Parameter *Ziel* auf *Gelesenes Ziel*), siehe [Turmsystem](presets/turm.md).
+Ein Leser nutzt `SelectedTarget` zum Beispiel für „Auf Ziel ausrichten“ (Parameter *Ziel* auf *Gelesenes Ziel*), siehe [Turmsystem](presets/turret/README.md).
 
 ## Quelle finden
 
@@ -181,4 +181,4 @@ Ist der Baustein „Replikation“ aktiv:
 - Zielsuche, Entscheidung und Zustandswechsel laufen nur mit Authority.
 - Leser auf Clients bekommen dieselben Events wie auf dem Server.
 
-Multiplayer ist vorerst nicht geplant ([Entscheidung](README.md#entschieden)). Ohne den Baustein entsteht kein Netzwerk-Code. Welche Presets sich später ohne Umbau multiplayerfähig machen lassen, steht im [Preset-Katalog](presets/multiplayer.md).
+Multiplayer ist vorerst nicht geplant ([Entscheidung](README.md#entschieden)). Ohne den Baustein entsteht kein Netzwerk-Code. Welche Presets sich später ohne Umbau multiplayerfähig machen lassen, steht im [Preset-Katalog](presets/_gemeinsam/multiplayer.md).

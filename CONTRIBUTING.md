@@ -37,6 +37,34 @@ Ein Preset ist eine Datei mit Funktionsbausteinen. Bevor du eins schreibst, lies
 4. in `meta=(Units=…)` nur Einheiten aus der geprüften Liste (`packages/core/src/uht.ts`), sonst die Einheit in den `ToolTip`,
 5. grüne Prüfungen (`pnpm validate:presets`, `pnpm test`, `pnpm check:cpp`) und, wenn möglich, einen Lauf von `pnpm build:matrix` mit Unreal.
 
+Jedes Preset bekommt eine eigene Doku-Seite nach den Regeln unter [Doku für Presets](#doku-für-presets).
+
 Jedes Preset bringt außerdem einen Debug-Baustein `<präfix>_debug` in der Standardauswahl mit (oder nutzt den allgemeinen `debug`). Konvention: Konsolenbefehle `bcs.<Kurzname>.<Befehl> [ActorFilter]`, CVar `bcs.<Kurzname>.Debug`, eine `BlueprintCallable` `Log…()`-Funktion, alles in `#if !UE_BUILD_SHIPPING`. Er schließt `debug` aus, damit kein Befehl doppelt registriert wird. Die Tests in `packages/core/test/generator.test.ts` („Debug-Konvention für alle Presets“) prüfen das für jedes Preset.
 
 Schritt für Schritt: [Ein neues Preset hinzufügen](docs/11-entwicklung.md#ein-neues-preset-hinzufügen).
+
+## Doku für Presets
+
+Jedes Preset wird gleich dokumentiert, damit die Doku übersichtlich bleibt. `pnpm test` prüft die Regeln (`scripts/test/preset-docs.test.mjs`).
+
+```text
+docs/presets/
+ ├─ README.md                 Übersicht: jedes Preset eine Zeile mit Kurzbeschreibung
+ ├─ <preset-id>/              Ordnername = "id" aus presets/themes/<id>.preset.json
+ │   ├─ README.md             Hauptseite, aus der Vorlage
+ │   └─ details/              mindestens eine Seite: Setup im Beispielprojekt, einzelne Funktionen, Fehlersuche
+ ├─ _gemeinsam/               was für alle gilt: Einrichtung, Verbindungen, Bausteine, Multiplayer, Beispielprojekt
+ └─ _vorlage/                 Vorlage zum Kopieren
+```
+
+| Regel | |
+|---|---|
+| Hauptseite | Steckbrief-Tabelle (Preset-ID, Grundtyp, Beispielname, Kurzname, Multiplayer, `.Build.cs`), dann genau diese Abschnitte: *Was es macht*, *So funktioniert es*, *Kompatible Presets*, *Bausteine*, *Einstellungen*, *Konsole und Debug*, *Mehr dazu*. Ideen für später zugeklappt am Ende |
+| Kompatible Presets | Mermaid-Graph mit dem Preset in der Mitte (Farben wie in der Vorlage: blau = dieses Preset, hellblau = direkte Partner, gestrichelt = optional) plus Tabelle *Preset, Verbindung, Einstellen* |
+| Bausteine | jeder Baustein des Presets mit seiner ID in Backticks, z. B. `` `tc_values` `` |
+| Einstellungen | Tabelle *Ich will … / Einstellung (Standard) / Wo* mit der Kategorie aus dem Details-Panel |
+| Konsole | Befehle nach der Debug-Konvention oben, mit dem Kurznamen des Beispielnamens |
+| Detailseiten | eine Seite pro Thema, Kopfzeile mit Link zurück. Lange Anleitungen gehören hierher, nicht auf die Hauptseite |
+| Stil | knapp und visuell: Tabellen und Diagramme statt Fließtext, höchstens zwei Sätze am Stück. Neutrale Begriffe (*Erfassungssystem*, *Turmsystem*) |
+| Übersicht | neue Zeile in `docs/presets/README.md` und, wenn es passt, ein Knoten in der Landkarte |
+| Änderungen | ändert ein PR Bausteine oder Properties, ändert er die Preset-Seite im selben PR mit |

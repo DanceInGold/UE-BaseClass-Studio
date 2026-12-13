@@ -82,7 +82,7 @@ classDiagram
 - **Baustein** (in der Oberfläche „Funktion“): die kleinste Einheit. Bringt Code-Schnipsel für bestimmte Stellen der Klasse mit (Slots), dazu Regeln, Parameter und Ausgaben.
 - **Preset**: eine thematische Zusammenstellung von Bausteinen mit einem vorgeschlagenen Grundtyp und Standardauswahl. Ein Preset enthält selbst keinen Code.
 - **Gruppen**: `system` (Systembasis für alle Schiffssysteme), `thema` (gehört zu genau einem Preset), `allgemein` (in jedem Preset nutzbar).
-- **Ausgabe**: ein Wert, den andere Klassen lesen können. Alle Ausgaben aktiver Bausteine bilden zusammen die Daten-Struct der Klasse (siehe [Schnittstellen](06-schnittstellen.md)). Optional mit `label` (Anzeigename, z. B. „Munition“) und `einheit` (`cm`, `cm/s`, `°`, `°/s`, `s`, `kW`, `kn`). Beides landet als `meta=(DisplayName, Units, BcsUnit)` am Feld, die Struct selbst ist mit `meta=(BcsData)` markiert. So bietet die [Werteliste](presets/terminal.md#werteliste) jede Ausgabe im Dropdown an. `Units` steht nur bei Einheiten, die Unreal kennt, `BcsUnit` immer.
+- **Ausgabe**: ein Wert, den andere Klassen lesen können. Alle Ausgaben aktiver Bausteine bilden zusammen die Daten-Struct der Klasse (siehe [Schnittstellen](06-schnittstellen.md)). Optional mit `label` (Anzeigename, z. B. „Munition“) und `einheit` (`cm`, `cm/s`, `°`, `°/s`, `s`, `kW`, `kn`). Beides landet als `meta=(DisplayName, Units, BcsUnit)` am Feld, die Struct selbst ist mit `meta=(BcsData)` markiert. So bietet die [Werteliste](presets/terminal_content/details/werteliste.md) jede Ausgabe im Dropdown an. `Units` steht nur bei Einheiten, die Unreal kennt, `BcsUnit` immer.
 
 ## Multiplayer-Kennzeichnung
 

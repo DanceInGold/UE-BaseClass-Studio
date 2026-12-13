@@ -1,0 +1,78 @@
+# 🔗 Verbindungen
+
+← [Alle Presets](../README.md)
+
+Klassen halten keine festen Verweise aufeinander. Sie suchen sich am **selben Actor** und lesen Werte **per Name** aus der `Data`-Struct. Fehlt eine Klasse, läuft der Rest trotzdem.
+
+## Wer redet mit wem
+
+```mermaid
+flowchart LR
+    crew[🧍 Spielfigur] -- "E (IBcsInteractable)" --> st[🪑 Terminal-Platz]
+    st -- "Tasten (IBcsControllable)" --> sm[🚢 Schiffsbewegung]
+    det[📡 Erfassungssystem] -- DetectedActors --> tur[🗼 Turmsystem]
+    det -- DetectedActors --> term[🖥️ Terminal]
+    term -- SelectTarget --> det
+    term -- SetAimTarget --> tur
+    term --> cont[🪟 Inhalte]
+    sm -- Kurs, Fahrt, Ruder --> cont
+    dc[🛸 Drohnenkamera] -- DroneState --> cont
+    hp[❤️ Lebenspunkte] -- HealthRatio, bDead --> cont
+    tur -- "Kamerabild (cam)" --> cont
+    any[beliebige Klasse] -. Data .-> disp[📟 Anzeige]
+    sys[Systeme] -. RegisterLoad .-> pow[⚡ Energie]
+
+    classDef p fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef o fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class crew,st,sm,det,tur,term,cont,dc,hp,disp,pow p
+    class any,sys o
+```
+
+## Was fließt und wo man es einstellt
+
+| Von | Nach | Was fließt | Einstellen |
+|---|---|---|---|
+| Erfassungssystem | Turmsystem | Kontaktliste, Auswahl | am Turm `DetectionSource`. Leer: Erfassungssystem unter dem Turm, sonst das erste am Actor. `bFollowDetectionSelection` folgt der Auswahl |
+| Erfassungssystem | Terminal, Kontaktkarte | `DetectedActors` | `ContactListField` (Standard „DetectedActors“) |
+| Terminal | Erfassungssystem | gewählter Kontakt | `bSyncDetection` (an) |
+| Terminal | Turmsystem | Ziel per `SetAimTarget` | `bAutoHandOver` (an), `TurretFilter`. Der Turm nimmt nur Kontakte aus seiner Liste |
+| Terminal | Schiff | welches Schiff angezeigt wird | `TargetActor`, sonst `TargetActorTag`, sonst eigener Pawn. Bildschirm im Schiff: `SetTerminalActor(Self)` |
+| Terminal | Inhalte | Komponenten des Schiffs | pro Inhalt `Source` als Namensfilter, z. B. `Front` |
+| Schiffsbewegung, Drohnenkamera, Lebenspunkte | HELM | Kurs, Fahrt, Ruder, Krängung, Drohne, Zustand | nichts nötig. Andere Feldnamen unter *Helm › Erweitert* |
+| alle Systeme | Live-Status | `bOnline`, `HealthRatio`, `Heat`, `bDead` | `DamagedBelow`, Feldnamen am Inhalt |
+| jede Klasse mit Ausgaben | Werteliste | jede Ausgabe, z. B. `Ammo`, `Heat` | `Rows` am Inhalt, Wert aus dem Dropdown |
+| Klasse mit *Kamera für Terminal* | Kamerasicht | Kamerabild | `Source` im Fenster-Eintrag, `NextCameraKey` |
+| Spielfigur | Terminal-Platz | Taste E | `InteractDistance` an der Figur, `InteractionRadius` am Platz |
+| Terminal-Platz | Schiffsbewegung | Tasten, Steuerung | `ControlFilter` am Platz. Ziel muss `IBcsControllable` erfüllen |
+| beliebige Klasse | Anzeige und alles mit *Werte lesen von …* | `Data`-Struct der Quelle | Quelle in der App, im Editor `SourceActor` oder `SourceActorClass` |
+| Systeme | Energie | Last | `RegisterLoad(Delta)`, Höhe über `PowerDraw` am System |
+
+## Beispiel: Schiff mit Brücke
+
+```text
+BP_Ship                     Actor-Tag "Ship"
+ ├─ Hull, Deck, Bridge …    Static Meshes (Trefferzonen)
+ │   └─ Console
+ │       ├─ HELM            Terminal-Platz, ControlFilter "ShipMovement"
+ │       └─ HelmScreen      Widget Component mit WBP_Terminal
+ ├─ Mast
+ │   └─ Detection           Erfassungssystem
+ ├─ FrontTurret             Turmsystem (Teile als Kinder, SOCKET_Camera an der Wiege)
+ ├─ DroneStart              Drohnenkamera
+ ├─ ShipMovementComponent   Schiffsbewegung
+ └─ ShipHealthComponent     Lebenspunkte
+```
+
+`WBP_Terminal` hat zum Beispiel zwei Fenster: links `WBP_Helm`, rechts `WBP_Status`, `WBP_Map` und `WBP_Camera` zum Umschalten. Die Spielfigur ist der Default Pawn im GameMode.
+
+## Gemeinsame Schnittstellen
+
+Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
+
+| Schnittstelle | Erfüllt von | Funktionen |
+|---|---|---|
+| `IBcsInteractable` | Terminal-Platz | `CanBcsInteract`, `BcsInteract`, `GetBcsInteractText` |
+| `IBcsControllable` | Schiffsbewegung | `BeginBcsControl`, `EndBcsControl`, `IsBcsControlled` |
+| `IBcsTerminalHost` | Terminal | Auswahl, Quellen, Fensterwechsel für die Inhalte |
+| `IBcsTerminalContent` | Terminal-Inhalt | Auffrischen, sichtbar, Tasten |
+| `IBcsCameraSource` | jede Klasse mit *Kamera für Terminal* | Kamerabild für die Kamerasicht |
