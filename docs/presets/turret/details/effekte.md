@@ -2,7 +2,7 @@
 
 ← [Turmsystem](../README.md)
 
-Jeder Austrittspunkt und jeder Auswurf hat ein Dropdown **`EffectType`**. Der Eintrag zeigt dann nur die passenden Felder. `Sound` spielt bei jeder Art.
+Jeder Austrittspunkt und jeder Auswurf hat ein Dropdown **`EffectType`** (am Auswurf optional, die Hülse selbst: [Hülsen](huelsen.md)). Der Eintrag zeigt dann nur die passenden Felder. `Sound` spielt bei jeder Art.
 
 | Effektart | Wofür | Felder |
 |---|---|---|

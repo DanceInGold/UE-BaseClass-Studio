@@ -20,7 +20,7 @@ flowchart TD
 
 | Regel | |
 |---|---|
-| Ausrichtung | X nach vorn (Mündung), Z nach oben. Dann passt überall *Auto*, sonst *Axis* und *Forward* pro Socket |
+| Ausrichtung | Empty mit der Mündung nach vorn. Wie Unreal die Achsen nach dem Export sieht, stellt [`SocketAxes`](../../_gemeinsam/socket-achsen.md) ein (Standard Blender-Export: X oben, Z vorn). Dann passt überall *Auto*, sonst *Axis* und *Forward* pro Socket |
 | Position | genau auf dem Drehpunkt bzw. an der Stelle des Effekts |
 | Export | FBX mit *Empties*. Beim Import entstehen die Sockets |
 
@@ -49,6 +49,8 @@ BP_Schiff
 
 Zur Laufzeit legt das Turmsystem an jedem beweglichen Socket einen unsichtbaren Drehpunkt an und hängt das Teil darunter. So dreht es sich genau um den Socket aus Blender, egal wo der Ursprung des Meshes liegt.
 
+Die Meshes werden dabei [physikneutral](physik.md): kein Welding an den Rumpf, keine Simulation, Kollision nur für Abfragen.
+
 ## Socket-Typen
 
 | Typ | Bewegliches Teil | Einstellungen |
@@ -56,8 +58,10 @@ Zur Laufzeit legt das Turmsystem an jedem beweglichen Socket einen unsichtbaren 
 | **Gierachse** | Drehkranz | `MinAngle`/`MaxAngle` (−180 und 180 = rundum), `Speed`, `Acceleration`, `MotorSound`, `Axis`, `Forward` |
 | **Nickachse** | Wiege oder Rohr | wie Gierachse, positive Winkel = nach oben |
 | **Scharnier** | Klappe, Luke | `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `bStartOpen`, `bOpenWhileReloading` |
-| **Rückstoß** | Rohr | `RecoilDistance` (cm), `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, `Axis` (Auto = −X) |
+| **Rückstoß** | Rohr | `RecoilDistance` (cm), `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, `Axis` (Auto = nach hinten) |
 | **Austrittspunkt** | – | `EffectType` und Effekt ([Effekte](effekte.md)), `Sound` |
-| **Auswurf** | – | wie Austrittspunkt, dazu an der Komponente `CasingClass` usw. |
+| **Auswurf** | – | `CasingMesh`: [Hülse](huelsen.md) pro Schuss, dazu optional Effekt und `Sound` |
+
+> **Umstieg auf Version 5 von `tu_core`:** Standard für `SocketAxes` ist jetzt *Blender export*. Wer die Sockets in Unreal von Hand auf X vorn gedreht hat, stellt *Unreal* ein.
 
 > **Umstieg von älteren Versionen:** Früher durften Turm-Meshes irgendwo im Schiff hängen. Jetzt müssen sie unter der `TurretComponent` hängen, sonst meldet das Log `is not attached below the turret component`. Mesh darunter ziehen, die Einträge bleiben gültig, solange der Name gleich bleibt.

@@ -40,6 +40,11 @@ inline void BcsIgnoreLogArgs(const Args&...) {}
 struct FLogCategory {};
 inline FLogCategory LogTemp;
 
+namespace ESearchCase
+{
+	enum Type { CaseSensitive, IgnoreCase };
+}
+
 class FString
 {
 public:
@@ -60,6 +65,7 @@ public:
 	FString Replace(const TCHAR*, const TCHAR*) const { return *this; }
 	bool IsNumeric() const { return false; }
 	bool StartsWith(const FString&) const { return false; }
+	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }
 };
 
@@ -137,6 +143,7 @@ struct FVector
 	double Size() const { return 0; }
 	FRotator Rotation() const;
 	FString ToString() const { return FString(); }
+	FString ToCompactString() const { return FString(); }
 };
 inline const FVector FVector::ZeroVector;
 inline const FVector FVector::ForwardVector;
@@ -159,9 +166,15 @@ struct FRotator
 };
 inline const FRotator FRotator::ZeroRotator;
 
+struct FMatrix
+{
+	FMatrix(const FVector& InX, const FVector& InY, const FVector& InZ, const FVector& InW) {}
+};
+
 struct FQuat
 {
 	FQuat() = default;
+	explicit FQuat(const FMatrix&) {}
 	FQuat(const FVector& Axis, double AngleRad) {}
 	static const FQuat Identity;
 	static FQuat Slerp(const FQuat& A, const FQuat& B, float Alpha) { return A; }
@@ -170,14 +183,21 @@ struct FQuat
 	FQuat Inverse() const { return *this; }
 	FVector RotateVector(const FVector& V) const { return V; }
 	FVector GetForwardVector() const { return FVector(); }
+	FVector GetUpVector() const { return FVector(); }
 };
 inline const FQuat FQuat::Identity;
 inline FQuat FRotator::Quaternion() const { return FQuat(); }
 inline FRotator FVector::Rotation() const { return FRotator(); }
 
+namespace EAxis
+{
+	enum Type : int { None, X, Y, Z };
+}
+
 struct FTransform
 {
 	FTransform() = default;
+	static const FTransform Identity;
 	explicit FTransform(const FQuat&) {}
 	FTransform(const FQuat&, const FVector&) {}
 	FTransform(const FRotator&, const FVector&) {}
@@ -192,12 +212,9 @@ struct FTransform
 	FVector InverseTransformPositionNoScale(const FVector& V) const { return V; }
 	FTransform GetRelativeTransform(const FTransform&) const { return *this; }
 	FRotator Rotator() const { return FRotator(); }
+	FVector GetUnitAxis(EAxis::Type) const { return FVector(); }
 };
-
-namespace EAxis
-{
-	enum Type : int { None, X, Y, Z };
-}
+inline const FTransform FTransform::Identity;
 
 struct FRotationMatrix
 {
@@ -284,6 +301,7 @@ struct FMath
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
 	static FVector VRandCone(const FVector& Dir, float ConeHalfAngleRad) { return Dir; }
+	static FVector VRand() { return FVector(); }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
 	static float FInterpTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
 	static FVector VInterpTo(const FVector& Current, const FVector& Target, float DeltaTime, float Speed) { return Target; }
@@ -319,6 +337,7 @@ public:
 	bool operator!=(const TArray&) const { return false; }
 	template <typename Predicate> void Sort(Predicate&&) {}
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
+	void RemoveAt(int32 Index, int32 Count = 1) {}
 	bool IsValidIndex(int32) const { return true; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }

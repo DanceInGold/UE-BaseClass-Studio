@@ -203,7 +203,7 @@ flowchart TD
     I --> J
 ```
 
-- **Blender:** Empty `SOCKET_Camera` als Kind des Meshes, X nach vorn, Z nach oben (wie bei den Turm-Sockets). Beim Turmsystem kommt es typischerweise an die Wiege oder ein Rohr, dann schwenkt die Kamera automatisch mit, weil das Teil zur Laufzeit unter seinem Drehpunkt hängt.
+- **Blender:** Empty `SOCKET_Camera` als Kind des Meshes, mit Blick nach vorn. Welche Socket-Achse nach dem Export vorn ist, stellt `SocketAxes` ein (Standard Blender-Export: Z vorn, X oben, siehe [Socket-Achsen](../presets/_gemeinsam/socket-achsen.md)). Beim Turmsystem kommt es typischerweise an die Wiege oder ein Rohr, dann schwenkt die Kamera automatisch mit, weil das Teil zur Laufzeit unter seinem Drehpunkt hängt.
 - **Turmsystem:** *Create Sockets From Meshes* erkennt `Camera…` und legt keinen Socket-Eintrag an, sondern füllt `CameraSocket`. Die Kamera bleibt damit ein eigener, gleichartiger Baustein in jedem Preset und kein Sonderfall der Turm-Socketliste.
 - **Editor:** Die Kamera wird schon in `OnRegister` angelegt, also auch in der Blueprint-Vorschau. Das Plugin bringt einen **Viewport-Gizmo** für alle Klassen mit `IBcsCameraSource`: Blickkegel zeichnen, `CameraOffset` mit der Maus verschieben und drehen. Ohne Plugin (z. B. im verteilten Spiel) läuft alles weiter, nur der Gizmo fehlt.
 

@@ -19,7 +19,7 @@ flowchart LR
 
 | # | Schritt |
 |:-:|---|
-| 1 | In Blender ein Empty `SOCKET_Camera` als Kind der Wiege oder eines Rohrs, X nach vorn, Z nach oben. Mehrere: `SOCKET_Camera_Front` usw. Die Kamera schwenkt mit |
+| 1 | In Blender ein Empty `SOCKET_Camera` als Kind der Wiege oder eines Rohrs, mit Blick nach vorn. Mehrere: `SOCKET_Camera_Front` usw. Die Kamera schwenkt mit. Die Blickrichtung am Socket kommt aus [`SocketAxes`](../../_gemeinsam/socket-achsen.md), wie beim Turm |
 | 2 | **Create Sockets From Meshes** trägt Mesh und Socket in `CameraMesh` und `CameraSocket` ein. Leer geht auch: dann der erste Socket `Camera…` |
 | 3 | Feinjustieren mit `CameraOffset`, am einfachsten im Viewport (unten) |
 | 4 | Testen mit `bcs.Turret.Camera show` |
@@ -42,7 +42,8 @@ Geht im Level und im Blueprint-Editor, nicht bei Actor-Klassen mit Kamera, dort 
 |---|---|---|
 | `bCameraEnabled` | an | Kamera an oder aus |
 | `CameraMesh`, `CameraSocket` | leer | wo die Kamera sitzt |
-| `CameraOffset` | | Versatz zum Socket |
+| `CameraOffset` | | Versatz zum Socket, nach `SocketAxes` |
+| `SocketAxes` (*Sockets*) | Blender export | welche Socket-Achse Blickrichtung ist. Mit Turmsystem in derselben Klasse gilt dessen Wert |
 | `CameraFieldOfView` | 60° | Bildwinkel |
 | `CameraResolution`, `CameraAspectRatio` | 512, 1,78 | Bildgröße |
 | `CaptureRate` | 30/s | Bilder pro Sekunde |
@@ -55,6 +56,7 @@ Geht im Level und im Blueprint-Editor, nicht bei Actor-Klassen mit Kamera, dort 
 | `bcs.Turret.Camera show` / `hide` | Bild klein oben rechts, auch ohne Terminal |
 | `bcs.Turret.Camera on` / `off` | Kamera an oder aus |
 | `bcs.Turret.Camera log` | Mesh, Socket, Betrachter, Auflösung, Rate |
+| `bcs.Turret.SocketAxes [Blender\|Unreal\|Custom]` | Blickrichtung und oben am Kamera-Socket loggen oder umschalten |
 | `bcs.Turret.Debug 1` | Blickkegel, grün solange sie aufnimmt |
 | `bcs.Camera.MaxActive <n>` | höchstens so viele Kameras gleichzeitig im Spiel (Standard 4) |
 

@@ -4,9 +4,19 @@
 
 class UMaterialInterface;
 
+struct FBodyInstance
+{
+	uint8 bAutoWeld : 1;
+	FBodyInstance() : bAutoWeld(1) {}
+};
+
 class UPrimitiveComponent : public USceneComponent
 {
 public:
+	FBodyInstance BodyInstance;
+	virtual void UnWeldFromParent() {}
+	bool IsWelded() const { return false; }
+	virtual float GetMass() const { return 0.f; }
 	void SetCollisionEnabled(ECollisionEnabled::Type) {}
 	ECollisionEnabled::Type GetCollisionEnabled() const { return ECollisionEnabled::QueryAndPhysics; }
 	void SetCollisionObjectType(ECollisionChannel) {}
@@ -14,6 +24,9 @@ public:
 	void SetCollisionResponseToChannels(const FCollisionResponseContainer&) {}
 	const FCollisionResponseContainer& GetCollisionResponseToChannels() const { static FCollisionResponseContainer C; return C; }
 	void SetGenerateOverlapEvents(bool) {}
+	void SetCollisionProfileName(FName InCollisionProfileName, bool bUpdateOverlaps = true) {}
+	void SetCollisionResponseToAllChannels(ECollisionResponse NewResponse) {}
+	void SetPhysicsAngularVelocityInDegrees(const FVector& NewAngVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	bool GetGenerateOverlapEvents() const { return false; }
 	bool IsSimulatingPhysics(FName BoneName = FName()) const { return false; }
 	void SetSimulatePhysics(bool) {}

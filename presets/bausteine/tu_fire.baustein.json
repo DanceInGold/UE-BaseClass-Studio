@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 4,
   "id": "tu_fire",
   "label": "Auslösen",
-  "beschreibung": "Fire löst an den Austrittspunkten aus, abwechselnd oder alle zugleich: Effekt (Niagara, Volumen oder Actor) und Sound am Socket, Rückstoß des Schlittens, auf dem der Punkt liegt, Hülse und Effekt am Auswurf, optional ein Projektil mit Streuung und das Blueprint-Event OnFired mit der Lage des Punkts. CanFire prüft Feuerrate, Zustand, Munition, Hitze, Sperrzonen und ob das Ziel anvisiert ist. Mit Automatik löst das Turmsystem selbst aus, sobald es ausgerichtet ist.",
+  "beschreibung": "Fire löst an den Austrittspunkten aus, abwechselnd oder alle zugleich: Effekt (Niagara, Volumen oder Actor) und Sound am Socket, Rückstoß des Schlittens, auf dem der Punkt liegt, Hülse am Auswurf (Static Mesh pro Socket oder Actor-Klasse, erst ohne Kollision, dann fällt sie aufs Deck und rollt, mit Obergrenze) und optional ein Effekt dort, optional ein Projektil mit Streuung und das Blueprint-Event OnFired mit der Lage des Punkts. CanFire prüft Feuerrate, Zustand, Munition, Hitze, Sperrzonen und ob das Ziel anvisiert ist. Mit Automatik löst das Turmsystem selbst aus, sobald es ausgerichtet ist.",
   "gruppe": "thema",
   "grundtypen": [
     "SceneComponent"
@@ -61,12 +61,16 @@
       }
     ],
     "includesH": [
-      "Templates/SubclassOf.h"
+      "Templates/SubclassOf.h",
+      "Engine/EngineTypes.h"
     ],
     "includesCpp": [
       "Engine/World.h",
       "GameFramework/Pawn.h",
-      "Components/PrimitiveComponent.h"
+      "Components/PrimitiveComponent.h",
+      "Engine/StaticMeshActor.h",
+      "Engine/StaticMesh.h",
+      "Components/StaticMeshComponent.h"
     ],
     "publicProperties": [
       "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Fire\", meta=(ClampMin=\"0.01\", ToolTip=\"Shots per second\"))\nfloat FireRate = {{param.fireRate}};",
@@ -75,38 +79,53 @@
       "/** Only fire while aimed at a target. Off: Fire works in any direction, e.g. for tests. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Fire\")\nbool bRequireAim = {{param.requireAim}};",
       "/** Optional actor spawned at the effect point per shot, e.g. a projectile. Empty: only OnFired. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Fire\")\nTSubclassOf<AActor> ProjectileClass;",
       "/** Random deviation of the projectile. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Fire\", meta=(ClampMin=\"0\", Units=\"deg\"))\nfloat Spread = 0.5f;",
-      "/** Optional actor spawned at the ejection point per shot, e.g. a casing. Simulating physics, it flies off along the socket X axis. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\")\nTSubclassOf<AActor> CasingClass;",
+      "/** Actor spawned per shot at ejection points without CasingMesh, e.g. a Blueprint casing. If its root simulates physics, it flies off forward (Socket Axes) and gets the same collision delay. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\")\nTSubclassOf<AActor> CasingClass;",
       "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\", Units=\"cm/s\"))\nfloat CasingSpeed = 300.f;",
       "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\", Units=\"deg\"))\nfloat CasingSpread = 10.f;",
-      "/** Seconds until a casing is removed. 0 = it stays. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat CasingLifeSpan = 5.f;"
+      "/** Seconds until a casing is removed. 0 = it stays. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat CasingLifeSpan = 5.f;",
+      "/** Seconds a casing flies without collision, so it leaves the turret and the hull first. Then it collides again, falls onto the deck and rolls. 0 = collides at once. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat CasingCollisionDelay = 0.15f;",
+      "/** Collision profile of casings from CasingMesh. The mesh needs simple collision. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\")\nFName CasingCollisionProfile = TEXT(\"PhysicsActor\");",
+      "/** Random spin of a casing when it is thrown out. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\", Units=\"deg/s\"))\nfloat CasingSpin = 360.f;",
+      "/** Most casings of this turret in the world at once, the oldest goes first. 0 = no limit. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Ejection\", meta=(ClampMin=\"0\"))\nint32 MaxCasings = 40;"
     ],
     "publicFunctions": [
       "UFUNCTION(BlueprintPure, Category=\"Turret|Fire\")\nbool CanFire() const;",
       "/** Why the turret cannot fire right now, empty if it can. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Fire\")\nFString GetFireBlockReason() const;",
       "/** Fires once if CanFire allows it. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Fire\")\nbool Fire();",
-      "/** After every shot, once per effect point that fired, with its socket and transform. Spawn projectiles or traces here. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Turret|Fire\")\nvoid OnFired(FName EffectPoint, const FTransform& PointTransform);"
+      "/** After every shot, once per effect point that fired, with its socket and transform. Spawn projectiles or traces here. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Turret|Fire\")\nvoid OnFired(FName EffectPoint, const FTransform& PointTransform);",
+      "/** Throws out a casing at one ejection point (Mesh/Socket or socket name) or, with None, at all of them, without firing. Returns how many. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Ejection\")\nint32 EjectCasing(FName Socket);",
+      "/** Casings of this turret in the world right now. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Ejection\")\nint32 GetCasingCount() const;"
     ],
     "protectedProperties": [
       "double LastFireTime = -1000.0;",
-      "int32 ShotCounter = 0;"
+      "int32 ShotCounter = 0;",
+      "/** Casings in the world, oldest first, for MaxCasings. */\nTArray<TWeakObjectPtr<AActor>> Casings;",
+      "/** Casings that do not collide yet: body, its collision responses and the seconds left. */\nTArray<TWeakObjectPtr<UPrimitiveComponent>> PendingCasingBodies;",
+      "TArray<FCollisionResponseContainer> PendingCasingResponses;",
+      "TArray<float> PendingCasingTimes;"
     ],
     "protectedFunctions": [
       "bool CheckFire(FString* OutReason) const;",
       "void PlayRecoilFor(int32 PointIndex);",
       "void SpawnProjectile(const FTransform& Point) const;",
-      "void SpawnCasing(const FTransform& Point) const;"
+      "void SpawnCasing(int32 Index, const FTransform& Point);\n\nvoid UpdateCasings(float DeltaTime);\n\nvoid TrimCasings();"
     ],
     "tick": [
-      "if (bAutoFire && CurrentTarget.IsValid() && CanFire())\n{\n\tFire();\n}"
+      "if (bAutoFire && CurrentTarget.IsValid() && CanFire())\n{\n\tFire();\n}",
+      "UpdateCasings(DeltaTime);"
     ],
     "definitions": [
       "bool {{Class}}::CheckFire(FString* OutReason) const\n{\n\tauto Fail = [OutReason](const TCHAR* Reason)\n\t{\n\t\tif (OutReason)\n\t\t{\n\t\t\t*OutReason = Reason;\n\t\t}\n\t\treturn false;\n\t};\n\tconst UWorld* World = GetWorld();\n\tif (!World || FireRate <= 0.f || World->GetTimeSeconds() - LastFireTime < 1.0 / FireRate)\n\t{\n\t\treturn Fail(TEXT(\"fire rate\"));\n\t}\n{{#if has.sys_state}}\tif (!IsOnline())\n\t{\n\t\treturn Fail(TEXT(\"offline\"));\n\t}\n{{/if}}{{#if has.tu_ammo}}\tif (bReloading)\n\t{\n\t\treturn Fail(TEXT(\"reloading\"));\n\t}\n\tif (Ammo <= 0)\n\t{\n\t\treturn Fail(TEXT(\"no ammo\"));\n\t}\n{{/if}}{{#if has.tu_heat}}\tif (bOverheated)\n\t{\n\t\treturn Fail(TEXT(\"overheated\"));\n\t}\n{{/if}}{{#if has.tu_zones}}\tif (IsFireBlocked())\n\t{\n\t\treturn Fail(TEXT(\"in a block zone\"));\n\t}\n{{/if}}{{#if has.decide}}\tif (Mode != {{ModeEnum}}::Active)\n\t{\n\t\treturn Fail(TEXT(\"mode is not active\"));\n\t}\n{{/if}}\tif (bRequireAim && !IsAimedAtTarget())\n\t{\n\t\treturn Fail(CurrentTarget.IsValid() ? TEXT(\"not aimed yet\") : TEXT(\"no target\"));\n\t}\n\treturn true;\n}",
       "bool {{Class}}::CanFire() const\n{\n\treturn CheckFire(nullptr);\n}",
       "FString {{Class}}::GetFireBlockReason() const\n{\n\tFString Reason;\n\tCheckFire(&Reason);\n\treturn Reason;\n}",
-      "bool {{Class}}::Fire()\n{\n\tif (!CheckFire(nullptr))\n\t{\n{{#if has.tu_ammo}}\t\tif (Ammo <= 0 && !bReloading)\n\t\t{\n\t\t\tPlayEmptySound();\n\t\t}\n{{/if}}\t\treturn false;\n\t}\n\tLastFireTime = GetWorld()->GetTimeSeconds();\n\n\tTArray<int32> Points;\n\tTArray<int32> Ejections;\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (!SocketStates.IsValidIndex(Index) || !SocketStates[Index].SocketMesh)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::EffectPoint)\n\t\t{\n\t\t\tPoints.Add(Index);\n\t\t}\n\t\telse if (Sockets[Index].Type == E{{Short}}SocketType::EjectionPoint)\n\t\t{\n\t\t\tEjections.Add(Index);\n\t\t}\n\t}\n\tconst bool bAll = FirePattern == E{{Short}}FirePattern::Simultaneous;\n\tif (Points.Num() == 0)\n\t{\n\t\tOnFired(NAME_None, GetComponentTransform());\n\t}\n\tfor (int32 Slot = 0; Slot < Points.Num(); ++Slot)\n\t{\n\t\tif (!bAll && Slot != ShotCounter % Points.Num())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst int32 Index = Points[Slot];\n\t\tconst FTransform Point = SocketStates[Index].SocketMesh->GetSocketTransform(SocketStates[Index].SocketName);\n\t\tSpawnSocketEffect(Index);\n\t\tSpawnProjectile(Point);\n\t\tPlayRecoilFor(Index);\n\t\tOnFired(Sockets[Index].Socket, Point);\n\t}\n\tfor (int32 Slot = 0; Slot < Ejections.Num(); ++Slot)\n\t{\n\t\tif (!bAll && Slot != ShotCounter % Ejections.Num())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst int32 Index = Ejections[Slot];\n\t\tSpawnSocketEffect(Index);\n\t\tSpawnCasing(SocketStates[Index].SocketMesh->GetSocketTransform(SocketStates[Index].SocketName));\n\t}\n\t++ShotCounter;\n{{#if has.tu_ammo}}\tConsumeAmmo(1);\n{{/if}}{{#if has.tu_heat}}\tAddHeat(HeatPerShot);\n{{/if}}\treturn true;\n}",
+      "bool {{Class}}::Fire()\n{\n\tif (!CheckFire(nullptr))\n\t{\n{{#if has.tu_ammo}}\t\tif (Ammo <= 0 && !bReloading)\n\t\t{\n\t\t\tPlayEmptySound();\n\t\t}\n{{/if}}\t\treturn false;\n\t}\n\tLastFireTime = GetWorld()->GetTimeSeconds();\n\n\tTArray<int32> Points;\n\tTArray<int32> Ejections;\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (!SocketStates.IsValidIndex(Index) || !SocketStates[Index].SocketMesh)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::EffectPoint)\n\t\t{\n\t\t\tPoints.Add(Index);\n\t\t}\n\t\telse if (Sockets[Index].Type == E{{Short}}SocketType::EjectionPoint)\n\t\t{\n\t\t\tEjections.Add(Index);\n\t\t}\n\t}\n\tconst bool bAll = FirePattern == E{{Short}}FirePattern::Simultaneous;\n\tif (Points.Num() == 0)\n\t{\n\t\tOnFired(NAME_None, GetComponentTransform());\n\t}\n\tfor (int32 Slot = 0; Slot < Points.Num(); ++Slot)\n\t{\n\t\tif (!bAll && Slot != ShotCounter % Points.Num())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst int32 Index = Points[Slot];\n\t\tconst FTransform Point = GetAlignedSocketTransform(Index);\n\t\tSpawnSocketEffect(Index);\n\t\tSpawnProjectile(Point);\n\t\tPlayRecoilFor(Index);\n\t\tOnFired(Sockets[Index].Socket, Point);\n\t}\n\tfor (int32 Slot = 0; Slot < Ejections.Num(); ++Slot)\n\t{\n\t\tif (!bAll && Slot != ShotCounter % Ejections.Num())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst int32 Index = Ejections[Slot];\n\t\tSpawnSocketEffect(Index);\n\t\tSpawnCasing(Index, GetAlignedSocketTransform(Index));\n\t}\n\t++ShotCounter;\n{{#if has.tu_ammo}}\tConsumeAmmo(1);\n{{/if}}{{#if has.tu_heat}}\tAddHeat(HeatPerShot);\n{{/if}}\treturn true;\n}",
       "void {{Class}}::PlayRecoilFor(int32 PointIndex)\n{\n\tconst UStaticMeshComponent* PointMesh = SocketStates.IsValidIndex(PointIndex) ? SocketStates[PointIndex].SocketMesh.Get() : nullptr;\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type != E{{Short}}SocketType::Recoil || !SocketStates.IsValidIndex(Index))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst F{{Short}}SocketState& Slide = SocketStates[Index];\n\t\tconst bool bOnSlide = PointMesh && Slide.Part && (PointMesh == Slide.Part || PointMesh->IsAttachedTo(Slide.Part));\n\t\t// Slides without an effect point on them move with every shot\n\t\tif (bOnSlide || !Slide.bLinked)\n\t\t{\n\t\t\tStartRecoil(Index);\n\t\t}\n\t}\n}",
       "void {{Class}}::SpawnProjectile(const FTransform& Point) const\n{\n\tUWorld* World = GetWorld();\n\tif (!ProjectileClass || !World)\n\t{\n\t\treturn;\n\t}\n\tconst FVector Direction = FMath::VRandCone(Point.GetRotation().GetForwardVector(), FMath::DegreesToRadians(Spread));\n\tFActorSpawnParameters Params;\n\tParams.Owner = GetOwner();\n\tParams.Instigator = Cast<APawn>(GetOwner());\n\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\tWorld->SpawnActor<AActor>(ProjectileClass, FTransform(Direction.Rotation(), Point.GetLocation()), Params);\n}",
-      "void {{Class}}::SpawnCasing(const FTransform& Point) const\n{\n\tUWorld* World = GetWorld();\n\tif (!CasingClass || !World)\n\t{\n\t\treturn;\n\t}\n\tFActorSpawnParameters Params;\n\tParams.Owner = GetOwner();\n\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\tAActor* Casing = World->SpawnActor<AActor>(CasingClass, FTransform(Point.GetRotation(), Point.GetLocation()), Params);\n\tif (!Casing)\n\t{\n\t\treturn;\n\t}\n\tif (CasingLifeSpan > 0.f)\n\t{\n\t\tCasing->SetLifeSpan(CasingLifeSpan);\n\t}\n\tUPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Casing->GetRootComponent());\n\tif (Body && Body->IsSimulatingPhysics())\n\t{\n\t\tconst FVector Direction = FMath::VRandCone(Point.GetRotation().GetForwardVector(), FMath::DegreesToRadians(CasingSpread));\n\t\tconst FVector Carried = GetOwner() ? GetOwner()->GetVelocity() : FVector::ZeroVector;\n\t\tBody->SetPhysicsLinearVelocity(Carried + Direction * CasingSpeed);\n\t}\n}"
+      "void {{Class}}::SpawnCasing(int32 Index, const FTransform& Point)\n{\n\tUWorld* World = GetWorld();\n\tUStaticMesh* Mesh = Sockets.IsValidIndex(Index) ? Sockets[Index].CasingMesh.Get() : nullptr;\n\tif (!World || (!Mesh && !CasingClass))\n\t{\n\t\treturn;\n\t}\n\tFActorSpawnParameters Params;\n\tParams.Owner = GetOwner();\n\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\tconst FTransform Transform(Point.GetRotation(), Point.GetLocation());\n\tAActor* Casing = nullptr;\n\tUPrimitiveComponent* Body = nullptr;\n\tif (Mesh)\n\t{\n\t\tAStaticMeshActor* MeshActor = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Transform, Params);\n\t\tif (MeshActor)\n\t\t{\n\t\t\tUStaticMeshComponent* MeshComponent = MeshActor->GetStaticMeshComponent();\n\t\t\tMeshComponent->SetMobility(EComponentMobility::Movable);\n\t\t\tMeshComponent->SetStaticMesh(Mesh);\n\t\t\tMeshComponent->SetCollisionProfileName(CasingCollisionProfile);\n\t\t\tMeshComponent->SetSimulatePhysics(true);\n\t\t\tCasing = MeshActor;\n\t\t\tBody = MeshComponent;\n\t\t}\n\t}\n\telse\n\t{\n\t\tCasing = World->SpawnActor<AActor>(CasingClass, Transform, Params);\n\t\tBody = Casing ? Cast<UPrimitiveComponent>(Casing->GetRootComponent()) : nullptr;\n\t}\n\tif (!Casing)\n\t{\n\t\treturn;\n\t}\n\tif (CasingLifeSpan > 0.f)\n\t{\n\t\tCasing->SetLifeSpan(CasingLifeSpan);\n\t}\n\tCasings.Add(Casing);\n\tTrimCasings();\n\tif (!Body || !Body->IsSimulatingPhysics())\n\t{\n\t\treturn;\n\t}\n\tif (CasingCollisionDelay > 0.f)\n\t{\n\t\t// Ignores everything at first, so it does not hit the turret or the hull right at the ejection point\n\t\tPendingCasingBodies.Add(Body);\n\t\tPendingCasingResponses.Add(Body->GetCollisionResponseToChannels());\n\t\tPendingCasingTimes.Add(CasingCollisionDelay);\n\t\tBody->SetCollisionResponseToAllChannels(ECR_Ignore);\n\t}\n\tconst FVector Direction = FMath::VRandCone(Point.GetRotation().GetForwardVector(), FMath::DegreesToRadians(CasingSpread));\n\tconst FVector Carried = GetOwner() ? GetOwner()->GetVelocity() : FVector::ZeroVector;\n\tBody->SetPhysicsLinearVelocity(Carried + Direction * CasingSpeed);\n\tBody->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * CasingSpin);\n}",
+      "void {{Class}}::UpdateCasings(float DeltaTime)\n{\n\tfor (int32 Index = PendingCasingBodies.Num() - 1; Index >= 0; --Index)\n\t{\n\t\tPendingCasingTimes[Index] -= DeltaTime;\n\t\tUPrimitiveComponent* Body = PendingCasingBodies[Index].Get();\n\t\tif (Body && PendingCasingTimes[Index] > 0.f)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Body)\n\t\t{\n\t\t\tBody->SetCollisionResponseToChannels(PendingCasingResponses[Index]);\n\t\t}\n\t\tPendingCasingBodies.RemoveAt(Index);\n\t\tPendingCasingResponses.RemoveAt(Index);\n\t\tPendingCasingTimes.RemoveAt(Index);\n\t}\n}",
+      "void {{Class}}::TrimCasings()\n{\n\tCasings.RemoveAll([](const TWeakObjectPtr<AActor>& Casing)\n\t{\n\t\treturn !Casing.IsValid();\n\t});\n\twhile (MaxCasings > 0 && Casings.Num() > MaxCasings)\n\t{\n\t\tif (AActor* Oldest = Casings[0].Get())\n\t\t{\n\t\t\tOldest->Destroy();\n\t\t}\n\t\tCasings.RemoveAt(0);\n\t}\n}",
+      "int32 {{Class}}::EjectCasing(FName Socket)\n{\n\tconst int32 Wanted = Socket.IsNone() ? INDEX_NONE : FindSocketEntry(Socket);\n\tint32 Count = 0;\n\tfor (int32 Index = 0; Index < Sockets.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type != E{{Short}}SocketType::EjectionPoint || !SocketStates.IsValidIndex(Index) || !SocketStates[Index].SocketMesh)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Socket.IsNone() && Index != Wanted)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tSpawnCasing(Index, GetAlignedSocketTransform(Index));\n\t\t++Count;\n\t}\n\treturn Count;\n}",
+      "int32 {{Class}}::GetCasingCount() const\n{\n\tint32 Count = 0;\n\tfor (const TWeakObjectPtr<AActor>& Casing : Casings)\n\t{\n\t\tCount += Casing.IsValid() ? 1 : 0;\n\t}\n\treturn Count;\n}"
     ]
   },
   "ausgaben": [],

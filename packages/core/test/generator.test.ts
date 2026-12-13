@@ -851,7 +851,7 @@ describe('Kamera für Terminal (allgemeiner Baustein cam)', () => {
     expect(h).toContain('FTransform CameraOffset;');
     expect(cpp).toContain('SocketName.ToString().StartsWith(TEXT("Camera"))');
     expect(cpp).toContain('CameraCapture->SetupAttachment(Parent, Socket);');
-    expect(cpp).toContain('return CameraOffset * Base;');
+    expect(cpp).toContain('return CameraOffset * GetCameraSocketFrame(Socket) * Base;');
     // Am Actor ohne Socket die Wurzel, am Component das Component selbst
     expect(cpp).toContain('return const_cast<UTurretComponentBase*>(this);');
     expect(gen('none', 'CameraMastActor').cpp).toContain('return GetRootComponent();');
@@ -888,6 +888,69 @@ describe('Kamera für Terminal (allgemeiner Baustein cam)', () => {
     const without = gen('turret', 'TurretComponent', []);
     expect(without.cpp).toContain('SocketPart.StartsWith(TEXT("Camera"))');
     expect(without.cpp).not.toContain('CameraSocket = FName(*SocketPart);');
+  });
+});
+
+describe('Socket-Achsen (tu_core und cam)', () => {
+  const count = (text: string, part: string) => text.split(part).length - 1;
+  const gen = (presetId: string, ids: string[], change: (s: ReturnType<typeof createClass>) => ReturnType<typeof createClass> = (s) => s) => {
+    let spec = createClass(catalog, presetId);
+    for (const id of ids) spec = enableFeature(catalog, spec, id).spec;
+    spec = change(spec);
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    const n = classNames(spec.name, spec.baseType);
+    return { short: n.short, h: file(r.files, `Generated/${n.baseFile}.h`), cpp: file(r.files, `Generated/${n.baseFile}.cpp`), shared: file(r.files, 'Generated/BCS_SharedTypes.h') };
+  };
+
+  it('gilt für alle Sockets, Standard Blender-Export, einmal pro Klasse auch mit Turm und Kamera', () => {
+    const { h, cpp, shared, short } = gen('turret', ['cam']);
+    expect(shared).toContain('enum class EBcsSocketAxes : uint8');
+    expect(shared).toContain('inline FQuat Frame(EBcsSocketAxes Axes, EBcsSocketAxis CustomForward, EBcsSocketAxis CustomUp)');
+    expect(count(h, 'EBcsSocketAxes SocketAxes = EBcsSocketAxes::BlenderExport;')).toBe(1);
+    expect(count(h, 'void SetSocketAxes(EBcsSocketAxes NewAxes);')).toBe(1);
+    expect(count(cpp, `TEXT("bcs.${short}.SocketAxes")`)).toBe(1);
+    // Turm: Auto-Achsen, Effekte und Projektile folgen der Einstellung, die Kamera auch
+    expect(cpp).toContain('Runtime.AxisVector = ResolveAxis(Config.Axis, Up);');
+    expect(cpp).toContain('const FTransform Point = GetAlignedSocketTransform(Index);');
+    expect(cpp).toContain('GetSocketFrame().Rotator(), EAttachLocation::SnapToTarget');
+    expect(cpp).toContain('CameraCapture->SetRelativeTransform(CameraOffset * GetCameraSocketFrame(Socket));');
+    expect(cpp).toMatch(/void UTurretComponentBase::ApplySocketAxes\(\)\n\{\n\tUpdateSocketAxes\(\);\n\tif \(CameraCapture\)/);
+  });
+
+  it('bringt die Kamera ohne Turm selbst mit und ist im Preset wählbar', () => {
+    const { h, cpp, short } = gen('none', ['cam'], (s) => setParam(s, 'cam', 'socketAxes', 'Unreal'));
+    expect(h).toContain('EBcsSocketAxes SocketAxes = EBcsSocketAxes::Unreal;');
+    expect(h).toContain('EBcsSocketAxis SocketForwardAxis = EBcsSocketAxis::X;');
+    expect(cpp).toContain(`TEXT("bcs.${short}.SocketAxes")`);
+    expect(cpp).not.toContain('UpdateSocketAxes();');
+  });
+});
+
+describe('Physikneutrale Turmteile (tu_core)', () => {
+  const gen = (change: (s: ReturnType<typeof createClass>) => ReturnType<typeof createClass> = (s) => s) => {
+    const spec = change(createClass(catalog, 'turret', 'TurretComponent'));
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { h: file(r.files, 'Generated/TurretComponentBase.h'), cpp: file(r.files, 'Generated/TurretComponentBase.cpp') };
+  };
+
+  it('ist standardmäßig an: kein Welding, keine Simulation, Kollision nur für Abfragen', () => {
+    const { h, cpp } = gen();
+    expect(h).toContain('bool bPhysicsNeutralParts = true;');
+    expect(h).toContain('ETurretPartCollision PartCollision = ETurretPartCollision::QueryOnly;');
+    expect(cpp).toContain('ApplyPartPhysics();\n\tResolveSockets();');
+    expect(cpp).toContain('Mesh->BodyInstance.bAutoWeld = false;');
+    expect(cpp).toContain('Mesh->UnWeldFromParent();');
+    expect(cpp).toContain('Mesh->SetSimulatePhysics(false);');
+    expect(cpp).toContain('TEXT("bcs.Turret.Physics")');
+    expect(h).toContain('void LogPartPhysics() const;');
+  });
+
+  it('ist abschaltbar', () => {
+    const { h } = gen((s) => setParam(setParam(s, 'tu_core', 'physicsNeutral', false), 'tu_core', 'partCollision', 'NoCollision'));
+    expect(h).toContain('bool bPhysicsNeutralParts = false;');
+    expect(h).toContain('PartCollision = ETurretPartCollision::NoCollision;');
   });
 });
 
@@ -1275,5 +1338,29 @@ describe('Input Actions im Katalog', () => {
     spec = enableFeature(cat, spec, 'fp_twin').spec;
     const r = generateProject(cat, project(spec));
     expect(r.issues.some((i) => i.code === 'input' && /Interact/.test(i.message))).toBe(true);
+  });
+});
+
+describe('Hülsen am Auswurf (tu_fire)', () => {
+  it('wirft pro Socket ein Static Mesh aus, erst ohne Kollision, mit Obergrenze und Konsolenbefehl', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    const h = file(r.files, 'Generated/TurretComponentBase.h');
+    const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
+    expect(shared).toContain('TObjectPtr<UStaticMesh> CasingMesh = nullptr;');
+    expect(h).toContain('float CasingCollisionDelay = 0.15f;');
+    expect(h).toContain('int32 MaxCasings = 40;');
+    expect(cpp).toContain('Body->SetCollisionResponseToAllChannels(ECR_Ignore);');
+    expect(cpp).toContain('Body->SetCollisionResponseToChannels(PendingCasingResponses[Index]);');
+    expect(cpp).toContain('UpdateCasings(DeltaTime);');
+    expect(cpp).toContain('TEXT("bcs.Turret.Eject")');
+  });
+
+  it('ohne Auslösen gibt es kein Hülsen-Feld am Socket', () => {
+    const spec = disableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 'tu_fire').spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    expect(file(r.files, 'Generated/BCS_SharedTypes.h')).not.toContain('CasingMesh');
   });
 });

@@ -34,6 +34,7 @@ namespace EComponentMobility
 }
 
 struct FCollisionResponseContainer {};
+enum ECollisionResponse : int { ECR_Ignore, ECR_Overlap, ECR_Block };
 
 struct FDetachmentTransformRules
 {
