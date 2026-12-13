@@ -1,11 +1,11 @@
 # Preset: Terminal und Terminal-Inhalt
 
-Bedienpult wie ein Computer: Das Terminal hat **fest positionierte Fenster**, die sich nicht schließen lassen, deren **Inhalt aber wechselbar** ist. Ein Fenster oben rechts zeigt zum Beispiel den Status und wechselt per Reiter oder Taste auf eine zweite Karte. Die Inhalte sind eigene kleine Widgets aus dem Preset **Terminal-Inhalt**. Das Konzept dahinter, inklusive Kamera (Schritt 3), steht in [Konzept: Terminal mit Fenstern und Kamera](../konzepte/terminal-fenster-und-kamera.md).
+Bedienpult wie ein Computer: Das Terminal hat **fest positionierte Fenster**, die sich nicht schließen lassen, deren **Inhalt aber wechselbar** ist. Ein Fenster oben rechts zeigt zum Beispiel den Status und wechselt per Reiter oder Taste auf die Kamera des Turmsystems. Die Inhalte sind eigene kleine Widgets aus dem Preset **Terminal-Inhalt**. Das Konzept dahinter steht in [Konzept: Terminal mit Fenstern und Kamera](../konzepte/terminal-fenster-und-kamera.md).
 
 | | Terminal | Terminal-Inhalt |
 |---|---|---|
 | **Standard-Grundtyp** | User Widget (`UCLASS(Abstract)`) | User Widget (`UCLASS(Abstract)`) |
-| **Beispielname** | `TerminalWidget` | `TerminalMapContent`, `TerminalStatusContent`, `TerminalNavContent` |
+| **Beispielname** | `TerminalWidget` | `TerminalMapContent`, `TerminalStatusContent`, `TerminalNavContent`, `TerminalCameraContent` |
 | **Erfüllt** | `IBcsTerminalHost` | `IBcsTerminalContent` |
 | **Multiplayer** | 🟡 eingeschränkt: Anzeige lokal, Auswahl und Übergabe an Erfassungs- und Turmsystem nur mit Authority (Standalone, Listen-Server). Für Clients fehlt ein Server-RPC | 🟡 eingeschränkt (wie Terminal) |
 | **Build.cs** | `UMG`, `Slate`, `SlateCore`, `InputCore` | dieselben |
@@ -88,6 +88,7 @@ Pro Klasse genau ein Inhaltstyp, die Typ-Bausteine schließen sich gegenseitig a
 | **Inhalt: Lageanzeige** `tc_nav` | | Position, Lage, Kurs, Geschwindigkeit, Ruder, Fahrstufe | Transformation, `RudderAngle`, `Throttle` | `GetNavState`, Event `OnNavStateUpdated`. Layout optional: `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `DamagedBelow`, `GetSystemStatus`, Event `OnSystemStatusUpdated`. Layout optional: `StatusListText` |
 | **Inhalt: HELM** `tc_helm` | | Steuerstand: Kompassband, Kompassrose, Krängung im Querschnitt, Ruderlage, Fahrhebel und Fahrt, Drehrate, Drohne, Status | `Heading`, `SpeedKnots`, `MaxSpeedKnots`, `Throttle`, `OrderedThrottle`, `Rudder`, `OrderedRudder`, `MaxRudderAngle`, `Heel`, `TurnRate`, `DroneState`, `bOnline`, `HealthRatio`, `bDead` | Teile einzeln abschaltbar unter *Helm › Parts*, `TapeSpan`, `bRoseHeadingUp`, `HeelScale`, Farben, `LabelFont`, Bilder `HullImage`, `ShipImage` und `RoseImage`, `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode`, Event `OnHelmStateUpdated`. Layout optional: Bereiche `HelmTape`, `HelmRose`, `HelmHeel`, `HelmRudder`, `HelmThrottle`, `HelmInfo` und Texte `SpeedText`, `HeadingText`, `TurnRateText`, `RudderText`, `HeelText`, `ThrottleText`, `DroneText`, `HelmStatusText` |
+| **Inhalt: Kamerasicht** `tc_camera` | | Bild einer Kamera des Actors mit Mittelmarkierung und Markierung des gewählten Kontakts | jede Klasse mit dem Baustein *Kamera für Terminal* (`IBcsCameraSource`), gemeinsame Auswahl | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey`, Farben, `InfoFont`, `NextCamera`, `SetCameraIndex`, `GetShownCamera`, `GetShownCameraTexture`, `GetTargetPicturePosition`, Event `OnCameraChanged`. Layout optional: Bereich `CameraView`, Text `CameraInfoText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | | | `bDrawDebug`, `Log<Kurzname>()`, Konsolenbefehle, CVar. Nicht in Shipping-Builds |
 
 Textfelder und Kartenbereich sind `BindWidgetOptional`: Gibt es im Widget-Blueprint des Inhalts ein Element mit genau diesem Namen, wird es befüllt. Fehlt es, passiert nichts. Ohne `ContactMap` zeichnet die Karte über den ganzen Inhalt.
@@ -179,6 +180,31 @@ sequenceDiagram
 
 Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `SetAimTarget` haben (Name über `AimFunction`), und gibt ihnen den Kontakt. Mit `TurretFilter` lässt sich auf Komponenten einschränken, deren Name einen Text enthält. Ist `bAutoHandOver` aus, übergibt erst `HandOverSelectedContact`, etwa von einem Knopf. Das Turmsystem nimmt nur Kontakte aus seiner Erfassungsliste an, eine Ablehnung zählt nicht als Übergabe.
 
+## Kamerasicht
+
+Zeigt das Bild einer Kamera am Actor des Terminals. Eine Kamera ist jede Klasse mit dem allgemeinen Baustein **Kamera für Terminal** `cam`, zuerst gedacht für das [Turmsystem](turm.md#kamera), aber auch für Erfassungssystem, eigene Scene Components oder einen Actor.
+
+```mermaid
+flowchart LR
+    subgraph Actor["Schiff"]
+        T1["TurretFront<br/>Kamera an SOCKET_Camera"]
+        T2["TurretRear<br/>Kamera"]
+    end
+    subgraph Terminal
+        W1["Fenster TopRight<br/>Kamerasicht (Source: Front)"]
+        W2["Fenster Left<br/>Karte | Kamerasicht"]
+    end
+    W1 -- "AcquireCameraView, solange sichtbar" --> T1
+    W2 -- "Taste C: nächste Kamera" --> T1 & T2
+    T1 == "Render Target" ==> W1
+```
+
+- **Welche Kamera:** alle Kameras unter den Komponenten des Actors, in deren Reihenfolge. `Source` im Fenster-Eintrag (z. B. `Front`) nimmt nur Komponenten, deren Name den Text enthält. `NextCameraKey` (Standard `C`), `NextCamera()` oder `bcs.<Inhalt>.NextCamera` schalten durch.
+- **Nur sichtbar kostet:** Eine Kamera nimmt nur auf, solange mindestens ein sichtbarer Inhalt sie zeigt. Zwei Fenster mit derselben Kamera teilen sich ein Bild. Wechselt das Fenster auf einen anderen Inhalt, hört die Aufnahme auf. Dazu begrenzen `CaptureRate` (Standard 30 Bilder pro Sekunde), `CameraQuality` (Standard *Günstig*) und `bcs.Camera.MaxActive` (Standard 4 gleichzeitig im ganzen Spiel) die Kosten.
+- **Overlay:** Mittelmarkierung, Eckklammern um den im Terminal gewählten Kontakt (ist er außerhalb des Bildes, ein Strich am Rand auf seiner Seite), mit `InfoFont` oben links Name der Kamera, Nummer und Entfernung zum Kontakt. Der Kontakt kommt aus der gemeinsamen Auswahl: Wer ihn in der Karte wählt, sieht ihn sofort in der Kamera.
+- **Tasten:** Das Terminal gibt Tasten, die keine `SwitchKey` eines Fensters sind, an die sichtbaren Inhalte weiter. Für ein Terminal auf einer Widget Component wie bisher `HandleTerminalKey(Key)` aus der Spielfigur aufrufen.
+- **Eigene Optik:** `GetShownCameraTexture` in ein eigenes Image legen und `GetTargetPicturePosition` für eigene Marker nutzen.
+
 ## Debuggen und Testen zur Laufzeit
 
 `<Kurzname>` ist der Klassenname ohne `Widget` bzw. `Content`: `TerminalWidget` → `Terminal`, `TerminalMapContent` → `TerminalMap`. Der optionale Filter schränkt auf Terminals bzw. Inhalte ein, deren Actor den Text im Namen hat. Alles nicht in Shipping-Builds.
@@ -198,6 +224,10 @@ Das Terminal sucht unter allen Komponenten des Actors die, die eine Funktion `Se
 | `bcs.<Inhalt>.Refresh [Filter]` | liest den Inhalt sofort neu, auch wenn er gerade nicht sichtbar ist |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter> [Filter]` | zoomt die Karten |
 | `bcs.Terminal.Brightness <Wert> [Filter]`, `bcs.<Inhalt>.Brightness <Wert> [Filter]` | Helligkeit des ganzen Terminals bzw. eines Inhaltstyps |
+| `bcs.Terminal.Cameras [Filter]` | jede Kamera am Actor: Name, an, Mesh und Socket, Betrachter, Auflösung, Rate, wie viele gerade aufnehmen |
+| `bcs.TerminalCamera.NextCamera [Filter]` | nächste Kamera in jeder Kamerasicht |
+| `bcs.<Kurzname>.Camera <on\|off\|show\|hide\|log> [Filter]` | an jeder Klasse mit Kamera, z. B. `bcs.Turret.Camera show`: Bild klein auf den Bildschirm, ganz ohne Terminal |
+| `bcs.Camera.MaxActive <n>` | höchstens so viele Kameras nehmen gleichzeitig auf, Standard 4 |
 | `bcs.TerminalHelm.Drone [toggle\|mode] [Filter]` | startet oder holt die Drohne des gezeigten Schiffs bzw. wechselt ihren Modus |
 | `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, bei der Karte zusätzlich Klickradius um jeden Kontakt, beim HELM Kurs, Fahrt, Ruder und Krängung |
 
@@ -211,8 +241,9 @@ Die Schritte im Schiff-Testprojekt, mit Steuerstand und Live-Status, stehen in d
 2. Widget Blueprints `WBP_Map` (Elternklasse `TerminalMapContent`) und `WBP_Status` (Elternklasse `TerminalStatusContent`, Text `StatusListText`) anlegen.
 3. `WBP_Terminal` (Elternklasse `TerminalWidget`) mit leerem Layout, `TargetActorTag` = `Ship`, zwei Fenster `Left` (Map) und `Right` (Status, Map).
 4. Für den Steuerstand zusätzlich `TerminalHelmContent` (*Kontaktkarte* aus, *HELM* an) und `WBP_Helm` anlegen, z. B. als Fenster `Full` oder als zweiten Inhalt im Fenster `Left`.
-5. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Map`, `bcs.Terminal.Select <Name>`, `bcs.Turret.List`.
+5. Für die Kamera: im Turmsystem *Kamera für Terminal* einschalten, in Blender `SOCKET_Camera` an die Wiege, `TerminalCameraContent` (*Kontaktkarte* aus, *Kamerasicht* an) anlegen, `WBP_Camera` als zweiten Inhalt ins Fenster `Right`.
+6. Anzeigen, spielen, dann `bcs.Terminal.Windows`, `bcs.Terminal.Show Right Camera`, `bcs.Terminal.Select <Name>`, `bcs.Terminal.Cameras`, `bcs.Turret.List`.
 
 ## Ideen für später
 
-Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Als Nächstes geplant: Werteliste für beliebige Ausgaben (Schritt 2), Kamera-Baustein und Kamerasicht (Schritt 3), Viewport-Gizmo, Schnellstart und Rastervorschau in der App (Schritt 4).
+Siehe [Konzept, Abschnitt 10](../konzepte/terminal-fenster-und-kamera.md#10-ideen-für-später). Als Nächstes geplant: Werteliste für beliebige Ausgaben (Schritt 2), Viewport-Gizmo, Schnellstart und Rastervorschau in der App (Schritt 4).

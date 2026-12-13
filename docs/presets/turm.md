@@ -57,7 +57,7 @@ BP_Schiff
 
 1. Die `TurretComponent` dort ins Schiff hängen, wo der Turm sitzt.
 2. Die Meshes **unter** die `TurretComponent` ziehen und so verschachteln wie in Blender: `SM_Sockel` direkt darunter, `SM_Drehkranz` unter `SM_Sockel`, `SM_Wiege` unter `SM_Drehkranz` und so weiter. Alle auf *Movable*. Auch tiefer verschachtelte Meshes zählen.
-3. In den Details der Komponente **Create Sockets From Meshes** drücken. Für jeden Socket der Meshes unter dem Turm entsteht ein Eintrag, der Typ wird aus dem Namen geraten (`Yaw`, `Pitch`, `Hinge`/`Hatch`, `Recoil`, `Muzzle`, `Eject`). Findet die Komponente keine, steht im Output Log, dass die Meshes nicht darunter hängen.
+3. In den Details der Komponente **Create Sockets From Meshes** drücken. Für jeden Socket der Meshes unter dem Turm entsteht ein Eintrag, der Typ wird aus dem Namen geraten (`Yaw`, `Pitch`, `Hinge`/`Hatch`, `Recoil`, `Muzzle`, `Eject`). Sockets, deren Name mit `Camera` beginnt, gehören der Kamera und bekommen keinen Eintrag (siehe [Kamera](#kamera)). Findet die Komponente keine, steht im Output Log, dass die Meshes nicht darunter hängen.
 4. Pro Eintrag den **Typ** prüfen und das **bewegliche Teil** (*Moving Part*) wählen, also das Mesh, das sich an diesem Socket bewegt.
 
 > **Umstieg von früheren Versionen:** Bisher zeigten die Listen alle Meshes des Schiffs, und die Turm-Meshes durften irgendwo hängen. Jetzt müssen sie unter der `TurretComponent` hängen. Ein Eintrag mit einem Mesh außerhalb meldet beim Start im Output Log `is not attached below the turret component`. Mesh unter die Komponente ziehen, die Einträge bleiben gültig, solange der Mesh-Name gleich bleibt.
@@ -72,6 +72,17 @@ BP_Schiff
 | **Auswurf** | – | wie Austrittspunkt. Dazu an der Komponente `CasingClass` usw. |
 
 Zur Laufzeit legt das Turmsystem an jedem beweglichen Socket einen unsichtbaren Drehpunkt an und hängt das Teil darunter. So dreht sich das Teil genau um den Socket aus Blender, egal wo der Ursprung des Meshes liegt. Ein Socket kann am beweglichen Teil selbst oder am Teil darunter sitzen.
+
+## Kamera
+
+Mit dem allgemeinen Baustein **Kamera für Terminal** `cam` (in der App unter *Allgemeine Bausteine*, Standard aus) bekommt das Turmsystem eine Kamera, die jedes Terminal im Inhalt [Kamerasicht](terminal.md#kamerasicht) zeigt.
+
+- **In Blender** ein Empty `SOCKET_Camera` als Kind der Wiege oder eines Rohrs anlegen, X nach vorn, Z nach oben. Mehrere Kameras: `SOCKET_Camera_Front` usw. Weil die Wiege zur Laufzeit unter ihrem Drehpunkt hängt, schwenkt die Kamera mit.
+- **Create Sockets From Meshes** legt für `Camera…` keinen Socket-Eintrag an, sondern trägt Mesh und Socket in `CameraMesh` und `CameraSocket` ein. Leer lassen geht auch: Dann nimmt die Kamera beim Start den ersten Socket `Camera…`, zuerst am Mesh, an dem die Komponente hängt, dann an den Meshes darunter.
+- **Feinjustieren** mit `CameraOffset`. Mit dem Plugin BaseClass Studio zeigt der Viewport den Blickkegel und einen Gizmo dafür.
+- **Testen:** `bcs.Turret.Camera show` legt das Bild klein oben rechts auf den Bildschirm, auch ohne Terminal. `bcs.Turret.Debug 1` zeichnet zusätzlich den Blickkegel (grün, solange sie aufnimmt). `bcs.Turret.Camera log` nennt Mesh, Socket, Betrachter, Auflösung und Rate.
+
+Ohne Zustand *Online* (Baustein Zustand) liefert die Kamera kein Bild.
 
 ## Effekte: Niagara, Volumen (VDB) oder Actor
 
@@ -169,6 +180,7 @@ flowchart TD
 | `bcs.Turret.Reload` | Nachladen |
 | `bcs.Turret.Hinge <Socket> <0\|1>` | Scharnier schließen oder öffnen |
 | `bcs.Turret.Recoil` | Rückstoß aller Rohre einmal abspielen, ohne auszulösen |
+| `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Nur mit dem Baustein Kamera: Kamera an oder aus, Bild klein auf den Bildschirm legen oder wieder weg, Zustand loggen |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound eines Austrittspunkts oder Auswurfs (oder aller) abspielen, ohne auszulösen. Gut zum Prüfen von Volumen und Actors |
 
 ## Typische Fehler

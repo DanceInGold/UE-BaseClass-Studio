@@ -1,0 +1,138 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tc_camera",
+  "label": "Inhalt: Kamerasicht",
+  "beschreibung": "Zeigt das Bild einer Kamera des Actors (jede Klasse mit dem Baustein „Kamera für Terminal“, z. B. das Turmsystem) mit Mittelmarkierung, Markierung des im Terminal gewählten Kontakts und Name der Kamera. Eine Taste schaltet durch alle Kameras, der Quellfilter des Fensters wählt eine feste (z. B. Front). Die Kamera nimmt nur auf, solange dieser Inhalt sichtbar ist. Zeichnet in einen Bereich CameraView des Layouts oder über den ganzen Inhalt.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tc_core"
+  ],
+  "schliesstAus": [
+    "tc_map",
+    "tc_nav",
+    "tc_status",
+    "tc_helm"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Bild und Overlay laufen nur lokal, jeder Rechner nimmt selbst auf."
+  },
+  "parameter": [
+    {
+      "key": "crosshair",
+      "label": "Mittelmarkierung",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "marker",
+      "label": "Markierung des gewählten Kontakts",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "nextKey",
+      "label": "Taste für nächste Kamera",
+      "typ": "string",
+      "standard": "C"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "UTextBlock",
+      "UWidget",
+      "UFont",
+      "UTextureRenderTarget2D"
+    ],
+    "includesCpp": [
+      "Components/TextBlock.h",
+      "Components/Widget.h",
+      "Blueprint/WidgetBlueprintLibrary.h",
+      "Engine/Font.h",
+      "Engine/TextureRenderTarget2D.h",
+      "GameFramework/Actor.h",
+      "InputCoreTypes.h"
+    ],
+    "includesH": [
+      "InputCoreTypes.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "IBcsCameraSource",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class UObject;\nclass UTextureRenderTarget2D;\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsCameraSource : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by every class with the building block \"Camera for terminal\". Terminal contents show any of them without knowing the class. */\nclass {{Api}} IBcsCameraSource\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** Name for tabs and lists, e.g. Turret front. */\n\tvirtual FText GetCameraLabel() const = 0;\n\t/** A viewer (e.g. a shown camera view) starts watching. The camera only captures while at least one viewer watches. */\n\tvirtual void AcquireCameraView(const UObject* Viewer) = 0;\n\t/** The viewer stops watching. */\n\tvirtual void ReleaseCameraView(const UObject* Viewer) = 0;\n\t/** Picture to show. Null while the camera is not available. */\n\tvirtual UTextureRenderTarget2D* GetCameraRenderTarget() const = 0;\n\t/** World transform of the camera, X is the view direction. Also works in the editor, without capturing. */\n\tvirtual FTransform GetCameraViewTransform() const = 0;\n\t/** Horizontal field of view in degrees. */\n\tvirtual float GetCameraViewFieldOfView() const = 0;\n\t/** False while switched off, offline or destroyed. */\n\tvirtual bool IsCameraAvailable() const = 0;\n\t/** Writes the state of the camera to the output log. */\n\tvirtual void LogCameraSource() const = 0;\n};\n\n/** Shared by all cameras: which ones capture right now. The limit comes from bcs.Camera.MaxActive. */\nnamespace BcsCamera\n{\n\tinline TArray<TWeakObjectPtr<UObject>>& Captures()\n\t{\n\t\tstatic TArray<TWeakObjectPtr<UObject>> List;\n\t\treturn List;\n\t}\n\n\t/** True if Source may capture: it already holds a slot or one is free. Cameras that are gone or not available give theirs back. */\n\tinline bool TakeSlot(UObject* Source, int32 MaxActive)\n\t{\n\t\tTArray<TWeakObjectPtr<UObject>>& List = Captures();\n\t\tList.RemoveAll([](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\tconst IBcsCameraSource* Camera = Cast<IBcsCameraSource>(Entry.Get());\n\t\t\treturn !Camera || !Camera->IsCameraAvailable();\n\t\t});\n\t\tif (List.ContainsByPredicate([Source](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\treturn Entry.Get() == Source;\n\t\t}))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t\tif (List.Num() >= MaxActive)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tList.Add(TWeakObjectPtr<UObject>(Source));\n\t\treturn true;\n\t}\n\n\tinline void ReleaseSlot(const UObject* Source)\n\t{\n\t\tCaptures().RemoveAll([Source](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\treturn !Entry.IsValid() || Entry.Get() == Source;\n\t\t});\n\t}\n\n\tinline bool HasSlot(const UObject* Source)\n\t{\n\t\treturn Captures().ContainsByPredicate([Source](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\treturn Entry.Get() == Source;\n\t\t});\n\t}\n}"
+      }
+    ],
+    "publicProperties": [
+      "/** Cross in the middle of the picture. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nbool bShowCrosshair = {{param.crosshair}};",
+      "/** Frame around the contact selected on the terminal (shared by all windows), an arrow at the edge while it is out of view. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nbool bShowTargetMarker = {{param.marker}};",
+      "/** Name of the camera and of the selected contact at the top left. Needs InfoFont, or a text CameraInfoText in the layout. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nbool bShowInfo = true;",
+      "/** Key that switches to the next camera of the actor, e.g. C. The terminal passes its keys on, see HandleTerminalKey. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nFKey NextCameraKey = FKey(TEXT(\"{{param.nextKey}}\"));",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nFLinearColor CrosshairColor = FLinearColor(0.2f, 0.9f, 1.f, 0.8f);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nFLinearColor TargetMarkerColor = FLinearColor(1.f, 0.15f, 0.15f, 1.f);",
+      "/** Shown where there is no picture: no camera, camera off or offline. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nFLinearColor NoSignalColor = FLinearColor(0.02f, 0.05f, 0.06f, 1.f);",
+      "/** Font for the info at the top left. Empty: no text drawn, CameraInfoText in the layout still gets it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nTObjectPtr<UFont> InfoFont;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\", meta=(ClampMin=\"4\"))\nint32 InfoSize = 12;"
+    ],
+    "publicFunctions": [
+      "/** Shows the next camera of the actor, the first one after the last. False if there is only one. */\nUFUNCTION(BlueprintCallable, Category=\"Camera View\")\nbool NextCamera();",
+      "/** Shows camera Index (0 = the first). */\nUFUNCTION(BlueprintCallable, Category=\"Camera View\")\nbool SetCameraIndex(int32 Index);",
+      "UFUNCTION(BlueprintPure, Category=\"Camera View\")\nint32 GetCameraIndex() const { return CameraIndex; }",
+      "/** Number of cameras on the actor, with the source filter of the window. */\nUFUNCTION(BlueprintPure, Category=\"Camera View\")\nint32 GetCameraCount() const { return Cameras.Num(); }",
+      "/** The camera shown right now: the class with the building block Camera for terminal. */\nUFUNCTION(BlueprintPure, Category=\"Camera View\")\nUObject* GetShownCamera() const;",
+      "UFUNCTION(BlueprintPure, Category=\"Camera View\")\nFText GetShownCameraLabel() const;",
+      "/** Picture of the shown camera, e.g. for an own Image in the layout. */\nUFUNCTION(BlueprintPure, Category=\"Camera View\")\nUTextureRenderTarget2D* GetShownCameraTexture() const;",
+      "/** Where the selected contact is in the picture, 0 to 1 from the top left. False if there is none or it is out of view. */\nUFUNCTION(BlueprintPure, Category=\"Camera View\")\nbool GetTargetPicturePosition(FVector2D& OutPosition) const;",
+      "/** Handles NextCameraKey. True if the key was used. */\nUFUNCTION(BlueprintCallable, Category=\"Camera View\")\nbool HandleCameraKey(FKey Key);",
+      "/** When another camera is shown. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Camera View\")\nvoid OnCameraChanged(UObject* Camera);"
+    ],
+    "protectedProperties": [
+      "/** Area of the layout the picture is drawn into: any widget named CameraView. Without it the whole widget. */\nUPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UWidget> CameraView;",
+      "UPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UTextBlock> CameraInfoText;",
+      "/** Cameras of the actor, in the order of its components. */\nTArray<TWeakObjectPtr<UObject>> Cameras;",
+      "int32 CameraIndex = 0;",
+      "/** The camera this content watches, so it captures only while the content is shown. */\nTWeakObjectPtr<UObject> WatchedCamera;",
+      "mutable FSlateBrush CameraBrush;"
+    ],
+    "protectedFunctions": [
+      "void RefreshCameras();",
+      "/** Watches the shown camera while the content is shown and releases it otherwise. */\nvoid UpdateCameraWatch();",
+      "void UpdateCameraInfo();",
+      "IBcsCameraSource* GetShownCameraSource() const;",
+      "/** Area of the picture in the local space of this widget. */\nbool GetCameraArea(const FGeometry& MyGeometry, FVector2D& OutMin, FVector2D& OutSize) const;",
+      "/** Position of WorldPoint in the picture, 0 to 1 from the top left. False if behind the camera or out of view; OutPoint then still points to its side. */\nstatic bool ProjectToCamera(const IBcsCameraSource& Camera, double Aspect, const FVector& WorldPoint, FVector2D& OutPoint);",
+      "virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;",
+      "virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;",
+      "void LogCameraView() const;"
+    ],
+    "endPlay": [
+      "if (IBcsCameraSource* Watched = Cast<IBcsCameraSource>(WatchedCamera.Get()))\n{\n\tWatched->ReleaseCameraView(this);\n}\nWatchedCamera = nullptr;"
+    ],
+    "definitions": [
+      "void {{Class}}::RefreshCameras()\n{\n\tUObject* Previous = GetShownCamera();\n\tCameras.Reset();\n\tfor (UObject* Source : GetContentSources())\n\t{\n\t\tif (Cast<IBcsCameraSource>(Source))\n\t\t{\n\t\t\tCameras.Add(TWeakObjectPtr<UObject>(Source));\n\t\t}\n\t}\n\t// Keep the same camera when the list changes, e.g. after a turret system was destroyed\n\tint32 Kept = INDEX_NONE;\n\tfor (int32 Index = 0; Index < Cameras.Num(); ++Index)\n\t{\n\t\tif (Previous && Cameras[Index].Get() == Previous)\n\t\t{\n\t\t\tKept = Index;\n\t\t}\n\t}\n\tCameraIndex = Kept != INDEX_NONE ? Kept : FMath::Clamp(CameraIndex, 0, FMath::Max(Cameras.Num() - 1, 0));\n\tUpdateCameraWatch();\n\tUpdateCameraInfo();\n\tif (GetShownCamera() != Previous)\n\t{\n\t\tOnCameraChanged(GetShownCamera());\n\t}\n}",
+      "void {{Class}}::UpdateCameraWatch()\n{\n\tUObject* Wanted = bContentShown ? GetShownCamera() : nullptr;\n\tif (Wanted == WatchedCamera.Get())\n\t{\n\t\treturn;\n\t}\n\tif (IBcsCameraSource* Old = Cast<IBcsCameraSource>(WatchedCamera.Get()))\n\t{\n\t\tOld->ReleaseCameraView(this);\n\t}\n\tWatchedCamera = Wanted;\n\tif (IBcsCameraSource* Watched = Cast<IBcsCameraSource>(Wanted))\n\t{\n\t\tWatched->AcquireCameraView(this);\n\t}\n}",
+      "void {{Class}}::UpdateCameraInfo()\n{\n\tif (!CameraInfoText)\n\t{\n\t\treturn;\n\t}\n\tFString Info = Cameras.Num() > 0\n\t\t? FString::Printf(TEXT(\"%s  %d/%d\"), *GetShownCameraLabel().ToString(), CameraIndex + 1, Cameras.Num())\n\t\t: FString(TEXT(\"No camera\"));\n\tif (const AActor* Selected = GetTerminalSelection())\n\t{\n\t\tInfo += FString::Printf(TEXT(\"\\nTarget %s\"), *Selected->GetName());\n\t}\n\tCameraInfoText->SetText(FText::FromString(Info));\n}",
+      "UObject* {{Class}}::GetShownCamera() const\n{\n\treturn Cameras.IsValidIndex(CameraIndex) ? Cameras[CameraIndex].Get() : nullptr;\n}",
+      "IBcsCameraSource* {{Class}}::GetShownCameraSource() const\n{\n\treturn Cast<IBcsCameraSource>(GetShownCamera());\n}",
+      "FText {{Class}}::GetShownCameraLabel() const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\treturn Camera ? Camera->GetCameraLabel() : FText::FromString(TEXT(\"No camera\"));\n}",
+      "UTextureRenderTarget2D* {{Class}}::GetShownCameraTexture() const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\treturn Camera ? Camera->GetCameraRenderTarget() : nullptr;\n}",
+      "bool {{Class}}::NextCamera()\n{\n\tif (Cameras.Num() == 0)\n\t{\n\t\tRefreshCameras();\n\t}\n\tif (Cameras.Num() < 2)\n\t{\n\t\treturn false;\n\t}\n\treturn SetCameraIndex((CameraIndex + 1) % Cameras.Num());\n}",
+      "bool {{Class}}::SetCameraIndex(int32 Index)\n{\n\tif (!Cameras.IsValidIndex(Index))\n\t{\n\t\treturn false;\n\t}\n\tCameraIndex = Index;\n\tUpdateCameraWatch();\n\tUpdateCameraInfo();\n\tOnCameraChanged(GetShownCamera());\n\treturn true;\n}",
+      "bool {{Class}}::HandleCameraKey(FKey Key)\n{\n\treturn NextCameraKey.IsValid() && Key == NextCameraKey && NextCamera();\n}",
+      "FReply {{Class}}::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)\n{\n\t// Only on its own; in a terminal window the terminal has the focus and passes the key on\n\tif (HandleCameraKey(InKeyEvent.GetKey()))\n\t{\n\t\treturn FReply::Handled();\n\t}\n\treturn Super::NativeOnKeyDown(InGeometry, InKeyEvent);\n}",
+      "bool {{Class}}::ProjectToCamera(const IBcsCameraSource& Camera, double Aspect, const FVector& WorldPoint, FVector2D& OutPoint)\n{\n\t// Camera space: X forward, Y right, Z up\n\tconst FVector Local = Camera.GetCameraViewTransform().InverseTransformPositionNoScale(WorldPoint);\n\tconst double HalfTan = FMath::Tan(FMath::DegreesToRadians(static_cast<double>(Camera.GetCameraViewFieldOfView()) * 0.5));\n\tconst double SafeAspect = FMath::Max(Aspect, 0.01);\n\tif (Local.X <= 1.0 || HalfTan <= 0.0)\n\t{\n\t\t// Behind the camera: only the side counts, for the arrow at the edge\n\t\tOutPoint = FVector2D(0.5 + (Local.Y >= 0.0 ? 2.0 : -2.0), 0.5 - Local.Z * SafeAspect / FMath::Max(FMath::Abs(Local.Y), 1.0));\n\t\treturn false;\n\t}\n\tOutPoint = FVector2D(0.5 + 0.5 * Local.Y / (Local.X * HalfTan), 0.5 - 0.5 * Local.Z * SafeAspect / (Local.X * HalfTan));\n\treturn OutPoint.X >= 0.0 && OutPoint.X <= 1.0 && OutPoint.Y >= 0.0 && OutPoint.Y <= 1.0;\n}",
+      "bool {{Class}}::GetTargetPicturePosition(FVector2D& OutPosition) const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\tconst UTextureRenderTarget2D* Texture = Camera ? Camera->GetCameraRenderTarget() : nullptr;\n\tconst AActor* Selected = GetTerminalSelection();\n\tif (!Camera || !Texture || !Selected || Texture->SizeY <= 0)\n\t{\n\t\treturn false;\n\t}\n\treturn ProjectToCamera(*Camera, static_cast<double>(Texture->SizeX) / static_cast<double>(Texture->SizeY), Selected->GetActorLocation(), OutPosition);\n}",
+      "bool {{Class}}::GetCameraArea(const FGeometry& MyGeometry, FVector2D& OutMin, FVector2D& OutSize) const\n{\n\tOutMin = FVector2D(0.0, 0.0);\n\tOutSize = MyGeometry.GetLocalSize();\n\tif (CameraView)\n\t{\n\t\t// The picture area is a child of this widget: convert its corners into our local space\n\t\tconst FGeometry& AreaGeometry = CameraView->GetCachedGeometry();\n\t\tOutMin = MyGeometry.AbsoluteToLocal(AreaGeometry.LocalToAbsolute(FVector2D(0.0, 0.0)));\n\t\tOutSize = MyGeometry.AbsoluteToLocal(AreaGeometry.LocalToAbsolute(AreaGeometry.GetLocalSize())) - OutMin;\n\t}\n\treturn OutSize.X > 1.0 && OutSize.Y > 1.0;\n}",
+      "int32 {{Class}}::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const\n{\n\tconst int32 MaxLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);\n\tFVector2D Min;\n\tFVector2D Size;\n\tif (!GetCameraArea(AllottedGeometry, Min, Size))\n\t{\n\t\treturn MaxLayer;\n\t}\n\tBeginContentPaint(InWidgetStyle);\n\tFPaintContext Context(AllottedGeometry, MyCullingRect, OutDrawElements, MaxLayer, InWidgetStyle, bParentEnabled);\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\tUTextureRenderTarget2D* Texture = Camera ? Camera->GetCameraRenderTarget() : nullptr;\n\n\t// The picture keeps its aspect ratio and sits in the middle of the area\n\tFVector2D ImageMin = Min;\n\tFVector2D ImageSize = Size;\n\tdouble Aspect = Size.X / Size.Y;\n\tif (Texture && Texture->SizeX > 0 && Texture->SizeY > 0)\n\t{\n\t\tAspect = static_cast<double>(Texture->SizeX) / static_cast<double>(Texture->SizeY);\n\t\tif (Size.X / Size.Y > Aspect)\n\t\t{\n\t\t\tImageSize = FVector2D(Size.Y * Aspect, Size.Y);\n\t\t\tImageMin = FVector2D(Min.X + (Size.X - ImageSize.X) * 0.5, Min.Y);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tImageSize = FVector2D(Size.X, Size.X / Aspect);\n\t\t\tImageMin = FVector2D(Min.X, Min.Y + (Size.Y - ImageSize.Y) * 0.5);\n\t\t}\n\t\tCameraBrush.SetResourceObject(Texture);\n\t\tCameraBrush.ImageSize = FVector2f(static_cast<float>(Texture->SizeX), static_cast<float>(Texture->SizeY));\n\t\t++Context.MaxLayer;\n\t\tFSlateDrawElement::MakeBox(Context.OutDrawElements, Context.MaxLayer, AllottedGeometry.ToPaintGeometry(FVector2f(ImageSize), FSlateLayoutTransform(FVector2f(ImageMin))), &CameraBrush, ESlateDrawEffect::None, Tinted(FLinearColor(1.f, 1.f, 1.f, 1.f)));\n\t}\n\telse\n\t{\n\t\t// No picture: a dark area with a cross, so the window does not look broken\n\t\tconst FVector2D BottomRight = Min + Size;\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Min, BottomRight, Tinted(NoSignalColor), true, 1.f);\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, FVector2D(BottomRight.X, Min.Y), FVector2D(Min.X, BottomRight.Y), Tinted(NoSignalColor), true, 1.f);\n\t}\n\tconst FVector2D Center = ImageMin + ImageSize * 0.5;\n\tconst double Unit = FMath::Max(FMath::Min(ImageSize.X, ImageSize.Y) / 100.0, 1.0);\n\n\tif (bShowCrosshair && Texture)\n\t{\n\t\tconst FLinearColor Color = Tinted(CrosshairColor);\n\t\tconst double Gap = 2.0 * Unit;\n\t\tconst double Length = 6.0 * Unit;\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Center + FVector2D(-Gap - Length, 0.0), Center + FVector2D(-Gap, 0.0), Color, true, static_cast<float>(Unit * 0.4));\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Center + FVector2D(Gap, 0.0), Center + FVector2D(Gap + Length, 0.0), Color, true, static_cast<float>(Unit * 0.4));\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Center + FVector2D(0.0, -Gap - Length), Center + FVector2D(0.0, -Gap), Color, true, static_cast<float>(Unit * 0.4));\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Center + FVector2D(0.0, Gap), Center + FVector2D(0.0, Gap + Length), Color, true, static_cast<float>(Unit * 0.4));\n\t}\n\n\tconst AActor* Selected = GetTerminalSelection();\n\tif (bShowTargetMarker && Camera && Texture && Selected)\n\t{\n\t\tconst FLinearColor Color = Tinted(TargetMarkerColor);\n\t\tconst float Thickness = static_cast<float>(Unit * 0.5);\n\t\tFVector2D Picture;\n\t\tif (ProjectToCamera(*Camera, Aspect, Selected->GetActorLocation(), Picture))\n\t\t{\n\t\t\t// Corner brackets around the contact\n\t\t\tconst FVector2D Point = ImageMin + FVector2D(Picture.X * ImageSize.X, Picture.Y * ImageSize.Y);\n\t\t\tconst double Half = 5.0 * Unit;\n\t\t\tconst double Leg = 2.0 * Unit;\n\t\t\tfor (const FVector2D& Corner : { FVector2D(-1.0, -1.0), FVector2D(1.0, -1.0), FVector2D(1.0, 1.0), FVector2D(-1.0, 1.0) })\n\t\t\t{\n\t\t\t\tconst FVector2D Tip = Point + FVector2D(Corner.X * Half, Corner.Y * Half);\n\t\t\t\tUWidgetBlueprintLibrary::DrawLine(Context, Tip, Tip - FVector2D(Corner.X * Leg, 0.0), Color, true, Thickness);\n\t\t\t\tUWidgetBlueprintLibrary::DrawLine(Context, Tip, Tip - FVector2D(0.0, Corner.Y * Leg), Color, true, Thickness);\n\t\t\t}\n\t\t}\n\t\telse\n\t\t{\n\t\t\t// Out of view: a short line at the edge, on the side where the contact is\n\t\t\tconst FVector2D Edge = ImageMin + FVector2D(FMath::Clamp(Picture.X, 0.02, 0.98) * ImageSize.X, FMath::Clamp(Picture.Y, 0.02, 0.98) * ImageSize.Y);\n\t\t\tconst FVector2D Inward = Center - Edge;\n\t\t\tconst double InwardLength = FMath::Max(Inward.Size(), 1.0);\n\t\t\tUWidgetBlueprintLibrary::DrawLine(Context, Edge, Edge + Inward * (4.0 * Unit / InwardLength), Color, true, Thickness * 2.f);\n\t\t}\n\t}\n\n\tif (bShowInfo && InfoFont)\n\t{\n\t\tFString Info = FString::Printf(TEXT(\"%s  %d/%d\"), *GetShownCameraLabel().ToString(), Cameras.Num() > 0 ? CameraIndex + 1 : 0, Cameras.Num());\n\t\tif (Selected && Camera)\n\t\t{\n\t\t\tInfo += FString::Printf(TEXT(\"\\n%s  %.0f m\"), *Selected->GetName(), FVector::Dist(Camera->GetCameraViewTransform().GetLocation(), Selected->GetActorLocation()) / 100.0);\n\t\t}\n\t\tUWidgetBlueprintLibrary::DrawTextFormatted(Context, FText::FromString(Info), ImageMin + FVector2D(2.0 * Unit, 2.0 * Unit), InfoFont.Get(), InfoSize, FName(TEXT(\"Regular\")), Tinted(CrosshairColor));\n\t}\n\treturn Context.MaxLayer;\n}",
+      "void {{Class}}::LogCameraView() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\tUE_LOG(LogTemp, Display, TEXT(\"  %d cameras, shows %d '%s', %s, picture %s\"), Cameras.Num(), CameraIndex, *GetShownCameraLabel().ToString(), WatchedCamera.IsValid() ? TEXT(\"watching\") : TEXT(\"not watching\"),\n\t\tGetShownCameraTexture() ? TEXT(\"ready\") : TEXT(\"none (camera off, offline or not captured yet)\"));\n\tfor (int32 Index = 0; Index < Cameras.Num(); ++Index)\n\t{\n\t\tconst IBcsCameraSource* Entry = Cast<IBcsCameraSource>(Cameras[Index].Get());\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    [%d] %s%s\"), Index, Entry ? *Entry->GetCameraLabel().ToString() : TEXT(\"(gone)\"), Entry == Camera ? TEXT(\" (shown)\") : TEXT(\"\"));\n\t}\n\tFVector2D Picture;\n\tif (GetTargetPicturePosition(Picture))\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  target in the picture at (%.2f, %.2f)\"), Picture.X, Picture.Y);\n\t}\n#endif\n}"
+    ]
+  }
+}

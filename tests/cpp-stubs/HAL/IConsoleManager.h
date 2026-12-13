@@ -26,3 +26,21 @@ class FAutoConsoleCommandWithWorldAndArgs
 public:
 	FAutoConsoleCommandWithWorldAndArgs(const TCHAR* Name, const TCHAR* Help, const FConsoleCommandWithWorldAndArgsDelegate& Command) {}
 };
+
+enum EConsoleVariableFlags : int { ECVF_Default = 0 };
+
+class IConsoleVariable
+{
+public:
+	virtual ~IConsoleVariable() = default;
+	int32 GetInt() const { return 0; }
+	float GetFloat() const { return 0.f; }
+};
+
+class IConsoleManager
+{
+public:
+	static IConsoleManager& Get() { static IConsoleManager Manager; return Manager; }
+	IConsoleVariable* FindConsoleVariable(const TCHAR* Name, bool bTrackFrequentCalls = true) const { return nullptr; }
+	IConsoleVariable* RegisterConsoleVariable(const TCHAR* Name, int32 DefaultValue, const TCHAR* Help, uint32 Flags = ECVF_Default) { return nullptr; }
+};

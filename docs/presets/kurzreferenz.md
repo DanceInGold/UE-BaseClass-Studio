@@ -34,6 +34,7 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 |---|---|---|
 | Ziele finden `finder` | `TargetTag` („Enemy“), `TargetClass`, `ScanRadius` (8000 cm), `ScanInterval` (0,5 s) | `GetBestTarget`, `GetNearestTarget` |
 | Auf Ziel ausrichten `rotate` | `TurnSpeed` (90 °/s), `MaxYawFromRest` (120°) | `IsAimedAt` |
+| Kamera für Terminal `cam` | `bCameraEnabled` (an), `CameraMesh`, `CameraSocket` (leer = erster Socket `Camera…`), `CameraOffset`, `CameraFieldOfView` (60°), `CameraResolution` (512), `CameraAspectRatio` (1,78), `CaptureRate` (30/s), `CameraQuality` (Günstig), `CameraExposure` | `SetCameraEnabled`, `GetCameraTexture`, `GetCameraTransform`, `SetCameraZoom`, `LogCamera`, `SetCameraOnScreen`, `bcs.<Kurzname>.Camera on\|off\|show\|hide\|log`, `bcs.Camera.MaxActive` |
 | Werte lesen von … `consume` | `SourceActor`, `SourceActorClass`, `PollInterval` (0,2 s) | Event `On<Quelle>DataReceived`, Wert `Last<Quelle>Data` |
 | Entscheidung nach Werten `decide` | `ActivateThreshold` | `Mode`, Event `OnModeChanged` (BP) |
 | Replikation `rep` | – | schaltet `bReplicates` und die Replikation aller markierten Properties ein |
@@ -259,7 +260,7 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 | **Einstellen** | `TargetActor`, `TargetActorTag`, `RefreshInterval` (0,1 s), `Windows` (pro Fenster `Slot`, `Contents` mit `Content` und `Source`, `SwitchKey`, *Show Tabs*), `WindowGap` (8), `FrameColor`, `ActiveTabColor`, `bSyncDetection` (an), `ContactListField` („DetectedActors“). Übergabe (tm_aim): `bAutoHandOver` (an), `AimFunction` („SetAimTarget“), `ClearAimFunction` („ClearAimTarget“), `TurretFilter` |
 | **Aufrufen** | `GetTerminalActor`, `SetTerminalActor`, `RefreshTerminal`, `GetTerminalSources`, `GetContactActors`, `GetSelectedContact`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SetWindowContent`, `SetWindowContentByLabel`, `NextWindowContent`, `ResetWindows`, `GetWindowContent`, `GetWindowContentIndex`, `HandleTerminalKey`, `GetTurretSystems`, `HandOverToTurret`, `HandOverSelectedContact`, `ClearTurretAim`, `GetHandedOverContact`, `LogTerminal` |
 | **Events** | `OnTerminalRefreshed`, `OnContactSelected`, `OnWindowContentChanged`, `OnContactHandedOver` (alle BP) |
-| **Konsole** | `List`, `Windows`, `Show <Slot> <Name\|Index\|next\|default>`, `Contents`, `Refresh`, `Select <Kontakt>`, `Next`, `Clear`, `HandOver`, `AimClear`, `Debug` |
+| **Konsole** | `List`, `Windows`, `Show <Slot> <Name\|Index\|next\|default>`, `Contents`, `Cameras`, `Refresh`, `Select <Kontakt>`, `Next`, `Clear`, `HandOver`, `AimClear`, `Debug` |
 
 **Um … einzustellen, ändere …**
 
@@ -275,11 +276,11 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 
 | | |
 |---|---|
-| **Einstellen** | Alle: `Label`, `TargetActor`, `RefreshInterval` (0,1 s). Karte (tc_map): `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5), `bHeadingUp` (an), `ContactListField`, `bDrawMap`, `PickRadius` (16), Farben `ShipColor`, `ContactColor`, `SelectedColor`, `GridColor`, `LabelFont`, `LabelSize`, `bScaleWithMap`, `ReferenceMapRadius`. Lageanzeige (tc_nav): `RudderField` („RudderAngle“), `ThrottleField` („Throttle“). HELM (tc_helm): Teile unter *Helm › Parts*, `TapeSpan` (90°), `bRoseHeadingUp` (an), `HeelScale`, Farben, `LabelFont`, Feldnamen unter *Helm › Erweitert*. Live-Status (tc_status): `DamagedBelow` (0,5) und die Feldnamen `OnlineField`, `StateField`, `HeatField`, `OverheatedField`, `HealthField`, `DeadField` |
+| **Einstellen** | Alle: `Label`, `TargetActor`, `RefreshInterval` (0,1 s). Karte (tc_map): `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5), `bHeadingUp` (an), `ContactListField`, `bDrawMap`, `PickRadius` (16), Farben `ShipColor`, `ContactColor`, `SelectedColor`, `GridColor`, `LabelFont`, `LabelSize`, `bScaleWithMap`, `ReferenceMapRadius`. Lageanzeige (tc_nav): `RudderField` („RudderAngle“), `ThrottleField` („Throttle“). HELM (tc_helm): Teile unter *Helm › Parts*, `TapeSpan` (90°), `bRoseHeadingUp` (an), `HeelScale`, Farben, `LabelFont`, Feldnamen unter *Helm › Erweitert*. Live-Status (tc_status): `DamagedBelow` (0,5) und die Feldnamen `OnlineField`, `StateField`, `HeatField`, `OverheatedField`, `HealthField`, `DeadField`. Kamerasicht (tc_camera): `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo` (alle an), `NextCameraKey` (C), `CrosshairColor`, `TargetMarkerColor`, `NoSignalColor`, `InfoFont`, `InfoSize` |
 | **Lesen** | `NavState` (tc_nav) |
-| **Aufrufen** | Alle: `GetContentActor`, `GetContentSources`, `GetTerminal`, `GetSourceFilter`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`. Karte: `GetContacts`, `GetSelectedContact`, `GetSelectedContactData`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `SetMapRange`, `ZoomIn`, `ZoomOut`, `MapPositionToLocal`. Lage: `GetNavState`. Status: `GetSystemStatus`. HELM: `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode` |
-| **Events** | `OnContentRefreshed`, `OnContentShownChanged`, `OnContactsUpdated`, `OnContactSelected`, `OnNavStateUpdated`, `OnSystemStatusUpdated`, `OnHelmStateUpdated` (alle BP) |
-| **Konsole** | `List`, `Refresh`, `Zoom <in\|out\|Meter>` (Karte), `Drone [toggle\|mode]` (HELM), `Debug` |
+| **Aufrufen** | Alle: `GetContentActor`, `GetContentSources`, `GetTerminal`, `GetSourceFilter`, `IsContentShown`, `GetTerminalSelection`, `SetTerminalSelection`, `GetTerminalHandedOver`, `RequestWindowContent`. Karte: `GetContacts`, `GetSelectedContact`, `GetSelectedContactData`, `SelectContact`, `SelectNextContact`, `ClearContactSelection`, `SelectContactAt`, `SetMapRange`, `ZoomIn`, `ZoomOut`, `MapPositionToLocal`. Lage: `GetNavState`. Status: `GetSystemStatus`. HELM: `GetHelmState`, `GetHelmLines`, `ToggleDrone`, `SwitchDroneMode`. Kamerasicht: `NextCamera`, `SetCameraIndex`, `GetCameraIndex`, `GetCameraCount`, `GetShownCamera`, `GetShownCameraLabel`, `GetShownCameraTexture`, `GetTargetPicturePosition`, `HandleCameraKey` |
+| **Events** | `OnContentRefreshed`, `OnContentShownChanged`, `OnContactsUpdated`, `OnContactSelected`, `OnNavStateUpdated`, `OnSystemStatusUpdated`, `OnHelmStateUpdated`, `OnCameraChanged` (alle BP) |
+| **Konsole** | `List`, `Refresh`, `Zoom <in\|out\|Meter>` (Karte), `Drone [toggle\|mode]` (HELM), `NextCamera` (Kamerasicht), `Debug` |
 
 **Um … einzustellen, ändere …**
 
@@ -287,6 +288,7 @@ Eine Seite pro Blick: Was hat jede Komponente an Schnittstellen, und wo stellt m
 - Karte nordausgerichtet statt Bug oben: `bHeadingUp` aus.
 - Lageanzeige liest andere Werte: `RudderField`, `ThrottleField` auf den Property-Namen der Quelle.
 - Ab wann eine Komponente als beschädigt gilt: `DamagedBelow`.
+- Eine feste Kamera statt durchschalten: `Source` im Fenster-Eintrag (z. B. `Front`).
 
 ## Leer
 

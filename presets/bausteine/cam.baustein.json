@@ -1,0 +1,233 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "cam",
+  "label": "Kamera für Terminal",
+  "beschreibung": "Abschaltbare Kamera für Terminals (Schnittstelle IBcsCameraSource). Sie sitzt am Mesh-Socket SOCKET_Camera aus Blender oder an einem im Editor gewählten Socket, plus Verschiebung zum Feinjustieren, und schwenkt mit, wenn das Mesh sich bewegt (z. B. die Wiege eines Turmsystems). Nimmt nur auf, solange ein sichtbares Terminal-Fenster sie zeigt, mit begrenzter Bildrate, günstiger Qualität als Standard und höchstens bcs.Camera.MaxActive Kameras gleichzeitig. Konsole: bcs.<Kurzname>.Camera on|off|show|hide|log, Blickkegel mit bcs.<Kurzname>.Debug 1. Nicht für Widgets.",
+  "gruppe": "allgemein",
+  "reihenfolge": 25,
+  "grundtypen": [
+    "Actor",
+    "SceneComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Jeder Rechner nimmt seine eigene Kamera auf. Render Targets werden nie repliziert, das ist richtig so."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Kamera beim Start an",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "fov",
+      "label": "Blickwinkel",
+      "typ": "float",
+      "standard": 60,
+      "min": 5,
+      "max": 170,
+      "einheit": "°"
+    },
+    {
+      "key": "resolution",
+      "label": "Auflösung (Breite)",
+      "typ": "enum",
+      "standard": "R512",
+      "optionen": [
+        {
+          "wert": "R256",
+          "label": "256 Pixel"
+        },
+        {
+          "wert": "R512",
+          "label": "512 Pixel"
+        },
+        {
+          "wert": "R1024",
+          "label": "1024 Pixel"
+        },
+        {
+          "wert": "R2048",
+          "label": "2048 Pixel"
+        }
+      ]
+    },
+    {
+      "key": "aspect",
+      "label": "Seitenverhältnis (Breite durch Höhe)",
+      "typ": "float",
+      "standard": 1.7778,
+      "min": 0.25,
+      "max": 4
+    },
+    {
+      "key": "rate",
+      "label": "Bilder pro Sekunde (0 = jedes Frame)",
+      "typ": "float",
+      "standard": 30,
+      "min": 0
+    },
+    {
+      "key": "quality",
+      "label": "Qualität",
+      "typ": "enum",
+      "standard": "Cheap",
+      "optionen": [
+        {
+          "wert": "Cheap",
+          "label": "Günstig (ohne Schatten, Nebel, Lumen, Partikel)"
+        },
+        {
+          "wert": "Normal",
+          "label": "Normal (Schatten, Nebel, Partikel)"
+        },
+        {
+          "wert": "Full",
+          "label": "Voll (alles, am teuersten)"
+        }
+      ]
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "interfaces": [
+      "IBcsCameraSource"
+    ],
+    "forward": [
+      "USceneCaptureComponent2D",
+      "UTextureRenderTarget2D",
+      "UMeshComponent",
+      "USceneComponent",
+      "UCanvas",
+      "APlayerController"
+    ],
+    "includesCpp": [
+      "Components/SceneCaptureComponent2D.h",
+      "Components/MeshComponent.h",
+      "Components/SceneComponent.h",
+      "Engine/TextureRenderTarget2D.h",
+      "Engine/BlueprintGeneratedClass.h",
+      "Engine/SCS_Node.h",
+      "Engine/SimpleConstructionScript.h",
+      "Engine/Canvas.h",
+      "Engine/World.h",
+      "Debug/DebugDrawService.h",
+      "DrawDebugHelpers.h",
+      "GameFramework/Actor.h",
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "EBcsCameraSettings",
+        "code": "/** Width of a terminal camera picture in pixels. */\nUENUM(BlueprintType)\nenum class EBcsCameraResolution : uint8\n{\n\tR256 UMETA(DisplayName=\"256\"),\n\tR512 UMETA(DisplayName=\"512\"),\n\tR1024 UMETA(DisplayName=\"1024\"),\n\tR2048 UMETA(DisplayName=\"2048\")\n};\n\n/** What a terminal camera renders. Every capture renders the scene again, so cheaper is better. */\nUENUM(BlueprintType)\nenum class EBcsCameraQuality : uint8\n{\n\tCheap UMETA(DisplayName=\"Cheap (no shadows, fog, Lumen, particles)\"),\n\tNormal UMETA(DisplayName=\"Normal (shadows, fog, particles)\"),\n\tFull UMETA(DisplayName=\"Full (everything, costs the most)\")\n};"
+      },
+      {
+        "key": "IBcsCameraSource",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class UObject;\nclass UTextureRenderTarget2D;\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsCameraSource : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by every class with the building block \"Camera for terminal\". Terminal contents show any of them without knowing the class. */\nclass {{Api}} IBcsCameraSource\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** Name for tabs and lists, e.g. Turret front. */\n\tvirtual FText GetCameraLabel() const = 0;\n\t/** A viewer (e.g. a shown camera view) starts watching. The camera only captures while at least one viewer watches. */\n\tvirtual void AcquireCameraView(const UObject* Viewer) = 0;\n\t/** The viewer stops watching. */\n\tvirtual void ReleaseCameraView(const UObject* Viewer) = 0;\n\t/** Picture to show. Null while the camera is not available. */\n\tvirtual UTextureRenderTarget2D* GetCameraRenderTarget() const = 0;\n\t/** World transform of the camera, X is the view direction. Also works in the editor, without capturing. */\n\tvirtual FTransform GetCameraViewTransform() const = 0;\n\t/** Horizontal field of view in degrees. */\n\tvirtual float GetCameraViewFieldOfView() const = 0;\n\t/** False while switched off, offline or destroyed. */\n\tvirtual bool IsCameraAvailable() const = 0;\n\t/** Writes the state of the camera to the output log. */\n\tvirtual void LogCameraSource() const = 0;\n};\n\n/** Shared by all cameras: which ones capture right now. The limit comes from bcs.Camera.MaxActive. */\nnamespace BcsCamera\n{\n\tinline TArray<TWeakObjectPtr<UObject>>& Captures()\n\t{\n\t\tstatic TArray<TWeakObjectPtr<UObject>> List;\n\t\treturn List;\n\t}\n\n\t/** True if Source may capture: it already holds a slot or one is free. Cameras that are gone or not available give theirs back. */\n\tinline bool TakeSlot(UObject* Source, int32 MaxActive)\n\t{\n\t\tTArray<TWeakObjectPtr<UObject>>& List = Captures();\n\t\tList.RemoveAll([](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\tconst IBcsCameraSource* Camera = Cast<IBcsCameraSource>(Entry.Get());\n\t\t\treturn !Camera || !Camera->IsCameraAvailable();\n\t\t});\n\t\tif (List.ContainsByPredicate([Source](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\treturn Entry.Get() == Source;\n\t\t}))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t\tif (List.Num() >= MaxActive)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tList.Add(TWeakObjectPtr<UObject>(Source));\n\t\treturn true;\n\t}\n\n\tinline void ReleaseSlot(const UObject* Source)\n\t{\n\t\tCaptures().RemoveAll([Source](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\treturn !Entry.IsValid() || Entry.Get() == Source;\n\t\t});\n\t}\n\n\tinline bool HasSlot(const UObject* Source)\n\t{\n\t\treturn Captures().ContainsByPredicate([Source](const TWeakObjectPtr<UObject>& Entry)\n\t\t{\n\t\t\treturn Entry.Get() == Source;\n\t\t});\n\t}\n}"
+      }
+    ],
+    "publicProperties": [
+      "/** Camera on or off, also at runtime (SetCameraEnabled, bcs.{{Short}}.Camera on|off). It only captures while a shown terminal window or bcs.{{Short}}.Camera show watches it. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\")\nbool bCameraEnabled = {{param.enabled}};",
+      "/** Name in the terminal, e.g. Turret front. Empty: the name of the {{#if base.actor}}actor{{else}}component{{/if}}. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera\")\nFText CameraLabel;",
+      "/** Mesh the camera sits on. Empty: {{#if base.scene}}the mesh this component is attached to, then the meshes below it, then{{/if}} all meshes of the actor, the first one with a socket whose name starts with Camera. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\", meta=(GetOptions=\"GetCameraMeshOptions\"))\nFName CameraMesh;",
+      "/** Socket of the mesh. Empty (Auto): the first socket whose name starts with Camera. In Blender an empty SOCKET_Camera or SOCKET_Camera_Front, X forward, Z up. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\", meta=(GetOptions=\"GetCameraSocketOptions\"))\nFName CameraSocket;",
+      "/** Shift and turn relative to the socket, for fine tuning. X is the view direction. In the viewport of the editor the plugin BaseClass Studio shows a gizmo for it. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\")\nFTransform CameraOffset;",
+      "/** Horizontal field of view. SetCameraZoom changes it at runtime. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\", meta=(ClampMin=\"5\", ClampMax=\"170\", Units=\"deg\"))\nfloat CameraFieldOfView = {{param.fov}};",
+      "/** Width of the picture in pixels. 1024 x 1024 needs about 4 MB. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\", meta=(EditCondition=\"bCameraEnabled\"))\nEBcsCameraResolution CameraResolution = EBcsCameraResolution::{{param.resolution}};",
+      "/** Width divided by height of the picture: 1 square, 1.78 for 16:9. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\", meta=(ClampMin=\"0.25\", ClampMax=\"4\", EditCondition=\"bCameraEnabled\"))\nfloat CameraAspectRatio = {{param.aspect}};",
+      "/** Pictures per second while a window shows the camera. 0 = every frame. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera\", meta=(ClampMin=\"0\", EditCondition=\"bCameraEnabled\"))\nfloat CaptureRate = {{param.rate}};",
+      "/** Cheap: no shadows, fog, Lumen and particles. Normal: shadows, fog and particles. Full: everything, costs the most. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Camera\", meta=(EditCondition=\"bCameraEnabled\"))\nEBcsCameraQuality CameraQuality = EBcsCameraQuality::{{param.quality}};",
+      "/** Brightness of the picture in exposure stops: above 0 brighter, below 0 darker. The capture has no auto exposure, so the picture does not flicker. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera\", AdvancedDisplay)\nfloat CameraExposure = 0.f;"
+    ],
+    "publicFunctions": [
+      "/** Switches the camera on or off. Off releases its capture slot at once. */\nUFUNCTION(BlueprintCallable, Category=\"Camera\")\nvoid SetCameraEnabled(bool bEnabled);",
+      "UFUNCTION(BlueprintPure, Category=\"Camera\")\nbool IsCameraEnabled() const { return bCameraEnabled; }",
+      "/** Picture of the camera, e.g. for an own Image in a widget. Only filled while someone watches (AcquireCameraView). */\nUFUNCTION(BlueprintPure, Category=\"Camera\")\nUTextureRenderTarget2D* GetCameraTexture() const;",
+      "/** World transform of the camera: socket of the mesh plus CameraOffset. Also in the editor. */\nUFUNCTION(BlueprintPure, Category=\"Camera\")\nFTransform GetCameraTransform() const;",
+      "/** Changes the field of view, e.g. for a zoom. */\nUFUNCTION(BlueprintCallable, Category=\"Camera\")\nvoid SetCameraZoom(float NewFieldOfView);",
+      "/** How many viewers watch the camera right now. */\nUFUNCTION(BlueprintPure, Category=\"Camera\")\nint32 GetCameraViewerCount() const;",
+      "/** True while the camera captures: switched on, watched and within bcs.Camera.MaxActive. */\nUFUNCTION(BlueprintPure, Category=\"Camera\")\nbool IsCameraCapturing() const;",
+      "/** When the camera is switched on or off. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Camera\")\nvoid OnCameraEnabledChanged(bool bEnabled);",
+      "/** Writes mesh, socket, viewers, resolution and rate of the camera to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogCamera() const;",
+      "/** Shows the picture of the camera small at the top right of the screen, also without a terminal. Not in shipping builds. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid SetCameraOnScreen(bool bShow);",
+      "/** Meshes of the actor, for the CameraMesh dropdown. */\nUFUNCTION()\nTArray<FString> GetCameraMeshOptions() const;",
+      "/** Sockets of CameraMesh (or of all meshes), for the CameraSocket dropdown. */\nUFUNCTION()\nTArray<FString> GetCameraSocketOptions() const;",
+      "virtual FText GetCameraLabel() const override;",
+      "virtual void AcquireCameraView(const UObject* Viewer) override;",
+      "virtual void ReleaseCameraView(const UObject* Viewer) override;",
+      "virtual UTextureRenderTarget2D* GetCameraRenderTarget() const override;",
+      "virtual FTransform GetCameraViewTransform() const override { return GetCameraTransform(); }",
+      "virtual float GetCameraViewFieldOfView() const override { return CameraFieldOfView; }",
+      "virtual bool IsCameraAvailable() const override;",
+      "virtual void LogCameraSource() const override;"
+    ],
+    "protectedProperties": [
+      "/** Created at the first view, attached to the socket. */\nUPROPERTY(Transient)\nTObjectPtr<USceneCaptureComponent2D> CameraCapture;",
+      "UPROPERTY(Transient)\nTObjectPtr<UTextureRenderTarget2D> CameraTarget;",
+      "/** Everyone who watches: shown camera views, the on-screen debug picture. */\nTArray<TWeakObjectPtr<const UObject>> CameraViewers;",
+      "float CameraElapsed = 0.f;",
+      "/** Capture at once on the next tick, e.g. after the first view. */\nbool bCameraCaptureNow = true;",
+      "FDelegateHandle CameraDebugDrawHandle;"
+    ],
+    "protectedFunctions": [
+      "/** Meshes of the actor with their names, also in the Blueprint editor where there is no actor yet. */\nvoid CollectCameraMeshes(TArray<FName>& OutNames, TArray<UMeshComponent*>& OutMeshes) const;",
+      "/** Component and socket the camera sits on. Socket None if no camera socket was found. */\nUSceneComponent* FindCameraParent(FName& OutSocket) const;",
+      "void CreateCameraCapture();",
+      "void ApplyCameraQuality();",
+      "void UpdateCameraCapture(float DeltaTime);",
+      "int32 GetCameraWidth() const;",
+      "int32 GetCameraHeight() const;",
+      "/** Limit of capturing cameras in the whole game, console variable bcs.Camera.MaxActive. */\nstatic int32 GetMaxActiveCameras();",
+      "/** True with bcs.{{Short}}.Debug 1, if the class has it. */\nbool IsCameraDebugOn() const;",
+      "void DrawCameraOnScreen(UCanvas* Canvas, APlayerController* Player);"
+    ],
+    "beginPlay": [
+      "// Registers bcs.Camera.MaxActive, so the console knows it before the first camera captures\nGetMaxActiveCameras();"
+    ],
+    "tick": [
+      "UpdateCameraCapture(DeltaTime);",
+      "#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\nif (bCameraEnabled && IsCameraDebugOn())\n{\n\tconst FTransform DebugView = GetCameraTransform();\n\tDrawDebugCamera(GetWorld(), DebugView.GetLocation(), DebugView.Rotator(), CameraFieldOfView, 1.f, IsCameraCapturing() ? FColor::Green : FColor::Cyan, false, -1.f, 0);\n}\n#endif"
+    ],
+    "endPlay": [
+      "BcsCamera::ReleaseSlot(this);\nSetCameraOnScreen(false);"
+    ],
+    "definitions": [
+      "void {{Class}}::CollectCameraMeshes(TArray<FName>& OutNames, TArray<UMeshComponent*>& OutMeshes) const\n{\n\tOutNames.Reset();\n\tOutMeshes.Reset();\n\tconst AActor* CameraOwner = {{Owner}};\n\tif (CameraOwner)\n\t{\n\t\tTInlineComponentArray<UMeshComponent*> Meshes(CameraOwner);\n\t\tfor (UMeshComponent* Mesh : Meshes)\n\t\t{\n\t\t\tif (Mesh)\n\t\t\t{\n\t\t\t\tOutNames.Add(Mesh->GetFName());\n\t\t\t\tOutMeshes.Add(Mesh);\n\t\t\t}\n\t\t}\n\t}\n#if WITH_EDITOR\n\t// In the Blueprint editor the components are templates of the construction script\n\tif (!CameraOwner || CameraOwner->IsTemplate())\n\t{\n\t\tUBlueprintGeneratedClass* BlueprintClass = CameraOwner ? Cast<UBlueprintGeneratedClass>(CameraOwner->GetClass()) : Cast<UBlueprintGeneratedClass>(GetOuter());\n\t\tfor (UBlueprintGeneratedClass* GeneratedClass = BlueprintClass; GeneratedClass; GeneratedClass = Cast<UBlueprintGeneratedClass>(GeneratedClass->GetSuperClass()))\n\t\t{\n\t\t\tif (!GeneratedClass->SimpleConstructionScript)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tfor (USCS_Node* Node : GeneratedClass->SimpleConstructionScript->GetAllNodes())\n\t\t\t{\n\t\t\t\tUMeshComponent* Template = Node ? Cast<UMeshComponent>(Node->ComponentTemplate.Get()) : nullptr;\n\t\t\t\tif (Template && !OutNames.Contains(Node->GetVariableName()))\n\t\t\t\t{\n\t\t\t\t\tOutNames.Add(Node->GetVariableName());\n\t\t\t\t\tOutMeshes.Add(Template);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n#endif\n}",
+      "USceneComponent* {{Class}}::FindCameraParent(FName& OutSocket) const\n{\n\tOutSocket = NAME_None;\n\tTArray<FName> Names;\n\tTArray<UMeshComponent*> Meshes;\n\tCollectCameraMeshes(Names, Meshes);\n\t// Candidates in the order they are searched\n\tTArray<USceneComponent*> Candidates;\n\tif (!CameraMesh.IsNone())\n\t{\n\t\tconst int32 Found = Names.Find(CameraMesh);\n\t\tif (Found != INDEX_NONE)\n\t\t{\n\t\t\tCandidates.Add(Meshes[Found]);\n\t\t}\n\t}\n\telse\n\t{\n{{#if base.scene}}\t\t// The mesh this component hangs on, then the meshes below it (e.g. the cradle of a turret system), then the rest\n\t\tif (UMeshComponent* ParentMesh = Cast<UMeshComponent>(GetAttachParent()))\n\t\t{\n\t\t\tCandidates.Add(ParentMesh);\n\t\t}\n\t\tTArray<USceneComponent*> Children;\n\t\tGetChildrenComponents(true, Children);\n\t\tfor (USceneComponent* Child : Children)\n\t\t{\n\t\t\tif (Cast<UMeshComponent>(Child))\n\t\t\t{\n\t\t\t\tCandidates.AddUnique(Child);\n\t\t\t}\n\t\t}\n{{/if}}\t\tfor (UMeshComponent* Mesh : Meshes)\n\t\t{\n\t\t\tCandidates.AddUnique(Mesh);\n\t\t}\n\t}\n\tfor (USceneComponent* Candidate : Candidates)\n\t{\n\t\tif (!Candidate)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!CameraSocket.IsNone())\n\t\t{\n\t\t\tif (Candidate->DoesSocketExist(CameraSocket))\n\t\t\t{\n\t\t\t\tOutSocket = CameraSocket;\n\t\t\t\treturn Candidate;\n\t\t\t}\n\t\t\tcontinue;\n\t\t}\n\t\tfor (const FName& SocketName : Candidate->GetAllSocketNames())\n\t\t{\n\t\t\tif (SocketName.ToString().StartsWith(TEXT(\"Camera\")))\n\t\t\t{\n\t\t\t\tOutSocket = SocketName;\n\t\t\t\treturn Candidate;\n\t\t\t}\n\t\t}\n\t}\n\t// No socket found: the chosen mesh, else {{#if base.scene}}this component{{else}}the root of the actor{{/if}}\n\tif (!CameraMesh.IsNone() && Candidates.Num() > 0)\n\t{\n\t\treturn Candidates[0];\n\t}\n{{#if base.scene}}\treturn const_cast<{{Class}}*>(this);\n{{else}}\treturn GetRootComponent();\n{{/if}}}",
+      "TArray<FString> {{Class}}::GetCameraMeshOptions() const\n{\n\tTArray<FName> Names;\n\tTArray<UMeshComponent*> Meshes;\n\tCollectCameraMeshes(Names, Meshes);\n\tTArray<FString> Options;\n\tfor (const FName& Name : Names)\n\t{\n\t\tOptions.AddUnique(Name.ToString());\n\t}\n\tOptions.Sort();\n\treturn Options;\n}",
+      "TArray<FString> {{Class}}::GetCameraSocketOptions() const\n{\n\tTArray<FName> Names;\n\tTArray<UMeshComponent*> Meshes;\n\tCollectCameraMeshes(Names, Meshes);\n\tTArray<FString> Options;\n\tfor (int32 Index = 0; Index < Meshes.Num(); ++Index)\n\t{\n\t\tif (!Meshes[Index] || (!CameraMesh.IsNone() && Names[Index] != CameraMesh))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (const FName& SocketName : Meshes[Index]->GetAllSocketNames())\n\t\t{\n\t\t\tOptions.AddUnique(SocketName.ToString());\n\t\t}\n\t}\n\tOptions.Sort();\n\treturn Options;\n}",
+      "FTransform {{Class}}::GetCameraTransform() const\n{\n\tif (CameraCapture)\n\t{\n\t\treturn CameraCapture->GetComponentTransform();\n\t}\n\tFName Socket;\n\tconst USceneComponent* Parent = FindCameraParent(Socket);\n\tconst FTransform Base = Parent ? Parent->GetSocketTransform(Socket) : FTransform();\n\treturn CameraOffset * Base;\n}",
+      "int32 {{Class}}::GetCameraWidth() const\n{\n\tswitch (CameraResolution)\n\t{\n\tcase EBcsCameraResolution::R256:\n\t\treturn 256;\n\tcase EBcsCameraResolution::R1024:\n\t\treturn 1024;\n\tcase EBcsCameraResolution::R2048:\n\t\treturn 2048;\n\tdefault:\n\t\treturn 512;\n\t}\n}",
+      "int32 {{Class}}::GetCameraHeight() const\n{\n\tconst float Aspect = FMath::Clamp(CameraAspectRatio, 0.25f, 4.f);\n\treturn FMath::Max(FMath::RoundToInt(static_cast<float>(GetCameraWidth()) / Aspect), 16);\n}",
+      "void {{Class}}::CreateCameraCapture()\n{\n\tAActor* CameraOwner = {{Owner}};\n\tif (CameraCapture || !CameraOwner)\n\t{\n\t\treturn;\n\t}\n\tFName Socket;\n\tUSceneComponent* Parent = FindCameraParent(Socket);\n\tif (Socket.IsNone())\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no camera socket found, the camera sits at %s. Add an empty SOCKET_Camera in Blender or set CameraMesh and CameraSocket.\"), *GetName(), Parent ? *Parent->GetName() : TEXT(\"the actor\"));\n\t}\n\tCameraCapture = NewObject<USceneCaptureComponent2D>(CameraOwner);\n\tCameraCapture->bCaptureEveryFrame = false;\n\tCameraCapture->bCaptureOnMovement = false;\n\t// Keeps the history between captures, so a low capture rate does not flicker\n\tCameraCapture->bAlwaysPersistRenderingState = true;\n\tCameraCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;\n\tCameraCapture->FOVAngle = CameraFieldOfView;\n\tCameraCapture->SetupAttachment(Parent, Socket);\n\tCameraCapture->SetRelativeTransform(CameraOffset);\n\tCameraCapture->RegisterComponent();\n\n\tCameraTarget = NewObject<UTextureRenderTarget2D>(this);\n\tCameraTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 1.f);\n\tCameraTarget->InitCustomFormat(GetCameraWidth(), GetCameraHeight(), PF_B8G8R8A8, false);\n\tCameraTarget->UpdateResourceImmediate(true);\n\tCameraCapture->TextureTarget = CameraTarget;\n\tApplyCameraQuality();\n}",
+      "void {{Class}}::ApplyCameraQuality()\n{\n\tif (!CameraCapture)\n\t{\n\t\treturn;\n\t}\n\tconst bool bCheap = CameraQuality == EBcsCameraQuality::Cheap;\n\tconst bool bFull = CameraQuality == EBcsCameraQuality::Full;\n\tFEngineShowFlags& Flags = CameraCapture->ShowFlags;\n\t// No motion blur and no auto exposure in any quality, both make the picture flicker\n\tFlags.SetMotionBlur(false);\n\tFlags.SetEyeAdaptation(false);\n\tFlags.SetDynamicShadows(!bCheap);\n\tFlags.SetFog(!bCheap);\n\tFlags.SetParticles(!bCheap);\n\tFlags.SetAmbientOcclusion(!bCheap);\n\tFlags.SetBloom(!bCheap);\n\tFlags.SetVolumetricFog(bFull);\n\tFlags.SetLumenGlobalIllumination(bFull);\n\tFlags.SetLumenReflections(bFull);\n\tFlags.SetScreenSpaceReflections(bFull);\n\tCameraCapture->PostProcessSettings.bOverride_AutoExposureBias = true;\n\tCameraCapture->PostProcessSettings.AutoExposureBias = CameraExposure;\n}",
+      "void {{Class}}::UpdateCameraCapture(float DeltaTime)\n{\n\tCameraViewers.RemoveAll([](const TWeakObjectPtr<const UObject>& Viewer)\n\t{\n\t\treturn !Viewer.IsValid();\n\t});\n\t// Only capture while someone watches, and only as many cameras at once as bcs.Camera.MaxActive allows\n\tif (CameraViewers.Num() == 0 || !IsCameraAvailable())\n\t{\n\t\tBcsCamera::ReleaseSlot(this);\n\t\tbCameraCaptureNow = true;\n\t\treturn;\n\t}\n\tif (!BcsCamera::TakeSlot(this, GetMaxActiveCameras()))\n\t{\n\t\treturn;\n\t}\n\tif (!CameraCapture)\n\t{\n\t\tCreateCameraCapture();\n\t}\n\tif (!CameraCapture)\n\t{\n\t\treturn;\n\t}\n\tCameraElapsed += DeltaTime;\n\tconst float Interval = CaptureRate > 0.f ? 1.f / CaptureRate : 0.f;\n\tif (!bCameraCaptureNow && CameraElapsed < Interval)\n\t{\n\t\treturn;\n\t}\n\tCameraElapsed = 0.f;\n\tbCameraCaptureNow = false;\n\tCameraCapture->FOVAngle = CameraFieldOfView;\n\tCameraCapture->CaptureScene();\n}",
+      "int32 {{Class}}::GetMaxActiveCameras()\n{\n#if !UE_BUILD_SHIPPING\n\tIConsoleVariable* MaxActive = IConsoleManager::Get().FindConsoleVariable(TEXT(\"bcs.Camera.MaxActive\"));\n\tif (!MaxActive)\n\t{\n\t\tMaxActive = IConsoleManager::Get().RegisterConsoleVariable(TEXT(\"bcs.Camera.MaxActive\"), 4, TEXT(\"Most terminal cameras that capture at the same time in the whole game. Default 4.\"), ECVF_Default);\n\t}\n\treturn MaxActive ? FMath::Max(MaxActive->GetInt(), 0) : 4;\n#else\n\treturn 4;\n#endif\n}",
+      "bool {{Class}}::IsCameraDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\tstatic const IConsoleVariable* DebugVariable = IConsoleManager::Get().FindConsoleVariable(TEXT(\"bcs.{{Short}}.Debug\"));\n\treturn DebugVariable && DebugVariable->GetInt() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::SetCameraEnabled(bool bEnabled)\n{\n\tif (bCameraEnabled == bEnabled)\n\t{\n\t\treturn;\n\t}\n\tbCameraEnabled = bEnabled;\n\tif (!bEnabled)\n\t{\n\t\tBcsCamera::ReleaseSlot(this);\n\t}\n\tbCameraCaptureNow = true;\n\tOnCameraEnabledChanged(bEnabled);\n}",
+      "UTextureRenderTarget2D* {{Class}}::GetCameraTexture() const\n{\n\treturn GetCameraRenderTarget();\n}",
+      "UTextureRenderTarget2D* {{Class}}::GetCameraRenderTarget() const\n{\n\treturn IsCameraAvailable() ? CameraTarget.Get() : nullptr;\n}",
+      "void {{Class}}::SetCameraZoom(float NewFieldOfView)\n{\n\tCameraFieldOfView = FMath::Clamp(NewFieldOfView, 5.f, 170.f);\n\tif (CameraCapture)\n\t{\n\t\tCameraCapture->FOVAngle = CameraFieldOfView;\n\t}\n}",
+      "int32 {{Class}}::GetCameraViewerCount() const\n{\n\tint32 Count = 0;\n\tfor (const TWeakObjectPtr<const UObject>& Viewer : CameraViewers)\n\t{\n\t\tif (Viewer.IsValid())\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\treturn Count;\n}",
+      "bool {{Class}}::IsCameraCapturing() const\n{\n\treturn IsCameraAvailable() && GetCameraViewerCount() > 0 && BcsCamera::HasSlot(this);\n}",
+      "FText {{Class}}::GetCameraLabel() const\n{\n\treturn CameraLabel.IsEmpty() ? FText::FromString(GetName()) : CameraLabel;\n}",
+      "void {{Class}}::AcquireCameraView(const UObject* Viewer)\n{\n\tif (!Viewer || CameraViewers.ContainsByPredicate([Viewer](const TWeakObjectPtr<const UObject>& Known)\n\t{\n\t\treturn Known.Get() == Viewer;\n\t}))\n\t{\n\t\treturn;\n\t}\n\tCameraViewers.Add(TWeakObjectPtr<const UObject>(Viewer));\n\tbCameraCaptureNow = true;\n}",
+      "void {{Class}}::ReleaseCameraView(const UObject* Viewer)\n{\n\tCameraViewers.RemoveAll([Viewer](const TWeakObjectPtr<const UObject>& Known)\n\t{\n\t\treturn !Known.IsValid() || Known.Get() == Viewer;\n\t});\n}",
+      "bool {{Class}}::IsCameraAvailable() const\n{\n\treturn bCameraEnabled && IsBcsEnabled(){{#if has.sys_state}} && IsOnline(){{/if}};\n}",
+      "void {{Class}}::LogCamera() const\n{\n\tLogCameraSource();\n}",
+      "void {{Class}}::LogCameraSource() const\n{\n#if !UE_BUILD_SHIPPING\n\tFName Socket;\n\tconst USceneComponent* Parent = FindCameraParent(Socket);\n\tconst FTransform View = GetCameraTransform();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: camera '%s' %s%s, on %s at socket %s, %d viewers, %s\"), *GetName(), *GetCameraLabel().ToString(), bCameraEnabled ? TEXT(\"on\") : TEXT(\"off\"),\n\t\tIsCameraAvailable() ? TEXT(\"\") : TEXT(\" (not available)\"), Parent ? *Parent->GetName() : TEXT(\"nothing\"), Socket.IsNone() ? TEXT(\"none (no Camera socket found)\") : *Socket.ToString(),\n\t\tGetCameraViewerCount(), IsCameraCapturing() ? TEXT(\"capturing\") : TEXT(\"not capturing\"));\n\tUE_LOG(LogTemp, Display, TEXT(\"  %d x %d, %.0f deg, rate %.0f/s (0 = every frame), exposure %+.1f, at %s, %d of %d cameras capture\"), GetCameraWidth(), GetCameraHeight(), CameraFieldOfView, CaptureRate, CameraExposure,\n\t\t*View.GetLocation().ToString(), BcsCamera::Captures().Num(), GetMaxActiveCameras());\n#endif\n}",
+      "void {{Class}}::SetCameraOnScreen(bool bShow)\n{\n#if !UE_BUILD_SHIPPING\n\tif (bShow == CameraDebugDrawHandle.IsValid())\n\t{\n\t\treturn;\n\t}\n\tif (bShow)\n\t{\n\t\tAcquireCameraView(this);\n\t\tCameraDebugDrawHandle = UDebugDrawService::Register(TEXT(\"Game\"), FDebugDrawDelegate::CreateUObject(this, &{{Class}}::DrawCameraOnScreen));\n\t}\n\telse\n\t{\n\t\tReleaseCameraView(this);\n\t\tUDebugDrawService::Unregister(CameraDebugDrawHandle);\n\t\tCameraDebugDrawHandle.Reset();\n\t}\n#endif\n}",
+      "void {{Class}}::DrawCameraOnScreen(UCanvas* Canvas, APlayerController* Player)\n{\n#if !UE_BUILD_SHIPPING\n\tUTextureRenderTarget2D* Texture = GetCameraRenderTarget();\n\tif (!Canvas || !Texture)\n\t{\n\t\treturn;\n\t}\n\tconst float Width = Canvas->ClipX * 0.25f;\n\tconst float Height = Width * static_cast<float>(GetCameraHeight()) / static_cast<float>(GetCameraWidth());\n\tCanvas->K2_DrawTexture(Texture, FVector2D(Canvas->ClipX - Width - 16.f, 16.f), FVector2D(Width, Height), FVector2D(0.0, 0.0), FVector2D(1.0, 1.0), FLinearColor(1.f, 1.f, 1.f, 1.f), BLEND_Opaque, 0.f, FVector2D(0.5, 0.5));\n#endif\n}",
+      "#if !UE_BUILD_SHIPPING\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}CameraCommand(\n\tTEXT(\"bcs.{{Short}}.Camera\"),\n\tTEXT(\"bcs.{{Short}}.Camera <on|off|show|hide|log> [ActorFilter]: switch the camera of every {{Short}} on or off, show its picture small on screen without a terminal, or log it.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Mode = Args.Num() > 0 ? Args[0] : FString(TEXT(\"log\"));\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Item = *It;\n\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst AActor* ItemActor = {{#if base.actor}}Item{{else}}Item->GetOwner(){{/if}};\n\t\tif (!ItemActor || (!Filter.IsEmpty() && !ItemActor->GetName().Contains(Filter)))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Mode == TEXT(\"on\") || Mode == TEXT(\"off\"))\n\t\t{\n\t\t\tItem->SetCameraEnabled(Mode == TEXT(\"on\"));\n\t\t}\n\t\telse if (Mode == TEXT(\"show\") || Mode == TEXT(\"hide\"))\n\t\t{\n\t\t\tItem->SetCameraOnScreen(Mode == TEXT(\"show\"));\n\t\t}\n\t\tItem->LogCameraSource();\n\t}\n}));\n#endif"
+    ]
+  }
+}
