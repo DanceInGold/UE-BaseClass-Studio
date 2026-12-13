@@ -39,6 +39,10 @@ export interface OutputDef {
   ausdruck: string;
   /** Anfangswert in der Daten-Struct. Nötig für Enums, sonst ergibt sich einer aus dem Typ. */
   standard?: string;
+  /** Anzeigename, z. B. „Munition“. Wird zu meta=(DisplayName). */
+  label?: string;
+  /** Einheit, z. B. „cm“ oder „°“. Wird zu meta=(BcsUnit) und, wenn Unreal sie kennt, zu meta=(Units). */
+  einheit?: string;
 }
 
 export interface SharedTypeDef {

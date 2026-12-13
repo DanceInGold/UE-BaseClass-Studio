@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "ts_core",
   "label": "Possessbarer Platz mit Kamera und sicherem Verlassen",
   "beschreibung": "Die Komponente sitzt an einer Konsole im Blueprint, ihre Lage ist die feste Kameraposition. Die Spielfigur benutzt sie mit der Interaktionstaste: Die Kamera fährt weich in die Position, dreht sich mit dem Schiff mit, und Komponenten des Actors mit Steuerung (z. B. Schiffsbewegung) bekommen die Eingaben. Die Figur fährt unsichtbar am Platz mit. Beim Verlassen sucht der Platz eine freie Stelle mit Boden (erst die alte Position, dann Exit Offset, dann ein Ring), prüft Wände dazwischen und setzt die Figur auf das Deck, ohne dass sie durchfällt oder in Wänden steckt. Abschaltbar: Possessable.",
@@ -76,7 +76,8 @@
     {
       "typ": "bool",
       "name": "bInUse",
-      "ausdruck": "IsInUse()"
+      "ausdruck": "IsInUse()",
+      "label": "Besetzt"
     }
   ],
   "slots": {

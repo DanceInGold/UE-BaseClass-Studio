@@ -15,7 +15,9 @@
   "schliesstAus": [
     "tc_map",
     "tc_nav",
-    "tc_helm"
+    "tc_helm",
+    "tc_camera",
+    "tc_values"
   ],
   "multiplayer": {
     "status": "lokal",

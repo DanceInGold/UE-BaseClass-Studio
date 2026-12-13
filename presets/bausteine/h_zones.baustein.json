@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "h_zones",
   "label": "Trefferzonen und Lebenspunkte",
   "beschreibung": "Lebenspunkte pro Mesh des Blueprints. Meshes ohne Zone nehmen keinen Schaden. Kritische Zonen und Gewichtung bestimmen, wann das Ganze tot ist.",
@@ -23,12 +23,14 @@
     {
       "typ": "float",
       "name": "HealthRatio",
-      "ausdruck": "GetHealthRatio()"
+      "ausdruck": "GetHealthRatio()",
+      "label": "Lebenspunkte (Anteil)"
     },
     {
       "typ": "bool",
       "name": "bDead",
-      "ausdruck": "bDead"
+      "ausdruck": "bDead",
+      "label": "Zerstört"
     }
   ],
   "slots": {

@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "p_load",
   "label": "Verbraucher-Last",
   "beschreibung": "Systeme melden ihren Verbrauch an und ab.",
@@ -14,7 +14,9 @@
     {
       "typ": "float",
       "name": "CurrentLoad",
-      "ausdruck": "CurrentLoad"
+      "ausdruck": "CurrentLoad",
+      "label": "Last",
+      "einheit": "kW"
     }
   ],
   "slots": {

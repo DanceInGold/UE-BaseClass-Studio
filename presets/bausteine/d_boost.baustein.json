@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "d_boost",
   "label": "Boost",
   "beschreibung": "Zeitlich begrenzter Geschwindigkeitsmultiplikator.",
@@ -31,7 +31,8 @@
     {
       "typ": "bool",
       "name": "bBoosting",
-      "ausdruck": "bBoosting"
+      "ausdruck": "bBoosting",
+      "label": "Boost aktiv"
     }
   ],
   "slots": {

@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "n_auto",
   "label": "Autopilot",
   "beschreibung": "Schalter mit Blueprint-Event.",
@@ -14,7 +14,8 @@
     {
       "typ": "bool",
       "name": "bAutopilot",
-      "ausdruck": "bAutopilot"
+      "ausdruck": "bAutopilot",
+      "label": "Autopilot"
     }
   ],
   "slots": {

@@ -3,6 +3,9 @@
 #include "Engine/HitResult.h"
 enum ECollisionChannel : int { ECC_Visibility = 0, ECC_Camera = 1, ECC_Pawn = 3 };
 
+/** Wie in Unreal: Mischart beim Zeichnen, z. B. für UCanvas::K2_DrawTexture. */
+enum EBlendMode : int { BLEND_Opaque, BLEND_Masked, BLEND_Translucent, BLEND_Additive };
+
 enum class ETeleportType : uint8 { None, TeleportPhysics, ResetPhysics };
 
 namespace EEndPlayReason

@@ -15,7 +15,9 @@
   "schliesstAus": [
     "tc_nav",
     "tc_status",
-    "tc_helm"
+    "tc_helm",
+    "tc_camera",
+    "tc_values"
   ],
   "multiplayer": {
     "status": "eingeschraenkt",
