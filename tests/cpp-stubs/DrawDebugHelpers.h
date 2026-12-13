@@ -8,4 +8,5 @@ inline void DrawDebugCircle(const UWorld*, const FVector& Center, float Radius, 
 inline void DrawDebugCamera(const UWorld*, const FVector& Location, const FRotator& Rotation, float FOVDeg, float Scale = 1.f, const FColor& = FColor::White, bool bPersistent = false, float LifeTime = -1.f, uint8 DepthPriority = 0) {}
 inline void DrawDebugCapsule(const UWorld*, const FVector& Center, float HalfHeight, float Radius, const FQuat& Rotation, const FColor&, bool bPersistent = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f) {}
 inline void DrawDebugCoordinateSystem(const UWorld*, const FVector& AxisLoc, const FRotator& AxisRot, float Scale, bool bPersistentLines = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f) {}
+inline void DrawDebugPoint(const UWorld*, const FVector& Position, float Size, const FColor&, bool bPersistentLines = false, float LifeTime = -1.f, uint8 DepthPriority = 0) {}
 inline void DrawDebugBox(const UWorld*, const FVector& Center, const FVector& Extent, const FQuat& Rotation, const FColor&, bool bPersistent = false, float LifeTime = -1.f, uint8 DepthPriority = 0, float Thickness = 0.f) {}

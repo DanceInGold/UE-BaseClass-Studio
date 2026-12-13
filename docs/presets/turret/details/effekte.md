@@ -28,9 +28,35 @@ Beim ersten Auslösen entsteht pro Socket ein *Heterogeneous Volume Component*, 
 
 Blueprint-Actor anlegen, der seinen Effekt bei *BeginPlay* abspielt (z. B. *Geometry Cache Component* mit *Auto Play*). Das Turmsystem spawnt ihn am Socket, hängt ihn an (`bAttachEffectActor`) und entfernt ihn nach `EffectActorLifeSpan`.
 
+## Effekt fällt zurück
+
+Mit `bEffectFallsBack` bleibt ein Niagara- oder Actor-Effekt erst am Socket und fällt dann hinter dem fahrenden Schiff zurück, z. B. Mündungsrauch.
+
+```mermaid
+flowchart LR
+    S["Schuss"] --> H["hängt am Socket<br/>EffectHoldTime"]
+    H --> L["lässt los, behält<br/>Tempo × EffectInheritSpeed"]
+    L --> B["verliert Tempo<br/>EffectSpeedLoss"]
+    B --> Z["bleibt hinter<br/>dem Schiff zurück"]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class H,L,B,Z s
+    class S go
+```
+
+| Einstellung (Eintrag › *Effect*) | Standard | Wirkung |
+|---|---|---|
+| `bEffectFallsBack` | aus | Effekt fällt nach der Haltezeit zurück |
+| `EffectHoldTime` | 0,1 s | so lange am Socket |
+| `EffectInheritSpeed` | 1 | Anteil des Schiffstempos beim Loslassen, 0 = bleibt sofort stehen |
+| `EffectSpeedLoss` | 3 /s | wie schnell es das Tempo verliert: 1 = nach 1 s ein Drittel übrig, 3 = ein Zwanzigstel |
+
+Bewegt wird die Niagara-Komponente bzw. der Actor. Partikel im *Local Space* gehen mit, Partikel im *World Space* bleiben ohnehin liegen. Für *Volumen* gibt es das nicht.
+
 ## Testen
 
-`bcs.Turret.Effect <Socket|all>` spielt Effekt und Sound ab, ohne auszulösen.
+`bcs.Turret.Effect <Socket|all>` spielt Effekt und Sound ab, ohne auszulösen. Mit `bcs.Turret.Debug 1` erscheinen zurückfallende Effekte als Punkte (rot am Socket, magenta losgelassen), `bcs.Turret.List` zählt sie.
 
 | Problem | Abhilfe |
 |---|---|

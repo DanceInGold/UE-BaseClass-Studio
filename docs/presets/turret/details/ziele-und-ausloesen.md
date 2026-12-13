@@ -60,6 +60,22 @@ flowchart LR
 
 Ein Rückstoß gehört zu den Austrittspunkten auf seinem Rohr. Bei *abwechselnd* gleitet also nur das Rohr zurück, das gerade auslöst. Ein Rückstoß ohne Austrittspunkt auf seinem Rohr spielt bei jeder Auslösung.
 
+```mermaid
+flowchart LR
+    A["nach hinten<br/>RecoilTime"] -- "bremst ab<br/>RecoilEaseOut" --> H["steht hinten<br/>RecoilHoldTime"]
+    H --> B["nach vorn<br/>RecoilReturnTime"]
+    B -- "weich<br/>RecoilReturnEase" --> R[Ruhelage]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class A,H,B,R s
+```
+
+| Glättung | Standard | 1 | höher |
+|---|---|---|---|
+| `RecoilEaseOut` (Eintrag › *Recoil*) | 2 | volles Tempo bis an den Anschlag | bremst früher und weicher ab |
+| `RecoilReturnEase` (Eintrag › *Recoil*) | 2 | gleichmäßig nach vorn | weicher anfahren und ankommen |
+| `HingeEase` (Eintrag › *Hinge*) | 2 | gleichmäßig | langsam, schnell, langsam, stärker ausgeprägt |
+
 ## Klappe beim Auslösen
 
 Ein Socket *Scharnier* mit `bOpenOnFire` öffnet sich bei jedem Schuss und schließt danach wieder, z. B. eine Mündungsklappe oder ein Lüftungsschlitz. Ein Schuss, während sie offen ist, hält sie länger offen.
@@ -86,4 +102,4 @@ flowchart LR
 | `FireHoldTime` | 0,3 s | bleibt so lange offen nach dem letzten Schuss |
 | `FireCloseTime` | 0,3 s | Dauer des Schließens, 0 = `HingeSpeed` |
 
-Winkel kommen aus `ClosedAngle` und `OpenAngle`. Mit `bOpenWhileReloading` bleibt die Klappe beim Nachladen offen. Testen ohne Schuss: `bcs.Turret.HingeFire all`, Phase steht in `bcs.Turret.Sockets` (`fire phase` 0 ruhig, 1 warten, 2 öffnen, 3 offen, 4 schließen).
+Winkel kommen aus `ClosedAngle` und `OpenAngle`, die Glättung aus `HingeEase`. Mit `bOpenWhileReloading` bleibt die Klappe beim Nachladen offen. Testen ohne Schuss: `bcs.Turret.HingeFire all`, Phase steht in `bcs.Turret.Sockets` (`fire phase` 0 ruhig, 1 warten, 2 öffnen, 3 offen, 4 schließen).

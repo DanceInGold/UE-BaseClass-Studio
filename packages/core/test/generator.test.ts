@@ -1148,7 +1148,7 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('hat einstellbaren Rückstoß, der beim Auslösen am passenden Rohr spielt', () => {
     const { cpp } = build([]);
-    expect(cpp).toContain('Runtime.RecoilOffset = Config.RecoilDistance * (T / Out);');
+    expect(cpp).toContain('Runtime.RecoilOffset = Config.RecoilDistance * FMath::InterpEaseOut(0.f, 1.f, T / Out, FMath::Max(Config.RecoilEaseOut, 1.f));');
     expect(cpp).toContain('PlayRecoilFor(Index);');
   });
 
@@ -1385,5 +1385,30 @@ describe('Scharnier öffnet beim Auslösen (tu_fire)', () => {
     expect(errors(r)).toEqual([]);
     expect(file(r.files, 'Generated/BCS_SharedTypes.h')).not.toContain('bOpenOnFire');
     expect(file(r.files, 'Generated/TurretComponentBase.cpp')).not.toContain('Span / Config.FireOpenTime');
+  });
+});
+
+describe('Weiche Bewegungen und zurückfallende Effekte (tu_core)', () => {
+  const gen = () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    expect(errors(r)).toEqual([]);
+    return { shared: file(r.files, 'Generated/BCS_SharedTypes.h'), cpp: file(r.files, 'Generated/TurretComponentBase.cpp') };
+  };
+
+  it('glättet Scharnier und Rückstoß einstellbar', () => {
+    const { shared, cpp } = gen();
+    for (const f of ['float HingeEase = 2.f;', 'float RecoilEaseOut = 2.f;', 'float RecoilReturnEase = 2.f;']) expect(shared).toContain(f);
+    expect(cpp).toContain('FMath::InterpEaseInOut(Runtime.HingeFrom, Runtime.HingeGoal, Runtime.HingeElapsed / Runtime.HingeDuration, FMath::Max(Config.HingeEase, 1.f))');
+    expect(cpp).toContain('FMath::InterpEaseInOut(0.f, 1.f, Alpha, FMath::Max(Config.RecoilReturnEase, 1.f))');
+  });
+
+  it('lässt Effekte eine Weile am Socket und dann mit abnehmendem Tempo zurückfallen', () => {
+    const { shared, cpp } = gen();
+    for (const f of ['bool bEffectFallsBack = false;', 'float EffectHoldTime = 0.1f;', 'float EffectInheritSpeed = 1.f;', 'float EffectSpeedLoss = 3.f;', 'struct FTurretTrailingEffect']) expect(shared).toContain(f);
+    expect(cpp).toContain('AddTrailingEffect(Index, Spawned);');
+    expect(cpp).toContain('AddTrailingEffect(Index, Spawned->GetRootComponent());');
+    expect(cpp).toContain('Effect->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);');
+    expect(cpp).toContain('Entry.Velocity = Entry.Velocity * FMath::Exp(-Entry.SpeedLoss * DeltaTime);');
+    expect(cpp).toContain('UpdateTrailingEffects(DeltaTime);');
   });
 });
