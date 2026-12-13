@@ -8,7 +8,8 @@ flowchart LR
     M1 --> M2[M2 Verbindung<br/>fast fertig]
     M2 --> T[Terminal-Runde<br/>PRs 26–29]
     T --> B[M2b Build und Start<br/>aus dem Tool]
-    B --> V1[M4a Turmsystem-Ansicht<br/>+ Steuerpult]
+    B --> TS[Turmsystem-Runde<br/>Funktionen und Fähigkeiten]
+    TS --> V1[M4a Turmsystem-Ansicht<br/>+ Steuerpult]
     V1 --> M3[M3 Blueprint-Integration]
     M3 --> V2[M4b Terminal-Live-Editor]
     V2 --> V3[M4c 3D-Vorschau<br/>Turmsystem]
@@ -29,6 +30,7 @@ Für alles gilt weiter: läuft gleichwertig unter Windows und macOS ([ADR 0006](
 | M2 | Verbindung App und Plugin | ✓ bis auf Build aus der App | | M1 |
 | – | Terminal-Runde (Kamera, Werteliste, Editor-Komfort, Preset-Doku) | 4 offene PRs | S | |
 | M2b | **Projektdateien, Build und Editor-Start aus dem Tool** | teilweise da (Skripte) | M | M2 |
+| – | **Turmsystem-Runde: Funktionen und Fähigkeiten vervollständigen** | neu, Umfang noch offen | M | M2b |
 | M4a | **Turmsystem-Ansicht in der App** und Steuerpult im Spiel | neu | M | M2b hilfreich |
 | M3 | Blueprint-Integration | offen | L | M2b |
 | M4b | **Terminal-Live-Editor** | neu, Vorstufe in PR 28 | M–L | M3 (Teil 2) |
@@ -36,7 +38,7 @@ Für alles gilt weiter: läuft gleichwertig unter Windows und macOS ([ADR 0006](
 | M5 | Ausbau (mehrere Quellen, Projekt-Presets, Ideen für später) | offen | L | |
 | M6 | Preset-Editor und Release | offen | L | |
 
-**Empfohlene Reihenfolge:** Terminal-Runde abschließen → M2b → M4a → M3 → M4b → M4c → M5 → M6. Begründung im [letzten Abschnitt](#warum-diese-reihenfolge).
+**Empfohlene Reihenfolge:** Terminal-Runde abschließen → M2b → Turmsystem-Runde → M4a → M3 → M4b → M4c → M5 → M6. Begründung im [letzten Abschnitt](#warum-diese-reihenfolge).
 
 ---
 
@@ -105,6 +107,21 @@ Im Browser-Modus der App (`pnpm dev`) gibt es keine Prozesse, dort bleibt der Hi
 **Risiken:** macOS braucht Xcode samt Kommandozeilen-Werkzeugen, Windows Visual Studio oder die Build Tools. Ein offener Rider oder Visual Studio kann Dateien sperren. Die Tauri-Rechte für Prozesse müssen eng auf die Engine-Programme begrenzt sein.
 
 Anforderungen: FR-E02, FR-E07.
+
+---
+
+## Turmsystem-Runde: Funktionen und Fähigkeiten (M, Umfang offen)
+
+Ziel: Das Preset Turmsystem fachlich vollständig machen, bevor die Ansicht (M4a) und die 3D-Vorschau (M4c) darauf aufsetzen. Sonst müssten beide nach jeder neuen Funktion nachgezogen werden.
+
+Heute da: Teile, Sockets und Ausrichtung (`tu_core`), Auslösen (`tu_fire`), Munition (`tu_ammo`), Überhitzung (`tu_heat`), Sperrzonen (`tu_zones`), Debug (`tu_debug`), mit #26 die Kamera (`cam`).
+
+Was fehlt, wird mit Thies gesammelt. Bekannte Kandidaten aus der Doku:
+
+- Server-RPC für `Fire` vom Client (Multiplayer ist heute eingeschränkt).
+- Weitere Fähigkeiten als eigene Bausteine, jeder mit Debug nach Projektkonvention (`bcs.<Kurzname>.<Befehl>`, `Log…()`).
+
+Jede neue Funktion kommt als Baustein mit Regeln, Ausgaben mit `label` und `einheit` (für die Werteliste) und einer Detailseite nach der neuen Preset-Doku.
 
 ---
 
@@ -227,8 +244,9 @@ Anforderungen: FR-P13, NFR-11.
 
 1. **Terminal-Runde zuerst**, weil vier PRs aufeinander aufbauen und jeder weitere Schritt sonst auf einem veralteten Stand landet.
 2. **M2b vor allem anderen**, weil jeder Test heute acht Handschritte kostet. Der Build aus dem Tool macht jede spätere Runde schneller, und das meiste liegt schon in den Skripten.
-3. **M4a vor M3**, weil die Turmsystem-Ansicht nur die App braucht und sofort sichtbaren Nutzen bringt. Das Steuerpult ist klein und hilft beim Testen aller Presets.
-4. **M3 vor M4b Teil 2 und M4c**, weil beide Werte in Blueprints schreiben. Das gehört einmal sauber gebaut, mit Rückgängig und Nachfrage.
-5. **M4c zuletzt unter den neuen Ideen**, weil es das größte Stück Plugin-Code ist. Mit M4a ist der Nutzen „Werte im Tool sehen“ vorher schon zum großen Teil da.
+3. **Turmsystem-Runde direkt danach**, damit Ansicht und 3D-Vorschau auf dem vollständigen Funktionsumfang aufbauen.
+4. **M4a vor M3**, weil die Turmsystem-Ansicht nur die App braucht und sofort sichtbaren Nutzen bringt. Das Steuerpult ist klein und hilft beim Testen aller Presets.
+5. **M3 vor M4b Teil 2 und M4c**, weil beide Werte in Blueprints schreiben. Das gehört einmal sauber gebaut, mit Rückgängig und Nachfrage.
+6. **M4c zuletzt unter den neuen Ideen**, weil es das größte Stück Plugin-Code ist. Mit M4a ist der Nutzen „Werte im Tool sehen“ vorher schon zum großen Teil da.
 
 Neue Anforderungen für M2b und M4 werden in [Anforderungen](02-anforderungen.md) ergänzt, wenn der jeweilige Meilenstein startet.
