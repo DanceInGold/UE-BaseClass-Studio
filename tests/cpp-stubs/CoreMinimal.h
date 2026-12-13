@@ -268,7 +268,9 @@ struct FColor
 	static const FColor Orange;
 	static const FColor White;
 	static const FColor Yellow;
+	static const FColor Magenta;
 };
+inline const FColor FColor::Magenta;
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
 inline const FColor FColor::Green;
@@ -300,6 +302,8 @@ struct FMath
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
+	template <typename T> static T InterpEaseOut(T A, T B, float Alpha, float Exp) { return B; }
+	static float Exp(float Value) { return 1.f; }
 	static FVector VRandCone(const FVector& Dir, float ConeHalfAngleRad) { return Dir; }
 	static FVector VRand() { return FVector(); }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }

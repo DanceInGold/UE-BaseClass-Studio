@@ -89,10 +89,11 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Turm soll das Schiff nie bewegen | `bPhysicsNeutralParts` (an), `PartCollision` (Query only) | *Turret › Physics* |
 | Drehbereich und Tempo links/rechts | Socket *Gierachse*: `MinAngle`, `MaxAngle` (−180/180 = rundum), `Speed`, `Acceleration` | *Turret › Sockets* |
 | Höhenbereich | Socket *Nickachse*, gleiche Felder, positiv = nach oben | *Turret › Sockets* |
-| Rückstoß | Socket *Rückstoß*: `RecoilDistance`, `RecoilTime`, `RecoilReturnTime` | *Turret › Sockets* |
-| Klappe | Socket *Scharnier*: `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `bOpenWhileReloading` | *Turret › Sockets* |
+| Rückstoß | Socket *Rückstoß*: `RecoilDistance`, `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, Glättung `RecoilEaseOut`, `RecoilReturnEase` (je 2) | *Turret › Sockets* |
+| Klappe | Socket *Scharnier*: `ClosedAngle`, `OpenAngle`, `HingeSpeed`, Glättung `HingeEase` (2), `bOpenWhileReloading` | *Turret › Sockets* |
 | Klappe öffnet bei jedem Schuss | Socket *Scharnier*: `bOpenOnFire`, `FireOpenDelay` (0 s), `FireOpenTime` (0,1 s), `FireHoldTime` (0,3 s), `FireCloseTime` (0,3 s) | *Turret › Sockets* › *Hinge* |
 | Effekt am Austrittspunkt | `EffectType` (Niagara, Volumen, Actor, nur Sound), `Sound` | *Turret › Sockets* |
+| Mündungsrauch fällt hinter dem Schiff zurück | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3) | *Turret › Sockets* › *Effect* |
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
