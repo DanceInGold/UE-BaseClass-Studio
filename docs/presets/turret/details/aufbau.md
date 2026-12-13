@@ -60,7 +60,7 @@ Die Meshes werden dabei [physikneutral](physik.md): kein Welding an den Rumpf, k
 | **Scharnier** | Klappe, Luke | `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `bStartOpen`, `bOpenWhileReloading` |
 | **Rückstoß** | Rohr | `RecoilDistance` (cm), `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, `Axis` (Auto = nach hinten) |
 | **Austrittspunkt** | – | `EffectType` und Effekt ([Effekte](effekte.md)), `Sound` |
-| **Auswurf** | – | wie Austrittspunkt, dazu an der Komponente `CasingClass` usw. |
+| **Auswurf** | – | `CasingMesh`: [Hülse](huelsen.md) pro Schuss, dazu optional Effekt und `Sound` |
 
 > **Umstieg auf Version 5 von `tu_core`:** Standard für `SocketAxes` ist jetzt *Blender export*. Wer die Sockets in Unreal von Hand auf X vorn gedreht hat, stellt *Unreal* ein.
 

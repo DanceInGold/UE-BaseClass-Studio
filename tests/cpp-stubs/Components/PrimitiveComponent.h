@@ -24,6 +24,9 @@ public:
 	void SetCollisionResponseToChannels(const FCollisionResponseContainer&) {}
 	const FCollisionResponseContainer& GetCollisionResponseToChannels() const { static FCollisionResponseContainer C; return C; }
 	void SetGenerateOverlapEvents(bool) {}
+	void SetCollisionProfileName(FName InCollisionProfileName, bool bUpdateOverlaps = true) {}
+	void SetCollisionResponseToAllChannels(ECollisionResponse NewResponse) {}
+	void SetPhysicsAngularVelocityInDegrees(const FVector& NewAngVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	bool GetGenerateOverlapEvents() const { return false; }
 	bool IsSimulatingPhysics(FName BoneName = FName()) const { return false; }
 	void SetSimulatePhysics(bool) {}

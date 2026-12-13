@@ -301,6 +301,7 @@ struct FMath
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
 	static FVector VRandCone(const FVector& Dir, float ConeHalfAngleRad) { return Dir; }
+	static FVector VRand() { return FVector(); }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
 	static float FInterpTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
 	static FVector VInterpTo(const FVector& Current, const FVector& Target, float DeltaTime, float Speed) { return Target; }
@@ -336,6 +337,7 @@ public:
 	bool operator!=(const TArray&) const { return false; }
 	template <typename Predicate> void Sort(Predicate&&) {}
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
+	void RemoveAt(int32 Index, int32 Count = 1) {}
 	bool IsValidIndex(int32) const { return true; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }

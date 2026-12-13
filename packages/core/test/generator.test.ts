@@ -1340,3 +1340,27 @@ describe('Input Actions im Katalog', () => {
     expect(r.issues.some((i) => i.code === 'input' && /Interact/.test(i.message))).toBe(true);
   });
 });
+
+describe('Hülsen am Auswurf (tu_fire)', () => {
+  it('wirft pro Socket ein Static Mesh aus, erst ohne Kollision, mit Obergrenze und Konsolenbefehl', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    const h = file(r.files, 'Generated/TurretComponentBase.h');
+    const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
+    expect(shared).toContain('TObjectPtr<UStaticMesh> CasingMesh = nullptr;');
+    expect(h).toContain('float CasingCollisionDelay = 0.15f;');
+    expect(h).toContain('int32 MaxCasings = 40;');
+    expect(cpp).toContain('Body->SetCollisionResponseToAllChannels(ECR_Ignore);');
+    expect(cpp).toContain('Body->SetCollisionResponseToChannels(PendingCasingResponses[Index]);');
+    expect(cpp).toContain('UpdateCasings(DeltaTime);');
+    expect(cpp).toContain('TEXT("bcs.Turret.Eject")');
+  });
+
+  it('ohne Auslösen gibt es kein Hülsen-Feld am Socket', () => {
+    const spec = disableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 'tu_fire').spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    expect(file(r.files, 'Generated/BCS_SharedTypes.h')).not.toContain('CasingMesh');
+  });
+});

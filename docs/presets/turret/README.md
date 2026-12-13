@@ -14,7 +14,7 @@
 - **Physikneutral:** die drehenden Teile bewegen das Schiff nie, siehe [Physik](details/physik.md).
 - **Ausrichten:** Gier- und Nickachse mit Grenzen, Tempo und Beschleunigung, ohne Ziel zurück in die Ruhelage.
 - **Nur erfasste Ziele:** nimmt ausschließlich Actors aus der Liste eines [Erfassungssystems](../detection/README.md).
-- **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, Hülsen, Effekte (Niagara, Volumen, Actor), Munition, Überhitzung.
+- **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, [Hülsen](details/huelsen.md) als Static Mesh am Auswurf, Effekte (Niagara, Volumen, Actor), Munition, Überhitzung.
 - **Sperrzonen:** Bereiche, in die es nicht zeigt oder in denen es nicht auslöst.
 - **Kamera:** mit dem Baustein `cam` ein Bild für die [Kamerasicht](../terminal_content/details/kamerasicht.md).
 
@@ -71,7 +71,7 @@ flowchart LR
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, Event `OnAimTargetChanged` |
-| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen. `Fire`, `CanFire`, `GetFireBlockReason`, Event `OnFired` |
+| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `EjectCasing`, Event `OnFired` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
@@ -95,6 +95,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
+| Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
 | Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd, alle zugleich) | *Turret › Fire* |
 | selbst auslösen | `bAutoFire` an | *Turret › Fire* |
 | Magazin und Nachladen | `MaxAmmo` (30), `ReloadTime` (3 s), `bAutoReload` | *Turret › Ammo* |
@@ -114,6 +115,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Fire` / `.Reload` | einmal auslösen (sonst der Grund) / nachladen |
 | `bcs.Turret.Hinge <Socket> <0\|1>` / `.Recoil` | Klappe / Rückstoß testen |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
+| `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
 | `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Kamera (mit `cam`) |
 | `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Ziellinie |
 
@@ -127,6 +129,7 @@ Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints 
 | [Socket-Achsen](../_gemeinsam/socket-achsen.md) | Blender-Export, Unreal oder eigene Achsen, gilt für alle Sockets und die Kamera |
 | [Physik](details/physik.md) | warum der Turm das Schiff nicht bewegt, Einstellungen, Lösung im Editor |
 | [Ziele und Auslösen](details/ziele-und-ausloesen.md) | Zielregeln, Sperrzonen, Auslöse-Kette, Rückstoß pro Rohr |
+| [Hülsen am Auswurf](details/huelsen.md) | Static Mesh pro Auswurf, erst ohne Kollision, dann aufs Deck |
 | [Effekte](details/effekte.md) | Niagara, Volumen (VDB) oder Actor an Mündung und Auswurf |
 | [Kamera](details/kamera.md) | `SOCKET_Camera`, Gizmo im Viewport, Kamerasicht im Terminal |
 | [Fehlersuche](details/fehlersuche.md) | typische Fehler und wie man sie findet |
