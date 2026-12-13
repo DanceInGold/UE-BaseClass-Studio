@@ -56,7 +56,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 📡 | [**Erfassungssystem**](detection/README.md) | Findet Actors in Reichweite, sortiert nach Entfernung, hält eine Auswahl | Scene Component | 🟢 |
-| 🗼 | [**Turmsystem**](turret/README.md) | Richtet bewegliche Teile auf ein erfasstes Ziel aus, löst aus, mit Munition, Hitze, Sperrzonen | Scene Component | 🟡 |
+| 🗼 | [**Turmsystem**](turret/README.md) | Richtet bewegliche Teile auf ein erfasstes Ziel aus, löst aus, mit Reichweite, Munition, Hitze, Sperrzonen | Scene Component | 🟡 |
 | ❤️ | [**Lebenspunkte und Schaden**](health/README.md) | Trefferzonen pro Mesh mit Panzerung, Schadensstufen und Zerstörung | Actor Component | 🟢 |
 | ⚡ | [**Energie**](power/README.md) | Energiekern mit Leistung, Last und Überlast-Abschaltung | Actor Component | 🟢 |
 | 🧭 | [**Navigation**](nav/README.md) | Wegpunkte, Kurs, Autopilot-Schalter, Kollisionswarnung. Bewegt selbst nichts | Actor Component | 🟢 |

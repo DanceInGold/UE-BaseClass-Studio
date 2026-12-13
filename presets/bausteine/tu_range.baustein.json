@@ -1,0 +1,123 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_range",
+  "label": "Reichweite",
+  "beschreibung": "Maximale Reichweite des Turmsystems. Ziele weiter weg ignoriert es (Ruhelage) oder verfolgt sie ohne auszulösen. Die Nickachse hebt sich wahlweise mit der Entfernung wie ein Schuss im Bogen, der die Reichweite bei 45° erreicht, oder zielt direkt.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "tu_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Reine Einstellung und Rechnung, auf allen Rechnern gleich."
+  },
+  "parameter": [
+    {
+      "key": "maxRange",
+      "label": "Maximale Reichweite (0 = unbegrenzt)",
+      "typ": "float",
+      "standard": 10000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "elevation",
+      "label": "Nickachse",
+      "typ": "enum",
+      "standard": "Ballistic",
+      "optionen": [
+        {
+          "wert": "Ballistic",
+          "label": "ballistischer Bogen (hebt sich mit der Entfernung)"
+        },
+        {
+          "wert": "Direct",
+          "label": "direkt aufs Ziel"
+        }
+      ]
+    },
+    {
+      "key": "outOfRange",
+      "label": "Ziel außer Reichweite",
+      "typ": "enum",
+      "standard": "Ignore",
+      "optionen": [
+        {
+          "wert": "Ignore",
+          "label": "ignorieren (Ruhelage)"
+        },
+        {
+          "wert": "Track",
+          "label": "weiter verfolgen, nicht auslösen"
+        }
+      ]
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bInRange",
+      "ausdruck": "IsTargetInRange()",
+      "label": "Ziel in Reichweite"
+    },
+    {
+      "typ": "float",
+      "name": "MaxRange",
+      "ausdruck": "MaxRange",
+      "label": "Maximale Reichweite",
+      "einheit": "cm"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "E{{Short}}RangeElevation",
+        "code": "/** How the pitch axis takes the distance to the target into account. */\nUENUM(BlueprintType)\nenum class E{{Short}}RangeElevation : uint8\n{\n\tDirect UMETA(DisplayName=\"Direct (points straight at the target)\"),\n\tBallistic UMETA(DisplayName=\"Ballistic arc (lifts with distance)\")\n};"
+      },
+      {
+        "key": "E{{Short}}OutOfRange",
+        "code": "/** What the turret does with a target beyond its maximum range. */\nUENUM(BlueprintType)\nenum class E{{Short}}OutOfRange : uint8\n{\n\tIgnore UMETA(DisplayName=\"Ignore (as if there were no target)\"),\n\tTrack UMETA(DisplayName=\"Track (follow it, but do not fire)\")\n};"
+      }
+    ],
+    "includesCpp": [
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "publicProperties": [
+      "/** Farthest distance in cm from the turret component at which a target is engaged. 0 = no limit. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Range\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat MaxRange = {{param.maxRange}};",
+      "/** Ballistic: the pitch axis lifts with the distance, along the arc of a shot that reaches MaxRange at 45 degrees on level ground. Direct: it points straight at the target. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Range\")\nE{{Short}}RangeElevation RangeElevation = E{{Short}}RangeElevation::{{param.elevation}};",
+      "/** Target beyond MaxRange. Ignore: as if there were none, the turret returns to rest after ReturnToRestDelay. Track: it keeps following, but does not fire. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Range\")\nE{{Short}}OutOfRange OutOfRangeMode = E{{Short}}OutOfRange::{{param.outOfRange}};"
+    ],
+    "publicFunctions": [
+      "/** True if Actor is within MaxRange and, with a ballistic arc, the arc can reach it. Always true with MaxRange 0. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Range\")\nbool IsInRange(const AActor* Actor) const;",
+      "/** True if there is a target and it is in range. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Range\")\nbool IsTargetInRange() const;",
+      "/** Distance from the turret component to Actor in cm, -1 without actor. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Range\")\nfloat GetRangeTo(const AActor* Actor) const;",
+      "/** Degrees the pitch axis lifts above the straight line to WorldPoint, for the ballistic arc. 0 with Direct or MaxRange 0. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Range\")\nfloat GetElevationLift(const FVector& WorldPoint) const;",
+      "/** Muzzle speed in cm/s that reaches MaxRange at 45 degrees with the gravity of the world. Give it to the projectile, so shots land where the turret aims. 0 with MaxRange 0. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Range\")\nfloat GetLaunchSpeed() const;",
+      "/** Writes range, pitch mode and for every detected actor its distance and elevation to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogRange() const;"
+    ],
+    "protectedProperties": [
+      "/** Target that was left out this tick because it is beyond MaxRange, for debugging. */\nTWeakObjectPtr<AActor> OutOfRangeTarget;"
+    ],
+    "protectedFunctions": [
+      "/** False if Actor is out of range and OutOfRangeMode is Ignore. Remembers it as OutOfRangeTarget. */\nbool AcceptsRange(AActor* Actor);",
+      "/** Elevation above the world horizon in degrees: straight at WorldPoint and along the arc. False if the arc cannot reach it, OutArc is then the elevation for the farthest shot. */\nbool GetElevations(const FVector& WorldPoint, double& OutDirect, double& OutArc) const;"
+    ],
+    "definitions": [
+      "float {{Class}}::GetRangeTo(const AActor* Actor) const\n{\n\treturn Actor ? static_cast<float>(FVector::Dist(GetComponentLocation(), Actor->GetActorLocation())) : -1.f;\n}",
+      "bool {{Class}}::GetElevations(const FVector& WorldPoint, double& OutDirect, double& OutArc) const\n{\n\tconst FVector Delta = WorldPoint - GetComponentLocation();\n\tconst double Horizontal = FMath::Sqrt(Delta.X * Delta.X + Delta.Y * Delta.Y);\n\tconst double Height = Delta.Z;\n\tOutDirect = FMath::RadiansToDegrees(FMath::Atan2(Height, Horizontal));\n\tOutArc = OutDirect;\n\tif (MaxRange <= 0.f || Horizontal < KINDA_SMALL_NUMBER)\n\t{\n\t\treturn true;\n\t}\n\t// Launch speed v with v^2 = g * MaxRange: the shot reaches MaxRange at 45 degrees on level ground.\n\t// Low arc to (x, y): tan(angle) = (R - sqrt(R^2 - x^2 - 2 y R)) / x, gravity cancels out.\n\tconst double Range = MaxRange;\n\tconst double Root = Range * Range - Horizontal * Horizontal - 2.0 * Height * Range;\n\tif (Root < 0.0)\n\t{\n\t\tOutArc = FMath::Max(OutDirect, 45.0);\n\t\treturn false;\n\t}\n\tOutArc = FMath::RadiansToDegrees(FMath::Atan2(Range - FMath::Sqrt(Root), Horizontal));\n\treturn true;\n}",
+      "bool {{Class}}::IsInRange(const AActor* Actor) const\n{\n\tif (!Actor)\n\t{\n\t\treturn false;\n\t}\n\tif (MaxRange <= 0.f)\n\t{\n\t\treturn true;\n\t}\n\tif (GetRangeTo(Actor) > MaxRange)\n\t{\n\t\treturn false;\n\t}\n\tdouble Direct = 0.0;\n\tdouble Arc = 0.0;\n\treturn RangeElevation != E{{Short}}RangeElevation::Ballistic || GetElevations(Actor->GetActorLocation(), Direct, Arc);\n}",
+      "bool {{Class}}::IsTargetInRange() const\n{\n\treturn IsInRange(CurrentTarget.Get());\n}",
+      "bool {{Class}}::AcceptsRange(AActor* Actor)\n{\n\tif (!Actor || OutOfRangeMode == E{{Short}}OutOfRange::Track || IsInRange(Actor))\n\t{\n\t\treturn true;\n\t}\n\tif (!OutOfRangeTarget.IsValid())\n\t{\n\t\tOutOfRangeTarget = Actor;\n\t}\n\treturn false;\n}",
+      "float {{Class}}::GetElevationLift(const FVector& WorldPoint) const\n{\n\tif (RangeElevation != E{{Short}}RangeElevation::Ballistic || MaxRange <= 0.f)\n\t{\n\t\treturn 0.f;\n\t}\n\tdouble Direct = 0.0;\n\tdouble Arc = 0.0;\n\tGetElevations(WorldPoint, Direct, Arc);\n\treturn static_cast<float>(Arc - Direct);\n}",
+      "float {{Class}}::GetLaunchSpeed() const\n{\n\tif (MaxRange <= 0.f)\n\t{\n\t\treturn 0.f;\n\t}\n\tconst UWorld* World = GetWorld();\n\tconst float Gravity = World ? FMath::Abs(World->GetGravityZ()) : 980.f;\n\treturn FMath::Sqrt(Gravity * MaxRange);\n}",
+      "void {{Class}}::LogRange() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: max range %.0f cm%s, pitch %s, out of range %s, launch speed %.0f cm/s\"),\n\t\t*GetOwner()->GetName(), MaxRange, MaxRange <= 0.f ? TEXT(\" (no limit)\") : TEXT(\"\"),\n\t\tRangeElevation == E{{Short}}RangeElevation::Ballistic ? TEXT(\"ballistic arc\") : TEXT(\"direct\"),\n\t\tOutOfRangeMode == E{{Short}}OutOfRange::Track ? TEXT(\"track, no firing\") : TEXT(\"ignore\"), GetLaunchSpeed());\n\tconst AActor* Target = CurrentTarget.Get();\n\tconst AActor* Ignored = OutOfRangeTarget.Get();\n\tUE_LOG(LogTemp, Display, TEXT(\"  target %s, in range %d, ignored out of range %s\"),\n\t\tTarget ? *Target->GetName() : TEXT(\"none\"), IsTargetInRange() ? 1 : 0, Ignored ? *Ignored->GetName() : TEXT(\"none\"));\n\tfor (const TWeakObjectPtr<AActor>& Allowed : AllowedTargets)\n\t{\n\t\tconst AActor* Actor = Allowed.Get();\n\t\tif (!Actor)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tdouble Direct = 0.0;\n\t\tdouble Arc = 0.0;\n\t\tconst bool bReach = GetElevations(Actor->GetActorLocation(), Direct, Arc);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s: %.0f cm, in range %d, direct %.1f deg, arc %.1f deg%s\"),\n\t\t\t*Actor->GetName(), GetRangeTo(Actor), IsInRange(Actor) ? 1 : 0, Direct, Arc, bReach ? TEXT(\"\") : TEXT(\" (arc cannot reach)\"));\n\t}\n#endif\n}"
+    ]
+  }
+}
