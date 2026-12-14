@@ -12,6 +12,9 @@ flowchart TD
     X -- ja --> T[auf dieses Ziel ausrichten]
     R --> F{"bFollowDetectionSelection<br/>und Auswahl in der Liste?"}
     F -- ja --> S[auf die Auswahl ausrichten]
+    T & S --> M{"in Reichweite?<br/>MaxRange"}
+    M -- ja --> Go["ausrichten, Nickachse<br/>nach RangeElevation"]
+    M -- "nein, Ignore" --> W
     F -- nein --> W{"länger als ReturnToRestDelay<br/>ohne Ziel?"}
     W -- ja --> Rest[zurück in die Ruhelage]
 ```
@@ -23,6 +26,7 @@ flowchart TD
 | `ClearAimTarget`, `ReturnToRest` | fahren **sofort** in die Ruhelage und bleiben dort, bis ein neues Ziel kommt |
 | Ruhelage | die Stellung der Teile im Blueprint |
 | Offline | nichts bewegt sich |
+| Reichweite | Ziel weiter als `MaxRange`: ignoriert oder nur verfolgt, siehe [Reichweite](reichweite.md) |
 
 ## Sperrzonen
 
@@ -43,10 +47,11 @@ flowchart LR
     R -- ok --> O{online?}
     O -- ja --> A{Munition,<br/>nicht nachladen?}
     A -- ja --> H{nicht<br/>überhitzt?}
-    H -- ja --> Z{keine<br/>Sperrzone?}
+    H -- ja --> Rg{in<br/>Reichweite?}
+    Rg -- ja --> Z{keine<br/>Sperrzone?}
     Z -- ja --> Aim{ausgerichtet?<br/>bRequireAim}
     Aim -- ja --> Y["Effekt, Sound, Rückstoß,<br/>Klappe, Hülse, Projektil, OnFired"]
-    R & O & A & H & Z & Aim -- nein --> X[GetFireBlockReason]
+    R & O & A & H & Rg & Z & Aim -- nein --> X[GetFireBlockReason]
 
     classDef ok fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef no fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
