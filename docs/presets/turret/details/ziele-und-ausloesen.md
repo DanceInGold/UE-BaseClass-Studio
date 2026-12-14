@@ -61,6 +61,17 @@ flowchart LR
 
 `GetFireBlockReason` und `bcs.Turret.Fire` nennen den Grund. Mit `bAutoFire` löst das Turmsystem selbst aus, sobald es ausgerichtet ist.
 
+## Mehrere Effekte an einer Mündung
+
+Einträge auf demselben Socket sind ein Punkt und lösen zusammen aus, z. B. Niagara-Blitz und Volumen-Rauch an einer Mündung. *Abwechselnd* (`FirePattern`) wechselt von Socket zu Socket, nicht von Eintrag zu Eintrag.
+
+| Einträge | Abwechselnd, vor `tu_fire` v8 | ab `tu_fire` v8 |
+|---|---|---|
+| 3 auf `Barrel/Muzzle` (Niagara, Volumen, Sound) | jeder nur bei jedem 3. Auslösen | alle bei jedem Auslösen |
+| je 1 auf `Muzzle_L` und `Muzzle_R` | links, rechts, links … | unverändert |
+
+Am Auswurf genauso: alle Effekte des Sockets, eine Hülse (die vom Eintrag mit `CasingMesh`).
+
 ## Rückstoß und Rohre
 
 Ein Rückstoß gehört zu den Austrittspunkten auf seinem Rohr. Bei *abwechselnd* gleitet also nur das Rohr zurück, das gerade auslöst. Ein Rückstoß ohne Austrittspunkt auf seinem Rohr spielt bei jeder Auslösung.
