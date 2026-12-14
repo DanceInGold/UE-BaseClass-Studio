@@ -85,6 +85,21 @@ public:
 	TObjectPtr<UScriptStruct> Struct;
 };
 
+/** In Unreal aus UObject/ScriptDelegates.h, das CoreMinimal mitbringt. */
+class FScriptDelegate
+{
+public:
+	void BindUFunction(UObject* InObject, const FName& InFunctionName) {}
+};
+
+class FMulticastDelegateProperty : public FProperty
+{
+public:
+	TObjectPtr<UFunction> SignatureFunction;
+	void AddDelegate(FScriptDelegate ScriptDelegate, UObject* Parent = nullptr, void* PropertyValue = nullptr) const {}
+	void RemoveDelegate(const FScriptDelegate& ScriptDelegate, UObject* Parent = nullptr, void* PropertyValue = nullptr) const {}
+};
+
 class FArrayProperty : public FProperty
 {
 public:

@@ -114,7 +114,7 @@ Anforderungen: FR-E02, FR-E07.
 
 Ziel: Das Preset Turmsystem fachlich vollständig machen, bevor die Ansicht (M4a) und die 3D-Vorschau (M4c) darauf aufsetzen. Sonst müssten beide nach jeder neuen Funktion nachgezogen werden.
 
-Heute da: Teile, Sockets und Ausrichtung (`tu_core`), Auslösen (`tu_fire`), Munition (`tu_ammo`), Überhitzung (`tu_heat`), Sperrzonen (`tu_zones`), Reichweite (`tu_range`), Debug (`tu_debug`), mit #26 die Kamera (`cam`).
+Heute da: Teile, Sockets und Ausrichtung (`tu_core`), Auslösen (`tu_fire`), Munition (`tu_ammo`), Überhitzung (`tu_heat`), Sperrzonen (`tu_zones`), Reichweite (`tu_range`), Debug (`tu_debug`), mit #26 die Kamera (`cam`), Projektil und Trefferchance (`tu_shot`).
 
 Was fehlt, wird mit Thies gesammelt. Bekannte Kandidaten aus der Doku:
 

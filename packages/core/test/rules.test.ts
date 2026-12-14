@@ -104,7 +104,7 @@ describe('Multiplayer-Status (FR-P15)', () => {
     expect(classMultiplayer(catalog, createClass(catalog, 'detection')).status).toBe('ja');
     const weapon = classMultiplayer(catalog, createClass(catalog, 'turret'));
     expect(weapon.status).toBe('eingeschraenkt');
-    expect(weapon.limitedBy).toEqual(['tu_fire']);
+    expect(weapon.limitedBy).toEqual(['tu_fire', 'tu_shot']);
     expect(classMultiplayer(catalog, createClass(catalog, 'display')).status).toBe('lokal');
   });
 

@@ -26,6 +26,7 @@ class UFunction : public UStruct
 {
 public:
 	uint16_t ParmsSize = 0;
+	bool IsSignatureCompatibleWith(const UFunction* OtherFunction) const { return true; }
 };
 
 class UEnum : public UObject

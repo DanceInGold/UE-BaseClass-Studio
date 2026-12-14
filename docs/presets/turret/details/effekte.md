@@ -11,7 +11,7 @@ Jeder Austrittspunkt und jeder Auswurf hat ein Dropdown **`EffectType`** (am Aus
 | **Actor** | jede andere gebackene Simulation, z. B. *Geometry Cache* (Alembic) | `EffectActor`, `bAttachEffectActor`, `EffectActorLifeSpan` |
 | **No effect (sound only)** | nur Sound | – |
 
-Der Effekt bei Überhitzung (`OverheatEffect`) ist immer ein Niagara-System.
+Der Effekt bei Überhitzung (`OverheatEffect`) ist immer ein Niagara-System. Einschläge am Kontakt haben dieselben Effektarten: [Projektil und Trefferchance](projektil-und-trefferchance.md#einschlag-effekt).
 
 ## Volumen einrichten (UE 5.8)
 

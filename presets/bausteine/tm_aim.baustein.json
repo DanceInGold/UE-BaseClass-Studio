@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "tm_aim",
-  "label": "Kontakt an Turmsystem übergeben",
-  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl, egal in welchem Fenster (z. B. auf der Karte), oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat und der Kontakt in seiner Erfassungsliste steht.",
+  "label": "Kontakt an Turmsystem übergeben, Treffer melden",
+  "beschreibung": "Übergibt den gewählten Kontakt den Turmsystemen des Actors als Ausrichtungspunkt: automatisch bei jeder Wahl, egal in welchem Fenster (z. B. auf der Karte), oder per HandOverSelectedContact, z. B. von einem Knopf. Ein Turmsystem nimmt ihn an, wenn es die Funktion SetAimTarget hat und der Kontakt in seiner Erfassungsliste steht. Umgekehrt meldet jedes Turmsystem mit Projektil und Trefferchance jeden Treffer und Fehlschuss an das Terminal (Event OnTurretShotReported, letzter Bericht, Zähler).",
   "gruppe": "thema",
   "grundtypen": [
     "UserWidget"
@@ -43,7 +43,8 @@
       "/** On: every selection on the map goes to the turret systems right away. Off: only HandOverSelectedContact does it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nbool bAutoHandOver = {{param.autoHandOver}};",
       "/** Function a turret system needs to take an aim point (one actor parameter). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFName AimFunction = TEXT(\"{{param.aimFunction}}\");",
       "/** Function that releases the aim point again. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFName ClearAimFunction = TEXT(\"{{param.clearFunction}}\");",
-      "/** Only components whose name contains this text. Empty: all turret systems of the actor. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFString TurretFilter;"
+      "/** Only components whose name contains this text. Empty: all turret systems of the actor. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\")\nFString TurretFilter;",
+      "/** Event of the turret systems that reports every projectile (hit or miss). The terminal listens to it on all turret systems of the actor. Empty: no reports. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Turret\", AdvancedDisplay)\nFName ShotReportEvent = TEXT(\"OnShotReport\");"
     ],
     "publicFunctions": [
       "/** Components of the actor that take an aim point. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nTArray<UObject*> GetTurretSystems() const;",
@@ -51,16 +52,53 @@
       "/** Hands the selected contact to the turret systems, e.g. from a button. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Turret\")\nint32 HandOverSelectedContact();",
       "/** Releases the aim point of the turret systems. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Turret\")\nint32 ClearTurretAim();",
       "UFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nAActor* GetHandedOverContact() const { return HandedOverContact.Get(); }",
-      "UFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Turret\")\nvoid OnContactHandedOver(AActor* Contact, int32 TurretCount);"
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Turret\")\nvoid OnContactHandedOver(AActor* Contact, int32 TurretCount);",
+      "/** Listens to the shot reports of all turret systems of the actor now. Runs by itself every second and at every hand over. Returns how many turret systems report. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Turret\")\nint32 BindTurretReports();",
+      "/** The projectile a turret system reported last: turret, contact, hit or miss, place and chance. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nFBcsShotReport GetLastShotReport() const { return LastShotReport; }",
+      "/** Hits reported by the turret systems since the terminal started. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nint32 GetReportedHits() const { return ReportedHits; }",
+      "/** Misses reported by the turret systems since the terminal started. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nint32 GetReportedMisses() const { return ReportedMisses; }",
+      "/** Turret systems whose shot reports the terminal receives. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Turret\")\nint32 GetReportingTurretCount() const { return ReportingTurrets.Num(); }",
+      "/** After every projectile a turret system reported: hit at the contact or miss beside it. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Turret\")\nvoid OnTurretShotReported(const FBcsShotReport& Report);",
+      "/** Receives the reports of the turret systems. Bound by name, not for calls. */\nUFUNCTION()\nvoid HandleTurretShotReport(const FBcsShotReport& Report);"
     ],
     "protectedProperties": [
-      "TWeakObjectPtr<AActor> HandedOverContact;"
+      "TWeakObjectPtr<AActor> HandedOverContact;",
+      "/** Turret systems the terminal listens to. */\nTArray<TWeakObjectPtr<UObject>> ReportingTurrets;",
+      "UPROPERTY(Transient)\nFBcsShotReport LastShotReport;",
+      "int32 ReportedHits = 0;",
+      "int32 ReportedMisses = 0;",
+      "float ReportBindElapsed = 0.f;"
     ],
     "definitions": [
       "TArray<UObject*> {{Class}}::GetTurretSystems() const\n{\n\tTArray<UObject*> Turrets;\n\tfor (UObject* Source : GetTerminalSources())\n\t{\n\t\tif (Source->FindFunction(AimFunction) && (TurretFilter.IsEmpty() || Source->GetName().Contains(TurretFilter)))\n\t\t{\n\t\t\tTurrets.Add(Source);\n\t\t}\n\t}\n\treturn Turrets;\n}",
-      "int32 {{Class}}::HandOverToTurret(AActor* Contact)\n{\n\tif (!Contact)\n\t{\n\t\treturn ClearTurretAim();\n\t}\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (BcsTerminal::CallFunction(Turret, AimFunction, Contact))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = Contact;\n\tNotifySelection();\n\tOnContactHandedOver(Contact, Count);\n\treturn Count;\n}",
+      "int32 {{Class}}::HandOverToTurret(AActor* Contact)\n{\n\tif (!Contact)\n\t{\n\t\treturn ClearTurretAim();\n\t}\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (BcsTerminal::CallFunction(Turret, AimFunction, Contact))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = Contact;\n\tBindTurretReports();\n\tNotifySelection();\n\tOnContactHandedOver(Contact, Count);\n\treturn Count;\n}",
       "int32 {{Class}}::HandOverSelectedContact()\n{\n\tAActor* Selected = GetSelectedContact();\n\treturn Selected ? HandOverToTurret(Selected) : 0;\n}",
-      "int32 {{Class}}::ClearTurretAim()\n{\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (BcsTerminal::CallFunction(Turret, ClearAimFunction, nullptr))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = nullptr;\n\tNotifySelection();\n\tOnContactHandedOver(nullptr, Count);\n\treturn Count;\n}"
+      "int32 {{Class}}::ClearTurretAim()\n{\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tif (BcsTerminal::CallFunction(Turret, ClearAimFunction, nullptr))\n\t\t{\n\t\t\t++Count;\n\t\t}\n\t}\n\tHandedOverContact = nullptr;\n\tNotifySelection();\n\tOnContactHandedOver(nullptr, Count);\n\treturn Count;\n}",
+      "int32 {{Class}}::BindTurretReports()\n{\n\tReportingTurrets.RemoveAll([](const TWeakObjectPtr<UObject>& Turret)\n\t{\n\t\treturn !Turret.IsValid();\n\t});\n\tUFunction* Handler = FindFunction(FName(TEXT(\"HandleTurretShotReport\")));\n\tif (!Handler || ShotReportEvent.IsNone())\n\t{\n\t\treturn 0;\n\t}\n\tint32 Count = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tconst FMulticastDelegateProperty* Event = FindFProperty<FMulticastDelegateProperty>(Turret->GetClass(), ShotReportEvent);\n\t\tif (!Event)\n\t\t{\n\t\t\t// Turret system without projectile and hit chance\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Event->SignatureFunction || !Event->SignatureFunction->IsSignatureCompatibleWith(Handler))\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: event %s of %s does not send an FBcsShotReport, no shot reports from it.\"), *GetName(), *ShotReportEvent.ToString(), *Turret->GetName());\n\t\t\tcontinue;\n\t\t}\n\t\t++Count;\n\t\tif (ReportingTurrets.Contains(Turret))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tFScriptDelegate Delegate;\n\t\tDelegate.BindUFunction(this, Handler->GetFName());\n\t\tEvent->AddDelegate(MoveTemp(Delegate), Turret);\n\t\tReportingTurrets.Add(Turret);\n\t}\n\treturn Count;\n}",
+      "void {{Class}}::UnbindTurretReports()\n{\n\tfor (const TWeakObjectPtr<UObject>& Entry : ReportingTurrets)\n\t{\n\t\tUObject* Turret = Entry.Get();\n\t\tconst FMulticastDelegateProperty* Event = Turret ? FindFProperty<FMulticastDelegateProperty>(Turret->GetClass(), ShotReportEvent) : nullptr;\n\t\tif (Event)\n\t\t{\n\t\t\tFScriptDelegate Delegate;\n\t\t\tDelegate.BindUFunction(this, FName(TEXT(\"HandleTurretShotReport\")));\n\t\t\tEvent->RemoveDelegate(Delegate, Turret);\n\t\t}\n\t}\n\tReportingTurrets.Reset();\n}",
+      "void {{Class}}::HandleTurretShotReport(const FBcsShotReport& Report)\n{\n\tLastShotReport = Report;\n\tif (Report.bHit)\n\t{\n\t\t++ReportedHits;\n\t}\n\telse\n\t{\n\t\t++ReportedMisses;\n\t}\n{{#if has.tm_debug}}#if !UE_BUILD_SHIPPING\n\tif (IsDebugOn())\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s reports shot %d at %s -> %s\"), *GetName(), Report.Turret ? *Report.Turret->GetName() : TEXT(\"?\"), Report.ShotNumber,\n\t\t\tReport.Contact ? *Report.Contact->GetName() : TEXT(\"gone\"), Report.bHit ? TEXT(\"hit\") : TEXT(\"miss\"));\n\t}\n#endif\n{{/if}}\tOnTurretShotReported(Report);\n}"
+    ],
+    "sharedTypes": [
+      {
+        "key": "FBcsShotReport",
+        "code": "class AActor;\nclass UObject;\n\n/** Where a projectile of a turret system arrived. The turret system sends it (OnShotReport), the terminal receives it. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsShotReport\n{\n\tGENERATED_BODY()\n\n\t/** Turret system that fired. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tTObjectPtr<UObject> Turret = nullptr;\n\n\t/** Contact the projectile flew to. Null if it is gone by now. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tTObjectPtr<AActor> Contact = nullptr;\n\n\t/** True: hit the contact. False: passed beside it. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tbool bHit = false;\n\n\t/** Where it hit, or where it passed the contact. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tFVector Location = FVector::ZeroVector;\n\n\t/** Chance to hit this shot had, 0 to 1. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tfloat HitChance = 0.f;\n\n\t/** Speed of the contact when the shot left, as the hit chance saw it. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tfloat ContactSpeed = 0.f;\n\n\t/** Number of this shot at the same contact, 1 for the first. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tint32 ShotNumber = 0;\n\n\t/** Effect point the projectile left from. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tFName EffectPoint;\n};\n\n/** Report of a turret system about one projectile. The terminal binds to it by name (ShotReportEvent). */\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBcsShotReportEvent, const FBcsShotReport&, Report);"
+      }
+    ],
+    "includesCpp": [
+      "UObject/UnrealType.h",
+      "UObject/Class.h"
+    ],
+    "protectedFunctions": [
+      "/** Stops listening to the shot reports, when the terminal closes. */\nvoid UnbindTurretReports();"
+    ],
+    "beginPlay": [
+      "BindTurretReports();"
+    ],
+    "tick": [
+      "// Turret systems may be added later: look for new ones every second\nReportBindElapsed += DeltaTime;\nif (ReportBindElapsed >= 1.f)\n{\n\tReportBindElapsed = 0.f;\n\tBindTurretReports();\n}"
+    ],
+    "endPlay": [
+      "UnbindTurretReports();"
     ]
   }
 }

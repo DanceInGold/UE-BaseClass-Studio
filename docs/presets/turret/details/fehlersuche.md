@@ -18,6 +18,10 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, außer Reichweite, Sperrzone, nicht ausgerichtet |
 | reagiert nicht auf ein erfasstes Ziel | weiter als `MaxRange`. `bcs.Turret.Range` zeigt Entfernung und *in range*, `bcs.Turret.Range 0` hebt die Grenze auf |
 | Nickachse zeigt zu hoch, Geschosse fliegen zu weit | Projektil schneller als `GetLaunchSpeed()`, oder ohne Schwerkraft: `RangeElevation` auf *Direct*. Siehe [Reichweite](reichweite.md) |
+| kein Projektil zu sehen | `ProjectileMesh` leer, oder Schuss ohne Ziel und `bRequireAim` aus: fliegt dann geradeaus. `bcs.Turret.Shots` |
+| Treffer explodiert in der Mitte des Kontakts | Kontakt hat keine Kollision auf *Visibility*. Kollision an, oder `HitSpread` kleiner |
+| trifft nie oder immer | `bcs.Turret.Shots` zeigt Tempo und Chance. Zum Testen `bcs.Turret.Chance 1` bzw. `0` |
+| Terminal meldet keine Treffer | `bcs.Terminal.Shots` zeigt, wie viele Turmsysteme melden. Turm braucht `tu_shot`, Terminal `tm_aim` |
 | keine Effekte | [Effekte › Testen](effekte.md#testen) |
 | Effekt (Niagara oder Volumen) nur bei jedem zweiten oder dritten Auslösen | behoben ab `tu_core` v10: jedes Auslösen startet einen eigenen Effekt. Klasse neu erzeugen, mit `bcs.Turret.Effects` prüfen, siehe [Effekte](effekte.md#jedes-auslösen-zeigt-den-effekt) |
 | Kamerasicht schwarz | Baustein `cam` an? Zustand *Online*? `bcs.Turret.Camera log` |
