@@ -78,7 +78,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, Event `OnAimTargetChanged` |
+| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, `SetEffectFallsBack`, Event `OnAimTargetChanged` |
 | **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `GetActivationCount` (Ausgabe `Activations`), `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
 | **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrail`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
@@ -104,7 +104,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Klappe öffnet bei jedem Schuss | Socket *Scharnier*: `bOpenOnFire`, `FireOpenDelay` (0 s), `FireOpenTime` (0,1 s), `FireHoldTime` (0,3 s), `FireCloseTime` (0,3 s) | *Turret › Sockets* › *Hinge* |
 | Effekt am Austrittspunkt | `EffectType` (Niagara, Volumen, Actor, nur Sound), `Sound` | *Turret › Sockets* |
 | Volumen-Effekte überlappen (Sequenz länger als der Abstand der Schüsse) | `MaxVolumes` (4) | *Turret › Sockets* › *Effect* |
-| Mündungsrauch fällt hinter dem Schiff zurück | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3) | *Turret › Sockets* › *Effect* |
+| Mündungseffekt löst sich vom Turm und fällt hinter dem Schiff zurück (Niagara, Volumen, Actor) | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3 /s, exponentiell) | *Turret › Sockets* › *Effect* |
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
@@ -140,6 +140,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Chance <0..1\|off>` | Trefferchance für Tests festsetzen / Regel wieder an |
 | `bcs.Turret.Impact <hit\|miss>` | `HitEffect` am Ziel / `MissEffect` daneben, ohne auszulösen |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
+| `bcs.Turret.FallBack <on\|off\|log> [Socket\|all]` | Zurückfallen der Effekte umschalten, Werte zeigen |
 | `bcs.Turret.Effects` | pro Austrittspunkt und Auswurf: ausgelöst, gestartet, verpasst, Volumen (spielend / max.) |
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
 | `bcs.Turret.Range [cm\|arc\|direct\|ignore\|track]` | Reichweite setzen oder umschalten, dann pro erfasstem Actor Entfernung, in Reichweite, Winkel |

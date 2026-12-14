@@ -56,13 +56,13 @@ Blueprint-Actor anlegen, der seinen Effekt bei *BeginPlay* abspielt (z. B. *Geom
 
 ## Effekt fällt zurück
 
-Mit `bEffectFallsBack` bleibt ein Niagara- oder Actor-Effekt erst am Socket und fällt dann hinter dem fahrenden Schiff zurück, z. B. Mündungsrauch.
+Mit `bEffectFallsBack` löst sich ein Effekt (Niagara, Volumen oder Actor) beim Auslösen sofort vom Turm. Er dreht nicht mehr mit Gier- und Nickachse, übernimmt das Tempo des Schiffs und verliert es exponentiell, z. B. Mündungsblitz und Rauch.
 
 ```mermaid
 flowchart LR
-    S["Schuss"] --> H["hängt am Socket<br/>EffectHoldTime"]
-    H --> L["lässt los, behält<br/>Tempo × EffectInheritSpeed"]
-    L --> B["verliert Tempo<br/>EffectSpeedLoss"]
+    S["Auslösen"] --> H["löst sich vom Turm,<br/>volles Schiffstempo<br/>EffectHoldTime"]
+    H --> L["behält<br/>Tempo × EffectInheritSpeed"]
+    L --> B["verliert Tempo<br/>× e^(−EffectSpeedLoss · t)"]
     B --> Z["bleibt hinter<br/>dem Schiff zurück"]
 
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
@@ -73,12 +73,21 @@ flowchart LR
 
 | Einstellung (Eintrag › *Effect*) | Standard | Wirkung |
 |---|---|---|
-| `bEffectFallsBack` | aus | Effekt fällt nach der Haltezeit zurück |
-| `EffectHoldTime` | 0,1 s | so lange am Socket |
-| `EffectInheritSpeed` | 1 | Anteil des Schiffstempos beim Loslassen, 0 = bleibt sofort stehen |
-| `EffectSpeedLoss` | 3 /s | wie schnell es das Tempo verliert: 1 = nach 1 s ein Drittel übrig, 3 = ein Zwanzigstel |
+| `bEffectFallsBack` | aus | an: löst sich vom Turm und fällt zurück. Aus: bleibt am Socket und dreht mit |
+| `EffectHoldTime` | 0,1 s | so lange volles Schiffstempo, bleibt also an der Mündung |
+| `EffectInheritSpeed` | 1 | Anteil des Schiffstempos danach, 0 = bleibt sofort stehen |
+| `EffectSpeedLoss` | 3 /s | wie schnell das Tempo exponentiell sinkt |
 
-Bewegt wird die Niagara-Komponente bzw. der Actor. Partikel im *Local Space* gehen mit, Partikel im *World Space* bleiben ohnehin liegen. Für *Volumen* gibt es das nicht.
+| `EffectSpeedLoss` | nach 0,5 s übrig | nach 1 s übrig | Eindruck |
+|---|---|---|---|
+| 0 | 100 % | 100 % | fliegt mit dem Schiff |
+| 0,7 | 70 % | 50 % | langsames Zurückfallen |
+| 1 | 61 % | 37 % | |
+| 3 | 22 % | 5 % | bleibt schnell zurück |
+
+Bewegt wird die Niagara-Komponente, das Volumen bzw. der Actor. Partikel im *Local Space* gehen mit, Partikel im *World Space* bleiben ohnehin liegen. Ein Actor-Effekt mit `bEffectFallsBack` wird nicht angehängt, `bAttachEffectActor` gilt dann nicht.
+
+`bcs.Turret.FallBack <on|off|log> [Socket|all]` schaltet es zur Laufzeit um und zeigt die Werte. Aus Blueprints: `SetEffectFallsBack(Socket, bFallsBack)`.
 
 ## Testen
 
@@ -89,6 +98,7 @@ Bewegt wird die Niagara-Komponente bzw. der Actor. Partikel im *Local Space* geh
 | kein Effekt | `EffectType` passt nicht zum gefüllten Feld, `Effect` leer, oder `Niagara` fehlt in der `.Build.cs` |
 | Volumen unsichtbar | Material nicht *Volume*, `VolumeEndFrame` < `VolumeStartFrame`, oder `VolumeTransform` setzt es woandershin |
 | Log `has no HeterogeneousVolumeComponent` | Engine-Version passt nicht |
+| Effekt dreht mit Gier und Nick | `bEffectFallsBack` an (gilt ab `tu_core` v11 auch für Volumen), testen mit `bcs.Turret.FallBack on` |
 | Effekt nur bei jedem 2. oder 3. Auslösen, immer im selben Takt | mehrere Einträge auf einem Socket bei *abwechselnd*, vor `tu_fire` v8 wurde pro Eintrag gewechselt. Klasse neu erzeugen, siehe [Mehrere Effekte an einer Mündung](ziele-und-ausloesen.md#mehrere-effekte-an-einer-mündung) |
 | Effekt nur bei manchen Schüssen (vor `tu_core` v10) | Klasse neu erzeugen. `bcs.Turret.Effects` zeigt dann ausgelöst = gestartet |
 | Volumen startet mitten in der Sequenz neu | alle `MaxVolumes` belegt, das älteste wurde neu gestartet. `MaxVolumes` erhöhen |
