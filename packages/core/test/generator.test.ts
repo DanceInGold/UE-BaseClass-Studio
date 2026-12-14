@@ -1513,6 +1513,19 @@ describe('Weiche Bewegungen und zurückfallende Effekte (tu_core)', () => {
     expect(cpp).toContain('Entry.Velocity = Entry.Velocity * FMath::Exp(-Entry.SpeedLoss * DeltaTime);');
     expect(cpp).toContain('UpdateTrailingEffects(DeltaTime);');
   });
+
+  it('löst auch Volumen sofort vom Turm, damit sie nicht mit Gier und Nick drehen', () => {
+    const { shared, cpp } = gen();
+    // Einstellungen für jede Effektart außer nur Sound
+    expect(shared).toContain('EffectType != ETurretEffectType::SoundOnly && bEffectFallsBack", EditConditionHides');
+    const add = cpp.slice(cpp.indexOf('void UTurretComponentBase::AddTrailingEffect'), cpp.indexOf('void UTurretComponentBase::RemoveTrailingEffect'));
+    expect(add).toContain('Effect->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);');
+    expect(add).toContain('Entry.Velocity = Owner ? Owner->GetVelocity() : FVector::ZeroVector;');
+    const play = cpp.slice(cpp.indexOf('void UTurretComponentBase::PlayVolumeEffect'), cpp.indexOf('UPrimitiveComponent* UTurretComponentBase::CreateVolume'));
+    expect(play).toContain('AddTrailingEffect(Index, Volume);');
+    expect(cpp).toContain('int32 UTurretComponentBase::SetEffectFallsBack(FName Socket, bool bFallsBack)');
+    expect(cpp).toContain('TEXT("bcs.Turret.FallBack")');
+  });
 });
 
 describe('Nickachse zielt unabhängig von der Gierachse (tu_core)', () => {
