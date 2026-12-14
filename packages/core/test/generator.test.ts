@@ -9,6 +9,7 @@ import { createClass, enableFeature, disableFeature, setParam } from '../src/rul
 import { buildMatrixProject } from '../src/matrix.js';
 import { BASE_TYPES } from '../src/types.js';
 import type { GeneratedFile, Project } from '../src/types.js';
+import { createTerminalContent } from '../src/terminal.js';
 
 const file = (files: GeneratedFile[], path: string): string => {
   const f = files.find((x) => x.path === path);
@@ -628,7 +629,29 @@ describe('Preset Terminal', () => {
   it('ist ein Widget mit Grundgerüst, Übergabe und Debug als Standard', () => {
     const spec = createClass(catalog, 'terminal', 'TerminalWidget');
     expect(spec.baseType).toBe('UserWidget');
-    expect(Object.keys(spec.features).sort()).toEqual(['tm_aim', 'tm_core', 'tm_debug']);
+    expect(Object.keys(spec.features).sort()).toEqual(['tm_aim', 'tm_core', 'tm_debug', 'tm_queue']);
+  });
+
+  it('arbeitet eine Aufgaben-Warteschlange ab: Einträge mit Anzahl Aktivierungen, editierbar, per Konsole testbar', () => {
+    const { h, cpp, shared } = gen();
+    expect(h).toContain('class SPACEGAME_API UTerminalWidgetBase : public UUserWidget, public IBcsTerminalHost, public IBcsTerminalQueue');
+    for (const fn of ['int32 AddQueueTask(AActor* Entry, int32 Activations);', 'bool MoveQueueTask(int32 Index, int32 Direction);', 'bool RemoveQueueTask(int32 Index);', 'bool SetQueueTaskActivations(int32 Index, int32 Activations);', 'bool RunQueue();', 'void StopQueue();', 'void LogQueue() const;']) {
+      expect(h).toContain(fn);
+    }
+    expect(h).toContain('int32 DefaultActivations = 5;');
+    expect(shared).toContain('struct SPACEGAME_API FBcsQueueTask');
+    expect(shared).toContain('class SPACEGAME_API IBcsTerminalQueue');
+    // Zählt über den Zähler des Turmsystems, löst nur aus, wenn kein Sperrgrund (z. B. Nachladen) vorliegt
+    expect(h).toContain('FName ActivationCountField = TEXT("Activations");');
+    expect(cpp).toContain('BcsQueueCall::CallWithoutParameters(Turret, BlockReasonFunction, nullptr, &Blocked)');
+    expect(cpp).toContain('TickQueue(DeltaTime);');
+    // Solange die Warteschlange läuft, geht eine neue Auswahl nicht ans Turmsystem
+    expect(cpp).toContain('if (bAutoHandOver && !bQueueRunning)');
+    for (const cmd of ['Queue', 'QueueAdd', 'QueueRun', 'QueueStop', 'QueueMove', 'QueueSet', 'QueueRemove', 'QueueClear']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
+    const without = gen(['tm_queue']);
+    expect(without.cpp).not.toContain('bQueueRunning');
+    expect(without.cpp).not.toContain('bcs.Terminal.Queue');
+    expect(without.h).not.toContain('IBcsTerminalQueue');
   });
 
   it('hat eine flache Fensterliste mit Platz, Inhalten, Taste und Reitern', () => {
@@ -716,7 +739,7 @@ describe('Preset Terminal', () => {
 });
 
 describe('Preset Terminal-Inhalt', () => {
-  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' = 'tc_map', name = 'TerminalMapContent') => {
+  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' | 'tc_queue' = 'tc_map', name = 'TerminalMapContent') => {
     let spec = createClass(catalog, 'terminal_content', name);
     if (type !== 'tc_map') spec = enableFeature(catalog, disableFeature(catalog, spec, 'tc_map').spec, type).spec;
     const r = generateProject(catalog, project(spec));
@@ -739,6 +762,34 @@ describe('Preset Terminal-Inhalt', () => {
     const status = gen('tc_status', 'TerminalStatusContent');
     expect(status.h).toContain('FText Label = FText::FromString(TEXT("Status"));');
     expect(status.cpp).toContain('RefreshSystems();');
+  });
+
+  it('Aufgaben: Eintrag übernehmen, Anzahl, bestätigen, Liste bearbeiten, über die Warteschlange des Terminals', () => {
+    const { h, cpp, spec } = gen('tc_queue', 'TerminalTasksContent');
+    expect(Object.keys(spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_queue']);
+    expect(h).toContain('FText Label = FText::FromString(TEXT("Tasks"));');
+    for (const fn of ['bool TakeSelectedEntry();', 'int32 ConfirmTask();', 'void ChangeDraftActivations(int32 Delta);', 'bool MoveTaskUp(int32 Index);', 'bool MoveTaskDown(int32 Index);', 'bool RemoveTask(int32 Index);', 'bool RunQueue();']) {
+      expect(h).toContain(fn);
+    }
+    expect(cpp).toContain('Cast<IBcsTerminalQueue>(Terminal.Get())');
+    expect(cpp).toContain('RefreshQueue();');
+    expect(cpp).toContain('LogQueueContent();');
+    expect(cpp).toContain('TEXT("bcs.TerminalTasks.Confirm")');
+    expect(gen().cpp).not.toContain('bcs.TerminalMap.Confirm');
+    for (const other of ['tc_map', 'tc_nav', 'tc_status', 'tc_helm', 'tc_camera', 'tc_values']) expect(enableFeature(catalog, spec, other).blocked, other).toBeTruthy();
+  });
+
+  it('Aufgaben-Inhalt und Terminal mit Warteschlange teilen sich Schnittstelle und Aufgaben-Struct', () => {
+    const terminal = createClass(catalog, 'terminal', 'TerminalWidget');
+    const tasks = createTerminalContent(catalog, 'tc_queue', 'TerminalTasksContent');
+    const turret = createClass(catalog, 'turret', 'TurretComponent');
+    const r = generateProject(catalog, { ...project(terminal), classes: [terminal, tasks, turret] });
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    for (const t of ['struct SPACEGAME_API FBcsQueueTask', 'class SPACEGAME_API IBcsTerminalQueue', 'enum class EBcsQueueTaskState']) expect(shared.split(t).length - 1).toBe(1);
+    // Das Turmsystem zählt jede Aktivierung als Ausgabe, die Warteschlange liest sie per Name
+    expect(shared).toMatch(/int32 Activations\b/);
+    expect(file(r.files, 'Generated/TurretComponentBase.h')).toContain('int32 GetActivationCount() const { return ShotCounter; }');
   });
 
   it('wählt über das Terminal, damit alle Fenster mitziehen', () => {

@@ -14,6 +14,7 @@
 - **Wechselbare Inhalte:** pro Fenster eine Liste von [Terminal-Inhalten](../terminal_content/README.md), der erste ist Standard.
 - **Schiff finden:** `TargetActor`, sonst Actor mit `TargetActorTag`, sonst eigener Pawn.
 - **Gemeinsame Auswahl:** ein Kontakt, den alle Fenster, das Erfassungssystem und das Turmsystem sehen.
+- **Aufgaben-Warteschlange:** mehrere Einträge mit je einer Anzahl Aktivierungen, die das Turmsystem nacheinander abarbeitet.
 - **Helligkeit:** gegen überstrahlte Bildschirme in dunklen Räumen.
 - **Schnellstart in der App:** Terminal mit allen Standardinhalten und Fenster-Vorschau mit einem Klick.
 
@@ -56,8 +57,8 @@ flowchart LR
     me === cont[🪟 Terminal-Inhalt]
     det[📡 Erfassungssystem] -- DetectedActors --> me
     me -- SelectTarget --> det
-    me -- SetAimTarget --> tur[🗼 Turmsystem]
-    tur -- "OnShotReport:<br/>Treffer, Fehlschuss" --> me
+    me -- "SetAimTarget,<br/>Fire (Aufgaben)" --> tur[🗼 Turmsystem]
+    tur -- "OnShotReport,<br/>Activations" --> me
     st[🪑 Terminal-Platz] -- "Klick, Mausrad" --> me
     sm[🚢 Schiffsbewegung] -. "über die Inhalte" .-> me
 
@@ -73,7 +74,7 @@ flowchart LR
 |---|---|---|
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | **Pflicht**: die Inhalte der Fenster | `Windows` › `Contents` |
 | [📡 Erfassungssystem](../detection/README.md) | liefert Kontakte, bekommt die Auswahl | `ContactListField`, `bSyncDetection` |
-| [🗼 Turmsystem](../turret/README.md) | bekommt den gewählten Kontakt, meldet jeden Treffer und Fehlschuss zurück (mit `tu_shot`) | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent` |
+| [🗼 Turmsystem](../turret/README.md) | bekommt den gewählten Kontakt, meldet jeden Treffer und Fehlschuss zurück (mit `tu_shot`), arbeitet die Aufgaben ab und zählt `Activations` | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent`, `bQueueTriggers` |
 | [🪑 Terminal-Platz](../terminal_station/README.md) | bedient das Terminal auf einer Widget Component mit dem Mauszeiger | `CursorReach` am Platz |
 | alle Systeme | Werte für die Inhalte, über das Terminal | `Source` pro Inhalt |
 
@@ -83,6 +84,7 @@ flowchart LR
 |---|:-:|---|
 | **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | `TargetActor`, `TargetActorTag`, `Windows`, `Brightness`, Auswahl (`SelectContact`, `SelectNextContact`, `ClearContactSelection`), Fensterfunktionen, `HandleTerminalKey`, `IBcsTerminalHost` |
 | **Kontakt an Turmsystem übergeben, Treffer melden** `tm_aim` | ✓ | `bAutoHandOver`, `TurretFilter`, `HandOverSelectedContact`, `ClearTurretAim`, Event `OnContactHandedOver`. Rückmeldung: `ShotReportEvent`, `GetLastShotReport`, `GetReportedHits`, `GetReportedMisses`, `BindTurretReports`, Event `OnTurretShotReported` |
+| **Aufgaben-Warteschlange** `tm_queue` | ✓ | `bQueueTriggers`, `DefaultActivations`, `LostEntryTimeout`, `AddQueueTask`, `MoveQueueTask`, `RemoveQueueTask`, `SetQueueTaskActivations`, `RunQueue`, `StopQueue`, `ClearQueue`, `GetQueueStatus`, `LogQueue`, Events `OnQueueChanged`, `OnQueueTaskStarted`, `OnQueueTaskFinished`, `OnQueueFinished`. Bedienung im Inhalt [Aufgaben](../terminal_content/details/aufgaben.md) |
 | **Debug und Konsolenbefehle** `tm_debug` | ✓ | Statuszeile pro Terminal. `LogTerminal` |
 
 ## Einstellungen
@@ -98,6 +100,9 @@ flowchart LR
 | nur bestimmte Turmsysteme | `TurretFilter` (Name enthält Text) | *Terminal › Turret* |
 | auf Treffer und Fehlschüsse reagieren | Event `OnTurretShotReported`, `ShotReportEvent` (`OnShotReport`) | *Terminal › Turret* (Erweitert) |
 | Auswahl nicht ans Erfassungssystem | `bSyncDetection` aus | *Terminal* (Erweitert) |
+| Anzahl Aktivierungen einer neuen Aufgabe | `DefaultActivations` (5) | *Terminal › Queue* |
+| Turmsystem löst bei Aufgaben selbst aus | `bQueueTriggers` aus, am Turm `bAutoFire` an | *Terminal › Queue* |
+| verlorene Einträge schneller überspringen | `LostEntryTimeout` (3 s) | *Terminal › Queue* |
 
 ## Konsole und Debug
 
@@ -111,11 +116,16 @@ flowchart LR
 | `bcs.Terminal.Select <Kontakt>` / `.Next` / `.Clear` | Auswahl für alle Fenster |
 | `bcs.Terminal.HandOver` / `.AimClear` | Übergabe ans Turmsystem / freigeben |
 | `bcs.Terminal.Shots [Filter]` | welche Turmsysteme Schüsse melden, Treffer, Fehlschüsse, letzter Bericht |
+| `bcs.Terminal.Queue [Filter]` | Aufgaben mit Zählung und Zustand, Zähler und Sperrgrund jedes Turmsystems |
+| `bcs.Terminal.QueueAdd <Eintrag\|selected> [Anzahl]` | Aufgabe anhängen |
+| `bcs.Terminal.QueueRun` / `.QueueStop` | abarbeiten / anhalten, Zählung bleibt |
+| `bcs.Terminal.QueueMove <Index> <up\|down>` / `.QueueSet <Index> <Anzahl>` / `.QueueRemove <Index>` | bearbeiten |
+| `bcs.Terminal.QueueClear [done\|all]` | fertige / alle Aufgaben entfernen |
 | `bcs.Terminal.Brightness <Wert>` | Helligkeit ausprobieren |
 | `bcs.Terminal.Cameras [Filter]` | alle Kameras am Actor, wer gerade aufnimmt |
 | `bcs.Terminal.Debug 1` | Statuszeile pro Terminal: Actor, Auswahl, Inhalt jedes Fensters |
 
-Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminal()`. Nicht in Shipping-Builds. Befehle der Inhalte: [Terminal-Inhalt › Konsole](../terminal_content/README.md#konsole-und-debug).
+Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminal()` und `LogQueue()`. Nicht in Shipping-Builds. Befehle der Inhalte: [Terminal-Inhalt › Konsole](../terminal_content/README.md#konsole-und-debug).
 
 ## Mehr dazu
 
@@ -124,6 +134,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminal()`. Nicht in Shipping-Buil
 | [Setup im ShipTest](details/setup-shiptest.md) | Bildschirm mit HELM und Live-Status an der Brücke, Schritt für Schritt |
 | [Fenster](details/fenster.md) | Standardpositionen, eigenes Layout, Wechseln per Reiter, Taste, Blueprint |
 | [Kontakt-Übergabe](details/kontakt-uebergabe.md) | gemeinsame Auswahl, Erfassungssystem, Turmsystem, Rückmeldung von Treffern |
+| [Aufgaben-Warteschlange](details/aufgaben-warteschlange.md) | Ablauf, Zählung über Nachladepausen, Einstellungen, Testen |
 | [Helligkeit](details/helligkeit.md) | überstrahlte Bildschirme, Terminal und Inhalt einzeln |
 | [Schnellstart in der App](details/app-schnellstart.md) | Terminal mit Standardinhalten, Fenster-Vorschau |
 | [Konzept](../../konzepte/terminal-fenster-und-kamera.md) | Hintergrund und Entscheidungen zu Fenstern und Kamera |

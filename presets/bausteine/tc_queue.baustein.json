@@ -1,0 +1,144 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tc_queue",
+  "label": "Inhalt: Aufgaben-Warteschlange",
+  "beschreibung": "Bedienung der Aufgaben-Warteschlange des Terminals (tm_queue): Eintrag aus dem Erfassungssystem übernehmen, Anzahl Aktivierungen mit - und + einstellen, Aufgabe bestätigen, dann starten oder weitere Aufgaben anlegen. Die Liste zeigt jede Aufgabe mit Zählung und Zustand, Knöpfe verschieben sie nach oben oder unten oder entfernen sie. Zeichnet selbst, optional zusätzlich als Text QueueListText im Layout. Alle Knöpfe gibt es auch als Blueprint-Funktion.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tc_core"
+  ],
+  "schliesstAus": [
+    "tc_map",
+    "tc_nav",
+    "tc_status",
+    "tc_helm",
+    "tc_camera",
+    "tc_values"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Anzeige lokal, die Warteschlange selbst läuft im Terminal."
+  },
+  "parameter": [
+    {
+      "key": "defaultActivations",
+      "label": "Aktivierungen einer neuen Aufgabe",
+      "typ": "int",
+      "standard": 5,
+      "min": 1
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "UTextBlock",
+      "UFont"
+    ],
+    "includesCpp": [
+      "Components/TextBlock.h",
+      "Blueprint/WidgetBlueprintLibrary.h",
+      "Engine/Font.h",
+      "GameFramework/Actor.h",
+      "UObject/UObjectGlobals.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "IBcsTerminalQueue",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class AActor;\n\n/** State of a task in the task queue of a terminal. */\nUENUM(BlueprintType)\nenum class EBcsQueueTaskState : uint8\n{\n\tWaiting UMETA(DisplayName=\"Waiting\"),\n\tRunning UMETA(DisplayName=\"Running\"),\n\tDone UMETA(DisplayName=\"Done\"),\n\tSkipped UMETA(DisplayName=\"Skipped\")\n};\n\n/** One task of the task queue: an entry of the detection system and how many activations the turret systems perform for it. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsQueueTask\n{\n\tGENERATED_BODY()\n\n\t/** Entry of the detection system. Null once it is gone. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tTObjectPtr<AActor> Entry = nullptr;\n\n\t/** Name of the entry, kept when the entry is gone. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tFString EntryName;\n\n\t/** Activations the turret systems perform for this task. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tint32 Activations = 1;\n\n\t/** Activations done so far. Pauses for reloading do not reset it, neither does stopping the queue. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tint32 Done = 0;\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tEBcsQueueTaskState State = EBcsQueueTaskState::Waiting;\n\n\t/** Why the task was skipped, e.g. the entry left the contact list. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tFString Note;\n\n\t/** Number of the task. Stays the same when the task moves. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tint32 Id = 0;\n};\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsTerminalQueue : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by a terminal with a task queue. The task queue content shows and edits it without knowing the terminal class. */\nclass {{Api}} IBcsTerminalQueue\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual TArray<FBcsQueueTask> GetHostQueue() const = 0;\n\t/** Adds a task at the end. Returns its index, -1 if the entry is in no contact list or the queue is full. */\n\tvirtual int32 AddHostQueueTask(AActor* Entry, int32 Activations) = 0;\n\tvirtual bool RemoveHostQueueTask(int32 Index) = 0;\n\t/** Moves a task one place up (Direction below 0) or down (above 0). */\n\tvirtual bool MoveHostQueueTask(int32 Index, int32 Direction) = 0;\n\tvirtual bool SetHostQueueActivations(int32 Index, int32 Activations) = 0;\n\tvirtual bool RunHostQueue() = 0;\n\tvirtual void StopHostQueue() = 0;\n\t/** Removes finished and skipped tasks, or with bOnlyFinished false all of them. Returns how many. */\n\tvirtual int32 ClearHostQueue(bool bOnlyFinished) = 0;\n\tvirtual bool IsHostQueueRunning() const = 0;\n\t/** One line for the screen, e.g. the running task and why the turret systems wait. */\n\tvirtual FString GetHostQueueStatus() const = 0;\n};\n\nnamespace BcsQueue\n{\n\tinline const TCHAR* StateName(EBcsQueueTaskState State)\n\t{\n\t\tswitch (State)\n\t\t{\n\t\tcase EBcsQueueTaskState::Waiting:\n\t\t\treturn TEXT(\"waiting\");\n\t\tcase EBcsQueueTaskState::Running:\n\t\t\treturn TEXT(\"running\");\n\t\tcase EBcsQueueTaskState::Done:\n\t\t\treturn TEXT(\"done\");\n\t\tcase EBcsQueueTaskState::Skipped:\n\t\t\treturn TEXT(\"skipped\");\n\t\t}\n\t\treturn TEXT(\"unknown\");\n\t}\n}"
+      },
+      {
+        "key": "FBcsQueueButton",
+        "code": "/** What a button of the task queue content does. */\nenum class EBcsQueueAction : uint8\n{\n\tTakeEntry,\n\tFewer,\n\tMore,\n\tConfirm,\n\tCancel,\n\tMoveUp,\n\tMoveDown,\n\tRemove,\n\tRun,\n\tStop,\n\tClearDone\n};\n\n/** A button the task queue content drew, in local coordinates, for the click test. */\nstruct FBcsQueueButton\n{\n\tFVector2D Min = FVector2D(0.0, 0.0);\n\tFVector2D Max = FVector2D(0.0, 0.0);\n\tEBcsQueueAction Action = EBcsQueueAction::Run;\n\tint32 Task = INDEX_NONE;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** Activations a new task starts with. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue\", meta=(ClampMin=\"1\"))\nint32 DefaultActivations = {{param.defaultActivations}};",
+      "/** Step of the - and + buttons. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue\", meta=(ClampMin=\"1\"))\nint32 ActivationStep = 1;",
+      "/** Draw the new task, the list and the buttons. Off: only QueueListText in the layout and the Blueprint functions, e.g. for own buttons. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue\")\nbool bDrawQueue = true;",
+      "/** Font for the list and the buttons. Empty: Roboto from the engine. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue\")\nTObjectPtr<UFont> QueueFont;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue\", meta=(ClampMin=\"4\"))\nint32 QueueFontSize = 14;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Colors\")\nFLinearColor TextColor = FLinearColor(0.9f, 1.f, 1.f, 1.f);",
+      "/** Hints, buttons that do nothing right now and skipped tasks. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Colors\")\nFLinearColor DimColor = FLinearColor(0.45f, 0.6f, 0.62f, 1.f);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Colors\")\nFLinearColor ButtonColor = FLinearColor(0.15f, 0.6f, 0.65f, 1.f);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Colors\")\nFLinearColor RunningColor = FLinearColor(1.f, 0.75f, 0.2f, 1.f);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Colors\")\nFLinearColor DoneColor = FLinearColor(0.4f, 0.9f, 0.5f, 1.f);",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Texts\")\nFText TakeEntryText = FText::FromString(TEXT(\"Take entry\"));",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Texts\")\nFText ConfirmText = FText::FromString(TEXT(\"Confirm\"));",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Texts\")\nFText RunText = FText::FromString(TEXT(\"Run\"));",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Texts\")\nFText StopText = FText::FromString(TEXT(\"Stop\"));",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Queue|Texts\")\nFText ClearDoneText = FText::FromString(TEXT(\"Clear done\"));"
+    ],
+    "publicFunctions": [
+      "/** True if the terminal has a task queue (building block tm_queue). */\nUFUNCTION(BlueprintPure, Category=\"Queue\")\nbool HasTaskQueue() const { return GetQueueHost() != nullptr; }",
+      "/** Takes the selected entry of the detection system into the new task. False without selection. */\nUFUNCTION(BlueprintCallable, Category=\"Queue\")\nbool TakeSelectedEntry();",
+      "/** Entry of the new task. Null: Confirm takes the selected one. */\nUFUNCTION(BlueprintPure, Category=\"Queue\")\nAActor* GetDraftEntry() const { return DraftEntry.Get(); }",
+      "UFUNCTION(BlueprintPure, Category=\"Queue\")\nint32 GetDraftActivations() const;",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nvoid SetDraftActivations(int32 Activations);",
+      "/** Adds Delta to the activations of the new task, e.g. +ActivationStep. At least 1. */\nUFUNCTION(BlueprintCallable, Category=\"Queue\")\nvoid ChangeDraftActivations(int32 Delta);",
+      "/** Puts the new task at the end of the queue: its entry (or the selected one) with its activations. Returns the index of the task, -1 if nothing was added. */\nUFUNCTION(BlueprintCallable, Category=\"Queue\")\nint32 ConfirmTask();",
+      "/** Forgets the entry of the new task and resets its activations. */\nUFUNCTION(BlueprintCallable, Category=\"Queue\")\nvoid CancelDraft();",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nbool RunQueue();",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nvoid StopQueue();",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nbool MoveTaskUp(int32 Index);",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nbool MoveTaskDown(int32 Index);",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nbool RemoveTask(int32 Index);",
+      "UFUNCTION(BlueprintCallable, Category=\"Queue\")\nbool SetTaskActivations(int32 Index, int32 Activations);",
+      "/** Removes finished and skipped tasks. Returns how many. */\nUFUNCTION(BlueprintCallable, Category=\"Queue\")\nint32 ClearFinishedTasks();",
+      "/** The tasks as read in the last refresh. */\nUFUNCTION(BlueprintPure, Category=\"Queue\")\nTArray<FBcsQueueTask> GetQueueTasks() const { return Tasks; }",
+      "/** Status line of the queue as read in the last refresh. */\nUFUNCTION(BlueprintPure, Category=\"Queue\")\nFString GetQueueStatusText() const { return QueueStatus; }",
+      "/** After every refresh and every change. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Queue\")\nvoid OnQueueUpdated(const TArray<FBcsQueueTask>& NewTasks);"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTArray<FBcsQueueTask> Tasks;",
+      "FString QueueStatus;",
+      "TWeakObjectPtr<AActor> DraftEntry;",
+      "/** Activations of the new task, 0 = DefaultActivations. */\nint32 DraftActivations = 0;",
+      "/** Text of the layout that gets the new task and the list, one task per line. */\nUPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UTextBlock> QueueListText;",
+      "/** Buttons of the last paint, for the click test. */\nmutable TArray<FBcsQueueButton> QueueButtons;"
+    ],
+    "protectedFunctions": [
+      "IBcsTerminalQueue* GetQueueHost() const;",
+      "void RefreshQueue();",
+      "void PressQueueButton(EBcsQueueAction Action, int32 Task);",
+      "void DrawQueueText(FPaintContext& Context, const FString& Text, const FVector2D& Position, const FLinearColor& Color) const;",
+      "/** Draws a button and remembers it for clicks while enabled. Returns its right edge. */\ndouble DrawQueueButton(FPaintContext& Context, double X, double Y, const FString& Text, bool bEnabled, EBcsQueueAction Action, int32 Task) const;",
+      "virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;",
+      "virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;",
+      "void LogQueueContent() const;"
+    ],
+    "beginPlay": [
+      "if (!QueueFont)\n{\n\tQueueFont = LoadObject<UFont>(nullptr, TEXT(\"/Engine/EngineFonts/Roboto.Roboto\"));\n}"
+    ],
+    "definitions": [
+      "IBcsTerminalQueue* {{Class}}::GetQueueHost() const\n{\n\treturn Cast<IBcsTerminalQueue>(Terminal.Get());\n}",
+      "void {{Class}}::RefreshQueue()\n{\n\tif (const IBcsTerminalQueue* Queue = GetQueueHost())\n\t{\n\t\tTasks = Queue->GetHostQueue();\n\t\tQueueStatus = Queue->GetHostQueueStatus();\n\t}\n\telse\n\t{\n\t\tTasks.Reset();\n\t\tQueueStatus = TEXT(\"No task queue in this terminal\");\n\t}\n\tif (QueueListText)\n\t{\n\t\tconst AActor* Entry = DraftEntry.Get();\n\t\tFString Lines = FString::Printf(TEXT(\"New task: %s x%d\\n%s\\n\"), Entry ? *Entry->GetName() : TEXT(\"-\"), GetDraftActivations(), *QueueStatus);\n\t\tfor (int32 Index = 0; Index < Tasks.Num(); ++Index)\n\t\t{\n\t\t\tconst FBcsQueueTask& Task = Tasks[Index];\n\t\t\tLines += FString::Printf(TEXT(\"%d. %s  %d/%d  %s\\n\"), Index + 1, *Task.EntryName, Task.Done, Task.Activations, BcsQueue::StateName(Task.State));\n\t\t}\n\t\tQueueListText->SetText(FText::FromString(Lines));\n\t}\n\tOnQueueUpdated(Tasks);\n}",
+      "bool {{Class}}::TakeSelectedEntry()\n{\n\tAActor* Selected = GetTerminalSelection();\n\tif (!Selected)\n\t{\n\t\treturn false;\n\t}\n\tDraftEntry = Selected;\n\tRefreshQueue();\n\treturn true;\n}",
+      "int32 {{Class}}::GetDraftActivations() const\n{\n\treturn DraftActivations > 0 ? DraftActivations : FMath::Max(DefaultActivations, 1);\n}",
+      "void {{Class}}::SetDraftActivations(int32 Activations)\n{\n\tDraftActivations = FMath::Max(Activations, 1);\n\tRefreshQueue();\n}",
+      "void {{Class}}::ChangeDraftActivations(int32 Delta)\n{\n\tSetDraftActivations(GetDraftActivations() + Delta);\n}",
+      "int32 {{Class}}::ConfirmTask()\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tAActor* Entry = DraftEntry.IsValid() ? DraftEntry.Get() : GetTerminalSelection();\n\tif (!Queue || !Entry)\n\t{\n\t\treturn INDEX_NONE;\n\t}\n\tconst int32 Index = Queue->AddHostQueueTask(Entry, GetDraftActivations());\n\tif (Index != INDEX_NONE)\n\t{\n\t\t// Ready for the next task: the count stays, the entry comes from the next selection\n\t\tDraftEntry = nullptr;\n\t}\n\tRefreshQueue();\n\treturn Index;\n}",
+      "void {{Class}}::CancelDraft()\n{\n\tDraftEntry = nullptr;\n\tDraftActivations = 0;\n\tRefreshQueue();\n}",
+      "bool {{Class}}::RunQueue()\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tconst bool bRunning = Queue && Queue->RunHostQueue();\n\tRefreshQueue();\n\treturn bRunning;\n}",
+      "void {{Class}}::StopQueue()\n{\n\tif (IBcsTerminalQueue* Queue = GetQueueHost())\n\t{\n\t\tQueue->StopHostQueue();\n\t}\n\tRefreshQueue();\n}",
+      "bool {{Class}}::MoveTaskUp(int32 Index)\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tconst bool bMoved = Queue && Queue->MoveHostQueueTask(Index, -1);\n\tRefreshQueue();\n\treturn bMoved;\n}",
+      "bool {{Class}}::MoveTaskDown(int32 Index)\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tconst bool bMoved = Queue && Queue->MoveHostQueueTask(Index, 1);\n\tRefreshQueue();\n\treturn bMoved;\n}",
+      "bool {{Class}}::RemoveTask(int32 Index)\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tconst bool bRemoved = Queue && Queue->RemoveHostQueueTask(Index);\n\tRefreshQueue();\n\treturn bRemoved;\n}",
+      "bool {{Class}}::SetTaskActivations(int32 Index, int32 Activations)\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tconst bool bSet = Queue && Queue->SetHostQueueActivations(Index, Activations);\n\tRefreshQueue();\n\treturn bSet;\n}",
+      "int32 {{Class}}::ClearFinishedTasks()\n{\n\tIBcsTerminalQueue* Queue = GetQueueHost();\n\tconst int32 Count = Queue ? Queue->ClearHostQueue(true) : 0;\n\tRefreshQueue();\n\treturn Count;\n}",
+      "void {{Class}}::PressQueueButton(EBcsQueueAction Action, int32 Task)\n{\n\tswitch (Action)\n\t{\n\tcase EBcsQueueAction::TakeEntry:\n\t\tTakeSelectedEntry();\n\t\tbreak;\n\tcase EBcsQueueAction::Fewer:\n\t\tChangeDraftActivations(-FMath::Max(ActivationStep, 1));\n\t\tbreak;\n\tcase EBcsQueueAction::More:\n\t\tChangeDraftActivations(FMath::Max(ActivationStep, 1));\n\t\tbreak;\n\tcase EBcsQueueAction::Confirm:\n\t\tConfirmTask();\n\t\tbreak;\n\tcase EBcsQueueAction::Cancel:\n\t\tCancelDraft();\n\t\tbreak;\n\tcase EBcsQueueAction::MoveUp:\n\t\tMoveTaskUp(Task);\n\t\tbreak;\n\tcase EBcsQueueAction::MoveDown:\n\t\tMoveTaskDown(Task);\n\t\tbreak;\n\tcase EBcsQueueAction::Remove:\n\t\tRemoveTask(Task);\n\t\tbreak;\n\tcase EBcsQueueAction::Run:\n\t\tRunQueue();\n\t\tbreak;\n\tcase EBcsQueueAction::Stop:\n\t\tStopQueue();\n\t\tbreak;\n\tcase EBcsQueueAction::ClearDone:\n\t\tClearFinishedTasks();\n\t\tbreak;\n\t}\n}",
+      "void {{Class}}::DrawQueueText(FPaintContext& Context, const FString& Text, const FVector2D& Position, const FLinearColor& Color) const\n{\n\tUWidgetBlueprintLibrary::DrawTextFormatted(Context, FText::FromString(Text), Position, QueueFont.Get(), QueueFontSize, FName(TEXT(\"Regular\")), Tinted(Color));\n}",
+      "double {{Class}}::DrawQueueButton(FPaintContext& Context, double X, double Y, const FString& Text, bool bEnabled, EBcsQueueAction Action, int32 Task) const\n{\n\t// Width from the number of characters, about 0.6 of the font size each, so no text needs measuring\n\tconst double Size = QueueFontSize;\n\tconst FVector2D Min(X, Y - Size * 0.25);\n\tconst FVector2D Max(X + Size * (0.6 * Text.Len() + 1.0), Min.Y + Size * 1.7);\n\tconst FLinearColor Frame = Tinted(bEnabled ? ButtonColor : DimColor);\n\tUWidgetBlueprintLibrary::DrawLine(Context, Min, FVector2D(Max.X, Min.Y), Frame, true, 1.f);\n\tUWidgetBlueprintLibrary::DrawLine(Context, FVector2D(Max.X, Min.Y), Max, Frame, true, 1.f);\n\tUWidgetBlueprintLibrary::DrawLine(Context, Max, FVector2D(Min.X, Max.Y), Frame, true, 1.f);\n\tUWidgetBlueprintLibrary::DrawLine(Context, FVector2D(Min.X, Max.Y), Min, Frame, true, 1.f);\n\tDrawQueueText(Context, Text, FVector2D(X + Size * 0.5, Y), bEnabled ? TextColor : DimColor);\n\tif (bEnabled)\n\t{\n\t\tFBcsQueueButton Button;\n\t\tButton.Min = Min;\n\t\tButton.Max = Max;\n\t\tButton.Action = Action;\n\t\tButton.Task = Task;\n\t\tQueueButtons.Add(Button);\n\t}\n\treturn Max.X;\n}",
+      "int32 {{Class}}::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const\n{\n\tconst int32 MaxLayer = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);\n\tQueueButtons.Reset();\n\tif (!bDrawQueue || !QueueFont)\n\t{\n\t\treturn MaxLayer;\n\t}\n\tBeginContentPaint(InWidgetStyle);\n\tFPaintContext Context(AllottedGeometry, MyCullingRect, OutDrawElements, MaxLayer, InWidgetStyle, bParentEnabled);\n\tconst FVector2D Area = AllottedGeometry.GetLocalSize();\n\tconst double Size = QueueFontSize;\n\tconst double Margin = Size * 0.5;\n\tconst double Row = Size * 2.2;\n\tdouble Y = Margin;\n\tconst IBcsTerminalQueue* Queue = GetQueueHost();\n\tif (!Queue)\n\t{\n\t\tDrawQueueText(Context, QueueStatus, FVector2D(Margin, Y), DimColor);\n\t\treturn FMath::Max(MaxLayer, Context.MaxLayer);\n\t}\n\n\t// New task: entry from the detection system, activations, confirm\n\tconst AActor* Entry = DraftEntry.Get();\n\tconst AActor* Selected = GetTerminalSelection();\n\tFString EntryLine = TEXT(\"New task: select an entry\");\n\tif (Entry)\n\t{\n\t\tEntryLine = FString::Printf(TEXT(\"New task: %s\"), *Entry->GetName());\n\t}\n\telse if (Selected)\n\t{\n\t\tEntryLine = FString::Printf(TEXT(\"New task: %s (selected)\"), *Selected->GetName());\n\t}\n\tDrawQueueText(Context, EntryLine, FVector2D(Margin, Y), Entry ? TextColor : DimColor);\n\tY += Row;\n\tdouble X = DrawQueueButton(Context, Margin, Y, TakeEntryText.ToString(), Selected != nullptr, EBcsQueueAction::TakeEntry, INDEX_NONE) + Margin;\n\tX = DrawQueueButton(Context, X, Y, TEXT(\"-\"), GetDraftActivations() > 1, EBcsQueueAction::Fewer, INDEX_NONE) + Margin * 0.5;\n\tconst FString Count = FString::Printf(TEXT(\"%d\"), GetDraftActivations());\n\tDrawQueueText(Context, Count, FVector2D(X, Y), TextColor);\n\tX += Size * (0.6 * Count.Len() + 0.5);\n\tX = DrawQueueButton(Context, X, Y, TEXT(\"+\"), true, EBcsQueueAction::More, INDEX_NONE) + Margin;\n\tX = DrawQueueButton(Context, X, Y, ConfirmText.ToString(), Entry != nullptr || Selected != nullptr, EBcsQueueAction::Confirm, INDEX_NONE) + Margin * 0.5;\n\tif (Entry)\n\t{\n\t\tDrawQueueButton(Context, X, Y, TEXT(\"x\"), true, EBcsQueueAction::Cancel, INDEX_NONE);\n\t}\n\tY += Row * 1.3;\n\n\t// The queue: status line, then one row per task with up, down and remove on the right\n\tconst bool bRunning = Queue->IsHostQueueRunning();\n\tDrawQueueText(Context, QueueStatus, FVector2D(Margin, Y), bRunning ? RunningColor : DimColor);\n\tY += Row;\n\tconst double Bottom = Area.Y - Row - Margin;\n\tconst double TaskButtons = Area.X - Margin - Size * 5.4;\n\tconst double CountX = FMath::Max(Margin + Size * 8.0, TaskButtons - Size * 9.0);\n\tfor (int32 Index = 0; Index < Tasks.Num(); ++Index)\n\t{\n\t\tif (Y + Row > Bottom)\n\t\t{\n\t\t\tDrawQueueText(Context, FString::Printf(TEXT(\"+%d more\"), Tasks.Num() - Index), FVector2D(Margin, Y), DimColor);\n\t\t\tbreak;\n\t\t}\n\t\tconst FBcsQueueTask& Task = Tasks[Index];\n\t\tFLinearColor Color = TextColor;\n\t\tif (Task.State == EBcsQueueTaskState::Running)\n\t\t{\n\t\t\tColor = RunningColor;\n\t\t}\n\t\telse if (Task.State == EBcsQueueTaskState::Done)\n\t\t{\n\t\t\tColor = DoneColor;\n\t\t}\n\t\telse if (Task.State == EBcsQueueTaskState::Skipped)\n\t\t{\n\t\t\tColor = DimColor;\n\t\t}\n\t\tDrawQueueText(Context, FString::Printf(TEXT(\"%d. %s\"), Index + 1, *Task.EntryName), FVector2D(Margin, Y), Color);\n\t\tDrawQueueText(Context, FString::Printf(TEXT(\"%d/%d %s\"), Task.Done, Task.Activations, BcsQueue::StateName(Task.State)), FVector2D(CountX, Y), Color);\n\t\tdouble ButtonX = DrawQueueButton(Context, TaskButtons, Y, TEXT(\"^\"), Index > 0, EBcsQueueAction::MoveUp, Index) + Size * 0.2;\n\t\tButtonX = DrawQueueButton(Context, ButtonX, Y, TEXT(\"v\"), Index < Tasks.Num() - 1, EBcsQueueAction::MoveDown, Index) + Size * 0.2;\n\t\tDrawQueueButton(Context, ButtonX, Y, TEXT(\"x\"), true, EBcsQueueAction::Remove, Index);\n\t\tY += Row;\n\t}\n\n\t// Run or stop, and clear what is finished\n\tconst bool bAnyWaiting = Tasks.ContainsByPredicate([](const FBcsQueueTask& Task)\n\t{\n\t\treturn Task.State == EBcsQueueTaskState::Waiting;\n\t});\n\tconst bool bAnyFinished = Tasks.ContainsByPredicate([](const FBcsQueueTask& Task)\n\t{\n\t\treturn Task.State == EBcsQueueTaskState::Done || Task.State == EBcsQueueTaskState::Skipped;\n\t});\n\tX = bRunning\n\t\t? DrawQueueButton(Context, Margin, Bottom, StopText.ToString(), true, EBcsQueueAction::Stop, INDEX_NONE)\n\t\t: DrawQueueButton(Context, Margin, Bottom, RunText.ToString(), bAnyWaiting, EBcsQueueAction::Run, INDEX_NONE);\n\tDrawQueueButton(Context, X + Margin, Bottom, ClearDoneText.ToString(), bAnyFinished, EBcsQueueAction::ClearDone, INDEX_NONE);\n\treturn FMath::Max(MaxLayer, Context.MaxLayer);\n}",
+      "FReply {{Class}}::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)\n{\n\tif (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)\n\t{\n\t\tconst FVector2D LocalPosition = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());\n\t\tfor (const FBcsQueueButton& Button : QueueButtons)\n\t\t{\n\t\t\tif (LocalPosition.X >= Button.Min.X && LocalPosition.X <= Button.Max.X && LocalPosition.Y >= Button.Min.Y && LocalPosition.Y <= Button.Max.Y)\n\t\t\t{\n\t\t\t\t// Copy first: the press refreshes and the next paint rebuilds the buttons\n\t\t\t\tconst EBcsQueueAction Action = Button.Action;\n\t\t\t\tconst int32 Task = Button.Task;\n\t\t\t\tPressQueueButton(Action, Task);\n\t\t\t\treturn FReply::Handled();\n\t\t\t}\n\t\t}\n\t}\n\treturn Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);\n}",
+      "void {{Class}}::LogQueueContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"  %s, %d tasks: %s\"), GetQueueHost() ? TEXT(\"terminal has a task queue\") : TEXT(\"NO task queue in the terminal (needs tm_queue)\"), Tasks.Num(), *QueueStatus);\n\tUE_LOG(LogTemp, Display, TEXT(\"  new task: %s x%d, %d buttons on screen\"), DraftEntry.IsValid() ? *DraftEntry->GetName() : TEXT(\"none (takes the selection)\"), GetDraftActivations(), QueueButtons.Num());\n\tfor (int32 Index = 0; Index < Tasks.Num(); ++Index)\n\t{\n\t\tconst FBcsQueueTask& Task = Tasks[Index];\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    [%d] %s: %d/%d %s\"), Index, *Task.EntryName, Task.Done, Task.Activations, BcsQueue::StateName(Task.State));\n\t}\n#endif\n}"
+    ]
+  }
+}

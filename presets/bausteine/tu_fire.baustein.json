@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 8,
+  "version": 9,
   "id": "tu_fire",
   "label": "Auslösen",
   "beschreibung": "Fire löst an den Austrittspunkten aus, abwechselnd oder alle zugleich. Mehrere Einträge auf demselben Socket (z. B. Niagara und Volumen an einer Mündung) sind ein Punkt und lösen zusammen aus: Effekt (Niagara, Volumen oder Actor) und Sound am Socket, Rückstoß des Schlittens, auf dem der Punkt liegt, Scharniere mit Öffnen beim Auslösen (Verzögerung, Öffnen, Offenhalten, Schließen einstellbar), Hülse am Auswurf, auf Wunsch verzögert (Static Mesh pro Socket oder Actor-Klasse, erst ohne Kollision, dann fällt sie aufs Deck und rollt, mit Obergrenze) und optional ein Effekt dort, optional ein Projektil mit Streuung (mit dem Baustein Projektil und Trefferchance ein Mesh, das zum Kontakt fliegt) und das Blueprint-Event OnFired mit der Lage des Punkts. CanFire prüft Feuerrate, Zustand, Munition, Hitze, Sperrzonen und ob das Ziel anvisiert ist. Mit Automatik löst das Turmsystem selbst aus, sobald es ausgerichtet ist.",
@@ -93,6 +93,7 @@
       "UFUNCTION(BlueprintPure, Category=\"Turret|Fire\")\nbool CanFire() const;",
       "/** Why the turret cannot fire right now, empty if it can. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Fire\")\nFString GetFireBlockReason() const;",
       "/** Fires once if CanFire allows it. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Fire\")\nbool Fire();",
+      "/** Activations since the start, counts up with every successful Fire, also from bAutoFire. Output Activations, e.g. for the task queue of the terminal. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Fire\")\nint32 GetActivationCount() const { return ShotCounter; }",
       "/** After every shot, once per effect point that fired, with its socket and transform. Spawn projectiles or traces here. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Turret|Fire\")\nvoid OnFired(FName EffectPoint, const FTransform& PointTransform);",
       "/** Throws out a casing at one ejection point (Mesh/Socket or socket name) or, with None, at all of them, without firing. Returns how many. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Ejection\")\nint32 EjectCasing(FName Socket);",
       "/** Casings of this turret in the world right now. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Ejection\")\nint32 GetCasingCount() const;",
@@ -138,6 +139,13 @@
       "void {{Class}}::UpdateFireHinges(float DeltaTime)\n{\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tconst F{{Short}}Socket& Config = Sockets[Index];\n\t\tF{{Short}}SocketState& Runtime = SocketStates[Index];\n\t\tif (Config.Type != E{{Short}}SocketType::Hinge || Runtime.FirePhase == 0)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tswitch (Runtime.FirePhase)\n\t\t{\n\t\tcase 1:\n\t\t\tRuntime.FireTimeLeft -= DeltaTime;\n\t\t\tif (Runtime.FireTimeLeft <= 0.f)\n\t\t\t{\n\t\t\t\tRuntime.FirePhase = 2;\n\t\t\t\tRuntime.HingeTarget = Config.OpenAngle;\n\t\t\t}\n\t\t\tbreak;\n\t\tcase 2:\n\t\t\tif (FMath::Abs(Runtime.Angle - Config.OpenAngle) < 0.5f)\n\t\t\t{\n\t\t\t\tRuntime.FirePhase = 3;\n\t\t\t\tRuntime.FireTimeLeft = Config.FireHoldTime;\n\t\t\t}\n\t\t\tbreak;\n\t\tcase 3:\n\t\t\tRuntime.FireTimeLeft -= DeltaTime;\n\t\t\tif (Runtime.FireTimeLeft <= 0.f)\n\t\t\t{\n\t\t\t\tRuntime.FirePhase = 4;\n{{#if has.tu_ammo}}\t\t\t\t// A loading hatch stays open while reloading\n\t\t\t\tif (!(bReloading && Config.bOpenWhileReloading))\n\t\t\t\t{\n\t\t\t\t\tRuntime.HingeTarget = Config.ClosedAngle;\n\t\t\t\t}\n{{else}}\t\t\t\tRuntime.HingeTarget = Config.ClosedAngle;\n{{/if}}\t\t\t}\n\t\t\tbreak;\n\t\tdefault:\n\t\t\tif (FMath::Abs(Runtime.Angle - Runtime.HingeTarget) < 0.5f)\n\t\t\t{\n\t\t\t\tRuntime.FirePhase = 0;\n\t\t\t}\n\t\t\tbreak;\n\t\t}\n\t}\n}"
     ]
   },
-  "ausgaben": [],
+  "ausgaben": [
+    {
+      "typ": "int32",
+      "name": "Activations",
+      "ausdruck": "ShotCounter",
+      "label": "Aktivierungen"
+    }
+  ],
   "schliesstAus": []
 }

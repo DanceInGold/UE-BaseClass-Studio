@@ -333,12 +333,15 @@ class TArray
 public:
 	int32 Num() const { return 0; }
 	void Reset() {}
-	template <typename U> void Add(U&&) {}
+	/** Wie in Unreal: gibt den Index des neuen Elements zurück. */
+	template <typename U> int32 Add(U&&) { return 0; }
 	template <typename U> void AddUnique(U&&) {}
 	T& AddDefaulted_GetRef() { return *Data; }
 	bool Contains(const T&) const { return false; }
 	int32 Find(const T&) const { return -1; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
+	template <typename Predicate> int32 IndexOfByPredicate(Predicate&& Pred) const { return Data && Pred(*Data) ? 0 : -1; }
+	void Swap(int32 A, int32 B) {}
 	void Init(const T&, int32) {}
 	void Reserve(int32) {}
 	void SetNum(int32) {}

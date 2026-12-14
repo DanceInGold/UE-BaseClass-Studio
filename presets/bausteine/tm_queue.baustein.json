@@ -1,0 +1,157 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tm_queue",
+  "label": "Aufgaben-Warteschlange",
+  "beschreibung": "Aufgaben für das Turmsystem nacheinander abarbeiten: Jede Aufgabe ist ein Eintrag aus der Liste des Erfassungssystems mit einer Anzahl Aktivierungen. Start übergibt den ersten wartenden Eintrag an die Turmsysteme, löst aus (oder zählt bei Automatik nur mit) und geht nach der letzten Aktivierung zur nächsten Aufgabe. Pausen zum Nachladen unterbrechen die Zählung nicht. Aufgaben lassen sich jederzeit hinzufügen, verschieben, ändern und entfernen. Verlässt ein Eintrag die Liste, wird seine Aufgabe nach einer Wartezeit übersprungen. Bedienung im Fenster mit dem Terminal-Inhalt Aufgaben (tc_queue), per Blueprint oder Konsole.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tm_core",
+    "tm_aim"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Die Warteschlange ruft SetAimTarget und Fire direkt auf und wirkt nur, wo Authority ist (Standalone, Listen-Server). Für Clients fehlt noch ein Server-RPC."
+  },
+  "parameter": [
+    {
+      "key": "defaultActivations",
+      "label": "Aktivierungen einer neuen Aufgabe",
+      "typ": "int",
+      "standard": 5,
+      "min": 1
+    },
+    {
+      "key": "triggers",
+      "label": "Terminal löst selbst aus",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "lostTimeout",
+      "label": "Wartezeit für verlorene Einträge",
+      "typ": "float",
+      "standard": 3,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "interfaces": [
+      "IBcsTerminalQueue"
+    ],
+    "includesCpp": [
+      "UObject/UnrealType.h",
+      "UObject/Class.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "IBcsTerminalQueue",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class AActor;\n\n/** State of a task in the task queue of a terminal. */\nUENUM(BlueprintType)\nenum class EBcsQueueTaskState : uint8\n{\n\tWaiting UMETA(DisplayName=\"Waiting\"),\n\tRunning UMETA(DisplayName=\"Running\"),\n\tDone UMETA(DisplayName=\"Done\"),\n\tSkipped UMETA(DisplayName=\"Skipped\")\n};\n\n/** One task of the task queue: an entry of the detection system and how many activations the turret systems perform for it. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsQueueTask\n{\n\tGENERATED_BODY()\n\n\t/** Entry of the detection system. Null once it is gone. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tTObjectPtr<AActor> Entry = nullptr;\n\n\t/** Name of the entry, kept when the entry is gone. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tFString EntryName;\n\n\t/** Activations the turret systems perform for this task. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tint32 Activations = 1;\n\n\t/** Activations done so far. Pauses for reloading do not reset it, neither does stopping the queue. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tint32 Done = 0;\n\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tEBcsQueueTaskState State = EBcsQueueTaskState::Waiting;\n\n\t/** Why the task was skipped, e.g. the entry left the contact list. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tFString Note;\n\n\t/** Number of the task. Stays the same when the task moves. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Queue\")\n\tint32 Id = 0;\n};\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsTerminalQueue : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by a terminal with a task queue. The task queue content shows and edits it without knowing the terminal class. */\nclass {{Api}} IBcsTerminalQueue\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual TArray<FBcsQueueTask> GetHostQueue() const = 0;\n\t/** Adds a task at the end. Returns its index, -1 if the entry is in no contact list or the queue is full. */\n\tvirtual int32 AddHostQueueTask(AActor* Entry, int32 Activations) = 0;\n\tvirtual bool RemoveHostQueueTask(int32 Index) = 0;\n\t/** Moves a task one place up (Direction below 0) or down (above 0). */\n\tvirtual bool MoveHostQueueTask(int32 Index, int32 Direction) = 0;\n\tvirtual bool SetHostQueueActivations(int32 Index, int32 Activations) = 0;\n\tvirtual bool RunHostQueue() = 0;\n\tvirtual void StopHostQueue() = 0;\n\t/** Removes finished and skipped tasks, or with bOnlyFinished false all of them. Returns how many. */\n\tvirtual int32 ClearHostQueue(bool bOnlyFinished) = 0;\n\tvirtual bool IsHostQueueRunning() const = 0;\n\t/** One line for the screen, e.g. the running task and why the turret systems wait. */\n\tvirtual FString GetHostQueueStatus() const = 0;\n};\n\nnamespace BcsQueue\n{\n\tinline const TCHAR* StateName(EBcsQueueTaskState State)\n\t{\n\t\tswitch (State)\n\t\t{\n\t\tcase EBcsQueueTaskState::Waiting:\n\t\t\treturn TEXT(\"waiting\");\n\t\tcase EBcsQueueTaskState::Running:\n\t\t\treturn TEXT(\"running\");\n\t\tcase EBcsQueueTaskState::Done:\n\t\t\treturn TEXT(\"done\");\n\t\tcase EBcsQueueTaskState::Skipped:\n\t\t\treturn TEXT(\"skipped\");\n\t\t}\n\t\treturn TEXT(\"unknown\");\n\t}\n}"
+      },
+      {
+        "key": "BcsQueueCall",
+        "code": "class UObject;\n\n/** Calls functions of the turret systems by name, without knowing their class. */\nnamespace BcsQueueCall\n{\n\t/**\n\t * Calls a UFUNCTION without parameters, e.g. Fire or GetFireBlockReason. A bool return value goes to OutBool,\n\t * any return value as text to OutText. False if the object has no such function or it needs parameters.\n\t */\n\tinline bool CallWithoutParameters(UObject* Object, FName FunctionName, bool* OutBool, FString* OutText)\n\t{\n\t\tUFunction* Function = Object ? Object->FindFunction(FunctionName) : nullptr;\n\t\tif (!Function)\n\t\t{\n\t\t\treturn false;\n\t\t}\n\t\tfor (TFieldIterator<FProperty> It(Function); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\tif (!It->HasAnyPropertyFlags(CPF_ReturnParm))\n\t\t\t{\n\t\t\t\treturn false;\n\t\t\t}\n\t\t}\n\t\tif (Function->ParmsSize == 0)\n\t\t{\n\t\t\tObject->ProcessEvent(Function, nullptr);\n\t\t\treturn true;\n\t\t}\n\t\tuint8* Params = static_cast<uint8*>(FMemory_Alloca(Function->ParmsSize));\n\t\tFMemory::Memzero(Params, Function->ParmsSize);\n\t\tfor (TFieldIterator<FProperty> It(Function); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\tIt->InitializeValue_InContainer(Params);\n\t\t}\n\t\tObject->ProcessEvent(Function, Params);\n\t\tfor (TFieldIterator<FProperty> It(Function); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\tif (const FBoolProperty* BoolResult = CastField<FBoolProperty>(*It))\n\t\t\t{\n\t\t\t\tif (OutBool)\n\t\t\t\t{\n\t\t\t\t\t*OutBool = BoolResult->GetPropertyValue_InContainer(Params);\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (OutText)\n\t\t\t{\n\t\t\t\tOutText->Reset();\n\t\t\t\tIt->ExportTextItem_Direct(*OutText, It->ContainerPtrToValuePtr<void>(Params), nullptr, nullptr, PPF_None);\n\t\t\t}\n\t\t\tIt->DestroyValue_InContainer(Params);\n\t\t}\n\t\treturn true;\n\t}\n}"
+      }
+    ],
+    "publicProperties": [
+      "/** On: while a task runs the terminal triggers the turret systems itself (TriggerFunction). Off: the turret systems trigger on their own (bAutoFire), the queue only counts. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\")\nbool bQueueTriggers = {{param.triggers}};",
+      "/** Activations of a new task when none is given. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", meta=(ClampMin=\"1\"))\nint32 DefaultActivations = {{param.defaultActivations}};",
+      "/** Most activations of one task. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", meta=(ClampMin=\"1\"))\nint32 MaxActivations = 999;",
+      "/** Most tasks in the queue, finished ones included. 0 = no limit. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", meta=(ClampMin=\"0\"))\nint32 MaxTasks = 20;",
+      "/** Seconds a running task waits when its entry leaves the contact list or no turret system takes it. Then the task is skipped and the next one starts. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat LostEntryTimeout = {{param.lostTimeout}};",
+      "/** Finished and skipped tasks leave the queue at once. Off: they stay in the list until ClearQueue. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\")\nbool bRemoveFinishedTasks = false;",
+      "/** After the last task, or when the queue stops, release the aim point of the turret systems. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\")\nbool bReleaseAimWhenDone = true;",
+      "/** Function of the turret systems that triggers once: no parameters, returns true if it triggered. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", AdvancedDisplay)\nFName TriggerFunction = TEXT(\"Fire\");",
+      "/** Function of the turret systems that says why they cannot trigger right now (text, empty if they can). Shown in the status line. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", AdvancedDisplay)\nFName BlockReasonFunction = TEXT(\"GetFireBlockReason\");",
+      "/** Counter of every activation in the turret systems (output Activations). Counts activations however they come, also from bAutoFire. Without it the queue counts its own successful triggers. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Terminal|Queue\", AdvancedDisplay)\nFName ActivationCountField = TEXT(\"Activations\");"
+    ],
+    "publicFunctions": [
+      "/** All tasks in order, the running one included. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Queue\")\nTArray<FBcsQueueTask> GetQueueTasks() const { return QueueTasks; }",
+      "/** Adds a task for an entry of the contact list at the end of the queue. Activations 0 = DefaultActivations. Returns the index of the task, -1 if the entry is in no contact list or the queue is full. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nint32 AddQueueTask(AActor* Entry, int32 Activations);",
+      "/** Adds a task for the selected contact. Returns the index of the task, -1 without selection. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nint32 AddSelectedToQueue(int32 Activations);",
+      "/** Removes a task. The running one stops and the next one starts. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nbool RemoveQueueTask(int32 Index);",
+      "/** Moves a task one place up (Direction below 0) or down (above 0). A running task keeps running. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nbool MoveQueueTask(int32 Index, int32 Direction);",
+      "UFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nbool MoveQueueTaskUp(int32 Index) { return MoveQueueTask(Index, -1); }",
+      "UFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nbool MoveQueueTaskDown(int32 Index) { return MoveQueueTask(Index, 1); }",
+      "/** Changes the activations of a task, also while it runs. A finished task with more activations than done waits again, so does a skipped one. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nbool SetQueueTaskActivations(int32 Index, int32 Activations);",
+      "/** Works through the waiting tasks one after another, from the top. False if no task waits. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nbool RunQueue();",
+      "/** Stops after the current activation. The running task waits again and keeps its count. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nvoid StopQueue();",
+      "/** Removes finished and skipped tasks, or with bOnlyFinished off all tasks (the queue stops). Returns how many. */\nUFUNCTION(BlueprintCallable, Category=\"Terminal|Queue\")\nint32 ClearQueue(bool bOnlyFinished = true);",
+      "UFUNCTION(BlueprintPure, Category=\"Terminal|Queue\")\nbool IsQueueRunning() const { return bQueueRunning; }",
+      "/** Index of the running task, -1 if none runs. */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Queue\")\nint32 GetCurrentQueueIndex() const;",
+      "/** One line for the screen: running task with its count, and why the turret systems wait (e.g. reloading). */\nUFUNCTION(BlueprintPure, Category=\"Terminal|Queue\")\nFString GetQueueStatus() const;",
+      "/** After every change of the queue: task added, moved, removed, started or finished. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Queue\")\nvoid OnQueueChanged();",
+      "UFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Queue\")\nvoid OnQueueTaskStarted(const FBcsQueueTask& Task);",
+      "/** A task is done (all activations) or skipped (entry lost). */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Queue\")\nvoid OnQueueTaskFinished(const FBcsQueueTask& Task);",
+      "/** No task waits any more. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Terminal|Queue\")\nvoid OnQueueFinished();",
+      "/** Writes the queue to the output log: every task with entry, count and state, the turret systems and their counters. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogQueue() const;",
+      "virtual TArray<FBcsQueueTask> GetHostQueue() const override { return QueueTasks; }",
+      "virtual int32 AddHostQueueTask(AActor* Entry, int32 Activations) override { return AddQueueTask(Entry, Activations); }",
+      "virtual bool RemoveHostQueueTask(int32 Index) override { return RemoveQueueTask(Index); }",
+      "virtual bool MoveHostQueueTask(int32 Index, int32 Direction) override { return MoveQueueTask(Index, Direction); }",
+      "virtual bool SetHostQueueActivations(int32 Index, int32 Activations) override { return SetQueueTaskActivations(Index, Activations); }",
+      "virtual bool RunHostQueue() override { return RunQueue(); }",
+      "virtual void StopHostQueue() override { StopQueue(); }",
+      "virtual int32 ClearHostQueue(bool bOnlyFinished) override { return ClearQueue(bOnlyFinished); }",
+      "virtual bool IsHostQueueRunning() const override { return IsQueueRunning(); }",
+      "virtual FString GetHostQueueStatus() const override { return GetQueueStatus(); }"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTArray<FBcsQueueTask> QueueTasks;",
+      "bool bQueueRunning = false;",
+      "/** Id of the task the turret systems work on, 0 = none. */\nint32 ActiveQueueTaskId = 0;",
+      "int32 NextQueueTaskId = 1;",
+      "/** The entry of the running task was taken by at least one turret system. */\nbool bQueueEntryTaken = false;",
+      "/** Seconds the running task waits for its entry. */\nfloat QueueWaitTime = 0.f;",
+      "float QueueRetryElapsed = 0.f;",
+      "/** Seconds since the last activation, to show a block reason only during a real pause. */\nfloat QueueIdleTime = 0.f;",
+      "/** Why the turret systems do not trigger, from BlockReasonFunction. */\nFString QueueBlockReason;",
+      "/** Last value of ActivationCountField per turret system, to count new activations. */\nTArray<TWeakObjectPtr<UObject>> QueueCountSources;",
+      "TArray<int32> QueueCountValues;"
+    ],
+    "protectedFunctions": [
+      "void TickQueue(float DeltaTime);",
+      "int32 FindQueueTaskById(int32 Id) const;",
+      "/** Starts the first waiting task from the top, or ends the queue. Returns its index or -1. */\nint32 StartNextQueueTask();",
+      "void StartQueueTask(int32 Index);",
+      "void FinishQueueTask(int32 Index, EBcsQueueTaskState State, const FString& Note);",
+      "void EndQueue();",
+      "/** Takes the current counters of the turret systems as the start for counting. */\nvoid ResetQueueCounters();",
+      "/** New activations since the last call, read from ActivationCountField. -1 if no turret system has the counter. */\nint32 ReadNewActivations();"
+    ],
+    "tick": [
+      "TickQueue(DeltaTime);"
+    ],
+    "definitions": [
+      "int32 {{Class}}::FindQueueTaskById(int32 Id) const\n{\n\tif (Id == 0)\n\t{\n\t\treturn INDEX_NONE;\n\t}\n\treturn QueueTasks.IndexOfByPredicate([Id](const FBcsQueueTask& Task)\n\t{\n\t\treturn Task.Id == Id;\n\t});\n}",
+      "int32 {{Class}}::AddQueueTask(AActor* Entry, int32 Activations)\n{\n\tif (!Entry || !GetContactActors().Contains(Entry) || (MaxTasks > 0 && QueueTasks.Num() >= MaxTasks))\n\t{\n\t\treturn INDEX_NONE;\n\t}\n\tFBcsQueueTask Task;\n\tTask.Entry = Entry;\n\tTask.EntryName = Entry->GetName();\n\tTask.Activations = FMath::Clamp(Activations > 0 ? Activations : DefaultActivations, 1, FMath::Max(MaxActivations, 1));\n\tTask.Id = NextQueueTaskId++;\n\tconst int32 Index = QueueTasks.Add(Task);\n\tOnQueueChanged();\n\treturn Index;\n}",
+      "int32 {{Class}}::AddSelectedToQueue(int32 Activations)\n{\n\treturn AddQueueTask(GetSelectedContact(), Activations);\n}",
+      "bool {{Class}}::RemoveQueueTask(int32 Index)\n{\n\tif (!QueueTasks.IsValidIndex(Index))\n\t{\n\t\treturn false;\n\t}\n\tif (QueueTasks[Index].Id == ActiveQueueTaskId)\n\t{\n\t\t// The queue goes on with the next task in the next tick\n\t\tActiveQueueTaskId = 0;\n\t}\n\tQueueTasks.RemoveAt(Index);\n\tOnQueueChanged();\n\treturn true;\n}",
+      "bool {{Class}}::MoveQueueTask(int32 Index, int32 Direction)\n{\n\tconst int32 Target = Index + (Direction < 0 ? -1 : 1);\n\tif (Direction == 0 || !QueueTasks.IsValidIndex(Index) || !QueueTasks.IsValidIndex(Target))\n\t{\n\t\treturn false;\n\t}\n\tQueueTasks.Swap(Index, Target);\n\tOnQueueChanged();\n\treturn true;\n}",
+      "bool {{Class}}::SetQueueTaskActivations(int32 Index, int32 Activations)\n{\n\tif (!QueueTasks.IsValidIndex(Index))\n\t{\n\t\treturn false;\n\t}\n\tFBcsQueueTask& Task = QueueTasks[Index];\n\tTask.Activations = FMath::Clamp(Activations, 1, FMath::Max(MaxActivations, 1));\n\t// More activations bring a finished task back, a new count gives a skipped one another try\n\tif ((Task.State == EBcsQueueTaskState::Done && Task.Done < Task.Activations) || Task.State == EBcsQueueTaskState::Skipped)\n\t{\n\t\tTask.State = EBcsQueueTaskState::Waiting;\n\t\tTask.Note.Reset();\n\t}\n\tOnQueueChanged();\n\treturn true;\n}",
+      "bool {{Class}}::RunQueue()\n{\n\tif (bQueueRunning)\n\t{\n\t\treturn true;\n\t}\n\tconst bool bAnyWaiting = QueueTasks.ContainsByPredicate([](const FBcsQueueTask& Task)\n\t{\n\t\treturn Task.State == EBcsQueueTaskState::Waiting;\n\t});\n\tif (!bAnyWaiting)\n\t{\n\t\treturn false;\n\t}\n\tbQueueRunning = true;\n\treturn StartNextQueueTask() != INDEX_NONE;\n}",
+      "void {{Class}}::StopQueue()\n{\n\tif (!bQueueRunning)\n\t{\n\t\treturn;\n\t}\n\tconst int32 Index = FindQueueTaskById(ActiveQueueTaskId);\n\tif (Index != INDEX_NONE)\n\t{\n\t\t// The count stays, Run goes on from there\n\t\tQueueTasks[Index].State = EBcsQueueTaskState::Waiting;\n\t}\n\tbQueueRunning = false;\n\tActiveQueueTaskId = 0;\n\tQueueBlockReason.Reset();\n\tif (bReleaseAimWhenDone)\n\t{\n\t\tClearTurretAim();\n\t}\n\tOnQueueChanged();\n}",
+      "int32 {{Class}}::ClearQueue(bool bOnlyFinished)\n{\n\tif (!bOnlyFinished)\n\t{\n\t\tStopQueue();\n\t\tconst int32 Count = QueueTasks.Num();\n\t\tQueueTasks.Reset();\n\t\tOnQueueChanged();\n\t\treturn Count;\n\t}\n\tconst int32 Count = QueueTasks.RemoveAll([](const FBcsQueueTask& Task)\n\t{\n\t\treturn Task.State == EBcsQueueTaskState::Done || Task.State == EBcsQueueTaskState::Skipped;\n\t});\n\tif (Count > 0)\n\t{\n\t\tOnQueueChanged();\n\t}\n\treturn Count;\n}",
+      "int32 {{Class}}::GetCurrentQueueIndex() const\n{\n\treturn bQueueRunning ? FindQueueTaskById(ActiveQueueTaskId) : INDEX_NONE;\n}",
+      "FString {{Class}}::GetQueueStatus() const\n{\n\tif (QueueTasks.Num() == 0)\n\t{\n\t\treturn TEXT(\"No tasks\");\n\t}\n\tint32 Waiting = 0;\n\tfor (const FBcsQueueTask& Task : QueueTasks)\n\t{\n\t\tWaiting += Task.State == EBcsQueueTaskState::Waiting ? 1 : 0;\n\t}\n\tconst int32 Index = GetCurrentQueueIndex();\n\tif (Index == INDEX_NONE)\n\t{\n\t\treturn bQueueRunning ? TEXT(\"Running\") : FString::Printf(TEXT(\"Stopped, %d waiting\"), Waiting);\n\t}\n\tconst FBcsQueueTask& Task = QueueTasks[Index];\n\tFString Status = FString::Printf(TEXT(\"Task %d of %d: %s %d/%d\"), Index + 1, QueueTasks.Num(), *Task.EntryName, Task.Done, Task.Activations);\n\tif (!QueueBlockReason.IsEmpty())\n\t{\n\t\tStatus += FString::Printf(TEXT(\" (%s)\"), *QueueBlockReason);\n\t}\n\treturn Status;\n}",
+      "int32 {{Class}}::StartNextQueueTask()\n{\n\tconst int32 Index = QueueTasks.IndexOfByPredicate([](const FBcsQueueTask& Task)\n\t{\n\t\treturn Task.State == EBcsQueueTaskState::Waiting;\n\t});\n\tif (Index == INDEX_NONE)\n\t{\n\t\tEndQueue();\n\t\treturn INDEX_NONE;\n\t}\n\tStartQueueTask(Index);\n\treturn Index;\n}",
+      "void {{Class}}::StartQueueTask(int32 Index)\n{\n\tFBcsQueueTask& Task = QueueTasks[Index];\n\tTask.State = EBcsQueueTaskState::Running;\n\tTask.Note.Reset();\n\tActiveQueueTaskId = Task.Id;\n\tQueueWaitTime = 0.f;\n\tQueueRetryElapsed = 0.f;\n\tQueueIdleTime = 0.f;\n\tQueueBlockReason.Reset();\n\tResetQueueCounters();\n\tAActor* Entry = Task.Entry.Get();\n\tbQueueEntryTaken = Entry && GetContactActors().Contains(Entry) && HandOverToTurret(Entry) > 0;\n\tOnQueueTaskStarted(QueueTasks[Index]);\n\tOnQueueChanged();\n}",
+      "void {{Class}}::FinishQueueTask(int32 Index, EBcsQueueTaskState State, const FString& Note)\n{\n\tif (!QueueTasks.IsValidIndex(Index))\n\t{\n\t\treturn;\n\t}\n\tFBcsQueueTask& Task = QueueTasks[Index];\n\tTask.State = State;\n\tTask.Note = Note;\n\tif (Task.Id == ActiveQueueTaskId)\n\t{\n\t\tActiveQueueTaskId = 0;\n\t}\n\tconst FBcsQueueTask Finished = Task;\n\tif (bRemoveFinishedTasks)\n\t{\n\t\tQueueTasks.RemoveAt(Index);\n\t}\n\tOnQueueTaskFinished(Finished);\n\tOnQueueChanged();\n}",
+      "void {{Class}}::EndQueue()\n{\n\tbQueueRunning = false;\n\tActiveQueueTaskId = 0;\n\tQueueBlockReason.Reset();\n\tif (bReleaseAimWhenDone)\n\t{\n\t\tClearTurretAim();\n\t}\n\tOnQueueFinished();\n\tOnQueueChanged();\n}",
+      "void {{Class}}::ResetQueueCounters()\n{\n\tQueueCountSources.Reset();\n\tQueueCountValues.Reset();\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tdouble Value = 0.0;\n\t\tif (BcsTerminal::ReadNumber(Turret, ActivationCountField, Value))\n\t\t{\n\t\t\tQueueCountSources.Add(Turret);\n\t\t\tQueueCountValues.Add(static_cast<int32>(Value));\n\t\t}\n\t}\n}",
+      "int32 {{Class}}::ReadNewActivations()\n{\n\tbool bAnyCounter = false;\n\tint32 New = 0;\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tdouble Value = 0.0;\n\t\tif (!BcsTerminal::ReadNumber(Turret, ActivationCountField, Value))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tbAnyCounter = true;\n\t\tconst int32 Count = static_cast<int32>(Value);\n\t\tconst int32 Known = QueueCountSources.IndexOfByPredicate([Turret](const TWeakObjectPtr<UObject>& Source)\n\t\t{\n\t\t\treturn Source.Get() == Turret;\n\t\t});\n\t\tif (Known == INDEX_NONE)\n\t\t{\n\t\t\t// Turret system added during the task: start counting from now\n\t\t\tQueueCountSources.Add(Turret);\n\t\t\tQueueCountValues.Add(Count);\n\t\t\tcontinue;\n\t\t}\n\t\tNew += FMath::Max(Count - QueueCountValues[Known], 0);\n\t\tQueueCountValues[Known] = Count;\n\t}\n\treturn bAnyCounter ? New : -1;\n}",
+      "void {{Class}}::TickQueue(float DeltaTime)\n{\n\tif (!bQueueRunning)\n\t{\n\t\treturn;\n\t}\n\tint32 Index = FindQueueTaskById(ActiveQueueTaskId);\n\tif (Index == INDEX_NONE || QueueTasks[Index].State != EBcsQueueTaskState::Running)\n\t{\n\t\t// The running task was removed: go on with the next one\n\t\tIndex = StartNextQueueTask();\n\t\tif (Index == INDEX_NONE)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t}\n\n\t// The entry must stay in the contact list and a turret system must take it, else wait and skip after LostEntryTimeout\n\tAActor* Entry = QueueTasks[Index].Entry.Get();\n\tconst bool bListed = Entry && GetContactActors().Contains(Entry);\n\tif (bListed && !bQueueEntryTaken)\n\t{\n\t\tQueueRetryElapsed += DeltaTime;\n\t\tif (QueueRetryElapsed >= 0.5f)\n\t\t{\n\t\t\tQueueRetryElapsed = 0.f;\n\t\t\tbQueueEntryTaken = HandOverToTurret(Entry) > 0;\n\t\t}\n\t}\n\tif (!bListed || !bQueueEntryTaken)\n\t{\n\t\tQueueWaitTime += DeltaTime;\n\t\tQueueBlockReason = bListed ? TEXT(\"no turret system takes the entry\") : TEXT(\"entry not in the contact list\");\n\t\tif (!bListed)\n\t\t{\n\t\t\tbQueueEntryTaken = false;\n\t\t}\n\t\tif (QueueWaitTime >= LostEntryTimeout)\n\t\t{\n\t\t\tFinishQueueTask(Index, EBcsQueueTaskState::Skipped, QueueBlockReason);\n\t\t\tStartNextQueueTask();\n\t\t}\n\t\treturn;\n\t}\n\tQueueWaitTime = 0.f;\n\n\t// Count: the counters of the turret systems see every activation, also from bAutoFire\n\tconst int32 Counted = ReadNewActivations();\n\tconst bool bHasCounter = Counted >= 0;\n\tint32 NewActivations = FMath::Max(Counted, 0);\n\tint32 Triggered = 0;\n\tif (bQueueTriggers)\n\t{\n\t\tconst int32 Left = QueueTasks[Index].Activations - QueueTasks[Index].Done - NewActivations;\n\t\tFString Reason;\n\t\tfor (UObject* Turret : GetTurretSystems())\n\t\t{\n\t\t\tif (Triggered >= Left)\n\t\t\t{\n\t\t\t\tbreak;\n\t\t\t}\n\t\t\t// Ask first, so a turret system without ammunition does not get a trigger (and its empty sound) every tick\n\t\t\tFString Blocked;\n\t\t\tif (BcsQueueCall::CallWithoutParameters(Turret, BlockReasonFunction, nullptr, &Blocked) && !Blocked.IsEmpty())\n\t\t\t{\n\t\t\t\tReason = Blocked;\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tbool bTriggered = false;\n\t\t\tif (BcsQueueCall::CallWithoutParameters(Turret, TriggerFunction, &bTriggered, nullptr) && bTriggered)\n\t\t\t{\n\t\t\t\t++Triggered;\n\t\t\t}\n\t\t}\n\t\tif (!Reason.IsEmpty())\n\t\t{\n\t\t\tQueueBlockReason = Reason;\n\t\t}\n\t}\n\tif (!bHasCounter)\n\t{\n\t\t// Turret systems without counter: the queue counts its own successful triggers\n\t\tNewActivations = Triggered;\n\t}\n\tFBcsQueueTask& Task = QueueTasks[Index];\n\tif (NewActivations > 0)\n\t{\n\t\tTask.Done = FMath::Min(Task.Done + NewActivations, Task.Activations);\n\t\tQueueIdleTime = 0.f;\n\t\tQueueBlockReason.Reset();\n\t}\n\telse\n\t{\n\t\tQueueIdleTime += DeltaTime;\n\t\tif (QueueIdleTime < 1.f)\n\t\t{\n\t\t\t// Waiting for the next shot of the rate is no pause worth showing\n\t\t\tQueueBlockReason.Reset();\n\t\t}\n\t}\n\t// Decide before any event: a Blueprint may change the queue in OnQueueChanged\n\tif (Task.Done >= Task.Activations)\n\t{\n\t\tFinishQueueTask(Index, EBcsQueueTaskState::Done, FString());\n\t\tStartNextQueueTask();\n\t}\n\telse if (NewActivations > 0)\n\t{\n\t\tOnQueueChanged();\n\t}\n}",
+      "void {{Class}}::LogQueue() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: queue %s, %d tasks: %s\"), *GetName(), bQueueRunning ? TEXT(\"running\") : TEXT(\"stopped\"), QueueTasks.Num(), *GetQueueStatus());\n\tUE_LOG(LogTemp, Display, TEXT(\"  triggers itself %d (%s), counter %s, waits %.1f s for a lost entry, %d turret systems\"), bQueueTriggers ? 1 : 0, *TriggerFunction.ToString(),\n\t\t*ActivationCountField.ToString(), LostEntryTimeout, GetTurretSystems().Num());\n\tfor (UObject* Turret : GetTurretSystems())\n\t{\n\t\tdouble Value = 0.0;\n\t\tconst bool bHasCounter = BcsTerminal::ReadNumber(Turret, ActivationCountField, Value);\n\t\tFString Blocked;\n\t\tBcsQueueCall::CallWithoutParameters(Turret, BlockReasonFunction, nullptr, &Blocked);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    turret %s: counter %s, %s\"), *Turret->GetName(), bHasCounter ? *FString::Printf(TEXT(\"%.0f\"), Value) : TEXT(\"NONE (counts own triggers)\"),\n\t\t\tBlocked.IsEmpty() ? TEXT(\"ready\") : *Blocked);\n\t}\n\tfor (int32 Index = 0; Index < QueueTasks.Num(); ++Index)\n\t{\n\t\tconst FBcsQueueTask& Task = QueueTasks[Index];\n\t\tUE_LOG(LogTemp, Display, TEXT(\"    [%d] #%d %s: %d/%d %s%s%s\"), Index, Task.Id, *Task.EntryName, Task.Done, Task.Activations, BcsQueue::StateName(Task.State),\n\t\t\tTask.Entry ? TEXT(\"\") : TEXT(\", entry gone\"), Task.Note.IsEmpty() ? TEXT(\"\") : *FString::Printf(TEXT(\", %s\"), *Task.Note));\n\t}\n#endif\n}"
+    ]
+  }
+}
