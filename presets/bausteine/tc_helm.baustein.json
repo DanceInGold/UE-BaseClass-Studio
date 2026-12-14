@@ -17,7 +17,8 @@
     "tc_nav",
     "tc_status",
     "tc_camera",
-    "tc_values"
+    "tc_values",
+    "tc_queue"
   ],
   "multiplayer": {
     "status": "eingeschraenkt",

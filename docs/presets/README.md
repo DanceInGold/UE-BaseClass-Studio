@@ -67,7 +67,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🖥️ | [**Terminal**](terminal/README.md) | Bildschirm mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt. Hält die gemeinsame Auswahl | User Widget | 🟡 |
-| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht oder Werteliste | User Widget | 🟡 |
+| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste oder Aufgaben | User Widget | 🟡 |
 | 📟 | [**Anzeige**](display/README.md) | Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt | User Widget | ⚪ |
 
 ### 📦 Sonstiges

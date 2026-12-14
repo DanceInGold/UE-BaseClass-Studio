@@ -52,7 +52,7 @@ flowchart LR
     me((🗼 Turmsystem))
     det[📡 Erfassungssystem] -- "DetectedActors,<br/>SelectedTarget" --> me
     term[🖥️ Terminal] -- SetAimTarget --> me
-    me -- "OnShotReport:<br/>Treffer, Fehlschuss" --> term
+    me -- "OnShotReport,<br/>Activations" --> term
     me -- "Kamerabild (cam)" --> cam[🪟 Kamerasicht]
     me -- "Ammo, Heat, HitChance …" --> val[🪟 Werteliste, Live-Status]
     me -. "Projektil, HitDamage" .-> hp[❤️ Lebenspunkte]
@@ -69,7 +69,7 @@ flowchart LR
 | Preset | Verbindung | Einstellen |
 |---|---|---|
 | [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst das erste am Actor |
-| [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget`, bekommt jeden Treffer und Fehlschuss zurück (`OnShotReport`) | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent` am Terminal |
+| [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget`, bekommt jeden Treffer und Fehlschuss zurück (`OnShotReport`). Die [Aufgaben-Warteschlange](../terminal/details/aufgaben-warteschlange.md) löst per `Fire` aus und zählt `Activations` | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent`, `bQueueTriggers` am Terminal |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
 | [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass` |
 | [⚡ Energie](../power/README.md) | Last über die Systembasis | `PowerDraw` |
@@ -79,7 +79,7 @@ flowchart LR
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, Event `OnAimTargetChanged` |
-| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
+| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `GetActivationCount` (Ausgabe `Activations`), `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
 | **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrail`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |

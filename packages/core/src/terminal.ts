@@ -29,6 +29,7 @@ export const TERMINAL_CONTENT_TYPES: TerminalContentType[] = [
   { feature: 'tc_status', tab: 'Status', label: 'Live-Status', className: 'TerminalStatusContent', standard: true },
   { feature: 'tc_camera', tab: 'Camera', label: 'Kamerasicht', className: 'TerminalCameraContent', standard: true },
   { feature: 'tc_values', tab: 'Values', label: 'Werteliste', className: 'TerminalValuesContent', standard: true },
+  { feature: 'tc_queue', tab: 'Tasks', label: 'Aufgaben-Warteschlange', className: 'TerminalTasksContent', standard: false },
   { feature: 'tc_helm', tab: 'Helm', label: 'HELM', className: 'TerminalHelmContent', standard: false },
 ];
 

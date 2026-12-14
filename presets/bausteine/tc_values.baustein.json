@@ -17,7 +17,8 @@
     "tc_nav",
     "tc_status",
     "tc_helm",
-    "tc_camera"
+    "tc_camera",
+    "tc_queue"
   ],
   "multiplayer": {
     "status": "lokal",
