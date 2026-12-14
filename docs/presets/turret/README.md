@@ -75,7 +75,7 @@ flowchart LR
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
-| **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics` |
+| **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics`, `LogEffects` |
 | **Kamera für Terminal** `cam` | | allgemeiner Baustein, siehe [Kamera](details/kamera.md) |
 
 Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Ziele immer vom Erfassungssystem.
@@ -93,6 +93,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Klappe | Socket *Scharnier*: `ClosedAngle`, `OpenAngle`, `HingeSpeed`, Glättung `HingeEase` (2), `bOpenWhileReloading` | *Turret › Sockets* |
 | Klappe öffnet bei jedem Schuss | Socket *Scharnier*: `bOpenOnFire`, `FireOpenDelay` (0 s), `FireOpenTime` (0,1 s), `FireHoldTime` (0,3 s), `FireCloseTime` (0,3 s) | *Turret › Sockets* › *Hinge* |
 | Effekt am Austrittspunkt | `EffectType` (Niagara, Volumen, Actor, nur Sound), `Sound` | *Turret › Sockets* |
+| Volumen-Effekte überlappen (Sequenz länger als der Abstand der Schüsse) | `MaxVolumes` (4) | *Turret › Sockets* › *Effect* |
 | Mündungsrauch fällt hinter dem Schiff zurück | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3) | *Turret › Sockets* › *Effect* |
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
@@ -118,6 +119,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Hinge <Socket> <0\|1>` / `.Recoil` | Klappe / Rückstoß testen |
 | `bcs.Turret.HingeFire <Socket\|all>` | Klappen mit `bOpenOnFire` öffnen und schließen wie beim Schuss |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
+| `bcs.Turret.Effects` | pro Austrittspunkt und Auswurf: ausgelöst, gestartet, verpasst, Volumen (spielend / max.) |
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
 | `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Kamera (mit `cam`) |
 | `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Ziellinie |

@@ -17,5 +17,6 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | `bcs.Turret.Aim` lehnt ab | Actor nicht in der Liste des Erfassungssystems. `bcs.Turret.Targets` zeigt die erlaubten |
 | löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, Sperrzone, nicht ausgerichtet |
 | keine Effekte | [Effekte › Testen](effekte.md#testen) |
+| Effekt (Niagara oder Volumen) nur bei jedem zweiten oder dritten Auslösen | behoben ab `tu_core` v9: jedes Auslösen startet einen eigenen Effekt. Klasse neu erzeugen, mit `bcs.Turret.Effects` prüfen, siehe [Effekte](effekte.md#jedes-auslösen-zeigt-den-effekt) |
 | Kamerasicht schwarz | Baustein `cam` an? Zustand *Online*? `bcs.Turret.Camera log` |
 | Projekt baut nicht | `Niagara` fehlt in der `.Build.cs` |
