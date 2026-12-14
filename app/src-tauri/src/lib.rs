@@ -1,9 +1,12 @@
 //! Tauri-Hülle der App. Die Oberfläche läuft auch im Browser. Hier steht nur, was Zugriff auf das
-//! System braucht: die session.json des Plugins lesen. Später kommen der Start von UnrealBuildTool
-//! und des Editors dazu (siehe docs/03-architektur.md).
+//! System braucht: die session.json des Plugins lesen, das Projekt bauen und den Editor starten
+//! (siehe docs/03-architektur.md und unreal.rs).
+
+mod unreal;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -66,10 +69,26 @@ fn read_session(project_dir: String) -> Result<Credentials, String> {
     read_session_at(&project_dir)
 }
 
+/// Projekt aus der Kommandozeile (`--project <Pfad>`). So öffnet das Plugin die App gleich mit dem
+/// richtigen Projekt (FR-E07).
+#[tauri::command]
+fn launch_project() -> Option<String> {
+    unreal::project_from_args(&std::env::args().collect::<Vec<_>>())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info, read_session])
+        .manage(Arc::new(unreal::Running::default()))
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            read_session,
+            launch_project,
+            unreal::unreal_info,
+            unreal::unreal_run,
+            unreal::unreal_cancel,
+            unreal::unreal_start_editor
+        ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Start von UE BaseClass Studio");
 }

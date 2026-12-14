@@ -26,6 +26,9 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
+#if WITH_LIVE_CODING
+#include "ILiveCodingModule.h"
+#endif
 
 namespace
 {
@@ -420,6 +423,10 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::Dispatch(FClient& Client, const FStrin
 	{
 		return HandleRequestRestart(OutError);
 	}
+	if (Method == TEXT("editor.liveCoding"))
+	{
+		return HandleLiveCoding(OutError);
+	}
 	if (Method == TEXT("project.load"))
 	{
 		return HandleProjectLoad();
@@ -468,7 +475,10 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSh
 	Result->SetArrayField(TEXT("modules"), BcsJson::ToJsonArray(BcsWorkspace::ProjectModules()));
 	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
 	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
-	const TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")) };
+	TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")) };
+#if WITH_LIVE_CODING
+	Capabilities.Add(TEXT("liveCoding"));
+#endif
 	Result->SetArrayField(TEXT("capabilities"), BcsJson::ToJsonArray(Capabilities));
 	return Result;
 }
@@ -655,6 +665,39 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleRequestRestart(FRpcError& OutErr
 	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
 	Result->SetBoolField(TEXT("accepted"), true);
 	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleLiveCoding(FRpcError& OutError)
+{
+#if WITH_LIVE_CODING
+	ILiveCodingModule* LiveCoding = FModuleManager::GetModulePtr<ILiveCodingModule>(LIVE_CODING_MODULE_NAME);
+	if (LiveCoding != nullptr && !LiveCoding->IsEnabledForSession() && LiveCoding->CanEnableForSession())
+	{
+		LiveCoding->EnableForSession(true);
+	}
+	if (LiveCoding == nullptr || !LiveCoding->IsEnabledForSession())
+	{
+		OutError.Code = ErrEditorBusy;
+		OutError.Message = TEXT("Live Coding ist in diesem Editor aus. Einschalten unter Editor Preferences > Live Coding oder den vollen Build nehmen.");
+		return nullptr;
+	}
+	if (LiveCoding->IsCompiling())
+	{
+		OutError.Code = ErrEditorBusy;
+		OutError.Message = TEXT("Live Coding kompiliert gerade schon.");
+		return nullptr;
+	}
+	// Ohne Warten: Live Coding kompiliert im Hintergrund und zeigt das Ergebnis im Editor an.
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Live Coding von der App angestossen."));
+	LiveCoding->Compile();
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetBoolField(TEXT("started"), true);
+	return Result;
+#else
+	OutError.Code = ErrEditorBusy;
+	OutError.Message = TEXT("Live Coding gibt es in diesem Editor nicht (nur unter Windows). Bitte den vollen Build nehmen.");
+	return nullptr;
+#endif
 }
 
 TSharedPtr<FJsonObject> FBcsBridgeServer::HandleProjectLoad()

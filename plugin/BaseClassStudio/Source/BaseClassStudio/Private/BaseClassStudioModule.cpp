@@ -1,5 +1,6 @@
 #include "BaseClassStudioModule.h"
 
+#include "BcsAppLauncher.h"
 #include "BcsBridgeServer.h"
 #include "BcsCameraVisualizer.h"
 #include "Components/SceneComponent.h"
@@ -8,12 +9,14 @@
 #include "Framework/Docking/TabManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/CoreDelegates.h"
+#include "Misc/MessageDialog.h"
 #include "Modules/ModuleManager.h"
 #include "UnrealEdGlobals.h"
 #include "Editor/UnrealEdEngine.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -164,6 +167,54 @@ TSharedRef<SDockTab> FBaseClassStudioModule::SpawnStatusTab(const FSpawnTabArgs&
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("Entwicklermodus: App im Browser zulassen (pnpm dev)")))
+					]
+				]
+
+				// App aus dem Editor oeffnen (FR-E07). Sie bekommt das Projekt mit und verbindet sich selbst.
+				+ SVerticalBox::Slot()
+				.AutoHeight()
+				.Padding(0.0f, 0.0f, 0.0f, 12.0f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.Padding(0.0f, 0.0f, 8.0f, 0.0f)
+					[
+						SNew(SButton)
+						.Text(FText::FromString(TEXT("App \u00f6ffnen")))
+						.ToolTipText_Lambda([]()
+						{
+							const FString App = BcsAppLauncher::AppPath();
+							return FText::FromString(App.IsEmpty()
+								? FString(TEXT("Die App wurde am Standardort nicht gefunden. Pfad rechts eintragen."))
+								: FString::Printf(TEXT("Startet %s mit diesem Projekt. Die App verbindet sich von selbst."), *App));
+						})
+						.OnClicked_Lambda([]()
+						{
+							FString Error;
+							if (!BcsAppLauncher::Launch(Error))
+							{
+								UE_LOG(LogBaseClassStudio, Warning, TEXT("%s"), *Error);
+								FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Error));
+							}
+							return FReply::Handled();
+						})
+					]
+					+ SHorizontalBox::Slot()
+					.FillWidth(1.0f)
+					[
+						SNew(SEditableTextBox)
+						.Text(FText::FromString(BcsAppLauncher::ConfiguredAppPath()))
+						.HintText_Lambda([]()
+						{
+							const FString Found = BcsAppLauncher::AppPath();
+							return FText::FromString(Found.IsEmpty() ? FString(TEXT("Pfad zur App (.exe oder .app)")) : Found);
+						})
+						.ToolTipText(FText::FromString(TEXT("Pfad zur App. Leer lassen, wenn sie am Standardort des Installers liegt.")))
+						.OnTextCommitted_Lambda([](const FText& Text, ETextCommit::Type)
+						{
+							BcsAppLauncher::SetAppPath(Text.ToString());
+						})
 					]
 				]
 

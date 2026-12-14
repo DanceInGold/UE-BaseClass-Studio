@@ -12,6 +12,7 @@
     "generate.plan": { "params": { "$ref": "#/$defs/PlanParams" }, "result": { "$ref": "#/$defs/PlanResult" } },
     "generate.apply": { "params": { "$ref": "#/$defs/ApplyParams" }, "result": { "$ref": "#/$defs/ApplyResult" } },
     "editor.requestRestart": { "params": { "$ref": "#/$defs/RestartParams" }, "result": { "$ref": "#/$defs/RestartResult" } },
+    "editor.liveCoding": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/LiveCodingResult" } },
     "project.load": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ProjectFile" } },
     "project.save": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } }
   },
@@ -270,6 +271,13 @@
       "additionalProperties": false,
       "required": ["accepted"],
       "properties": { "accepted": { "type": "boolean" } }
+    },
+    "LiveCodingResult": {
+      "description": "started: Live Coding kompiliert jetzt, das Ergebnis zeigt der Editor. Nur mit der Fähigkeit liveCoding (Windows).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["started"],
+      "properties": { "started": { "type": "boolean" } }
     },
     "ProjectFile": {
       "description": "Der Arbeitsstand (.bcsproj) neben der .uproject. content ist null, solange es die Datei nicht gibt.",

@@ -27,7 +27,7 @@ import { spawnSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { findEngine, runLogged, UnrealSetupError } from './lib/unreal.mjs';
+import { findEngine, readProject, runLogged, UnrealSetupError } from './lib/unreal.mjs';
 import { askRetry, isLockError, isOwnPluginDir, replaceDir, runningEditorPid } from './lib/plugin-install.mjs';
 
 const PLUGIN = 'BaseClassStudio';
@@ -110,7 +110,8 @@ if (installDir) await waitForEditorClosed();
 let engine;
 if (!values['skip-build']) {
   try {
-    engine = findEngine(values.engine, 'pnpm build:plugin');
+    // Mit Projekt die Engine, zu der das Projekt gehört (EngineAssociation).
+    engine = findEngine(values.engine, 'pnpm build:plugin', { association: projectFile ? readProject(projectFile).engineAssociation : undefined });
   } catch (error) {
     if (error instanceof UnrealSetupError) fail(error.message, 2);
     throw error;

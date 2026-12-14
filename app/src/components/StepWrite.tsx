@@ -5,6 +5,7 @@ import { useStudio } from '../context';
 import { ConnectDialog } from './Connection';
 import { ModuleWarning, resolveTarget } from './TargetFolder';
 import { useProjectStore } from '../projectFile';
+import { BuildPanel } from './BuildPanel';
 
 const SKIP: Record<SkipReason, string> = {
   userOwned: 'gehört dir, bleibt unberührt',
@@ -29,6 +30,8 @@ export function StepWrite() {
   const [dialog, setDialog] = useState(false);
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [done, setDone] = useState<ApplyResult | null>(null);
+  /** Hat das letzte Schreiben Dateien angelegt oder entfernt? Dann braucht die IDE neue Projektdateien. */
+  const [newFiles, setNewFiles] = useState(false);
   const [overwriteEdited, setOverwriteEdited] = useState(false);
   const [busy, setBusy] = useState<'plan' | 'apply' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export function StepWrite() {
     try {
       const r = await bridge.request('generate.apply', { planId: plan.planId });
       setDone(r);
+      setNewFiles(plan.actions.some((a) => a.kind === 'createFile' || a.kind === 'removeFile'));
       setPlan(null);
       setSavedAs(null);
       // Vermerken, mit welchem Stand jede Klasse jetzt im Projekt liegt (für die Projektübersicht).
@@ -229,18 +233,19 @@ export function StepWrite() {
                 {savedAs && <p className="muted">Arbeitsstand gespeichert: <code>{savedAs}</code>. Checke die Datei mit ein, dann kann jeder im Team hier weitermachen.</p>}
                 {done.written.length > 0 && done.needsFullBuild && (
                   <p className="muted">
-                    Nächster Schritt: Editor schließen, das Projekt in deiner IDE bauen, Editor wieder öffnen. Die App verbindet sich danach von selbst wieder.
-                    Ein Neustart allein reicht nicht, weil Unreal geänderte Quelldateien beim Öffnen nicht selbst baut. Den Build direkt aus der App gibt es noch nicht.
+                    Nächster Schritt: unten „Bauen und Editor starten“. Ein Neustart allein reicht nicht, weil Unreal geänderte Quelldateien beim Öffnen nicht selbst baut.
                   </p>
                 )}
                 {done.written.length > 0 && !done.needsFullBuild && (
-                  <p className="muted">Es haben sich nur .cpp-Dateien geändert. Im Editor reicht Live Coding (Strg+Alt+F11).</p>
+                  <p className="muted">Es haben sich nur .cpp-Dateien geändert. Im Editor reicht Live Coding (Strg+Alt+F11 oder unten der Knopf).</p>
                 )}
               </div>
             )}
           </>
         )}
       </section>
+
+      <BuildPanel newFiles={newFiles} needsFullBuild={done ? done.needsFullBuild : true} />
       {dialog && <ConnectDialog onClose={() => setDialog(false)} />}
     </div>
   );

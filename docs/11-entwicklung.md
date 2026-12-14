@@ -121,6 +121,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
+| `pnpm unreal <befehl> [projekt]` | Unreal-Projekt bauen und starten: `info`, `projectfiles`, `build`, `start`, `stop`, `all`. Siehe unten |
 | `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`. Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
@@ -157,7 +158,30 @@ Gebaut wird mit `RunUAT BuildPlugin`, also ohne Projekt und nur gegen die Engine
 3. App im Browser (`pnpm dev`): im Fenster des Plugins den Entwicklermodus einschalten, „Link für den Browser kopieren“ wählen und den Link öffnen.
 4. In der App erscheinen Projektname, Engine-Version und die Blueprints des Projekts. Schritt „Schreiben“ legt die Dateien in `Source/<Modul>/<Ordner>` an.
 
-Nach dem Schreiben neuer Klassen muss das Projekt gebaut werden, bevor der Editor sie kennt: Editor schließen, in der IDE bauen, Editor öffnen. Den Build aus der App heraus gibt es noch nicht.
+Nach dem Schreiben neuer Klassen muss das Projekt gebaut werden, bevor der Editor sie kennt. Das geht in der Desktop-App im Schritt „Schreiben“ mit **Bauen und Editor starten** oder im Terminal mit `pnpm unreal all`.
+
+## Projekt bauen und starten (`pnpm unreal`)
+
+```text
+pnpm unreal info  "<Projekt>"      Projekt, Engine, Editor-Target, läuft der Editor?
+pnpm unreal projectfiles           Projektdateien für die IDE (Visual Studio, Xcode)
+pnpm unreal build                  <Projekt>Editor bauen, Log in out/unreal/<Projekt>-build.log
+pnpm unreal start                  Editor öffnen, losgelöst vom Terminal
+pnpm unreal stop                   Editor über das Plugin schließen und warten
+pnpm unreal all                    stop, projectfiles, build, start
+node update-tool.mjs <branch> "<Projekt>" --build --start    neuer Stand bis zum offenen Editor
+```
+
+Ohne Projekt nimmt das Skript das vom letzten Aufruf (dieselbe Merkdatei wie `update-tool.mjs`). Die Engine kommt aus `--engine`, `UE_ROOT` oder der `EngineAssociation` der `.uproject`: bei einer Version wie `5.8` aus der Liste des Epic Games Launchers, bei einer GUID (selbst gebaute Engine) aus der Registry (Windows) bzw. `Install.ini` (macOS).
+
+| | Windows | macOS |
+|---|---|---|
+| Build-Skript | `Engine/Build/BatchFiles/Build.bat` | `Engine/Build/BatchFiles/Mac/Build.sh` |
+| Projektdateien | `Build.bat -projectfiles -project=… -game` | `Build.sh -projectfiles -project=… -game` (Xcode) |
+| Editor | `Engine/Binaries/Win64/UnrealEditor.exe` | `Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor` |
+| Voraussetzung | Visual Studio 2022 oder Build Tools | Xcode mit Kommandozeilen-Werkzeugen |
+
+Am Ende eines fehlgeschlagenen Builds fasst das Skript die Compiler-Fehler zusammen (MSVC- und Clang-Format, Parser in `packages/core/src/buildlog.ts`). Die Desktop-App macht dasselbe in Rust (`app/src-tauri/src/unreal.rs`), damit sie ohne Node läuft. Wer Pfade oder Argumente ändert, ändert beide.
 
 Die Tests des Plugins (`BaseClassStudio.*` im Session Frontend unter Automation) prüfen mit denselben Erwartungswerten wie `packages/core`, dass Plugin und App die Prüfsumme gleich berechnen und dass kein Pfad aus dem Projekt herausführt.
 

@@ -24,5 +24,11 @@ public class BaseClassStudio : ModuleRules
 			"Projects",
 			"WebSocketNetworking",
 		});
+
+		// Live Coding gibt es nur, wo Unreal es baut (Windows). Sonst meldet das Plugin die Faehigkeit nicht.
+		if (Target.bWithLiveCoding)
+		{
+			PrivateDependencyModuleNames.Add("LiveCoding");
+		}
 	}
 }

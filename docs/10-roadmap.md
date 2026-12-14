@@ -1,13 +1,13 @@
 # 10 Roadmap
 
-Stand: 13.12.2026. Meilensteine bauen aufeinander auf. Jeder endet mit etwas Benutzbarem.
+Stand: 14.12.2026. Meilensteine bauen aufeinander auf. Jeder endet mit etwas Benutzbarem.
 
 ```mermaid
 flowchart LR
     M0[M0 Konzept ✓] --> M1[M1 Kern ✓]
     M1 --> M2[M2 Verbindung<br/>fast fertig]
     M2 --> T[Terminal-Runde<br/>PRs 26–29]
-    T --> B[M2b Build und Start<br/>aus dem Tool]
+    T --> B[M2b Build und Start<br/>aus dem Tool ✓]
     B --> TS[Turmsystem-Runde<br/>Funktionen und Fähigkeiten]
     TS --> V1[M4a Turmsystem-Ansicht<br/>+ Steuerpult]
     V1 --> M3[M3 Blueprint-Integration]
@@ -27,9 +27,9 @@ Für alles gilt weiter: läuft gleichwertig unter Windows und macOS ([ADR 0006](
 |---|---|---|---|---|
 | M0 | Konzept | ✓ | | |
 | M1 | Kern: Generator, Presets, Offline-App | ✓ | | |
-| M2 | Verbindung App und Plugin | ✓ bis auf Build aus der App | | M1 |
+| M2 | Verbindung App und Plugin | ✓ | | M1 |
 | – | Terminal-Runde (Kamera, Werteliste, Editor-Komfort, Preset-Doku) | 4 offene PRs | S | |
-| M2b | **Projektdateien, Build und Editor-Start aus dem Tool** | teilweise da (Skripte) | M | M2 |
+| M2b | **Projektdateien, Build und Editor-Start aus dem Tool** | umgesetzt, Test in Unreal offen | M | M2 |
 | – | **Turmsystem-Runde: Funktionen und Fähigkeiten vervollständigen** | neu, Umfang noch offen | M | M2b |
 | M4a | **Turmsystem-Ansicht in der App** und Steuerpult im Spiel | neu | M | M2b hilfreich |
 | M3 | Blueprint-Integration | offen | L | M2b |
@@ -76,6 +76,19 @@ Dazu: Matrix-Build einmal unter Windows mit UE 5.8 (`pnpm build:matrix`), der st
 ---
 
 ## M2b Projektdateien, Build und Editor-Start aus dem Tool (M)
+
+> **Umgesetzt** (14.12.2026), wartet auf den Test mit echtem Unreal unter Windows und macOS:
+>
+> | Teil | Wo |
+> |---|---|
+> | Kommandozeile `pnpm unreal info\|projectfiles\|build\|start\|stop\|all`, `update-tool.mjs --build --start` | `scripts/unreal.mjs`, `scripts/lib/unreal.mjs` |
+> | Engine aus `EngineAssociation` (Launcher-Liste, Registry, `Install.ini`) | `scripts/lib/unreal.mjs`, `app/src-tauri/src/unreal.rs` |
+> | Desktop-App: Karte „Bauen und starten“ im Schritt „Schreiben“, Log zeilenweise, Abbrechen, Engine-Ordner einstellbar | `app/src/components/BuildPanel.tsx`, `app/src/buildFlow.ts`, Tauri-Befehle `unreal_*` |
+> | Fehler nach Klasse (MSVC, Clang, UHT, Linker) | `packages/core/src/buildlog.ts` |
+> | Live Coding über das Plugin (`editor.liveCoding`, nur Windows) | `BcsBridgeServer.cpp` |
+> | Plugin öffnet die App mit dem Projekt (`--project`) | `BcsAppLauncher.cpp`, Fenster **Tools > BaseClass Studio** |
+>
+> Offen: Startet das Plugin die App, während sie schon läuft, öffnet Windows ein zweites Fenster und macOS holt die laufende App nur nach vorn, ohne das Projekt zu wechseln.
 
 Ziel: Nach „Schreiben“ ein Knopf, der alles bis zum offenen Editor erledigt. Heute sind das in der Anleitung [Neue Versionen testen](anleitungen/neue-versionen-testen.md) die Schritte B1, B7 und B8 von Hand.
 

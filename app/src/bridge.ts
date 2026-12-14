@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TOOL_VERSION } from '@bcs/core';
 import { BridgeClient, type BridgeStatus, type Credentials, type HelloResult, type MethodName, type Methods } from '@bcs/protocol';
 import type { Action } from './state';
-import { isDesktop, readSession } from './platform';
+import { isDesktop, launchProject, readSession } from './platform';
 
 /** Wie die App an Port und Token kommt. */
 export type ConnectRequest =
@@ -136,10 +136,20 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
     if (started.current) return;
     started.current = true;
     const link = fromLink();
-    const request = link ?? remembered();
-    if (request) {
-      void connect(request, !link).catch((e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}` }));
-    }
+    const fallback = () => {
+      const request = link ?? remembered();
+      if (request) {
+        void connect(request, !link).catch((e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}` }));
+      }
+    };
+    if (!isDesktop || link) return fallback();
+    // Vom Plugin geöffnet (--project): mit diesem Projekt verbinden, nicht mit dem letzten (FR-E07).
+    void launchProject()
+      .then((projectDir) => {
+        if (!projectDir) return fallback();
+        void connect({ kind: 'project', projectDir }).catch((e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}` }));
+      })
+      .catch(fallback);
   }, [connect, dispatch]);
 
   // Der Link kann auch in ein schon offenes Fenster eingefügt werden. Dann lädt die Seite nicht neu.

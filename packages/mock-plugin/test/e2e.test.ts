@@ -328,6 +328,13 @@ describe('Binär-Frames wie vom WebSocket-Server in Unreal', () => {
 });
 
 describe('Neustart des Editors (FR-E02)', () => {
+  it('stößt Live Coding an, wenn das Plugin es kann', async () => {
+    const c = client();
+    await c.connect();
+    expect(c.hello?.capabilities).toContain('liveCoding');
+    expect(await c.request('editor.liveCoding', {})).toEqual({ started: true });
+  });
+
   it('verbindet sich danach von selbst wieder, mit neuem Token', async () => {
     const seen: BridgeStatus[] = [];
     const events: string[] = [];
