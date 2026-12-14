@@ -24,7 +24,7 @@ function put(path, content = '') {
 /** Eine Engine, deren Build-Skript nur eine Compiler-Meldung ausgibt und mit Exit 6 endet. */
 function fakeEngine(dir) {
   if (process.platform === 'win32') {
-    put(join(dir, 'Engine', 'Build', 'BatchFiles', 'Build.bat'), '@echo off\r\necho Building %1 %2 %3\r\necho C:\\P\\Source\\Ship\\Systems\\BcsTurretBase.cpp(12): error C2065: \'Foo\': undeclared identifier\r\nexit /b 6\r\n');
+    put(join(dir, 'Engine', 'Build', 'BatchFiles', 'Build.bat'), '@echo off\r\necho Building %~1 %~2 %~3\r\necho C:\\P\\Source\\Ship\\Systems\\BcsTurretBase.cpp(12): error C2065: \'Foo\': undeclared identifier\r\nexit /b 6\r\n');
   } else {
     const sub = process.platform === 'darwin' ? 'Mac' : 'Linux';
     put(join(dir, 'Engine', 'Build', 'BatchFiles', sub, 'Build.sh'), 'echo "Building $1 $2 $3"\necho "/P/Source/Ship/Systems/BcsTurretBase.cpp:12:3: error: use of undeclared identifier \'Foo\'"\nexit 6\n');
