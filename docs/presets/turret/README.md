@@ -109,7 +109,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
 | Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingEjectDelay` (0 s), `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
-| Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd, alle zugleich) | *Turret › Fire* |
+| Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd pro Socket, alle zugleich). Einträge auf einem Socket lösen zusammen aus | *Turret › Fire* |
 | selbst auslösen | `bAutoFire` an | *Turret › Fire* |
 | Mesh fliegt zum Kontakt | `ProjectileMesh`, `ProjectileScale`, `ProjectileRotation`, `ProjectileTrail`, `ProjectileSpeed` (20000 cm/s) | *Turret › Projectile* |
 | Trefferchance stehend / bewegt | `HitChanceStationary` (0,9), `HitChanceMoving` (0,6), `StationarySpeed` (50 cm/s) | *Turret › Hit Chance* |

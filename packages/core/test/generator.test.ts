@@ -1189,6 +1189,17 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
     expect(cpp).toContain('TEXT("bcs.Turret.Effect")');
   });
 
+  it('löst Einträge auf demselben Socket zusammen aus, abwechselnd pro Socket', () => {
+    const { cpp, h } = build([]);
+    expect(h).toContain('TArray<TArray<int32>> CollectPoints(ETurretSocketType Type) const;');
+    const fire = cpp.slice(cpp.indexOf('bool UTurretComponentBase::Fire()'), cpp.indexOf('void UTurretComponentBase::PlayRecoilFor'));
+    expect(fire).toContain('CollectPoints(ETurretSocketType::EffectPoint)');
+    expect(fire).toContain('for (const int32 Entry : Points[Slot])');
+    expect(fire).toContain('Slot != ShotCounter % Points.Num()');
+    const same = cpp.slice(cpp.indexOf('bool UTurretComponentBase::IsSameSocket'));
+    expect(same).toContain('SocketStates[A].SocketName == SocketStates[B].SocketName');
+  });
+
   it('wirft Hülsen auf Wunsch verzögert aus', () => {
     const { cpp, h } = build([]);
     expect(h).toContain('float CasingEjectDelay = 0.f;');
