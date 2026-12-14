@@ -195,6 +195,7 @@ flowchart LR
     tu_heat[Turmsystem: Überhitzung] --> tu_fire
     tu_shot[Turmsystem: Projektil und Trefferchance] --> tu_fire
     tu_zones[Turmsystem: Sperrzonen] --> tu_core
+    tu_range[Turmsystem: Reichweite] --> tu_core
     tu_debug[Turmsystem: Debug und Konsolenbefehle] --> tu_core
     p_over[Energie: Überlast-Abschaltung] --> p_load[Energie: Verbraucher-Last]
     p_over --> p_out[Energie: Leistung]
@@ -336,8 +337,8 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
   "label": "Turmsystem",
   "version": 4,
   "standardGrundtyp": "SceneComponent",
-  "funktionen": ["tu_core", "tu_fire", "tu_ammo", "tu_heat", "tu_zones", "tu_debug"],
-  "standardAktiv": ["sys_state", "sys_power", "tu_core", "tu_fire", "tu_ammo", "tu_zones", "tu_debug"],
+  "funktionen": ["tu_core", "tu_fire", "tu_ammo", "tu_heat", "tu_zones", "tu_range", "tu_debug"],
+  "standardAktiv": ["sys_state", "sys_power", "tu_core", "tu_fire", "tu_ammo", "tu_zones", "tu_range", "tu_debug"],
   "empfohleneModule": [],
   "multiplayer": { "status": "eingeschraenkt", "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt." }
 }

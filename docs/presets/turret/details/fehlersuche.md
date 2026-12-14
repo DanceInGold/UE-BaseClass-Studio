@@ -15,7 +15,9 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | Nickachse kippt ganz nach oben oder unten, während der Turm sich zu einem Ziel hinter ihm dreht | behoben ab `tu_core` v8: die Höhe wird über der Turmebene gerechnet, nicht in der Nickebene. Klasse neu erzeugen |
 | Schiff ruckelt oder driftet, wenn der Turm dreht | Turmteile nicht physikneutral. `bcs.Turret.Physics` zeigt `can move the actor`, siehe [Physik](physik.md) |
 | `bcs.Turret.Aim` lehnt ab | Actor nicht in der Liste des Erfassungssystems. `bcs.Turret.Targets` zeigt die erlaubten |
-| löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, Sperrzone, nicht ausgerichtet |
+| löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, außer Reichweite, Sperrzone, nicht ausgerichtet |
+| reagiert nicht auf ein erfasstes Ziel | weiter als `MaxRange`. `bcs.Turret.Range` zeigt Entfernung und *in range*, `bcs.Turret.Range 0` hebt die Grenze auf |
+| Nickachse zeigt zu hoch, Geschosse fliegen zu weit | Projektil schneller als `GetLaunchSpeed()`, oder ohne Schwerkraft: `RangeElevation` auf *Direct*. Siehe [Reichweite](reichweite.md) |
 | kein Projektil zu sehen | `ProjectileMesh` leer, oder Schuss ohne Ziel und `bRequireAim` aus: fliegt dann geradeaus. `bcs.Turret.Shots` |
 | Treffer explodiert in der Mitte des Kontakts | Kontakt hat keine Kollision auf *Visibility*. Kollision an, oder `HitSpread` kleiner |
 | trifft nie oder immer | `bcs.Turret.Shots` zeigt Tempo und Chance. Zum Testen `bcs.Turret.Chance 1` bzw. `0` |

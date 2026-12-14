@@ -1,6 +1,6 @@
 # 🗼 Turmsystem
 
-> Richtet bewegliche Teile (Drehkranz, Wiege, Rohre, Klappen) auf ein erfasstes Ziel aus und löst aus, mit Munition, Hitze, Sperrzonen und optionaler Kamera.
+> Richtet bewegliche Teile (Drehkranz, Wiege, Rohre, Klappen) auf ein erfasstes Ziel aus und löst aus, mit Reichweite, Munition, Hitze, Sperrzonen und optionaler Kamera.
 
 | Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
 |---|---|---|---|:-:|---|
@@ -16,6 +16,7 @@
 - **Nur erfasste Ziele:** nimmt ausschließlich Actors aus der Liste eines [Erfassungssystems](../detection/README.md).
 - **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, [Hülsen](details/huelsen.md) als Static Mesh am Auswurf, Effekte (Niagara, Volumen, Actor), Munition, Überhitzung.
 - **Projektil und Trefferchance:** ein Mesh fliegt zum Kontakt, Treffer oder Fehlschuss nur per Wahrscheinlichkeit (stehend, bewegt mit exponentiellem Abfall, besser mit jedem Schuss), Einschlag mit Niagara oder VDB, Meldung ans Terminal. Siehe [Projektil und Trefferchance](details/projektil-und-trefferchance.md).
+- **Reichweite:** einstellbare `MaxRange`, Ziele weiter weg ignoriert es oder verfolgt sie ohne auszulösen. Die Nickachse hebt sich im ballistischen Bogen, siehe [Reichweite](details/reichweite.md).
 - **Sperrzonen:** Bereiche, in die es nicht zeigt oder in denen es nicht auslöst.
 - **Kamera:** mit dem Baustein `cam` ein Bild für die [Kamerasicht](../terminal_content/details/kamerasicht.md).
 
@@ -28,15 +29,17 @@ flowchart LR
     X -- nein --> F{"Auswahl folgen?<br/>bFollowDetectionSelection"}
     F -- ja --> A
     F -- nein --> R["nach ReturnToRestDelay<br/>zurück in Ruhelage"]
-    A --> Z{Sperrzone?}
+    A --> M{"in Reichweite?<br/>MaxRange"}
+    M -- nein --> R
+    M -- ja --> Z{Sperrzone?}
     Z -- frei --> Fire["Fire: Effekt, Rückstoß,<br/>Hülse, Projektil"]
     Fire --> P{"Trefferchance<br/>würfeln"}
     P -- Treffer --> H["Einschlag am Kontakt"]
-    P -- Fehlschuss --> M["fliegt daneben vorbei"]
+    P -- Fehlschuss --> MS["fliegt daneben vorbei"]
 
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
-    class L,X,F,R,Z,P,M s
+    class L,X,F,R,M,Z,P,MS s
     class A,Fire,H go
 ```
 
@@ -81,7 +84,8 @@ flowchart LR
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
-| **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics` |
+| **Reichweite** `tu_range` | ✓ | `MaxRange`, `RangeElevation`, `OutOfRangeMode`, `IsInRange`, `IsTargetInRange`, `GetRangeTo`, `GetElevationLift`, `GetLaunchSpeed`, `LogRange` |
+| **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Reichweite, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics` |
 | **Kamera für Terminal** `cam` | | allgemeiner Baustein, siehe [Kamera](details/kamera.md) |
 
 Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Ziele immer vom Erfassungssystem.
@@ -113,6 +117,9 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Einschlag und Fehlschuss | `HitEffect`, `MissEffect` (Niagara, Volumen, Actor), `HitSpread` (0,3), `MissDistanceMin` (100 cm), `MissDistanceMax` (600 cm), `MissFlyOn` (5000 cm), `HitDamage` (0) | *Turret › Impact* |
 | Magazin und Nachladen | `MaxAmmo` (30), `ReloadTime` (3 s), `bAutoReload` | *Turret › Ammo* |
 | Hitze | `HeatPerShot` (0,08), `CoolingRate` (0,25), `CooledBelow` (0,3) | *Turret › Heat* |
+| maximale Reichweite | `MaxRange` (10000 cm, 0 = unbegrenzt) | *Turret › Range* |
+| Nickachse an Entfernung anpassen | `RangeElevation`: *Ballistic* (Standard, Bogen) oder *Direct* | *Turret › Range* |
+| Ziel außer Reichweite | `OutOfRangeMode`: *Ignore* (Ruhelage) oder *Track* (verfolgen, nicht auslösen) | *Turret › Range* |
 | Bereich sperren (z. B. Brücke) | `BlockZones`: `YawFrom`, `YawTo`, `PitchFrom`, `PitchTo`, Modus | *Turret › Zones* |
 
 ## Konsole und Debug
@@ -133,10 +140,11 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Impact <hit\|miss>` | `HitEffect` am Ziel / `MissEffect` daneben, ohne auszulösen |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
+| `bcs.Turret.Range [cm\|arc\|direct\|ignore\|track]` | Reichweite setzen oder umschalten, dann pro erfasstem Actor Entfernung, in Reichweite, Winkel |
 | `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Kamera (mit `cam`) |
-| `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Ziellinie, Projektile im Flug (grün Treffer, rot Fehlschuss) und Chance über dem Ziel |
+| `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Reichweitenkreis und Flugbogen, Ziellinie, Projektile im Flug (grün Treffer, rot Fehlschuss) und Chance über dem Ziel |
 
-Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTurret()` und `LogShots()`. Nicht in Shipping-Builds.
+Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTurret()`, `LogRange()` und `LogShots()`. Nicht in Shipping-Builds.
 
 ## Mehr dazu
 
@@ -147,6 +155,7 @@ Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints 
 | [Physik](details/physik.md) | warum der Turm das Schiff nicht bewegt, Einstellungen, Lösung im Editor |
 | [Ziele und Auslösen](details/ziele-und-ausloesen.md) | Zielregeln, Sperrzonen, Auslöse-Kette, Rückstoß pro Rohr |
 | [Projektil und Trefferchance](details/projektil-und-trefferchance.md) | Mesh zum Kontakt, Wahrscheinlichkeit, Einschlag, Meldung ans Terminal |
+| [Reichweite](details/reichweite.md) | `MaxRange`, Nickachse im ballistischen Bogen, Ziel außer Reichweite, Mündungsgeschwindigkeit |
 | [Hülsen am Auswurf](details/huelsen.md) | Static Mesh pro Auswurf, erst ohne Kollision, dann aufs Deck |
 | [Effekte](details/effekte.md) | Niagara, Volumen (VDB) oder Actor an Mündung und Auswurf |
 | [Kamera](details/kamera.md) | `SOCKET_Camera`, Gizmo im Viewport, Kamerasicht im Terminal |
