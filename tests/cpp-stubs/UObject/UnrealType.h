@@ -59,6 +59,13 @@ public:
 	void SetPropertyValue_InContainer(void*, float, int32 ArrayIndex = 0) const {}
 };
 
+class FDoubleProperty : public FNumericProperty
+{
+public:
+	double GetPropertyValue_InContainer(const void*, int32 ArrayIndex = 0) const { return 0.0; }
+	void SetPropertyValue_InContainer(void*, double, int32 ArrayIndex = 0) const {}
+};
+
 /** Sucht ein Feld eines bestimmten Typs per Name. */
 template <typename T>
 T* FindFProperty(const UStruct* Owner, FName FieldName) { return nullptr; }

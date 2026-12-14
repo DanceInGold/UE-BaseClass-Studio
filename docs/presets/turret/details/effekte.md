@@ -7,7 +7,7 @@ Jeder Austrittspunkt und jeder Auswurf hat ein Dropdown **`EffectType`** (am Aus
 | Effektart | Wofür | Felder |
 |---|---|---|
 | **Niagara system** (Standard) | Mündungsfeuer, Funken, Rauch als Partikel | `Effect` |
-| **Volume (VDB as Sparse Volume Texture)** | gebackene Volumen-Simulation (Houdini, EmberGen, Blender) als `.vdb`-Sequenz | `VolumeMaterial`, `VolumeFrameRate`, `VolumeStartFrame`, `VolumeEndFrame`, `VolumeDuration`, `bVolumeLoop`, `VolumeTransform` |
+| **Volume (VDB as Sparse Volume Texture)** | gebackene Volumen-Simulation (Houdini, EmberGen, Blender) als `.vdb`-Sequenz | `VolumeMaterial`, `VolumeFrameRate`, `VolumeStartFrame`, `VolumeEndFrame`, `VolumeDuration`, `bVolumeLoop`, `MaxVolumes`, `VolumeTransform` |
 | **Actor** | jede andere gebackene Simulation, z. B. *Geometry Cache* (Alembic) | `EffectActor`, `bAttachEffectActor`, `EffectActorLifeSpan` |
 | **No effect (sound only)** | nur Sound | – |
 
@@ -22,7 +22,33 @@ Der Effekt bei Überhitzung (`OverheatEffect`) ist immer ein Niagara-System. Ein
 | 3 | am Socket `EffectType` = *Volume*, `VolumeMaterial` = dieses Material, `VolumeEndFrame` = letzte Frame-Nummer, `VolumeFrameRate` = Bildrate der Simulation |
 | 4 | `VolumeTransform` verschiebt, dreht, skaliert relativ zum Socket |
 
-Beim ersten Auslösen entsteht pro Socket ein *Heterogeneous Volume Component*, der die Frames abspielt und nach `VolumeDuration` (0 = einmal Start bis Ende) ausblendet. Er wird per Name und Reflection angesprochen, das Modul braucht keine weitere Abhängigkeit.
+Jedes Auslösen spielt einen *Heterogeneous Volume Component* vom Startframe ab und blendet ihn nach `VolumeDuration` aus (0 = einmal Start bis Ende). Er wird per Name und Reflection angesprochen, das Modul braucht keine weitere Abhängigkeit.
+
+## Jedes Auslösen zeigt den Effekt
+
+Ist der Effekt länger als der Abstand zweier Schüsse, laufen mehrere gleichzeitig. Kein Auslösen wird verschluckt.
+
+```mermaid
+flowchart LR
+    S["Auslösen"] --> T{"Effektart"}
+    T -- Niagara --> N["neue Komponente<br/>ohne Pool, ohne Vorab-Culling"]
+    T -- Volumen --> F{"freies Volumen<br/>am Socket?"}
+    F -- ja --> P["von vorn abspielen"]
+    F -- nein --> M{"weniger als<br/>MaxVolumes?"}
+    M -- ja --> C["neues anlegen"] --> P
+    M -- nein --> O["ältestes neu starten"] --> P
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class T,F,M,N,P,C,O s
+    class S go
+```
+
+| Einstellung (Eintrag › *Effect*) | Standard | Wirkung |
+|---|---|---|
+| `MaxVolumes` | 4 | so viele Volumen spielen an diesem Socket gleichzeitig. Faustregel: Dauer × `FireRate` aufgerundet, z. B. 89 Frames bei 60 fps (1,5 s) × 2/s = 3 |
+
+Neu gestartet wird über die Blueprint-Funktionen des Components: `SetPlaying(false)`, `SetFrame(Start)`, `Play()`. Fehlen sie in einer Engine-Version, setzt das Turmsystem die Felder direkt.
 
 ## Actor einrichten
 
@@ -56,10 +82,13 @@ Bewegt wird die Niagara-Komponente bzw. der Actor. Partikel im *Local Space* geh
 
 ## Testen
 
-`bcs.Turret.Effect <Socket|all>` spielt Effekt und Sound ab, ohne auszulösen. Mit `bcs.Turret.Debug 1` erscheinen zurückfallende Effekte als Punkte (rot am Socket, magenta losgelassen), `bcs.Turret.List` zählt sie.
+`bcs.Turret.Effect <Socket|all>` spielt Effekt und Sound ab, ohne auszulösen. `bcs.Turret.Effects` zählt pro Socket: ausgelöst, gestartet, verpasst, und wie viele Volumen gerade spielen. Mit `bcs.Turret.Debug 1` erscheinen zurückfallende Effekte als Punkte (rot am Socket, magenta losgelassen), `bcs.Turret.List` zählt sie.
 
 | Problem | Abhilfe |
 |---|---|
 | kein Effekt | `EffectType` passt nicht zum gefüllten Feld, `Effect` leer, oder `Niagara` fehlt in der `.Build.cs` |
 | Volumen unsichtbar | Material nicht *Volume*, `VolumeEndFrame` < `VolumeStartFrame`, oder `VolumeTransform` setzt es woandershin |
 | Log `has no HeterogeneousVolumeComponent` | Engine-Version passt nicht |
+| Effekt nur bei manchen Schüssen (vor `tu_core` v10) | Klasse neu erzeugen. `bcs.Turret.Effects` zeigt dann ausgelöst = gestartet |
+| Volumen startet mitten in der Sequenz neu | alle `MaxVolumes` belegt, das älteste wurde neu gestartet. `MaxVolumes` erhöhen |
+| `missed` > 0 bei Niagara, Log `did not spawn` | *Effect Type* des Systems begrenzt Instanzen, Distanz oder Budget. Dort *Max System Instances* bzw. *Cull* anpassen |

@@ -23,5 +23,6 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | trifft nie oder immer | `bcs.Turret.Shots` zeigt Tempo und Chance. Zum Testen `bcs.Turret.Chance 1` bzw. `0` |
 | Terminal meldet keine Treffer | `bcs.Terminal.Shots` zeigt, wie viele Turmsysteme melden. Turm braucht `tu_shot`, Terminal `tm_aim` |
 | keine Effekte | [Effekte › Testen](effekte.md#testen) |
+| Effekt (Niagara oder Volumen) nur bei jedem zweiten oder dritten Auslösen | behoben ab `tu_core` v10: jedes Auslösen startet einen eigenen Effekt. Klasse neu erzeugen, mit `bcs.Turret.Effects` prüfen, siehe [Effekte](effekte.md#jedes-auslösen-zeigt-den-effekt) |
 | Kamerasicht schwarz | Baustein `cam` an? Zustand *Online*? `bcs.Turret.Camera log` |
 | Projekt baut nicht | `Niagara` fehlt in der `.Build.cs` |

@@ -1182,11 +1182,51 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
     // Volumen über den Heterogeneous Volume Component der Engine, ohne zusätzliche Modul-Abhängigkeit
     expect(cpp).toContain('TEXT("/Script/Engine.HeterogeneousVolumeComponent")');
     expect(cpp).toContain('Created->SetMaterial(0, Config.VolumeMaterial);');
-    expect(cpp).toContain('SetVolumeBool(Volume, TEXT("bPlaying"), true);');
-    expect(cpp).toContain('Runtime.Volume->SetVisibility(false);');
+    expect(cpp).toContain('SetVolumeBool(Volume, TEXT("SetPlaying"), TEXT("bPlaying"), true);');
+    expect(cpp).toContain('Volume->SetVisibility(false);');
     expect(cpp).toContain('World->SpawnActor<AActor>(Config.EffectActor');
     expect(h).toContain('int32 PlaySocketEffect(FName Socket);');
     expect(cpp).toContain('TEXT("bcs.Turret.Effect")');
+  });
+
+  it('wirft Hülsen auf Wunsch verzögert aus', () => {
+    const { cpp, h } = build([]);
+    expect(h).toContain('float CasingEjectDelay = 0.f;');
+    expect(h).toContain('int32 GetPendingEjectionCount() const;');
+    const fire = cpp.slice(cpp.indexOf('bool UTurretComponentBase::Fire()'), cpp.indexOf('void UTurretComponentBase::PlayRecoilFor'));
+    expect(fire).toContain('PendingEjectTimes.Add(CasingEjectDelay);');
+    expect(fire).toContain('EjectAt(Index);');
+    const update = cpp.slice(cpp.indexOf('void UTurretComponentBase::UpdateCasings'));
+    expect(update).toContain('EjectAt(Point);');
+    // Der Konsolenbefehl wirft sofort aus
+    const eject = cpp.slice(cpp.indexOf('int32 UTurretComponentBase::EjectCasing'), cpp.indexOf('int32 UTurretComponentBase::GetCasingCount'));
+    expect(eject).not.toContain('PendingEject');
+  });
+
+  it('startet Effekte bei jedem Auslösen neu, auch wenn der letzte noch läuft', () => {
+    const { cpp, h, shared } = build([]);
+    // Niagara: eigene Komponente pro Auslösen, ohne Pool und ohne Vorab-Culling
+    expect(cpp).toContain('EAttachLocation::SnapToTarget, true, true, ENCPoolMethod::None, false);');
+    // Volumen: Vorrat pro Socket statt einer wiederverwendeten Komponente
+    expect(shared).toContain('TArray<TObjectPtr<UPrimitiveComponent>> Volumes;');
+    expect(shared).toContain('int32 MaxVolumes = 4;');
+    expect(shared).not.toContain('TObjectPtr<UPrimitiveComponent> Volume = nullptr;');
+    const play = cpp.slice(cpp.indexOf('void UTurretComponentBase::PlayVolumeEffect'), cpp.indexOf('UPrimitiveComponent* UTurretComponentBase::CreateVolume'));
+    expect(play).toContain('Runtime.Volumes.Num() < FMath::Max(Config.MaxVolumes, 1)');
+    expect(play).toContain('RestartVolume(Volume, Config);');
+    // Neustart über die Blueprint-Funktionen der Engine: erst stoppen, Startframe setzen, dann Play
+    const restart = cpp.slice(cpp.indexOf('void UTurretComponentBase::RestartVolume'));
+    const stop = restart.indexOf('TEXT("SetPlaying"), TEXT("bPlaying"), false');
+    const frame = restart.indexOf('TEXT("SetFrame"), TEXT("Frame")');
+    const start = restart.indexOf('CallVolumeFunction(Volume, TEXT("Play")');
+    expect(stop).toBeGreaterThanOrEqual(0);
+    expect(frame).toBeGreaterThan(stop);
+    expect(start).toBeGreaterThan(frame);
+    expect(cpp).toContain('Object->ProcessEvent(Function, Params.GetData());');
+    // Zähler und Konsolenbefehl zum Prüfen
+    expect(h).toContain('void LogEffects() const;');
+    expect(cpp).toContain('TEXT("bcs.Turret.Effects")');
+    expect(cpp).toContain('++Runtime.EffectsStarted;');
   });
 
   it('bietet nur Meshes und Sockets unter dem Turm-Component zur Auswahl an', () => {

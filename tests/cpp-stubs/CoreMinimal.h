@@ -342,6 +342,9 @@ public:
 	void Init(const T&, int32) {}
 	void Reserve(int32) {}
 	void SetNum(int32) {}
+	void SetNumZeroed(int32) {}
+	T* GetData() { return Data; }
+	const T* GetData() const { return Data; }
 	void Sort() {}
 	bool operator==(const TArray&) const { return true; }
 	bool operator!=(const TArray&) const { return false; }
