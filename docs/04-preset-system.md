@@ -193,6 +193,7 @@ flowchart LR
     tu_fire[Turmsystem: Auslösen] --> tu_core[Turmsystem: Teile, Sockets und Ausrichtung]
     tu_ammo[Turmsystem: Munition und Nachladen] --> tu_fire
     tu_heat[Turmsystem: Überhitzung] --> tu_fire
+    tu_shot[Turmsystem: Projektil und Trefferchance] --> tu_fire
     tu_zones[Turmsystem: Sperrzonen] --> tu_core
     tu_range[Turmsystem: Reichweite] --> tu_core
     tu_debug[Turmsystem: Debug und Konsolenbefehle] --> tu_core

@@ -9,4 +9,5 @@ class UNiagaraFunctionLibrary
 {
 public:
 	static UNiagaraComponent* SpawnSystemAttached(UNiagaraSystem* SystemTemplate, USceneComponent* AttachToComponent, FName AttachPointName, FVector Location, FRotator Rotation, EAttachLocation::Type LocationType, bool bAutoDestroy, bool bAutoActivate = true) { return nullptr; }
+	static UNiagaraComponent* SpawnSystemAtLocation(const UObject* WorldContextObject, UNiagaraSystem* SystemTemplate, FVector Location, FRotator Rotation = FRotator(), FVector Scale = FVector(1.0, 1.0, 1.0), bool bAutoDestroy = true, bool bAutoActivate = true) { return nullptr; }
 };

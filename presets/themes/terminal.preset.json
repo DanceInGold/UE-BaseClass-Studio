@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "terminal",
   "label": "Terminal",
-  "beschreibung": "Bedienpult wie ein Computer: fest positionierte Fenster, die sich nicht schließen lassen, aber per Reiter, Taste, Blueprint oder Konsole ihren Inhalt wechseln. Die Inhalte (Karte, Lage, Status, …) sind eigene Klassen aus dem Preset Terminal-Inhalt. Hält die gemeinsame Auswahl eines Kontakts für alle Fenster und übergibt ihn an das Turmsystem. Liest Werte per Name und hängt an keiner bestimmten Klasse.",
+  "beschreibung": "Bedienpult wie ein Computer: fest positionierte Fenster, die sich nicht schließen lassen, aber per Reiter, Taste, Blueprint oder Konsole ihren Inhalt wechseln. Die Inhalte (Karte, Lage, Status, …) sind eigene Klassen aus dem Preset Terminal-Inhalt. Hält die gemeinsame Auswahl eines Kontakts für alle Fenster und übergibt ihn an das Turmsystem, das Treffer und Fehlschüsse zurückmeldet. Liest Werte per Name und hängt an keiner bestimmten Klasse.",
   "standardGrundtyp": "UserWidget",
   "beispielName": "TerminalWidget",
   "klassenGruppe": "UI",

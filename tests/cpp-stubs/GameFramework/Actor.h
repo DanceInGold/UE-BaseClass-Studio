@@ -7,6 +7,7 @@ struct FActorTickFunction { bool bCanEverTick = false; ETickingGroup TickGroup =
 class USceneComponent;
 class UPrimitiveComponent;
 class AController;
+struct FCollisionQueryParams;
 class UDamageType;
 
 class AActor : public UObject
@@ -25,6 +26,10 @@ public:
 	virtual void GetSimpleCollisionCylinder(float& CollisionRadius, float& CollisionHalfHeight) const {}
 	bool Destroy() { return true; }
 	FVector GetVelocity() const { return FVector(); }
+	void GetActorBounds(bool bOnlyCollidingComponents, FVector& Origin, FVector& BoxExtent, bool bIncludeFromChildActors = false) const {}
+	bool ActorLineTraceSingle(FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel TraceChannel, const FCollisionQueryParams& Params) const { return false; }
+	void SetActorScale3D(const FVector&) {}
+	AController* GetInstigatorController() const { return nullptr; }
 	bool SetActorRotation(const FRotator&) { return true; }
 	bool HasAuthority() const { return true; }
 	bool ActorHasTag(FName) const { return false; }

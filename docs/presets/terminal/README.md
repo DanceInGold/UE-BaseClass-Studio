@@ -57,6 +57,7 @@ flowchart LR
     det[📡 Erfassungssystem] -- DetectedActors --> me
     me -- SelectTarget --> det
     me -- SetAimTarget --> tur[🗼 Turmsystem]
+    tur -- "OnShotReport:<br/>Treffer, Fehlschuss" --> me
     st[🪑 Terminal-Platz] -- "Klick, Mausrad" --> me
     sm[🚢 Schiffsbewegung] -. "über die Inhalte" .-> me
 
@@ -72,7 +73,7 @@ flowchart LR
 |---|---|---|
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | **Pflicht**: die Inhalte der Fenster | `Windows` › `Contents` |
 | [📡 Erfassungssystem](../detection/README.md) | liefert Kontakte, bekommt die Auswahl | `ContactListField`, `bSyncDetection` |
-| [🗼 Turmsystem](../turret/README.md) | bekommt den gewählten Kontakt | `bAutoHandOver`, `TurretFilter` |
+| [🗼 Turmsystem](../turret/README.md) | bekommt den gewählten Kontakt, meldet jeden Treffer und Fehlschuss zurück (mit `tu_shot`) | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent` |
 | [🪑 Terminal-Platz](../terminal_station/README.md) | bedient das Terminal auf einer Widget Component mit dem Mauszeiger | `CursorReach` am Platz |
 | alle Systeme | Werte für die Inhalte, über das Terminal | `Source` pro Inhalt |
 
@@ -81,7 +82,7 @@ flowchart LR
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | `TargetActor`, `TargetActorTag`, `Windows`, `Brightness`, Auswahl (`SelectContact`, `SelectNextContact`, `ClearContactSelection`), Fensterfunktionen, `HandleTerminalKey`, `IBcsTerminalHost` |
-| **Kontakt an Turmsystem übergeben** `tm_aim` | ✓ | `bAutoHandOver`, `TurretFilter`, `HandOverSelectedContact`, `ClearTurretAim`, Event `OnContactHandedOver` |
+| **Kontakt an Turmsystem übergeben, Treffer melden** `tm_aim` | ✓ | `bAutoHandOver`, `TurretFilter`, `HandOverSelectedContact`, `ClearTurretAim`, Event `OnContactHandedOver`. Rückmeldung: `ShotReportEvent`, `GetLastShotReport`, `GetReportedHits`, `GetReportedMisses`, `BindTurretReports`, Event `OnTurretShotReported` |
 | **Debug und Konsolenbefehle** `tm_debug` | ✓ | Statuszeile pro Terminal. `LogTerminal` |
 
 ## Einstellungen
@@ -95,6 +96,7 @@ flowchart LR
 | schneller auffrischen | `RefreshInterval` (0,1 s) | *Terminal* |
 | Auswahl nicht ans Turmsystem | `bAutoHandOver` aus | *Terminal › Turret* |
 | nur bestimmte Turmsysteme | `TurretFilter` (Name enthält Text) | *Terminal › Turret* |
+| auf Treffer und Fehlschüsse reagieren | Event `OnTurretShotReported`, `ShotReportEvent` (`OnShotReport`) | *Terminal › Turret* (Erweitert) |
 | Auswahl nicht ans Erfassungssystem | `bSyncDetection` aus | *Terminal* (Erweitert) |
 
 ## Konsole und Debug
@@ -108,6 +110,7 @@ flowchart LR
 | `bcs.Terminal.Refresh [Filter]` | sichtbare Inhalte sofort neu lesen |
 | `bcs.Terminal.Select <Kontakt>` / `.Next` / `.Clear` | Auswahl für alle Fenster |
 | `bcs.Terminal.HandOver` / `.AimClear` | Übergabe ans Turmsystem / freigeben |
+| `bcs.Terminal.Shots [Filter]` | welche Turmsysteme Schüsse melden, Treffer, Fehlschüsse, letzter Bericht |
 | `bcs.Terminal.Brightness <Wert>` | Helligkeit ausprobieren |
 | `bcs.Terminal.Cameras [Filter]` | alle Kameras am Actor, wer gerade aufnimmt |
 | `bcs.Terminal.Debug 1` | Statuszeile pro Terminal: Actor, Auswahl, Inhalt jedes Fensters |
@@ -120,7 +123,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminal()`. Nicht in Shipping-Buil
 |---|---|
 | [Setup im ShipTest](details/setup-shiptest.md) | Bildschirm mit HELM und Live-Status an der Brücke, Schritt für Schritt |
 | [Fenster](details/fenster.md) | Standardpositionen, eigenes Layout, Wechseln per Reiter, Taste, Blueprint |
-| [Kontakt-Übergabe](details/kontakt-uebergabe.md) | gemeinsame Auswahl, Erfassungssystem, Turmsystem |
+| [Kontakt-Übergabe](details/kontakt-uebergabe.md) | gemeinsame Auswahl, Erfassungssystem, Turmsystem, Rückmeldung von Treffern |
 | [Helligkeit](details/helligkeit.md) | überstrahlte Bildschirme, Terminal und Inhalt einzeln |
 | [Schnellstart in der App](details/app-schnellstart.md) | Terminal mit Standardinhalten, Fenster-Vorschau |
 | [Konzept](../../konzepte/terminal-fenster-und-kamera.md) | Hintergrund und Entscheidungen zu Fenstern und Kamera |
