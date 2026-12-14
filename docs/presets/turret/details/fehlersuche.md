@@ -15,8 +15,10 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | Nickachse kippt ganz nach oben oder unten, während der Turm sich zu einem Ziel hinter ihm dreht | behoben ab `tu_core` v8: die Höhe wird über der Turmebene gerechnet, nicht in der Nickebene. Klasse neu erzeugen |
 | Schiff ruckelt oder driftet, wenn der Turm dreht | Turmteile nicht physikneutral. `bcs.Turret.Physics` zeigt `can move the actor`, siehe [Physik](physik.md) |
 | `bcs.Turret.Aim` lehnt ab | Actor nicht in der Liste des Erfassungssystems. `bcs.Turret.Targets` zeigt die erlaubten |
-| löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, Sperrzone, nicht ausgerichtet |
+| löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, außer Reichweite, Sperrzone, nicht ausgerichtet |
+| reagiert nicht auf ein erfasstes Ziel | weiter als `MaxRange`. `bcs.Turret.Range` zeigt Entfernung und *in range*, `bcs.Turret.Range 0` hebt die Grenze auf |
+| Nickachse zeigt zu hoch, Geschosse fliegen zu weit | Projektil schneller als `GetLaunchSpeed()`, oder ohne Schwerkraft: `RangeElevation` auf *Direct*. Siehe [Reichweite](reichweite.md) |
 | keine Effekte | [Effekte › Testen](effekte.md#testen) |
-| Effekt (Niagara oder Volumen) nur bei jedem zweiten oder dritten Auslösen | behoben ab `tu_core` v9: jedes Auslösen startet einen eigenen Effekt. Klasse neu erzeugen, mit `bcs.Turret.Effects` prüfen, siehe [Effekte](effekte.md#jedes-auslösen-zeigt-den-effekt) |
+| Effekt (Niagara oder Volumen) nur bei jedem zweiten oder dritten Auslösen | behoben ab `tu_core` v10: jedes Auslösen startet einen eigenen Effekt. Klasse neu erzeugen, mit `bcs.Turret.Effects` prüfen, siehe [Effekte](effekte.md#jedes-auslösen-zeigt-den-effekt) |
 | Kamerasicht schwarz | Baustein `cam` an? Zustand *Online*? `bcs.Turret.Camera log` |
 | Projekt baut nicht | `Niagara` fehlt in der `.Build.cs` |

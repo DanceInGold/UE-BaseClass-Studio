@@ -1128,7 +1128,7 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
     expect(setAim).toContain('return false;');
     // Ein Ziel, das die Liste verlässt, wird verworfen, auch die Auswahl des Erfassungssystems wird geprüft
     expect(cpp).toContain('if (ExternalAimTarget.IsValid() && !IsTargetAllowed(ExternalAimTarget.Get()))');
-    expect(cpp).toContain('if (!bHoldRest && IsTargetAllowed(Selected))');
+    expect(cpp).toContain('if (!bHoldRest && IsTargetAllowed(Selected)');
   });
 
   it('bevorzugt ein Erfassungssystem unter dem Turm vor dem des Actors', () => {
@@ -1461,5 +1461,50 @@ describe('Nickachse zielt unabhängig von der Gierachse (tu_core)', () => {
     expect(cpp).toContain('if (Sockets[Index].Type == ETurretSocketType::PitchAxis)');
     expect(cpp).toContain('const double Horizontal = FMath::Sqrt(Along * Along + Across * Across);');
     expect(cpp).toContain('return static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Height, Horizontal))) * Runtime.Sign;');
+  });
+});
+
+describe('Maximale Reichweite (tu_range)', () => {
+  const build = (ids: string[]) => {
+    let spec = createClass(catalog, 'turret', 'TurretComponent');
+    for (const id of ids) spec = id.startsWith('-') ? disableFeature(catalog, spec, id.slice(1)).spec : enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return {
+      cpp: file(r.files, 'Generated/TurretComponentBase.cpp'),
+      h: file(r.files, 'Generated/TurretComponentBase.h'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('ist im Turmsystem standardmäßig an, mit Reichweite, Nickachse im Bogen und Ignorieren', () => {
+    const { h, shared } = build([]);
+    expect(h).toContain('float MaxRange = 10000.f;');
+    expect(h).toContain('ETurretRangeElevation RangeElevation = ETurretRangeElevation::Ballistic;');
+    expect(h).toContain('ETurretOutOfRange OutOfRangeMode = ETurretOutOfRange::Ignore;');
+    expect(h).toContain('Category="Turret|Range"');
+    expect(shared).toContain('enum class ETurretRangeElevation : uint8');
+  });
+
+  it('lässt Ziele außer Reichweite weg und hebt die Nickachse für den Bogen an', () => {
+    const { cpp } = build([]);
+    expect(cpp).toContain('if (!bHoldRest && IsTargetAllowed(Selected) && AcceptsRange(Selected))');
+    expect(cpp).toContain('Wanted += GetElevationLift(Target->GetActorLocation());');
+    expect(cpp).toContain('const double Root = Range * Range - Horizontal * Horizontal - 2.0 * Height * Range;');
+    expect(cpp).toContain('return Fail(TEXT("out of range"));');
+  });
+
+  it('ist per Konsole und im Viewport testbar', () => {
+    const { cpp, h } = build([]);
+    expect(cpp).toContain('TEXT("bcs.Turret.Range")');
+    expect(cpp).toContain('DrawDebugCircle(World, Center, MaxRange, 96');
+    expect(h).toContain('void LogRange() const;');
+  });
+
+  it('fehlt ohne den Baustein ganz', () => {
+    const { cpp, h } = build(['-tu_range']);
+    expect(h).not.toContain('MaxRange');
+    expect(cpp).not.toContain('AcceptsRange');
+    expect(cpp).not.toContain('GetElevationLift');
   });
 });

@@ -89,6 +89,6 @@ Bewegt wird die Niagara-Komponente bzw. der Actor. Partikel im *Local Space* geh
 | kein Effekt | `EffectType` passt nicht zum gefüllten Feld, `Effect` leer, oder `Niagara` fehlt in der `.Build.cs` |
 | Volumen unsichtbar | Material nicht *Volume*, `VolumeEndFrame` < `VolumeStartFrame`, oder `VolumeTransform` setzt es woandershin |
 | Log `has no HeterogeneousVolumeComponent` | Engine-Version passt nicht |
-| Effekt nur bei manchen Schüssen (vor `tu_core` v9) | Klasse neu erzeugen. `bcs.Turret.Effects` zeigt dann ausgelöst = gestartet |
+| Effekt nur bei manchen Schüssen (vor `tu_core` v10) | Klasse neu erzeugen. `bcs.Turret.Effects` zeigt dann ausgelöst = gestartet |
 | Volumen startet mitten in der Sequenz neu | alle `MaxVolumes` belegt, das älteste wurde neu gestartet. `MaxVolumes` erhöhen |
 | `missed` > 0 bei Niagara, Log `did not spawn` | *Effect Type* des Systems begrenzt Instanzen, Distanz oder Budget. Dort *Max System Instances* bzw. *Cull* anpassen |
