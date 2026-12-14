@@ -1423,3 +1423,47 @@ describe('Nickachse zielt unabhängig von der Gierachse (tu_core)', () => {
     expect(cpp).toContain('return static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Height, Horizontal))) * Runtime.Sign;');
   });
 });
+
+describe('Projektil und Trefferchance (tu_shot)', () => {
+  it('lässt pro Schuss ein Mesh zum Kontakt fliegen, Treffer nur per Wahrscheinlichkeit', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    const h = file(r.files, 'Generated/TurretComponentBase.h');
+    const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
+    for (const f of ['TObjectPtr<UStaticMesh> ProjectileMesh = nullptr;', 'float HitChanceStationary = 0.9f;', 'float HitChanceMoving = 0.6f;', 'float SpeedFalloff = 1.f;', 'float HitChanceGainPerShot = 0.1f;', 'FTurretImpactEffect HitEffect;', 'FTurretImpactEffect MissEffect;', 'FBcsShotReportEvent OnShotReport;']) expect(h).toContain(f);
+    expect(shared).toContain('struct SPACEGAME_API FTurretImpactEffect');
+    expect(shared).toContain('DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBcsShotReportEvent, const FBcsShotReport&, Report);');
+    // Exponentieller Abfall mit dem Tempo, Verbesserung pro Schuss auf denselben Kontakt
+    expect(cpp).toContain('Base = HitChanceMoving * FMath::Exp(-SpeedFalloff * Over);');
+    expect(cpp).toContain('FMath::Pow(1.f - FMath::Clamp(HitChanceGainPerShot, 0.f, 1.f)');
+    expect(cpp).toContain('Shot.bHit = FMath::FRand() < Shot.HitChance;');
+    expect(cpp).toContain('ShotsAtContact = 0;');
+    // Keine Flugbahn: nur Interpolation zum mitfahrenden Zielpunkt
+    expect(cpp).toContain('Shot.Location = FMath::Lerp(Shot.Start, Shot.Aim, Alpha);');
+    expect(cpp).toContain('LaunchShot(Sockets[Index].Socket, Point);');
+    expect(cpp).toContain('CountShotAtContact();');
+    expect(cpp).toContain('OnShotReport.Broadcast(Report);');
+    for (const c of ['bcs.Turret.Shots', 'bcs.Turret.Chance', 'bcs.Turret.Impact']) expect(cpp).toContain(`TEXT("${c}")`);
+  });
+
+  it('ist abwählbar, dann fliegt nichts', () => {
+    const spec = disableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 'tu_shot').spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    expect(file(r.files, 'Generated/TurretComponentBase.cpp')).not.toContain('LaunchShot');
+    expect(file(r.files, 'Generated/BCS_SharedTypes.h')).not.toContain('FBcsShotReport');
+  });
+
+  it('meldet Treffer und Fehlschuss an das Terminal, das sich per Name anhängt', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'terminal', 'TerminalWidget')));
+    expect(errors(r)).toEqual([]);
+    const h = file(r.files, 'Generated/TerminalWidgetBase.h');
+    const cpp = file(r.files, 'Generated/TerminalWidgetBase.cpp');
+    expect(h).toContain('FName ShotReportEvent = TEXT("OnShotReport");');
+    expect(h).toContain('void OnTurretShotReported(const FBcsShotReport& Report);');
+    expect(cpp).toContain('FindFProperty<FMulticastDelegateProperty>(Turret->GetClass(), ShotReportEvent)');
+    expect(cpp).toContain('Event->SignatureFunction->IsSignatureCompatibleWith(Handler)');
+    expect(cpp).toContain('TEXT("bcs.Terminal.Shots")');
+  });
+});

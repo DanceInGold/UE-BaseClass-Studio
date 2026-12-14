@@ -201,6 +201,7 @@ struct FTransform
 	explicit FTransform(const FQuat&) {}
 	FTransform(const FQuat&, const FVector&) {}
 	FTransform(const FRotator&, const FVector&) {}
+	FTransform(const FRotator&, const FVector&, const FVector&) {}
 	FQuat InverseTransformRotation(const FQuat& Q) const { return Q; }
 	FTransform operator*(const FTransform&) const { return *this; }
 	FVector GetLocation() const { return FVector(); }
@@ -304,6 +305,10 @@ struct FMath
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
 	template <typename T> static T InterpEaseOut(T A, T B, float Alpha, float Exp) { return B; }
 	static float Exp(float Value) { return 1.f; }
+	static float Pow(float A, float B) { return std::pow(A, B); }
+	static float FRand() { return 0.5f; }
+	static float FRandRange(float Lo, float Hi) { return Lo; }
+	template <typename T, typename U> static T Lerp(const T& A, const T& B, const U& Alpha) { return A; }
 	static FVector VRandCone(const FVector& Dir, float ConeHalfAngleRad) { return Dir; }
 	static FVector VRand() { return FVector(); }
 	static float FInterpConstantTo(float Current, float Target, float DeltaTime, float Speed) { return Target; }
@@ -525,6 +530,10 @@ public:
 	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
 
 struct FTimerHandle {};
+
+/** In Unreal aus Templates/UnrealTemplate.h, das CoreMinimal mitbringt. */
+template <typename T>
+std::remove_reference_t<T>&& MoveTemp(T&& Value) { return static_cast<std::remove_reference_t<T>&&>(Value); }
 
 /** In Unreal aus Delegates/IDelegateInstance.h, das CoreMinimal mitbringt. */
 class FDelegateHandle

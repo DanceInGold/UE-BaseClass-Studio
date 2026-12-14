@@ -16,6 +16,10 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | Schiff ruckelt oder driftet, wenn der Turm dreht | Turmteile nicht physikneutral. `bcs.Turret.Physics` zeigt `can move the actor`, siehe [Physik](physik.md) |
 | `bcs.Turret.Aim` lehnt ab | Actor nicht in der Liste des Erfassungssystems. `bcs.Turret.Targets` zeigt die erlaubten |
 | löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, Sperrzone, nicht ausgerichtet |
+| kein Projektil zu sehen | `ProjectileMesh` leer, oder Schuss ohne Ziel und `bRequireAim` aus: fliegt dann geradeaus. `bcs.Turret.Shots` |
+| Treffer explodiert in der Mitte des Kontakts | Kontakt hat keine Kollision auf *Visibility*. Kollision an, oder `HitSpread` kleiner |
+| trifft nie oder immer | `bcs.Turret.Shots` zeigt Tempo und Chance. Zum Testen `bcs.Turret.Chance 1` bzw. `0` |
+| Terminal meldet keine Treffer | `bcs.Terminal.Shots` zeigt, wie viele Turmsysteme melden. Turm braucht `tu_shot`, Terminal `tm_aim` |
 | keine Effekte | [Effekte › Testen](effekte.md#testen) |
 | Kamerasicht schwarz | Baustein `cam` an? Zustand *Online*? `bcs.Turret.Camera log` |
 | Projekt baut nicht | `Niagara` fehlt in der `.Build.cs` |

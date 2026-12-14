@@ -15,6 +15,7 @@
 - **Ausrichten:** Gier- und Nickachse mit Grenzen, Tempo und Beschleunigung, ohne Ziel zurück in die Ruhelage.
 - **Nur erfasste Ziele:** nimmt ausschließlich Actors aus der Liste eines [Erfassungssystems](../detection/README.md).
 - **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, [Hülsen](details/huelsen.md) als Static Mesh am Auswurf, Effekte (Niagara, Volumen, Actor), Munition, Überhitzung.
+- **Projektil und Trefferchance:** ein Mesh fliegt zum Kontakt, Treffer oder Fehlschuss nur per Wahrscheinlichkeit (stehend, bewegt mit exponentiellem Abfall, besser mit jedem Schuss), Einschlag mit Niagara oder VDB, Meldung ans Terminal. Siehe [Projektil und Trefferchance](details/projektil-und-trefferchance.md).
 - **Sperrzonen:** Bereiche, in die es nicht zeigt oder in denen es nicht auslöst.
 - **Kamera:** mit dem Baustein `cam` ein Bild für die [Kamerasicht](../terminal_content/details/kamerasicht.md).
 
@@ -29,11 +30,14 @@ flowchart LR
     F -- nein --> R["nach ReturnToRestDelay<br/>zurück in Ruhelage"]
     A --> Z{Sperrzone?}
     Z -- frei --> Fire["Fire: Effekt, Rückstoß,<br/>Hülse, Projektil"]
+    Fire --> P{"Trefferchance<br/>würfeln"}
+    P -- Treffer --> H["Einschlag am Kontakt"]
+    P -- Fehlschuss --> M["fliegt daneben vorbei"]
 
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
-    class L,X,F,R,Z s
-    class A,Fire go
+    class L,X,F,R,Z,P,M s
+    class A,Fire,H go
 ```
 
 Ziele, Sperrzonen und die ganze Auslöse-Kette: [Ziele und Auslösen](details/ziele-und-ausloesen.md).
@@ -45,9 +49,10 @@ flowchart LR
     me((🗼 Turmsystem))
     det[📡 Erfassungssystem] -- "DetectedActors,<br/>SelectedTarget" --> me
     term[🖥️ Terminal] -- SetAimTarget --> me
+    me -- "OnShotReport:<br/>Treffer, Fehlschuss" --> term
     me -- "Kamerabild (cam)" --> cam[🪟 Kamerasicht]
-    me -- "Ammo, Heat, Yaw …" --> val[🪟 Werteliste, Live-Status]
-    me -. Projektil .-> hp[❤️ Lebenspunkte]
+    me -- "Ammo, Heat, HitChance …" --> val[🪟 Werteliste, Live-Status]
+    me -. "Projektil, HitDamage" .-> hp[❤️ Lebenspunkte]
     pow[⚡ Energie] -. PowerDraw .-> me
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
@@ -61,9 +66,9 @@ flowchart LR
 | Preset | Verbindung | Einstellen |
 |---|---|---|
 | [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst das erste am Actor |
-| [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget` | `bAutoHandOver`, `TurretFilter` am Terminal |
+| [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget`, bekommt jeden Treffer und Fehlschuss zurück (`OnShotReport`) | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent` am Terminal |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
-| [❤️ Lebenspunkte](../health/README.md) | Projektile mit Unreal-Schaden treffen Zonen | `ProjectileClass` |
+| [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass` |
 | [⚡ Energie](../power/README.md) | Last über die Systembasis | `PowerDraw` |
 
 ## Bausteine
@@ -72,6 +77,7 @@ flowchart LR
 |---|:-:|---|
 | **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, Event `OnAimTargetChanged` |
 | **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `EjectCasing`, `PlayFireHinges`, Event `OnFired` |
+| **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrail`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
@@ -100,6 +106,11 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
 | Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd, alle zugleich) | *Turret › Fire* |
 | selbst auslösen | `bAutoFire` an | *Turret › Fire* |
+| Mesh fliegt zum Kontakt | `ProjectileMesh`, `ProjectileScale`, `ProjectileRotation`, `ProjectileTrail`, `ProjectileSpeed` (20000 cm/s) | *Turret › Projectile* |
+| Trefferchance stehend / bewegt | `HitChanceStationary` (0,9), `HitChanceMoving` (0,6), `StationarySpeed` (50 cm/s) | *Turret › Hit Chance* |
+| schnelle Kontakte schwerer treffen | `SpeedFalloff` (1, exponentiell), `FalloffSpeed` (2000 cm/s) | *Turret › Hit Chance* |
+| besser mit jedem Schuss auf denselben Kontakt | `HitChanceGainPerShot` (0,1), `MaxHitChance` (0,95) | *Turret › Hit Chance* |
+| Einschlag und Fehlschuss | `HitEffect`, `MissEffect` (Niagara, Volumen, Actor), `HitSpread` (0,3), `MissDistanceMin` (100 cm), `MissDistanceMax` (600 cm), `MissFlyOn` (5000 cm), `HitDamage` (0) | *Turret › Impact* |
 | Magazin und Nachladen | `MaxAmmo` (30), `ReloadTime` (3 s), `bAutoReload` | *Turret › Ammo* |
 | Hitze | `HeatPerShot` (0,08), `CoolingRate` (0,25), `CooledBelow` (0,3) | *Turret › Heat* |
 | Bereich sperren (z. B. Brücke) | `BlockZones`: `YawFrom`, `YawTo`, `PitchFrom`, `PitchTo`, Modus | *Turret › Zones* |
@@ -117,12 +128,15 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Fire` / `.Reload` | einmal auslösen (sonst der Grund) / nachladen |
 | `bcs.Turret.Hinge <Socket> <0\|1>` / `.Recoil` | Klappe / Rückstoß testen |
 | `bcs.Turret.HingeFire <Socket\|all>` | Klappen mit `bOpenOnFire` öffnen und schließen wie beim Schuss |
+| `bcs.Turret.Shots` | Trefferchance des nächsten Schusses, Tempo des Ziels, Schüsse darauf, Treffer, Fehlschüsse, im Flug |
+| `bcs.Turret.Chance <0..1\|off>` | Trefferchance für Tests festsetzen / Regel wieder an |
+| `bcs.Turret.Impact <hit\|miss>` | `HitEffect` am Ziel / `MissEffect` daneben, ohne auszulösen |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
 | `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Kamera (mit `cam`) |
-| `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Ziellinie |
+| `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Ziellinie, Projektile im Flug (grün Treffer, rot Fehlschuss) und Chance über dem Ziel |
 
-Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTurret()`. Nicht in Shipping-Builds.
+Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTurret()` und `LogShots()`. Nicht in Shipping-Builds.
 
 ## Mehr dazu
 
@@ -132,6 +146,7 @@ Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints 
 | [Socket-Achsen](../_gemeinsam/socket-achsen.md) | Blender-Export, Unreal oder eigene Achsen, gilt für alle Sockets und die Kamera |
 | [Physik](details/physik.md) | warum der Turm das Schiff nicht bewegt, Einstellungen, Lösung im Editor |
 | [Ziele und Auslösen](details/ziele-und-ausloesen.md) | Zielregeln, Sperrzonen, Auslöse-Kette, Rückstoß pro Rohr |
+| [Projektil und Trefferchance](details/projektil-und-trefferchance.md) | Mesh zum Kontakt, Wahrscheinlichkeit, Einschlag, Meldung ans Terminal |
 | [Hülsen am Auswurf](details/huelsen.md) | Static Mesh pro Auswurf, erst ohne Kollision, dann aufs Deck |
 | [Effekte](details/effekte.md) | Niagara, Volumen (VDB) oder Actor an Mündung und Auswurf |
 | [Kamera](details/kamera.md) | `SOCKET_Camera`, Gizmo im Viewport, Kamerasicht im Terminal |

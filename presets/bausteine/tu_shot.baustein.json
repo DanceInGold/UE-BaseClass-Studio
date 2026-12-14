@@ -1,0 +1,244 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tu_shot",
+  "label": "Projektil und Trefferchance",
+  "beschreibung": "Pro Schuss fliegt ein wählbares Static Mesh (optional mit Niagara-Spur) vom Austrittspunkt zum Kontakt und folgt ihm, ohne Flugbahnberechnung: es gleitet nur auf der Linie zum Kontakt. Ob es trifft, entscheidet allein eine Wahrscheinlichkeit: eine für stehende Kontakte, eine für bewegte, die mit dem Tempo des Kontakts exponentiell sinkt, und solange derselbe Kontakt Ziel bleibt, wird jeder Schuss besser (neuer Kontakt: von vorn). Ein Treffer explodiert an der Oberfläche des Kontakts mit Niagara, Volumen (VDB) oder Actor, optional mit Unreal-Schaden. Ein Fehlschuss fliegt plausibel daneben vorbei und landet dahinter. Jeder Treffer und Fehlschuss geht als Event OnShotReport an das Terminal und als OnShotResolved an Blueprints.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "tu_core",
+    "tu_fire"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Würfeln, Flug und Einschlag laufen dort, wo Fire aufgerufen wird. Projektil und Effekte werden nicht repliziert, Clients sehen sie erst mit einem Multicast, den es noch nicht als Baustein gibt."
+  },
+  "parameter": [
+    {
+      "key": "projectileSpeed",
+      "label": "Tempo des Projektils",
+      "typ": "float",
+      "standard": 20000,
+      "min": 1,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "hitStationary",
+      "label": "Trefferchance, Kontakt steht (0 bis 1)",
+      "typ": "float",
+      "standard": 0.9,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "hitMoving",
+      "label": "Trefferchance, Kontakt bewegt sich (0 bis 1)",
+      "typ": "float",
+      "standard": 0.6,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "stationarySpeed",
+      "label": "Steht still unter",
+      "typ": "float",
+      "standard": 50,
+      "min": 0,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "speedFalloff",
+      "label": "Abfall mit dem Tempo (exponentiell, 0 = keiner)",
+      "typ": "float",
+      "standard": 1,
+      "min": 0
+    },
+    {
+      "key": "falloffSpeed",
+      "label": "Abfall gemessen bei",
+      "typ": "float",
+      "standard": 2000,
+      "min": 1,
+      "einheit": "cm/s"
+    },
+    {
+      "key": "gainPerShot",
+      "label": "Verbesserung pro Schuss auf denselben Kontakt (0 bis 1)",
+      "typ": "float",
+      "standard": 0.1,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "maxChance",
+      "label": "Höchste Trefferchance durch Verbesserung",
+      "typ": "float",
+      "standard": 0.95,
+      "min": 0,
+      "max": 1
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "float",
+      "name": "HitChance",
+      "ausdruck": "GetHitChance() * 100.f",
+      "label": "Trefferchance",
+      "einheit": "%"
+    },
+    {
+      "typ": "int32",
+      "name": "ShotsAtContact",
+      "ausdruck": "GetShotsAtContact()",
+      "label": "Schüsse auf Kontakt"
+    },
+    {
+      "typ": "int32",
+      "name": "ShotsHit",
+      "ausdruck": "GetShotsHit()",
+      "label": "Treffer"
+    },
+    {
+      "typ": "int32",
+      "name": "ShotsMissed",
+      "ausdruck": "GetShotsMissed()",
+      "label": "Fehlschüsse"
+    },
+    {
+      "typ": "bool",
+      "name": "bLastShotHit",
+      "ausdruck": "WasLastShotHit()",
+      "label": "Letzter Schuss getroffen"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "F{{Short}}ImpactEffect",
+        "code": "class UNiagaraSystem;\nclass UNiagaraComponent;\nclass USoundBase;\nclass UMaterialInterface;\nclass UStaticMesh;\nclass AActor;\n\n/** What plays where a projectile of the turret arrives: at the contact (hit) or where a miss lands. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} F{{Short}}ImpactEffect\n{\n\tGENERATED_BODY()\n\n\t/** Niagara system, a baked volume (VDB as Sparse Volume Texture) or an actor. Sound only: no effect. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\")\n\tE{{Short}}EffectType EffectType = E{{Short}}EffectType::Niagara;\n\n\t/** Niagara system spawned at the impact, e.g. an explosion or sparks. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(EditCondition=\"EffectType == E{{Short}}EffectType::Niagara\", EditConditionHides))\n\tTObjectPtr<UNiagaraSystem> Effect = nullptr;\n\n\t/** Volume material (Material Domain Volume) that samples the Sparse Volume Texture imported from the VDB files. Plays on a Heterogeneous Volume component at the impact. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(EditCondition=\"EffectType == E{{Short}}EffectType::Volume\", EditConditionHides))\n\tTObjectPtr<UMaterialInterface> VolumeMaterial = nullptr;\n\n\t/** Frames per second of the VDB sequence. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(ClampMin=\"0.01\", EditCondition=\"EffectType == E{{Short}}EffectType::Volume\", EditConditionHides))\n\tfloat VolumeFrameRate = 24.f;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(ClampMin=\"0\", EditCondition=\"EffectType == E{{Short}}EffectType::Volume\", EditConditionHides))\n\tfloat VolumeStartFrame = 0.f;\n\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(ClampMin=\"0\", EditCondition=\"EffectType == E{{Short}}EffectType::Volume\", EditConditionHides))\n\tfloat VolumeEndFrame = 30.f;\n\n\t/** Seconds the volume stays and loops. 0 = one pass from the start to the end frame. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(ClampMin=\"0\", Units=\"s\", EditCondition=\"EffectType == E{{Short}}EffectType::Volume\", EditConditionHides))\n\tfloat VolumeDuration = 0.f;\n\n\t/** Offset, rotation and size of the volume relative to the impact. X points away from the surface. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(EditCondition=\"EffectType == E{{Short}}EffectType::Volume\", EditConditionHides))\n\tFTransform VolumeTransform;\n\n\t/** Actor spawned at the impact, e.g. a Blueprint with a Geometry Cache (Alembic). */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(EditCondition=\"EffectType == E{{Short}}EffectType::Actor\", EditConditionHides))\n\tTSubclassOf<AActor> EffectActor;\n\n\t/** Seconds until the effect actor is removed. 0 = it stays. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(ClampMin=\"0\", Units=\"s\", EditCondition=\"EffectType == E{{Short}}EffectType::Actor\", EditConditionHides))\n\tfloat EffectActorLifeSpan = 3.f;\n\n\t/** Size of the effect: Niagara system, volume or actor. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\", meta=(ClampMin=\"0.01\"))\n\tfloat Scale = 1.f;\n\n\t/** At a hit the effect moves with the contact. Off: it stays where it played. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\")\n\tbool bAttachToContact = true;\n\n\t/** Sound played at the impact. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Impact\")\n\tTObjectPtr<USoundBase> Sound = nullptr;\n};\n\n/** A projectile of the turret in flight. It only moves along the line to its aim point, hit or miss was rolled when it left. */\nstruct F{{Short}}Shot\n{\n\tTWeakObjectPtr<AActor> Visual;\n\tTWeakObjectPtr<UNiagaraComponent> Trail;\n\tTWeakObjectPtr<AActor> Contact;\n\tFName EffectPoint;\n\tFVector Start = FVector::ZeroVector;\n\t/** Aim point in the space of the contact, so it moves with it. */\n\tFVector LocalAim = FVector::ZeroVector;\n\t/** Aim point in the world, kept when the contact is gone. */\n\tFVector Aim = FVector::ZeroVector;\n\tFVector Location = FVector::ZeroVector;\n\tFVector Direction = FVector::ForwardVector;\n\tfloat Elapsed = 0.f;\n\tfloat Duration = 0.f;\n\t/** Distance left after passing the contact (miss) or for a shot without contact. */\n\tfloat FlyOnLeft = 0.f;\n\tfloat HitChance = 0.f;\n\tfloat ContactSpeed = 0.f;\n\tint32 ShotNumber = 0;\n\tbool bHit = false;\n\t/** Passed the contact (miss) or has none: flies straight on until it lands. */\n\tbool bPassed = false;\n};",
+        "includes": [
+          "Templates/SubclassOf.h"
+        ]
+      },
+      {
+        "key": "FBcsShotReport",
+        "code": "class AActor;\nclass UObject;\n\n/** Where a projectile of a turret system arrived. The turret system sends it (OnShotReport), the terminal receives it. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsShotReport\n{\n\tGENERATED_BODY()\n\n\t/** Turret system that fired. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tTObjectPtr<UObject> Turret = nullptr;\n\n\t/** Contact the projectile flew to. Null if it is gone by now. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tTObjectPtr<AActor> Contact = nullptr;\n\n\t/** True: hit the contact. False: passed beside it. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tbool bHit = false;\n\n\t/** Where it hit, or where it passed the contact. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tFVector Location = FVector::ZeroVector;\n\n\t/** Chance to hit this shot had, 0 to 1. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tfloat HitChance = 0.f;\n\n\t/** Speed of the contact when the shot left, as the hit chance saw it. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tfloat ContactSpeed = 0.f;\n\n\t/** Number of this shot at the same contact, 1 for the first. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tint32 ShotNumber = 0;\n\n\t/** Effect point the projectile left from. */\n\tUPROPERTY(BlueprintReadOnly, Category=\"Shot\")\n\tFName EffectPoint;\n};\n\n/** Report of a turret system about one projectile. The terminal binds to it by name (ShotReportEvent). */\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBcsShotReportEvent, const FBcsShotReport&, Report);"
+      }
+    ],
+    "forward": [
+      "UDamageType"
+    ],
+    "includesCpp": [
+      "Engine/World.h",
+      "Engine/StaticMeshActor.h",
+      "Engine/StaticMesh.h",
+      "Engine/HitResult.h",
+      "CollisionQueryParams.h",
+      "Components/StaticMeshComponent.h",
+      "GameFramework/Actor.h",
+      "GameFramework/DamageType.h",
+      "Kismet/GameplayStatics.h",
+      "NiagaraComponent.h",
+      "NiagaraFunctionLibrary.h",
+      "NiagaraSystem.h"
+    ],
+    "publicProperties": [
+      "/** Mesh that flies from the effect point to the contact with every shot. It only shows the shot: it moves along the line to the contact, the hit chance decides hit or miss. Empty: the shot is invisible, hit and miss still happen. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Projectile\")\nTObjectPtr<UStaticMesh> ProjectileMesh = nullptr;",
+      "/** Size of the projectile mesh. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Projectile\")\nFVector ProjectileScale = FVector(1.0, 1.0, 1.0);",
+      "/** Turns the projectile mesh so its tip points along X, e.g. Pitch -90 for a mesh modeled along Z. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Projectile\")\nFRotator ProjectileRotation = FRotator(0.0, 0.0, 0.0);",
+      "/** Optional Niagara trail that follows the projectile and fades out after it arrived. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Projectile\")\nTObjectPtr<UNiagaraSystem> ProjectileTrail = nullptr;",
+      "/** Speed of the projectile. Flight time = distance / speed. There is no flight path, the projectile just moves along the line to the contact and follows it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Projectile\", meta=(ClampMin=\"1\", Units=\"cm/s\"))\nfloat ProjectileSpeed = {{param.projectileSpeed}};",
+      "/** Chance to hit a contact that stands still, 0 to 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat HitChanceStationary = {{param.hitStationary}};",
+      "/** Chance to hit a contact that moves, 0 to 1, right above Stationary Speed. Faster contacts lower it by Speed Falloff. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat HitChanceMoving = {{param.hitMoving}};",
+      "/** A contact slower than this counts as standing still. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"0\", Units=\"cm/s\"))\nfloat StationarySpeed = {{param.stationarySpeed}};",
+      "/** How steeply the chance drops with the speed of a moving contact, exponential: Hit Chance Moving * e^(-Speed Falloff * (speed - Stationary Speed) / Falloff Speed). 0 = speed does not matter, 1 = at Falloff Speed 37 % of it are left, 2 = 14 %. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"0\"))\nfloat SpeedFalloff = {{param.speedFalloff}};",
+      "/** Speed above Stationary Speed at which Speed Falloff is measured. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"1\", Units=\"cm/s\"))\nfloat FalloffSpeed = {{param.falloffSpeed}};",
+      "/** Improvement per shot as long as the same contact stays the target: every shot closes this share of the gap to 100 %. 0.1: 50 % becomes 55 %, 59.5 %, 63.6 % ... A new contact starts again. 0 = no improvement. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat HitChanceGainPerShot = {{param.gainPerShot}};",
+      "/** The improvement per shot never lifts the chance above this. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat MaxHitChance = {{param.maxChance}};",
+      "/** Speed of the contact relative to the actor of the turret, so two ships side by side count as standing still. Off: its own speed in the world. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Hit Chance\")\nbool bRelativeSpeed = true;",
+      "/** Hit: how far from the middle of the contact the projectile aims, as share of its size. 0 = always the middle. It explodes where it meets the surface of the contact. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat HitSpread = 0.3f;",
+      "/** Miss: nearest distance beside the outer size of the contact the projectile passes. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat MissDistanceMin = 100.f;",
+      "/** Miss: farthest distance beside the outer size of the contact the projectile passes. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat MissDistanceMax = 600.f;",
+      "/** Miss: how far the projectile flies on after passing the contact, also a shot without contact. Then Miss Effect plays. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat MissFlyOn = 5000.f;",
+      "/** Miss: the projectile lands where it meets something on its way on (ground, water, another ship) and plays Miss Effect there. One line trace per frame, channel Visibility. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\")\nbool bMissLandsOnWorld = true;",
+      "/** Plays where the projectile hits the contact. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\")\nF{{Short}}ImpactEffect HitEffect;",
+      "/** Plays where a missed projectile lands or ends. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\")\nF{{Short}}ImpactEffect MissEffect;",
+      "/** Unreal point damage applied to the contact at a hit, e.g. for the health preset. 0 = none. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\", meta=(ClampMin=\"0\"))\nfloat HitDamage = 0.f;",
+      "/** Damage type of Hit Damage. Empty: the default damage type. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Turret|Impact\", meta=(EditCondition=\"HitDamage > 0\"))\nTSubclassOf<UDamageType> HitDamageType;",
+      "/** Every projectile that arrived: at the contact (hit) or beside it (miss). The terminal binds to it. */\nUPROPERTY(BlueprintAssignable, Category=\"Turret|Shot\")\nFBcsShotReportEvent OnShotReport;"
+    ],
+    "publicFunctions": [
+      "/** Chance to hit the current target with the next shot, 0 to 1. 0 without a target. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Hit Chance\")\nfloat GetHitChance() const;",
+      "/** Chance to hit a contact of this speed after Previous Shots shots at it, 0 to 1. The same rule a shot uses. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Hit Chance\")\nfloat ComputeHitChance(float ContactSpeed, int32 PreviousShots) const;",
+      "/** Speed of a contact as the hit chance sees it: relative to the actor of the turret with Relative Speed. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Hit Chance\")\nfloat GetContactSpeed(const AActor* Contact) const;",
+      "/** Shots at the current target since it became the target. Starts again at 0 with another target. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Hit Chance\")\nint32 GetShotsAtContact() const { return ShotsAtContact; }",
+      "UFUNCTION(BlueprintPure, Category=\"Turret|Shot\")\nint32 GetShotsHit() const { return ShotsHit; }",
+      "UFUNCTION(BlueprintPure, Category=\"Turret|Shot\")\nint32 GetShotsMissed() const { return ShotsMissed; }",
+      "/** Projectiles in flight right now. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Shot\")\nint32 GetShotsInFlight() const { return Shots.Num(); }",
+      "/** The projectile that arrived last: contact, hit or miss, place and chance. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Shot\")\nFBcsShotReport GetLastShotReport() const { return LastShotReport; }",
+      "/** True if the projectile that arrived last hit its contact. */\nUFUNCTION(BlueprintPure, Category=\"Turret|Shot\")\nbool WasLastShotHit() const { return LastShotReport.bHit; }",
+      "/** Plays Hit Effect (true) on the current target or Miss Effect (false) beside it, without firing, e.g. to test the effects. False without a target. */\nUFUNCTION(BlueprintCallable, Category=\"Turret|Impact\")\nbool PlayImpactEffect(bool bHit);",
+      "/** Every projectile that arrived: hit at the contact or miss beside it. Same as OnShotReport. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Turret|Shot\")\nvoid OnShotResolved(const FBcsShotReport& Report);",
+      "/** Writes hit chance, speed of the target, shots at it, hits, misses and projectiles in flight to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid LogShots() const;",
+      "/** Forces the hit chance of every shot for tests, 0 to 1. Below 0 = off, the rule applies again. Only outside shipping builds. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid SetForcedHitChance(float Chance);"
+    ],
+    "protectedProperties": [
+      "/** Projectiles in flight. */\nTArray<F{{Short}}Shot> Shots;",
+      "/** Volume effects at impacts, removed when their time is up. */\nUPROPERTY(Transient)\nTArray<TObjectPtr<UPrimitiveComponent>> ImpactVolumes;",
+      "TArray<float> ImpactVolumeTimes;",
+      "/** Target the shots in ShotsAtContact went to. */\nTWeakObjectPtr<AActor> ShotContact;",
+      "int32 ShotsAtContact = 0;",
+      "int32 ShotsHit = 0;",
+      "int32 ShotsMissed = 0;",
+      "UPROPERTY(Transient)\nFBcsShotReport LastShotReport;",
+      "/** Hit chance forced with SetForcedHitChance, below 0 = off. */\nfloat ForcedHitChance = -1.f;"
+    ],
+    "protectedFunctions": [
+      "/** Starts a projectile at an effect point: rolls hit or miss against the aimed target, or flies straight on without one. */\nvoid LaunchShot(FName EffectPoint, const FTransform& Point);",
+      "/** Counts one Fire at the current target, after all its effect points. */\nvoid CountShotAtContact();",
+      "/** Starts the count again when the target changed. */\nvoid TrackShotContact();",
+      "void UpdateShots(float DeltaTime);",
+      "void MoveShotVisual(const F{{Short}}Shot& Shot) const;",
+      "void EndShotVisual(const F{{Short}}Shot& Shot) const;",
+      "/** A hit arrived: effect on the contact, damage, report. */\nvoid ResolveHit(const F{{Short}}Shot& Shot, const FHitResult& Hit);",
+      "/** Counts the shot and sends OnShotResolved and OnShotReport. */\nvoid ReportShot(const F{{Short}}Shot& Shot, const FVector& Location);",
+      "void PlayImpact(const F{{Short}}ImpactEffect& Impact, const FVector& Location, const FRotator& Rotation, AActor* Contact);",
+      "void PlayImpactVolume(const F{{Short}}ImpactEffect& Impact, const FTransform& At, USceneComponent* AttachTo);",
+      "void UpdateImpactVolumes(float DeltaTime);",
+      "/** Middle and outer radius of a contact from its bounds. */\nstatic void GetContactBounds(const AActor* Contact, FVector& OutCenter, float& OutRadius);",
+      "/** Finds the surface of Contact between From and To. False if it has no collision there. */\nstatic bool TraceContact(const AActor* Contact, const FVector& From, const FVector& To, FHitResult& OutHit);"
+    ],
+    "tick": [
+      "TrackShotContact();\nUpdateShots(DeltaTime);\nUpdateImpactVolumes(DeltaTime);"
+    ],
+    "endPlay": [
+      "for (const F{{Short}}Shot& Shot : Shots)\n{\n\tEndShotVisual(Shot);\n}\nShots.Reset();\nfor (UPrimitiveComponent* Volume : ImpactVolumes)\n{\n\tif (Volume)\n\t{\n\t\tVolume->DestroyComponent();\n\t}\n}\nImpactVolumes.Reset();\nImpactVolumeTimes.Reset();"
+    ],
+    "definitions": [
+      "void {{Class}}::TrackShotContact()\n{\n\tAActor* Target = CurrentTarget.Get();\n\tif (Target != ShotContact.Get())\n\t{\n\t\tShotContact = Target;\n\t\tShotsAtContact = 0;\n\t}\n}",
+      "void {{Class}}::CountShotAtContact()\n{\n\tTrackShotContact();\n\tif (ShotContact.IsValid() && IsAimedAtTarget())\n\t{\n\t\t++ShotsAtContact;\n\t}\n}",
+      "float {{Class}}::GetContactSpeed(const AActor* Contact) const\n{\n\tif (!Contact)\n\t{\n\t\treturn 0.f;\n\t}\n\tFVector Velocity = Contact->GetVelocity();\n\tif (bRelativeSpeed && GetOwner())\n\t{\n\t\tVelocity = Velocity - GetOwner()->GetVelocity();\n\t}\n\treturn static_cast<float>(Velocity.Size());\n}",
+      "float {{Class}}::ComputeHitChance(float ContactSpeed, int32 PreviousShots) const\n{\n#if !UE_BUILD_SHIPPING\n\tif (ForcedHitChance >= 0.f)\n\t{\n\t\treturn FMath::Min(ForcedHitChance, 1.f);\n\t}\n#endif\n\tfloat Base = HitChanceStationary;\n\tif (ContactSpeed > StationarySpeed)\n\t{\n\t\t// Drops exponentially with the speed above standing still\n\t\tconst float Over = (ContactSpeed - StationarySpeed) / FMath::Max(FalloffSpeed, 1.f);\n\t\tBase = HitChanceMoving * FMath::Exp(-SpeedFalloff * Over);\n\t}\n\tBase = FMath::Clamp(Base, 0.f, 1.f);\n\t// Every shot at the same contact closes a share of the gap to a sure hit\n\tconst float Miss = (1.f - Base) * FMath::Pow(1.f - FMath::Clamp(HitChanceGainPerShot, 0.f, 1.f), static_cast<float>(FMath::Max(PreviousShots, 0)));\n\treturn FMath::Max(Base, FMath::Min(1.f - Miss, MaxHitChance));\n}",
+      "float {{Class}}::GetHitChance() const\n{\n\tconst AActor* Target = CurrentTarget.Get();\n\tif (!Target)\n\t{\n\t\treturn 0.f;\n\t}\n\tconst int32 Previous = Target == ShotContact.Get() ? ShotsAtContact : 0;\n\treturn ComputeHitChance(GetContactSpeed(Target), Previous);\n}",
+      "void {{Class}}::GetContactBounds(const AActor* Contact, FVector& OutCenter, float& OutRadius)\n{\n\tFVector Extent = FVector::ZeroVector;\n\tOutCenter = Contact->GetActorLocation();\n\tContact->GetActorBounds(true, OutCenter, Extent);\n\tOutRadius = static_cast<float>(Extent.Size());\n\tif (OutRadius < 1.f)\n\t{\n\t\t// No colliding parts: all parts, else a small default size\n\t\tContact->GetActorBounds(false, OutCenter, Extent);\n\t\tOutRadius = static_cast<float>(Extent.Size());\n\t}\n\tif (OutRadius < 1.f)\n\t{\n\t\tOutCenter = Contact->GetActorLocation();\n\t\tOutRadius = 100.f;\n\t}\n}",
+      "bool {{Class}}::TraceContact(const AActor* Contact, const FVector& From, const FVector& To, FHitResult& OutHit)\n{\n\treturn Contact && Contact->ActorLineTraceSingle(OutHit, From, To, ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(BcsShotContact), false, nullptr));\n}",
+      "void {{Class}}::LaunchShot(FName EffectPoint, const FTransform& Point)\n{\n\tUWorld* World = GetWorld();\n\tif (!World)\n\t{\n\t\treturn;\n\t}\n\tTrackShotContact();\n\tF{{Short}}Shot Shot;\n\tShot.EffectPoint = EffectPoint;\n\tShot.Start = Point.GetLocation();\n\tShot.Location = Shot.Start;\n\t// Only an aimed shot goes to the contact. Fired elsewhere (Require Aim off) it flies straight on.\n\tAActor* Contact = IsAimedAtTarget() ? CurrentTarget.Get() : nullptr;\n\tif (Contact)\n\t{\n\t\tFVector Center;\n\t\tfloat Radius = 0.f;\n\t\tGetContactBounds(Contact, Center, Radius);\n\t\tShot.Contact = Contact;\n\t\tShot.ContactSpeed = GetContactSpeed(Contact);\n\t\tShot.HitChance = ComputeHitChance(Shot.ContactSpeed, ShotsAtContact);\n\t\tShot.ShotNumber = ShotsAtContact + 1;\n\t\t// Hit or miss is only a roll, no flight path is calculated\n\t\tShot.bHit = FMath::FRand() < Shot.HitChance;\n\t\tFVector Target = Center;\n\t\tif (Shot.bHit)\n\t\t{\n\t\t\tTarget = Center + FMath::VRand() * (Radius * 0.5f * HitSpread);\n\t\t}\n\t\telse\n\t\t{\n\t\t\t// Beside the contact, across the line of fire\n\t\t\tconst FVector ToContact = (Center - Shot.Start).GetSafeNormal();\n\t\t\tFVector Side = FVector::CrossProduct(ToContact, FMath::VRand()).GetSafeNormal();\n\t\t\tif (Side.IsNearlyZero())\n\t\t\t{\n\t\t\t\tSide = FVector::UpVector;\n\t\t\t}\n\t\t\tTarget = Center + Side * (Radius + FMath::FRandRange(MissDistanceMin, FMath::Max(MissDistanceMin, MissDistanceMax)));\n\t\t}\n\t\t// Kept in the space of the contact, so the aim point moves and turns with it\n\t\tShot.LocalAim = Contact->GetActorTransform().InverseTransformPosition(Target);\n\t\tShot.Aim = Target;\n\t\tShot.Duration = FMath::Max(static_cast<float>(FVector::Dist(Shot.Start, Shot.Aim)) / FMath::Max(ProjectileSpeed, 1.f), 0.02f);\n\t}\n\telse\n\t{\n\t\tShot.bPassed = true;\n\t\tShot.FlyOnLeft = MissFlyOn;\n\t}\n\tShot.Direction = Contact ? (Shot.Aim - Shot.Start).GetSafeNormal() : Point.GetRotation().GetForwardVector();\n\tconst FRotator Facing = (Shot.Direction.Rotation().Quaternion() * ProjectileRotation.Quaternion()).Rotator();\n\tif (ProjectileMesh)\n\t{\n\t\tFActorSpawnParameters Params;\n\t\tParams.Owner = GetOwner();\n\t\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\t\tAStaticMeshActor* Visual = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FTransform(Facing, Shot.Start), Params);\n\t\tif (Visual)\n\t\t{\n\t\t\tUStaticMeshComponent* Mesh = Visual->GetStaticMeshComponent();\n\t\t\tMesh->SetMobility(EComponentMobility::Movable);\n\t\t\tMesh->SetStaticMesh(ProjectileMesh);\n\t\t\tMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);\n\t\t\tVisual->SetActorScale3D(ProjectileScale);\n\t\t\tShot.Visual = Visual;\n\t\t}\n\t}\n\tif (ProjectileTrail)\n\t{\n\t\tShot.Trail = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ProjectileTrail, Shot.Start, Shot.Direction.Rotation());\n\t}\n\tShots.Add(Shot);\n}",
+      "void {{Class}}::MoveShotVisual(const F{{Short}}Shot& Shot) const\n{\n\tif (AActor* Visual = Shot.Visual.Get())\n\t{\n\t\tVisual->SetActorLocationAndRotation(Shot.Location, (Shot.Direction.Rotation().Quaternion() * ProjectileRotation.Quaternion()).Rotator());\n\t}\n\tif (UNiagaraComponent* Trail = Shot.Trail.Get())\n\t{\n\t\tTrail->SetWorldLocation(Shot.Location);\n\t}\n}",
+      "void {{Class}}::EndShotVisual(const F{{Short}}Shot& Shot) const\n{\n\tif (AActor* Visual = Shot.Visual.Get())\n\t{\n\t\tVisual->Destroy();\n\t}\n\tif (UNiagaraComponent* Trail = Shot.Trail.Get())\n\t{\n\t\t// Stops spawning, the trail fades out and removes itself\n\t\tTrail->Deactivate();\n\t}\n}",
+      "void {{Class}}::UpdateShots(float DeltaTime)\n{\n\tUWorld* World = GetWorld();\n\tfor (int32 Index = Shots.Num() - 1; Index >= 0; --Index)\n\t{\n\t\tif (!Shots.IsValidIndex(Index))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\t// A copy: events below may fire again and add shots\n\t\tF{{Short}}Shot Shot = Shots[Index];\n\t\tconst FVector Previous = Shot.Location;\n\t\tbool bDone = false;\n\t\tif (!Shot.bPassed)\n\t\t{\n\t\t\tAActor* Contact = Shot.Contact.Get();\n\t\t\tif (Contact)\n\t\t\t{\n\t\t\t\t// Follows the contact: the aim point moves with it\n\t\t\t\tShot.Aim = Contact->GetActorTransform().TransformPosition(Shot.LocalAim);\n\t\t\t}\n\t\t\tShot.Elapsed += DeltaTime;\n\t\t\tconst float Alpha = FMath::Clamp(Shot.Elapsed / FMath::Max(Shot.Duration, 0.001f), 0.f, 1.f);\n\t\t\tShot.Location = FMath::Lerp(Shot.Start, Shot.Aim, Alpha);\n\t\t\tconst FVector Step = Shot.Location - Previous;\n\t\t\tif (!Step.IsNearlyZero())\n\t\t\t{\n\t\t\t\tShot.Direction = Step.GetSafeNormal();\n\t\t\t}\n\t\t\tif (Shot.bHit)\n\t\t\t{\n\t\t\t\tFHitResult Hit;\n\t\t\t\tif (TraceContact(Contact, Previous, Shot.Location, Hit))\n\t\t\t\t{\n\t\t\t\t\t// Explodes where it meets the surface of the contact\n\t\t\t\t\tShot.Location = Hit.ImpactPoint;\n\t\t\t\t\tResolveHit(Shot, Hit);\n\t\t\t\t\tbDone = true;\n\t\t\t\t}\n\t\t\t\telse if (Alpha >= 1.f)\n\t\t\t\t{\n\t\t\t\t\tHit.ImpactPoint = Shot.Location;\n\t\t\t\t\tHit.ImpactNormal = -Shot.Direction;\n\t\t\t\t\tHit.Location = Shot.Location;\n\t\t\t\t\tResolveHit(Shot, Hit);\n\t\t\t\t\tbDone = true;\n\t\t\t\t}\n\t\t\t}\n\t\t\telse if (Alpha >= 1.f)\n\t\t\t{\n\t\t\t\t// Passed beside the contact: that is the miss. It flies on until it lands.\n\t\t\t\tReportShot(Shot, Shot.Location);\n\t\t\t\tShot.bPassed = true;\n\t\t\t\tShot.FlyOnLeft = MissFlyOn;\n\t\t\t}\n\t\t}\n\t\telse\n\t\t{\n\t\t\tconst float Distance = FMath::Min(ProjectileSpeed * DeltaTime, FMath::Max(Shot.FlyOnLeft, 0.f));\n\t\t\tconst FVector Next = Shot.Location + Shot.Direction * Distance;\n\t\t\tShot.FlyOnLeft -= Distance;\n\t\t\tFHitResult Hit;\n\t\t\tFCollisionQueryParams Params(SCENE_QUERY_STAT(BcsShotLanding), false, GetOwner());\n\t\t\tif (AActor* Contact = Shot.Contact.Get())\n\t\t\t{\n\t\t\t\tParams.AddIgnoredActor(Contact);\n\t\t\t}\n\t\t\tif (bMissLandsOnWorld && World && World->LineTraceSingleByChannel(Hit, Shot.Location, Next, ECC_Visibility, Params))\n\t\t\t{\n\t\t\t\tShot.Location = Hit.ImpactPoint;\n\t\t\t\tPlayImpact(MissEffect, Hit.ImpactPoint, Hit.ImpactNormal.Rotation(), nullptr);\n\t\t\t\tbDone = true;\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tShot.Location = Next;\n\t\t\t\tif (Shot.FlyOnLeft <= 0.f)\n\t\t\t\t{\n\t\t\t\t\tPlayImpact(MissEffect, Next, (-Shot.Direction).Rotation(), nullptr);\n\t\t\t\t\tbDone = true;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tMoveShotVisual(Shot);\n\t\tif (!Shots.IsValidIndex(Index))\n\t\t{\n\t\t\tEndShotVisual(Shot);\n\t\t\tcontinue;\n\t\t}\n\t\tif (bDone)\n\t\t{\n\t\t\tEndShotVisual(Shot);\n\t\t\tShots.RemoveAt(Index);\n\t\t}\n\t\telse\n\t\t{\n\t\t\tShots[Index] = Shot;\n\t\t}\n\t}\n}",
+      "void {{Class}}::ResolveHit(const F{{Short}}Shot& Shot, const FHitResult& Hit)\n{\n\tAActor* Contact = Shot.Contact.Get();\n\tPlayImpact(HitEffect, Hit.ImpactPoint, Hit.ImpactNormal.Rotation(), Contact);\n\tif (Contact && HitDamage > 0.f)\n\t{\n\t\tAActor* Owner = GetOwner();\n\t\tUGameplayStatics::ApplyPointDamage(Contact, HitDamage, Shot.Direction, Hit, Owner ? Owner->GetInstigatorController() : nullptr, Owner, HitDamageType);\n\t}\n\tReportShot(Shot, Hit.ImpactPoint);\n}",
+      "void {{Class}}::ReportShot(const F{{Short}}Shot& Shot, const FVector& Location)\n{\n\tFBcsShotReport Report;\n\tReport.Turret = this;\n\tReport.Contact = Shot.Contact.Get();\n\tReport.bHit = Shot.bHit;\n\tReport.Location = Location;\n\tReport.HitChance = Shot.HitChance;\n\tReport.ContactSpeed = Shot.ContactSpeed;\n\tReport.ShotNumber = Shot.ShotNumber;\n\tReport.EffectPoint = Shot.EffectPoint;\n\tif (Shot.bHit)\n\t{\n\t\t++ShotsHit;\n\t}\n\telse\n\t{\n\t\t++ShotsMissed;\n\t}\n\tLastShotReport = Report;\n{{#if has.tu_debug}}#if !UE_BUILD_SHIPPING\n\tif (IsDebugOn())\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: shot %d at %s -> %s (chance %.0f %%, speed %.0f cm/s)\"), *GetNameSafe(GetOwner()), Shot.ShotNumber,\n\t\t\tReport.Contact ? *Report.Contact->GetName() : TEXT(\"gone\"), Shot.bHit ? TEXT(\"hit\") : TEXT(\"miss\"), Shot.HitChance * 100.f, Shot.ContactSpeed);\n\t}\n#endif\n{{/if}}\tOnShotResolved(Report);\n\tOnShotReport.Broadcast(Report);\n}",
+      "void {{Class}}::PlayImpact(const F{{Short}}ImpactEffect& Impact, const FVector& Location, const FRotator& Rotation, AActor* Contact)\n{\n\tUWorld* World = GetWorld();\n\tif (!World)\n\t{\n\t\treturn;\n\t}\n\tUSceneComponent* AttachTo = Contact && Impact.bAttachToContact ? Contact->GetRootComponent() : nullptr;\n\tconst FVector Scale(Impact.Scale, Impact.Scale, Impact.Scale);\n\tswitch (Impact.EffectType)\n\t{\n\tcase E{{Short}}EffectType::Niagara:\n\t\tif (Impact.Effect)\n\t\t{\n\t\t\tif (AttachTo)\n\t\t\t{\n\t\t\t\tUNiagaraComponent* Spawned = UNiagaraFunctionLibrary::SpawnSystemAttached(Impact.Effect, AttachTo, NAME_None, Location, Rotation, EAttachLocation::KeepWorldPosition, true);\n\t\t\t\tif (Spawned)\n\t\t\t\t{\n\t\t\t\t\tSpawned->SetWorldScale3D(Scale);\n\t\t\t\t}\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tUNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Impact.Effect, Location, Rotation, Scale);\n\t\t\t}\n\t\t}\n\t\tbreak;\n\tcase E{{Short}}EffectType::Volume:\n\t\tPlayImpactVolume(Impact, FTransform(Rotation, Location, Scale), AttachTo);\n\t\tbreak;\n\tcase E{{Short}}EffectType::Actor:\n\t\tif (Impact.EffectActor)\n\t\t{\n\t\t\tFActorSpawnParameters Params;\n\t\t\tParams.Owner = GetOwner();\n\t\t\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\t\t\tAActor* Spawned = World->SpawnActor<AActor>(Impact.EffectActor, FTransform(Rotation, Location, Scale), Params);\n\t\t\tif (Spawned && AttachTo)\n\t\t\t{\n\t\t\t\tSpawned->AttachToComponent(AttachTo, FAttachmentTransformRules::KeepWorldTransform);\n\t\t\t}\n\t\t\tif (Spawned && Impact.EffectActorLifeSpan > 0.f)\n\t\t\t{\n\t\t\t\tSpawned->SetLifeSpan(Impact.EffectActorLifeSpan);\n\t\t\t}\n\t\t}\n\t\tbreak;\n\tdefault:\n\t\tbreak;\n\t}\n\tif (Impact.Sound)\n\t{\n\t\tUGameplayStatics::PlaySoundAtLocation(this, Impact.Sound, Location);\n\t}\n}",
+      "void {{Class}}::PlayImpactVolume(const F{{Short}}ImpactEffect& Impact, const FTransform& At, USceneComponent* AttachTo)\n{\n\tAActor* Owner = GetOwner();\n\tif (!Impact.VolumeMaterial || !Owner)\n\t{\n\t\tif (!Impact.VolumeMaterial)\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: impact plays a volume but has no VolumeMaterial.\"), *GetName());\n\t\t}\n\t\treturn;\n\t}\n\t// Heterogeneous Volume component of the engine. Found by name, so the module needs no extra dependency.\n\tUClass* VolumeClass = FindObject<UClass>(nullptr, TEXT(\"/Script/Engine.HeterogeneousVolumeComponent\"));\n\tif (!VolumeClass || !VolumeClass->IsChildOf(UPrimitiveComponent::StaticClass()))\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: this engine has no HeterogeneousVolumeComponent, impact volume skipped.\"), *GetName());\n\t\treturn;\n\t}\n\tUPrimitiveComponent* Volume = NewObject<UPrimitiveComponent>(Owner, VolumeClass, MakeUniqueObjectName(Owner, VolumeClass, FName(TEXT(\"ImpactVolume\"))));\n\tVolume->SetMobility(EComponentMobility::Movable);\n\tVolume->SetCollisionEnabled(ECollisionEnabled::NoCollision);\n\tVolume->SetMaterial(0, Impact.VolumeMaterial);\n\tVolume->RegisterComponent();\n\tVolume->SetWorldTransform(Impact.VolumeTransform * At);\n\tif (AttachTo)\n\t{\n\t\tVolume->AttachToComponent(AttachTo, FAttachmentTransformRules::KeepWorldTransform);\n\t}\n\tSetVolumeFloat(Volume, TEXT(\"FrameRate\"), Impact.VolumeFrameRate);\n\tSetVolumeFloat(Volume, TEXT(\"StartFrame\"), Impact.VolumeStartFrame);\n\tSetVolumeFloat(Volume, TEXT(\"EndFrame\"), Impact.VolumeEndFrame);\n\tSetVolumeFloat(Volume, TEXT(\"Frame\"), Impact.VolumeStartFrame);\n\tSetVolumeBool(Volume, TEXT(\"bLooping\"), Impact.VolumeDuration > 0.f);\n\tSetVolumeBool(Volume, TEXT(\"bPlaying\"), true);\n\tVolume->MarkRenderStateDirty();\n\tconst float Frames = FMath::Max(Impact.VolumeEndFrame - Impact.VolumeStartFrame, 0.f);\n\tImpactVolumes.Add(Volume);\n\tImpactVolumeTimes.Add(Impact.VolumeDuration > 0.f ? Impact.VolumeDuration : Frames / FMath::Max(Impact.VolumeFrameRate, 0.01f));\n}",
+      "void {{Class}}::UpdateImpactVolumes(float DeltaTime)\n{\n\tfor (int32 Index = ImpactVolumes.Num() - 1; Index >= 0; --Index)\n\t{\n\t\tImpactVolumeTimes[Index] -= DeltaTime;\n\t\tUPrimitiveComponent* Volume = ImpactVolumes[Index];\n\t\tif (Volume && ImpactVolumeTimes[Index] > 0.f)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Volume)\n\t\t{\n\t\t\tVolume->DestroyComponent();\n\t\t}\n\t\tImpactVolumes.RemoveAt(Index);\n\t\tImpactVolumeTimes.RemoveAt(Index);\n\t}\n}",
+      "bool {{Class}}::PlayImpactEffect(bool bHit)\n{\n\tAActor* Contact = CurrentTarget.Get();\n\tif (!Contact)\n\t{\n\t\treturn false;\n\t}\n\tFVector Center;\n\tfloat Radius = 0.f;\n\tGetContactBounds(Contact, Center, Radius);\n\tconst FVector From = GetComponentLocation();\n\tconst FVector Back = (From - Center).GetSafeNormal();\n\tif (bHit)\n\t{\n\t\tFHitResult Hit;\n\t\tconst bool bSurface = TraceContact(Contact, From, Center, Hit);\n\t\tPlayImpact(HitEffect, bSurface ? Hit.ImpactPoint : Center, Back.Rotation(), Contact);\n\t}\n\telse\n\t{\n\t\tFVector Side = FVector::CrossProduct(Back, FVector::UpVector).GetSafeNormal();\n\t\tif (Side.IsNearlyZero())\n\t\t{\n\t\t\tSide = FVector::CrossProduct(Back, FVector::ForwardVector).GetSafeNormal();\n\t\t}\n\t\tPlayImpact(MissEffect, Center + Side * (Radius + MissDistanceMin), Back.Rotation(), nullptr);\n\t}\n\treturn true;\n}",
+      "void {{Class}}::SetForcedHitChance(float Chance)\n{\n#if !UE_BUILD_SHIPPING\n\tForcedHitChance = Chance < 0.f ? -1.f : FMath::Min(Chance, 1.f);\n#endif\n}",
+      "void {{Class}}::LogShots() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Target = CurrentTarget.Get();\n\tconst float Speed = GetContactSpeed(Target);\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: target %s, speed %.0f cm/s (%s), shots at it %d, next hit chance %.0f %%%s\"),\n\t\t*GetNameSafe(GetOwner()), Target ? *Target->GetName() : TEXT(\"none\"), Speed, Speed > StationarySpeed ? TEXT(\"moving\") : TEXT(\"standing\"),\n\t\tTarget == ShotContact.Get() ? ShotsAtContact : 0, GetHitChance() * 100.f, ForcedHitChance >= 0.f ? TEXT(\" (forced)\") : TEXT(\"\"));\n\tUE_LOG(LogTemp, Display, TEXT(\"  standing %.0f %%, moving %.0f %%, falloff %.2f per %.0f cm/s, gain per shot %.0f %%, max %.0f %%\"),\n\t\tHitChanceStationary * 100.f, HitChanceMoving * 100.f, SpeedFalloff, FalloffSpeed, HitChanceGainPerShot * 100.f, MaxHitChance * 100.f);\n\tUE_LOG(LogTemp, Display, TEXT(\"  hits %d, misses %d, in flight %d, impact volumes %d, mesh %s, trail %s\"),\n\t\tShotsHit, ShotsMissed, Shots.Num(), ImpactVolumes.Num(), ProjectileMesh ? *ProjectileMesh->GetName() : TEXT(\"none\"), ProjectileTrail ? *ProjectileTrail->GetName() : TEXT(\"none\"));\n\tif (LastShotReport.ShotNumber > 0)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  last: shot %d at %s -> %s at %s, chance %.0f %%\"), LastShotReport.ShotNumber,\n\t\t\tLastShotReport.Contact ? *LastShotReport.Contact->GetName() : TEXT(\"gone\"), LastShotReport.bHit ? TEXT(\"hit\") : TEXT(\"miss\"),\n\t\t\t*LastShotReport.Location.ToCompactString(), LastShotReport.HitChance * 100.f);\n\t}\n#endif\n}"
+    ]
+  }
+}

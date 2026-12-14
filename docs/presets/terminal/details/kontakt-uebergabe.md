@@ -35,6 +35,33 @@ sequenceDiagram
 | `HandOverToTurret`, `HandOverSelectedContact`, `GetHandedOverContact`, `GetTurretSystems` | Übergabe |
 | `OnContactSelected`, `OnContactHandedOver` | Events |
 
+## Rückmeldung: Treffer und Fehlschuss
+
+Hat das Turmsystem den Baustein `tu_shot`, meldet es jedes angekommene Projektil zurück. Das Terminal hängt sich selbst an, beim Start, bei jeder Übergabe und jede Sekunde.
+
+```mermaid
+sequenceDiagram
+    participant T as 🗼 Turmsystem
+    participant W as 🖥️ Terminal
+    W->>T: SetAimTarget(Kontakt)
+    T->>T: Fire, Projektil fliegt
+    T-->>W: OnShotReport(Treffer oder Fehlschuss)
+    W-->>W: OnTurretShotReported, Zähler
+```
+
+| Regel | |
+|---|---|
+| welches Event | `ShotReportEvent` (Standard `OnShotReport`), leer = keine Rückmeldung |
+| welche Turmsysteme | dieselben wie bei der Übergabe (`TurretFilter`) |
+| Inhalt | `FBcsShotReport`: Turm, Kontakt, `bHit`, Ort, Chance, Schuss-Nummer, siehe [Projektil und Trefferchance](../../turret/details/projektil-und-trefferchance.md#rückmeldung-an-das-terminal) |
+| Werte im Fenster | Werteliste und Live-Status lesen `HitChance`, `ShotsHit`, `ShotsMissed` direkt vom Turm |
+
+| Funktion / Event | |
+|---|---|
+| `OnTurretShotReported(Report)` | Event pro Treffer oder Fehlschuss, z. B. Meldung einblenden |
+| `GetLastShotReport`, `GetReportedHits`, `GetReportedMisses` | letzter Bericht, Zähler |
+| `BindTurretReports`, `GetReportingTurretCount` | sofort anhängen, wie viele melden |
+
 ## Testen
 
 ```text
@@ -42,4 +69,5 @@ bcs.Terminal.Select <Name>     Kontakt für alle Fenster wählen
 bcs.Terminal.HandOver          an die Turmsysteme geben
 bcs.Turret.Targets             welche Kontakte der Turm annimmt
 bcs.Terminal.List              Auswahl und Übergabe
+bcs.Terminal.Shots             Treffer und Fehlschüsse der Turmsysteme
 ```
