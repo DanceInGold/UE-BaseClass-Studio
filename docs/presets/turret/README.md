@@ -71,7 +71,7 @@ flowchart LR
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, Event `OnAimTargetChanged` |
-| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `EjectCasing`, `PlayFireHinges`, Event `OnFired` |
+| **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
@@ -98,7 +98,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
-| Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
+| Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingEjectDelay` (0 s), `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
 | Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd, alle zugleich) | *Turret › Fire* |
 | selbst auslösen | `bAutoFire` an | *Turret › Fire* |
 | Magazin und Nachladen | `MaxAmmo` (30), `ReloadTime` (3 s), `bAutoReload` | *Turret › Ammo* |

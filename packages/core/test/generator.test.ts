@@ -1189,6 +1189,20 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
     expect(cpp).toContain('TEXT("bcs.Turret.Effect")');
   });
 
+  it('wirft Hülsen auf Wunsch verzögert aus', () => {
+    const { cpp, h } = build([]);
+    expect(h).toContain('float CasingEjectDelay = 0.f;');
+    expect(h).toContain('int32 GetPendingEjectionCount() const;');
+    const fire = cpp.slice(cpp.indexOf('bool UTurretComponentBase::Fire()'), cpp.indexOf('void UTurretComponentBase::PlayRecoilFor'));
+    expect(fire).toContain('PendingEjectTimes.Add(CasingEjectDelay);');
+    expect(fire).toContain('EjectAt(Index);');
+    const update = cpp.slice(cpp.indexOf('void UTurretComponentBase::UpdateCasings'));
+    expect(update).toContain('EjectAt(Point);');
+    // Der Konsolenbefehl wirft sofort aus
+    const eject = cpp.slice(cpp.indexOf('int32 UTurretComponentBase::EjectCasing'), cpp.indexOf('int32 UTurretComponentBase::GetCasingCount'));
+    expect(eject).not.toContain('PendingEject');
+  });
+
   it('startet Effekte bei jedem Auslösen neu, auch wenn der letzte noch läuft', () => {
     const { cpp, h, shared } = build([]);
     // Niagara: eigene Komponente pro Auslösen, ohne Pool und ohne Vorab-Culling

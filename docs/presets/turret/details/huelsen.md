@@ -6,7 +6,7 @@ Ein Socket vom Typ **Auswurf** (*Ejection point*) wirft pro Schuss eine Hülse a
 
 ```mermaid
 flowchart LR
-    F["Fire"] --> S["Auswurf-Socket<br/>CasingMesh"]
+    F["Fire"] -- "CasingEjectDelay<br/>(0 s)" --> S["Auswurf-Socket<br/>CasingMesh"]
     S --> H["Hülse simuliert,<br/>Tempo + Drall"]
     H -- "CasingCollisionDelay<br/>(0,15 s) ohne Kollision" --> C["Kollision an"]
     C --> D["fällt aufs Deck,<br/>rollt"]
@@ -41,6 +41,7 @@ flowchart LR
 | Einstellung | Standard | Wo | Wirkung |
 |---|---|---|---|
 | `CasingMesh` | leer | *Turret › Sockets*, Eintrag › *Casing* | Mesh dieses Auswurfs. Leer: `CasingClass` |
+| `CasingEjectDelay` | 0 s | *Turret › Ejection* | Zeit vom Schuss bis zum Auswurf, z. B. bis der Verschluss öffnet. Gilt auch für den Effekt am Auswurf. Lage des Sockets im Moment des Auswurfs. 0 = sofort |
 | `CasingClass` | leer | *Turret › Ejection* | Actor für Auswürfe ohne Mesh. Simuliert seine Wurzel, gilt dieselbe Verzögerung |
 | `CasingCollisionDelay` | 0,15 s | *Turret › Ejection* | so lange ohne Kollision, 0 = sofort |
 | `CasingCollisionProfile` | `PhysicsActor` | *Turret › Ejection* | Kollision danach (nur bei `CasingMesh`) |
@@ -56,11 +57,12 @@ Hülsen sind nur Optik und werden nicht repliziert, jeder Rechner wirft seine ei
 | Befehl | Wirkung |
 |---|---|
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen, mit Anzahl in der Welt |
-| `bcs.Turret.List` | Zeile `casings` mit Anzahl und Obergrenze |
-| `EjectCasing(Socket)`, `GetCasingCount()` | dasselbe aus Blueprints |
+| `bcs.Turret.List` | Zeile `casings` mit Anzahl, Obergrenze und wartenden Auswürfen (`waiting to eject`) |
+| `EjectCasing(Socket)`, `GetCasingCount()`, `GetPendingEjectionCount()` | dasselbe aus Blueprints. `EjectCasing` wirft sofort aus, ohne `CasingEjectDelay` |
 
 | Problem | Abhilfe |
 |---|---|
 | Hülse fällt durch das Deck | Mesh ohne einfache Kollision, siehe Schritt 2 |
 | Hülse bleibt im Turm hängen | `CasingCollisionDelay` größer |
+| Hülse kommt zu früh | `CasingEjectDelay` setzen |
 | fliegt in die falsche Richtung | [Socket-Achsen](../../_gemeinsam/socket-achsen.md), `bcs.Turret.Debug 1` zeigt rot = vorn |
