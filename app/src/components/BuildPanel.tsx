@@ -152,7 +152,10 @@ export function BuildPanel({ newFiles = false, needsFullBuild = true }: { newFil
     return (
       <section className="card">
         <h2>Bauen und starten</h2>
-        <p className="muted">Im Browser kann die App keine Programme starten. In der Desktop-App geht das mit einem Knopf. Hier dasselbe für das Terminal im Repo-Ordner:</p>
+        <p className="muted">
+          Im Browser darf die App keine Programme starten. Der Knopf dafür ist in der Desktop-App: im Repo-Ordner <code>pnpm desktop</code> starten
+          (einmal <code>pnpm desktop:build</code>, dann öffnet sie auch „App öffnen“ im Editor). Oder dasselbe im Terminal:
+        </p>
         <pre className="cmd-copy">pnpm unreal all "{where}"</pre>
         <p className="muted">Schließt den Editor, erzeugt Projektdateien, baut und startet den Editor. Einzeln: <code>stop</code>, <code>projectfiles</code>, <code>build</code>, <code>start</code>.</p>
       </section>

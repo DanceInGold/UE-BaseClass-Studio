@@ -228,7 +228,7 @@ Die App läuft unter `http://localhost:1420`. Läuft noch eine alte Instanz aus 
 
 Zum Verbinden im Editor unter **Tools > BaseClass Studio** den Entwicklermodus einschalten, „Link für den Browser kopieren“ wählen und den Link öffnen. Den Link nach jedem Editor-Neustart neu kopieren.
 
-Als Desktop-Fenster statt im Browser: `pnpm --filter @bcs/app tauri dev` (braucht Rust).
+Als Desktop-Fenster statt im Browser: `pnpm desktop` (braucht Rust). Nur dort gibt es im Schritt „Schreiben“ den Knopf **Bauen und Editor starten**. Mit `pnpm desktop:build` einmal gebaut, öffnet auch „App öffnen“ im Editor die Desktop-App.
 
 Ohne Unreal, nur um Verbindung und Schreiben zu prüfen: in einem zweiten Terminal `pnpm mock`.
 

@@ -111,7 +111,8 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm build:packages` | Generator, Protokoll und Mock-Plugin bauen. `typecheck`, `test` und `mock` rufen das selbst auf |
 | `pnpm dev` | App im Browser auf `http://localhost:1420`, Offline-Modus mit Beispiel-Workspace |
 | `pnpm mock` | Mock-Plugin starten: spielt den Editor und gibt einen Link aus, mit dem sich die App im Browser verbindet |
-| `pnpm --filter @bcs/app tauri dev` | App als Desktop-Fenster |
+| `pnpm desktop` | App als Desktop-Fenster (`tauri dev`, braucht Rust). Nur hier gibt es „Bauen und Editor starten“ |
+| `pnpm desktop:build` | Desktop-App bauen. Danach startet „App öffnen“ im Editor sie, wenn dort der Repo-Ordner eingetragen ist |
 | `pnpm build` | Generator und App bauen |
 | `pnpm test` | Unit- und Snapshot-Tests |
 | `pnpm typecheck` | TypeScript prüfen |

@@ -15,6 +15,8 @@
     "validate:presets": "node packages/core/dist/cli.js validate",
     "bcs": "node packages/core/dist/cli.js",
     "dev": "pnpm --filter @bcs/app run dev",
+    "desktop": "pnpm --filter @bcs/app tauri dev",
+    "desktop:build": "pnpm --filter @bcs/app tauri build",
     "mock": "pnpm build:packages && node packages/mock-plugin/dist/cli.js",
     "check:cpp": "node scripts/check-unity.mjs && node scripts/check-cpp-syntax.mjs",
     "check:unity": "node scripts/check-unity.mjs",
