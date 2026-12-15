@@ -110,6 +110,11 @@ export interface RestartParams {
   reason?: string;
 }
 
+export interface LiveCodingResult {
+  /** `true`: Live Coding kompiliert jetzt. Das Ergebnis zeigt der Editor selbst an. */
+  started: boolean;
+}
+
 /** Der Arbeitsstand neben der `.uproject` (FR-P11). */
 export interface ProjectFile {
   /** Pfad relativ zum Projektordner, z. B. `SpaceGame.bcsproj`. */
@@ -131,6 +136,8 @@ export interface Methods {
   'generate.plan': { params: PlanParams; result: PlanResult };
   'generate.apply': { params: ApplyParams; result: ApplyResult };
   'editor.requestRestart': { params: RestartParams; result: { accepted: boolean } };
+  /** Live Coding im Editor anstoßen, wenn sich nur .cpp-Dateien geändert haben. Nur mit Fähigkeit `liveCoding`. */
+  'editor.liveCoding': { params: Record<string, never>; result: LiveCodingResult };
   'project.load': { params: Record<string, never>; result: ProjectFile };
   'project.save': { params: ProjectSaveParams; result: { path: string } };
 }
@@ -146,10 +153,10 @@ export type EventName = keyof Events;
 
 /**
  * Was in diesem Protokollstand umgesetzt ist. Die übrigen Methoden aus der Doku
- * (workspace.getBlueprint, workspace.getLevel, workspace.validate, editor.liveCoding,
- * editor.focusAsset, actions.completed) kommen mit Meilenstein 3.
+ * (workspace.getBlueprint, workspace.getLevel, workspace.validate, editor.focusAsset,
+ * actions.completed) kommen mit Meilenstein 3.
  */
-export const METHODS: readonly MethodName[] = ['session.hello', 'session.ping', 'workspace.getSnapshot', 'generate.plan', 'generate.apply', 'editor.requestRestart', 'project.load', 'project.save'];
+export const METHODS: readonly MethodName[] = ['session.hello', 'session.ping', 'workspace.getSnapshot', 'generate.plan', 'generate.apply', 'editor.requestRestart', 'editor.liveCoding', 'project.load', 'project.save'];
 export const EVENTS: readonly EventName[] = ['workspace.changed', 'workspace.scanProgress', 'editor.closing'];
 
 export interface RpcRequest<M extends MethodName = MethodName> {

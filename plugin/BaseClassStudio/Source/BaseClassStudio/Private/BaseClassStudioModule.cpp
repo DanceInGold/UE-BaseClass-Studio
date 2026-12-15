@@ -1,5 +1,6 @@
 #include "BaseClassStudioModule.h"
 
+#include "BcsAppLauncher.h"
 #include "BcsBridgeServer.h"
 #include "BcsCameraVisualizer.h"
 #include "Components/SceneComponent.h"
@@ -8,12 +9,16 @@
 #include "Framework/Docking/TabManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/CoreDelegates.h"
+#include "Misc/MessageDialog.h"
+#include "Framework/Notifications/NotificationManager.h"
+#include "Widgets/Notifications/SNotificationList.h"
 #include "Modules/ModuleManager.h"
 #include "UnrealEdGlobals.h"
 #include "Editor/UnrealEdEngine.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -164,6 +169,71 @@ TSharedRef<SDockTab> FBaseClassStudioModule::SpawnStatusTab(const FSpawnTabArgs&
 					[
 						SNew(STextBlock)
 						.Text(FText::FromString(TEXT("Entwicklermodus: App im Browser zulassen (pnpm dev)")))
+					]
+				]
+
+				// App aus dem Editor oeffnen (FR-E07). Sie bekommt das Projekt mit und verbindet sich selbst.
+				+ SVerticalBox::Slot()
+				.AutoHeight()
+				.Padding(0.0f, 0.0f, 0.0f, 12.0f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.Padding(0.0f, 0.0f, 8.0f, 0.0f)
+					[
+						SNew(SButton)
+						.Text(FText::FromString(TEXT("App \u00f6ffnen")))
+						.ToolTipText_Lambda([]()
+						{
+							const FString App = BcsAppLauncher::AppPath();
+							return FText::FromString(App.IsEmpty()
+								? FString(TEXT("Die App wurde am Standardort nicht gefunden. Pfad rechts eintragen."))
+								: FString::Printf(TEXT("Startet %s mit diesem Projekt. Die App verbindet sich von selbst."), *App));
+						})
+						.OnClicked_Lambda([WeakServer]()
+						{
+							// Ohne gebaute Desktop-App im Repo oeffnet der Knopf die App im Browser, wenn der Entwicklermodus an ist.
+							FString BrowserLink;
+							if (const TSharedPtr<FBcsBridgeServer> Pinned = WeakServer.Pin())
+							{
+								if (Pinned->IsRunning() && Pinned->AllowsDevOrigins())
+								{
+									BrowserLink = FString::Printf(TEXT("http://localhost:1420/#connect=%d:%s"), Pinned->GetPort(), *Pinned->GetToken());
+								}
+							}
+							FString Message;
+							if (BcsAppLauncher::Launch(BrowserLink, Message))
+							{
+								UE_LOG(LogBaseClassStudio, Log, TEXT("%s"), *Message);
+								FNotificationInfo Info(FText::FromString(Message));
+								Info.ExpireDuration = 6.0f;
+								FSlateNotificationManager::Get().AddNotification(Info);
+							}
+							else
+							{
+								UE_LOG(LogBaseClassStudio, Warning, TEXT("App \u00f6ffnen: %s"), *Message);
+								FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Message));
+							}
+							return FReply::Handled();
+						})
+					]
+					+ SHorizontalBox::Slot()
+					.FillWidth(1.0f)
+					[
+						SNew(SEditableTextBox)
+						.Text(FText::FromString(BcsAppLauncher::ConfiguredAppPath()))
+						.HintText_Lambda([]()
+						{
+							const FString Found = BcsAppLauncher::AppPath();
+							return FText::FromString(Found.IsEmpty() ? FString(TEXT("Pfad zur App (.exe oder .app) oder zum Repo-Ordner des Tools")) : Found);
+						})
+						.ToolTipText(FText::FromString(TEXT("Die installierte App (.exe unter Windows, .app unter macOS) oder der Repo-Ordner des Tools. Im Repo-Ordner nimmt der Knopf die gebaute Desktop-App, ohne sie die App im Browser (pnpm dev, Entwicklermodus an). Leer lassen, wenn die App am Standardort des Installers liegt.")))
+						// Schon beim Tippen speichern: Wer danach direkt auf den Knopf klickt, hat nie Enter gedrueckt.
+						.OnTextChanged_Lambda([](const FText& Text)
+						{
+							BcsAppLauncher::SetAppPath(Text.ToString());
+						})
 					]
 				]
 

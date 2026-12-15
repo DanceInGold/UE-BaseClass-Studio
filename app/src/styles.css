@@ -381,3 +381,23 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .terminal-slot { position: absolute; left: 9px; bottom: 6px; font-size: 11px; color: var(--muted); }
 .terminal-slot kbd { font-size: 10px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; }
 .terminal-plan { margin: 10px 0 0; padding-left: 20px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+
+/* Bauen und starten (M2b) */
+.build-panel { display: flex; flex-direction: column; gap: 8px; }
+.build-panel h2 { margin-bottom: 0; }
+.build-info { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.build-engine .field-row { margin-top: 8px; }
+.build-phases { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; counter-reset: phase; }
+.build-phases li { counter-increment: phase; font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--panel-2); color: var(--muted); }
+.build-phases li::before { content: counter(phase) '. '; }
+.build-phases li.active { color: var(--accent); background: var(--accent-weak); font-weight: 600; }
+.build-phases li.done { color: var(--ok); }
+.build-phases li.done::before { content: '✓ '; }
+.build-phases li.failed { color: var(--err); font-weight: 600; }
+.build-errors h3 { margin: 4px 0 6px; font-size: 13px; color: var(--err); }
+.build-error-group + .build-error-group { margin-top: 8px; }
+.build-error-class { font-weight: 600; font-size: 13px; }
+.build-error-group ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
+.build-error-group li { overflow-wrap: anywhere; }
+.build-log { max-height: 320px; overflow: auto; margin: 0; padding: 8px 10px; font-family: var(--mono); font-size: 11px; line-height: 1.45; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmd-copy { margin: 6px 0; padding: 8px 10px; font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); user-select: all; overflow-wrap: anywhere; white-space: pre-wrap; }

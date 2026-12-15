@@ -87,7 +87,7 @@ Einmal pro Testprojekt: Projekt anlegen, Plugins aktivieren, `Build.cs` mit den 
 > node update-tool.mjs <branch> "<Pfad>/ShipTest/ShipTest.uproject"
 > ```
 >
-> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). B1 (Editor schließen), B6 bis B8 bleiben von Hand. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
+> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). Mit `--build --start` am Ende baut es auch das Projekt und öffnet den Editor (B7). B1 (Editor schließen) und B6 bleiben von Hand, oder `pnpm unreal stop` vorher. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
 
 ### B1. Unreal-Editor schließen
 
@@ -196,6 +196,14 @@ Entweder in der App (Weg A) oder per Kommandozeile (Weg B):
 
 ### B7. Unreal-Projekt bauen
 
+**Am schnellsten:** In der Desktop-App im Schritt „Schreiben“ auf **Bauen und Editor starten**. Die App schließt den Editor über das Plugin, erzeugt bei Bedarf Projektdateien, baut, zeigt Fehler nach Klasse und öffnet den Editor wieder. Im Terminal geht dasselbe mit:
+
+```bash
+pnpm unreal all "<Pfad>/ShipTest/ShipTest.uproject"
+```
+
+Von Hand in der IDE:
+
 **Projektdateien neu erzeugen** ist nur nötig, wenn neue `.h`/`.cpp`-Dateien in `Source/` dazugekommen oder weggefallen sind (z. B. weil ein Branch einen neuen Baustein mit eigener Datei bringt oder du eine neue Klasse geschrieben hast). Wenn nur bestehende Dateien geändert wurden, kannst du direkt bauen. Im Zweifel einfach neu erzeugen, das schadet nicht.
 
 - **Windows:** Rechtsklick auf `ShipTest.uproject` > *Generate Visual Studio project files*. Dann `ShipTest.sln` in Visual Studio oder Rider öffnen, Konfiguration *Development Editor*, *Build*.
@@ -220,7 +228,7 @@ Die App läuft unter `http://localhost:1420`. Läuft noch eine alte Instanz aus 
 
 Zum Verbinden im Editor unter **Tools > BaseClass Studio** den Entwicklermodus einschalten, „Link für den Browser kopieren“ wählen und den Link öffnen. Den Link nach jedem Editor-Neustart neu kopieren.
 
-Als Desktop-Fenster statt im Browser: `pnpm --filter @bcs/app tauri dev` (braucht Rust).
+Als Desktop-Fenster statt im Browser: `pnpm desktop` (braucht Rust). Nur dort gibt es im Schritt „Schreiben“ den Knopf **Bauen und Editor starten**. Mit `pnpm desktop:build` einmal gebaut, öffnet auch „App öffnen“ im Editor die Desktop-App.
 
 Ohne Unreal, nur um Verbindung und Schreiben zu prüfen: in einem zweiten Terminal `pnpm mock`.
 

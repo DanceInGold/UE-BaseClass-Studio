@@ -76,8 +76,10 @@ describe('Quelltexte des Unreal-Plugins', () => {
   });
 
   it('melden nur Fähigkeiten, die es gibt', () => {
-    const line = /const TArray<FString> Capabilities = \{([^}]*)\}/.exec(server)?.[1] ?? '';
+    const line = /TArray<FString> Capabilities = \{([^}]*)\}/.exec(server)?.[1] ?? '';
     expect(all(line, /TEXT\("([^"]+)"\)/g)).toEqual(['workspace.fast', 'generate', 'restart', 'project.store', 'generate.replace']);
+    // Live Coding nur, wo Unreal es mitbaut (Windows).
+    expect(server).toMatch(/#if WITH_LIVE_CODING\s+Capabilities\.Add\(TEXT\("liveCoding"\)\);\s+#endif/);
   });
 
   it('füllen jedes Pflichtfeld der Antworten', () => {
@@ -86,7 +88,7 @@ describe('Quelltexte des Unreal-Plugins', () => {
         expect(text, `${def}.${field} fehlt`).toMatch(new RegExp(`Set\\w+Field\\(TEXT\\("${field}"\\)`));
       }
     };
-    for (const def of ['SessionFile', 'HelloResult', 'PingResult', 'SnapshotResult', 'Progress', 'PlanResult', 'ApplyResult', 'RestartResult', 'ProjectFile', 'ProjectSaveResult', 'WorkspaceChanged', 'EditorClosing']) {
+    for (const def of ['SessionFile', 'HelloResult', 'PingResult', 'SnapshotResult', 'Progress', 'PlanResult', 'ApplyResult', 'RestartResult', 'LiveCodingResult', 'ProjectFile', 'ProjectSaveResult', 'WorkspaceChanged', 'EditorClosing']) {
       expectFields(server, def);
     }
     for (const def of ['Workspace', 'Blueprint', 'CppClass']) expectFields(scan, def);

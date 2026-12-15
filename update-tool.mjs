@@ -14,6 +14,10 @@
  *   2. pnpm install
  *   3. pnpm build:packages
  *   4. pnpm build:plugin --install "<projekt>"   (Editor vorher schließen)
+ *   5. mit --build: pnpm unreal build "<projekt>"  (Projekt bauen)
+ *   6. mit --start: pnpm unreal start "<projekt>"  (Editor öffnen)
+ *
+ *   node update-tool.mjs main "<projekt>" --build --start    alles bis zum offenen Editor
  *
  * Argumente:
  *   branch    Branch auf GitHub, Standard: main
@@ -21,7 +25,7 @@
  *             Aufruf ohne Projekt wieder benutzt.
  *
  * Alles ab dem dritten Argument geht an build:plugin, z. B. --engine "<Ordner>", --skip-build oder --test.
- * Mit --no-plugin entfällt Schritt 4.
+ * Mit --no-plugin entfällt Schritt 4. --build und --start gehen nicht an build:plugin.
  *
  * Fehlt diese Datei auf einem älteren Branch, erst "git switch main" ausführen und dann das Skript starten.
  */
@@ -60,9 +64,15 @@ if (args.includes('-h') || args.includes('--help')) {
   process.exit(0);
 }
 const noPlugin = args.includes('--no-plugin');
+const doBuild = args.includes('--build');
+const doStart = args.includes('--start');
 const positional = [];
 while (args.length && !args[0].startsWith('--') && positional.length < 2) positional.push(args.shift());
-const pluginArgs = args.filter((a) => a !== '--no-plugin');
+const OWN = new Set(['--no-plugin', '--build', '--start']);
+const pluginArgs = args.filter((a) => !OWN.has(a));
+// --engine gilt auch für pnpm unreal.
+const engineAt = pluginArgs.indexOf('--engine');
+const engineArgs = engineAt >= 0 && pluginArgs[engineAt + 1] ? ['--engine', pluginArgs[engineAt + 1]] : [];
 
 const branch = positional[0] || 'main';
 let project = positional[1];
@@ -74,10 +84,11 @@ if (!project && existsSync(memoryFile)) {
     // Kaputte Merkdatei: so behandeln, als gäbe es keine.
   }
 }
+if (!project && (doBuild || doStart)) fail('--build und --start brauchen ein Projekt.');
 if (!project && !noPlugin) {
   fail('Kein Projekt angegeben. Beispiel:\n  node update-tool.mjs main "<Pfad>/ShipTest/ShipTest.uproject"');
 }
-if (project && !noPlugin) {
+if (project && (!noPlugin || doBuild || doStart)) {
   project = resolve(project);
   if (!existsSync(project)) fail(`Projekt nicht gefunden: ${project}`);
 }
@@ -113,6 +124,12 @@ if (!noPlugin) {
   run(`pnpm build:plugin --install "${project}"${pluginArgs.length ? ' ' + pluginArgs.join(' ') : ''}`, process.execPath, [join(root, 'scripts', 'build-plugin.mjs'), '--install', project, ...pluginArgs]);
 }
 
+// ---- 5. und 6. Bauen und Starten ------------------------------------------------------------------
+
+const unreal = (command) => run(`pnpm unreal ${command} "${project}"`, process.execPath, [join(root, 'scripts', 'unreal.mjs'), command, project, ...engineArgs]);
+if (doBuild) unreal('build');
+if (doStart) unreal('start');
+
 // ---- Zusammenfassung -------------------------------------------------------------------------------
 
 console.log(`\n== Fertig: ${branch} (${after.slice(0, 7)})`);
@@ -125,4 +142,5 @@ if (before === after) {
     console.log('Presets oder Generator haben sich geändert: Code neu erzeugen (App "In Projekt schreiben" oder pnpm bcs generate), dann das Projekt bauen.');
   }
 }
-console.log('Nächste Schritte: Projekt in der IDE bauen, Editor öffnen, "pnpm dev" starten und verbinden.');
+if (!doBuild) console.log(`Nächste Schritte: pnpm unreal all "${project ?? '<projekt>'}" (bauen und Editor öffnen), dann die App verbinden.`);
+else if (!doStart) console.log('Nächster Schritt: pnpm unreal start, dann die App verbinden.');

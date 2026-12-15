@@ -119,7 +119,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         modules: options.workspace.modules,
         pluginVersion: PLUGIN_VERSION,
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: ['workspace.fast', 'generate', 'restart', 'project.store', 'generate.replace'],
+        capabilities: ['workspace.fast', 'generate', 'restart', 'liveCoding', 'project.store', 'generate.replace'],
       };
       return hello;
     },
@@ -202,6 +202,11 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
       writeFileSync(inProject(projectFile), params.content, 'utf8');
       log(`Arbeitsstand gespeichert: ${projectFile}`);
       return { path: projectFile };
+    },
+    'editor.liveCoding': () => {
+      // Der Mock kompiliert nichts. Er bestätigt nur, wie das Plugin unter Windows.
+      log('Live Coding angestoßen');
+      return { started: true };
     },
     'editor.requestRestart': (params) => {
       log(`Neustart angefordert${params.reason ? `: ${params.reason}` : ''}`);

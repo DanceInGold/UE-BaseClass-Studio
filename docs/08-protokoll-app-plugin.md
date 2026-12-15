@@ -87,11 +87,12 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 | `session.hello`, `session.ping` | Client, Mock, Plugin | |
 | `workspace.getSnapshot` | Client, Mock, Plugin | Antwort: `workspace` und `deepScan` (`done`, `total`). Das Plugin liefert den schnellen Scan: Blueprints mit Elternklasse, Widgets, Level, C++-Klassen. Component-Bäume, Variablen und Tags bleiben leer, bis der tiefe Scan kommt (M3) |
 | `generate.plan`, `generate.apply` | Client, Mock, Plugin | siehe unten |
-| `editor.requestRestart` | Client, Mock, Plugin | der Mock ist kurz weg und kommt mit neuem Token wieder. Das Plugin schließt den Editor auf dem normalen Weg, mit Nachfrage bei ungespeicherten Änderungen, und lehnt mit `EditorBusy` ab, solange Play in Editor läuft. Die App bietet es noch nicht an, weil ein Neustart ohne Build nichts bringt. Der Build aus der App folgt |
+| `editor.requestRestart` | Client, Mock, Plugin | der Mock ist kurz weg und kommt mit neuem Token wieder. Das Plugin schließt den Editor auf dem normalen Weg, mit Nachfrage bei ungespeicherten Änderungen, und lehnt mit `EditorBusy` ab, solange Play in Editor läuft. Die Desktop-App ruft es vor dem Build auf („Bauen und starten“), `pnpm unreal stop` ebenso |
+| `editor.liveCoding` | Client, Mock, Plugin | Plugin nur, wo Unreal Live Coding mitbaut (Windows), dann mit Fähigkeit `liveCoding`. Startet das Kompilieren und antwortet sofort mit `started: true`, das Ergebnis zeigt der Editor. Ist Live Coding aus oder läuft schon, kommt `EditorBusy` |
 | `workspace.changed`, `editor.closing` | Client, Mock, Plugin | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt. Das Plugin meldet `workspace.changed` höchstens alle zwei Sekunden und ohne Liste der geänderten Teile, die App lädt dann den Schnappschuss neu |
 | `project.load`, `project.save` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen. Ein Plugin, das sie kann, meldet die Fähigkeit `project.store`. Gespeichert wird nur, was gültiges JSON mit `format: "bcsproj"` ist |
 | `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
-| `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.liveCoding`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
+| `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
 Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`, `generate.replace`). Die App zeigt nur an, was das Plugin kann. Ohne `generate.replace` schickt die App keine Ersetzungen und sagt, dass das Plugin aktualisiert werden muss.
 
