@@ -1139,6 +1139,75 @@ describe('Terminal-Inhalt Werteliste', () => {
   });
 });
 
+describe('Terminal-Inhalt Anzeigen', () => {
+  const gen = (extra: string[] = []) => {
+    let spec = createTerminalContent(catalog, 'tc_gauges', 'TerminalGaugesContent');
+    for (const id of extra) spec = id.startsWith('-') ? disableFeature(catalog, spec, id.slice(1)).spec : enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return {
+      spec,
+      r,
+      h: file(r.files, 'Generated/TerminalGaugesContentBase.h'),
+      cpp: file(r.files, 'Generated/TerminalGaugesContentBase.cpp'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('ist ein eigener Inhaltstyp, der die anderen ausschließt', () => {
+    const { spec, h } = gen();
+    expect(Object.keys(spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_gauges']);
+    expect(h).toContain('FText Label = FText::FromString(TEXT("Gauges"));');
+    for (const other of ['tc_map', 'tc_nav', 'tc_status', 'tc_helm', 'tc_camera', 'tc_values', 'tc_queue']) expect(enableFeature(catalog, spec, other).blocked, other).toBeTruthy();
+  });
+
+  it('wählt pro Anzeige Wert, Quelle und Typ, Drehung mit Nullwinkel und eigenen Symbolen', () => {
+    const { shared, h } = gen();
+    for (const t of ['Rotation', 'Bar', 'Text', 'Lamp']) expect(shared).toContain(`\t${t} UMETA(`);
+    expect(shared).toContain('struct SPACEGAME_API FBcsGauge\n');
+    expect(shared).toContain('meta=(GetOptions="GetValueOptions"))\n\tFName Value;');
+    for (const field of ['ZeroAngle', 'DegreesPerUnit', 'MinValue', 'MaxValue', 'Threshold', 'Smoothing', 'Turn', 'AngleOffset']) expect(shared).toMatch(new RegExp(`\\s${field} = `));
+    expect(shared).toContain('TArray<FBcsGaugeSymbol> Symbols;');
+    expect(shared).toContain('EditCondition="Type == EBcsGaugeType::Rotation", EditConditionHides');
+    expect(h).toContain('TArray<FBcsGauge> Gauges;');
+    expect(h).toContain('float GetGaugeAngle(int32 Index) const;');
+  });
+
+  it('dreht Symbole um Nullwinkel plus ihren Anteil am Wert und bewegt Widgets des Layouts', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('State.Angle = static_cast<float>(Gauge.ZeroAngle + Shown * Gauge.DegreesPerUnit);');
+    expect(cpp).toContain('Symbol.AngleOffset + Gauge.ZeroAngle + Symbol.Turn * Turned');
+    expect(cpp).toContain('Widget->SetRenderTransformAngle(GaugeStates[Index].Angle);');
+    expect(cpp).toContain('BarWidget->SetPercent(GaugeStates[Index].Ratio);');
+    expect(cpp).toContain('FMath::FindDeltaAngleDegrees(');
+    expect(cpp).toContain('\tRefreshGauges();\n');
+    expect(cpp).toContain('SmoothGauges(DeltaTime);');
+  });
+
+  it('ist per Konsole testbar: Set mit Testwert, Debug-Rahmen, Log', () => {
+    const { cpp, h } = gen();
+    expect(cpp).toContain('TEXT("bcs.TerminalGauges.Set")');
+    expect(cpp).toContain('TEXT("bcs.TerminalGauges.Debug")');
+    expect(cpp).toContain('\tLogGauges();\n');
+    expect(cpp).toContain('NOT FOUND in any source');
+    expect(h).toContain('void LogTerminalGauges() const;');
+    expect(cpp).toMatch(/if \(IsDebugOn\(\)\)\n\t\{\n\t\tfor \(int32 Index = 0; Index < Count; \+\+Index\)/);
+    const { cpp: noDebug } = gen(['-tc_debug']);
+    expect(noDebug).not.toContain('IsDebugOn()');
+    expect(noDebug).not.toContain('TEXT("bcs.TerminalGauges.Set")');
+  });
+
+  it('bleibt ASCII neben Schiffsbewegung und Werteliste im selben Projekt', () => {
+    const gauges = createTerminalContent(catalog, 'tc_gauges', 'TerminalGaugesContent');
+    const values = createTerminalContent(catalog, 'tc_values', 'TerminalValuesContent');
+    const ship = createClass(catalog, 'ship_movement', 'ShipMovementComponent');
+    const r = generateProject(catalog, { ...project(gauges), classes: [gauges, values, createClass(catalog, 'terminal', 'TerminalWidget'), ship] });
+    expect(errors(r)).toEqual([]);
+    for (const f of r.files) if (/\.(h|cpp)$/.test(f.path)) expect(/[^\x00-\x7F]/.test(f.content), f.path).toBe(false);
+    expect(file(r.files, 'Generated/BCS_SharedTypes.h').split('struct SPACEGAME_API FBcsGauge\n').length - 1).toBe(1);
+  });
+});
+
 describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
   const build = (ids: string[], name = 'TurretComponent') => {
     let spec = createClass(catalog, 'turret', name);

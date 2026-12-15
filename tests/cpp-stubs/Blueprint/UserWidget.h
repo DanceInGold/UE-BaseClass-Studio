@@ -91,6 +91,7 @@ class UWidget : public UObject
 public:
 	const FGeometry& GetCachedGeometry() const { return CachedGeometry; }
 	void SetVisibility(ESlateVisibility InVisibility) {}
+	void SetRenderTransformAngle(float Angle) {}
 	bool IsDesignTime() const { return false; }
 	/** Wie in Unreal: jedes Widget hat einen Member Slot. Ein Parameter oder eine lokale Variable Slot verdeckt ihn (C4458). */
 	TObjectPtr<UPanelSlot> Slot;
@@ -102,6 +103,7 @@ class UUserWidget : public UWidget
 {
 public:
 	APawn* GetOwningPlayerPawn() const { return nullptr; }
+	UWidget* GetWidgetFromName(const FName& Name) const { return nullptr; }
 	class APlayerController* GetOwningPlayer() const { return nullptr; }
 	bool IsAnimationPlaying(const UWidgetAnimation*) const { return false; }
 	void PlayAnimation(UWidgetAnimation*, float StartAtTime = 0.f, int32 NumLoopsToPlay = 1) {}

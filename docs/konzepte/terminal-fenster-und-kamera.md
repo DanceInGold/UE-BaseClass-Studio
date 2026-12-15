@@ -132,6 +132,7 @@ Ein neues Preset **Terminal-Inhalt** (Grundtyp UserWidget). Pro Klasse genau ein
 | `tc_status` | Zustand aller Systeme | `bOnline`, `State`, `Heat`, `bOverheated`, `HealthRatio`, `bDead` | `DamagedBelow` |
 | `tc_camera` | Kamerasicht einer `IBcsCameraSource` | Render Target, gemeinsame Auswahl | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo` (Name, Winkel), `NextCameraKey` |
 | `tc_values` | **Werteliste**: beliebige Ausgaben als Zeilen | jede Ausgabe per Name | `Rows`: Liste aus *Quelle* (Filter) und *Wert* (Dropdown aller Ausgaben im Projekt) |
+| `tc_gauges` | **Anzeigen**: beliebige Ausgaben grafisch | jede Ausgabe per Name | `Gauges`: *Wert*, *Quelle*, *Typ* (Drehung, Balken, Text, Lampe), `ZeroAngle`, eigene `Symbols` |
 | `tc_debug` | Konsolenbefehle und CVar des Inhalts | | `bDrawDebug` |
 
 Die **Werteliste** ist das „zeige hier, was ich will“: Sie braucht keinen eigenen Code pro Preset. Jede Ausgabe, die ein Preset heute hat, ist sofort anzeigbar.

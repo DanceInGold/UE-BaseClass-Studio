@@ -1,6 +1,6 @@
 # 🪟 Terminal-Inhalt
 
-> Ein Inhalt für ein Fenster des [Terminals](../terminal/README.md). Pro Klasse genau ein Typ: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste oder Aufgaben.
+> Ein Inhalt für ein Fenster des [Terminals](../terminal/README.md). Pro Klasse genau ein Typ: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen oder Aufgaben.
 
 | Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
 |---|---|---|---|:-:|---|
@@ -18,6 +18,7 @@
 | 🎛️ | [**HELM**](details/helm.md) | Steuerstand: Kompass, Krängung, Ruder, Fahrhebel, Drohne | Schiffsbewegung, Drohnenkamera |
 | 📷 | [**Kamerasicht**](details/kamerasicht.md) | Kamerabild mit Markierung des gewählten Kontakts | jede Klasse mit `cam` |
 | 📋 | [**Werteliste**](details/werteliste.md) | beliebige Ausgaben als Zeilen *Name Wert Einheit* | jede Ausgabe jeder Klasse |
+| 🎚️ | [**Anzeigen**](details/anzeigen.md) | beliebige Ausgaben grafisch: Drehung eigener Symbole mit Nullwinkel, Balken, Text, Lampe | jede Ausgabe jeder Klasse |
 | 🎯 | [**Aufgaben**](details/aufgaben.md) | Aufgaben-Warteschlange: Eintrag übernehmen, Anzahl, bestätigen, Liste mit ^ v x, Run | Warteschlange des Terminals (`tm_queue`) |
 
 Funktioniert auch **ohne Terminal** (*Create Widget*, *Add to Viewport*), dann mit eigenem `TargetActor`, `RefreshInterval` und eigener Auswahl.
@@ -66,10 +67,10 @@ flowchart LR
 |---|---|---|
 | [🖥️ Terminal](../terminal/README.md) | allen, liefert Quellen und Auswahl, für *Aufgaben* die Warteschlange | `Windows` › `Contents`, `tm_queue` |
 | [📡 Erfassungssystem](../detection/README.md) | Kontaktkarte, Kamerasicht (Markierung) | `ContactListField` |
-| [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige | Feldnamen unter *Helm › Erweitert* |
+| [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige, Anzeigen (z. B. `Heel`, `Rudder`) | Feldnamen unter *Helm › Erweitert*, `Gauges` › `Value` |
 | [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
 | [❤️ Lebenspunkte](../health/README.md) | HELM, Live-Status | `DamagedBelow` |
-| [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste | Baustein `cam`, `Source` |
+| [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
 
 ## Bausteine
 
@@ -84,6 +85,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | **Inhalt: HELM** `tc_helm` | | Steuerstand, Teile einzeln abschaltbar, eigene Bilder, `ToggleDrone`, `SwitchDroneMode` |
 | **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, `NextCamera` |
 | **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
+| **Inhalt: Anzeigen** `tc_gauges` | | `Gauges`: pro Anzeige Wert, Quelle, Typ (*Rotation*, *Bar*, *Text*, *Lamp*), `ZeroAngle`, eigene `Symbols`. `GetGaugeStates`, `GetGaugeAngle`, `AddGauge`, `SetGaugeOverride`. Layout optional: Bereiche per `Area`, Widgets per `LayoutWidget` |
 | **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Layout optional `QueueListText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | Statuszeile pro Inhalt, `Log<Kurzname>()` |
 
@@ -103,6 +105,8 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | Lageanzeige liest andere Werte | `RudderField`, `ThrottleField` | *Navigation* |
 | Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C) | *Camera View* |
 | Zeilen der Werteliste | `Rows`, `Decimals` (1), `MissingText` („-“), `ValueFont` | *Values* |
+| Symbol dreht mit einem Wert (Krängung, Ruder) | `Gauges` › `Type` *Rotation*, `ZeroAngle` (0°), `DegreesPerUnit` (1), `Symbols` | *Gauges* |
+| Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
 | Anzahl einer neuen Aufgabe, Schritt von - und + | `DefaultActivations` (5), `ActivationStep` (1) | *Queue* |
 | Aufgaben mit eigenen Knöpfen | `bDrawQueue` aus, Blueprint-Funktionen unter *Queue* | *Queue* |
 
@@ -120,7 +124,8 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | `bcs.TerminalCamera.NextCamera` | nächste Kamera |
 | `bcs.TerminalValues.List` | jede Zeile mit Wert und Quelle oder `NOT FOUND in any source` |
 | `bcs.TerminalTasks.Confirm [Anzahl]` | gewählten Eintrag als Aufgabe bestätigen, wie die Knöpfe |
-| `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, Karte mit Klickradius, HELM mit Kurs, Fahrt, Ruder, Krängung |
+| `bcs.TerminalGauges.Set <Nr\|all> <Wert\|off>` | Testwert statt Quelle, z. B. Nullwinkel und Symbole prüfen ohne fahrendes Schiff |
+| `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, Karte mit Klickradius, HELM mit Kurs, Fahrt, Ruder, Krängung, Anzeigen mit Rahmen, Wert und Winkel |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Builds.
 
@@ -132,6 +137,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | [HELM](details/helm.md) | Aufbau des Steuerstands, eigene Aufteilung, Feldnamen |
 | [Kamerasicht](details/kamerasicht.md) | welche Kamera, Kosten, Overlay, Tasten |
 | [Werteliste](details/werteliste.md) | Zeilen aus dem Dropdown, Anzeige nach Typ |
+| [Anzeigen](details/anzeigen.md) | Drehung mit Nullwinkel und eigenen Symbolen, Balken, Text, Lampe, Beispiele Krängung und Ruder |
 | [Aufgaben](details/aufgaben.md) | Knöpfe, Farben, Einrichtung im Fenster mit dem Live-Status |
 | [Eigene Bilder](details/eigene-bilder.md) | Symbole durch eigene Texturen ersetzen |
 | [Setup im ShipTest](../terminal/details/setup-shiptest.md) | HELM und Live-Status am Bildschirm der Brücke |

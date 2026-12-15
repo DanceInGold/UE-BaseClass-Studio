@@ -208,6 +208,7 @@ flowchart LR
     tc_helm[Terminal-Inhalt: HELM] --> tc_core
     tc_camera[Terminal-Inhalt: Kamerasicht] --> tc_core
     tc_values[Terminal-Inhalt: Werteliste] --> tc_core
+    tc_gauges[Terminal-Inhalt: Anzeigen] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
 ```
 
