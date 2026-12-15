@@ -3,11 +3,16 @@
 #include "CoreMinimal.h"
 
 /**
- * Startet die Desktop-App UE BaseClass Studio aus dem Editor (FR-E07). Die App bekommt das Projekt
- * mit (--project) und verbindet sich dann von selbst.
+ * Startet die App UE BaseClass Studio aus dem Editor (FR-E07). Die App bekommt das Projekt mit
+ * (--project) und verbindet sich dann von selbst.
  *
- * Den Pfad der App merkt sich das Plugin pro Benutzer in den Editor-Einstellungen. Ohne Eintrag sucht es
- * am Standardort des Installers: unter Windows im Benutzerordner der Programme, unter macOS in /Applications.
+ * Erlaubt als Pfad:
+ * - die installierte App: .exe unter Windows, .app unter macOS, oder deren Installationsordner,
+ * - der Repo-Ordner des Tools: dann die dort gebaute Desktop-App (pnpm --filter @bcs/app tauri build),
+ *   und ohne gebaute App die App im Browser (pnpm dev, Entwicklermodus im Fenster an),
+ * - leer: Standardort des Installers.
+ *
+ * Den Pfad merkt sich das Plugin pro Benutzer in den Editor-Einstellungen.
  */
 namespace BcsAppLauncher
 {
@@ -20,6 +25,10 @@ namespace BcsAppLauncher
 	/** Speichert den Pfad. Leer: wieder die Standardorte nutzen. */
 	void SetAppPath(const FString& Path);
 
-	/** Startet die App mit dem Projekt. Bei einem Fehler steht der Grund in OutError. */
-	bool Launch(FString& OutError);
+	/**
+	 * Startet die App mit dem Projekt.
+	 * @param BrowserLink Link fuer die App im Browser (mit Port und Token), leer wenn der Entwicklermodus aus ist.
+	 * @param OutMessage  Bei Erfolg, was gestartet wurde. Bei einem Fehler der Grund und was zu tun ist.
+	 */
+	bool Launch(const FString& BrowserLink, FString& OutMessage);
 }

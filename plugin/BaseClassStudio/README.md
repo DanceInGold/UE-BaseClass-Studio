@@ -11,6 +11,19 @@ Die Brücke zwischen Unreal Editor und der App. Das Plugin
 
 Es ist ein reines Editor-Plugin. Der erzeugte Code braucht es nicht, ein ausgeliefertes Spiel enthält es nicht.
 
+## App aus dem Editor öffnen
+
+Im Fenster **Tools > BaseClass Studio** neben **App öffnen** steht der Pfad. Was dort hingehört:
+
+| Eintrag | Was der Knopf tut |
+|---|---|
+| leer | App am Standardort des Installers starten |
+| installierte App: `….exe` (Windows) bzw. `….app` (macOS) | diese App mit dem Projekt starten |
+| Repo-Ordner des Tools, Desktop-App gebaut (`pnpm --filter @bcs/app tauri build`) | die gebaute App starten |
+| Repo-Ordner des Tools, ohne gebaute App | App im Browser öffnen und verbinden. Dafür den Entwicklermodus im Fenster einschalten und `pnpm dev` laufen lassen |
+
+Klappt es nicht, zeigt der Editor einen Dialog mit dem Grund, und das Output Log (`LogBaseClassStudio`) hat denselben Text.
+
 ## Bauen und installieren
 
 ```text
@@ -28,7 +41,7 @@ Das baut das Plugin mit Unreal Engine 5.8 und kopiert es nach `<Projekt>/Plugins
 | `BcsWorkspaceScan` | Schneller Scan über Asset Registry und Reflection |
 | `BcsFilePlan` | Plan und Ausführung fürs Schreiben, Gegenstück zu `packages/core/src/plan.ts` |
 | `BcsCameraVisualizer` | Blickkegel und Gizmo für `CameraOffset` an jeder Scene Component mit `GetCameraTransform` und `CameraOffset` |
-| `BcsAppLauncher` | Desktop-App starten (`--project <.uproject>`). Pfad pro Benutzer in den Editor-Einstellungen, sonst Standardort des Installers |
+| `BcsAppLauncher` | App starten (`--project <.uproject>`). Pfad pro Benutzer in den Editor-Einstellungen, sonst Standardort des Installers |
 | `BcsStamp` | Prüfsumme im Kopfkommentar, Gegenstück zu `packages/core/src/stamp.ts` |
 | `Tests/BcsStampTest` | Automation-Tests mit denselben Erwartungswerten wie die Tests der App |
 

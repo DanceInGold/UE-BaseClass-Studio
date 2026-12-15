@@ -10,6 +10,8 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/MessageDialog.h"
+#include "Framework/Notifications/NotificationManager.h"
+#include "Widgets/Notifications/SNotificationList.h"
 #include "Modules/ModuleManager.h"
 #include "UnrealEdGlobals.h"
 #include "Editor/UnrealEdEngine.h"
@@ -189,13 +191,29 @@ TSharedRef<SDockTab> FBaseClassStudioModule::SpawnStatusTab(const FSpawnTabArgs&
 								? FString(TEXT("Die App wurde am Standardort nicht gefunden. Pfad rechts eintragen."))
 								: FString::Printf(TEXT("Startet %s mit diesem Projekt. Die App verbindet sich von selbst."), *App));
 						})
-						.OnClicked_Lambda([]()
+						.OnClicked_Lambda([WeakServer]()
 						{
-							FString Error;
-							if (!BcsAppLauncher::Launch(Error))
+							// Ohne gebaute Desktop-App im Repo oeffnet der Knopf die App im Browser, wenn der Entwicklermodus an ist.
+							FString BrowserLink;
+							if (const TSharedPtr<FBcsBridgeServer> Pinned = WeakServer.Pin())
 							{
-								UE_LOG(LogBaseClassStudio, Warning, TEXT("%s"), *Error);
-								FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Error));
+								if (Pinned->IsRunning() && Pinned->AllowsDevOrigins())
+								{
+									BrowserLink = FString::Printf(TEXT("http://localhost:1420/#connect=%d:%s"), Pinned->GetPort(), *Pinned->GetToken());
+								}
+							}
+							FString Message;
+							if (BcsAppLauncher::Launch(BrowserLink, Message))
+							{
+								UE_LOG(LogBaseClassStudio, Log, TEXT("%s"), *Message);
+								FNotificationInfo Info(FText::FromString(Message));
+								Info.ExpireDuration = 6.0f;
+								FSlateNotificationManager::Get().AddNotification(Info);
+							}
+							else
+							{
+								UE_LOG(LogBaseClassStudio, Warning, TEXT("App \u00f6ffnen: %s"), *Message);
+								FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Message));
 							}
 							return FReply::Handled();
 						})
@@ -208,10 +226,11 @@ TSharedRef<SDockTab> FBaseClassStudioModule::SpawnStatusTab(const FSpawnTabArgs&
 						.HintText_Lambda([]()
 						{
 							const FString Found = BcsAppLauncher::AppPath();
-							return FText::FromString(Found.IsEmpty() ? FString(TEXT("Pfad zur App (.exe oder .app)")) : Found);
+							return FText::FromString(Found.IsEmpty() ? FString(TEXT("Pfad zur App (.exe oder .app) oder zum Repo-Ordner des Tools")) : Found);
 						})
-						.ToolTipText(FText::FromString(TEXT("Pfad zur App. Leer lassen, wenn sie am Standardort des Installers liegt.")))
-						.OnTextCommitted_Lambda([](const FText& Text, ETextCommit::Type)
+						.ToolTipText(FText::FromString(TEXT("Die installierte App (.exe unter Windows, .app unter macOS) oder der Repo-Ordner des Tools. Im Repo-Ordner nimmt der Knopf die gebaute Desktop-App, ohne sie die App im Browser (pnpm dev, Entwicklermodus an). Leer lassen, wenn die App am Standardort des Installers liegt.")))
+						// Schon beim Tippen speichern: Wer danach direkt auf den Knopf klickt, hat nie Enter gedrueckt.
+						.OnTextChanged_Lambda([](const FText& Text)
 						{
 							BcsAppLauncher::SetAppPath(Text.ToString());
 						})
