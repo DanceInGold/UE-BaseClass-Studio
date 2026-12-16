@@ -7,9 +7,12 @@
 #include "BcsLog.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Docking/TabManager.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/MessageDialog.h"
+#include "Misc/Paths.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "Widgets/Notifications/SNotificationList.h"
 #include "Modules/ModuleManager.h"
@@ -58,6 +61,34 @@ namespace
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	/** Server fuer den Konsolenbefehl. Gesetzt, solange das Modul laeuft. */
+	TWeakPtr<FBcsBridgeServer> GStatusServer;
+
+	/** bcs.Studio.Status: Port, Sitzungsdatei und verbundene Apps ins Output Log, zum Vergleich mit verbindung.log der App. */
+	FAutoConsoleCommand StudioStatusCommand(
+		TEXT("bcs.Studio.Status"),
+		TEXT("Zeigt Port, Sitzungsdatei, verbundene Apps und den Pfad der App von BaseClass Studio."),
+		FConsoleCommandDelegate::CreateLambda([]()
+		{
+			const TSharedPtr<FBcsBridgeServer> Pinned = GStatusServer.Pin();
+			if (!Pinned.IsValid() || !Pinned->IsRunning())
+			{
+				UE_LOG(LogBaseClassStudio, Display, TEXT("bcs.Studio.Status: Der Bridge-Server laeuft nicht."));
+				return;
+			}
+			UE_LOG(LogBaseClassStudio, Display, TEXT("bcs.Studio.Status: 127.0.0.1:%d, Apps verbunden: %d, Entwicklermodus: %s"),
+				Pinned->GetPort(), Pinned->NumClients(), Pinned->AllowsDevOrigins() ? TEXT("an") : TEXT("aus"));
+			UE_LOG(LogBaseClassStudio, Display, TEXT("bcs.Studio.Status: Sitzungsdatei %s (%s)"),
+				*Pinned->GetSessionFile(), IFileManager::Get().FileExists(*Pinned->GetSessionFile()) ? TEXT("vorhanden") : TEXT("FEHLT"));
+			UE_LOG(LogBaseClassStudio, Display, TEXT("bcs.Studio.Status: App %s, Projekt %s"),
+				*BcsAppLauncher::AppPath(), *FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()));
+		}));
+}
+#endif
+
 void FBaseClassStudioModule::StartupModule()
 {
 	// Beim Kochen, im Build-Server und in anderen Commandlets gibt es niemanden, der sich verbindet.
@@ -68,6 +99,9 @@ void FBaseClassStudioModule::StartupModule()
 
 	Server = MakeShared<FBcsBridgeServer>();
 	Server->Start();
+#if !UE_BUILD_SHIPPING
+	GStatusServer = Server;
+#endif
 
 	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(StatusTabName, FOnSpawnTab::CreateRaw(this, &FBaseClassStudioModule::SpawnStatusTab))
 		.SetDisplayName(FText::FromString(TEXT("BaseClass Studio")))

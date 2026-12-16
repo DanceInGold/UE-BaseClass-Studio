@@ -21,7 +21,7 @@ export class BridgeError extends Error {
 }
 
 /** Die Teile von WebSocket, die der Client braucht. Browser und Node 22 bringen sie mit. */
-interface SocketLike {
+export interface SocketLike {
   readyState: number;
   binaryType?: string;
   send(data: string): void;
@@ -54,6 +54,13 @@ interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
+}
+
+/** Grund aus einem Fehler- oder Close-Ereignis, falls der Socket einen mitgibt. */
+function reasonOf(ev: unknown): string {
+  const e = ev as { message?: unknown; reason?: unknown } | null;
+  const text = typeof e?.message === 'string' && e.message ? e.message : typeof e?.reason === 'string' && e.reason ? e.reason : '';
+  return text ? ` ${text}` : '';
 }
 
 const CLOSED_BY_USER = 'Verbindung getrennt.';
@@ -130,8 +137,10 @@ export class BridgeClient {
 
     await new Promise<void>((resolve, reject) => {
       socket.onopen = () => resolve();
-      socket.onerror = () => reject(new BridgeError(`Unter Port ${port} antwortet kein Editor.`, ErrorCode.InternalError));
-      socket.onclose = () => reject(new BridgeError(`Unter Port ${port} antwortet kein Editor.`, ErrorCode.InternalError));
+      // Der Socket der Desktop-App nennt den Grund (abgelehnt, Zeitüberschreitung, Handshake), der Browser nicht.
+      const failed = (ev: unknown) => reject(new BridgeError(`Unter Port ${port} antwortet kein Editor.${reasonOf(ev)}`, ErrorCode.InternalError));
+      socket.onerror = failed;
+      socket.onclose = failed;
     });
     socket.onerror = null;
     socket.onmessage = (ev) => this.receive(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data as ArrayBuffer));

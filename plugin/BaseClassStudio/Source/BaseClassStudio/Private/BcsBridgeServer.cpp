@@ -10,6 +10,7 @@
 #include "Dom/JsonValue.h"
 #include "Editor.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "INetworkingWebSocket.h"
@@ -57,6 +58,24 @@ namespace
 
 	const TCHAR* ConfigSection = TEXT("BaseClassStudio");
 	const TCHAR* ConfigAllowDevOrigins = TEXT("bAllowDevOrigins");
+
+#if !UE_BUILD_SHIPPING
+	/** bcs.Studio.Debug 1: jeden Verbindungsversuch mit Origin und Adresse ins Output Log schreiben. */
+	TAutoConsoleVariable<int32> CVarStudioDebug(
+		TEXT("bcs.Studio.Debug"),
+		0,
+		TEXT("1: Bridge-Server protokolliert jeden Verbindungsversuch der App (Origin, Adresse, angenommen oder abgelehnt)."),
+		ECVF_Default);
+#endif
+
+	bool StudioDebug()
+	{
+#if !UE_BUILD_SHIPPING
+		return CVarStudioDebug.GetValueOnGameThread() > 0;
+#else
+		return false;
+#endif
+	}
 
 	/** Origins der Desktop-App. Programme ohne Origin duerfen auch hinein, fremde Webseiten nicht. */
 	bool IsAppOrigin(const FString& Origin)
@@ -275,9 +294,13 @@ EWebsocketConnectionFilterResult FBcsBridgeServer::FilterConnection(FString Orig
 {
 	if (IsAppOrigin(Origin) || (bAllowDevOrigins && IsDevOrigin(Origin)))
 	{
+		if (StudioDebug())
+		{
+			UE_LOG(LogBaseClassStudio, Log, TEXT("Verbindung angenommen: Origin \"%s\", Adresse %s."), *Origin, *ClientIP);
+		}
 		return EWebsocketConnectionFilterResult::ConnectionAccepted;
 	}
-	UE_LOG(LogBaseClassStudio, Warning, TEXT("Verbindung von Origin \"%s\" abgelehnt."), *Origin);
+	UE_LOG(LogBaseClassStudio, Warning, TEXT("Verbindung von Origin \"%s\" (Adresse %s) abgelehnt."), *Origin, *ClientIP);
 	return EWebsocketConnectionFilterResult::ConnectionRefused;
 }
 

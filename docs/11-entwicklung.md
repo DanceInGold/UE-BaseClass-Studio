@@ -137,6 +137,23 @@ Zwei Ursachen sind bekannt: pnpm lief bei der Installation unter einem anderen P
 - **Klare Meldung:** `pnpm dev` und der Build der App rufen zuerst `scripts/check-install.mjs` auf. Das Skript nennt statt eines Stacktrace die Ursache und die Lösung.
 - **Beheben:** `pnpm install` ausführen. Hilft das nicht, den Ordner `node_modules` löschen und `pnpm install` erneut ausführen.
 
+### Wenn die App den Editor nicht findet
+
+„App öffnen“ startet die App mit `--project <Pfad der .uproject>`. Wo es hakt, zeigen diese Stellen:
+
+| Wo | Was steht dort |
+| --- | --- |
+| `verbindung.log` der App (Windows: `%LOCALAPPDATA%\io.github.danceingold.bcs-studio\logs`, macOS: `~/Library/Logs/io.github.danceingold.bcs-studio`) | Kommandozeile, gelesene `session.json` mit Port, Ergebnis des Verbindungsversuchs. Die Fehlermeldung der App nennt den Pfad |
+| Output Log, `LogBaseClassStudio` | Startbefehl der App, abgelehnte Origins |
+| Konsole `bcs.Studio.Status` | Port, Sitzungsdatei (vorhanden oder nicht), verbundene Apps, Pfad der App |
+| Konsole `bcs.Studio.Debug 1` | Jeden Verbindungsversuch mit Origin und Adresse protokollieren |
+
+| Meldung der App | Bedeutung |
+| --- | --- |
+| „… läuft kein Editor … (session.json fehlt)“ | Falscher Projektordner oder Editor ohne Plugin |
+| „… lehnt ab, dort lauscht kein Editor“ | `session.json` ist veraltet, der Editor läuft nicht mehr |
+| „… hat die Verbindung abgelehnt (HTTP 403)“ | Origin abgelehnt, Grund im Output Log |
+
 ## Unreal-Plugin bauen und testen
 
 Das Plugin liegt in `plugin/BaseClassStudio`. Es lässt sich nur mit Unreal Engine 5.8 bauen, in CI läuft das deshalb nicht mit.
