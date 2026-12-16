@@ -98,7 +98,7 @@ Ziel: Nach „Schreiben“ ein Knopf, der alles bis zum offenen Editor erledigt.
 |---|---|---|
 | Engine finden | `scripts/lib/unreal.mjs` (`findEngine`) | `--engine`, `UE_ROOT` oder Standardort des Launchers, kennt `Build.bat` / `Build.sh` und die Plattform (Win64, Mac, Linux) |
 | Plugin bauen und installieren | `scripts/build-plugin.mjs` | RunUAT BuildPlugin, Kopieren ins Projekt, wartet bei offenem Editor, `--test` startet den Editor ohne Fenster für die Plugin-Tests |
-| Alles in einem | `update-tool.mjs` | Branch holen, `pnpm install`, Pakete bauen, Plugin installieren, merkt sich das Projekt |
+| Alles in einem | `update-tool.mjs` | Branch holen, `pnpm install`, Pakete bauen, Plugin installieren, Desktop-App neu bauen, merkt sich das Projekt |
 | Projekt bauen | `scripts/build-matrix.mjs` | Ruft UnrealBuildTool für das Editor-Target eines Testprojekts auf, Log in `out/` |
 | Editor schließen | Protokoll `editor.requestRestart`, Event `editor.closing` | Das Plugin schließt den Editor auf Wunsch der App, die App verbindet sich danach neu |
 | Hinweis Live Coding | App, Schritt „Schreiben“ | Erkennt, ob nur `.cpp` geändert wurde (`needsFullBuild`) |

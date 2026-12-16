@@ -112,7 +112,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm dev` | App im Browser auf `http://localhost:1420`, Offline-Modus mit Beispiel-Workspace |
 | `pnpm mock` | Mock-Plugin starten: spielt den Editor und gibt einen Link aus, mit dem sich die App im Browser verbindet |
 | `pnpm desktop` | App als Desktop-Fenster (`tauri dev`, braucht Rust). Nur hier gibt es „Bauen und Editor starten“ |
-| `pnpm desktop:build` | Desktop-App bauen. Danach startet „App öffnen“ im Editor sie, wenn dort der Repo-Ordner eingetragen ist |
+| `pnpm desktop:build` | Desktop-App bauen, mit Installern. Danach startet „App öffnen“ im Editor sie, wenn dort der Repo-Ordner eingetragen ist. Die Presets sind fest eingebaut: Nach neuen Presets neu bauen, das macht `update-tool.mjs` mit |
 | `pnpm build` | Generator und App bauen |
 | `pnpm test` | Unit- und Snapshot-Tests |
 | `pnpm typecheck` | TypeScript prüfen |
@@ -123,7 +123,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
 | `pnpm unreal <befehl> [projekt]` | Unreal-Projekt bauen und starten: `info`, `projectfiles`, `build`, `start`, `stop`, `all`. Siehe unten |
-| `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`. Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
+| `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`, Desktop-App neu bauen (ohne Installer, damit neue Presets darin auftauchen; ohne Rust übersprungen, abwählen mit `--no-desktop`). Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 

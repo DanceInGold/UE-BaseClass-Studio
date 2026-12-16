@@ -81,13 +81,21 @@ Einmal pro Testprojekt: Projekt anlegen, Plugins aktivieren, `Build.cs` mit den 
 
 ## Teil B: Bei jedem neuen Stand
 
-> **Abkürzung:** Das Skript `update-tool.mjs` im Repo-Ordner erledigt B2, B4 und B5 in einem Rutsch:
+> **Abkürzung:** Das Skript `update-tool.mjs` im Repo-Ordner erledigt B2, B4 und B5 in einem Rutsch und baut danach die Desktop-App neu:
 >
 > ```bash
 > node update-tool.mjs <branch> "<Pfad>/ShipTest/ShipTest.uproject"
 > ```
 >
-> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). Mit `--build --start` am Ende baut es auch das Projekt und öffnet den Editor (B7). B1 (Editor schließen) und B6 bleiben von Hand, oder `pnpm unreal stop` vorher. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
+> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). Mit `--build --start` am Ende baut es auch das Projekt und öffnet den Editor (B7).
+>
+> | Schritt Desktop-App | Was passiert |
+> |---|---|
+> | Rust installiert | Desktop-App wird ohne Installer neu gebaut, neue Presets sind danach drin. Desktop-App vorher schließen |
+> | Rust fehlt | Schritt wird mit Hinweis übersprungen, die Desktop-App zeigt den alten Stand |
+> | `--no-desktop` | Schritt abgewählt, z. B. wenn nur der Browser (`pnpm dev`) genutzt wird |
+>
+> B1 (Editor schließen) und B6 bleiben von Hand, oder `pnpm unreal stop` vorher. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
 
 ### B1. Unreal-Editor schließen
 
@@ -228,7 +236,7 @@ Die App läuft unter `http://localhost:1420`. Läuft noch eine alte Instanz aus 
 
 Zum Verbinden im Editor unter **Tools > BaseClass Studio** den Entwicklermodus einschalten, „Link für den Browser kopieren“ wählen und den Link öffnen. Den Link nach jedem Editor-Neustart neu kopieren.
 
-Als Desktop-Fenster statt im Browser: `pnpm desktop` (braucht Rust). Nur dort gibt es im Schritt „Schreiben“ den Knopf **Bauen und Editor starten**. Mit `pnpm desktop:build` einmal gebaut, öffnet auch „App öffnen“ im Editor die Desktop-App.
+Als Desktop-Fenster statt im Browser: `pnpm desktop` (braucht Rust). Nur dort gibt es im Schritt „Schreiben“ den Knopf **Bauen und Editor starten**. Mit `pnpm desktop:build` einmal gebaut, öffnet auch „App öffnen“ im Editor die Desktop-App. Die Presets sind beim Bauen fest eingebaut, `update-tool.mjs` baut die App deshalb bei jedem neuen Stand mit.
 
 Ohne Unreal, nur um Verbindung und Schreiben zu prüfen: in einem zweiten Terminal `pnpm mock`.
 
