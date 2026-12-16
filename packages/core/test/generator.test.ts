@@ -779,6 +779,29 @@ describe('Preset Terminal-Inhalt', () => {
     for (const other of ['tc_map', 'tc_nav', 'tc_status', 'tc_helm', 'tc_camera', 'tc_values']) expect(enableFeature(catalog, spec, other).blocked, other).toBeTruthy();
   });
 
+  it('Aufgaben: Auswahl wahlweise von einem anderen Terminal, Standard bleibt das eigene', () => {
+    const { h, cpp } = gen('tc_queue', 'TerminalTasksContent');
+    expect(h).toContain('FName SelectionSourceTag;');
+    expect(h).toContain('FString SelectionSourceName;');
+    expect(h).toContain('Category="Queue|Selection"');
+    for (const fn of ['void SetSelectionSourceTerminal(UUserWidget* NewSource);', 'UUserWidget* GetSelectionSourceTerminal() const;', 'UUserWidget* FindSelectionSource();', 'AActor* GetSourceSelection() const;']) {
+      expect(h).toContain(fn);
+    }
+    // Ohne Tag, Name und Referenz bleibt die Auswahl des eigenen Terminals
+    expect(cpp).toMatch(/if \(SelectionSourceTag\.IsNone\(\) && SelectionSourceName\.IsEmpty\(\)\)\s*\{\s*return Terminal\.Get\(\);/);
+    expect(cpp).toContain('return GetTerminalSelection();');
+    // Übernehmen und Bestätigen lesen die Auswahl der Quelle
+    expect(cpp).toContain('AActor* Selected = GetSourceSelection();');
+    expect(cpp).toContain('DraftEntry.IsValid() ? DraftEntry.Get() : GetSourceSelection();');
+    // Andere Terminals: Bildschirm im Level per Widget Component, Tag an Component oder Actor
+    expect(cpp).toContain('TObjectIterator<UWidgetComponent>');
+    expect(cpp).toContain('Owner->ActorHasTag(SelectionSourceTag)');
+    expect(cpp).toContain('#include "Components/WidgetComponent.h"');
+    expect(cpp).toContain('TEXT("bcs.TerminalTasks.Source")');
+    expect(gen().cpp).not.toContain('bcs.TerminalMap.Source');
+    expect(gen().cpp).not.toContain('SelectionSourceTag');
+  });
+
   it('Aufgaben-Inhalt und Terminal mit Warteschlange teilen sich Schnittstelle und Aufgaben-Struct', () => {
     const terminal = createClass(catalog, 'terminal', 'TerminalWidget');
     const tasks = createTerminalContent(catalog, 'tc_queue', 'TerminalTasksContent');

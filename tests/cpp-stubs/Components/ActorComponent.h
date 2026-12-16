@@ -12,6 +12,7 @@ class UActorComponent : public UObject
 {
 public:
 	AActor* GetOwner() const { return nullptr; }
+	bool ComponentHasTag(FName) const { return false; }
 	void SetIsReplicatedByDefault(bool) {}
 	virtual void Activate(bool bReset = false) {}
 	virtual void Deactivate() {}

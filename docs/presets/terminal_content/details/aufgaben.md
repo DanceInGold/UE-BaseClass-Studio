@@ -52,6 +52,7 @@ Nach *Confirm* bleibt die Anzahl stehen, der nächste Eintrag kommt aus der näc
 | `QueueFont`, `QueueFontSize` | Roboto, 14 | Schrift |
 | `TextColor`, `DimColor`, `ButtonColor`, `RunningColor`, `DoneColor` | | *Queue › Colors* |
 | `TakeEntryText`, `ConfirmText`, `RunText`, `StopText`, `ClearDoneText` | englisch | *Queue › Texts* |
+| `SelectionSourceTag`, `SelectionSourceName` | leer | Auswahl von einem anderen Terminal, *Queue › Selection*. Leer: eigenes Terminal |
 
 Eigenes Layout: ein Text `QueueListText` bekommt neue Aufgabe, Status und eine Zeile pro Aufgabe. Eigene Liste: `GetQueueTasks` oder Event `OnQueueUpdated`.
 
@@ -65,11 +66,14 @@ Eigenes Layout: ein Text `QueueListText` bekommt neue Aufgabe, Status und eine Z
 
 Wählen geht wie immer auf der Kontaktkarte oder per `bcs.Terminal.Select`. Mit Terminal-Platz klickt der Spieler die Knöpfe mit dem Mauszeiger.
 
+Karte auf einem anderen Bildschirm: [Auswahl von einem anderen Terminal](aufgaben-auswahl-anderes-terminal.md).
+
 ## Testen
 
 ```text
 bcs.TerminalTasks.Confirm 4      gewählten Eintrag mit 4 Aktivierungen bestätigen
-bcs.TerminalTasks.List           neue Aufgabe, Liste, Zahl der Knöpfe auf dem Bildschirm
+bcs.TerminalTasks.List           neue Aufgabe, Liste, Zahl der Knöpfe, Quelle der Auswahl
+bcs.TerminalTasks.Source         woher die Auswahl kommt
 bcs.TerminalTasks.Debug 1        Statuszeile
 ```
 
