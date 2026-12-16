@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TOOL_VERSION } from '@bcs/core';
 import { BridgeClient, type BridgeStatus, type Credentials, type HelloResult, type MethodName, type Methods } from '@bcs/protocol';
 import type { Action } from './state';
-import { isDesktop, launchProject, readSession } from './platform';
+import { desktopSocket, diagLogFile, isDesktop, launchProject, readSession } from './platform';
 
 /** Wie die App an Port und Token kommt. */
 export type ConnectRequest =
@@ -64,6 +64,13 @@ function credentialsFor(request: ConnectRequest): () => Promise<Credentials> {
   return async () => (request.kind === 'direct' ? { port: request.port, token: request.token } : readSession(request.projectDir));
 }
 
+/** Meldet einen Fehlschlag. In der Desktop-App mit dem Pfad zum Verbindungsprotokoll, das jeden Schritt nennt. */
+async function reportFailure(dispatch: (a: Action) => void, e: unknown): Promise<void> {
+  const log = isDesktop ? await diagLogFile().catch(() => null) : null;
+  const hint = log ? ` Protokoll: ${log}` : '';
+  dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}${hint}` });
+}
+
 /** Verbindung zum Plugin: Status für die Oberfläche, Workspace vom Editor, Reaktion auf Events. */
 export function useBridge(dispatch: (a: Action) => void): Bridge {
   const [connection, setConnection] = useState<Connection>({ status: 'offline' });
@@ -97,6 +104,8 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
       const c = new BridgeClient({
         appVersion: TOOL_VERSION,
         credentials: credentialsFor(request),
+        // In der Desktop-App öffnet Rust den Socket, nicht die WebView (WebView2 sperrt sonst 127.0.0.1).
+        ...(isDesktop ? { createSocket: desktopSocket } : {}),
         onStatus: (status, detail) => {
           if (client.current !== c) return;
           setConnection({ status, ...(detail.hello ? { hello: detail.hello } : c.hello ? { hello: c.hello } : {}), ...(detail.error ? { error: detail.error } : {}) });
@@ -139,7 +148,7 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
     const fallback = () => {
       const request = link ?? remembered();
       if (request) {
-        void connect(request, !link).catch((e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}` }));
+        void connect(request, !link).catch((e: unknown) => void reportFailure(dispatch, e));
       }
     };
     if (!isDesktop || link) return fallback();
@@ -147,7 +156,7 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
     void launchProject()
       .then((projectDir) => {
         if (!projectDir) return fallback();
-        void connect({ kind: 'project', projectDir }).catch((e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}` }));
+        void connect({ kind: 'project', projectDir }).catch((e: unknown) => void reportFailure(dispatch, e));
       })
       .catch(fallback);
   }, [connect, dispatch]);
@@ -156,7 +165,7 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
   useEffect(() => {
     const onHash = () => {
       const link = fromLink();
-      if (link) void connect(link).catch((e: unknown) => dispatch({ type: 'toast', kind: 'error', text: `Verbindung fehlgeschlagen: ${(e as Error).message}` }));
+      if (link) void connect(link).catch((e: unknown) => void reportFailure(dispatch, e));
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);

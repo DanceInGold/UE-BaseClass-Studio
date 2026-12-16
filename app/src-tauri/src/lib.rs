@@ -2,11 +2,14 @@
 //! System braucht: die session.json des Plugins lesen, das Projekt bauen und den Editor starten
 //! (siehe docs/03-architektur.md und unreal.rs).
 
+mod bridge_socket;
+mod diag;
 mod unreal;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tauri::Manager;
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -45,17 +48,30 @@ fn project_dir(input: &str) -> PathBuf {
 }
 
 fn read_session_at(input: &str) -> Result<Credentials, String> {
+    let result = read_session_inner(input);
+    match &result {
+        Ok(c) => diag::log(&format!("session.json für \"{}\" gelesen: Port {}", input, c.port)),
+        Err(e) => diag::log(&format!("session.json für \"{}\" nicht lesbar: {}", input, e)),
+    }
+    result
+}
+
+fn read_session_inner(input: &str) -> Result<Credentials, String> {
     let dir = project_dir(input);
     if !dir.is_dir() {
         return Err(format!("Den Ordner {} gibt es nicht.", dir.display()));
     }
     let file = dir.join("Saved").join("BaseClassStudio").join("session.json");
-    let text = std::fs::read_to_string(&file).map_err(|_| {
-        format!(
-            "In {} läuft kein Editor mit dem Plugin BaseClass Studio ({} fehlt).",
-            dir.display(),
-            file.display()
-        )
+    let text = std::fs::read_to_string(&file).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            format!(
+                "In {} läuft kein Editor mit dem Plugin BaseClass Studio ({} fehlt).",
+                dir.display(),
+                file.display()
+            )
+        } else {
+            format!("{} ist nicht lesbar: {}", file.display(), e)
+        }
     })?;
     // Eine BOM am Anfang tolerieren (docs/adr/0006).
     serde_json::from_str::<Credentials>(text.trim_start_matches('\u{feff}'))
@@ -73,17 +89,38 @@ fn read_session(project_dir: String) -> Result<Credentials, String> {
 /// richtigen Projekt (FR-E07).
 #[tauri::command]
 fn launch_project() -> Option<String> {
-    unreal::project_from_args(&std::env::args().collect::<Vec<_>>())
+    let args = std::env::args().collect::<Vec<_>>();
+    let project = unreal::project_from_args(&args);
+    diag::log(&format!("Kommandozeile: {:?} → Projekt: {:?}", args, project));
+    project
+}
+
+/// Wo das Verbindungsprotokoll liegt, damit die Oberfläche es bei Fehlern nennen kann.
+#[tauri::command]
+fn diag_log_file() -> Option<String> {
+    diag::file().map(|p| p.display().to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(Arc::new(unreal::Running::default()))
+        .manage(Arc::new(bridge_socket::Sockets::default()))
+        .setup(|app| {
+            if let Ok(dir) = app.path().app_log_dir() {
+                diag::init(dir);
+            }
+            diag::log(&format!("Start: UE BaseClass Studio {} auf {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
             read_session,
             launch_project,
+            diag_log_file,
+            bridge_socket::bridge_open,
+            bridge_socket::bridge_send,
+            bridge_socket::bridge_close,
             unreal::unreal_info,
             unreal::unreal_run,
             unreal::unreal_cancel,

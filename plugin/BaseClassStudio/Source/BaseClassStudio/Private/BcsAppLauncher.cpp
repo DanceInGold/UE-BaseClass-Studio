@@ -122,6 +122,7 @@ namespace BcsAppLauncher
 			if (IsAppBundle(App))
 			{
 				const FString Args = FString::Printf(TEXT("-a \"%s\" --args --project \"%s\""), *App, *Project);
+				UE_LOG(LogBaseClassStudio, Log, TEXT("App \u00f6ffnen: /usr/bin/open %s"), *Args);
 				int32 ReturnCode = -1;
 				FString StdOut;
 				FString StdErr;
@@ -134,8 +135,12 @@ namespace BcsAppLauncher
 				OutMessage = FString::Printf(TEXT("App gestartet: %s"), *App);
 				return true;
 			}
-			const FString Args = FString::Printf(TEXT("--project \"%s\""), *Project);
+			// Pfad in der Schreibweise des Systems (unter Windows mit Backslashes), so wie ihn die App auch selbst sieht.
+			FString NativeProject = Project;
+			FPaths::MakePlatformFilename(NativeProject);
+			const FString Args = FString::Printf(TEXT("--project \"%s\""), *NativeProject);
 			const FString WorkingDir = FPaths::GetPath(App);
+			UE_LOG(LogBaseClassStudio, Log, TEXT("App \u00f6ffnen: \"%s\" %s"), *App, *Args);
 			FProcHandle Handle = FPlatformProcess::CreateProc(*App, *Args, true, false, false, nullptr, 0, *WorkingDir, nullptr);
 			if (!Handle.IsValid())
 			{

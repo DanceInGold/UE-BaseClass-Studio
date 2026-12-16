@@ -28,7 +28,8 @@ sequenceDiagram
 ```
 
 - Inhalt der `session.json`: `protocolVersion`, `port`, `token`, `project`, `projectDir`, `pid`, `pluginVersion`. Die Desktop-App liest sie vor jedem Verbindungsversuch neu, weil das Token bei jedem Start des Editors wechselt. Im Browser (`pnpm dev`) gibt man Port und Token von Hand ein oder öffnet den Link, den das Mock-Plugin ausgibt und den das Plugin im Entwicklermodus in die Zwischenablage legt.
-- Startet das Plugin die App über sein Editor-Fenster, übergibt es Port und Token als Startargumente.
+- Startet das Plugin die App über sein Editor-Fenster („App öffnen“), übergibt es den Pfad der `.uproject` als `--project`. Die App liest daraus die `session.json` und verbindet sich.
+- In der Desktop-App öffnet die Rust-Hülle den WebSocket (`bridge_open`, `bridge_send`, `bridge_close`), nicht die WebView. WebView2 unter Windows sperrt sonst `ws://127.0.0.1` aus `http://tauri.localhost` heraus (Local Network Access ab Chromium 147), WebKit unter macOS nicht. Der Socket aus Rust schickt keinen `Origin`, das Plugin lässt ihn als Programm zu. Im Browser (`pnpm dev`) bleibt es beim WebSocket des Browsers.
 - Wird der Editor neu gestartet (z. B. nach einem Build), verbindet sich die App automatisch neu und schickt `session.hello` erneut.
 - Mehrere Editoren gleichzeitig: Jeder schreibt seine eigene `session.json` in seinen Projektordner. Die App fragt, welches Projekt.
 
