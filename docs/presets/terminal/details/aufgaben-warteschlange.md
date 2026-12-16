@@ -2,7 +2,7 @@
 
 ← [Terminal](../README.md)
 
-Baustein `tm_queue`. Das Turmsystem arbeitet mehrere Einträge des Erfassungssystems nacheinander ab, jeden mit einer eigenen Anzahl Aktivierungen. Bedient wird die Warteschlange im Fenster mit dem Inhalt [Aufgaben](../../terminal_content/details/aufgaben.md) (`tc_queue`), per Blueprint oder Konsole.
+Baustein `tm_queue`. Das Turmsystem arbeitet mehrere Einträge des Erfassungssystems nacheinander ab, jeden mit einer eigenen Anzahl Aktivierungen. Bedient wird die Warteschlange im Fenster mit dem Inhalt [Aufgaben](../../terminal_content/details/aufgaben.md) (`tc_queue`), per Blueprint oder Konsole. Den Eintrag kann der Inhalt auch auf der Karte eines [anderen Terminals](../../terminal_content/details/aufgaben-auswahl-anderes-terminal.md) nehmen.
 
 ## Ablauf für den Spieler
 

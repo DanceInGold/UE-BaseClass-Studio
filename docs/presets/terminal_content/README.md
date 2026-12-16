@@ -19,7 +19,7 @@
 | 📷 | [**Kamerasicht**](details/kamerasicht.md) | Kamerabild mit Markierung des gewählten Kontakts | jede Klasse mit `cam` |
 | 📋 | [**Werteliste**](details/werteliste.md) | beliebige Ausgaben als Zeilen *Name Wert Einheit* | jede Ausgabe jeder Klasse |
 | 🎚️ | [**Anzeigen**](details/anzeigen.md) | beliebige Ausgaben grafisch: Drehung eigener Symbole mit Nullwinkel, Balken, Text, Lampe | jede Ausgabe jeder Klasse |
-| 🎯 | [**Aufgaben**](details/aufgaben.md) | Aufgaben-Warteschlange: Eintrag übernehmen, Anzahl, bestätigen, Liste mit ^ v x, Run | Warteschlange des Terminals (`tm_queue`) |
+| 🎯 | [**Aufgaben**](details/aufgaben.md) | Aufgaben-Warteschlange: Eintrag übernehmen, Anzahl, bestätigen, Liste mit ^ v x, Run | Warteschlange des Terminals (`tm_queue`), Auswahl vom eigenen oder einem [anderen Terminal](details/aufgaben-auswahl-anderes-terminal.md) |
 
 Funktioniert auch **ohne Terminal** (*Create Widget*, *Add to Viewport*), dann mit eigenem `TargetActor`, `RefreshInterval` und eigener Auswahl.
 
@@ -65,7 +65,7 @@ flowchart LR
 
 | Preset | Gelesen von | Einstellen |
 |---|---|---|
-| [🖥️ Terminal](../terminal/README.md) | allen, liefert Quellen und Auswahl, für *Aufgaben* die Warteschlange | `Windows` › `Contents`, `tm_queue` |
+| [🖥️ Terminal](../terminal/README.md) | allen, liefert Quellen und Auswahl, für *Aufgaben* die Warteschlange. *Aufgaben* liest die Auswahl wahlweise von einem anderen Terminal | `Windows` › `Contents`, `tm_queue`, `SelectionSourceTag` |
 | [📡 Erfassungssystem](../detection/README.md) | Kontaktkarte, Kamerasicht (Markierung) | `ContactListField` |
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige, Anzeigen (z. B. `Heel`, `Rudder`) | Feldnamen unter *Helm › Erweitert*, `Gauges` › `Value` |
 | [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
@@ -86,7 +86,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, `NextCamera` |
 | **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
 | **Inhalt: Anzeigen** `tc_gauges` | | `Gauges`: pro Anzeige Wert, Quelle, Typ (*Rotation*, *Bar*, *Text*, *Lamp*), `ZeroAngle`, eigene `Symbols`. `GetGaugeStates`, `GetGaugeAngle`, `AddGauge`, `SetGaugeOverride`. Layout optional: Bereiche per `Area`, Widgets per `LayoutWidget` |
-| **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Layout optional `QueueListText` |
+| **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Auswahl von einem anderen Terminal: `SelectionSourceTag`, `SelectionSourceName`, `SetSelectionSourceTerminal`. Layout optional `QueueListText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | Statuszeile pro Inhalt, `Log<Kurzname>()` |
 
 ## Einstellungen
@@ -109,6 +109,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
 | Anzahl einer neuen Aufgabe, Schritt von - und + | `DefaultActivations` (5), `ActivationStep` (1) | *Queue* |
 | Aufgaben mit eigenen Knöpfen | `bDrawQueue` aus, Blueprint-Funktionen unter *Queue* | *Queue* |
+| Aufgabenliste auf einem Bildschirm, Auswahl auf der Karte eines anderen | `SelectionSourceTag` oder `SelectionSourceName` (leer = eigenes Terminal), zur Laufzeit `SetSelectionSourceTerminal` | *Queue › Selection* |
 
 ## Konsole und Debug
 
@@ -124,6 +125,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | `bcs.TerminalCamera.NextCamera` | nächste Kamera |
 | `bcs.TerminalValues.List` | jede Zeile mit Wert und Quelle oder `NOT FOUND in any source` |
 | `bcs.TerminalTasks.Confirm [Anzahl]` | gewählten Eintrag als Aufgabe bestätigen, wie die Knöpfe |
+| `bcs.TerminalTasks.Source [show\|own\|Name\|tag=Tag]` | woher die Auswahl kommt, eigenes Terminal oder anderes per Name oder Tag |
 | `bcs.TerminalGauges.Set <Nr\|all> <Wert\|off>` | Testwert statt Quelle, z. B. Nullwinkel und Symbole prüfen ohne fahrendes Schiff |
 | `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, Karte mit Klickradius, HELM mit Kurs, Fahrt, Ruder, Krängung, Anzeigen mit Rahmen, Wert und Winkel |
 
@@ -139,5 +141,6 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | [Werteliste](details/werteliste.md) | Zeilen aus dem Dropdown, Anzeige nach Typ |
 | [Anzeigen](details/anzeigen.md) | Drehung mit Nullwinkel und eigenen Symbolen, Balken, Text, Lampe, Beispiele Krängung und Ruder |
 | [Aufgaben](details/aufgaben.md) | Knöpfe, Farben, Einrichtung im Fenster mit dem Live-Status |
+| [Aufgaben: Auswahl von einem anderen Terminal](details/aufgaben-auswahl-anderes-terminal.md) | Aufgabenliste auf einem Bildschirm, Karte auf einem anderen |
 | [Eigene Bilder](details/eigene-bilder.md) | Symbole durch eigene Texturen ersetzen |
 | [Setup im ShipTest](../terminal/details/setup-shiptest.md) | HELM und Live-Status am Bildschirm der Brücke |
