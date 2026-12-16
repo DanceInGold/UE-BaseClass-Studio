@@ -31,7 +31,8 @@ flowchart LR
 | **Overlay** | Mittelmarkierung, Eckklammern um den gewählten Kontakt, außerhalb des Bildes ein Strich am Rand. Mit `InfoFont` oben links Kameraname, Nummer, Entfernung |
 | **Auswahl** | kommt aus dem Terminal: wer ihn in der Karte wählt, sieht ihn sofort in der Kamera |
 | **Tasten** | das Terminal gibt Tasten, die keine `SwitchKey` sind, an sichtbare Inhalte weiter. Auf einer Widget Component `HandleTerminalKey(Key)` aufrufen |
-| **Eigene Optik** | `GetShownCameraTexture` in ein eigenes Image, `GetTargetPicturePosition` für eigene Marker |
+| **Deckend** | das Bild wird ohne sein Alpha gezeichnet. Eine Szenenaufnahme schreibt kein verlässliches Alpha, sonst flackert das Bild und verschwindet (behoben ab `tc_camera` v3) |
+| **Eigene Optik** | `GetShownCameraTexture` in ein eigenes Image, dafür ein Material mit Opacity 1. `GetTargetPicturePosition` für eigene Marker |
 
 ## Einstellungen (*Camera View*)
 
@@ -52,3 +53,5 @@ Layout optional: Bereich `CameraView`, Text `CameraInfoText`.
 | 2 | `TerminalCameraContent` anlegen (*Kontaktkarte* aus, *Kamerasicht* an), `WBP_Camera` |
 | 3 | im Terminal `WBP_Camera` als Inhalt eines Fensters eintragen |
 | 4 | spielen, `bcs.Terminal.Show Right Camera`, `bcs.Terminal.Cameras` |
+
+Bild flackert oder fehlt: `bcs.TerminalCamera.List` loggt den Zustand der gezeigten Kamera mit, `bcs.Turret.Camera state` prüft ihre Pixel. Siehe [Kamera › Bild flackert](../../turret/details/kamera.md#bild-flackert-oder-verschwindet).

@@ -144,7 +144,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Effects` | pro Austrittspunkt und Auswurf: ausgelöst, gestartet, verpasst, Volumen (spielend / max.) |
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
 | `bcs.Turret.Range [cm\|arc\|direct\|ignore\|track]` | Reichweite setzen oder umschalten, dann pro erfasstem Actor Entfernung, in Reichweite, Winkel |
-| `bcs.Turret.Camera <on\|off\|show\|hide\|log>` | Kamera (mit `cam`) |
+| `bcs.Turret.Camera <on\|off\|show\|hide\|log\|state>` | Kamera (mit `cam`), `state` prüft die Pixel des Bilds |
 | `bcs.Turret.Debug 1` | Sockets mit Achsenkreuz (rot vorn, grün rechts, blau oben), Achsgrenzen (cyan Gier, gelb Nick), Austrittspunkte rot, Auswurf orange, Sperrzonen, Reichweitenkreis und Flugbogen, Ziellinie, Projektile im Flug (grün Treffer, rot Fehlschuss) und Chance über dem Ziel |
 
 Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTurret()`, `LogRange()` und `LogShots()`. Nicht in Shipping-Builds.

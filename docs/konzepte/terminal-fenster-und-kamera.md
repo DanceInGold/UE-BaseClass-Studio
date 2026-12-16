@@ -259,7 +259,7 @@ Nach der Projektkonvention, alles in `#if !UE_BUILD_SHIPPING`.
 | `bcs.Terminal.Cameras [Filter]` | alle Kameraquellen am Actor: Name, an, Socket gefunden, Betrachter, Auflösung, Rate |
 | `bcs.Terminal.List`, `Select`, `Next`, `Clear`, `HandOver`, `AimClear` | wie heute, wirken auf die gemeinsame Auswahl |
 | `bcs.Terminal.Debug 1` | Fensterrahmen mit Slot-Namen, aktive Inhalte, Statuszeile |
-| `bcs.<Kurzname>.Camera <on\|off\|show>` | pro Klasse mit Kamera, z. B. `bcs.Turret.Camera show` legt das Bild der Kamera klein auf den Bildschirm, auch ohne Terminal |
+| `bcs.<Kurzname>.Camera <on\|off\|show\|hide\|log\|state>` | pro Klasse mit Kamera, z. B. `bcs.Turret.Camera show` legt das Bild der Kamera klein auf den Bildschirm, auch ohne Terminal |
 | `bcs.<Kurzname>.Debug 1` | zeichnet zusätzlich den Blickkegel der Kamera |
 | `bcs.Camera.MaxActive <n>` | Obergrenze gleichzeitig aufnehmender Kameras im ganzen Spiel (Standard 4) |
 | `bcs.<Inhalt>.List`, CVar `bcs.<Inhalt>.Debug` | pro Inhaltsklasse, z. B. `bcs.TerminalMap.List` |

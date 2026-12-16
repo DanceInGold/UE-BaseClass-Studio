@@ -263,6 +263,10 @@ struct FLinearColor
 
 struct FColor
 {
+	uint8 R = 0;
+	uint8 G = 0;
+	uint8 B = 0;
+	uint8 A = 0;
 	static const FColor Cyan;
 	static const FColor Red;
 	static const FColor Green;
