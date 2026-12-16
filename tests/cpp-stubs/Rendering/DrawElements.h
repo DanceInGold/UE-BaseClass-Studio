@@ -3,7 +3,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Styling/SlateBrush.h"
 
-enum class ESlateDrawEffect : uint8 { None };
+enum class ESlateDrawEffect : uint8 { None = 0, NoBlending = 1 << 0, IgnoreTextureAlpha = 1 << 6 };
 
 /** Wie in Unreal: legt Zeichenelemente in der Liste eines Fensters an. */
 class FSlateDrawElement

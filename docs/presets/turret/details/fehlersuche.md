@@ -26,4 +26,5 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | Effekt nur bei jedem 2. oder 3. Auslösen, im festen Takt | mehrere Einträge auf einem Socket bei *abwechselnd*. Behoben ab `tu_fire` v8, siehe [Mehrere Effekte an einer Mündung](ziele-und-ausloesen.md#mehrere-effekte-an-einer-mündung) |
 | Effekt (Niagara oder Volumen) nur bei jedem zweiten oder dritten Auslösen | behoben ab `tu_core` v10: jedes Auslösen startet einen eigenen Effekt. Klasse neu erzeugen, mit `bcs.Turret.Effects` prüfen, siehe [Effekte](effekte.md#jedes-auslösen-zeigt-den-effekt) |
 | Kamerasicht schwarz | Baustein `cam` an? Zustand *Online*? `bcs.Turret.Camera log` |
+| Kamerabild flackert nach einer Weile und verschwindet | behoben ab `cam` v3 und `tc_camera` v3: Bild wird deckend gezeichnet, die Kamera richtet sich selbst neu ein. Beide Klassen neu erzeugen, mit `bcs.Turret.Camera state` prüfen, siehe [Kamera](kamera.md#bild-flackert-oder-verschwindet) |
 | Projekt baut nicht | `Niagara` fehlt in der `.Build.cs` |

@@ -55,9 +55,21 @@ Geht im Level und im Blueprint-Editor, nicht bei Actor-Klassen mit Kamera, dort 
 |---|---|
 | `bcs.Turret.Camera show` / `hide` | Bild klein oben rechts, auch ohne Terminal |
 | `bcs.Turret.Camera on` / `off` | Kamera an oder aus |
-| `bcs.Turret.Camera log` | Mesh, Socket, Betrachter, Auflösung, Rate |
+| `bcs.Turret.Camera log` | Mesh, Socket, Betrachter, Auflösung, Rate, Bild, Aufnahmen, Reparaturen |
+| `bcs.Turret.Camera state` | wie `log`, dazu Helligkeit und Alpha der Pixel des Bilds (`LogCameraPicture`). Langsam, nur zum Prüfen |
 | `bcs.Turret.SocketAxes [Blender\|Unreal\|Custom]` | Blickrichtung und oben am Kamera-Socket loggen oder umschalten |
 | `bcs.Turret.Debug 1` | Blickkegel, grün solange sie aufnimmt |
 | `bcs.Camera.MaxActive <n>` | höchstens so viele Kameras gleichzeitig im Spiel (Standard 4) |
 
 Ohne Zustand *Online* liefert die Kamera kein Bild.
+
+## Bild flackert oder verschwindet
+
+| Ursache | Seit `cam` v3, `tc_camera` v3 |
+|---|---|
+| Eine Szenenaufnahme schreibt kein verlässliches Alpha: Durchscheinendes, Effekte (Mündungsfeuer) und der zeitliche Verlauf ändern es. Mit Alpha gezeichnet flackert das Bild und wird dann unsichtbar | die *Kamerasicht* zeichnet das Bild deckend, Helligkeit des Terminals gilt weiter |
+| Aufnahme abgemeldet, Bild ohne GPU-Ressource oder nicht mehr verknüpft | die Kamera richtet sich selbst neu ein und meldet das als Warnung im Log |
+| `CameraResolution` oder `CameraAspectRatio` zur Laufzeit geändert | das Bild bekommt die neue Größe |
+
+Prüfen: `bcs.Turret.Camera state`. Zeigt *see-through* über 0 %, war es das Alpha. Ein eigenes Image mit `GetCameraTexture` braucht ein Material, das das Alpha ignoriert (Opacity 1).
+

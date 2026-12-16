@@ -20,6 +20,7 @@ public:
 	bool bAutoActivate = false;
 	void DestroyComponent(bool bPromoteChildren = false) {}
 	void RegisterComponent() {}
+	bool IsRegistered() const { return false; }
 	void MarkRenderStateDirty() {}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}
 	FActorComponentTickFunction PrimaryComponentTick;
