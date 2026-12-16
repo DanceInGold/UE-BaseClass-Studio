@@ -14,8 +14,10 @@
  *   2. pnpm install
  *   3. pnpm build:packages
  *   4. pnpm build:plugin --install "<projekt>"   (Editor vorher schließen)
- *   5. mit --build: pnpm unreal build "<projekt>"  (Projekt bauen)
- *   6. mit --start: pnpm unreal start "<projekt>"  (Editor öffnen)
+ *   5. Desktop-App neu bauen (pnpm desktop:build ohne Installer), damit neue Presets darin auftauchen.
+ *      Braucht Rust (cargo). Fehlt es, wird der Schritt mit Hinweis übersprungen. Desktop-App vorher schließen.
+ *   6. mit --build: pnpm unreal build "<projekt>"  (Projekt bauen)
+ *   7. mit --start: pnpm unreal start "<projekt>"  (Editor öffnen)
  *
  *   node update-tool.mjs main "<projekt>" --build --start    alles bis zum offenen Editor
  *
@@ -25,7 +27,8 @@
  *             Aufruf ohne Projekt wieder benutzt.
  *
  * Alles ab dem dritten Argument geht an build:plugin, z. B. --engine "<Ordner>", --skip-build oder --test.
- * Mit --no-plugin entfällt Schritt 4. --build und --start gehen nicht an build:plugin.
+ * Mit --no-plugin entfällt Schritt 4, mit --no-desktop Schritt 5. --build, --start und --no-desktop gehen nicht
+ * an build:plugin.
  *
  * Fehlt diese Datei auf einem älteren Branch, erst "git switch main" ausführen und dann das Skript starten.
  */
@@ -44,17 +47,17 @@ function fail(message) {
 }
 
 /** Startet ein Programm im Repo-Ordner und gibt die Ausgabe direkt weiter. */
-function run(label, command, args, { capture = false, shell = false } = {}) {
+function run(label, command, args, { capture = false, shell = false, hint = '' } = {}) {
   if (label) console.log(`\n== ${label}\n> ${[command, ...args].join(' ')}`);
   const result = spawnSync(command, args, { cwd: root, stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit', encoding: 'utf8', shell });
   if (result.error) fail(`${command} ließ sich nicht starten (${result.error.code ?? result.error.message}). Ist es installiert und im PATH?`);
-  if (result.status !== 0) fail(`${[command, ...args].join(' ')} ist fehlgeschlagen (Exit ${result.status}).`);
+  if (result.status !== 0) fail(`${[command, ...args].join(' ')} ist fehlgeschlagen (Exit ${result.status}).${hint ? `\n${hint}` : ''}`);
   return capture ? result.stdout.trim() : '';
 }
 
 const git = (args, opts) => run(opts?.quiet ? '' : `git ${args[0]}`, 'git', args, { capture: opts?.capture });
 // pnpm ist unter Windows eine .cmd-Datei und braucht dort die Shell. Die Argumente enthalten keine Leerzeichen.
-const pnpm = (args) => run(`pnpm ${args.join(' ')}`, 'pnpm', args, { shell: isWindows });
+const pnpm = (args, opts) => run(`pnpm ${args.join(' ')}`, 'pnpm', args, { shell: isWindows, ...opts });
 
 // ---- Argumente ----------------------------------------------------------------------------------
 
@@ -64,11 +67,12 @@ if (args.includes('-h') || args.includes('--help')) {
   process.exit(0);
 }
 const noPlugin = args.includes('--no-plugin');
+const noDesktop = args.includes('--no-desktop');
 const doBuild = args.includes('--build');
 const doStart = args.includes('--start');
 const positional = [];
 while (args.length && !args[0].startsWith('--') && positional.length < 2) positional.push(args.shift());
-const OWN = new Set(['--no-plugin', '--build', '--start']);
+const OWN = new Set(['--no-plugin', '--no-desktop', '--build', '--start']);
 const pluginArgs = args.filter((a) => !OWN.has(a));
 // --engine gilt auch für pnpm unreal.
 const engineAt = pluginArgs.indexOf('--engine');
@@ -124,7 +128,32 @@ if (!noPlugin) {
   run(`pnpm build:plugin --install "${project}"${pluginArgs.length ? ' ' + pluginArgs.join(' ') : ''}`, process.execPath, [join(root, 'scripts', 'build-plugin.mjs'), '--install', project, ...pluginArgs]);
 }
 
-// ---- 5. und 6. Bauen und Starten ------------------------------------------------------------------
+// ---- 5. Desktop-App ------------------------------------------------------------------------------
+// Die Presets sind beim Bauen fest in die App eingebaut. Ohne neuen Build zeigt die Desktop-App den alten Stand.
+
+/** Ist Rust installiert? Ohne cargo lässt sich die Desktop-App nicht bauen. */
+function hasCargo() {
+  const result = spawnSync('cargo', ['--version'], { stdio: 'ignore' });
+  return !result.error && result.status === 0;
+}
+
+let desktop = noDesktop ? 'abgewählt' : 'gebaut';
+if (!noDesktop) {
+  if (!hasCargo()) {
+    desktop = 'übersprungen';
+    console.log('\n== Desktop-App übersprungen: Rust (cargo) fehlt.');
+    console.log('   Die Desktop-App zeigt neue Presets erst nach einem neuen Build. Rust installieren: https://rustup.rs');
+    console.log('   Danach erneut aufrufen, oder mit --no-desktop diesen Schritt abwählen. Im Browser (pnpm dev) gibt es die Presets sofort.');
+  } else {
+    // Ohne Installer, das spart Zeit und Downloads. Unter macOS das .app-Paket, das "App öffnen" im Editor startet.
+    const bundle = process.platform === 'darwin' ? ['--bundles', 'app'] : ['--no-bundle'];
+    pnpm(['--filter', '@bcs/app', 'tauri', 'build', ...bundle], {
+      hint: 'Läuft die Desktop-App noch? Erst schließen und erneut aufrufen. Mit --no-desktop lässt sich der Schritt abwählen.',
+    });
+  }
+}
+
+// ---- 6. und 7. Bauen und Starten ------------------------------------------------------------------
 
 const unreal = (command) => run(`pnpm unreal ${command} "${project}"`, process.execPath, [join(root, 'scripts', 'unreal.mjs'), command, project, ...engineArgs]);
 if (doBuild) unreal('build');
@@ -142,5 +171,7 @@ if (before === after) {
     console.log('Presets oder Generator haben sich geändert: Code neu erzeugen (App "In Projekt schreiben" oder pnpm bcs generate), dann das Projekt bauen.');
   }
 }
+if (desktop === 'gebaut') console.log('Desktop-App neu gebaut: "App öffnen" im Editor oder pnpm desktop startet sie mit den neuen Presets.');
+else if (desktop === 'übersprungen') console.log('Desktop-App nicht neu gebaut (Rust fehlt): Sie zeigt noch den alten Stand der Presets.');
 if (!doBuild) console.log(`Nächste Schritte: pnpm unreal all "${project ?? '<projekt>'}" (bauen und Editor öffnen), dann die App verbinden.`);
 else if (!doStart) console.log('Nächster Schritt: pnpm unreal start, dann die App verbinden.');
