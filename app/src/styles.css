@@ -401,3 +401,49 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .build-error-group li { overflow-wrap: anywhere; }
 .build-log { max-height: 320px; overflow: auto; margin: 0; padding: 8px 10px; font-family: var(--mono); font-size: 11px; line-height: 1.45; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cmd-copy { margin: 6px 0; padding: 8px 10px; font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); user-select: all; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Flugprofil (Baustein ac_core) */
+.profile { margin: 12px 0 0 46px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
+.profile-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; font-size: 13px; }
+.profile-head .muted { font-size: 12px; }
+.profile-graph { width: 100%; height: auto; display: block; user-select: none; touch-action: none; }
+.profile-band { fill: transparent; }
+.profile-band.odd { fill: rgba(255, 255, 255, 0.025); }
+.profile-ground { stroke: var(--line); stroke-width: 1; }
+.profile-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.profile-line.alt { stroke: var(--accent); }
+.profile-line.spd { stroke: var(--ok); }
+.profile-axis { fill: var(--muted); font-size: 11px; }
+.profile-axis.end { text-anchor: end; }
+.profile-note { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.profile-value { fill: var(--text); font-size: 11px; text-anchor: middle; }
+.profile-value.spd { fill: #9be8c4; }
+.profile-bar.cruise { stroke: var(--muted); stroke-dasharray: 4 3; }
+.profile-bar-label { fill: var(--muted); font-size: 10.5px; text-anchor: middle; }
+.profile-bar-len { fill: #fff; font-size: 11px; text-anchor: middle; pointer-events: none; }
+.profile-handle circle:not(.grip), .profile-handle rect { fill: #fff; stroke: var(--accent); stroke-width: 2; }
+.profile-handle .grip { fill: transparent; stroke: none; }
+.profile-handle.h { cursor: ew-resize; }
+.profile-handle.v { cursor: ns-resize; }
+.profile-handle:hover circle:not(.grip), .profile-handle:hover rect, .profile-handle.active circle:not(.grip), .profile-handle.active rect { fill: var(--accent); }
+.profile-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.profile-table th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.profile-table td { padding: 3px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+.profile-table input { width: 100px; font-size: 12px; }
+.profile-band.selected { fill: rgba(79, 156, 255, 0.08); }
+.profile-bar-group { cursor: pointer; }
+.profile-bar.selected { stroke: #fff; stroke-width: 2; }
+.profile-add { cursor: pointer; }
+.profile-add circle { fill: var(--panel); stroke: var(--line); }
+.profile-add text { fill: var(--muted); font-size: 12px; text-anchor: middle; pointer-events: none; }
+.profile-add:hover circle { fill: var(--accent); stroke: var(--accent); }
+.profile-add:hover text { fill: #fff; }
+.profile-legend { display: flex; gap: 14px; font-size: 11px; margin: 2px 0 4px; }
+.profile-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.profile-table tr.selected td { background: rgba(79, 156, 255, 0.08); }
+.profile-table select { font-size: 12px; }
+.profile-table .profile-name { width: 120px; }
+.profile-table input[type='number'] { width: 84px; }
+.profile-actions { white-space: nowrap; }
+.profile-actions button { padding: 1px 6px; font-size: 12px; margin-left: 2px; }
+.profile-foot { font-size: 11.5px; margin: 6px 0 0; }

@@ -29,6 +29,7 @@ classDiagram
         benoetigt : BausteinId[]
         schliesstAus : BausteinId[]
         parameter : Parameter[]
+        editor : flugprofil (optional)
         ausgaben : Ausgabe[]
         slots : Slots
         multiplayer : Netz
@@ -39,7 +40,7 @@ classDiagram
     }
     class Parameter {
         key : string
-        typ : float | int | bool | string | tag | quelle | wert | enum
+        typ : float | int | bool | string | tag | quelle | wert | enum | flugetappen
         standard
         min / max
     }
@@ -210,9 +211,17 @@ flowchart LR
     tc_values[Terminal-Inhalt: Werteliste] --> tc_core
     tc_gauges[Terminal-Inhalt: Anzeigen] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
+    tc_atc[Terminal-Inhalt: Tower] --> tc_core
+    ap_auto[Flughafen: Auto-Erkennung] --> ap_core[Flughafen: Landebahnen aus Sockets]
+    ap_debug[Flughafen: Debug und Konsolenbefehle] --> ap_core
+    ac_debug[Flugzeug: Debug und Konsolenbefehle] --> ac_core[Flugzeug: Flugphasen]
 ```
 
 Pfeil bedeutet „benötigt“.
+
+## Eigener Editor für Parameter
+
+`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Er bearbeitet den Parameter `stages` vom Typ `flugetappen`: eine Etappenliste als JSON-Text, die der Generator zu `FlightStages.Add(...)`-Zeilen im Konstruktor macht. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
 
 ## Eingaben (Input Actions)
 

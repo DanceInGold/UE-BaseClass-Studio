@@ -45,6 +45,8 @@ public:
 		static_assert(std::is_base_of_v<UActorComponent, T>, "GetComponents braucht ein Component");
 	}
 	USceneComponent* GetRootComponent() const { return nullptr; }
+	bool SetRootComponent(USceneComponent* NewRootComponent) { return true; }
+	void SetReplicateMovement(bool bInReplicateMovement) {}
 	void SetLifeSpan(float InLifespan) {}
 	void AddInstanceComponent(UActorComponent* Component) {}
 	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }

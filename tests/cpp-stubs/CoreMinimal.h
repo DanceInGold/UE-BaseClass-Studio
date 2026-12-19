@@ -65,6 +65,7 @@ public:
 	FString Replace(const TCHAR*, const TCHAR*) const { return *this; }
 	bool IsNumeric() const { return false; }
 	bool StartsWith(const FString&) const { return false; }
+	bool MatchesWildcard(const FString&, ESearchCase::Type SearchCase = ESearchCase::IgnoreCase) const { return false; }
 	FString RightChop(int32) const { return FString(); }
 	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }
@@ -360,6 +361,8 @@ public:
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	void RemoveAt(int32 Index, int32 Count = 1) {}
 	bool IsValidIndex(int32) const { return true; }
+	T& Last() { return *Data; }
+	const T& Last() const { return *Data; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
 	T* begin() { return Data; }

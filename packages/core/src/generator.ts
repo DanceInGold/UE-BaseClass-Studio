@@ -10,6 +10,7 @@ import { checkUhtRules, VERIFIED_UNITS } from './uht.js';
 import { checkPlacement } from './placement.js';
 import { collectInput, renderInput, type InputModel } from './input.js';
 import { targetDir } from './plan.js';
+import { renderFlightStages } from './flightStages.js';
 
 export const SHARED_HEADER = 'BCS_SharedTypes';
 export const GENERATED_DIR = 'Generated';
@@ -149,6 +150,8 @@ function formatParam(def: ParamDef, value: ParamValue | undefined): string | num
       const s = String(v);
       return def.optionen?.some((o) => o.wert === s) ? s : String(def.standard);
     }
+    case 'flugetappen':
+      return renderFlightStages(v);
     case 'felder':
       return Array.isArray(v) ? v.join(',') : String(v);
     default:

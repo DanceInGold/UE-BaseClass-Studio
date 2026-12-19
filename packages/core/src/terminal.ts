@@ -32,6 +32,7 @@ export const TERMINAL_CONTENT_TYPES: TerminalContentType[] = [
   { feature: 'tc_gauges', tab: 'Gauges', label: 'Anzeigen (Drehung, Balken, Text, Lampe)', className: 'TerminalGaugesContent', standard: false },
   { feature: 'tc_queue', tab: 'Tasks', label: 'Aufgaben-Warteschlange', className: 'TerminalTasksContent', standard: false },
   { feature: 'tc_helm', tab: 'Helm', label: 'HELM', className: 'TerminalHelmContent', standard: false },
+  { feature: 'tc_atc', tab: 'Tower', label: 'Tower (Flugverkehr)', className: 'TerminalTowerContent', standard: false },
 ];
 
 /** Inhaltstyp einer Klasse, wenn sie ein Terminal-Inhalt ist. */

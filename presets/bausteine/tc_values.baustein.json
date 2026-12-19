@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "tc_values",
   "label": "Inhalt: Werteliste",
   "beschreibung": "Zeigt beliebige Ausgaben der Komponenten als Zeilen: pro Zeile ein Wert aus dem Dropdown aller Ausgaben der generierten Klassen im Projekt, optional ein Quellfilter, dazu Anzeigename und Einheit, die beim Auswählen aus der Ausgabe übernommen werden. Braucht keinen Code pro Preset. Zeichnet mit eigener Schrift oder füllt einen Text ValueListText im Layout.",
@@ -19,7 +19,8 @@
     "tc_helm",
     "tc_camera",
     "tc_queue",
-    "tc_gauges"
+    "tc_gauges",
+    "tc_atc"
   ],
   "multiplayer": {
     "status": "lokal",

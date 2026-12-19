@@ -3,6 +3,9 @@ import { useStudio } from '../context';
 import { workspaceTags } from '../data';
 import { MpBadge } from './Badges';
 import { ParamField } from './ParamField';
+import { FLIGHT_PROFILE_KEYS, FlightProfile } from './FlightProfile';
+
+const EDITOR_KEYS: Record<string, readonly string[]> = { flugprofil: FLIGHT_PROFILE_KEYS };
 
 const STEP3_PARAMS = new Set(['quelle', 'felder', 'wert']);
 
@@ -43,7 +46,8 @@ export function StepFeatures() {
               const f = a.feature;
               const recommended = preset.empfohleneModule?.includes(f.id) && !a.active;
               const params = resolvedParams(f, spec.features[f.id]);
-              const editable = f.parameter.filter((p) => !STEP3_PARAMS.has(p.typ) && (!p.sichtbarWenn || params[p.sichtbarWenn.param] === p.sichtbarWenn.gleich));
+              const inEditor = f.editor ? EDITOR_KEYS[f.editor] ?? [] : [];
+              const editable = f.parameter.filter((p) => !STEP3_PARAMS.has(p.typ) && !inEditor.includes(p.key) && (!p.sichtbarWenn || params[p.sichtbarWenn.param] === p.sichtbarWenn.gleich));
               const special = f.parameter.some((p) => STEP3_PARAMS.has(p.typ));
               const issues = classIssues.filter((i) => i.featureId === f.id);
               return (
@@ -69,6 +73,9 @@ export function StepFeatures() {
                       )}
                     </div>
                   </div>
+                  {a.active && f.editor === 'flugprofil' && (
+                    <FlightProfile values={params} onChange={(key, v) => update(setParam(spec, f.id, key, v))} />
+                  )}
                   {a.active && (editable.length > 0 || special) && (
                     <div className="params">
                       {editable.map((p) => (
