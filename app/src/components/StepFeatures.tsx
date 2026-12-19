@@ -74,7 +74,7 @@ export function StepFeatures() {
                     </div>
                   </div>
                   {a.active && f.editor === 'flugprofil' && (
-                    <FlightProfile values={params} defs={f.parameter} onChange={(key, v) => update(setParam(spec, f.id, key, v))} />
+                    <FlightProfile values={params} onChange={(key, v) => update(setParam(spec, f.id, key, v))} />
                   )}
                   {a.active && (editable.length > 0 || special) && (
                     <div className="params">

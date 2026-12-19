@@ -15,7 +15,7 @@ Eine Bahn, die in beide Richtungen benutzt wird, bekommt zwei Sockets: einen an 
 ```mermaid
 flowchart LR
     S(("Socket Runway_09<br/>X →")) == Bahn ==> E[Bahnende]
-    F["Endanflug<br/>FinalApproachDistance"] -. Gleitpfad .-> S
+    F["Etappen mit<br/>Bahnachse"] -. Gleitpfad .-> S
 ```
 
 ## Achse aus Blender

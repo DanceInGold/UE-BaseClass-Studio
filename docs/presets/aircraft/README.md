@@ -10,8 +10,10 @@
 
 ## Was es macht
 
-- **Sieben Etappen:** Startlauf, Anfangssteigflug geradeaus, Steigflug, Reiseflug, Sinkflug, Endanflug, Ausrollen.
-- **Flugprofil als Graph:** Länge, Höhe und Geschwindigkeit jeder Etappe stellst du in der App im Graphen ein. Die Werte werden die Standardwerte der Klasse, Feinheiten im Details-Panel.
+- **Etappen frei definieren:** Standard ist Startlauf, Anfangssteigflug, Steigflug, Reiseflug, Sinkflug, Endanflug, Ausrollen. Eigene Etappen fügst du an jeder Stelle ein.
+- **Pro Etappe einstellbar:** Länge, Höhe und Tempo am Ende, Lenkung (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
+- **Nahtlos:** Jede Etappe beginnt mit Höhe und Tempo, mit denen die vorige endet.
+- **Flugprofil als Graph:** alles in der App einstellen, die Werte werden die Standardwerte von `FlightStages`.
 - **Gerade aufsetzen:** liest vor dem Anflug die Ziellandebahn neu ein und lenkt auf die verlängerte Bahnachse ein. Zu weit daneben: Durchstarten.
 - **Ziel generisch:** Der Zielflughafen ist ein beliebiger Actor. Mit [Flughafen](../airport/README.md)-Component landet es auf einer Bahn, sonst am Actor.
 - **Warenimport und -export:** startet auf Wunsch in der Luft oder fliegt weg, ohne zu landen.
@@ -20,30 +22,18 @@
 ## So funktioniert es
 
 ```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> Takeoff: Startbahn
-    [*] --> Cruise: ohne Startflughafen
-    Takeoff --> InitialClimb: TakeoffRoll
-    InitialClimb --> Climb: InitialClimbDistance
-    Climb --> Cruise: ClimbDistance
-    Climb --> Approach: kurze Strecke
-    Cruise --> Approach: DescentDistance vor dem Endanflug
-    Cruise --> Departed: ohne Ziel, ExitDistance
-    Approach --> Landing: Beginn Endanflug
-    Landing --> Approach: zu weit daneben
-    Landing --> Rollout: Aufsetzen
-    Rollout --> Landed: steht
-    Landed --> [*]
-    Departed --> [*]
-```
-
-```mermaid
 flowchart LR
-    S[Startlauf] --> I[Anfangssteigflug<br/>geradeaus] --> C[Steigflug] --> R[Reiseflug<br/>Rest der Strecke] --> D[Sinkflug] --> F[Endanflug<br/>auf der Bahnachse] --> O[Ausrollen]
+    subgraph vor[vor dem Reiseflug: ab Start gezählt]
+        S[Takeoff<br/>Boden] --> I[InitialClimb<br/>Geradeaus] --> C[Climb<br/>Zum Ziel]
+    end
+    R[Cruise<br/>Rest der Strecke]
+    subgraph nach[nach dem Reiseflug: bis zum Ziel gezählt]
+        D[Descent<br/>Zum Ziel] --> F[FinalApproach<br/>Bahnachse] --> O[Rollout<br/>Boden]
+    end
+    C --> R --> D
 ```
 
-Der Anfangssteigflug folgt dem Kurs beim Abheben, unabhängig von Bahn und Ziel. Alles kinematisch ohne Physik, Details in [Flugprofil](details/flugprofil.md).
+Etappen vor dem Reiseflug laufen ab dem Start, Etappen danach liegen fest vor dem Ziel. Der Reiseflug füllt die Strecke dazwischen. Details in [Flugprofil](details/flugprofil.md).
 
 ## Kompatible Presets
 
@@ -71,7 +61,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, *Profile*, *Limits*, *Route*, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
+| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, *Limits*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
 | **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, `LogAircraft()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -84,13 +74,10 @@ flowchart LR
 | in der Luft starten (Warenimport) | `bNeedsStartAirport` aus | *Aircraft › Switches* |
 | wegfliegen ohne Landung (Warenexport) | `bNeedsDestination` aus, `ExitDistance` (2000000 cm) | *Aircraft › Switches*, *› Route* |
 | Etappen, Höhen und Tempo auf einen Blick | Graph *Flugprofil* in der App, Schritt *Funktionen* | App |
-| Startlauf | `TakeoffRoll` (80000 cm), `TakeoffSpeed` (4000 cm/s) | *Aircraft › Profile* |
-| geradeaus steigen nach dem Abheben | `InitialClimbDistance` (150000 cm), `InitialClimbHeight` (10000 cm) | *Aircraft › Profile* |
-| Steigflug | `ClimbDistance` (800000 cm), `ClimbSpeed` (9000 cm/s) | *Aircraft › Profile* |
-| höher oder schneller reisen | `CruiseAltitude` (120000 cm über der höheren Bahn), `CruiseSpeed` (15000 cm/s) | *Aircraft › Profile* |
-| früher oder später sinken | `DescentDistance` (1000000 cm) | *Aircraft › Profile* |
-| längerer gerader Endanflug | `FinalApproachDistance` (300000 cm), `FinalApproachHeight` (15000 cm), `ApproachSpeed` (7000 cm/s) | *Aircraft › Profile* |
-| Landung und Ausrollen | `LandingSpeed` (4500 cm/s), `RolloutDistance` (100000 cm) | *Aircraft › Profile* |
+| Etappe einfügen, löschen, verschieben | **+** im Graphen oder in der Tabelle, ✕, ↑ ↓ | App |
+| Länge, Höhe, Tempo einer Etappe | Pin bzw. Punkt ziehen oder Zahl eintippen | App, Feintuning in `FlightStages` *Aircraft › Profile* |
+| Etappe fliegt geradeaus, zum Ziel oder auf die Bahn | Spalte *Lenkung* | App |
+| höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo (15000 cm/s) | App |
 | Grenzen beim Steigen und Sinken | `ClimbRate` (3000), `DescentRate` (2500) cm/s, `AirAcceleration` (1500 cm/s²) | *Aircraft › Limits* |
 | engere Kurven | `TurnRate` (20 °/s), Schräglage `MaxBankAngle` (30°) | *Aircraft › Limits* |
 | Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Limits* |

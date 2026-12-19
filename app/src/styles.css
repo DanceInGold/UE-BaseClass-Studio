@@ -430,3 +430,20 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .profile-table th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .profile-table td { padding: 3px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
 .profile-table input { width: 100px; font-size: 12px; }
+.profile-band.selected { fill: rgba(79, 156, 255, 0.08); }
+.profile-bar-group { cursor: pointer; }
+.profile-bar.selected { stroke: #fff; stroke-width: 2; }
+.profile-add { cursor: pointer; }
+.profile-add circle { fill: var(--panel); stroke: var(--line); }
+.profile-add text { fill: var(--muted); font-size: 12px; text-anchor: middle; pointer-events: none; }
+.profile-add:hover circle { fill: var(--accent); stroke: var(--accent); }
+.profile-add:hover text { fill: #fff; }
+.profile-legend { display: flex; gap: 14px; font-size: 11px; margin: 2px 0 4px; }
+.profile-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.profile-table tr.selected td { background: rgba(79, 156, 255, 0.08); }
+.profile-table select { font-size: 12px; }
+.profile-table .profile-name { width: 120px; }
+.profile-table input[type='number'] { width: 84px; }
+.profile-actions { white-space: nowrap; }
+.profile-actions button { padding: 1px 6px; font-size: 12px; margin-left: 2px; }
+.profile-foot { font-size: 11.5px; margin: 6px 0 0; }

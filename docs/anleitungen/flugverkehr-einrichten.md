@@ -36,7 +36,7 @@ App starten (`pnpm dev` oder Desktop-App), im Editor unter **Tools > BaseClass S
 | `Aircraft` | Flugzeug | beide bleiben an |
 | `TerminalTowerContent` | Terminal-Inhalt | *Inhalt: Kontaktkarte* **aus**, *Inhalt: Tower (Flugverkehr)* **an** |
 
-Beim `Aircraft` zeigt *Funktionen* den Graphen **Flugprofil**: Balken unten = Länge der Etappen, Punkte darüber = Höhe und Tempo. Die Standardwerte passen für den Anfang, ändern kannst du sie jederzeit ([Flugprofil](../presets/aircraft/details/flugprofil.md)).
+Beim `Aircraft` zeigt *Funktionen* den Graphen **Flugprofil**: Balken unten = Etappen mit ihrer Länge, Punkte darüber = Höhe und Tempo, **+** fügt eigene Etappen ein. Die Standardwerte passen für den Anfang, ändern kannst du sie jederzeit ([Flugprofil](../presets/aircraft/details/flugprofil.md)).
 
 Dann **In Projekt schreiben**.
 
@@ -130,7 +130,7 @@ Am Flughafen unter **Airport › Auto Detection**: `bAutoRescan` an liest Flugh�
 | Pfeil einer Bahn zeigt quer oder nach oben | `RunwayAxis` am `AirportComponent` auf Y, Z, -X … stellen, bis der Pfeil entlang der Bahn liegt |
 | Flugzeug bleibt stehen | `bcs.Aircraft.List`: Phase `idle`? Warnung im Log sagt, was fehlt (z. B. keine Startbahn) |
 | Mesh bewegt sich nicht mit | Mesh liegt nicht unter `FlightRoot` |
-| Flugzeug kreist vor der Bahn | Endanflug im Graphen länger ziehen (`FinalApproachDistance`) oder `TurnRate` höher |
+| Flugzeug kreist vor der Bahn | *FinalApproach* im Graphen länger ziehen oder `TurnRate` höher |
 | Flugzeug fliegt nicht wie im Graphen | im Blueprint unter *Aircraft › Profile* **Reset to default** |
 
 Mehr Details: [Flughafen](../presets/airport/README.md), [Flugzeug](../presets/aircraft/README.md), [Tower](../presets/terminal_content/details/tower.md).

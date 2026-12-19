@@ -18,7 +18,7 @@ export interface Multiplayer {
   hinweis: string;
 }
 
-export type ParamType = 'float' | 'int' | 'bool' | 'string' | 'tag' | 'enum' | 'quelle' | 'felder' | 'wert';
+export type ParamType = 'float' | 'int' | 'bool' | 'string' | 'tag' | 'enum' | 'quelle' | 'felder' | 'wert' | 'flugetappen';
 export type ParamValue = string | number | boolean | string[];
 
 export interface ParamDef {

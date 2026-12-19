@@ -2,34 +2,49 @@
 
 [← Flugzeug](../README.md)
 
-Im Schritt *Funktionen* zeigt die App beim Baustein *Flugzeug: Flugphasen* den Graphen **Flugprofil**. Er ersetzt die vielen Einzelwerte, die Felder im Details-Panel bleiben für Feinheiten.
+Im Schritt *Funktionen* zeigt die App beim Baustein *Flugzeug: Flugphasen* den Graphen **Flugprofil**. Dort legst du die Etappen des Flugs fest: wie viele, wie lang, wie hoch, wie schnell und wie das Flugzeug darin lenkt.
 
 ## Aufbau
 
-| Bereich | Was du ziehst | Wert |
+| Bereich | Was du tust | Wert |
 |---|---|---|
-| unten: Balken | Pin rechts (vor dem Reiseflug) oder links (danach) | Länge der Etappe |
-| Mitte: Tempo | Punkt hoch oder runter | Geschwindigkeit am Etappenwechsel |
-| oben: Höhe | Punkt hoch oder runter | Höhe am Etappenwechsel |
-| Tabelle darunter | Zahl eintippen | genaue Werte in m und m/s, daneben Steig- und Sinkwinkel |
+| unten: Balken | Pin ziehen (vor dem Reiseflug rechts, danach links) | Länge der Etappe |
+| unten: **+** | an einer Kante klicken | neue Etappe an dieser Stelle |
+| Mitte: Tempo | Punkt hoch oder runter | Tempo am Ende der Etappe |
+| oben: Höhe | Punkt hoch oder runter | Höhe am Ende der Etappe |
+| Tabelle | Name, Lenkung, Boden, Zahlen, ↑ ↓ + ✕ | alles genau, Reihenfolge, löschen |
+
+Farbe der Balken: hellblau *Geradeaus*, blau *Zum Ziel*, orange *Bahnachse*, grau *Boden*, gestrichelt der Reiseflug.
+
+## Was eine Etappe tut
+
+| Einstellung | Wirkung |
+|---|---|
+| **Lenkung** *Geradeaus* | behält den Kurs, den das Flugzeug zu Beginn der Etappe hat, egal wo Bahn und Ziel liegen |
+| **Lenkung** *Zum Ziel* | dreht Richtung Ziel (nach dem Reiseflug: Richtung Anflugpunkt) |
+| **Lenkung** *Bahnachse* | vor dem Reiseflug entlang der Startbahn, danach auf der verlängerten Achse der Zielbahn bis zum Aufsetzen |
+| **Boden** | rollt auf der Bahn, gleichmäßig beschleunigen oder bremsen. Gilt nur für Etappen ganz am Anfang oder ganz am Ende |
+| **Länge** | vor dem Reiseflug ab Beginn der Etappe geflogen, danach bis zum Ziel gezählt |
+| **Höhe am Ende** | vor dem Reiseflug über der Startbahn, danach über der Zielbahn, Reiseflug über der höheren |
+| **Tempo am Ende** | die Etappe beginnt mit dem Tempo, mit dem die vorige endet |
 
 ```mermaid
 flowchart LR
-    S[Start<br/>TakeoffRoll] --> I[Anfangssteigflug<br/>InitialClimbDistance] --> C[Steigflug<br/>ClimbDistance] --> R[Reiseflug<br/>Rest] --> D[Sinkflug<br/>DescentDistance] --> F[Endanflug<br/>FinalApproachDistance] --> O[Ausrollen<br/>RolloutDistance]
+    A[Etappen vor dem Reiseflug<br/>ab Start gezählt] --> R[Reiseflug<br/>Rest der Strecke] --> B[Etappen danach<br/>bis Ziel gezählt]
+    B --> X{erste Etappe<br/>mit Bahnachse}
+    X --> L[gerade auf die Bahn,<br/>Aufsetzen am Socket]
 ```
 
-Der Reiseflug hat keine feste Länge: Er füllt die Strecke zwischen Steigflug und Sinkflug. Zwischen zwei Punkten ändern sich Höhe und Tempo gleichmäßig.
+Der Reiseflug bleibt immer drin und hat keine feste Länge. Ist die Strecke zu kurz, springt das Flugzeug aus einer *Zum Ziel*-Etappe direkt in die Etappen nach dem Reiseflug. Etappen mit *Geradeaus* fliegt es immer zu Ende.
 
 ## Werte auf 0
 
-Jeder Wert darf 0 sein, im Graphen und im Details-Panel. Das Flugzeug macht dann genau das, auch wenn es seltsam aussieht.
+Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam aussieht.
 
 | Wert 0 | Folge |
 |---|---|
-| Länge einer Etappe | Etappe fällt weg, Höhe springt so schnell, wie `ClimbRate` bzw. `DescentRate` erlauben |
-| `TakeoffRoll` | hebt sofort mit `TakeoffSpeed` ab |
-| `RolloutDistance` | steht beim Aufsetzen sofort |
-| eine Geschwindigkeit | bleibt in dieser Etappe stehen, auch in der Luft |
+| Länge | Etappe ist sofort vorbei, Höhe springt so schnell, wie `ClimbRate` bzw. `DescentRate` erlauben |
+| Tempo | das Flugzeug wird in dieser Etappe langsamer bis zum Stillstand, auch in der Luft |
 | `ClimbRate`, `DescentRate` | steigt bzw. sinkt nicht |
 | `TurnRate` | dreht nicht |
 | `AirAcceleration` | keine Grenze, Tempo wechselt sofort |
@@ -38,16 +53,18 @@ Jeder Wert darf 0 sein, im Graphen und im Details-Panel. Das Flugzeug macht dann
 
 | Schritt | Wo |
 |---|---|
-| 1. Werte im Graphen einstellen | App, *Funktionen* |
+| 1. Etappen im Graphen einstellen | App, *Funktionen* |
 | 2. Klasse neu schreiben, Projekt kompilieren | App, *Schreiben* |
-| 3. Im Blueprint des Flugzeugs bei *Aircraft › Profile* den gelben Pfeil **Reset to default** klicken | Details-Panel |
+| 3. Im Blueprint des Flugzeugs bei *Aircraft › Profile* an `FlightStages` den gelben Pfeil **Reset to default** klicken | Details-Panel |
 
-Werte, die im Blueprint geändert sind, überschreiben den Graphen. Nach dem Zurücksetzen gilt wieder der Graph.
+`FlightStages` im Details-Panel ist dieselbe Liste zum Feintuning. Änderungen dort überschreiben den Graphen, bis du zurücksetzt.
 
 ## Fehlersuche
 
 | Problem | Prüfen |
 |---|---|
-| Blueprint fliegt nicht wie der Graph | Werte unter *Aircraft › Profile* auf Standard zurücksetzen |
-| Reiseflug-Balken lässt sich nicht kleiner ziehen | Mindestbreite: erst eine andere Etappe kürzen |
+| Blueprint fliegt nicht wie der Graph | `FlightStages` auf Standard zurücksetzen |
+| Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt den Namen über dem Flugzeug, `bcs.Aircraft.List` im Log |
 | Kurve flacher als im Graphen | `ClimbRate` oder `DescentRate` begrenzt, unter *Aircraft › Limits* erhöhen |
+| Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
+| Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |

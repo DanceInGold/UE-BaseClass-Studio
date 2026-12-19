@@ -40,7 +40,7 @@ classDiagram
     }
     class Parameter {
         key : string
-        typ : float | int | bool | string | tag | quelle | wert | enum
+        typ : float | int | bool | string | tag | quelle | wert | enum | flugetappen
         standard
         min / max
     }
@@ -221,7 +221,7 @@ Pfeil bedeutet „benötigt“.
 
 ## Eigener Editor für Parameter
 
-`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen für die Parameter des Bausteins (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Die Werte bleiben normale Parameter und werden die Standardwerte der Properties. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
+`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Er bearbeitet den Parameter `stages` vom Typ `flugetappen`: eine Etappenliste als JSON-Text, die der Generator zu `FlightStages.Add(...)`-Zeilen im Konstruktor macht. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
 
 ## Eingaben (Input Actions)
 

@@ -361,6 +361,8 @@ public:
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	void RemoveAt(int32 Index, int32 Count = 1) {}
 	bool IsValidIndex(int32) const { return true; }
+	T& Last() { return *Data; }
+	const T& Last() const { return *Data; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
 	T* begin() { return Data; }

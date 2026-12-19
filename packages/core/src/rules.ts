@@ -286,6 +286,7 @@ export function checkRules(catalog: Catalog, spec: ClassSpec): Issue[] {
         if (p.max !== undefined && v > p.max) issues.push({ ...base, severity: 'warning', code: 'param', featureId: id, message: `${f.label}: ${p.label} ist größer als ${p.max}.` });
       }
       if (p.typ === 'bool' && typeof v !== 'boolean') issues.push({ ...base, severity: 'error', code: 'param', featureId: id, message: `${f.label}: ${p.label} muss ja oder nein sein.` });
+      if (p.typ === 'flugetappen' && typeof v !== 'string') issues.push({ ...base, severity: 'error', code: 'param', featureId: id, message: `${f.label}: ${p.label} muss eine Etappenliste sein.` });
       if (p.typ === 'enum' && !p.optionen?.some((o) => o.wert === v)) issues.push({ ...base, severity: 'error', code: 'param', featureId: id, message: `${f.label}: ${p.label} hat einen ungültigen Wert.` });
     }
   }
