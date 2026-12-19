@@ -47,7 +47,7 @@ const roundFor = (key: Key, v: number) => (key.endsWith('Speed') ? Math.round(v 
 const fmtLen = (cm: number) => (cm >= 100000 ? `${(cm / 100000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : `${Math.round(cm / 100)} m`);
 const fmtAlt = (cm: number) => `${Math.round(cm / 100).toLocaleString('de-DE')} m`;
 const fmtSpd = (cms: number) => `${(cms / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s`;
-const fmtAngle = (rise: number, run: number) => `${((Math.atan2(rise, Math.max(run, 1)) * 180) / Math.PI).toLocaleString('de-DE', { maximumFractionDigits: 1 })}°`;
+const fmtAngle = (rise: number, run: number) => run <= 1 ? (rise > 0 ? 'Sprung' : '0°') : `${((Math.atan2(rise, Math.max(run, 1)) * 180) / Math.PI).toLocaleString('de-DE', { maximumFractionDigits: 1 })}°`;
 
 interface Scales {
   /** Pixel pro cm entlang der Strecke. */
@@ -161,13 +161,13 @@ export function FlightProfile({ values, defs, onChange }: {
   // Winkel und Beschleunigungen, die sich aus den Werten ergeben
   const descentRise = v.cruiseAltitude - v.finalApproachHeight;
   const derived = [
-    `Beschleunigung ${(v.takeoffSpeed ** 2 / (2 * Math.max(v.takeoffRoll, 1)) / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s²`,
+    v.takeoffRoll > 1 ? `Beschleunigung ${(v.takeoffSpeed ** 2 / (2 * v.takeoffRoll) / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s²` : 'Länge 0: hebt sofort ab',
     `Steigwinkel ${fmtAngle(v.initialClimbHeight, v.initialClimbDistance)}`,
     `Steigwinkel ${fmtAngle(v.cruiseAltitude - v.initialClimbHeight, v.climbDistance)}`,
     'Länge = Rest der Strecke',
     `Sinkwinkel ${fmtAngle(descentRise, v.descentDistance)}`,
     `Gleitpfad ${fmtAngle(v.finalApproachHeight, v.finalApproachDistance)}`,
-    `Bremsen ${(v.landingSpeed ** 2 / (2 * Math.max(v.rolloutDistance, 1)) / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s²`,
+    v.rolloutDistance > 1 ? `Bremsen ${(v.landingSpeed ** 2 / (2 * v.rolloutDistance) / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s²` : 'Länge 0: steht sofort',
   ];
 
   return (
@@ -257,7 +257,7 @@ export function FlightProfile({ values, defs, onChange }: {
               <td>{label}</td>
               <td>{len ? <Num value={v[len] / 100} min={minOf(len) / 100} onCommit={(n) => onChange(len, Math.round(n * 100))} label={`${label}: Länge`} /> : <span className="muted">Rest der Strecke</span>}</td>
               <td>{height ? <Num value={v[height] / 100} min={0} onCommit={(n) => onChange(height, Math.round(n * 100))} label={`${label}: Höhe`} /> : <span className="muted">{label === 'Steigflug' ? 'Reiseflughöhe' : '0'}</span>}</td>
-              <td>{speed ? <Num value={v[speed] / 100} min={0.01} onCommit={(n) => onChange(speed, Math.round(n * 100))} label={`${label}: Tempo`} /> : <span className="muted">{label === 'Steigflug' ? 'Reisetempo' : '0'}</span>}</td>
+              <td>{speed ? <Num value={v[speed] / 100} min={0} onCommit={(n) => onChange(speed, Math.round(n * 100))} label={`${label}: Tempo`} /> : <span className="muted">{label === 'Steigflug' ? 'Reisetempo' : '0'}</span>}</td>
               <td className="muted">{derived[i]}</td>
             </tr>
           ))}

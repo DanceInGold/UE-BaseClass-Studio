@@ -20,6 +20,20 @@ flowchart LR
 
 Der Reiseflug hat keine feste Länge: Er füllt die Strecke zwischen Steigflug und Sinkflug. Zwischen zwei Punkten ändern sich Höhe und Tempo gleichmäßig.
 
+## Werte auf 0
+
+Jeder Wert darf 0 sein, im Graphen und im Details-Panel. Das Flugzeug macht dann genau das, auch wenn es seltsam aussieht.
+
+| Wert 0 | Folge |
+|---|---|
+| Länge einer Etappe | Etappe fällt weg, Höhe springt so schnell, wie `ClimbRate` bzw. `DescentRate` erlauben |
+| `TakeoffRoll` | hebt sofort mit `TakeoffSpeed` ab |
+| `RolloutDistance` | steht beim Aufsetzen sofort |
+| eine Geschwindigkeit | bleibt in dieser Etappe stehen, auch in der Luft |
+| `ClimbRate`, `DescentRate` | steigt bzw. sinkt nicht |
+| `TurnRate` | dreht nicht |
+| `AirAcceleration` | keine Grenze, Tempo wechselt sofort |
+
 ## Werte in bestehende Klassen übernehmen
 
 | Schritt | Wo |
