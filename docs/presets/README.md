@@ -25,15 +25,20 @@ flowchart LR
         term[🖥️ Terminal] === cont[🪟 Terminal-Inhalt]
         disp[📟 Anzeige]
     end
+    subgraph L["✈️ Flugverkehr"]
+        direction TB
+        apt[🛬 Flughafen] -- Landebahnen --> air[✈️ Flugzeug]
+    end
 
     S -- "Kurs, Fahrt, Drohne" --> B
     Y -- "Kontakte, Zustand, Kamerabild" --> B
     B -- "Auswahl, Ziel" --> Y
+    B -- "Tower: Flüge" --> L
 
     classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
     classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
-    class S,Y,B grp
-    class crew,station,ship,drone,det,tur,hp,pow,nav,drv,term,cont,disp pre
+    class S,Y,B,L grp
+    class crew,station,ship,drone,det,tur,hp,pow,nav,drv,term,cont,disp,apt,air pre
 ```
 
 Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
@@ -67,8 +72,17 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🖥️ | [**Terminal**](terminal/README.md) | Bildschirm mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt. Hält die gemeinsame Auswahl | User Widget | 🟡 |
-| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen oder Aufgaben | User Widget | 🟡 |
+| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen, Aufgaben oder Tower | User Widget | 🟡 |
 | 📟 | [**Anzeige**](display/README.md) | Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt | User Widget | ⚪ |
+
+### ✈️ Flugverkehr
+
+| | Preset | Was es macht | Grundtyp | MP |
+|---|---|---|---|:-:|
+| 🛬 | [**Flughafen**](airport/README.md) | Erkennt die Flughäfen einer Basis per Namensmuster und liest die Landebahnen aus Sockets | Actor Component | 🟢 |
+| ✈️ | [**Flugzeug**](aircraft/README.md) | Fliegt sichtbar von Bahn zu Bahn: Start, Steigflug, Reiseflug, Anflug, Landung. Auch Warenimport und -export | Actor | 🟡 |
+
+Gestartet werden Flüge vom Terminal-Inhalt [Tower](terminal_content/details/tower.md). Einrichtung Schritt für Schritt: [Flugverkehr einrichten](../anleitungen/flugverkehr-einrichten.md).
 
 ### 📦 Sonstiges
 

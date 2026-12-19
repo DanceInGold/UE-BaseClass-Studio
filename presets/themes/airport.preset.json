@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "airport",
+  "label": "Flughafen",
+  "beschreibung": "Component für den Manager-Actor einer Basis oder einen Flughafen-Actor. Erkennt die Flughäfen unter den Static Meshes per Namensmuster und liest ihre Landebahnen aus Sockets (Bahn entlang der Socket-X-Achse, umstellbar). Die Hauptbasis kann mehrere Flughäfen mit mehreren Bahnen haben, andere Basen einen Flughafen mit einer Bahn. Optional laufende Auto-Erkennung, wenn der Spieler ausbaut.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "AirportComponent",
+  "klassenGruppe": "AirTraffic",
+  "funktionen": [
+    "ap_core",
+    "ap_auto",
+    "ap_debug"
+  ],
+  "standardAktiv": [
+    "ap_core",
+    "ap_auto",
+    "ap_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Liest nur Sockets, das läuft auf Server und Clients gleich."
+  }
+}
