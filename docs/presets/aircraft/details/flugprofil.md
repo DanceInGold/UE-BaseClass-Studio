@@ -37,6 +37,18 @@ flowchart LR
 
 Der Reiseflug bleibt immer drin und hat keine feste Länge. Ist die Strecke zu kurz, springt das Flugzeug aus einer *Zum Ziel*-Etappe direkt in die Etappen nach dem Reiseflug. Etappen mit *Geradeaus* fliegt es immer zu Ende.
 
+## Senkrecht starten und landen
+
+Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einrichtung.md#senkrechte-landeplätze-helikopter), gelten die Boden-Etappen dort senkrecht.
+
+| Etappe | am senkrechten Platz |
+|---|---|
+| Boden am Anfang | steigt senkrecht, Länge = Höhe, Tempo = Steiggeschwindigkeit |
+| Etappen nach dem Reiseflug | fliegen zum Punkt über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
+| Boden am Ende | sinkt senkrecht auf den Platz, Länge = Höhe des Punkts darüber |
+
+Beispiel Helikopter: *Takeoff* Länge 30 m, Tempo 5 m/s. *Rollout* Länge 30 m, Tempo 0. Die Etappe davor endet mit wenig Tempo, z. B. 3 m/s, damit er über dem Platz anhält.
+
 ## Werte auf 0
 
 Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam aussieht.

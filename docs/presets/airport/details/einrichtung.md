@@ -24,10 +24,22 @@ flowchart LR
 |---|---|
 | Pfeil von `bcs.Airport.Debug 1` liegt entlang der Bahn | X (Standard) |
 | Pfeil steht quer | Y oder -Y |
-| Pfeil zeigt senkrecht nach oben oder unten | Z oder -Z (Blender-Export: Z vorn) |
+| Pfeil zeigt senkrecht nach oben oder unten | Achse wechseln, bis er entlang der Bahn liegt (Blender-Export: oft Z vorn) |
 | Pfeil zeigt von der Bahn weg | -X |
 
 Mehr zu gedrehten Sockets: [Socket-Achsen](../../_gemeinsam/socket-achsen.md).
+
+## Senkrechte Landeplätze (Helikopter)
+
+Zeigt die Achse aus `RunwayAxis` nach oben oder unten, ist der Socket ein **senkrechter Landeplatz**. `bcs.Airport.Debug 1` zeigt dann einen magenta Pfeil nach oben, `bcs.Airport.List` hängt *(vertical)* an den Namen.
+
+| Am Platz | Flugzeug |
+|---|---|
+| Start | Boden-Etappen am Anfang steigen senkrecht, ihre Länge ist die Höhe |
+| Landung | fliegt zum Punkt über dem Platz, die Boden-Etappen am Ende sinken senkrecht |
+| Ausrichtung beim Start | Socket-X-Achse waagrecht, sonst Y |
+
+Etappen dafür einstellen: [Flugprofil › Senkrecht starten und landen](../../aircraft/details/flugprofil.md#senkrecht-starten-und-landen).
 
 ## Hauptbasis und andere Basen
 

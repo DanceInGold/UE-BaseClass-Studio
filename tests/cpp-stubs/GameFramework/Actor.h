@@ -31,6 +31,7 @@ public:
 	void SetActorScale3D(const FVector&) {}
 	AController* GetInstigatorController() const { return nullptr; }
 	bool SetActorRotation(const FRotator&) { return true; }
+	bool SetActorLocation(const FVector&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }
 	bool HasAuthority() const { return true; }
 	bool ActorHasTag(FName) const { return false; }
 	template <typename T>

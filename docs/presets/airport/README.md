@@ -13,6 +13,7 @@
 - **Flughäfen erkennen:** Unter allen Static Meshes des Actors zählt jedes als Flughafen, dessen Component-, Asset- oder Actor-Name zum Muster passt (Standard `*Airport*`).
 - **Landebahnen lesen:** Jeder Socket mit passendem Namen (Standard `Runway*`) ist eine Bahn. Mehrere Sockets = mehrere Bahnen.
 - **Bahnrichtung:** entlang der Socket-X-Achse, umstellbar für Exporte aus Blender.
+- **Senkrechte Landeplätze:** Zeigt die gewählte Achse nach oben oder unten, ist der Socket ein Platz für senkrechten Start und Landung, z. B. für Helikopter.
 - **Hauptbasis:** `bMainBase` markiert die Flughäfen, von denen das Tower-Terminal startet.
 - **Auto-Erkennung:** liest optional laufend neu ein, wenn der Spieler ausbaut oder neue Flughäfen baut.
 
@@ -73,6 +74,7 @@ flowchart LR
 | Flughäfen an ihrem Namen erkennen | `AirportNamePattern` (`*Airport*`, mit `*` und `?`, leer = jedes Mesh mit Bahn-Sockets) | *Airport* |
 | Bahn-Sockets anders benennen | `RunwaySocketPattern` (`Runway*`) | *Airport* |
 | Bahn zeigt in die falsche Richtung | `RunwayAxis` (X) auf Y, Z, -X, -Y oder -Z | *Airport* |
+| Landeplatz für senkrechten Start (Helikopter) | `RunwayAxis` auf die Achse, die nach oben zeigt, meist Z | *Airport* |
 | Länge für Anzeige und Ausrollen | `RunwayLength` (200000 cm) | *Airport* |
 | Tower startet von dieser Basis | `bMainBase` (aus) | *Airport* |
 | nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
@@ -86,7 +88,7 @@ flowchart LR
 | `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort und Richtung |
 | `bcs.Airport.Rescan [Filter]` | Flughäfen und Bahnen sofort neu einlesen |
 | `bcs.Airport.Enable <0\|1\|toggle> [Filter]` | Component aus- und einschalten |
-| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün |
+| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün, senkrechte Plätze zusätzlich mit magenta Pfeil nach oben |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `LogAirport()`. Alles nicht in Shipping-Builds.
 
