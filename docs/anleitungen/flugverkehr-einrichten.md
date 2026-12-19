@@ -36,6 +36,8 @@ App starten (`pnpm dev` oder Desktop-App), im Editor unter **Tools > BaseClass S
 | `Aircraft` | Flugzeug | beide bleiben an |
 | `TerminalTowerContent` | Terminal-Inhalt | *Inhalt: Kontaktkarte* **aus**, *Inhalt: Tower (Flugverkehr)* **an** |
 
+Beim `Aircraft` zeigt *Funktionen* den Graphen **Flugprofil**: Balken unten = Länge der Etappen, Punkte darüber = Höhe und Tempo. Die Standardwerte passen für den Anfang, ändern kannst du sie jederzeit ([Flugprofil](../presets/aircraft/details/flugprofil.md)).
+
 Dann **In Projekt schreiben**.
 
 ## 2. Build.cs und bauen
@@ -79,7 +81,8 @@ Heißt das Mesh nur `StaticMeshComponent`, reicht es, wenn der **Actor** `Airpor
 
 1. *Blueprint Class* `BP_Aircraft` mit Elternklasse `Aircraft`.
 2. Dein Flugzeug-Mesh **unter `FlightRoot`** hängen, **Nase entlang X** (roter Pfeil).
-3. Steht es nach dem Landen zu tief oder zu hoch: `GroundOffset` unter *Aircraft › Altitude*.
+3. Steht es nach dem Landen zu tief oder zu hoch: `GroundOffset` unter *Aircraft › Limits*.
+4. Später das Flugprofil im Graphen geändert und neu geschrieben: im Blueprint unter *Aircraft › Profile* **Reset to default** klicken, dann gelten die Werte aus dem Graphen.
 
 ## 7. Erster Test ohne Tower
 
@@ -127,6 +130,7 @@ Am Flughafen unter **Airport › Auto Detection**: `bAutoRescan` an liest Flugh�
 | Pfeil einer Bahn zeigt quer oder nach oben | `RunwayAxis` am `AirportComponent` auf Y, Z, -X … stellen, bis der Pfeil entlang der Bahn liegt |
 | Flugzeug bleibt stehen | `bcs.Aircraft.List`: Phase `idle`? Warnung im Log sagt, was fehlt (z. B. keine Startbahn) |
 | Mesh bewegt sich nicht mit | Mesh liegt nicht unter `FlightRoot` |
-| Flugzeug kreist vor der Bahn | `FinalApproachDistance` größer oder `TurnRate` höher |
+| Flugzeug kreist vor der Bahn | Endanflug im Graphen länger ziehen (`FinalApproachDistance`) oder `TurnRate` höher |
+| Flugzeug fliegt nicht wie im Graphen | im Blueprint unter *Aircraft › Profile* **Reset to default** |
 
 Mehr Details: [Flughafen](../presets/airport/README.md), [Flugzeug](../presets/aircraft/README.md), [Tower](../presets/terminal_content/details/tower.md).

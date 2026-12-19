@@ -29,6 +29,7 @@ classDiagram
         benoetigt : BausteinId[]
         schliesstAus : BausteinId[]
         parameter : Parameter[]
+        editor : flugprofil (optional)
         ausgaben : Ausgabe[]
         slots : Slots
         multiplayer : Netz
@@ -217,6 +218,10 @@ flowchart LR
 ```
 
 Pfeil bedeutet „benötigt“.
+
+## Eigener Editor für Parameter
+
+`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen für die Parameter des Bausteins (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Die Werte bleiben normale Parameter und werden die Standardwerte der Properties. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
 
 ## Eingaben (Input Actions)
 

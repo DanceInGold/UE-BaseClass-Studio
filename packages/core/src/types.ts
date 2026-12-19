@@ -129,7 +129,12 @@ export interface Feature {
   slots: Slots;
   eingabeGruppen?: InputGroupDef[];
   eingaben?: InputActionDef[];
+  /** Eigener Editor in der App statt einzelner Felder, z. B. der Graph für das Flugprofil. */
+  editor?: FeatureEditor;
 }
+
+/** Eigene Editoren der App für die Parameter eines Bausteins. */
+export type FeatureEditor = 'flugprofil';
 
 export interface Preset {
   schemaVersion: 1;

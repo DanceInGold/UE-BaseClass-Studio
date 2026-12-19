@@ -36,6 +36,10 @@
         }
       }
     },
+    "editor": {
+      "description": "Eigener Editor der App für die Parameter, z. B. flugprofil: Graph mit Etappen, Höhe und Geschwindigkeit.",
+      "enum": ["flugprofil"]
+    },
     "eingaben": {
       "type": "array",
       "description": "Input Actions (Enhanced Input). Der Generator erzeugt Asset-Pfade, Standardtasten im Mapping Context, einen Knopf zum Anlegen der Assets und einen Ersatz zur Laufzeit. Tasten stehen nie fest in der Logik.",
