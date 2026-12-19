@@ -47,7 +47,9 @@ Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einr
 | Etappen nach dem Reiseflug | fliegen zum Punkt über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
 | Boden am Ende | sinkt senkrecht auf den Platz, Länge = Höhe des Punkts darüber |
 
-Beispiel Helikopter: *Takeoff* Länge 30 m, Tempo 5 m/s. *Rollout* Länge 30 m, Tempo 0. Die Etappe davor endet mit wenig Tempo, z. B. 3 m/s, damit er über dem Platz anhält.
+Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn, am senkrechten Platz also nach oben bzw. unten. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
+
+Beispiel Helikopter: `bPitchWithFlightPath` aus, *Takeoff* Länge 30 m, Tempo 5 m/s. *Rollout* Länge 30 m, Tempo 0. Die Etappe davor endet mit wenig Tempo, z. B. 3 m/s, damit er über dem Platz anhält.
 
 ## Werte auf 0
 
