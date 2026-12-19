@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { parseFlightStages, serializeFlightStages, stageName, type FlightStage, type ParamValue, type StageSteer } from '@bcs/core';
+import { parseFlightStages, profileNeeds, serializeFlightStages, stageName, type FlightStage, type ParamValue, type StageSteer } from '@bcs/core';
 
 /**
  * Graph für das Flugprofil des Flugzeugs (Baustein ac_core, editor "flugprofil").
@@ -96,6 +96,7 @@ export function FlightProfile({ values, onChange }: {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const stages = parseFlightStages(values.stages);
+  const needs = profileNeeds(stages);
   const flex = stages.findIndex((st) => st.flexible);
   const s = drag?.frozen ?? scalesFor(stages);
   const xs = edges(stages, s);
@@ -335,6 +336,12 @@ export function FlightProfile({ values, onChange }: {
           ))}
         </tbody>
       </table>
+      <p className="profile-needs">
+        Das Profil braucht: Steigen bis {fmtSpd(needs.climb)}, Sinken bis {fmtSpd(needs.descent)}, Tempowechsel bis {(needs.acceleration / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s².
+        {values.limitsFromProfile === false
+          ? ' „Grenzen ans Flugprofil anpassen“ ist aus: ClimbRate, DescentRate und AirAcceleration müssen mindestens so hoch sein, sonst schafft das Flugzeug den Graphen nicht.'
+          : ' Die Klasse hebt ClimbRate, DescentRate und AirAcceleration beim Start eines Flugs darauf an (plus ein Viertel Reserve).'}
+      </p>
       <p className="muted profile-foot">
         Höhen vor dem Reiseflug gelten über der Startbahn, danach über der Zielbahn. Jede Etappe beginnt mit Höhe und Tempo, mit denen die vorige endet.
         Ab der ersten Etappe mit <em>Bahnachse</em> nach dem Reiseflug fliegt das Flugzeug gerade auf die Landebahn zu.

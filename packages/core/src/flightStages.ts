@@ -97,3 +97,22 @@ export function renderFlightStages(value: unknown): string {
   }
   return lines.join('\n');
 }
+
+/** Was das Profil an Grenzen braucht, gleich gerechnet wie UpdateProfileLimits im erzeugten Code (ohne Zuschlag). */
+export function profileNeeds(stages: FlightStage[]): { climb: number; descent: number; acceleration: number } {
+  let climb = 0;
+  let descent = 0;
+  let acceleration = 0;
+  stages.forEach((st, i) => {
+    if (st.flexible || st.ground || st.length <= 1) return;
+    const prev = stages[i - 1];
+    const startHeight = prev && !prev.ground ? prev.endHeight : 0;
+    const startSpeed = prev?.endSpeed ?? 0;
+    const fastest = Math.max(startSpeed, st.endSpeed);
+    const rate = (fastest * (st.endHeight - startHeight)) / st.length;
+    climb = Math.max(climb, rate);
+    descent = Math.max(descent, -rate);
+    acceleration = Math.max(acceleration, (Math.abs(st.endSpeed - startSpeed) / st.length) * fastest);
+  });
+  return { climb, descent, acceleration };
+}

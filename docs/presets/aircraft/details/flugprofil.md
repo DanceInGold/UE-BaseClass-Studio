@@ -37,6 +37,18 @@ flowchart LR
 
 Der Reiseflug bleibt immer drin und hat keine feste Länge. Ist die Strecke zu kurz, springt das Flugzeug aus einer *Zum Ziel*-Etappe direkt in die Etappen nach dem Reiseflug. Etappen mit *Geradeaus* fliegt es immer zu Ende.
 
+## Grenzen und Glättung
+
+Unter dem Graphen steht, was das Profil braucht: höchste Steig- und Sinkrate und höchster Tempowechsel.
+
+| Einstellung | Wirkung |
+|---|---|
+| `bLimitsFromProfile` an (Standard) | hebt `ClimbRate`, `DescentRate` und `AirAcceleration` beim Start jedes Flugs auf diesen Bedarf plus ein Viertel, nie darunter |
+| `bLimitsFromProfile` aus | die Werte unter *Aircraft › Limits* gelten genau so, auch wenn das Profil mehr braucht |
+| `PitchSmoothing` (2) | wie schnell die Nase einem neuen Steig- oder Sinkwinkel folgt, z. B. beim Etappenwechsel. 0 = sofort |
+
+`bcs.Aircraft.List` zeigt die Grenzen des laufenden Flugs.
+
 ## Senkrecht starten und landen
 
 Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einrichtung.md#senkrechte-landeplätze-helikopter), gelten die Boden-Etappen dort senkrecht.
@@ -79,6 +91,7 @@ Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam 
 |---|---|
 | Blueprint fliegt nicht wie der Graph | `FlightStages` auf Standard zurücksetzen |
 | Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt den Namen über dem Flugzeug, `bcs.Aircraft.List` im Log |
-| Kurve flacher als im Graphen | `ClimbRate` oder `DescentRate` begrenzt, unter *Aircraft › Limits* erhöhen |
+| Kurve flacher als im Graphen | `bLimitsFromProfile` an, oder `ClimbRate` bzw. `DescentRate` erhöhen |
+| Nase ruckt beim Etappenwechsel | `PitchSmoothing` kleiner, z. B. 1 |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |
