@@ -81,7 +81,6 @@ flowchart LR
 | Etappe fliegt geradeaus, zum Ziel oder auf die Bahn | Spalte *Lenkung* | App |
 | höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo (15000 cm/s) | App |
 | Grenzen beim Steigen und Sinken | `ClimbRate` (3000), `DescentRate` (2500) cm/s, `AirAcceleration` (1500 cm/s²), mit `bLimitsFromProfile` (an) beim Start auf den Bedarf des Profils angehoben | *Aircraft › Limits* |
-| Nase dreht weicher oder schneller auf einen neuen Winkel | `PitchSmoothing` (2, 0 = sofort) | *Aircraft › Limits* |
 | engere Kurven | `TurnRate` (20 °/s), Schräglage `MaxBankAngle` (30°) | *Aircraft › Limits* |
 | Kurven und Höhenwechsel weicher einleiten | `TurnAcceleration` (8 °/s², 0 = sofort), `VerticalAcceleration` (400 cm/s², 0 = sofort) | *Aircraft › Limits* |
 | Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Limits* |

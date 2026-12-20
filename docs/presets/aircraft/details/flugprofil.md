@@ -45,7 +45,6 @@ Unter dem Graphen steht, was das Profil braucht: höchste Steig- und Sinkrate un
 |---|---|
 | `bLimitsFromProfile` an (Standard) | hebt `ClimbRate`, `DescentRate` und `AirAcceleration` beim Start jedes Flugs auf diesen Bedarf plus ein Viertel, nie darunter |
 | `bLimitsFromProfile` aus | die Werte unter *Aircraft › Limits* gelten genau so, auch wenn das Profil mehr braucht |
-| `PitchSmoothing` (2) | wie schnell die Nase einem neuen Steig- oder Sinkwinkel folgt, z. B. beim Etappenwechsel. 0 = sofort |
 | `TurnAcceleration` (8 °/s²) | wie schnell eine Kurve auf `TurnRate` anwächst und vor dem neuen Kurs wieder ausläuft. Kleiner = weicher. 0 = sofort volle Drehrate |
 | `VerticalAcceleration` (400 cm/s²) | wie schnell Steig- und Sinkrate auf- und abgebaut werden, z. B. nach dem Start oder beim Etappenwechsel. 0 = sofort |
 
@@ -98,7 +97,7 @@ Meldet die App beim Flugzeug *veraltete Parameter* (die Einzelwerte des alten Pr
 | Blueprint fliegt nicht wie der Graph | `FlightStages` auf Standard zurücksetzen |
 | Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt den Namen über dem Flugzeug, `bcs.Aircraft.List` im Log |
 | Kurve flacher als im Graphen | `bLimitsFromProfile` an, oder `ClimbRate` bzw. `DescentRate` erhöhen |
-| Nase ruckt beim Etappenwechsel | `PitchSmoothing` kleiner, z. B. 1 |
-| beim Start falsch ausgerichtet oder geneigt | *Ausrichtung am Start* (`StartHeading`) auf die Socket-Achse stellen, entlang der die Nase zeigen soll (X, −X, Y, −Y, Z, −Z), oder *zum Ziel*. Die Neigung der Achse gilt beim Start, danach dreht die Nase mit `PitchSmoothing` in die Flugbahn. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
+| Nase ruckt beim Etappenwechsel | `VerticalAcceleration` kleiner, z. B. 200 |
+| beim Start falsch ausgerichtet oder geneigt | *Ausrichtung am Start* (`StartHeading`) auf die Socket-Achse stellen, entlang der die Nase zeigen soll (X, −X, Y, −Y, Z, −Z), oder *zum Ziel*. Die Neigung der Achse gilt beim Start, danach folgt die Nase der Flugbahn. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |
