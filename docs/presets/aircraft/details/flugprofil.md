@@ -83,6 +83,8 @@ Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einr
 | Etappen nach dem Reiseflug | fliegen zum Punkt über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
 | Boden am Ende | sinkt senkrecht auf den Platz, Länge = Höhe des Punkts darüber |
 
+Übergang nach dem senkrechten Steigen: Das Steigen läuft weich aus, während das Tempo nach vorne von 0 an wächst (höchstens 3 m/s²). Die Bahn und mit ihr die Nase biegen sich so von senkrecht in den Steigflug, ohne Sprung.
+
 Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn, am senkrechten Platz also nach oben bzw. unten. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
 
 Beispiel Helikopter: `bPitchWithFlightPath` aus, *Takeoff* Länge 30 m, Tempo-Punkte 0 am Beginn, 5 m/s in der Mitte, 0,5 m/s am Ende. *Rollout* Länge 30 m, Tempo-Punkt 0 am Ende. Die Etappe davor endet mit einem Tempo-Punkt nahe 0, damit er über dem Platz anhält.
@@ -119,7 +121,7 @@ Meldet die App beim Flugzeug *veraltete Parameter* (z. B. `limitsFromProfile` od
 | Flugzeug rührt sich kaum | `FlightSpeeds` leer (Warnung im Log) oder alle Punkte auf 0 |
 | Beschleunigung zu heftig | Tempo-Punkte weiter auseinander ziehen, z. B. Punkt am Ende von *InitialClimb* in die Mitte von *Climb* |
 | Kurve zu ruckartig | `TurnAcceleration` kleiner, z. B. 4 |
-| Helikopter kippt beim Übergang vom Senkrechtflug | am Ende der senkrechten Etappe einen Tempo-Punkt nahe 0 setzen oder `bPitchWithFlightPath` aus |
+| Übergang vom Senkrechtflug dauert lange oder steigt zu weit | am Ende der senkrechten Etappe einen kleineren Tempo-Punkt setzen: das Steigen läuft dort aus, während das Vorwärtstempo mit höchstens 3 m/s² wächst |
 | beim Start falsch ausgerichtet oder geneigt | *Ausrichtung am Start* (`StartHeading`) auf die Socket-Achse stellen, entlang der die Nase zeigen soll (X, −X, Y, −Y, Z, −Z), oder *zum Ziel*. Von der Neigung der Achse dreht die Nase in 3 s weich zur Flugbahn. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |

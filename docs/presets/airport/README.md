@@ -88,7 +88,7 @@ flowchart LR
 | `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort und Richtung |
 | `bcs.Airport.Rescan [Filter]` | Flughäfen und Bahnen sofort neu einlesen |
 | `bcs.Airport.Enable <0\|1\|toggle> [Filter]` | Component aus- und einschalten |
-| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün, senkrechte Plätze zusätzlich mit magenta Pfeil nach oben |
+| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün. Senkrechte Plätze: Pfeil entlang der Socket-Achse nach oben, Kreis am Boden, kurzer magenta Pfeil für die Ausrichtung |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `LogAirport()`. Alles nicht in Shipping-Builds.
 

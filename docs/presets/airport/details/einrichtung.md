@@ -24,14 +24,21 @@ flowchart LR
 |---|---|
 | Pfeil von `bcs.Airport.Debug 1` liegt entlang der Bahn | X (Standard) |
 | Pfeil steht quer | Y oder -Y |
-| Pfeil zeigt senkrecht nach oben oder unten | Achse wechseln, bis er entlang der Bahn liegt (Blender-Export: oft Z vorn) |
+| Pfeil zeigt senkrecht nach oben oder unten, mit Kreis am Boden | das ist ein senkrechter Landeplatz. Für eine normale Bahn Achse wechseln, bis der Pfeil entlang der Bahn liegt (Blender-Export: oft Z vorn) |
 | Pfeil zeigt von der Bahn weg | -X |
 
 Mehr zu gedrehten Sockets: [Socket-Achsen](../../_gemeinsam/socket-achsen.md).
 
 ## Senkrechte Landeplätze (Helikopter)
 
-Zeigt die Achse aus `RunwayAxis` nach oben oder unten, ist der Socket ein **senkrechter Landeplatz**. `bcs.Airport.Debug 1` zeigt dann einen magenta Pfeil nach oben, `bcs.Airport.List` hängt *(vertical)* an den Namen.
+Zeigt die Achse aus `RunwayAxis` nach oben oder unten, ist der Socket ein **senkrechter Landeplatz**. Mehr als etwa 45° aus der Waagrechten reicht.
+
+| Prüfen | senkrechter Platz | normale Bahn |
+|---|---|---|
+| `bcs.Airport.Debug 1` | großer Pfeil entlang der Socket-Achse nach oben, Kreis am Boden, kurzer magenta Pfeil = Ausrichtung beim Start | langer Pfeil entlang der Bahn |
+| `bcs.Airport.List` | *(vertical)* am Namen, *vertical pad*, Socket-Achse in der Welt | *runway* |
+
+Zeigt der Pfeil trotz `RunwayAxis` Z waagrecht: Die Z-Achse des Sockets liegt im Level nicht senkrecht, `bcs.Airport.List` nennt sie. Dann die Achse wählen, die dort nach oben zeigt. Im Blueprint der Basis prüfen, ob `RunwayAxis` überschrieben ist (gelber Pfeil daneben).
 
 | Am Platz | Flugzeug |
 |---|---|
