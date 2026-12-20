@@ -95,5 +95,6 @@ Meldet die App beim Flugzeug *veraltete Parameter* (die Einzelwerte des alten Pr
 | Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt den Namen über dem Flugzeug, `bcs.Aircraft.List` im Log |
 | Kurve flacher als im Graphen | `bLimitsFromProfile` an, oder `ClimbRate` bzw. `DescentRate` erhöhen |
 | Nase ruckt beim Etappenwechsel | `PitchSmoothing` kleiner, z. B. 1 |
+| beim Start falsch ausgerichtet | *Ausrichtung am Start* (`StartHeading`) umstellen, z. B. *zum Ziel* am senkrechten Platz. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |

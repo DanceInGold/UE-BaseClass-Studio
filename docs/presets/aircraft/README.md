@@ -71,6 +71,7 @@ flowchart LR
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | direkt zum Ziel-Actor statt auf die Bahn | `bAlignToRunway` aus | *Aircraft › Switches* |
+| anders ausgerichtet starten | `StartHeading`: entlang der Bahn (Standard), zum Ziel, Bahn +90°, −90°, 180° | App oder *Aircraft › Switches* |
 | waagrecht bleiben statt die Nase entlang der Flugbahn (Helikopter) | `bPitchWithFlightPath` aus | App oder *Aircraft › Switches* |
 | in der Luft starten (Warenimport) | `bNeedsStartAirport` aus | *Aircraft › Switches* |
 | wegfliegen ohne Landung (Warenexport) | `bNeedsDestination` aus, `ExitDistance` (2000000 cm) | *Aircraft › Switches*, *› Route* |
