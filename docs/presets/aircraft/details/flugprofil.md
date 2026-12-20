@@ -83,6 +83,8 @@ Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam 
 | 2. Klasse neu schreiben, Projekt kompilieren | App, *Schreiben* |
 | 3. Im Blueprint des Flugzeugs bei *Aircraft › Profile* an `FlightStages` den gelben Pfeil **Reset to default** klicken | Details-Panel |
 
+Meldet die App beim Flugzeug *veraltete Parameter* (die Einzelwerte des alten Profils wie `takeoffRoll`), entfernt sie der Button **Veraltete Parameter entfernen** im Schritt *Funktionen*.
+
 `FlightStages` im Details-Panel ist dieselbe Liste zum Feintuning. Änderungen dort überschreiben den Graphen, bis du zurücksetzt.
 
 ## Fehlersuche

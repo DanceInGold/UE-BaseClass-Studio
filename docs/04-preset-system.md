@@ -354,6 +354,10 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
 }
 ```
 
+### Veraltete Parameter
+
+Kennt ein Baustein nach einer neuen Version einen gespeicherten Parameter nicht mehr, meldet die App ihn als ignoriert. Er wirkt nicht auf den Code. Im Schritt *Funktionen* entfernt der Button **Veraltete Parameter entfernen** solche Werte, alle anderen bleiben (`removeUnknownParams` in `rules.ts`).
+
 ### Versionierung
 
 - Jede Preset-Datei hat eine `version`. Eine `.bcsproj`-Datei merkt sich, mit welcher Version eine Klasse erzeugt wurde.

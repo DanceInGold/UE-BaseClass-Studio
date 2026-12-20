@@ -1,4 +1,4 @@
-import { availability, classMultiplayer, disableFeature, enableFeature, resolvedParams, setParam, type FeatureAvailability } from '@bcs/core';
+import { availability, classMultiplayer, disableFeature, enableFeature, removeUnknownParams, resolvedParams, setParam, unknownParams, type FeatureAvailability } from '@bcs/core';
 import { useStudio } from '../context';
 import { workspaceTags } from '../data';
 import { MpBadge } from './Badges';
@@ -49,7 +49,8 @@ export function StepFeatures() {
               const inEditor = f.editor ? EDITOR_KEYS[f.editor] ?? [] : [];
               const editable = f.parameter.filter((p) => !STEP3_PARAMS.has(p.typ) && !inEditor.includes(p.key) && (!p.sichtbarWenn || params[p.sichtbarWenn.param] === p.sichtbarWenn.gleich));
               const special = f.parameter.some((p) => STEP3_PARAMS.has(p.typ));
-              const issues = classIssues.filter((i) => i.featureId === f.id);
+              const issues = classIssues.filter((i) => i.featureId === f.id && i.code !== 'unknown-param');
+              const stale = unknownParams(catalog, spec, f.id).map((u) => u.key);
               return (
                 <li key={f.id} className={`feature ${a.active ? 'on' : ''} ${a.available ? '' : 'locked'}`}>
                   <div className="feature-head">
@@ -94,6 +95,14 @@ export function StepFeatures() {
                     </div>
                   )}
                   {a.active && issues.map((i, k) => <div key={k} className={`issue ${i.severity}`}>{i.message}</div>)}
+                  {stale.length > 0 && (
+                    <div className="issue warning stale-params">
+                      <span>
+                        {stale.length === 1 ? '1 veralteter Parameter wird' : `${stale.length} veraltete Parameter werden`} ignoriert: {stale.join(', ')}. Der Baustein kennt sie nicht mehr, sie wirken nicht auf den Code.
+                      </span>
+                      <button type="button" onClick={() => update(removeUnknownParams(catalog, spec, f.id))}>Veraltete Parameter entfernen</button>
+                    </div>
+                  )}
                 </li>
               );
             })}
