@@ -46,6 +46,10 @@ Unter dem Graphen steht, was das Profil braucht: höchste Steig- und Sinkrate un
 | `bLimitsFromProfile` an (Standard) | hebt `ClimbRate`, `DescentRate` und `AirAcceleration` beim Start jedes Flugs auf diesen Bedarf plus ein Viertel, nie darunter |
 | `bLimitsFromProfile` aus | die Werte unter *Aircraft › Limits* gelten genau so, auch wenn das Profil mehr braucht |
 | `PitchSmoothing` (2) | wie schnell die Nase einem neuen Steig- oder Sinkwinkel folgt, z. B. beim Etappenwechsel. 0 = sofort |
+| `TurnAcceleration` (8 °/s²) | wie schnell eine Kurve auf `TurnRate` anwächst und vor dem neuen Kurs wieder ausläuft. Kleiner = weicher. 0 = sofort volle Drehrate |
+| `VerticalAcceleration` (400 cm/s²) | wie schnell Steig- und Sinkrate auf- und abgebaut werden, z. B. nach dem Start oder beim Etappenwechsel. 0 = sofort |
+
+Beispiel: Kurs 160° → 280° mit `TurnRate` 20 und `TurnAcceleration` 8 dauert etwa 10 s, die Drehrate wächst in 2,5 s an und läuft vor 280° sanft aus.
 
 `bcs.Aircraft.List` zeigt die Grenzen des laufenden Flugs.
 
@@ -73,7 +77,7 @@ Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam 
 | Tempo | das Flugzeug wird in dieser Etappe langsamer bis zum Stillstand, auch in der Luft |
 | `ClimbRate`, `DescentRate` | steigt bzw. sinkt nicht |
 | `TurnRate` | dreht nicht |
-| `AirAcceleration` | keine Grenze, Tempo wechselt sofort |
+| `AirAcceleration`, `TurnAcceleration`, `VerticalAcceleration` | keine Grenze, Wechsel sofort |
 
 ## Werte in bestehende Klassen übernehmen
 

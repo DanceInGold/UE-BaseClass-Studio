@@ -303,6 +303,8 @@ struct FMath
 	static double DegreesToRadians(double A) { return A; }
 	static double RadiansToDegrees(double A) { return A; }
 	template <typename T> static T Sign(T A) { return A > 0 ? T(1) : (A < 0 ? T(-1) : T(0)); }
+	template <typename T> static T Min3(T A, T B, T C) { return Min(Min(A, B), C); }
+	template <typename T> static T Max3(T A, T B, T C) { return Max(Max(A, B), C); }
 	static float Sqrt(float A) { return std::sqrt(A); }
 	static double Sqrt(double A) { return std::sqrt(A); }
 	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
