@@ -46,10 +46,12 @@ Unter dem Graphen steht, was das Profil braucht: höchste Steig- und Sinkrate un
 | `bLimitsFromProfile` an (Standard) | hebt `ClimbRate`, `DescentRate` und `AirAcceleration` beim Start jedes Flugs auf diesen Bedarf plus ein Viertel, nie darunter |
 | `bLimitsFromProfile` aus | die Werte unter *Aircraft › Limits* gelten genau so, auch wenn das Profil mehr braucht |
 | `TurnAcceleration` (8 °/s²) | wie schnell eine Kurve auf `TurnRate` anwächst und vor dem neuen Kurs wieder ausläuft. Kleiner = weicher. 0 = sofort volle Drehrate |
-| `PitchRate` (10 °/s), `PitchAcceleration` (10 °/s²) | höchste Drehrate der Nase nach oben oder unten und wie schnell sie anwächst und ausläuft, z. B. beim Abheben. 0 = sofort |
-| `VerticalAcceleration` (400 cm/s²) | wie schnell Steig- und Sinkrate auf- und abgebaut werden, z. B. nach dem Start oder beim Etappenwechsel. 0 = sofort |
+| `PitchRate` (5 °/s), `PitchAcceleration` (5 °/s²) | höchste Drehrate der **Flugbahn** nach oben oder unten und wie schnell sie anwächst und ausläuft, z. B. von der Bahn in den Steigflug. Die Nase folgt der Bahn. 0 = sofort |
+| `VerticalAcceleration` (400 cm/s²) | wie sanft die Bahn auf der Höhe einer Etappe ausläuft. Kleiner = früher abflachen. 0 = kein Auslaufen |
 
 Beispiel: Kurs 160° → 280° mit `TurnRate` 20 und `TurnAcceleration` 8 dauert etwa 10 s, die Drehrate wächst in 2,5 s an und läuft vor 280° sanft aus.
+
+Beispiel Steigflug: von 0° auf der Bahn auf 23° Steigwinkel mit `PitchRate` 5 und `PitchAcceleration` 5 dauert etwa 5 s, die Bahn biegt sich in 1 s an und läuft vor 23° aus.
 
 `bcs.Aircraft.List` zeigt die Grenzen des laufenden Flugs.
 
@@ -77,7 +79,7 @@ Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam 
 | Tempo | das Flugzeug wird in dieser Etappe langsamer bis zum Stillstand, auch in der Luft |
 | `ClimbRate`, `DescentRate` | steigt bzw. sinkt nicht |
 | `TurnRate` | dreht nicht |
-| `AirAcceleration`, `TurnAcceleration`, `PitchAcceleration`, `VerticalAcceleration` | keine Grenze, Wechsel sofort |
+| `AirAcceleration`, `TurnAcceleration`, `PitchRate`, `PitchAcceleration`, `VerticalAcceleration` | keine Grenze, Wechsel sofort |
 
 ## Werte in bestehende Klassen übernehmen
 
@@ -98,7 +100,8 @@ Meldet die App beim Flugzeug *veraltete Parameter* (die Einzelwerte des alten Pr
 | Blueprint fliegt nicht wie der Graph | `FlightStages` auf Standard zurücksetzen |
 | Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt den Namen über dem Flugzeug, `bcs.Aircraft.List` im Log |
 | Kurve flacher als im Graphen | `bLimitsFromProfile` an, oder `ClimbRate` bzw. `DescentRate` erhöhen |
-| Nase ruckt beim Etappenwechsel | `PitchAcceleration` kleiner, z. B. 5, oder `VerticalAcceleration` kleiner |
+| Bahn knickt beim Etappenwechsel | `PitchAcceleration` kleiner, z. B. 2, und `PitchRate` kleiner |
+| Flugzeug schießt über die Höhe einer Etappe | `VerticalAcceleration` kleiner, z. B. 200 |
 | beim Start falsch ausgerichtet oder geneigt | *Ausrichtung am Start* (`StartHeading`) auf die Socket-Achse stellen, entlang der die Nase zeigen soll (X, −X, Y, −Y, Z, −Z), oder *zum Ziel*. Die Neigung der Achse gilt beim Start, danach folgt die Nase der Flugbahn. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |
