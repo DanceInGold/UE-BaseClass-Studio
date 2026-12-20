@@ -173,7 +173,7 @@ export function swapStages(profile: FlightProfileData, a: number, b: number): Fl
 /**
  * Glatte Kurve durch Punkte, die nie über einen Punkt hinausschießt (monotone kubische Interpolation, an den Enden und
  * an Hoch- und Tiefpunkten waagrecht). Gleich gerechnet wie EvalSmoothCurve im erzeugten Code.
- * `linear[i]` macht Abschnitt i gerade, er zählt für die Nachbarn als waagrecht. `openEnds`: Enden und Punkte bei 0
+ * `linear[i]` macht Abschnitt i gerade, sein Nachbarpunkt nimmt die Steigung der anderen Seite. `openEnds`: Enden und Punkte bei 0
  * nehmen die Steigung ihres Abschnitts (Tempo aus dem Stand).
  */
 export function smoothCurve(xs: number[], ys: number[], x: number, linear: boolean[] = [], openEnds = false): number {
@@ -190,6 +190,9 @@ export function smoothCurve(xs: number[], ys: number[], x: number, linear: boole
   const slope = (i: number, side: number) => {
     if (openEnds && (i <= 0 || i >= n - 1 || ys[i]! <= 0)) return secant(side);
     if (i <= 0 || i >= n - 1) return 0;
+    // neben einem geraden Abschnitt (senkrecht am Platz) weiter mit der Steigung der anderen Seite
+    if (linear[i - 1]) return secant(i);
+    if (linear[i]) return secant(i - 1);
     const s0 = secant(i - 1);
     const s1 = secant(i);
     if (s0 * s1 <= 0) return 0;

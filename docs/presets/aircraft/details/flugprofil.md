@@ -83,7 +83,7 @@ Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einr
 | Etappen nach dem Reiseflug | fliegen zum Punkt über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
 | Boden am Ende | sinkt senkrecht auf den Platz, Länge = Höhe des Punkts darüber |
 
-Übergang nach dem senkrechten Steigen: Das Steigen läuft weich aus, während das Tempo nach vorne von 0 an wächst (höchstens 3 m/s²). Die Bahn und mit ihr die Nase biegen sich so von senkrecht in den Steigflug, ohne Sprung.
+Übergang nach dem senkrechten Steigen: Das Tempo nach vorne wächst von 0 an (höchstens 3 m/s²), die Steigrate läuft weich aus. Die dabei gewonnene Höhe bleibt und geht über die folgende Etappe in deren Höhenkurve über. Die Höhenkurve beginnt dort gleich mit der Steigung der Etappe, also ohne Zwischenstück in der Waagrechten.
 
 Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn, am senkrechten Platz also nach oben bzw. unten. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
 
