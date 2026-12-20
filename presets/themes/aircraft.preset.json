@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "aircraft",
+  "label": "Flugzeug",
+  "beschreibung": "Flugzeug, das sichtbar von einem Flughafen zum anderen fliegt: Start, Steigflug auf Reiseflughöhe, Reiseflug, Anflug und Landung, alles mit einstellbaren Geschwindigkeiten und Höhen. Richtet sich vor dem Anflug auf die Ziellandebahn aus. Schalter für Start in der Luft (Warenimport) und Wegfliegen ohne Landung (Warenexport). Startet per Blueprint, per Route im Details-Panel oder vom Tower-Terminal.",
+  "standardGrundtyp": "Actor",
+  "beispielName": "Aircraft",
+  "klassenGruppe": "AirTraffic",
+  "funktionen": [
+    "ac_core",
+    "ac_debug"
+  ],
+  "standardAktiv": [
+    "ac_core",
+    "ac_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Der Flug läuft auf dem Server, Clients sehen die replizierte Position. Phase und Flugplan werden nicht repliziert."
+  }
+}

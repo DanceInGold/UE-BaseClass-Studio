@@ -65,6 +65,7 @@ public:
 	FString Replace(const TCHAR*, const TCHAR*) const { return *this; }
 	bool IsNumeric() const { return false; }
 	bool StartsWith(const FString&) const { return false; }
+	bool MatchesWildcard(const FString&, ESearchCase::Type SearchCase = ESearchCase::IgnoreCase) const { return false; }
 	FString RightChop(int32) const { return FString(); }
 	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }
@@ -302,6 +303,8 @@ struct FMath
 	static double DegreesToRadians(double A) { return A; }
 	static double RadiansToDegrees(double A) { return A; }
 	template <typename T> static T Sign(T A) { return A > 0 ? T(1) : (A < 0 ? T(-1) : T(0)); }
+	template <typename T> static T Min3(T A, T B, T C) { return Min(Min(A, B), C); }
+	template <typename T> static T Max3(T A, T B, T C) { return Max(Max(A, B), C); }
 	static float Sqrt(float A) { return std::sqrt(A); }
 	static double Sqrt(double A) { return std::sqrt(A); }
 	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
@@ -360,6 +363,8 @@ public:
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	void RemoveAt(int32 Index, int32 Count = 1) {}
 	bool IsValidIndex(int32) const { return true; }
+	T& Last() { return *Data; }
+	const T& Last() const { return *Data; }
 	T& operator[](int32) { return *Data; }
 	const T& operator[](int32) const { return *Data; }
 	T* begin() { return Data; }

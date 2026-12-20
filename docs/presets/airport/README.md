@@ -1,0 +1,109 @@
+# 🛬 Flughafen
+
+> Component für eine Basis: erkennt ihre Flughäfen per Namensmuster und liest die Landebahnen aus Sockets, für [Flugzeuge](../aircraft/README.md) und das [Tower-Terminal](../terminal_content/details/tower.md).
+
+| Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
+|---|---|---|---|:-:|---|
+| `airport` | Actor Component | `AirportComponent` | `Airport` | 🟢 | – |
+
+🟢 Liest nur Sockets, das läuft auf Server und Clients gleich.
+
+## Was es macht
+
+- **Flughäfen erkennen:** Unter allen Static Meshes des Actors zählt jedes als Flughafen, dessen Component-, Asset- oder Actor-Name zum Muster passt (Standard `*Airport*`).
+- **Landebahnen lesen:** Jeder Socket mit passendem Namen (Standard `Runway*`) ist eine Bahn. Mehrere Sockets = mehrere Bahnen.
+- **Bahnrichtung:** entlang der Socket-X-Achse, umstellbar für Exporte aus Blender.
+- **Senkrechte Landeplätze:** Zeigt die gewählte Achse nach oben oder unten, ist der Socket ein Platz für senkrechten Start und Landung, z. B. für Helikopter.
+- **Hauptbasis:** `bMainBase` markiert die Flughäfen, von denen das Tower-Terminal startet.
+- **Auto-Erkennung:** liest optional laufend neu ein, wenn der Spieler ausbaut oder neue Flughäfen baut.
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+    A[Manager-Actor der Basis<br/>oder Flughafen-Actor] --> M{Static Mesh<br/>Name passt zu<br/>AirportNamePattern?}
+    M -- ja --> S[Sockets mit<br/>RunwaySocketPattern]
+    M -- nein --> X[ignoriert]
+    S --> R[(Runways<br/>Ort + Richtung)]
+    R --> F[✈️ Flugzeug]
+    R --> T[🗼 Tower-Terminal]
+    Auto[ap_auto<br/>alle 2 s] -. neu einlesen .-> M
+```
+
+| Basis | Aufbau | Component sitzt an |
+|---|---|---|
+| Hauptbasis | mehrere Flughäfen als Static Meshes zwischen anderen Gebäuden, je mehrere Bahn-Sockets | dem Manager-Actor der Basis, `bMainBase` an |
+| andere Basis | genau ein Flughafen-Actor mit genau einer Bahn | dem Flughafen-Actor (oder Manager-Actor), `bMainBase` aus |
+
+## Kompatible Presets
+
+```mermaid
+flowchart LR
+    me((🛬 Flughafen))
+    me -- Landebahnen --> ac[✈️ Flugzeug]
+    me -- "Landebahnen,<br/>Hauptbasis" --> tw[🪟 Terminal-Inhalt<br/>Tower]
+    me -. RunwayCount .-> any[Werteliste, Anzeigen]
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class me self
+    class ac,tw partner
+    class any optional
+```
+
+| Preset | Verbindung | Einstellen |
+|---|---|---|
+| [✈️ Flugzeug](../aircraft/README.md) | findet die Bahnen am Ziel-Actor über die Schnittstelle `IBcsAirport` | `DestinationAirport` oder Flugplan |
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | sucht alle Flughäfen der Welt, startet von denen mit `bMainBase` | `bMainBase` |
+
+## Bausteine
+
+| Baustein | | Was er bringt |
+|---|:-:|---|
+| **Flughafen: Landebahnen aus Sockets** `ap_core` | ✓ | `AirportNamePattern`, `RunwaySocketPattern`, `RunwayAxis`, `RunwayLength`, `bMainBase`, `RescanRunways`, `GetRunways`, `FindRunway`, `GetAirportNames`, Event `OnRunwaysChanged`, Ausgabe `RunwayCount` |
+| **Flughafen: Auto-Erkennung** `ap_auto` | ✓ | `bAutoRescan`, `RescanInterval`, `SetAutoRescan` |
+| **Flughafen: Debug und Konsolenbefehle** `ap_debug` | ✓ | Pfeil pro Bahn, `LogAirport()`, Befehle unten, CVar `bcs.Airport.Debug` |
+
+✓ = in der Standardauswahl.
+
+## Einstellungen
+
+| Ich will … | Einstellung | Wo |
+|---|---|---|
+| Flughäfen an ihrem Namen erkennen | `AirportNamePattern` (`*Airport*`, mit `*` und `?`, leer = jedes Mesh mit Bahn-Sockets) | *Airport* |
+| Bahn-Sockets anders benennen | `RunwaySocketPattern` (`Runway*`) | *Airport* |
+| Bahn zeigt in die falsche Richtung | `RunwayAxis` (X) auf Y, Z, -X, -Y oder -Z | *Airport* |
+| Landeplatz für senkrechten Start (Helikopter) | `RunwayAxis` auf die Achse, die nach oben zeigt, meist Z | *Airport* |
+| Länge für Anzeige und Ausrollen | `RunwayLength` (200000 cm) | *Airport* |
+| Tower startet von dieser Basis | `bMainBase` (aus) | *Airport* |
+| nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
+| schneller oder seltener neu einlesen | `RescanInterval` (2 s) | *Airport › Auto Detection* |
+| nach dem Bauen sofort neu einlesen | `RescanRunways()` aus dem Blueprint | – |
+
+## Konsole und Debug
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort und Richtung |
+| `bcs.Airport.Rescan [Filter]` | Flughäfen und Bahnen sofort neu einlesen |
+| `bcs.Airport.Enable <0\|1\|toggle> [Filter]` | Component aus- und einschalten |
+| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün. Senkrechte Plätze: Pfeil entlang der Socket-Achse nach oben, Kreis am Boden, kurzer magenta Pfeil für die Ausrichtung |
+
+Pro Instanz `bDrawDebug`, aus Blueprints `LogAirport()`. Alles nicht in Shipping-Builds.
+
+## Mehr dazu
+
+| Seite | Inhalt |
+|---|---|
+| [Basen und Landebahnen einrichten](details/einrichtung.md) | Sockets in Blender und Unreal, Namen, Achse prüfen, Fehlersuche |
+| [Flugzeug](../aircraft/README.md) | Flugphasen und Schalter |
+| [Tower-Terminal](../terminal_content/details/tower.md) | Flüge planen und starten |
+
+<details>
+<summary>💡 Ideen für später</summary>
+
+- Bahn belegt / frei, damit zwei Flugzeuge nicht gleichzeitig dieselbe Bahn nutzen
+- Länge pro Bahn aus einem zweiten Socket am Bahnende
+
+</details>

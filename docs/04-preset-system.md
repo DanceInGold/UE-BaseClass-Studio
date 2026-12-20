@@ -29,6 +29,7 @@ classDiagram
         benoetigt : BausteinId[]
         schliesstAus : BausteinId[]
         parameter : Parameter[]
+        editor : flugprofil (optional)
         ausgaben : Ausgabe[]
         slots : Slots
         multiplayer : Netz
@@ -39,7 +40,7 @@ classDiagram
     }
     class Parameter {
         key : string
-        typ : float | int | bool | string | tag | quelle | wert | enum
+        typ : float | int | bool | string | tag | quelle | wert | enum | flugetappen
         standard
         min / max
     }
@@ -210,9 +211,17 @@ flowchart LR
     tc_values[Terminal-Inhalt: Werteliste] --> tc_core
     tc_gauges[Terminal-Inhalt: Anzeigen] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
+    tc_atc[Terminal-Inhalt: Tower] --> tc_core
+    ap_auto[Flughafen: Auto-Erkennung] --> ap_core[Flughafen: Landebahnen aus Sockets]
+    ap_debug[Flughafen: Debug und Konsolenbefehle] --> ap_core
+    ac_debug[Flugzeug: Debug und Konsolenbefehle] --> ac_core[Flugzeug: Flugphasen]
 ```
 
 Pfeil bedeutet „benötigt“.
+
+## Eigener Editor für Parameter
+
+`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Er bearbeitet den Parameter `stages` vom Typ `flugetappen`: Etappen und Tempo-Punkte als JSON-Text (`{ stages, speeds }`), die der Generator zu `FlightStages.Add(...)`- und `FlightSpeeds.Add(...)`-Zeilen im Konstruktor macht. Eine reine Etappenliste der alten Form liest er weiter. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
 
 ## Eingaben (Input Actions)
 
@@ -344,6 +353,10 @@ Parameter werden nach Typ formatiert: `float` als `5000.f` oder `0.5f`, `int` al
   "multiplayer": { "status": "eingeschraenkt", "hinweis": "Zustand wird repliziert. Feuern vom Client braucht einen Server-RPC, den es noch nicht als Baustein gibt." }
 }
 ```
+
+### Veraltete Parameter
+
+Kennt ein Baustein nach einer neuen Version einen gespeicherten Parameter nicht mehr, meldet die App ihn als ignoriert. Er wirkt nicht auf den Code. Im Schritt *Funktionen* entfernt der Button **Veraltete Parameter entfernen** solche Werte, alle anderen bleiben (`removeUnknownParams` in `rules.ts`).
 
 ### Versionierung
 

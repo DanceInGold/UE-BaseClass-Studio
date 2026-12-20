@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from './helpers.js';
-import { availability, checkRules, classMultiplayer, createClass, disableFeature, enableFeature, setBaseType } from '../src/rules.js';
+import { availability, checkRules, classMultiplayer, createClass, disableFeature, enableFeature, removeUnknownParams, setBaseType, unknownParams } from '../src/rules.js';
 
 const ids = (spec: { features: Record<string, unknown> }) => Object.keys(spec.features).sort();
 
@@ -123,7 +123,18 @@ describe('Regelprüfung beim Laden', () => {
       features: { e_contacts: {}, rotate: {}, finder: { radius: 'weit', foo: 1 } },
     });
     const codes = issues.map((i) => i.code).sort();
-    expect(codes).toEqual(['locked', 'param', 'param']);
+    expect(codes).toEqual(['locked', 'param', 'unknown-param']);
     expect(checkRules(catalog, { name: 'X', preset: 'detection', baseType: 'SceneComponent', features: { e_contacts: {} } })[0]?.code).toBe('requires');
+  });
+});
+
+describe('Veraltete Parameter', () => {
+  it('findet und entfernt nur Parameter, die der Baustein nicht kennt', () => {
+    const spec = { name: 'X', preset: 'aircraft', baseType: 'Actor' as const, features: { ac_core: { takeoffRoll: 80000, cruiseSpeed: 1, alignToRunway: false }, ac_debug: {} } };
+    expect(unknownParams(catalog, spec).map((u) => u.key)).toEqual(['takeoffRoll', 'cruiseSpeed']);
+    const clean = removeUnknownParams(catalog, spec);
+    expect(clean.features.ac_core).toEqual({ alignToRunway: false });
+    expect(spec.features.ac_core).toHaveProperty('takeoffRoll');
+    expect(checkRules(catalog, clean).some((i) => i.code === 'unknown-param')).toBe(false);
   });
 });

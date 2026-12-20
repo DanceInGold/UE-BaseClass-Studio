@@ -18,7 +18,7 @@ export interface Multiplayer {
   hinweis: string;
 }
 
-export type ParamType = 'float' | 'int' | 'bool' | 'string' | 'tag' | 'enum' | 'quelle' | 'felder' | 'wert';
+export type ParamType = 'float' | 'int' | 'bool' | 'string' | 'tag' | 'enum' | 'quelle' | 'felder' | 'wert' | 'flugetappen';
 export type ParamValue = string | number | boolean | string[];
 
 export interface ParamDef {
@@ -129,7 +129,12 @@ export interface Feature {
   slots: Slots;
   eingabeGruppen?: InputGroupDef[];
   eingaben?: InputActionDef[];
+  /** Eigener Editor in der App statt einzelner Felder, z. B. der Graph für das Flugprofil. */
+  editor?: FeatureEditor;
 }
+
+/** Eigene Editoren der App für die Parameter eines Bausteins. */
+export type FeatureEditor = 'flugprofil';
 
 export interface Preset {
   schemaVersion: 1;

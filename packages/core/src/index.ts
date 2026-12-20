@@ -17,3 +17,4 @@ export { TOOL_NAME, TOOL_VERSION } from './version.js';
 export * from './status.js';
 export * from './terminal.js';
 export * from './buildlog.js';
+export * from './flightStages.js';

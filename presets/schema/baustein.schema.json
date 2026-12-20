@@ -36,6 +36,10 @@
         }
       }
     },
+    "editor": {
+      "description": "Eigener Editor der App für die Parameter, z. B. flugprofil: Graph mit Etappen, Höhe und Geschwindigkeit.",
+      "enum": ["flugprofil"]
+    },
     "eingaben": {
       "type": "array",
       "description": "Input Actions (Enhanced Input). Der Generator erzeugt Asset-Pfade, Standardtasten im Mapping Context, einen Knopf zum Anlegen der Assets und einen Ersatz zur Laufzeit. Tasten stehen nie fest in der Logik.",
@@ -86,7 +90,7 @@
       "properties": {
         "key": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
         "label": { "type": "string" },
-        "typ": { "enum": ["float", "int", "bool", "string", "tag", "enum", "quelle", "felder", "wert"] },
+        "typ": { "enum": ["float", "int", "bool", "string", "tag", "enum", "quelle", "felder", "wert", "flugetappen"] },
         "standard": {},
         "min": { "type": "number" },
         "max": { "type": "number" },
@@ -111,7 +115,8 @@
         { "if": { "properties": { "typ": { "const": "enum" } } }, "then": { "required": ["optionen"] } },
         { "if": { "properties": { "typ": { "enum": ["float", "int"] } } }, "then": { "properties": { "standard": { "type": "number" } } } },
         { "if": { "properties": { "typ": { "const": "bool" } } }, "then": { "properties": { "standard": { "type": "boolean" } } } },
-        { "if": { "properties": { "typ": { "const": "felder" } } }, "then": { "properties": { "standard": { "type": "array" } } } }
+        { "if": { "properties": { "typ": { "const": "felder" } } }, "then": { "properties": { "standard": { "type": "array" } } } },
+        { "if": { "properties": { "typ": { "const": "flugetappen" } } }, "then": { "properties": { "standard": { "type": "string" } } } }
       ]
     },
     "ausgabe": {

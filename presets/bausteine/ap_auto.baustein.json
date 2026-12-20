@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ap_auto",
+  "label": "Flughafen: Auto-Erkennung",
+  "beschreibung": "Liest Flughäfen und Landebahnen zur Laufzeit in einem festen Takt neu ein, z. B. wenn der Spieler ausbaut oder einen neuen Flughafen baut. Aus: einmaliges Einlesen bei Begin Play. Zur Laufzeit per Schalter oder SetAutoRescan umschaltbar.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "ap_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf Server und Clients unabhängig."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Auto-Erkennung beim Start an",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "interval",
+      "label": "Takt",
+      "typ": "float",
+      "standard": 2,
+      "min": 0.1,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Reads airports and runways again every RescanInterval, e.g. when the player builds. Off: read once at Begin Play. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Airport|Auto Detection\")\nbool bAutoRescan = {{param.enabled}};",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Airport|Auto Detection\", meta=(ClampMin=\"0.1\", Units=\"s\"))\nfloat RescanInterval = {{param.interval}};"
+    ],
+    "publicFunctions": [
+      "/** Switches the auto detection on or off at runtime. */\nUFUNCTION(BlueprintCallable, Category=\"Airport|Auto Detection\")\nvoid SetAutoRescan(bool bEnable);"
+    ],
+    "protectedProperties": [
+      "FTimerHandle RescanTimer;"
+    ],
+    "protectedFunctions": [
+      "void AutoRescanRunways();"
+    ],
+    "beginPlay": [
+      "SetAutoRescan(bAutoRescan);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetAutoRescan(bool bEnable)\n{\n\tbAutoRescan = bEnable;\n\tUWorld* World = GetWorld();\n\tif (!World)\n\t{\n\t\treturn;\n\t}\n\tWorld->GetTimerManager().ClearTimer(RescanTimer);\n\tif (bAutoRescan)\n\t{\n\t\tWorld->GetTimerManager().SetTimer(RescanTimer, this, &ThisClass::AutoRescanRunways, FMath::Max(RescanInterval, 0.1f), true);\n\t}\n}",
+      "void {{Class}}::AutoRescanRunways()\n{\n\tif (bAutoRescan && IsBcsEnabled())\n\t{\n\t\tRescanRunways();\n\t}\n}"
+    ]
+  }
+}

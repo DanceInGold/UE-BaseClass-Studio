@@ -202,6 +202,29 @@ export function setBaseType(catalog: Catalog, spec: ClassSpec, baseType: BaseTyp
   return { spec: current, changes };
 }
 
+/** Parameter in der Klasse, die ihr Baustein nicht mehr kennt, z. B. nach einer neuen Version des Bausteins. */
+export function unknownParams(catalog: Catalog, spec: ClassSpec, featureId?: string): { featureId: string; key: string }[] {
+  const out: { featureId: string; key: string }[] = [];
+  for (const [id, given] of Object.entries(spec.features)) {
+    if (featureId && id !== featureId) continue;
+    const f = catalog.features.find((x) => x.id === id);
+    if (!f) continue;
+    for (const key of Object.keys(given ?? {})) {
+      if (!f.parameter.some((p) => p.key === key)) out.push({ featureId: id, key });
+    }
+  }
+  return out;
+}
+
+/** Entfernt Parameter, die ihr Baustein nicht mehr kennt. Alle anderen Werte bleiben. */
+export function removeUnknownParams(catalog: Catalog, spec: ClassSpec, featureId?: string): ClassSpec {
+  const stale = unknownParams(catalog, spec, featureId);
+  if (stale.length === 0) return spec;
+  const next = clone(spec);
+  for (const { featureId: id, key } of stale) delete next.features[id]![key];
+  return next;
+}
+
 /** Setzt einen Parameter. Unbekannte Bausteine oder Parameter werden ignoriert. */
 export function setParam(spec: ClassSpec, featureId: string, key: string, value: ParamValue): ClassSpec {
   if (!(featureId in spec.features)) return spec;
@@ -272,7 +295,7 @@ export function checkRules(catalog: Catalog, spec: ClassSpec): Issue[] {
     const given = spec.features[id] ?? {};
     for (const key of Object.keys(given)) {
       if (!f.parameter.some((p) => p.key === key)) {
-        issues.push({ ...base, severity: 'warning', code: 'param', featureId: id, message: `${f.label}: unbekannter Parameter ${key} wird ignoriert.` });
+        issues.push({ ...base, severity: 'warning', code: 'unknown-param', featureId: id, message: `${f.label}: unbekannter Parameter ${key} wird ignoriert.` });
       }
     }
     for (const p of f.parameter) {
@@ -286,6 +309,7 @@ export function checkRules(catalog: Catalog, spec: ClassSpec): Issue[] {
         if (p.max !== undefined && v > p.max) issues.push({ ...base, severity: 'warning', code: 'param', featureId: id, message: `${f.label}: ${p.label} ist größer als ${p.max}.` });
       }
       if (p.typ === 'bool' && typeof v !== 'boolean') issues.push({ ...base, severity: 'error', code: 'param', featureId: id, message: `${f.label}: ${p.label} muss ja oder nein sein.` });
+      if (p.typ === 'flugetappen' && typeof v !== 'string') issues.push({ ...base, severity: 'error', code: 'param', featureId: id, message: `${f.label}: ${p.label} muss eine Etappenliste sein.` });
       if (p.typ === 'enum' && !p.optionen?.some((o) => o.wert === v)) issues.push({ ...base, severity: 'error', code: 'param', featureId: id, message: `${f.label}: ${p.label} hat einen ungültigen Wert.` });
     }
   }

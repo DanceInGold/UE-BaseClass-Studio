@@ -31,6 +31,7 @@ public:
 	void SetActorScale3D(const FVector&) {}
 	AController* GetInstigatorController() const { return nullptr; }
 	bool SetActorRotation(const FRotator&) { return true; }
+	bool SetActorLocation(const FVector&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }
 	bool HasAuthority() const { return true; }
 	bool ActorHasTag(FName) const { return false; }
 	template <typename T>
@@ -45,6 +46,8 @@ public:
 		static_assert(std::is_base_of_v<UActorComponent, T>, "GetComponents braucht ein Component");
 	}
 	USceneComponent* GetRootComponent() const { return nullptr; }
+	bool SetRootComponent(USceneComponent* NewRootComponent) { return true; }
+	void SetReplicateMovement(bool bInReplicateMovement) {}
 	void SetLifeSpan(float InLifespan) {}
 	void AddInstanceComponent(UActorComponent* Component) {}
 	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }
