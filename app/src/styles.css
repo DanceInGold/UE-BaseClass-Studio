@@ -447,6 +447,10 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .profile-actions { white-space: nowrap; }
 .profile-actions button { padding: 1px 6px; font-size: 12px; margin-left: 2px; }
 .profile-foot { font-size: 11.5px; margin: 6px 0 0; }
-.profile-needs { font-size: 12px; margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid var(--accent); background: rgba(79, 156, 255, 0.06); }
 .stale-params { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .stale-params button { font-size: 12px; white-space: nowrap; }
+.profile-speed-area { fill: transparent; cursor: copy; }
+.profile-handle.free { cursor: move; }
+.profile-handle.spd circle:not(.grip) { stroke: var(--ok); }
+.profile-handle.spd:hover circle:not(.grip), .profile-handle.spd.active circle:not(.grip) { fill: var(--ok); }
+.profile-speeds { margin-top: 10px; }

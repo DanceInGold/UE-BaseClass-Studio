@@ -221,7 +221,7 @@ Pfeil bedeutet „benötigt“.
 
 ## Eigener Editor für Parameter
 
-`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Er bearbeitet den Parameter `stages` vom Typ `flugetappen`: eine Etappenliste als JSON-Text, die der Generator zu `FlightStages.Add(...)`-Zeilen im Konstruktor macht. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
+`"editor": "flugprofil"` zeigt in der App statt einzelner Felder einen Graphen (bisher nur `ac_core`, siehe [Flugprofil](presets/aircraft/details/flugprofil.md)). Er bearbeitet den Parameter `stages` vom Typ `flugetappen`: Etappen und Tempo-Punkte als JSON-Text (`{ stages, speeds }`), die der Generator zu `FlightStages.Add(...)`- und `FlightSpeeds.Add(...)`-Zeilen im Konstruktor macht. Eine reine Etappenliste der alten Form liest er weiter. Parameter, die der Editor nicht kennt, erscheinen weiter als Felder.
 
 ## Eingaben (Input Actions)
 

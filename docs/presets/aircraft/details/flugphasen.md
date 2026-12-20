@@ -16,7 +16,7 @@ Die Phase ergibt sich aus der Etappe, in der das Flugzeug gerade ist (`GetCurren
 | `Rollout` | Boden-Etappen am Ende |
 | `Landed` / `Departed` | fertig, `OnFlightFinished`, nach `DestroyDelay` weg, wenn `bDestroyWhenDone` |
 
-Steig- und Sinkrate begrenzen `ClimbRate` und `DescentRate`, Tempowechsel in der Luft `AirAcceleration` (*Aircraft › Limits*).
+Höhe und Tempo kommen in jeder Phase aus den glatten Kurven des [Flugprofils](flugprofil.md#wie-das-flugzeug-fliegt), es gibt keine Grenzwerte dafür.
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 
 **Vor dem Anflug** liest das Flugzeug den Socket der Zielbahn neu ein. Hat sich die Basis verändert, fliegt es die neue Lage an.
 
-**Durchstarten:** Liegt das Flugzeug am Bahnanfang mehr als `TouchdownTolerance` neben der Mitte, fliegt es zurück zum Anflugpunkt und beginnt die *Bahnachse*-Etappen neu. Nach `MaxGoArounds` landet es trotzdem.
+**Durchstarten:** Liegt das Flugzeug am Bahnanfang mehr als `TouchdownTolerance` neben der Mitte oder fliegt nicht entlang der Bahn, fliegt es zurück zum Anflugpunkt und beginnt die *Bahnachse*-Etappen neu. Höhe und Tempo des Anflugpunkts erreicht es auf dem Rückweg weich. Nach `MaxGoArounds` landet es trotzdem.
 
 ## Flug aus Blueprints starten
 
@@ -49,5 +49,5 @@ flowchart LR
 | fliegt seitwärts | Mesh im Blueprint so drehen, dass die Nase entlang X zeigt |
 | setzt quer auf | `RunwayAxis` am Flughafen prüfen, `bcs.Airport.Debug 1` |
 | kreist vor der Bahn | *Bahnachse*-Etappe länger ziehen oder `TurnRate` höher: Sie muss länger sein als der Wenderadius (Tempo / `TurnRate`) |
-| erreicht Höhe oder Tempo nicht | Etappe im Graphen länger ziehen oder `ClimbRate`, `DescentRate`, `AirAcceleration` erhöhen |
+| steigt, sinkt oder beschleunigt zu heftig | Etappe bzw. Abstand der Tempo-Punkte im Graphen länger ziehen |
 | neigt sich falsch herum in Kurven | `MaxBankAngle` negativ |

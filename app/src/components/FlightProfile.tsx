@@ -1,11 +1,25 @@
 import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { parseFlightStages, profileNeeds, serializeFlightStages, stageName, type FlightStage, type ParamValue, type StageSteer } from '@bcs/core';
+import {
+  insertStage,
+  parseFlightProfile,
+  removeStage,
+  serializeFlightProfile,
+  smoothCurve,
+  speedAt,
+  stageName,
+  swapStages,
+  type FlightProfileData,
+  type FlightStage,
+  type ParamValue,
+  type SpeedPoint,
+  type StageSteer,
+} from '@bcs/core';
 
 /**
  * Graph für das Flugprofil des Flugzeugs (Baustein ac_core, editor "flugprofil").
- * Unten die Etappen als Balken mit Pins für die Länge, darüber Höhe und Tempo am Ende jeder Etappe als ziehbare Punkte.
- * Etappen lassen sich einfügen, löschen, verschieben, umbenennen, Lenkung und „Boden“ umschalten. Der Wert ist der
- * Parameter „stages“ (JSON), im erzeugten Code die Standardwerte von FlightStages.
+ * Unten die Etappen als Balken mit Pins für die Länge, darüber die Höhe am Ende jeder Etappe und eigene Tempo-Punkte,
+ * die frei auf der Strecke sitzen. Die Linien zeigen die glatten Kurven, denen das Flugzeug folgt. Der Wert ist der
+ * Parameter „stages“ (JSON), im erzeugten Code die Standardwerte von FlightStages und FlightSpeeds.
  */
 
 /** Parameter, die der Graph einstellt. Die übrigen Parameter des Bausteins zeigt die App als Felder. */
@@ -26,7 +40,7 @@ const RIGHT = W - 20;
 const ALT_TOP = 18;
 const ALT_H = 160;
 const SPD_TOP = ALT_TOP + ALT_H + 26;
-const SPD_H = 100;
+const SPD_H = 110;
 const BAR_TOP = SPD_TOP + SPD_H + 22;
 const BAR_H = 26;
 const H = BAR_TOP + BAR_H + 50;
@@ -45,28 +59,30 @@ interface Scales {
   spdMax: number;
 }
 
-type DragField = 'length' | 'endHeight' | 'endSpeed';
+type DragField = 'length' | 'endHeight';
 
-interface Drag {
-  index: number;
-  field: DragField;
-  axis: 'x' | 'y';
-  /** +1: größer nach rechts bzw. oben, -1: nach links. */
-  sign: number;
-  startClient: number;
-  startValue: number;
-  /** cm (bzw. cm/s) pro viewBox-Pixel. */
-  perPx: number;
-  max: number;
-  frozen: Scales;
-}
+type Drag =
+  | {
+      kind: 'stage';
+      index: number;
+      field: DragField;
+      /** +1: größer nach rechts bzw. oben, -1: nach links. */
+      sign: number;
+      startClient: number;
+      startValue: number;
+      /** cm pro viewBox-Pixel. */
+      perPx: number;
+      max: number;
+      frozen: Scales;
+    }
+  | { kind: 'speed'; index: number; frozen: Scales };
 
-function scalesFor(stages: FlightStage[]): Scales {
-  const total = stages.reduce((sum, st) => sum + (st.flexible ? 0 : st.length), 0);
+function scalesFor(p: FlightProfileData): Scales {
+  const total = p.stages.reduce((sum, st) => sum + (st.flexible ? 0 : st.length), 0);
   return {
     sx: (RIGHT - LEFT) / (Math.max(total, 1) * 1.35),
-    altMax: Math.max(...stages.map((st) => st.endHeight), 100) * 1.25,
-    spdMax: Math.max(...stages.map((st) => st.endSpeed), 10) * 1.25,
+    altMax: Math.max(...p.stages.map((st) => st.endHeight), 100) * 1.25,
+    spdMax: Math.max(...p.speeds.map((pt) => pt.speed), 10) * 1.25,
   };
 }
 
@@ -88,6 +104,18 @@ function newStageName(stages: FlightStage[]): string {
   }
 }
 
+/** Etappe und Stelle (0..1) zu einem x im Graphen. */
+function locate(xs: number[], x: number): { stage: number; at: number } {
+  const last = xs.length - 2;
+  for (let i = 0; i <= last; i++) {
+    if (x <= xs[i + 1]! || i === last) {
+      const w = xs[i + 1]! - xs[i]!;
+      return { stage: i, at: w > 0 ? Math.min(Math.max((x - xs[i]!) / w, 0), 1) : 1 };
+    }
+  }
+  return { stage: 0, at: 0 };
+}
+
 export function FlightProfile({ values, onChange }: {
   values: Record<string, ParamValue>;
   onChange: (key: string, value: ParamValue) => void;
@@ -95,20 +123,23 @@ export function FlightProfile({ values, onChange }: {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const stages = parseFlightStages(values.stages);
-  const needs = profileNeeds(stages);
+  const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
+  const profile = parseFlightProfile(values.stages);
+  const { stages, speeds } = profile;
   const flex = stages.findIndex((st) => st.flexible);
-  const s = drag?.frozen ?? scalesFor(stages);
+  const s = drag?.frozen ?? scalesFor(profile);
   const xs = edges(stages, s);
   const yAlt = (cm: number) => ALT_TOP + ALT_H * (1 - cm / s.altMax);
   const ySpd = (cms: number) => SPD_TOP + SPD_H * (1 - cms / s.spdMax);
+  const pointX = (pt: SpeedPoint) => xs[pt.stage]! + (xs[pt.stage + 1]! - xs[pt.stage]!) * pt.at;
 
-  const commit = (next: FlightStage[]) => onChange('stages', serializeFlightStages(next));
-  const patch = (index: number, change: Partial<FlightStage>) => commit(stages.map((st, i) => (i === index ? { ...st, ...change } : st)));
+  const commit = (next: FlightProfileData) => onChange('stages', serializeFlightProfile(next));
+  const patch = (index: number, change: Partial<FlightStage>) => commit({ ...profile, stages: stages.map((st, i) => (i === index ? { ...st, ...change } : st)) });
+  const patchPoint = (index: number, change: Partial<SpeedPoint>) => commit({ ...profile, speeds: speeds.map((pt, i) => (i === index ? { ...pt, ...change } : pt)) });
   const insertAt = (at: number) => {
     const before = stages[at - 1];
     const after = stages[at];
-    // Höhe und Tempo wie das Ende der vorigen Etappe, Lenkung passend zur Stelle
+    // Höhe wie das Ende der vorigen Etappe, Lenkung passend zur Stelle
     const st: FlightStage = {
       name: newStageName(stages),
       ground: false,
@@ -116,62 +147,103 @@ export function FlightProfile({ values, onChange }: {
       steer: at <= flex ? 'Straight' : before?.steer === 'Runway' && !before.flexible ? 'Runway' : 'Destination',
       length: 50000,
       endHeight: before && !before.ground ? before.endHeight : (after?.endHeight ?? 0),
-      endSpeed: before?.endSpeed ?? after?.endSpeed ?? 0,
     };
-    commit([...stages.slice(0, at), st, ...stages.slice(at)]);
+    commit(insertStage(profile, at, st));
     setSelected(at);
   };
   const remove = (index: number) => {
     if (stages[index]?.flexible) return;
-    commit(stages.filter((_, i) => i !== index));
+    commit(removeStage(profile, index));
     setSelected(null);
   };
   const move = (index: number, dir: -1 | 1) => {
     const to = index + dir;
     if (to < 0 || to >= stages.length) return;
-    const next = [...stages];
-    [next[index], next[to]] = [next[to]!, next[index]!];
-    commit(next);
+    commit(swapStages(profile, index, to));
     setSelected(to);
   };
+  const addPoint = (stage: number, at: number, speed: number) => {
+    const pt = { stage, at: Math.round(at * 1000) / 1000, speed: Math.round(speed / 10) * 10 };
+    commit({ ...profile, speeds: [...speeds, pt] });
+    // Nach dem Sortieren: Index des neuen Punkts
+    const sorted = [...speeds, pt].sort((a, b) => a.stage - b.stage || a.at - b.at);
+    setSelectedPoint(sorted.indexOf(pt));
+  };
+  const removePoint = (index: number) => {
+    commit({ ...profile, speeds: speeds.filter((_, i) => i !== index) });
+    setSelectedPoint(null);
+  };
 
-  /** viewBox-Pixel pro Bildschirmpixel. */
+  /** viewBox-Koordinaten eines Zeigers. */
+  const toView = (e: { clientX: number; clientY: number }) => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return { x: 0, y: 0 };
+    const k = W / rect.width;
+    return { x: (e.clientX - rect.left) * k, y: (e.clientY - rect.top) * k };
+  };
   const viewPerScreen = () => {
     const rect = svgRef.current?.getBoundingClientRect();
     return rect && rect.width > 0 ? W / rect.width : 1;
   };
 
-  const start = (e: ReactPointerEvent<SVGElement>, index: number, field: DragField, sign: number) => {
+  const startStage = (e: ReactPointerEvent<SVGElement>, index: number, field: DragField, sign: number) => {
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const frozen = scalesFor(stages);
-    const axis = field === 'length' ? 'x' : 'y';
-    const perPx = field === 'length' ? 1 / frozen.sx : field === 'endSpeed' ? frozen.spdMax / SPD_H : frozen.altMax / ALT_H;
+    const frozen = scalesFor(profile);
+    const perPx = field === 'length' ? 1 / frozen.sx : frozen.altMax / ALT_H;
     // Längen nur so weit, dass der Reiseflug sichtbar bleibt
     const room = (xs[flex + 1]! - xs[flex]! - MIN_CRUISE_PX) / frozen.sx;
     const max = field === 'length' ? stages[index]!.length + Math.max(room, 0) : Number.POSITIVE_INFINITY;
     setSelected(index);
-    setDrag({ index, field, axis, sign, startClient: axis === 'x' ? e.clientX : e.clientY, startValue: stages[index]![field], perPx, max, frozen });
+    setDrag({ kind: 'stage', index, field, sign, startClient: field === 'length' ? e.clientX : e.clientY, startValue: stages[index]![field], perPx, max, frozen });
+  };
+
+  const startPoint = (e: ReactPointerEvent<SVGElement>, index: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setSelectedPoint(index);
+    setDrag({ kind: 'speed', index, frozen: scalesFor(profile) });
   };
 
   const onMove = (e: ReactPointerEvent<SVGElement>) => {
     if (!drag) return;
-    const client = drag.axis === 'x' ? e.clientX : e.clientY;
+    if (drag.kind === 'speed') {
+      // frei in beide Richtungen: x wählt Etappe und Stelle, y das Tempo
+      const v = toView(e);
+      const { stage, at } = locate(xs, Math.min(Math.max(v.x, LEFT), RIGHT));
+      const speed = Math.max(Math.round((((SPD_TOP + SPD_H - v.y) / SPD_H) * drag.frozen.spdMax) / 10) * 10, 0);
+      const pt = speeds[drag.index];
+      if (!pt) return;
+      const next = { stage, at: Math.round(at * 1000) / 1000, speed };
+      if (next.stage === pt.stage && next.at === pt.at && next.speed === pt.speed) return;
+      const list = speeds.map((p, i) => (i === drag.index ? next : p));
+      const sorted = [...list].sort((a, b) => a.stage - b.stage || a.at - b.at);
+      // der gezogene Punkt behält seinen Index nach dem Sortieren
+      const newIndex = sorted.indexOf(list[drag.index]!);
+      commit({ ...profile, speeds: sorted });
+      if (newIndex !== drag.index) {
+        setDrag({ ...drag, index: newIndex });
+        setSelectedPoint(newIndex);
+      }
+      return;
+    }
+    const client = drag.field === 'length' ? e.clientX : e.clientY;
     // Bildschirm-y wächst nach unten, Werte nach oben
-    const deltaPx = (client - drag.startClient) * viewPerScreen() * (drag.axis === 'y' ? -1 : 1) * drag.sign;
+    const deltaPx = (client - drag.startClient) * viewPerScreen() * (drag.field === 'length' ? 1 : -1) * drag.sign;
     const next = Math.min(Math.max(drag.startValue + deltaPx * drag.perPx, 0), drag.max);
-    const rounded = drag.field === 'endSpeed' ? Math.round(next / 10) * 10 : Math.round(next / 100) * 100;
+    const rounded = Math.round(next / 100) * 100;
     if (rounded !== stages[drag.index]![drag.field]) patch(drag.index, { [drag.field]: rounded });
   };
 
   const end = () => setDrag(null);
 
-  const handle = (index: number, field: DragField, cx: number, cy: number, sign: number, title: string, shape: 'dot' | 'pin') => (
+  const stageHandle = (index: number, field: DragField, cx: number, cy: number, sign: number, title: string, shape: 'dot' | 'pin') => (
     <g
       key={`${field}-${index}`}
-      className={`profile-handle ${drag?.index === index && drag.field === field ? 'active' : ''} ${field === 'length' ? 'h' : 'v'}`}
-      onPointerDown={(e) => start(e, index, field, sign)}
+      className={`profile-handle ${drag?.kind === 'stage' && drag.index === index && drag.field === field ? 'active' : ''} ${field === 'length' ? 'h' : 'v'}`}
+      onPointerDown={(e) => startStage(e, index, field, sign)}
       onPointerMove={onMove}
       onPointerUp={end}
       onPointerCancel={end}
@@ -183,34 +255,43 @@ export function FlightProfile({ values, onChange }: {
     </g>
   );
 
-  // Punkte der Linien: Ende jeder Etappe, der Reiseflug als Plateau über seine ganze Breite
-  const altPts: [number, number][] = [[xs[0]!, 0]];
-  const spdPts: [number, number][] = [[xs[0]!, 0]];
+  // Höhe: glatte Kurve durch Start und das Ende jeder Etappe, der Reiseflug als Plateau
+  const altXs: number[] = [xs[0]!];
+  const altYs: number[] = [0];
   stages.forEach((st, i) => {
     const h = st.ground ? 0 : st.endHeight;
-    if (st.flexible) {
-      altPts.push([xs[i]!, h], [xs[i + 1]!, h]);
-      spdPts.push([xs[i]!, st.endSpeed], [xs[i + 1]!, st.endSpeed]);
-    } else {
-      altPts.push([xs[i + 1]!, h]);
-      spdPts.push([xs[i + 1]!, st.endSpeed]);
+    if (xs[i + 1]! <= altXs[altXs.length - 1]! + 0.01) altYs[altYs.length - 1] = h;
+    else {
+      altXs.push(xs[i + 1]!);
+      altYs.push(h);
     }
   });
-  const path = (pts: [number, number][], y: (n: number) => number) => pts.map(([x, n], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y(n).toFixed(1)}`).join(' ');
-  const narrow = stages.map((st, i) => xs[i + 1]! - xs[i]! < st.name.length * 6.2);
-  // Wertebeschriftungen, die zu nah an der vorigen stehen, entfallen (der Punkt bleibt)
-  const pointX = (i: number) => (stages[i]!.flexible ? (xs[i]! + xs[i + 1]!) / 2 : xs[i + 1]!);
-  const spaced = (skip: (i: number) => boolean) => {
-    let last = -Infinity;
-    return stages.map((_, i) => {
-      if (skip(i)) return false;
-      const ok = pointX(i) - last >= 38;
-      if (ok) last = pointX(i);
-      return ok;
-    });
+  // Tempo: wie im Code durch die Quadrate der Tempo-Punkte
+  const starts = xs.slice(0, stages.length);
+  const widths = stages.map((_, i) => xs[i + 1]! - xs[i]!);
+  const curve = (f: (x: number) => number, y: (n: number) => number) => {
+    const parts: string[] = [];
+    for (let x = LEFT; x <= RIGHT + 0.01; x += 3) parts.push(`${parts.length ? 'L' : 'M'}${x.toFixed(1)},${y(f(x)).toFixed(1)}`);
+    return parts.join(' ');
   };
-  const altLabel = spaced((i) => stages[i]!.ground);
-  const spdLabel = spaced((i) => stages[i]!.endSpeed <= 0);
+  const altPath = curve((x) => smoothCurve(altXs, altYs, x), yAlt);
+  const spdPath = speeds.length ? curve((x) => speedAt(profile, starts, widths, x), ySpd) : '';
+  const narrow = stages.map((st, i) => xs[i + 1]! - xs[i]! < st.name.length * 6.2);
+  // Höhenbeschriftungen, die zu nah an der vorigen stehen, entfallen (der Punkt bleibt)
+  const heightX = (i: number) => (stages[i]!.flexible ? (xs[i]! + xs[i + 1]!) / 2 : xs[i + 1]!);
+  let lastAltLabel = -Infinity;
+  const altLabel = stages.map((st, i) => {
+    if (st.ground) return false;
+    const ok = heightX(i) - lastAltLabel >= 38;
+    if (ok) lastAltLabel = heightX(i);
+    return ok;
+  });
+  let lastSpdLabel = -Infinity;
+  const spdLabel = speeds.map((pt) => {
+    const ok = pointX(pt) - lastSpdLabel >= 38;
+    if (ok) lastSpdLabel = pointX(pt);
+    return ok;
+  });
   /** Höhe, mit der eine Etappe beginnt: Ende der vorigen. */
   const startHeight = (i: number) => (i > 0 && !stages[i - 1]!.ground ? stages[i - 1]!.endHeight : 0);
 
@@ -218,7 +299,9 @@ export function FlightProfile({ values, onChange }: {
     <div className="profile">
       <div className="profile-head">
         <strong>Flugprofil</strong>
-        <span className="muted">Pins an den Balken = Länge, Punkte = Höhe und Tempo am Ende der Etappe, + fügt eine Etappe ein. Die Werte werden die Standardwerte der Klasse.</span>
+        <span className="muted">
+          Pins an den Balken = Länge, obere Punkte = Höhe am Ende der Etappe, grüne Punkte = Tempo an dieser Stelle (frei ziehbar, Klick ins Tempo-Feld setzt einen neuen, Doppelklick löscht). + fügt eine Etappe ein.
+        </span>
       </div>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="profile-graph" role="img" aria-label="Flugprofil: Höhe, Geschwindigkeit und Etappen">
         {stages.map((st, i) => (
@@ -228,33 +311,58 @@ export function FlightProfile({ values, onChange }: {
         {/* Höhe */}
         <text x={8} y={ALT_TOP + 10} className="profile-axis">Höhe</text>
         <line x1={LEFT} x2={RIGHT} y1={yAlt(0)} y2={yAlt(0)} className="profile-ground" />
-        <path d={path(altPts, yAlt)} className="profile-line alt" />
+        <path d={altPath} className="profile-line alt" />
         {stages.map((st, i) => {
           if (st.ground) return null;
           const a = xs[i]!;
           const b = xs[i + 1]!;
-          const x = st.flexible ? (a + b) / 2 : b;
+          const x = heightX(i);
           return (
             <Fragment key={`alt-${i}`}>
               {!st.flexible && b - a > 40 && (
                 <text x={(a + b) / 2} y={yAlt((startHeight(i) + st.endHeight) / 2) - 8} className="profile-note">{fmtAngle(st.endHeight - startHeight(i), st.length)}</text>
               )}
               {altLabel[i] && <text x={x} y={yAlt(st.endHeight) - 12} className="profile-value">{st.flexible ? `Reiseflughöhe ${fmtAlt(st.endHeight)}` : fmtAlt(st.endHeight)}</text>}
-              {handle(i, 'endHeight', x, yAlt(st.endHeight), 1, `${st.name}: Höhe am Ende`, 'dot')}
+              {stageHandle(i, 'endHeight', x, yAlt(st.endHeight), 1, `${st.name}: Höhe am Ende`, 'dot')}
             </Fragment>
           );
         })}
 
-        {/* Geschwindigkeit */}
+        {/* Geschwindigkeit: Klick ins Feld setzt einen Punkt */}
         <text x={8} y={SPD_TOP + 10} className="profile-axis">Tempo</text>
+        <rect
+          x={LEFT}
+          y={SPD_TOP}
+          width={RIGHT - LEFT}
+          height={SPD_H}
+          className="profile-speed-area"
+          onClick={(e) => {
+            const v = toView(e);
+            const { stage, at } = locate(xs, v.x);
+            addPoint(stage, at, ((SPD_TOP + SPD_H - v.y) / SPD_H) * s.spdMax);
+          }}
+        >
+          <title>Klick: Tempo-Punkt hier setzen</title>
+        </rect>
         <line x1={LEFT} x2={RIGHT} y1={ySpd(0)} y2={ySpd(0)} className="profile-ground" />
-        <path d={path(spdPts, ySpd)} className="profile-line spd" />
-        {stages.map((st, i) => {
-          const x = st.flexible ? (xs[i]! + xs[i + 1]!) / 2 : xs[i + 1]!;
+        {spdPath && <path d={spdPath} className="profile-line spd" />}
+        {speeds.map((pt, i) => {
+          const x = pointX(pt);
           return (
             <Fragment key={`spd-${i}`}>
-              {spdLabel[i] && <text x={x} y={ySpd(st.endSpeed) - 10} className="profile-value spd">{fmtSpd(st.endSpeed)}</text>}
-              {handle(i, 'endSpeed', x, ySpd(st.endSpeed), 1, `${st.name}: Tempo am Ende`, 'dot')}
+              {spdLabel[i] && <text x={x} y={ySpd(pt.speed) - 10} className="profile-value spd">{fmtSpd(pt.speed)}</text>}
+              <g
+                className={`profile-handle spd free ${(drag?.kind === 'speed' && drag.index === i) || selectedPoint === i ? 'active' : ''}`}
+                onPointerDown={(e) => startPoint(e, i)}
+                onPointerMove={onMove}
+                onPointerUp={end}
+                onPointerCancel={end}
+                onDoubleClick={() => removePoint(i)}
+              >
+                <title>{`${stages[pt.stage]?.name ?? ''} bei ${Math.round(pt.at * 100)} %: ${fmtSpd(pt.speed)} (Doppelklick löscht)`}</title>
+                <circle cx={x} cy={ySpd(pt.speed)} r={6} />
+                <circle cx={x} cy={ySpd(pt.speed)} r={12} className="grip" />
+              </g>
             </Fragment>
           );
         })}
@@ -285,7 +393,7 @@ export function FlightProfile({ values, onChange }: {
         {stages.map((st, i) => {
           if (st.flexible) return null;
           const pre = i < flex;
-          return handle(i, 'length', pre ? xs[i + 1]! : xs[i]!, BAR_TOP - 4, pre ? 1 : -1, `${st.name}: Länge`, 'pin');
+          return stageHandle(i, 'length', pre ? xs[i + 1]! : xs[i]!, BAR_TOP - 4, pre ? 1 : -1, `${st.name}: Länge`, 'pin');
         })}
         {/* + zum Einfügen an jeder Kante */}
         {xs.map((x, at) => (
@@ -306,7 +414,7 @@ export function FlightProfile({ values, onChange }: {
 
       <table className="profile-table">
         <thead>
-          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th>Tempo am Ende (m/s)</th><th>ergibt</th><th /></tr>
+          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th>ergibt</th><th /></tr>
         </thead>
         <tbody>
           {stages.map((st, i) => (
@@ -324,7 +432,6 @@ export function FlightProfile({ values, onChange }: {
               <td>{st.flexible ? <span className="muted">–</span> : <input type="checkbox" checked={st.ground} aria-label={`${st.name}: Boden`} onChange={(e) => patch(i, { ground: e.target.checked })} />}</td>
               <td>{st.flexible ? <span className="muted">Rest der Strecke</span> : <Num value={st.length / 100} onCommit={(n) => patch(i, { length: Math.round(n * 100) })} label={`${st.name}: Länge`} />}</td>
               <td>{st.ground ? <span className="muted">0</span> : <Num value={st.endHeight / 100} onCommit={(n) => patch(i, { endHeight: Math.round(n * 100) })} label={`${st.name}: Höhe`} />}</td>
-              <td><Num value={st.endSpeed / 100} onCommit={(n) => patch(i, { endSpeed: Math.round(n * 100) })} label={`${st.name}: Tempo`} /></td>
               <td className="muted">{derived(stages, i)}</td>
               <td className="profile-actions">
                 <button type="button" title="nach oben" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
@@ -336,42 +443,70 @@ export function FlightProfile({ values, onChange }: {
           ))}
         </tbody>
       </table>
-      <p className="profile-needs">
-        Das Profil braucht: Steigen bis {fmtSpd(needs.climb)}, Sinken bis {fmtSpd(needs.descent)}, Tempowechsel bis {(needs.acceleration / 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s².
-        {values.limitsFromProfile === false
-          ? ' „Grenzen ans Flugprofil anpassen“ ist aus: ClimbRate, DescentRate und AirAcceleration müssen mindestens so hoch sein, sonst schafft das Flugzeug den Graphen nicht.'
-          : ' Die Klasse hebt ClimbRate, DescentRate und AirAcceleration beim Start eines Flugs darauf an (plus ein Viertel Reserve).'}
-      </p>
+
+      <table className="profile-table profile-speeds">
+        <thead>
+          <tr><th>Tempo-Punkt</th><th>in Etappe</th><th>Stelle (%)</th><th>Tempo (m/s)</th><th /></tr>
+        </thead>
+        <tbody>
+          {speeds.map((pt, i) => (
+            <tr key={i} className={selectedPoint === i ? 'selected' : ''} onClick={() => setSelectedPoint(i)}>
+              <td className="muted">{i + 1}</td>
+              <td>
+                <select value={pt.stage} aria-label={`Tempo-Punkt ${i + 1}: Etappe`} onChange={(e) => patchPoint(i, { stage: Number(e.target.value) })}>
+                  {stages.map((st, k) => <option key={k} value={k}>{st.name}</option>)}
+                </select>
+              </td>
+              <td><Num value={pt.at * 100} max={100} onCommit={(n) => patchPoint(i, { at: Math.min(n, 100) / 100 })} label={`Tempo-Punkt ${i + 1}: Stelle`} /></td>
+              <td><Num value={pt.speed / 100} onCommit={(n) => patchPoint(i, { speed: Math.round(n * 100) })} label={`Tempo-Punkt ${i + 1}: Tempo`} /></td>
+              <td className="profile-actions">
+                <button type="button" title="Tempo-Punkt löschen" onClick={() => removePoint(i)}>✕</button>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={5}>
+              <button
+                type="button"
+                onClick={() => {
+                  // neuer Punkt in der Mitte der gewählten Etappe, Tempo wie die Kurve dort
+                  const stage = selected ?? flex;
+                  const x = xs[stage]! + (xs[stage + 1]! - xs[stage]!) / 2;
+                  addPoint(stage, 0.5, speedAt(profile, starts, widths, x));
+                }}
+              >
+                + Tempo-Punkt
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
       <p className="muted profile-foot">
-        Höhen vor dem Reiseflug gelten über der Startbahn, danach über der Zielbahn. Jede Etappe beginnt mit Höhe und Tempo, mit denen die vorige endet.
-        Ab der ersten Etappe mit <em>Bahnachse</em> nach dem Reiseflug fliegt das Flugzeug gerade auf die Landebahn zu.
+        Höhe und Tempo folgen glatten Kurven durch die Punkte, ohne Knick an den Etappengrenzen und ohne über einen Punkt hinauszuschießen. Zwischen zwei Tempo-Punkten beschleunigt oder bremst das Flugzeug gleichmäßig.
+        Höhen vor dem Reiseflug gelten über der Startbahn, danach über der Zielbahn. Ab der ersten Etappe mit <em>Bahnachse</em> nach dem Reiseflug fliegt das Flugzeug gerade auf die Landebahn zu.
       </p>
     </div>
   );
 }
 
-/** Steig- oder Sinkwinkel, am Boden Beschleunigung bzw. Bremsen. */
+/** Steig- oder Sinkwinkel. */
 function derived(stages: FlightStage[], i: number): string {
   const st = stages[i]!;
   const prev = stages[i - 1];
-  const v0 = prev?.endSpeed ?? 0;
   if (st.flexible) return 'Länge = Rest der Strecke';
-  if (st.ground) {
-    if (st.length <= 1) return 'Länge 0: sofort';
-    const a = (st.endSpeed ** 2 - v0 ** 2) / (2 * st.length) / 100;
-    return `${a >= 0 ? 'Beschleunigen' : 'Bremsen'} ${Math.abs(a).toLocaleString('de-DE', { maximumFractionDigits: 1 })} m/s²`;
-  }
+  if (st.ground) return st.length <= 1 ? 'Länge 0: sofort' : 'auf der Bahn';
   const h0 = prev && !prev.ground ? prev.endHeight : 0;
   const rise = st.endHeight - h0;
   return `${rise >= 0 ? 'Steigen' : 'Sinken'} ${fmtAngle(Math.abs(rise), st.length)}`;
 }
 
-function Num({ value, onCommit, label }: { value: number; onCommit: (n: number) => void; label: string }) {
+function Num({ value, onCommit, label, max }: { value: number; onCommit: (n: number) => void; label: string; max?: number }) {
   return (
     <input
       type="number"
       step="any"
       min={0}
+      max={max}
       aria-label={label}
       value={Number(value.toFixed(2))}
       onChange={(e) => {

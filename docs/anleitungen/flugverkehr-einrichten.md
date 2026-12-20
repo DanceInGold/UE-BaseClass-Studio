@@ -36,7 +36,7 @@ App starten (`pnpm dev` oder Desktop-App), im Editor unter **Tools > BaseClass S
 | `Aircraft` | Flugzeug | beide bleiben an |
 | `TerminalTowerContent` | Terminal-Inhalt | *Inhalt: Kontaktkarte* **aus**, *Inhalt: Tower (Flugverkehr)* **an** |
 
-Beim `Aircraft` zeigt *Funktionen* den Graphen **Flugprofil**: Balken unten = Etappen mit ihrer Länge, Punkte darüber = Höhe und Tempo, **+** fügt eigene Etappen ein. Die Standardwerte passen für den Anfang, ändern kannst du sie jederzeit ([Flugprofil](../presets/aircraft/details/flugprofil.md)).
+Beim `Aircraft` zeigt *Funktionen* den Graphen **Flugprofil**: Balken unten = Etappen mit ihrer Länge, obere Punkte = Höhe, grüne Punkte = Tempo an frei gewählten Stellen, **+** fügt eigene Etappen ein. Die Standardwerte passen für den Anfang, ändern kannst du sie jederzeit ([Flugprofil](../presets/aircraft/details/flugprofil.md)).
 
 Dann **In Projekt schreiben**.
 
@@ -81,7 +81,7 @@ Heißt das Mesh nur `StaticMeshComponent`, reicht es, wenn der **Actor** `Airpor
 
 1. *Blueprint Class* `BP_Aircraft` mit Elternklasse `Aircraft`.
 2. Dein Flugzeug-Mesh **unter `FlightRoot`** hängen, **Nase entlang X** (roter Pfeil).
-3. Steht es nach dem Landen zu tief oder zu hoch: `GroundOffset` unter *Aircraft › Limits*.
+3. Steht es nach dem Landen zu tief oder zu hoch: `GroundOffset` unter *Aircraft › Landing*.
 4. Später das Flugprofil im Graphen geändert und neu geschrieben: im Blueprint unter *Aircraft › Profile* **Reset to default** klicken, dann gelten die Werte aus dem Graphen.
 
 ## 7. Erster Test ohne Tower

@@ -11,9 +11,10 @@
 ## Was es macht
 
 - **Etappen frei definieren:** Standard ist Startlauf, Anfangssteigflug, Steigflug, Reiseflug, Sinkflug, Endanflug, Ausrollen. Eigene Etappen fügst du an jeder Stelle ein.
-- **Pro Etappe einstellbar:** Länge, Höhe und Tempo am Ende, Lenkung (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
-- **Nahtlos:** Jede Etappe beginnt mit Höhe und Tempo, mit denen die vorige endet.
-- **Flugprofil als Graph:** alles in der App einstellen, die Werte werden die Standardwerte von `FlightStages`.
+- **Pro Etappe einstellbar:** Länge, Höhe am Ende, Lenkung (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
+- **Tempo-Punkte:** frei auf der Strecke gesetzt, unabhängig von den Etappengrenzen.
+- **Immer weich:** Höhe und Tempo folgen glatten Kurven durch die Punkte, Kurs und Neigung springen nie. Keine Grenzwerte, die gegen den Graphen arbeiten.
+- **Flugprofil als Graph:** alles in der App einstellen, die Werte werden die Standardwerte von `FlightStages` und `FlightSpeeds`.
 - **Gerade aufsetzen:** liest vor dem Anflug die Ziellandebahn neu ein und lenkt auf die verlängerte Bahnachse ein. Zu weit daneben: Durchstarten.
 - **Ziel generisch:** Der Zielflughafen ist ein beliebiger Actor. Mit [Flughafen](../airport/README.md)-Component landet es auf einer Bahn, sonst am Actor.
 - **Warenimport und -export:** startet auf Wunsch in der Luft oder fliegt weg, ohne zu landen.
@@ -61,7 +62,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, *Limits*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
+| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
 | **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, `LogAircraft()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -77,15 +78,14 @@ flowchart LR
 | wegfliegen ohne Landung (Warenexport) | `bNeedsDestination` aus, `ExitDistance` (2000000 cm) | *Aircraft › Switches*, *› Route* |
 | Etappen, Höhen und Tempo auf einen Blick | Graph *Flugprofil* in der App, Schritt *Funktionen* | App |
 | Etappe einfügen, löschen, verschieben | **+** im Graphen oder in der Tabelle, ✕, ↑ ↓ | App |
-| Länge, Höhe, Tempo einer Etappe | Pin bzw. Punkt ziehen oder Zahl eintippen | App, Feintuning in `FlightStages` *Aircraft › Profile* |
+| Länge und Höhe einer Etappe | Pin bzw. Punkt ziehen oder Zahl eintippen | App, Feintuning in `FlightStages` *Aircraft › Profile* |
+| wann welches Tempo erreicht ist | grüne Tempo-Punkte frei ziehen, ins Tempo-Feld klicken für einen neuen | App, Feintuning in `FlightSpeeds` *Aircraft › Profile* |
 | Etappe fliegt geradeaus, zum Ziel oder auf die Bahn | Spalte *Lenkung* | App |
-| höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo (15000 cm/s) | App |
-| Grenzen beim Steigen und Sinken | `ClimbRate` (3000), `DescentRate` (2500) cm/s, `AirAcceleration` (1500 cm/s²), mit `bLimitsFromProfile` (an) beim Start auf den Bedarf des Profils angehoben | *Aircraft › Limits* |
-| engere Kurven | `TurnRate` (20 °/s), Schräglage `MaxBankAngle` (30°) | *Aircraft › Limits* |
-| Kurven weicher einleiten, Höhe sanft erreichen | `TurnAcceleration` (8 °/s², 0 = sofort), `VerticalAcceleration` (400 cm/s², 0 = kein Auslaufen) | *Aircraft › Limits* |
-| Flugbahn weicher nach oben und unten drehen, z. B. nach dem Abheben | `PitchRate` (5 °/s), `PitchAcceleration` (5 °/s², 0 = sofort) | *Aircraft › Limits* |
-| Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Limits* |
-| Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Limits* |
+| höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo-Punkte am Ende von *Climb* und *Cruise* (15000 cm/s) | App |
+| engere Kurven | `TurnRate` (20 °/s, 0 = sofort), Schräglage `MaxBankAngle` (30°) | *Aircraft › Turn* |
+| Kurven weicher einleiten | `TurnAcceleration` (8 °/s², 0 = sofort) | *Aircraft › Turn* |
+| Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Landing* |
+| Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Landing* |
 | ohne Tower testen | `StartAirport`, `DestinationAirport`, `bStartOnBeginPlay` an | *Aircraft › Route* |
 | nach der Landung stehen lassen | `bDestroyWhenDone` aus | *Aircraft › Route* |
 
@@ -93,7 +93,7 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Aircraft.List [Filter]` | Phase, Geschwindigkeit, Höhe, Schalter, Start, Ziel, Steuerpunkt |
+| `bcs.Aircraft.List [Filter]` | Phase, Geschwindigkeit, Höhe, Profilposition, Länge des Reiseflugs, Schalter, Start, Ziel, Steuerpunkt |
 | `bcs.Aircraft.Fly <Ziel\|none> [Filter]` | startet von `StartAirport` zum ersten Actor mit dem Text im Namen, `none` = ohne Ziel |
 | `bcs.Aircraft.Abort [Filter]` | hält das Flugzeug an |
 | `bcs.Aircraft.Debug 1` | Phase und Werte über dem Flugzeug, gelbe Linie zum Steuerpunkt, oranger Beginn des Endanflugs, Bahnachse cyan |
@@ -104,7 +104,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogAircraft()`. Alles nicht in Shippin
 
 | Seite | Inhalt |
 |---|---|
-| [Flugprofil im Graphen](details/flugprofil.md) | Etappen, Pins, Standardwerte übernehmen |
+| [Flugprofil im Graphen](details/flugprofil.md) | Etappen, Tempo-Punkte, wie das Flugzeug den Kurven folgt, Standardwerte übernehmen |
 | [Flugphasen im Detail](details/flugphasen.md) | wann welche Phase beginnt, Durchstarten, Flugplan aus Blueprints, Fehlersuche |
 | [Basen und Landebahnen einrichten](../airport/details/einrichtung.md) | Sockets, Namen, Achse |
 | [Tower-Terminal](../terminal_content/details/tower.md) | Flüge planen und nacheinander starten |
