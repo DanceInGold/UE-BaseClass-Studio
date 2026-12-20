@@ -83,6 +83,7 @@ flowchart LR
 | Grenzen beim Steigen und Sinken | `ClimbRate` (3000), `DescentRate` (2500) cm/s, `AirAcceleration` (1500 cm/s²), mit `bLimitsFromProfile` (an) beim Start auf den Bedarf des Profils angehoben | *Aircraft › Limits* |
 | engere Kurven | `TurnRate` (20 °/s), Schräglage `MaxBankAngle` (30°) | *Aircraft › Limits* |
 | Kurven und Höhenwechsel weicher einleiten | `TurnAcceleration` (8 °/s², 0 = sofort), `VerticalAcceleration` (400 cm/s², 0 = sofort) | *Aircraft › Limits* |
+| Nase weicher heben und senken, z. B. beim Abheben | `PitchRate` (10 °/s), `PitchAcceleration` (10 °/s², 0 = sofort) | *Aircraft › Limits* |
 | Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Limits* |
 | Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Limits* |
 | ohne Tower testen | `StartAirport`, `DestinationAirport`, `bStartOnBeginPlay` an | *Aircraft › Route* |
