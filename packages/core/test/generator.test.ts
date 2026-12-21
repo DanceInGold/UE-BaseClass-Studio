@@ -760,7 +760,7 @@ describe('Preset Terminal-Inhalt', () => {
     expect(map.cpp).toContain('AddMapChannels(OutOutputs, OutInputs);');
     expect(map.cpp).not.toContain('AddQueueChannels');
     // Inhalte lesen ihre Exchange Inputs bei jedem Auffrischen, ein genommener Actor wird gezeigt
-    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateExchangeInputs\(\);/);
+    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
     expect(map.cpp).toContain('if (ReceivedActor.IsValid())');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Exchange")');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Send")');
@@ -1235,6 +1235,8 @@ describe('Terminal-Inhalt Flugzeugliste', () => {
     // Nur auf Wunsch fürs ganze Terminal: Das kann die Auswahl an Erfassungs- und Turmsystem weitergeben
     expect(gen().h).toContain('bool bSelectOnTerminal = false;');
     expect(cpp).toContain('ApplyAircraftTerminalSelection(Selected);');
+    // Dieselbe Liste auf Bildschirmen mit gleichem Tag zieht mit
+    expect(cpp).toContain('Other->SelectAircraft(Aircraft);');
   });
 
   it('ist per Konsole testbar', () => {

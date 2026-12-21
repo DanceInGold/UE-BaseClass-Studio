@@ -40,6 +40,20 @@ flowchart LR
 
 Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste und Anzeigen haben die gemeinsamen Kanäle. Über `Actor` zeigen sie die Werte eines anderen Actors.
 
+## Mehrere Bildschirme mit demselben Tag
+
+| Regel | Wirkung |
+|---|---|
+| eine Zeile in `Exchange Inputs` findet mehrere Bildschirme | alle zählen. Der Bildschirm, der sich zuletzt geändert hat, gewinnt |
+| Inhalte desselben Blueprints auf Bildschirmen mit gemeinsamem Tag (Actor oder Widget Component) | bilden eine Gruppe und gleichen sich ab. Was abgeglichen wird, bestimmt der Inhaltstyp, z. B. die [Tower-Warteschlange](tower-startbahnen.md#mehrere-bildschirme) |
+
+| Einstellung (*Content › Exchange*) | Standard | |
+|---|---|---|
+| `bSyncSameTag` | an | Abgleich mit gleichem Tag |
+| `SyncTag` | leer | eigene Gruppe statt der Tags des Bildschirms |
+
+Blueprint: `GetSyncPartners`, `GetSyncLeader` (der älteste Inhalt der Gruppe), `GetSyncKeys`. Prüfen: `bcs.<Inhalt>.Exchange` zeigt die Zeile *sync* und bei mehreren Bildschirmen *found N screens*.
+
 ## Detail und Zähler
 
 Ein Kanal gibt immer Actors. Manche Inhalte sagen zusätzlich, welcher **Teil** des Actors gemeint ist, und zählen jedes neue Geben mit.
