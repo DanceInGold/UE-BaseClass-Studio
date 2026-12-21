@@ -1,10 +1,10 @@
 import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
+  bendCurve,
   insertStage,
   parseFlightProfile,
   removeStage,
   serializeFlightProfile,
-  smoothCurve,
   speedAt,
   stageName,
   swapStages,
@@ -147,6 +147,7 @@ export function FlightProfile({ values, onChange }: {
       steer: at <= flex ? 'Straight' : before?.steer === 'Runway' && !before.flexible ? 'Runway' : 'Destination',
       length: 50000,
       endHeight: before && !before.ground ? before.endHeight : (after?.endHeight ?? 0),
+      smooth: 1,
     };
     commit(insertStage(profile, at, st));
     setSelected(at);
@@ -255,15 +256,19 @@ export function FlightProfile({ values, onChange }: {
     </g>
   );
 
-  // Höhe: glatte Kurve durch Start und das Ende jeder Etappe, der Reiseflug als Plateau
+  // Höhe: Kurve durch Start und das Ende jeder Etappe, an jedem Punkt so rund wie die Glättung der Etappe
   const altXs: number[] = [xs[0]!];
   const altYs: number[] = [0];
+  const altSmooth: number[] = [1];
   stages.forEach((st, i) => {
     const h = st.ground ? 0 : st.endHeight;
-    if (xs[i + 1]! <= altXs[altXs.length - 1]! + 0.01) altYs[altYs.length - 1] = h;
-    else {
+    if (xs[i + 1]! <= altXs[altXs.length - 1]! + 0.01) {
+      altYs[altYs.length - 1] = h;
+      altSmooth[altSmooth.length - 1] = st.smooth;
+    } else {
       altXs.push(xs[i + 1]!);
       altYs.push(h);
+      altSmooth.push(st.smooth);
     }
   });
   // Tempo: wie im Code durch die Quadrate der Tempo-Punkte
@@ -274,7 +279,7 @@ export function FlightProfile({ values, onChange }: {
     for (let x = LEFT; x <= RIGHT + 0.01; x += 3) parts.push(`${parts.length ? 'L' : 'M'}${x.toFixed(1)},${y(f(x)).toFixed(1)}`);
     return parts.join(' ');
   };
-  const altPath = curve((x) => smoothCurve(altXs, altYs, x), yAlt);
+  const altPath = curve((x) => bendCurve(altXs, altYs, altSmooth, x), yAlt);
   const spdPath = speeds.length ? curve((x) => speedAt(profile, starts, widths, x), ySpd) : '';
   const narrow = stages.map((st, i) => xs[i + 1]! - xs[i]! < st.name.length * 6.2);
   // Höhenbeschriftungen, die zu nah an der vorigen stehen, entfallen (der Punkt bleibt)
@@ -414,7 +419,7 @@ export function FlightProfile({ values, onChange }: {
 
       <table className="profile-table">
         <thead>
-          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th>ergibt</th><th /></tr>
+          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th title="Wie rund die Höhenkurve am Ende der Etappe biegt: 100 % über die halbe kürzere Nachbar-Etappe, 0 % scharfer Knick">Glättung (%)</th><th>ergibt</th><th /></tr>
         </thead>
         <tbody>
           {stages.map((st, i) => (
@@ -432,6 +437,7 @@ export function FlightProfile({ values, onChange }: {
               <td>{st.flexible ? <span className="muted">–</span> : <input type="checkbox" checked={st.ground} aria-label={`${st.name}: Boden`} onChange={(e) => patch(i, { ground: e.target.checked })} />}</td>
               <td>{st.flexible ? <span className="muted">Rest der Strecke</span> : <Num value={st.length / 100} onCommit={(n) => patch(i, { length: Math.round(n * 100) })} label={`${st.name}: Länge`} />}</td>
               <td>{st.ground ? <span className="muted">0</span> : <Num value={st.endHeight / 100} onCommit={(n) => patch(i, { endHeight: Math.round(n * 100) })} label={`${st.name}: Höhe`} />}</td>
+              <td><Num value={st.smooth * 100} max={100} onCommit={(n) => patch(i, { smooth: Math.min(n, 100) / 100 })} label={`${st.name}: Glättung`} /></td>
               <td className="muted">{derived(stages, i)}</td>
               <td className="profile-actions">
                 <button type="button" title="nach oben" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>

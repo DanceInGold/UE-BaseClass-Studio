@@ -9,6 +9,7 @@ import {
   removeStage,
   renderFlightStages,
   serializeFlightProfile,
+  bendCurve,
   smoothCurve,
   swapStages,
 } from '../src/flightStages.js';
@@ -76,10 +77,41 @@ describe('Flugprofil: Etappen und Tempo-Punkte', () => {
     expect(slope(99.9)).toBeCloseTo(slope(100.1), 1);
   });
 
+  it('Höhenkurve geht durch die Punkte, schießt nie darüber hinaus und ist mit Glättung 1 ohne Knick', () => {
+    const xs = [0, 100, 300, 400];
+    const ys = [0, 50, 50, 0];
+    for (const smooth of [[1, 1, 1, 1], [0.5, 0.5, 0.5, 0.5], [0, 0, 0, 0]]) {
+      xs.forEach((x, i) => expect(bendCurve(xs, ys, smooth, x)).toBeCloseTo(ys[i]!));
+      for (let x = 0; x <= 400; x += 2) {
+        const y = bendCurve(xs, ys, smooth, x);
+        expect(y).toBeGreaterThanOrEqual(-1e-9);
+        expect(y).toBeLessThanOrEqual(50 + 1e-9);
+      }
+    }
+    const px = [0, 100, 200];
+    const py = [0, 40, 100];
+    const slope = (smooth: number[], x: number) => (bendCurve(px, py, smooth, x + 0.01) - bendCurve(px, py, smooth, x - 0.01)) / 0.02;
+    expect(slope([1, 1, 1], 99.9)).toBeCloseTo(slope([1, 1, 1], 100.1), 1);
+    // Glättung 0: gerade Strecken mit Knick am Punkt
+    expect(slope([1, 0, 1], 99)).toBeCloseTo(0.4, 5);
+    expect(slope([1, 0, 1], 101)).toBeCloseTo(0.6, 5);
+    // kleinere Glättung: zwischen den Biegungen gerade
+    expect(bendCurve(px, py, [0.2, 0.2, 0.2], 50)).toBeCloseTo(20, 5);
+  });
+
+  it('liest die Glättung pro Etappe, Standard 1, begrenzt auf 0 bis 1', () => {
+    const p = parseFlightProfile(JSON.stringify({ stages: [
+      { name: 'A', ground: false, flexible: false, steer: 'Straight', length: 100, endHeight: 10 },
+      { name: 'B', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: 10, smooth: 0.3 },
+      { name: 'C', ground: false, flexible: false, steer: 'Destination', length: 100, endHeight: 0, smooth: 7 },
+    ], speeds: [] }));
+    expect(p.stages.map((s) => s.smooth)).toEqual([1, 0.3, 1]);
+  });
+
   it('erzeugt C++-Zeilen für Etappen und Tempo-Punkte', () => {
     const cpp = renderFlightStages(serializeFlightProfile(defaultFlightProfile()));
     expect(cpp.split('\n')).toHaveLength(DEFAULT_FLIGHT_STAGES.length + DEFAULT_SPEED_POINTS.length + 2);
-    expect(cpp).toContain('FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("InitialClimb"), false, false, EBcsStageSteer::Straight, 150000.f, 10000.f));');
+    expect(cpp).toContain('FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("InitialClimb"), false, false, EBcsStageSteer::Straight, 150000.f, 10000.f, 1.f));');
     expect(cpp).toContain('FlightSpeeds.Add(BcsAirTraffic::MakeSpeedPoint(2, 1.f, 15000.f));');
   });
 });

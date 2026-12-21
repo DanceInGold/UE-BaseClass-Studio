@@ -18,6 +18,8 @@ export interface FlightStage {
   length: number;
   /** cm. Vor dem Reiseflug über der Startbahn, danach über der Zielbahn, beim Reiseflug über der höheren der beiden. */
   endHeight: number;
+  /** 0 bis 1: wie breit die Höhenkurve am Ende der Etappe biegt. 1 = über die halbe kürzere Nachbar-Etappe, 0 = scharfer Knick. */
+  smooth: number;
 }
 
 /** Tempo an einer Stelle des Profils, unabhängig von den Etappengrenzen. */
@@ -38,13 +40,13 @@ export interface FlightProfileData {
 export const STAGE_STEER: StageSteer[] = ['Straight', 'Destination', 'Runway'];
 
 export const DEFAULT_FLIGHT_STAGES: FlightStage[] = [
-  { name: 'Takeoff', ground: true, flexible: false, steer: 'Runway', length: 80000, endHeight: 0 },
-  { name: 'InitialClimb', ground: false, flexible: false, steer: 'Straight', length: 150000, endHeight: 10000 },
-  { name: 'Climb', ground: false, flexible: false, steer: 'Destination', length: 800000, endHeight: 120000 },
-  { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: 120000 },
-  { name: 'Descent', ground: false, flexible: false, steer: 'Destination', length: 1000000, endHeight: 15000 },
-  { name: 'FinalApproach', ground: false, flexible: false, steer: 'Runway', length: 300000, endHeight: 0 },
-  { name: 'Rollout', ground: true, flexible: false, steer: 'Runway', length: 100000, endHeight: 0 },
+  { name: 'Takeoff', ground: true, flexible: false, steer: 'Runway', length: 80000, endHeight: 0, smooth: 1 },
+  { name: 'InitialClimb', ground: false, flexible: false, steer: 'Straight', length: 150000, endHeight: 10000, smooth: 1 },
+  { name: 'Climb', ground: false, flexible: false, steer: 'Destination', length: 800000, endHeight: 120000, smooth: 1 },
+  { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: 120000, smooth: 1 },
+  { name: 'Descent', ground: false, flexible: false, steer: 'Destination', length: 1000000, endHeight: 15000, smooth: 1 },
+  { name: 'FinalApproach', ground: false, flexible: false, steer: 'Runway', length: 300000, endHeight: 0, smooth: 1 },
+  { name: 'Rollout', ground: true, flexible: false, steer: 'Runway', length: 100000, endHeight: 0, smooth: 1 },
 ];
 
 export const DEFAULT_SPEED_POINTS: SpeedPoint[] = [
@@ -79,6 +81,7 @@ function parseStages(raw: unknown[]): { stages: FlightStage[]; legacySpeeds: num
     steer: STAGE_STEER.includes(s.steer as StageSteer) ? (s.steer as StageSteer) : 'Destination',
     length: num(s.length, 0),
     endHeight: num(s.endHeight, 0),
+    smooth: Math.min(num(s.smooth, 1), 1),
   }));
   return { stages, legacySpeeds: items.map((s) => num(s.endSpeed, 0)) };
 }
@@ -134,7 +137,7 @@ export function parseFlightProfile(value: unknown): FlightProfileData {
     const firstPost = stages.findIndex((s, i) => s.steer === 'Runway' && !s.ground && i > 0);
     const at = firstPost > 0 ? firstPost : stages.length;
     const before = stages[at - 1];
-    stages.splice(at, 0, { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: before?.endHeight ?? 120000 });
+    stages.splice(at, 0, { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: before?.endHeight ?? 120000, smooth: 1 });
     speeds = speeds.map((p) => (p.stage >= at ? { ...p, stage: p.stage + 1 } : p));
   }
   return { stages, speeds: normalizeSpeedPoints(speeds, stages.length) };
@@ -172,7 +175,7 @@ export function swapStages(profile: FlightProfileData, a: number, b: number): Fl
 
 /**
  * Glatte Kurve durch Punkte, die nie über einen Punkt hinausschießt (monotone kubische Interpolation, an den Enden und
- * an Hoch- und Tiefpunkten waagrecht). Gleich gerechnet wie EvalSmoothCurve im erzeugten Code.
+ * an Hoch- und Tiefpunkten waagrecht). Gleich gerechnet wie EvalSmoothCurve im erzeugten Code, dort für das Tempo.
  * `linear[i]` macht Abschnitt i gerade, sein Nachbarpunkt nimmt die Steigung der anderen Seite. `openEnds`: Enden und Punkte bei 0
  * nehmen die Steigung ihres Abschnitts (Tempo aus dem Stand).
  */
@@ -213,6 +216,49 @@ export function smoothCurve(xs: number[], ys: number[], x: number, linear: boole
   return (2 * t3 - 3 * t2 + 1) * ys[k]! + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * ys[k + 1]! + (t3 - t2) * m1;
 }
 
+/**
+ * Höhenkurve: gerade zwischen den Punkten, um jeden Punkt eine Biegung, deren halbe Breite `smooth[i]` mal die halbe
+ * kürzere Nachbarstrecke ist (0 = scharfer Knick, 1 = ganz rund). Läuft immer genau durch die Punkte, schießt nie
+ * darüber hinaus, an den Enden und an Hoch- und Tiefpunkten waagrecht. Gleich gerechnet wie EvalBendCurve im erzeugten Code.
+ */
+export function bendCurve(xs: number[], ys: number[], smooth: number[], x: number): number {
+  const n = xs.length;
+  if (n === 0) return 0;
+  if (n === 1 || x <= xs[0]!) return ys[0]!;
+  if (x >= xs[n - 1]!) return ys[n - 1]!;
+  let k = 0;
+  while (k < n - 2 && x > xs[k + 1]!) k++;
+  const secant = (i: number) => (ys[i + 1]! - ys[i]!) / (xs[i + 1]! - xs[i]!);
+  const slope = (i: number) => {
+    if (i <= 0 || i >= n - 1) return 0;
+    const a = secant(i - 1);
+    const b = secant(i);
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  const width = (i: number) => {
+    const share = Math.min(Math.max(smooth[i] ?? 1, 0), 1);
+    let shorter = Infinity;
+    if (i > 0) shorter = Math.min(shorter, xs[i]! - xs[i - 1]!);
+    if (i < n - 1) shorter = Math.min(shorter, xs[i + 1]! - xs[i]!);
+    return share * 0.5 * shorter;
+  };
+  const hermite = (x0: number, y0: number, m0: number, x1: number, y1: number, m1: number) => {
+    const w = x1 - x0;
+    const t = (x - x0) / w;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * m0 * w + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * m1 * w;
+  };
+  const line = secant(k);
+  const x0 = xs[k]!;
+  const x1 = xs[k + 1]!;
+  const after = width(k);
+  const before = width(k + 1);
+  if (x < x0 + after) return hermite(x0, ys[k]!, slope(k), x0 + after, ys[k]! + line * after, line);
+  if (x > x1 - before) return hermite(x1 - before, ys[k + 1]! - line * before, line, x1, ys[k + 1]!, slope(k + 1));
+  return ys[k]! + line * (x - x0);
+}
+
 /** Tempo an Profilposition x (cm) bei gegebenen Etappenanfängen; die Kurve läuft wie im Code durch die Quadrate. */
 export function speedAt(profile: FlightProfileData, starts: number[], lengths: number[], x: number): number {
   const pts = profile.speeds
@@ -241,7 +287,7 @@ export function renderFlightStages(value: unknown): string {
   const profile = parseFlightProfile(value);
   const lines = ['FlightStages.Reset();'];
   for (const s of profile.stages) {
-    lines.push(`FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("${stageName(s.name)}"), ${s.ground}, ${s.flexible}, EBcsStageSteer::${s.steer}, ${f(s.length)}, ${f(s.endHeight)}));`);
+    lines.push(`FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("${stageName(s.name)}"), ${s.ground}, ${s.flexible}, EBcsStageSteer::${s.steer}, ${f(s.length)}, ${f(s.endHeight)}, ${f(s.smooth)}));`);
   }
   lines.push('FlightSpeeds.Reset();');
   for (const p of profile.speeds) {

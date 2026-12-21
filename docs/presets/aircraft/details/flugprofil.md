@@ -12,7 +12,7 @@ Im Schritt *Funktionen* zeigt die App beim Baustein *Flugzeug: Flugphasen* den G
 | unten: **+** | an einer Kante klicken | neue Etappe an dieser Stelle |
 | Mitte: Tempo | grünen Punkt frei ziehen, ins Feld klicken = neuer Punkt, Doppelklick = löschen | Tempo an genau dieser Stelle |
 | oben: Höhe | Punkt hoch oder runter | Höhe am Ende der Etappe |
-| Tabelle *Etappe* | Name, Lenkung, Boden, Zahlen, ↑ ↓ + ✕ | alles genau, Reihenfolge, löschen |
+| Tabelle *Etappe* | Name, Lenkung, Boden, Zahlen, Glättung, ↑ ↓ + ✕ | alles genau, Reihenfolge, löschen |
 | Tabelle *Tempo-Punkt* | Etappe, Stelle in %, Tempo, ✕, **+ Tempo-Punkt** | Tempo-Punkte genau setzen |
 
 Farbe der Balken: hellblau *Geradeaus*, blau *Zum Ziel*, orange *Bahnachse*, grau *Boden*, gestrichelt der Reiseflug. Die Linien zeigen die Kurven, denen das Flugzeug folgt.
@@ -23,7 +23,7 @@ Höhe und Tempo sind glatte Kurven über die ganze Strecke. Das Flugzeug folgt i
 
 | Kurve | läuft durch | Eigenschaft |
 |---|---|---|
-| Höhe | Start und das Ende jeder Etappe | kein Knick an Etappengrenzen, schießt nie über einen Punkt hinaus, flach an Hoch- und Tiefpunkten |
+| Höhe | Start und das Ende jeder Etappe, genau | zwischen den Punkten gerade, um jeden Punkt eine Biegung so breit wie die [Glättung](#glättung) der Etappe; schießt nie über einen Punkt hinaus, flach an Hoch- und Tiefpunkten |
 | Tempo | die Tempo-Punkte, unabhängig von den Etappen | zwischen zwei Punkten gleichmäßig beschleunigen oder bremsen, auch aus dem Stand; vor dem ersten und nach dem letzten Punkt bleibt das Tempo |
 | Kurs | Steuerpunkt der Etappe | Drehrate wächst mit `TurnAcceleration` an und läuft vor dem neuen Kurs aus, auch am Boden |
 | Neigung | Richtung der Flugbahn | folgt der Höhenkurve, springt nie |
@@ -48,8 +48,26 @@ Der Reiseflug hat keine feste Länge. Er wächst oder schrumpft mit der Strecke,
 | **Boden** | rollt auf der Bahn. Gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | **Länge** | Strecke der Etappe |
 | **Höhe am Ende** | vor dem Reiseflug über der Startbahn, danach über der Zielbahn, Reiseflug über der höheren |
+| **Glättung** | wie rund die Höhenkurve am Ende der Etappe biegt, siehe [Glättung](#glättung) |
 
 Kurze Strecke: Passen die festen Etappen nicht hinein, kürzt das Flugzeug beim Start alle Etappen in der Luft samt Höhen im gleichen Verhältnis. Steig- und Sinkwinkel bleiben dabei gleich, der Reiseflug wird niedriger.
+
+## Glättung
+
+Die Höhenkurve läuft immer genau durch jeden Höhenpunkt. Die Glättung der Etappe bestimmt, wie breit die Biegung um ihren Endpunkt ist.
+
+| Glättung | Biegung um den Punkt | passt für |
+|---|---|---|
+| 100 % (Standard) | über die halbe kürzere Nachbar-Etappe, dazwischen nahtlos | weiche Übergänge, lange Etappen |
+| 30–60 % | kurz vor und nach dem Punkt, sonst gerade Strecke mit festem Steig- oder Sinkwinkel | starke Knicke im Graphen, die trotzdem sauber aussehen sollen |
+| 0 % | keine, scharfer Knick | bewusst harte Wechsel |
+
+```mermaid
+flowchart LR
+    A[Punkt davor] -- gerade --> B((Biegung<br/>Breite = Glättung)) -- gerade --> C[Punkt danach]
+```
+
+Im Details-Panel ist es `Smoothness` (0 bis 1) in jeder Etappe von `FlightStages`. Der Graph in der App zeigt die Kurve genau so, wie das Flugzeug sie fliegt.
 
 ## Tempo-Punkte
 
@@ -75,19 +93,26 @@ Kurz vor dem Anflugpunkt fädelt das Flugzeug auf die verlängerte Bahnachse ein
 
 ## Senkrecht starten und landen
 
-Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einrichtung.md#senkrechte-landeplätze-helikopter), gelten die Boden-Etappen dort senkrecht.
+Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einrichtung.md#senkrechte-landeplätze-helikopter), steigt oder sinkt das Flugzeug dort senkrecht um `VerticalHeight`. Die Länge jeder Etappe bleibt immer die Strecke über Grund, auch am senkrechten Platz.
 
-| Etappe | am senkrechten Platz |
+| Teil | am senkrechten Platz |
 |---|---|
-| Boden am Anfang | steigt senkrecht, Länge = Höhe, Tempo-Punkte darin = Steiggeschwindigkeit |
-| Etappen nach dem Reiseflug | fliegen zum Punkt über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
-| Boden am Ende | sinkt senkrecht auf den Platz, Länge = Höhe des Punkts darüber |
+| Start | steigt senkrecht auf `VerticalHeight` (3000 cm), weich mit `VerticalRate` (500 cm/s) und `VerticalAcceleration` (200 cm/s²) |
+| Übergang | ab der Hälfte des Steigens beginnt der Flug nach vorne mit dem Tempo des Graphen, das Steigen läuft dabei aus |
+| Boden-Etappen am Anfang | fliegen waagrecht in `VerticalHeight` über ihre Länge, Tempo-Punkte darin = Tempo nach vorne |
+| Etappen in der Luft | nie tiefer als `VerticalHeight` über dem Platz |
+| Etappen nach dem Reiseflug | fliegen zum Punkt `VerticalHeight` über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
+| Landung | über dem Punkt sinkt es senkrecht auf den Platz, Rest daneben und Tempo laufen dabei weich aus. Die Boden-Etappen am Ende zeigen nur den Namen |
 
-Übergang nach dem senkrechten Steigen: Das Tempo nach vorne wächst von 0 an (höchstens 3 m/s²), die Steigrate läuft weich aus. Die dabei gewonnene Höhe bleibt und geht über die folgende Etappe in deren Höhenkurve über. Die Höhenkurve beginnt dort gleich mit der Steigung der Etappe, also ohne Zwischenstück in der Waagrechten.
+```mermaid
+flowchart LR
+    P[Platz] -- "senkrecht<br/>VerticalHeight" --> H[Höhe erreicht]
+    H -- "Boden-Etappen:<br/>Länge = Strecke" --> I[InitialClimb ...]
+```
 
-Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn, am senkrechten Platz also nach oben bzw. unten. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
+Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn, beim senkrechten Steigen also nach oben bzw. unten. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
 
-Beispiel Helikopter: `bPitchWithFlightPath` aus, *Takeoff* Länge 30 m, Tempo-Punkte 0 am Beginn, 5 m/s in der Mitte, 0,5 m/s am Ende. *Rollout* Länge 30 m, Tempo-Punkt 0 am Ende. Die Etappe davor endet mit einem Tempo-Punkt nahe 0, damit er über dem Platz anhält.
+Beispiel Helikopter: `bPitchWithFlightPath` aus, `VerticalHeight` 30 m, *Takeoff* Länge 50 m mit Tempo-Punkten 0 am Beginn und 10 m/s am Ende. Die letzte Etappe in der Luft endet mit einem Tempo-Punkt nahe 0, damit es über dem Platz anhält.
 
 ## Werte auf 0
 
@@ -117,11 +142,13 @@ Meldet die App beim Flugzeug *veraltete Parameter* (z. B. `limitsFromProfile` od
 | Problem | Prüfen |
 |---|---|
 | Blueprint fliegt nicht wie der Graph | `FlightStages` und `FlightSpeeds` auf Standard zurücksetzen |
-| Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt den Namen über dem Flugzeug, `bcs.Aircraft.List` im Log mit Profilposition und Länge des Reiseflugs |
+| Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt über dem Flugzeug *Etappe (Phase)*, z. B. `InitialClimb (Climb)`. Die [Phase](flugphasen.md#wann-welche-phase-beginnt) ist gröber: alle Etappen in der Luft vor dem Reiseflug heißen `Climb`, auch eine, die sinkt. `bcs.Aircraft.List` nennt Etappe, Profilposition und Länge des Reiseflugs |
+| Höhenpunkte werden nicht erreicht | Log auf *short trip, stages in the air shortened* prüfen: bei kurzer Strecke schrumpfen Etappen und Höhen. Sonst Glättung der Etappe kleiner stellen, die Kurve läuft aber immer durch die Punkte |
 | Flugzeug rührt sich kaum | `FlightSpeeds` leer (Warnung im Log) oder alle Punkte auf 0 |
 | Beschleunigung zu heftig | Tempo-Punkte weiter auseinander ziehen, z. B. Punkt am Ende von *InitialClimb* in die Mitte von *Climb* |
 | Kurve zu ruckartig | `TurnAcceleration` kleiner, z. B. 4 |
-| Übergang vom Senkrechtflug dauert lange oder steigt zu weit | am Ende der senkrechten Etappe einen kleineren Tempo-Punkt setzen: das Steigen läuft dort aus, während das Vorwärtstempo mit höchstens 3 m/s² wächst |
+| steigt am senkrechten Platz zu lange gerade nach oben | `VerticalHeight` kleiner. Die Länge der *Takeoff*-Etappe ist dort Strecke nach vorne, keine Höhe |
+| Übergang vom Senkrechtflug zu ruckartig | `VerticalAcceleration` kleiner, erster Tempo-Punkt von *Takeoff* auf 0 |
 | beim Start falsch ausgerichtet oder geneigt | *Ausrichtung am Start* (`StartHeading`) auf die Socket-Achse stellen, entlang der die Nase zeigen soll (X, −X, Y, −Y, Z, −Z), oder *zum Ziel*. Von der Neigung der Achse dreht die Nase in 3 s weich zur Flugbahn. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |

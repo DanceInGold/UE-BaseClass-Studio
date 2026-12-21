@@ -42,8 +42,8 @@ Zeigt der Pfeil trotz `RunwayAxis` Z waagrecht: Die Z-Achse des Sockets liegt im
 
 | Am Platz | Flugzeug |
 |---|---|
-| Start | Boden-Etappen am Anfang steigen senkrecht, ihre Länge ist die Höhe |
-| Landung | fliegt zum Punkt über dem Platz, die Boden-Etappen am Ende sinken senkrecht |
+| Start | steigt senkrecht um `VerticalHeight`, dann fliegen die Boden-Etappen am Anfang waagrecht in dieser Höhe, ihre Länge bleibt die Strecke |
+| Landung | fliegt zum Punkt `VerticalHeight` über dem Platz, sinkt von dort senkrecht |
 | Ausrichtung beim Start | Socket-X-Achse waagrecht, sonst Y |
 
 Etappen dafür einstellen: [Flugprofil › Senkrecht starten und landen](../../aircraft/details/flugprofil.md#senkrecht-starten-und-landen).
