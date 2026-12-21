@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 6,
+  "version": 7,
   "id": "tc_queue",
   "label": "Inhalt: Aufgaben-Warteschlange",
   "beschreibung": "Bedienung der Aufgaben-Warteschlange des Terminals (tm_queue): Eintrag aus dem Erfassungssystem übernehmen, Anzahl Aktivierungen mit - und + einstellen, Aufgabe bestätigen, dann starten oder weitere Aufgaben anlegen. Die Liste zeigt jede Aufgabe mit Zählung und Zustand, Knöpfe verschieben sie nach oben oder unten oder entfernen sie. Zeichnet selbst, optional zusätzlich als Text QueueListText im Layout. Den gewählten Eintrag liest er vom eigenen Terminal oder wahlweise von einem anderen Terminal (per Tag, Name oder Referenz), z. B. Aufgabenliste auf einem Bildschirm, Karte auf einem anderen. Alle Knöpfe gibt es auch als Blueprint-Funktion.",
@@ -20,7 +20,8 @@
     "tc_camera",
     "tc_values",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "lokal",
