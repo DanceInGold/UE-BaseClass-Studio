@@ -46,6 +46,9 @@ flowchart LR
 | `RunwayColumns` | 4 | höchstens so viele Bahnen nebeneinander, dann die nächste Reihe. Reihen ergeben sich aus der Zahl der Bahnen |
 | `AirportRunwayColumns` | leer | eigene Spaltenzahl pro Flughafen, Schlüssel wie in `AtcNames` (Mesh-Component oder Actor) |
 | `RunwayButtonLines` | 3.2 | Höhe eines Knopfs in Schriftzeilen |
+| `RunwayGroupColumns` | leer | größerer Abstand nach diesen Spalten (ab 1), z. B. `2`: vier Spalten als zwei Paare |
+| `RunwayGroupRows` | leer | größerer Abstand nach diesen Reihen (ab 1) |
+| `RunwayGroupGap` | 1.5 | dieser Abstand in Schriftgrößen |
 
 Alles unter *Tower › Runways*. Zustand jeder Bahn unter ihrem Namen:
 
@@ -76,6 +79,26 @@ Platzhalter: `{Number}`, `{Row}`, `{Column}`, `{Socket}`. Die Namen gelten auch 
 | `AtcPickRunwayText` | *click a runway on the tower* | Start, solange noch keine Bahn kam |
 
 Auf einem anderen Bildschirm: Zeile in `Exchange Inputs` mit `Channel` = `StartRunway` und `SourceTag` oder `SourceName` des Raster-Bildschirms ([Datenaustausch](datenaustausch.md)).
+
+## Mehrere Bildschirme
+
+```mermaid
+flowchart LR
+    RA["🛫 Raster<br/>Terminal A"] -- StartRunway --> QA["🛫 Warteschlange A"]
+    RB["🛫 Raster<br/>Terminal B"] -- StartRunway --> QB["🛫 Warteschlange B"]
+    QA <-- "gleicher Tag: eine Warteschlange" --> QB
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class RA,RB,QA,QB s
+```
+
+| Aufbau | Was passiert |
+|---|---|
+| Raster und Warteschlange auf jedem Terminal, Terminals mit gleichem Tag (z. B. `TowerScreen`) | jede Warteschlange zeigt dieselben Flüge. Die älteste führt sie und startet die Flugzeuge, die anderen geben ihre Knöpfe an sie weiter |
+| eine Warteschlange, mehrere Raster mit demselben Tag | eine Zeile in `Exchange Inputs` mit diesem `SourceTag` liest **alle** Raster, jeder Klick zählt, egal in welcher Reihenfolge |
+| eine Bahn wird von mehreren abgeglichenen Warteschlangen gelesen | wird trotzdem nur einmal ein Flug, jeder Klick hat eine eigene Nummer |
+
+Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag` (*Content › Exchange*), eigene Gruppe: `SyncTag`. Prüfen: `bcs.TerminalTower.List` zeigt *queue runs here* oder *shown from leader …* und die Zeile *sync*.
 
 ## Einrichten
 

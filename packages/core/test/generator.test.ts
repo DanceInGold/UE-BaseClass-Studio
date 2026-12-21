@@ -760,7 +760,7 @@ describe('Preset Terminal-Inhalt', () => {
     expect(map.cpp).toContain('AddMapChannels(OutOutputs, OutInputs);');
     expect(map.cpp).not.toContain('AddQueueChannels');
     // Inhalte lesen ihre Exchange Inputs bei jedem Auffrischen, ein genommener Actor wird gezeigt
-    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateExchangeInputs\(\);/);
+    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
     expect(map.cpp).toContain('if (ReceivedActor.IsValid())');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Exchange")');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Send")');
