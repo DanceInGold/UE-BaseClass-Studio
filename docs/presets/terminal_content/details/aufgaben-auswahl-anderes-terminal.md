@@ -49,6 +49,8 @@ flowchart TD
 
 Zwei Bildschirme mit verschiedenen Quellen: je ein Widget Blueprint des Aufgaben-Inhalts. Oder per Blueprint `SetSelectionSourceTerminal` mit dem Widget aus *Get User Widget Object* der Widget Component.
 
+Andere Daten von anderen Bildschirmen, z. B. den Eintrag direkt setzen: Kanal `Entry` per `ExchangeInputs` ([Datenaustausch](datenaustausch.md)).
+
 ## Was man sieht
 
 | Anzeige | Bedeutung |
