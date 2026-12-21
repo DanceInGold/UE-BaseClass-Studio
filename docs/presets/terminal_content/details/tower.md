@@ -114,6 +114,7 @@ Jeder Text unter *Tower › Texts*, Standard englisch. `{Seconds}`, `{Count}` un
 | Statuszeile | `AtcRunningFormat`, `AtcRunwayBlockedFormat`, `AtcStoppedFormat`, `AtcNoAirportText`, `AtcNoAircraftClassText`, `AtcNoMainBaseText`, `AtcMoreFormat` |
 | Raster | `AtcRunwayFreeText` (*free*), `AtcRunwayQueuedText` (*in the queue*), `AtcPickRunwayText` (*click a runway on the tower*) |
 | Flüge | `AtcWaitingText`, `AtcCooldownFormat` (*free in {Seconds} s*), `AtcPhaseTexts` (eine Zeile pro Phase), `AtcNoAircraftClassNote`, `AtcSpawnFailedNote`, `AtcNoAircraftNote`, `AtcPlanRefusedNote` |
+| Bahnen nach Platz im Raster | `AtcRunwayNameFormat`, z. B. `RWY {Number}`, Platzhalter `{Number}`, `{Row}`, `{Column}`, `{Socket}` ([mehr](tower-startbahnen.md#namen-der-bahnen)) |
 | Namen | `AtcNames`: Schlüssel Flughafen, Socket, `Flughafen/Socket`, Actor-Name oder Actor-Tag. Fehlt er, steht der Name selbst da |
 
 Aus Blueprints: `GetAtcName`, `GetRunwayText`, `GetActorText`, `GetPhaseText`, `GetFlightStateText`.

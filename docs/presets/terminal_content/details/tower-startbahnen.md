@@ -47,7 +47,7 @@ flowchart LR
 | `AirportRunwayColumns` | leer | eigene Spaltenzahl pro Flughafen, Schlüssel wie in `AtcNames` (Mesh-Component oder Actor) |
 | `RunwayButtonLines` | 3.2 | Höhe eines Knopfs in Schriftzeilen |
 
-Alles unter *Tower › Runways*. Name einer Bahn aus `AtcNames`, Zustand darunter:
+Alles unter *Tower › Runways*. Zustand jeder Bahn unter ihrem Namen:
 
 | Zustand | Farbe | Text (*Tower › Texts*) | Klickbar |
 |---|---|---|:-:|
@@ -55,6 +55,17 @@ Alles unter *Tower › Runways*. Name einer Bahn aus `AtcNames`, Zustand darunte
 | Cooldown | `AtcDimColor` | `AtcCooldownFormat` (*free in {Seconds} s*) | ✓ |
 | wartet in einer Warteschlange | `AtcFlyingColor` | `AtcRunwayQueuedText` (*in the queue*) | nur mit `bOneFlightPerRunway` aus |
 | zuletzt geklickt | dicker Rahmen | | ✓ |
+
+## Namen der Bahnen
+
+| Weg | Einstellung (*Tower › Texts*) | Ergebnis |
+|---|---|---|
+| fester Präfix + Platz im Raster | `AtcRunwayNameFormat` = `RWY {Number}` | *RWY 1*, *RWY 2* … je Flughafen in Lesereihenfolge |
+| Reihe und Spalte | `AtcRunwayNameFormat` = `{Row}-{Column}` | *1-1*, *1-2*, *2-1*. Hängt von `RunwayColumns` ab |
+| jede Bahn einzeln | `AtcNames`, Schlüssel `Socket` oder `Flughafen/Socket` | eigener Name. `Flughafen/Socket` gewinnt auch gegen das Format |
+| nichts | | Socket-Name |
+
+Platzhalter: `{Number}`, `{Row}`, `{Column}`, `{Socket}`. Die Namen gelten auch in der Warteschlange und in den Listen. Blueprint: `GetRunwayGridNumber`.
 
 ## Warteschlange
 
