@@ -34,6 +34,7 @@ public:
 	bool SetActorLocation(const FVector&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }
 	bool HasAuthority() const { return true; }
 	bool ActorHasTag(FName) const { return false; }
+	TArray<FName> Tags;
 	template <typename T>
 	T* FindComponentByClass() const
 	{

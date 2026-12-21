@@ -52,6 +52,7 @@ Nach *Confirm* bleibt die Anzahl stehen, der nächste Eintrag kommt aus der näc
 | `QueueFont`, `QueueFontSize` | Roboto, 14 | Schrift |
 | `TextColor`, `DimColor`, `ButtonColor`, `RunningColor`, `DoneColor` | | *Queue › Colors* |
 | `TakeEntryText`, `ConfirmText`, `RunText`, `StopText`, `ClearDoneText` | englisch | *Queue › Texts* |
+| `NewTaskText`, `SelectEntryText`, `SelectEntryOnFormat`, `SourceNotFoundFormat`, `SelectedFormat`, `NoQueueText`, `MoreFormat` (`{Name}`, `{Count}`), `TaskStateTexts` pro Zustand | englisch | *Queue › Texts* |
 | `SelectionSourceTag`, `SelectionSourceName` | leer | Auswahl von einem anderen Terminal, *Queue › Selection*. Leer: eigenes Terminal |
 
 Eigenes Layout: ein Text `QueueListText` bekommt neue Aufgabe, Status und eine Zeile pro Aufgabe. Eigene Liste: `GetQueueTasks` oder Event `OnQueueUpdated`.

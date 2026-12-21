@@ -74,12 +74,12 @@ flowchart LR
 | [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
 | [❤️ Lebenspunkte](../health/README.md) | HELM, Live-Status | `DamagedBelow` |
 | [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
-| [🛬 Flughafen](../airport/README.md) | Tower: alle Bahnen, Start von der Hauptbasis | `bMainBase` |
+| [🛬 Flughafen](../airport/README.md) | Tower: alle Bahnen, Start von der Hauptbasis, Cooldown pro Bahn | `bMainBase`, `RunwayCooldown` |
 | [✈️ Flugzeug](../aircraft/README.md) | Tower spawnt es und übergibt den Flugplan | `AircraftClass` |
 
 ## Bausteine
 
-Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für einen anderen Typ in der App *Kontaktkarte* aus- und den gewünschten einschalten.
+Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder Inhalt zeigt nur einstellbare Texte: alles mit Namen steht unter *<Kategorie> › Texts*. Für einen anderen Typ in der App *Kontaktkarte* aus- und den gewünschten einschalten.
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
@@ -92,7 +92,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
 | **Inhalt: Anzeigen** `tc_gauges` | | `Gauges`: pro Anzeige Wert, Quelle, Typ (*Rotation*, *Bar*, *Text*, *Lamp*), `ZeroAngle`, eigene `Symbols`. `GetGaugeStates`, `GetGaugeAngle`, `AddGauge`, `SetGaugeOverride`. Layout optional: Bereiche per `Area`, Widgets per `LayoutWidget` |
 | **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Auswahl von einem anderen Terminal: `SelectionSourceTag`, `SelectionSourceName`, `SetSelectionSourceTerminal`. Layout optional `QueueListText` |
-| **Inhalt: Tower (Flugverkehr)** `tc_atc` | | Knöpfe *<*, *>*, *-*, *+*, *Add flight*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `AircraftClass`, `ChangeStartAirport`, `ChangeDestination`, `AddFlight`, `RunFlights`, `LaunchFlight`, `GetFlights`, Event `OnFlightLaunched`. Layout optional `AtcListText` |
+| **Inhalt: Tower (Flugverkehr)** `tc_atc` | | Knöpfe *<*, *>*, *-*, *+*, *Add flight*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `AircraftClass`, `bOneFlightPerRunway`, `ChangeStartAirport`, `ChangeDestination`, `AddFlight`, `AddFlightTo`, `RunFlights`, `LaunchFlight`, `GetFlights`, Event `OnFlightLaunched`. Ziel als Actor: `SetDestinationAirport`, Schnittstelle `BcsDestinationSource`, `DestinationSourceTag`. Namen `AtcNames`. Layout optional `AtcListText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | Statuszeile pro Inhalt, `Log<Kurzname>()` |
 
 ## Einstellungen
@@ -115,6 +115,10 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
 | Anzahl einer neuen Aufgabe, Schritt von - und + | `DefaultActivations` (5), `ActivationStep` (1) | *Queue* |
 | Flugzeug des Towers, Wartezeit eines neuen Flugs | `AircraftClass`, `DefaultDelay` (10 s), `DelayStep` (5 s) | *Tower* |
+| Tower: jede Startbahn mehrmals in die Warteschlange | `bOneFlightPerRunway` (an) aus | *Tower* |
+| Tower: Zielflughafen von einem anderen Bildschirm | `DestinationSourceTag`, `DestinationSourceName`, `DestinationField` (`DestinationAirport`) | *Tower › Destination* |
+| jedes angezeigte Wort ändern, z. B. *Start airport* | `FText`-Properties, Platzhalter wie `{Seconds}` | *Tower › Texts*, *Helm › Texts*, *Queue › Texts*, *Map › Texts*, *Navigation › Texts*, *Status › Texts*, *Camera › Texts*, *Values › Texts*, *Gauges › Texts* |
+| Namen von Flughäfen und Bahnen im Tower | `AtcNames` | *Tower › Texts* |
 | Aufgaben mit eigenen Knöpfen | `bDrawQueue` aus, Blueprint-Funktionen unter *Queue* | *Queue* |
 | Aufgabenliste auf einem Bildschirm, Auswahl auf der Karte eines anderen | `SelectionSourceTag` oder `SelectionSourceName` (leer = eigenes Terminal), zur Laufzeit `SetSelectionSourceTerminal` | *Queue › Selection* |
 
@@ -135,6 +139,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Für 
 | `bcs.TerminalTasks.Source [show\|own\|Name\|tag=Tag]` | woher die Auswahl kommt, eigenes Terminal oder anderes per Name oder Tag |
 | `bcs.TerminalTower.AddFlight [Sekunden]` | Flug mit der aktuellen Auswahl in die Warteschlange |
 | `bcs.TerminalTower.Flights <run\|stop\|clear\|launch\|scan\|next>` | Warteschlange starten, anhalten, aufräumen, ersten Flug sofort, Flughäfen suchen, nächstes Ziel |
+| `bcs.TerminalTower.Destination <ActorName\|clear>` | Actor als Zielflughafen übergeben, *clear* zurück |
 | `bcs.TerminalGauges.Set <Nr\|all> <Wert\|off>` | Testwert statt Quelle, z. B. Nullwinkel und Symbole prüfen ohne fahrendes Schiff |
 | `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, Karte mit Klickradius, HELM mit Kurs, Fahrt, Ruder, Krängung, Anzeigen mit Rahmen, Wert und Winkel |
 
@@ -151,6 +156,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | [Anzeigen](details/anzeigen.md) | Drehung mit Nullwinkel und eigenen Symbolen, Balken, Text, Lampe, Beispiele Krängung und Ruder |
 | [Aufgaben](details/aufgaben.md) | Knöpfe, Farben, Einrichtung im Fenster mit dem Live-Status |
 | [Aufgaben: Auswahl von einem anderen Terminal](details/aufgaben-auswahl-anderes-terminal.md) | Aufgabenliste auf einem Bildschirm, Karte auf einem anderen |
-| [Tower](details/tower.md) | Flüge planen und nacheinander starten, Einrichtung, Fehlersuche |
+| [Tower](details/tower.md) | Flüge planen und nacheinander starten, Cooldown, Texte, Einrichtung, Fehlersuche |
+| [Tower: Zielflughafen übergeben](details/tower-zielflughafen.md) | Ziel als beliebiger Actor, auch von einem anderen Bildschirm |
 | [Eigene Bilder](details/eigene-bilder.md) | Symbole durch eigene Texturen ersetzen |
 | [Setup im ShipTest](../terminal/details/setup-shiptest.md) | HELM und Live-Status am Bildschirm der Brücke |

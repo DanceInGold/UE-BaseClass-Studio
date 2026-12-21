@@ -67,6 +67,9 @@ public:
 	bool StartsWith(const FString&) const { return false; }
 	bool MatchesWildcard(const FString&, ESearchCase::Type SearchCase = ESearchCase::IgnoreCase) const { return false; }
 	FString RightChop(int32) const { return FString(); }
+	FString RightPad(int32) const { return *this; }
+	FString ToUpper() const { return *this; }
+	friend FString operator+(const FString& A, const FString&) { return A; }
 	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }
 };
@@ -108,6 +111,7 @@ class FText
 public:
 	static FText FromString(const FString&) { return FText(); }
 	static FText FromName(const FName&) { return FText(); }
+	static const FText& GetEmpty() { static const FText Empty; return Empty; }
 	FString ToString() const { return FString(); }
 	bool IsEmpty() const { return true; }
 	template <typename T>
@@ -116,6 +120,25 @@ public:
 		static_assert(std::is_arithmetic_v<T>, "AsNumber braucht eine Zahl");
 		return FText();
 	}
+	/** In Unreal mit FFormatNamedArguments, einer TMap<FString, FFormatArgumentValue>. */
+	template <typename ArgsT>
+	static FText Format(const FText&, const ArgsT&) { return FText(); }
+};
+
+/** Wert eines benannten Arguments von FText::Format: Zahl oder Text. */
+struct FFormatArgumentValue
+{
+	FFormatArgumentValue(int32) {}
+	FFormatArgumentValue(float) {}
+	FFormatArgumentValue(double) {}
+	FFormatArgumentValue(const FText&) {}
+};
+
+/** In Unreal TMap<FString, FFormatArgumentValue>. */
+class FFormatNamedArguments
+{
+public:
+	void Add(const FString&, const FFormatArgumentValue&) {}
 };
 
 struct FQuat;
@@ -387,12 +410,24 @@ public:
 };
 
 template <typename K, typename V>
+struct TPair
+{
+	K Key;
+	V Value;
+};
+
+template <typename K, typename V>
 class TMap
 {
 public:
+	TMap() = default;
+	TMap(std::initializer_list<TPair<K, V>>) {}
 	void Add(const K&, const V&) {}
 	V* Find(const K&) { return nullptr; }
 	const V* Find(const K&) const { return nullptr; }
+	int32 Remove(const K&) { return 0; }
+	void Reset() {}
+	int32 Num() const { return 0; }
 };
 
 template <typename T>

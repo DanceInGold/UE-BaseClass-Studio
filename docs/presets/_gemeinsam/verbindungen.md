@@ -45,6 +45,7 @@ flowchart LR
 | Spielfigur | Terminal-Platz | Taste E | `InteractDistance` an der Figur, `InteractionRadius` am Platz |
 | Terminal-Platz | Schiffsbewegung | Tasten, Steuerung | `ControlFilter` am Platz. Ziel muss `IBcsControllable` erfüllen |
 | beliebige Klasse | Anzeige und alles mit *Werte lesen von …* | `Data`-Struct der Quelle | Quelle in der App, im Editor `SourceActor` oder `SourceActorClass` |
+| beliebiger Bildschirm | Tower-Terminal | Zielflughafen als Actor | `DestinationSourceTag` am Tower, Quelle mit Schnittstelle `BcsDestinationSource` oder Variable `DestinationAirport` |
 | Systeme | Energie | Last | `RegisterLoad(Delta)`, Höhe über `PowerDraw` am System |
 
 ## Beispiel: Schiff mit Brücke
@@ -76,3 +77,6 @@ Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
 | `IBcsTerminalHost` | Terminal | Auswahl, Quellen, Fensterwechsel für die Inhalte |
 | `IBcsTerminalContent` | Terminal-Inhalt | Auffrischen, sichtbar, Tasten |
 | `IBcsCameraSource` | jede Klasse mit *Kamera für Terminal* | Kamerabild für die Kamerasicht |
+| `IBcsAirport` | Flughafen | Landebahnen, Hauptbasis, Cooldown pro Bahn (`StartBcsRunwayCooldown`, `GetBcsRunwayCooldownLeft`) |
+| `IBcsAircraft` | Flugzeug | `StartBcsFlight`, `GetBcsFlightPhase` |
+| `BcsDestinationSource` | beliebiges Widget oder Actor, auch in Blueprint | `GetBcsDestinationAirport`: Zielflughafen für das Tower-Terminal ([mehr](../terminal_content/details/tower-zielflughafen.md)) |
