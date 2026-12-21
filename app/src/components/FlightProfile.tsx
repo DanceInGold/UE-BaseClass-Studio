@@ -479,7 +479,7 @@ export function FlightProfile({ values, onChange }: {
 
       <table className="profile-table">
         <thead>
-          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th title="Wie rund die Flugbahn am Ende der Etappe biegt: 100 % über die halbe kürzere Nachbarlinie, 0 % scharfer Knick">Glättung (%)</th><th title="Kurven-Pin: die Etappe fliegt einen Bogen, den der Pin im Graphen formt">Kurve</th><th>ergibt</th><th /></tr>
+          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th title="Länge der Anfasser am Ende der Etappe: 100 % ganzer Bogen, 0 % scharfer Knick im Punkt. Übergänge sind sonst immer ohne Knick">Glättung (%)</th><th title="Kurven-Pin: die Etappe fliegt einen Bogen, den der Pin im Graphen formt">Kurve</th><th>ergibt</th><th /></tr>
         </thead>
         <tbody>
           {stages.map((st, i) => (

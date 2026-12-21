@@ -79,7 +79,7 @@ flowchart LR
 | Etappen, Höhen und Tempo auf einen Blick | Graph *Flugprofil* in der App, Schritt *Funktionen* | App |
 | Etappe einfügen, löschen, verschieben | **+** im Graphen oder in der Tabelle, ✕, ↑ ↓ | App |
 | Länge und Höhe einer Etappe | Pin bzw. Punkt ziehen oder Zahl eintippen | App, Feintuning in `FlightStages` *Aircraft › Profile* |
-| Flugbahn an einem Punkt runder oder kantiger | Spalte *Glättung* (100 %, 0 % = Knick) | App, `Smoothness` in `FlightStages` |
+| Flugbahn an einem Punkt runder oder kantiger | Spalte *Glättung* (100 %, 0 % = Knick im Punkt) | App, `Smoothness` in `FlightStages` |
 | ganze Etappe als Bogen statt gerade | [Kurven-Pin](details/flugprofil.md#kurven-pin): Doppelklick in die Höhe, rote Raute ziehen | App, `bCurve`, `CurveAt`, `CurveHeight` in `FlightStages` |
 | wann welches Tempo erreicht ist | grüne Tempo-Punkte frei ziehen, ins Tempo-Feld klicken für einen neuen | App, Feintuning in `FlightSpeeds` *Aircraft › Profile* |
 | Etappe fliegt geradeaus, zum Ziel oder auf die Bahn | Spalte *Lenkung* | App |

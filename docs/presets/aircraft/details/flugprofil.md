@@ -24,7 +24,7 @@ Die Höhenpunkte ergeben eine Flugbahn, das Flugzeug fliegt sie genau ab und zei
 
 | Kurve | läuft durch | Eigenschaft |
 |---|---|---|
-| Flugbahn | Start und das Ende jeder Etappe | gerade Linien zwischen den Punkten, bei Länge 0 senkrecht; um jeden Punkt eine Biegung so breit wie die [Glättung](#glättung) der Etappe |
+| Flugbahn | Start und das Ende jeder Etappe, genau | ohne Knick durch jeden Punkt, Bogen pro Etappe nach [Glättung](#glättung) und [Kurven-Pin](#kurven-pin), bei Länge 0 senkrecht |
 | Tempo | die Tempo-Punkte, unabhängig von den Etappen, gemessen entlang der Flugbahn | zwischen zwei Punkten gleichmäßig beschleunigen oder bremsen, auch aus dem Stand; vor dem ersten und nach dem letzten Punkt bleibt das Tempo |
 | Kurs | Steuerpunkt der Etappe | Drehrate wächst mit `TurnAcceleration` an und läuft vor dem neuen Kurs aus, auch am Boden |
 | Neigung | Richtung der Flugbahn | von Anfang an entlang der Bahn, senkrecht bei einer Etappe ohne Länge |
@@ -49,24 +49,33 @@ Der Reiseflug hat keine feste Länge. Er wächst oder schrumpft mit der Strecke,
 | **Boden** | rollt auf der Bahn. Gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | **Länge** | Strecke der Etappe |
 | **Höhe am Ende** | vor dem Reiseflug über der Startbahn, danach über der Zielbahn, Reiseflug über der höheren |
-| **Glättung** | wie rund die Flugbahn am Ende der Etappe biegt, siehe [Glättung](#glättung) |
+| **Glättung** | Länge der Anfasser am Ende der Etappe, siehe [Glättung](#glättung) |
 | **Länge 0** mit anderer Höhe | senkrecht steigen oder sinken um den Höhenunterschied, Tempo-Punkte darin gelten entlang dieser Strecke |
 
 Kurze Strecke: Passen die festen Etappen nicht hinein, kürzt das Flugzeug beim Start alle Etappen in der Luft samt Höhen im gleichen Verhältnis. Steig- und Sinkwinkel bleiben dabei gleich, der Reiseflug wird niedriger.
 
 ## Glättung
 
-Die Flugbahn läuft gerade von Punkt zu Punkt. Die Glättung der Etappe bestimmt, wie weit vor und nach ihrem Endpunkt die Bahn in die neue Richtung biegt. Die Biegung kürzt die Ecke leicht ab, bei 0 % geht die Bahn genau durch den Punkt.
+Jeder Etappen-Punkt ist ein glatter Ankerpunkt wie im Pfad-Editor: Die Bahn läuft genau durch ihn und geht ohne Knick in die nächste Etappe über. Die Glättung bestimmt, wie lang die Anfasser am Punkt sind, also wie weit die Biegung in die Etappen reicht.
 
-| Glättung | Biegung um den Punkt | passt für |
+| Glättung | Biegung | passt für |
 |---|---|---|
-| 100 % (Standard) | über die halbe kürzere Nachbarlinie, dazwischen nahtlos | weiche Übergänge |
-| 20–50 % | kurz vor und nach dem Punkt, sonst gerade mit festem Winkel | Knicke, die nah am Punkt sauber umlenken |
+| 100 % (Standard) | Anfasser je ein Drittel der Etappe, ganze Etappe ein Bogen | weiche Übergänge |
+| 20–50 % | kurz vor und nach dem Punkt, dazwischen fast gerade | Knicke, die nah am Punkt sauber umlenken |
 | 0 % | keine, scharfer Knick genau im Punkt | exakt senkrecht bis zur Höhe, dann sofort weiter |
+
+| Richtung durch den Punkt | wann |
+|---|---|
+| vom [Kurven-Pin](#kurven-pin) der Etappe davor oder danach, bei beiden ihr Mittel | Etappe mit Kurven-Pin daneben |
+| senkrecht | neben einer Etappe mit Länge 0 |
+| waagrecht | an Hoch- und Tiefpunkten und neben flachen Etappen wie dem Reiseflug |
+| Mitte der beiden Etappen | sonst |
+
+Automatische Richtungen schießen nie über die Höhe eines Punkts hinaus, und die Bahn läuft über Grund nie rückwärts.
 
 ```mermaid
 flowchart LR
-    A[Punkt davor] -- gerade --> B((Biegung<br/>Breite = Glättung)) -- gerade --> C[Punkt danach]
+    A[Punkt davor] -- Bogen --> B((Etappen-Punkt<br/>Anfasser = Glättung)) -- Bogen ohne Knick --> C[Punkt danach]
 ```
 
 Im Details-Panel ist es `Smoothness` (0 bis 1) in jeder Etappe von `FlightStages`. Der Graph in der App zeigt die Bahn genau so, wie das Flugzeug sie fliegt.
@@ -95,7 +104,7 @@ flowchart LR
 | senkrecht hoch, oben waagrecht ankommen | über dem Anfang der Etappe, auf Höhe des Endpunkts |
 | waagrecht los, dann sinken | am Anfang der Etappe auf Höhe des Anfangs |
 
-Der Bogen läuft immer durch beide Punkte der Etappe. Neben einer Etappe mit Kurven-Pin gibt es keine *Glättung*, die Richtung kommt dort vom Pin. Für einen Übergang ohne Knick den Pin der nächsten Etappe auf die gleiche Linie legen. Im Details-Panel: `bCurve`, `CurveAt` (0 bis 1) und `CurveHeight` (cm, wie *Höhe am Ende*) in `FlightStages`.
+Der Bogen läuft immer durch beide Punkte der Etappe. Die Nachbar-Etappen übernehmen die Richtung des Pins am gemeinsamen Punkt, der Übergang hat also keinen Knick, auch in den Reiseflug. Im Details-Panel: `bCurve`, `CurveAt` (0 bis 1) und `CurveHeight` (cm, wie *Höhe am Ende*) in `FlightStages`.
 
 ## Tempo-Punkte
 
@@ -173,7 +182,7 @@ Meldet die App beim Flugzeug *veraltete Parameter* (z. B. `limitsFromProfile` od
 |---|---|
 | Blueprint fliegt nicht wie der Graph | `FlightStages` und `FlightSpeeds` auf Standard zurücksetzen |
 | Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt über dem Flugzeug *Etappe (Phase)*, z. B. `InitialClimb (Climb)`. Die [Phase](flugphasen.md#wann-welche-phase-beginnt) ist gröber: alle Etappen in der Luft vor dem Reiseflug heißen `Climb`, auch eine, die sinkt. `bcs.Aircraft.List` nennt Etappe, Profilposition und Länge des Reiseflugs |
-| Höhenpunkte werden nicht erreicht | Log auf *short trip, stages in the air shortened* prüfen: bei kurzer Strecke schrumpfen Etappen und Höhen. Sonst Glättung der Etappe kleiner stellen: bei 0 % geht die Bahn genau durch den Punkt |
+| Höhenpunkte werden nicht erreicht | Log auf *short trip, stages in the air shortened* prüfen: bei kurzer Strecke schrumpfen Etappen und Höhen. Die Bahn läuft immer genau durch die Punkte |
 | Flugzeug rührt sich kaum | `FlightSpeeds` leer (Warnung im Log) oder alle Punkte auf 0 |
 | Beschleunigung zu heftig | Tempo-Punkte weiter auseinander ziehen, z. B. Punkt am Ende von *InitialClimb* in die Mitte von *Climb* |
 | Kurve zu ruckartig | `TurnAcceleration` kleiner, z. B. 4 |

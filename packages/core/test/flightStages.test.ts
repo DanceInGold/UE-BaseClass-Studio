@@ -11,6 +11,7 @@ import {
   serializeFlightProfile,
   buildFlightPath,
   evalFlightPath,
+  type PathControl,
   smoothCurve,
   swapStages,
 } from '../src/flightStages.js';
@@ -127,6 +128,37 @@ describe('Flugprofil: Etappen und Tempo-Punkte', () => {
       expect(p.x).toBeGreaterThanOrEqual(lastX - 1e-6);
       expect(p.z).toBeLessThanOrEqual(45000 + 1e-6);
       lastX = p.x;
+    }
+  });
+
+  it('Flugbahn: an jedem Punkt ohne Knick, auch neben Kurven-Pins, nie rückwärts über Grund', () => {
+    const xs = [0, 0, 73800, 223800, 400000, 500000];
+    const zs = [0, 1000, 45000, 120000, 120000, 3500];
+    const cases: (PathControl | null)[][] = [
+      [],
+      [null, null, { x: 0, z: 45000 }],
+      [null, null, { x: 0, z: 45000 }, null, { x: 300000, z: 120000 }],
+      [null, null, null, { x: 150000, z: 120000 }, { x: 260000, z: 120000 }],
+    ];
+    for (const pins of cases) {
+      const path = buildFlightPath(xs, zs, [1, 0, 1, 1, 1, 1], pins);
+      xs.forEach((x, i) => {
+        const p = evalFlightPath(path, path.pointS[i]!);
+        expect(p.x).toBeCloseTo(x, 0);
+        expect(p.z).toBeCloseTo(zs[i]!, 0);
+      });
+      let last = evalFlightPath(path, 0);
+      for (let at = 0; at <= path.length; at += 200) {
+        const p = evalFlightPath(path, at);
+        expect(p.x).toBeGreaterThanOrEqual(last.x - 1e-6);
+        last = p;
+      }
+      // kein Knick an den Punkten 2 bis 4 (am 10-m-Punkt ist Glättung 0 ein gewollter Knick)
+      for (const i of [2, 3, 4]) {
+        const a = evalFlightPath(path, path.pointS[i]! - 1);
+        const b = evalFlightPath(path, path.pointS[i]! + 1);
+        expect(Math.hypot(a.dx - b.dx, a.dz - b.dz)).toBeLessThan(0.02);
+      }
     }
   });
 
