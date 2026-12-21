@@ -82,7 +82,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | `TargetActor`, `TargetActorTag`, `Windows`, `Brightness`, Auswahl (`SelectContact`, `SelectNextContact`, `ClearContactSelection`), Fensterfunktionen, `HandleTerminalKey`, `IBcsTerminalHost` |
+| **Terminal-Grundgerüst mit Fenstern** `tm_core` | ✓ | `TargetActor`, `TargetActorTag`, `Windows`, `Brightness`, Auswahl (`SelectContact`, `SelectNextContact`, `ClearContactSelection`), Fensterfunktionen, `HandleTerminalKey`, `PressTerminalAction`, `GetTerminalKeys`, `IBcsTerminalHost` |
 | **Kontakt an Turmsystem übergeben, Treffer melden** `tm_aim` | ✓ | `bAutoHandOver`, `TurretFilter`, `HandOverSelectedContact`, `ClearTurretAim`, Event `OnContactHandedOver`. Rückmeldung: `ShotReportEvent`, `GetLastShotReport`, `GetReportedHits`, `GetReportedMisses`, `BindTurretReports`, Event `OnTurretShotReported` |
 | **Aufgaben-Warteschlange** `tm_queue` | ✓ | `bQueueTriggers`, `DefaultActivations`, `LostEntryTimeout`, `AddQueueTask`, `MoveQueueTask`, `RemoveQueueTask`, `SetQueueTaskActivations`, `RunQueue`, `StopQueue`, `ClearQueue`, `GetQueueStatus`, `LogQueue`, Events `OnQueueChanged`, `OnQueueTaskStarted`, `OnQueueTaskFinished`, `OnQueueFinished`. Bedienung im Inhalt [Aufgaben](../terminal_content/details/aufgaben.md) |
 | **Debug und Konsolenbefehle** `tm_debug` | ✓ | Statuszeile pro Terminal. `LogTerminal` |
@@ -92,7 +92,9 @@ flowchart LR
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | welches Schiff angezeigt wird | `TargetActor` oder `TargetActorTag`, im Schiff `SetTerminalActor(Self)` | *Terminal* |
-| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
+| Tasten (`SwitchKey`, *C* der Kamerasicht) auf einer Widget Component | Baustein `ts_terminal` am [Terminal-Platz](../terminal_station/details/terminal-tasten.md) desselben Actors ([mehr](details/fenster.md#tasten-ohne-fokus)) | Terminal-Platz |
+| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`, `SourceActors`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
+| Inhalt liest auch andere Actors, z. B. deren Kameras | Fenster-Eintrag `SourceActors`: Actor-Namen oder Tags mit Komma ([mehr](../camera/details/im-terminal.md)) | *Terminal › Windows* |
 | Rahmen und Reiter | `FrameColor`, `ActiveTabColor`, `WindowGap` (8) | *Terminal › Windows* |
 | ganzes Terminal dunkler | `Brightness` (1, z. B. 0,3 auf dunkler Brücke) | *Terminal* |
 | schneller auffrischen | `RefreshInterval` (0,1 s) | *Terminal* |
@@ -109,6 +111,8 @@ flowchart LR
 | Befehl | Wirkung |
 |---|---|
 | `bcs.Terminal.List [Filter]` | Actor, Quellen, Kontakte, Auswahl, Übergabe, Fenster |
+| `bcs.Terminal.Key [Taste] [Filter]` | ohne Taste: Tasten der Fenster und sichtbaren Inhalte. Mit Taste: drücken wie mit Fokus, z. B. `C` |
+| `bcs.Terminal.Action <Aktion> [Filter]` | wie die Taste am Terminal-Platz, z. B. `NextCamera` oder `NextContent` |
 | `bcs.Terminal.Windows [Filter]` | jedes Fenster: Platz oder `NO PLACE`, Taste, Reiter, Inhalte (`NOT CREATED` ohne Klasse) |
 | `bcs.Terminal.Show <Slot> <Name\|Index\|next\|default>` | Inhalt eines Fensters wechseln |
 | `bcs.Terminal.Contents [Filter]` | Zustand aller Inhalte |

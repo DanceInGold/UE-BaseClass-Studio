@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "cm_core",
+  "label": "Kamera an der Komponente",
+  "beschreibung": "Die Kamera sitzt dort, wo die Komponente im Actor platziert ist, X der Komponente ist die Blickrichtung. Kein Socket nötig: Komponente in den Actor ziehen, verschieben, drehen, fertig. Ihr Name taugt als Source im Terminal (z. B. CamBow), andere Actors kommen über SourceActors dazu. Ist CameraMesh oder CameraSocket gesetzt oder bCameraAtComponent aus, sucht sie wie andere Kameras einen Socket.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "cam"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Jeder Rechner nimmt seine eigene Kamera auf."
+  },
+  "parameter": [],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** The camera sits where this component is, X is the view direction. Off, or with CameraMesh or CameraSocket set: it looks for a socket like other cameras. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera\")\nbool bCameraAtComponent = true;"
+    ]
+  }
+}

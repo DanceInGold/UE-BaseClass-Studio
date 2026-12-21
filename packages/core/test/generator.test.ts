@@ -661,9 +661,9 @@ describe('Preset Terminal', () => {
     for (const field of ['FName Slot;', 'TArray<FBcsTerminalWindowContent> Contents;', 'FKey SwitchKey;', 'bool bShowTabs = true;']) expect(shared).toContain(field);
     expect(shared).toContain('meta=(GetOptions="GetWindowSlotOptions")');
     expect(shared).toContain('meta=(MustImplement="/Script/SpaceGame.BcsTerminalContent")');
-    // Pro Inhalt nur Klasse und Quellfilter, keine weitere Verschachtelung
+    // Pro Inhalt nur Klasse, Quellfilter und andere Actors, keine weitere Verschachtelung
     const content = shared.slice(shared.indexOf('struct SPACEGAME_API FBcsTerminalWindowContent'), shared.indexOf('struct SPACEGAME_API FBcsTerminalWindow\n'));
-    expect(content.match(/UPROPERTY\(/g)?.length).toBe(2);
+    expect(content.match(/UPROPERTY\(/g)?.length).toBe(3);
   });
 
   it('hat eine Helligkeit für alle Fenster und Inhalte, einstellbar im Editor, Blueprint und per Konsole', () => {
@@ -760,7 +760,7 @@ describe('Preset Terminal-Inhalt', () => {
     expect(map.cpp).toContain('AddMapChannels(OutOutputs, OutInputs);');
     expect(map.cpp).not.toContain('AddQueueChannels');
     // Inhalte lesen ihre Exchange Inputs bei jedem Auffrischen, ein genommener Actor wird gezeigt
-    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateExchangeInputs\(\);/);
+    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
     expect(map.cpp).toContain('if (ReceivedActor.IsValid())');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Exchange")');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Send")');
@@ -818,7 +818,7 @@ describe('Preset Terminal-Inhalt', () => {
     expect(cpp).toContain('FoundSelectionSource = SearchExchangeScreen(SelectionSourceTag, SelectionSourceName, true);');
     expect(cpp).toContain('#include "Components/WidgetComponent.h"');
     expect(cpp).toContain('TEXT("bcs.TerminalTasks.Source")');
-    expect(gen().cpp).not.toContain('bcs.TerminalMap.Source');
+    expect(gen().cpp).not.toContain('TEXT("bcs.TerminalMap.Source")');
     expect(gen().cpp).not.toContain('SelectionSourceTag');
   });
 

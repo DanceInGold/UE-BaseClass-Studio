@@ -36,8 +36,46 @@ flowchart LR
 | 🛫 Tower | `Destination` | Ziel eines neuen Flugs | wie `SetDestinationAirport` |
 | 🛫 Tower | `StartAirport` | Flughafen der gewählten Startbahn | – |
 | 🛫 Tower | `Aircraft` | alle Flugzeuge in der Luft | – |
+| 🛫 Tower | `StartRunway` | nur Ansicht *Runway grid*: Flughafen-Actor der geklickten Bahn, Detail `Flughafen/Socket` | Ansichten *Queue only* und *Full*: Start des neuen Flugs, mit `bAddFlightOnRunway` sofort ein Flug ([mehr](tower-startbahnen.md)) |
 
 Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste und Anzeigen haben die gemeinsamen Kanäle. Über `Actor` zeigen sie die Werte eines anderen Actors.
+
+## Mehrere Bildschirme mit demselben Tag
+
+| Regel | Wirkung |
+|---|---|
+| eine Zeile in `Exchange Inputs` findet mehrere Bildschirme | alle zählen. Der Bildschirm, der sich zuletzt geändert hat, gewinnt |
+| Inhalte desselben Blueprints auf Bildschirmen mit gemeinsamem Tag (Actor oder Widget Component) | bilden eine Gruppe und gleichen sich ab. Was abgeglichen wird, bestimmt der Inhaltstyp, z. B. die [Tower-Warteschlange](tower-startbahnen.md#mehrere-bildschirme) |
+
+| Einstellung (*Content › Exchange*) | Standard | |
+|---|---|---|
+| `bSyncSameTag` | an | Abgleich mit gleichem Tag |
+| `SyncTag` | leer | eigene Gruppe statt der Tags des Bildschirms |
+
+Was abgeglichen wird:
+
+| Inhalt | abgeglichen | warum nicht mehr |
+|---|---|---|
+| alle | gewählter Kontakt (`Selection`): eine Wahl auf einem Terminal wählt ihn auf den anderen Terminals der Gruppe. Folgt dort `bAutoHandOver`, gehen auch deren Turmsysteme mit | |
+| 🛫 Tower | eine gemeinsame Warteschlange, der älteste Inhalt startet die Flugzeuge | Ziel und Wartezeit wählt jeder Bildschirm selbst |
+| 🎯 Aufgaben | eine gemeinsame Aufgabenliste: die des Terminals mit dem ältesten Inhalt | Eintrag und Anzahl der neuen Aufgabe bleiben pro Bildschirm |
+| 🗺️ Kontaktkarte | Auswahl (siehe alle) | Zoom und Ausschnitt bleiben pro Bildschirm, sonst kann man nicht auf einem nah und auf dem anderen weit schauen |
+| 📷 Kamerasicht | – | jeder Bildschirm zeigt seine eigene Kamera, zwei gleiche Bilder bringen nichts |
+| 🧭 Lage, 📊 Status, HELM, Werte, Anzeigen | – | zeigen nur den Zustand des Actors, der ist ohnehin für alle gleich |
+| 🛫 Tower-Raster | – | die zuletzt geklickte Bahn bleibt pro Raster, sonst zählte ein Klick doppelt. *in the queue* sehen alle |
+
+Blueprint: `GetSyncPartners`, `GetSyncLeader` (der älteste Inhalt der Gruppe), `GetSyncKeys`. Prüfen: `bcs.<Inhalt>.Exchange` zeigt die Zeile *sync* und bei mehreren Bildschirmen *found N screens*.
+
+## Detail und Zähler
+
+Ein Kanal gibt immer Actors. Manche Inhalte sagen zusätzlich, welcher **Teil** des Actors gemeint ist, und zählen jedes neue Geben mit.
+
+| | Wozu | Beispiel |
+|---|---|---|
+| Detail (`FName`) | Teil des Actors, z. B. eine Bahn | `StartRunway` = Flughafen-Actor, Detail `North/27` |
+| Zähler | dieselbe Bahn zweimal geklickt zählt zweimal | `#3` in `bcs.<Inhalt>.Exchange` |
+
+`Exchange Inputs` lesen beides mit und nehmen neu, wenn sich Actor, Detail oder Zähler ändern. Blueprint: `GetOutputDetail(Channel)`, `ReceiveActorDetail(Channel, Actor, Detail)`, `GetLastReceivedDetail()`. C++: `GetExchangeDetail`, `GetExchangeSerial`, `ReceiveExchangeDetail` an `IBcsTerminalExchange`, Inhalte ohne Detail brauchen nichts davon.
 
 ## Einrichten: ohne Blueprint (*Content › Exchange*)
 

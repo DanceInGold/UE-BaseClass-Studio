@@ -54,6 +54,7 @@ Nach *Confirm* bleibt die Anzahl stehen, der nächste Eintrag kommt aus der näc
 | `TakeEntryText`, `ConfirmText`, `RunText`, `StopText`, `ClearDoneText` | englisch | *Queue › Texts* |
 | `NewTaskText`, `SelectEntryText`, `SelectEntryOnFormat`, `SourceNotFoundFormat`, `SelectedFormat`, `NoQueueText`, `MoreFormat` (`{Name}`, `{Count}`), `TaskStateTexts` pro Zustand | englisch | *Queue › Texts* |
 | `SelectionSourceTag`, `SelectionSourceName` | leer | Auswahl von einem anderen Terminal, *Queue › Selection*. Leer: eigenes Terminal |
+| `bSyncSameTag` | an | Aufgaben-Inhalte desselben Blueprints auf Bildschirmen mit gleichem Tag teilen eine Aufgabenliste: die des Terminals mit dem ältesten Inhalt ([mehr](datenaustausch.md#mehrere-bildschirme-mit-demselben-tag)), *Content › Exchange* |
 
 Eigenes Layout: ein Text `QueueListText` bekommt neue Aufgabe, Status und eine Zeile pro Aufgabe. Eigene Liste: `GetQueueTasks` oder Event `OnQueueUpdated`.
 

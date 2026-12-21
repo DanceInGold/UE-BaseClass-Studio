@@ -43,9 +43,20 @@ Windows
 | Weg | Wie |
 |---|---|
 | Reiter | Klick auf den Reiter. Ein Klick **in** den Inhalt gehört dem Inhalt |
-| Taste | `SwitchKey`, wenn das Terminal Fokus hat. Auf einer Widget Component: `HandleTerminalKey(Key)` aus Figur oder Player Controller |
+| Taste | `SwitchKey`, wenn das Terminal Fokus hat. Auf einer Widget Component über den [Terminal-Platz](../../terminal_station/details/terminal-tasten.md) (`PressTerminalAction(NextContent)`) |
 | Blueprint | `SetWindowContent(Slot, Index)`, `SetWindowContentByLabel(Slot, Name)`, `NextWindowContent(Slot)`, `ResetWindows()`, `GetWindowContent`, `GetWindowContentIndex`, Event `OnWindowContentChanged` |
 | aus einem Inhalt | `RequestWindowContent(Slot, Name)`, z. B. ein Knopf in der Karte |
 | Konsole | `bcs.Terminal.Show <Slot> <Name\|Index\|next\|default>` |
+
+## Tasten ohne Fokus
+
+Ein Terminal auf einer Widget Component hat keinen Tastaturfokus. Die Tasten kommen dann vom [Terminal-Platz](../../terminal_station/details/terminal-tasten.md) am selben Actor (Baustein `ts_terminal`).
+
+| Aktion für `PressTerminalAction` | Wirkung |
+|---|---|
+| `NextContent` | Fenster mit `SwitchKey` zeigen den nächsten Inhalt. Hat keins eine `SwitchKey`: jedes Fenster mit mehr als einem Inhalt |
+| andere, z. B. `NextCamera` | geht an die sichtbaren Inhalte |
+
+Prüfen: `bcs.Terminal.Action NextCamera`, `bcs.Terminal.Key` zeigt die Tasten, `bcs.Terminal.Key C` drückt *C* wie mit Fokus. Aus Blueprints: `PressTerminalAction`, `GetTerminalKeys`, `HandleTerminalKey`.
 
 Alle Inhalte eines Fensters entstehen einmal beim Erstellen. Unsichtbare sind *Collapsed* und pausiert, Zoom und Auswahl bleiben erhalten. Derselbe Inhaltstyp darf in mehreren Fenstern stehen, jedes hat dann eine eigene Instanz. Tasten, die keine `SwitchKey` sind, gehen an die sichtbaren Inhalte (z. B. `C` für die nächste Kamera).

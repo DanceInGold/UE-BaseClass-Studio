@@ -19,7 +19,7 @@
 | 📷 | [**Kamerasicht**](details/kamerasicht.md) | Kamerabild mit Markierung des gewählten Kontakts | jede Klasse mit `cam` |
 | 📋 | [**Werteliste**](details/werteliste.md) | beliebige Ausgaben als Zeilen *Name Wert Einheit* | jede Ausgabe jeder Klasse |
 | 🎚️ | [**Anzeigen**](details/anzeigen.md) | beliebige Ausgaben grafisch: Drehung eigener Symbole mit Nullwinkel, Balken, Text, Lampe | jede Ausgabe jeder Klasse |
-| 🛫 | [**Tower**](details/tower.md) | Flüge planen: Startflughafen und -bahn der Hauptbasis, Zielbahn, Wartezeit, Warteschlange mit ^ v x, Run | alle [Flughäfen](../airport/README.md), spawnt [Flugzeuge](../aircraft/README.md) |
+| 🛫 | [**Tower**](details/tower.md) | Flüge planen: Startflughafen und -bahn der Hauptbasis, Zielbahn, Wartezeit, Warteschlange mit ^ v x, Run. Aufteilbar in Startbahn-Raster und Warteschlange | alle [Flughäfen](../airport/README.md), spawnt [Flugzeuge](../aircraft/README.md) |
 | 🎯 | [**Aufgaben**](details/aufgaben.md) | Aufgaben-Warteschlange: Eintrag übernehmen, Anzahl, bestätigen, Liste mit ^ v x, Run | Warteschlange des Terminals (`tm_queue`), Auswahl vom eigenen oder einem [anderen Terminal](details/aufgaben-auswahl-anderes-terminal.md) |
 
 Jeder Inhalt gibt und nimmt Actors über **Kanäle**, auch von Bildschirm zu Bildschirm: [Datenaustausch](details/datenaustausch.md).
@@ -55,6 +55,7 @@ flowchart LR
     dc[🛸 Drohnenkamera] -- DroneState --> me
     hp[❤️ Lebenspunkte] -- "HealthRatio, bDead" --> me
     tur[🗼 Turmsystem] -- "Kamera, Ammo, Heat" --> me
+    cam[📷 Kamera] -- Kamerabild --> me
     term -- "Aufgaben<br/>(tm_queue)" --> me
     ap[🛬 Flughafen] -- Landebahnen --> me
     me -- "spawnt, Flugplan" --> ac[✈️ Flugzeug]
@@ -65,7 +66,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class term,det,sm,dc,hp,tur,ap,ac partner
+    class term,det,sm,dc,hp,tur,ap,ac,cam partner
     class any,scr optional
 ```
 
@@ -76,6 +77,7 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige, Anzeigen (z. B. `Heel`, `Rudder`) | Feldnamen unter *Helm › Erweitert*, `Gauges` › `Value` |
 | [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
 | [❤️ Lebenspunkte](../health/README.md) | HELM, Live-Status | `DamagedBelow` |
+| [📷 Kamera](../camera/README.md) | Kamerasicht, auch an anderen Actors | Komponentenname als `Source`, `SourceActors` |
 | [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
 | [🛬 Flughafen](../airport/README.md) | Tower: alle Bahnen, Start von der Hauptbasis, Cooldown pro Bahn | `bMainBase`, `RunwayCooldown` |
 | [✈️ Flugzeug](../aircraft/README.md) | Tower spawnt es und übergibt den Flugplan | `AircraftClass` |
@@ -86,16 +88,16 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
+| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, `SourceActors`, `SetSourceActors`, `GetSourceActorList`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
 | **Inhalt: Kontaktkarte** `tc_map` | ✓ | Karte, Zoom, Klick wählt. Kanal `Contacts`. Layout optional `ContactMap`, `ContactListText`, `SelectedContactText` |
 | **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | `DamagedBelow`, `GetSystemStatus`. Layout optional `StatusListText` |
 | **Inhalt: HELM** `tc_helm` | | Steuerstand, Teile einzeln abschaltbar, eigene Bilder, `ToggleDrone`, `SwitchDroneMode` |
-| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, `NextCamera` |
+| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, Knöpfe zum Wechseln, `NextCamera`, `PreviousCamera` |
 | **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
 | **Inhalt: Anzeigen** `tc_gauges` | | `Gauges`: pro Anzeige Wert, Quelle, Typ (*Rotation*, *Bar*, *Text*, *Lamp*), `ZeroAngle`, eigene `Symbols`. `GetGaugeStates`, `GetGaugeAngle`, `AddGauge`, `SetGaugeOverride`. Layout optional: Bereiche per `Area`, Widgets per `LayoutWidget` |
 | **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Auswahl von einem anderen Terminal: `SelectionSourceTag`, `SelectionSourceName`, `SetSelectionSourceTerminal`. Kanäle `Entry`, `Task`, `Tasks`. Layout optional `QueueListText` |
-| **Inhalt: Tower (Flugverkehr)** `tc_atc` | | Knöpfe *<*, *>*, *-*, *+*, *Add flight*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `AircraftClass`, `bOneFlightPerRunway`, `ChangeStartAirport`, `ChangeDestination`, `AddFlight`, `AddFlightTo`, `RunFlights`, `LaunchFlight`, `GetFlights`, Event `OnFlightLaunched`. Ziel als Actor: `SetDestinationAirport`, Schnittstelle `BcsDestinationSource`, `DestinationSourceTag`. Kanäle `Destination`, `StartAirport`, `Aircraft`. Namen `AtcNames`. Layout optional `AtcListText` |
+| **Inhalt: Tower (Flugverkehr)** `tc_atc` | | Knöpfe *<*, *>*, *-*, *+*, *Add flight*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `AircraftClass`, `bOneFlightPerRunway`, `ChangeStartAirport`, `ChangeDestination`, `AddFlight`, `AddFlightTo`, `RunFlights`, `LaunchFlight`, `GetFlights`, Event `OnFlightLaunched`. Ziel als Actor: `SetDestinationAirport`, Schnittstelle `BcsDestinationSource`, `DestinationSourceTag`. Ansicht `AtcView` (Full, Runways, Queue), `RunwayColumns`, `PickRunway`, `SetStartRunway`. Kanäle `Destination`, `StartAirport`, `Aircraft`, `StartRunway`. Namen `AtcNames`. Layout optional `AtcListText` |
 | **Debug und Konsolenbefehle** `tc_debug` | ✓ | Statuszeile pro Inhalt, `Log<Kurzname>()` |
 
 ## Einstellungen
@@ -107,6 +109,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | Werte eines anderen Actors zeigen | `ExchangeInputs` mit `Channel` = `Actor` | *Content › Exchange* |
 | nur dieser Inhalt dunkler | `Brightness` | *Content* |
 | nur eine Komponente zeigen (z. B. vorderer Turm) | `Source` im Fenster-Eintrag des Terminals | Terminal › *Windows* |
+| auch Komponenten anderer Actors lesen, z. B. deren [Kameras](../camera/README.md) | `SourceActors` im Fenster-Eintrag, ohne Terminal am Inhalt: Actor-Namen oder Tags mit Komma | Terminal › *Windows*, *Content* |
 | Kartenmaßstab | `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5) | *Map* |
 | Karte Norden oben | `bHeadingUp` aus | *Map* |
 | Kompassrose Norden oben | `bRoseHeadingUp` aus | *Helm* |
@@ -114,12 +117,15 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | eigene Symbole | `ShipImage`, `ContactImage` bzw. `HullImage`, `ShipImage`, `RoseImage` | *Map › Images*, *Helm › Images* |
 | ab wann „beschädigt“ | `DamagedBelow` (0,5) | *Status* |
 | Lageanzeige liest andere Werte | `RudderField`, `ThrottleField` | *Navigation* |
-| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C) | *Camera View* |
+| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C), `bShowCameraButtons` | *Camera View* |
 | Zeilen der Werteliste | `Rows`, `Decimals` (1), `MissingText` („-“), `ValueFont` | *Values* |
 | Symbol dreht mit einem Wert (Krängung, Ruder) | `Gauges` › `Type` *Rotation*, `ZeroAngle` (0°), `DegreesPerUnit` (1), `Symbols` | *Gauges* |
 | Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
 | Anzahl einer neuen Aufgabe, Schritt von - und + | `DefaultActivations` (5), `ActivationStep` (1) | *Queue* |
 | Flugzeug des Towers, Wartezeit eines neuen Flugs | `AircraftClass`, `DefaultDelay` (10 s), `DelayStep` (5 s) | *Tower* |
+| gleiche Inhalte auf Bildschirmen mit gleichem Tag abgleichen | `bSyncSameTag` (an), `SyncTag` ([mehr](details/datenaustausch.md#mehrere-bildschirme-mit-demselben-tag)) | *Content › Exchange* |
+| Tower-Raster: Abstand zwischen Gruppen, Namen nach Platz | `RunwayGroupColumns`, `RunwayGroupRows`, `RunwayGroupGap` (1.5), `AtcRunwayNameFormat` | *Tower › Runways*, *Tower › Texts* |
+| Tower: Startbahn-Raster und Warteschlange in zwei Fenstern | `AtcView`, `RunwayColumns` (4), `AirportRunwayColumns`, `bAddFlightOnRunway` (an) | *Tower*, *Tower › Runways* |
 | Tower: jede Startbahn mehrmals in die Warteschlange | `bOneFlightPerRunway` (an) aus | *Tower* |
 | Tower: Zielflughafen von einem anderen Bildschirm | `DestinationSourceTag`, `DestinationSourceName`, `DestinationField` (`DestinationAirport`) | *Tower › Destination* |
 | jedes angezeigte Wort ändern, z. B. *Start airport* | `FText`-Properties, Platzhalter wie `{Seconds}` | *Tower › Texts*, *Helm › Texts*, *Queue › Texts*, *Map › Texts*, *Navigation › Texts*, *Status › Texts*, *Camera › Texts*, *Values › Texts*, *Gauges › Texts* |
@@ -136,16 +142,19 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | `bcs.<Inhalt>.List [Filter]` | Zustand und Werte dieses Inhaltstyps |
 | `bcs.<Inhalt>.Refresh [Filter]` | sofort neu lesen, auch unsichtbar |
 | `bcs.<Inhalt>.Brightness <Wert>` | Helligkeit dieses Typs |
+| `bcs.<Inhalt>.SourceActors [Namen\|clear] [Filter]` | welche anderen Actors gelesen werden, oder setzen |
 | `bcs.<Inhalt>.Exchange [Filter]` | Kanäle mit ihren Actors, Zeilen von `ExchangeInputs` mit *found* oder *NOT found* |
 | `bcs.<Inhalt>.Send <Kanal> <ActorName\|clear> [Filter]` | Actor auf einem Kanal geben, wie ein anderer Bildschirm |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter>` | Karten zoomen |
 | `bcs.TerminalHelm.Drone [toggle\|mode]` | Drohne starten, holen, Modus wechseln |
 | `bcs.TerminalCamera.NextCamera` | nächste Kamera |
+| `bcs.TerminalCamera.PreviousCamera` | vorige Kamera |
 | `bcs.TerminalValues.List` | jede Zeile mit Wert und Quelle oder `NOT FOUND in any source` |
 | `bcs.TerminalTasks.Confirm [Anzahl]` | gewählten Eintrag als Aufgabe bestätigen, wie die Knöpfe |
 | `bcs.TerminalTasks.Source [show\|own\|Name\|tag=Tag]` | woher die Auswahl kommt, eigenes Terminal oder anderes per Name oder Tag |
 | `bcs.TerminalTower.AddFlight [Sekunden]` | Flug mit der aktuellen Auswahl in die Warteschlange |
 | `bcs.TerminalTower.Flights <run\|stop\|clear\|launch\|scan\|next>` | Warteschlange starten, anhalten, aufräumen, ersten Flug sofort, Flughäfen suchen, nächstes Ziel |
+| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Klick im Startbahn-Raster nachstellen |
 | `bcs.TerminalTower.Destination <ActorName\|clear>` | Actor als Zielflughafen übergeben, *clear* zurück |
 | `bcs.TerminalGauges.Set <Nr\|all> <Wert\|off>` | Testwert statt Quelle, z. B. Nullwinkel und Symbole prüfen ohne fahrendes Schiff |
 | `bcs.<Inhalt>.Debug 1` | Statuszeile pro sichtbarem Inhalt, Karte mit Klickradius, HELM mit Kurs, Fahrt, Ruder, Krängung, Anzeigen mit Rahmen, Wert und Winkel |
@@ -164,6 +173,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | [Aufgaben](details/aufgaben.md) | Knöpfe, Farben, Einrichtung im Fenster mit dem Live-Status |
 | [Aufgaben: Auswahl von einem anderen Terminal](details/aufgaben-auswahl-anderes-terminal.md) | Aufgabenliste auf einem Bildschirm, Karte auf einem anderen |
 | [Tower](details/tower.md) | Flüge planen und nacheinander starten, Cooldown, Texte, Einrichtung, Fehlersuche |
+| [Tower: Startbahn-Raster und Warteschlange](details/tower-startbahnen.md) | Flughäfen als Raster ihrer Bahnen, Klick gibt die Bahn an die Warteschlange im anderen Fenster |
 | [Tower: Zielflughafen übergeben](details/tower-zielflughafen.md) | Ziel als beliebiger Actor, auch von einem anderen Bildschirm |
 | [Datenaustausch](details/datenaustausch.md) | Actors zwischen Bildschirmen geben und nehmen: Kanäle jedes Inhalts, `ExchangeInputs`, eigene Blueprint-Bildschirme |
 | [Eigene Bilder](details/eigene-bilder.md) | Symbole durch eigene Texturen ersetzen |

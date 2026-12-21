@@ -21,6 +21,8 @@ Baustein `tc_atc`. Tower-Terminal für den Flugverkehr: Flüge von der Hauptbasi
 
 Alle Wörter auf dem Bildschirm und die Namen von Flughäfen und Bahnen sind einstellbar (*Tower › Texts*).
 
+Auf zwei Fenster aufteilen: links ein Raster aller Startbahnen der Hauptbasis zum Anklicken, rechts die Warteschlange (`AtcView`, [Startbahn-Raster](tower-startbahnen.md)).
+
 ## Ablauf
 
 ```mermaid
@@ -88,6 +90,7 @@ Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | welches Flugzeug | `AircraftClass` | *Tower* |
+| Raster der Startbahnen und Warteschlange in zwei Fenstern | `AtcView` *Runway grid* / *Queue only*, `RunwayColumns`, `AirportRunwayColumns`, `bAddFlightOnRunway` ([mehr](tower-startbahnen.md)) | *Tower*, *Tower › Runways* |
 | Wartezeit eines neuen Flugs, Schritt | `DefaultDelay` (10 s), `DelayStep` (5 s) | *Tower* |
 | eine Bahn mehrmals in die Warteschlange | `bOneFlightPerRunway` aus | *Tower* |
 | Pause einer Bahn nach dem Start | `RunwayCooldown` (30 s), `RunwayCooldowns` | Flughafen › *Airport › Cooldown* |
@@ -109,7 +112,9 @@ Jeder Text unter *Tower › Texts*, Standard englisch. `{Seconds}`, `{Count}` un
 | Knöpfe | `AtcAddFlightText`, `AtcRunText`, `AtcStopText`, `AtcClearDoneText` |
 | Auswahl | `AtcNoneText` (*-*), `AtcBestRunwayText` (*best runway*), `AtcVerticalText` (*(vertical)*), `AtcAllRunwaysQueuedText`, `AtcNoPassedDestinationText`, `AtcSecondsFormat` (*{Seconds} s*) |
 | Statuszeile | `AtcRunningFormat`, `AtcRunwayBlockedFormat`, `AtcStoppedFormat`, `AtcNoAirportText`, `AtcNoAircraftClassText`, `AtcNoMainBaseText`, `AtcMoreFormat` |
+| Raster | `AtcRunwayFreeText` (*free*), `AtcRunwayQueuedText` (*in the queue*), `AtcPickRunwayText` (*click a runway on the tower*) |
 | Flüge | `AtcWaitingText`, `AtcCooldownFormat` (*free in {Seconds} s*), `AtcPhaseTexts` (eine Zeile pro Phase), `AtcNoAircraftClassNote`, `AtcSpawnFailedNote`, `AtcNoAircraftNote`, `AtcPlanRefusedNote` |
+| Bahnen nach Platz im Raster | `AtcRunwayNameFormat`, z. B. `RWY {Number}`, Platzhalter `{Number}`, `{Row}`, `{Column}`, `{Socket}` ([mehr](tower-startbahnen.md#namen-der-bahnen)) |
 | Namen | `AtcNames`: Schlüssel Flughafen, Socket, `Flughafen/Socket`, Actor-Name oder Actor-Tag. Fehlt er, steht der Name selbst da |
 
 Aus Blueprints: `GetAtcName`, `GetRunwayText`, `GetActorText`, `GetPhaseText`, `GetFlightStateText`.
@@ -121,6 +126,7 @@ Aus Blueprints: `GetAtcName`, `GetRunwayText`, `GetActorText`, `GetPhaseText`, `
 | `bcs.TerminalTower.AddFlight [Sekunden]` | Flug mit der aktuellen Auswahl anlegen |
 | `bcs.TerminalTower.Flights run\|stop\|clear\|launch\|scan\|next` | starten, anhalten, aufräumen, ersten Flug sofort, Flughäfen neu suchen, nächstes Ziel |
 | `bcs.TerminalTower.Destination <ActorName\|clear>` | Actor als Ziel übergeben wie `SetDestinationAirport`, *clear* zurück zu Quelle oder Liste |
+| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Klick im Startbahn-Raster nachstellen |
 | `bcs.TerminalTower.List` | Flugzeugklasse, Bahnen mit Cooldown, Zielquelle, Auswahl, jeder Flug mit Zustand |
 | `bcs.Airport.Free` | Cooldown aller Bahnen beenden |
 
