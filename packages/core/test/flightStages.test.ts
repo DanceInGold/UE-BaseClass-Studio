@@ -111,6 +111,25 @@ describe('Flugprofil: Etappen und Tempo-Punkte', () => {
     expect(evalFlightPath(path, 10).dz).toBeCloseTo(1, 6);
   });
 
+  it('Flugbahn: Kurven-Pin macht aus der Linie einen Bogen durch beide Punkte', () => {
+    // senkrecht aus dem Start, waagrecht am Ende: Pin über dem Start auf Endhöhe
+    const path = buildFlightPath([0, 0, 73800], [0, 1000, 45000], [0, 1, 1], [null, null, { x: 0, z: 45000 }]);
+    const start = evalFlightPath(path, path.pointS[1]! + 1);
+    expect(start.dx).toBeCloseTo(0, 3);
+    expect(start.dz).toBeCloseTo(1, 3);
+    const end = evalFlightPath(path, path.length - 0.01);
+    expect(end.x).toBeCloseTo(73800, 0);
+    expect(end.z).toBeCloseTo(45000, 0);
+    expect(end.dz).toBeCloseTo(0, 1);
+    let lastX = -1;
+    for (let at = 0; at <= path.length; at += path.length / 1000) {
+      const p = evalFlightPath(path, at);
+      expect(p.x).toBeGreaterThanOrEqual(lastX - 1e-6);
+      expect(p.z).toBeLessThanOrEqual(45000 + 1e-6);
+      lastX = p.x;
+    }
+  });
+
   it('liest die Glättung pro Etappe, Standard 1, begrenzt auf 0 bis 1', () => {
     const p = parseFlightProfile(JSON.stringify({ stages: [
       { name: 'A', ground: false, flexible: false, steer: 'Straight', length: 100, endHeight: 10 },
@@ -123,7 +142,7 @@ describe('Flugprofil: Etappen und Tempo-Punkte', () => {
   it('erzeugt C++-Zeilen für Etappen und Tempo-Punkte', () => {
     const cpp = renderFlightStages(serializeFlightProfile(defaultFlightProfile()));
     expect(cpp.split('\n')).toHaveLength(DEFAULT_FLIGHT_STAGES.length + DEFAULT_SPEED_POINTS.length + 2);
-    expect(cpp).toContain('FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("InitialClimb"), false, false, EBcsStageSteer::Straight, 150000.f, 10000.f, 1.f));');
+    expect(cpp).toContain('FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("InitialClimb"), false, false, EBcsStageSteer::Straight, 150000.f, 10000.f, 1.f, false, 0.5f, 0.f));');
     expect(cpp).toContain('FlightSpeeds.Add(BcsAirTraffic::MakeSpeedPoint(2, 1.f, 15000.f));');
   });
 });

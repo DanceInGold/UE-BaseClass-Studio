@@ -75,7 +75,8 @@ type Drag =
       max: number;
       frozen: Scales;
     }
-  | { kind: 'speed'; index: number; frozen: Scales };
+  | { kind: 'speed'; index: number; frozen: Scales }
+  | { kind: 'curve'; index: number; frozen: Scales };
 
 function scalesFor(p: FlightProfileData): Scales {
   const total = p.stages.reduce((sum, st) => sum + (st.flexible ? 0 : st.length), 0);
@@ -148,6 +149,9 @@ export function FlightProfile({ values, onChange }: {
       length: 50000,
       endHeight: before && !before.ground ? before.endHeight : (after?.endHeight ?? 0),
       smooth: 1,
+      curve: false,
+      curveAt: 0.5,
+      curveHeight: 0,
     };
     commit(insertStage(profile, at, st));
     setSelected(at);
@@ -208,8 +212,41 @@ export function FlightProfile({ values, onChange }: {
     setDrag({ kind: 'speed', index, frozen: scalesFor(profile) });
   };
 
+  /** Kurven-Pin an der Stelle x (viewBox) und Höhe y setzen, Etappe nach x. */
+  const curvePinAt = (index: number, x: number, y: number, frozen: Scales): Partial<FlightStage> => {
+    const a = xs[index]!;
+    const b = xs[index + 1]!;
+    const at = b - a > 0 ? Math.min(Math.max((x - a) / (b - a), 0), 1) : 0.5;
+    const height = Math.max(Math.round((((ALT_TOP + ALT_H - y) / ALT_H) * frozen.altMax) / 100) * 100, 0);
+    return { curve: true, curveAt: Math.round(at * 1000) / 1000, curveHeight: height };
+  };
+  const startCurve = (e: ReactPointerEvent<SVGElement>, index: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setSelected(index);
+    setDrag({ kind: 'curve', index, frozen: scalesFor(profile) });
+  };
+  /** Doppelklick in die Höhe: Kurven-Pin für die Etappe an dieser Stelle. */
+  const addCurveAt = (e: { clientX: number; clientY: number }) => {
+    const v = toView(e);
+    if (v.y > ALT_TOP + ALT_H) return;
+    const { stage } = locate(xs, v.x);
+    const st = stages[stage];
+    if (!st || st.ground) return;
+    setSelected(stage);
+    patch(stage, curvePinAt(stage, v.x, v.y, s));
+  };
+
   const onMove = (e: ReactPointerEvent<SVGElement>) => {
     if (!drag) return;
+    if (drag.kind === 'curve') {
+      const v = toView(e);
+      const change = curvePinAt(drag.index, v.x, v.y, drag.frozen);
+      const st = stages[drag.index];
+      if (st && (st.curveAt !== change.curveAt || st.curveHeight !== change.curveHeight)) patch(drag.index, change);
+      return;
+    }
     if (drag.kind === 'speed') {
       // frei in beide Richtungen: x wählt Etappe und Stelle, y das Tempo
       const v = toView(e);
@@ -261,7 +298,9 @@ export function FlightProfile({ values, onChange }: {
   const pathX = xs.map((x) => (x - LEFT) / s.sx);
   const pathZ = [0, ...stages.map((st) => (st.ground ? 0 : st.endHeight))];
   const pathSmooth = [0, ...stages.map((st) => st.smooth)];
-  const flightPath = buildFlightPath(pathX, pathZ, pathSmooth);
+  const pinX = (i: number) => xs[i]! + (xs[i + 1]! - xs[i]!) * stages[i]!.curveAt;
+  const pathPins = [null, ...stages.map((st, i) => (st.curve && !st.ground ? { x: (pinX(i) - LEFT) / s.sx, z: st.curveHeight } : null))];
+  const flightPath = buildFlightPath(pathX, pathZ, pathSmooth, pathPins);
   // Tempo: wie im Code durch die Quadrate der Tempo-Punkte
   const starts = xs.slice(0, stages.length);
   const widths = stages.map((_, i) => xs[i + 1]! - xs[i]!);
@@ -298,18 +337,46 @@ export function FlightProfile({ values, onChange }: {
       <div className="profile-head">
         <strong>Flugprofil</strong>
         <span className="muted">
-          Pins an den Balken = Länge, obere Punkte = Höhe am Ende der Etappe, grüne Punkte = Tempo an dieser Stelle (frei ziehbar, Klick ins Tempo-Feld setzt einen neuen, Doppelklick löscht). + fügt eine Etappe ein.
+          Pins an den Balken = Länge, obere Punkte = Höhe am Ende der Etappe, rote Raute = Kurven-Pin (Doppelklick in die Höhe setzt einen, ziehen formt den Bogen, Doppelklick entfernt ihn), grüne Punkte = Tempo an dieser Stelle (frei ziehbar, Klick ins Tempo-Feld setzt einen neuen, Doppelklick löscht). + fügt eine Etappe ein.
         </span>
       </div>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="profile-graph" role="img" aria-label="Flugprofil: Höhe, Geschwindigkeit und Etappen">
         {stages.map((st, i) => (
-          <rect key={`band-${i}`} x={xs[i]} y={ALT_TOP} width={Math.max(xs[i + 1]! - xs[i]!, 0)} height={BAR_TOP - ALT_TOP - 8} className={`profile-band ${i % 2 ? 'odd' : ''} ${selected === i ? 'selected' : ''}`} />
+          <rect key={`band-${i}`} x={xs[i]} y={ALT_TOP} width={Math.max(xs[i + 1]! - xs[i]!, 0)} height={BAR_TOP - ALT_TOP - 8} className={`profile-band ${i % 2 ? 'odd' : ''} ${selected === i ? 'selected' : ''}`} onDoubleClick={addCurveAt}>
+            <title>Doppelklick in die Höhe: Kurven-Pin für diese Etappe</title>
+          </rect>
         ))}
 
         {/* Höhe */}
         <text x={8} y={ALT_TOP + 10} className="profile-axis">Höhe</text>
         <line x1={LEFT} x2={RIGHT} y1={yAlt(0)} y2={yAlt(0)} className="profile-ground" />
         <path d={altPath} className="profile-line alt" />
+        {/* Kurven-Pins: Anfasser wie im Pfad-Editor, gestrichelt zu beiden Punkten der Etappe */}
+        {stages.map((st, i) => {
+          if (!st.curve || st.ground) return null;
+          const x = pinX(i);
+          const y = yAlt(st.curveHeight);
+          return (
+            <g
+              key={`curve-${i}`}
+              className={`profile-handle curve free ${(drag?.kind === 'curve' && drag.index === i) || selected === i ? 'active' : ''}`}
+              onPointerDown={(e) => startCurve(e, i)}
+              onPointerMove={onMove}
+              onPointerUp={end}
+              onPointerCancel={end}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                patch(i, { curve: false });
+              }}
+            >
+              <title>{`${st.name}: Kurven-Pin (ziehen formt den Bogen, Doppelklick entfernt ihn)`}</title>
+              <line x1={xs[i]} y1={yAlt(startHeight(i))} x2={x} y2={y} className="profile-curve-arm" />
+              <line x1={xs[i + 1]} y1={yAlt(st.endHeight)} x2={x} y2={y} className="profile-curve-arm" />
+              <rect x={x - 5} y={y - 5} width={10} height={10} transform={`rotate(45 ${x} ${y})`} />
+              <circle cx={x} cy={y} r={12} className="grip" />
+            </g>
+          );
+        })}
         {stages.map((st, i) => {
           if (st.ground) return null;
           const a = xs[i]!;
@@ -412,7 +479,7 @@ export function FlightProfile({ values, onChange }: {
 
       <table className="profile-table">
         <thead>
-          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th title="Wie rund die Höhenkurve am Ende der Etappe biegt: 100 % über die halbe kürzere Nachbar-Etappe, 0 % scharfer Knick">Glättung (%)</th><th>ergibt</th><th /></tr>
+          <tr><th>Etappe</th><th>Lenkung</th><th>Boden</th><th>Länge (m)</th><th>Höhe am Ende (m)</th><th title="Wie rund die Flugbahn am Ende der Etappe biegt: 100 % über die halbe kürzere Nachbarlinie, 0 % scharfer Knick">Glättung (%)</th><th title="Kurven-Pin: die Etappe fliegt einen Bogen, den der Pin im Graphen formt">Kurve</th><th>ergibt</th><th /></tr>
         </thead>
         <tbody>
           {stages.map((st, i) => (
@@ -431,6 +498,7 @@ export function FlightProfile({ values, onChange }: {
               <td>{st.flexible ? <span className="muted">Rest der Strecke</span> : <Num value={st.length / 100} onCommit={(n) => patch(i, { length: Math.round(n * 100) })} label={`${st.name}: Länge`} />}</td>
               <td>{st.ground ? <span className="muted">0</span> : <Num value={st.endHeight / 100} onCommit={(n) => patch(i, { endHeight: Math.round(n * 100) })} label={`${st.name}: Höhe`} />}</td>
               <td><Num value={st.smooth * 100} max={100} onCommit={(n) => patch(i, { smooth: Math.min(n, 100) / 100 })} label={`${st.name}: Glättung`} /></td>
+              <td>{st.ground ? <span className="muted">–</span> : <input type="checkbox" checked={st.curve} aria-label={`${st.name}: Kurve`} onChange={(e) => patch(i, e.target.checked ? { curve: true, curveAt: 0.5, curveHeight: Math.round((startHeight(i) + st.endHeight) / 2 / 100) * 100 } : { curve: false })} />}</td>
               <td className="muted">{derived(stages, i)}</td>
               <td className="profile-actions">
                 <button type="button" title="nach oben" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>

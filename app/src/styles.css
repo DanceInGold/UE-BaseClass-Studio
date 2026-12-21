@@ -452,5 +452,8 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .profile-speed-area { fill: transparent; cursor: copy; }
 .profile-handle.free { cursor: move; }
 .profile-handle.spd circle:not(.grip) { stroke: var(--ok); }
+.profile-handle.curve rect { fill: #fff; stroke: #e04b4b; stroke-width: 2; }
+.profile-handle.curve:hover rect, .profile-handle.curve.active rect { fill: #e04b4b; }
+.profile-curve-arm { stroke: #e04b4b; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; pointer-events: none; }
 .profile-handle.spd:hover circle:not(.grip), .profile-handle.spd.active circle:not(.grip) { fill: var(--ok); }
 .profile-speeds { margin-top: 10px; }

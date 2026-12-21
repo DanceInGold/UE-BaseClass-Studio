@@ -20,6 +20,12 @@ export interface FlightStage {
   endHeight: number;
   /** 0 bis 1: wie breit die Höhenkurve am Ende der Etappe biegt. 1 = über die halbe kürzere Nachbar-Etappe, 0 = scharfer Knick. */
   smooth: number;
+  /** Kurven-Pin an: die Etappe fliegt einen Bogen statt einer Geraden, der Pin zieht ihn zu sich (wie ein Pfad-Anfasser). */
+  curve: boolean;
+  /** 0 bis 1: Lage des Kurven-Pins entlang der Etappe. */
+  curveAt: number;
+  /** cm: Höhe des Kurven-Pins, im selben Bezug wie endHeight. */
+  curveHeight: number;
 }
 
 /** Tempo an einer Stelle des Profils, unabhängig von den Etappengrenzen. */
@@ -40,13 +46,13 @@ export interface FlightProfileData {
 export const STAGE_STEER: StageSteer[] = ['Straight', 'Destination', 'Runway'];
 
 export const DEFAULT_FLIGHT_STAGES: FlightStage[] = [
-  { name: 'Takeoff', ground: true, flexible: false, steer: 'Runway', length: 80000, endHeight: 0, smooth: 1 },
-  { name: 'InitialClimb', ground: false, flexible: false, steer: 'Straight', length: 150000, endHeight: 10000, smooth: 1 },
-  { name: 'Climb', ground: false, flexible: false, steer: 'Destination', length: 800000, endHeight: 120000, smooth: 1 },
-  { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: 120000, smooth: 1 },
-  { name: 'Descent', ground: false, flexible: false, steer: 'Destination', length: 1000000, endHeight: 15000, smooth: 1 },
-  { name: 'FinalApproach', ground: false, flexible: false, steer: 'Runway', length: 300000, endHeight: 0, smooth: 1 },
-  { name: 'Rollout', ground: true, flexible: false, steer: 'Runway', length: 100000, endHeight: 0, smooth: 1 },
+  { name: 'Takeoff', ground: true, flexible: false, steer: 'Runway', length: 80000, endHeight: 0, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
+  { name: 'InitialClimb', ground: false, flexible: false, steer: 'Straight', length: 150000, endHeight: 10000, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
+  { name: 'Climb', ground: false, flexible: false, steer: 'Destination', length: 800000, endHeight: 120000, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
+  { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: 120000, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
+  { name: 'Descent', ground: false, flexible: false, steer: 'Destination', length: 1000000, endHeight: 15000, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
+  { name: 'FinalApproach', ground: false, flexible: false, steer: 'Runway', length: 300000, endHeight: 0, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
+  { name: 'Rollout', ground: true, flexible: false, steer: 'Runway', length: 100000, endHeight: 0, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 },
 ];
 
 export const DEFAULT_SPEED_POINTS: SpeedPoint[] = [
@@ -82,6 +88,9 @@ function parseStages(raw: unknown[]): { stages: FlightStage[]; legacySpeeds: num
     length: num(s.length, 0),
     endHeight: num(s.endHeight, 0),
     smooth: Math.min(num(s.smooth, 1), 1),
+    curve: s.curve === true,
+    curveAt: Math.min(num(s.curveAt, 0.5), 1),
+    curveHeight: num(s.curveHeight, 0),
   }));
   return { stages, legacySpeeds: items.map((s) => num(s.endSpeed, 0)) };
 }
@@ -137,7 +146,7 @@ export function parseFlightProfile(value: unknown): FlightProfileData {
     const firstPost = stages.findIndex((s, i) => s.steer === 'Runway' && !s.ground && i > 0);
     const at = firstPost > 0 ? firstPost : stages.length;
     const before = stages[at - 1];
-    stages.splice(at, 0, { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: before?.endHeight ?? 120000, smooth: 1 });
+    stages.splice(at, 0, { name: 'Cruise', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: before?.endHeight ?? 120000, smooth: 1, curve: false, curveAt: 0.5, curveHeight: 0 });
     speeds = speeds.map((p) => (p.stage >= at ? { ...p, stage: p.stage + 1 } : p));
   }
   return { stages, speeds: normalizeSpeedPoints(speeds, stages.length) };
@@ -230,6 +239,12 @@ export interface PathPiece {
   tz1: number;
 }
 
+/** Kurven-Pin einer Linie, in denselben Einheiten wie die Punkte. */
+export interface PathControl {
+  x: number;
+  z: number;
+}
+
 export interface FlightPath {
   pieces: PathPiece[];
   /** Stelle entlang der Bahn für jeden Eingabepunkt. */
@@ -242,10 +257,11 @@ export interface FlightPath {
  * einer Etappe ohne Länge. Um jeden inneren Punkt eine Biegung, halbe Breite = `smooth[i]` mal die halbe kürzere
  * Nachbarlinie (0 = Knick genau durch den Punkt). Gleich gerechnet wie RebuildPath im erzeugten Code.
  */
-export function buildFlightPath(xs: number[], zs: number[], smooth: number[]): FlightPath {
+export function buildFlightPath(xs: number[], zs: number[], smooth: number[], controls: (PathControl | null)[] = []): FlightPath {
   const px: number[] = [];
   const pz: number[] = [];
   const ps: number[] = [];
+  const pc: (PathControl | null)[] = [];
   const map: number[] = [];
   xs.forEach((x, i) => {
     const z = zs[i]!;
@@ -255,20 +271,36 @@ export function buildFlightPath(xs: number[], zs: number[], smooth: number[]): F
       px.push(x);
       pz.push(z);
       ps.push(smooth[i] ?? 1);
+      pc.push(i > 0 ? (controls[i] ?? null) : null);
     }
     map.push(px.length - 1);
   });
   const n = px.length;
+  // Richtung am Anfang (dx, dz) und am Ende (ex, ez) jeder Linie; ein Bogen beginnt zum Pin hin und endet vom Pin her
   const dx: number[] = [];
   const dz: number[] = [];
+  const endDx: number[] = [];
+  const endDz: number[] = [];
   const len: number[] = [];
+  const curved: boolean[] = [];
   for (let k = 0; k < n - 1; k++) {
     const l = Math.hypot(px[k + 1]! - px[k]!, pz[k + 1]! - pz[k]!);
-    dx.push((px[k + 1]! - px[k]!) / l);
-    dz.push((pz[k + 1]! - pz[k]!) / l);
+    const lx = (px[k + 1]! - px[k]!) / l;
+    const lz = (pz[k + 1]! - pz[k]!) / l;
+    const c = pc[k + 1];
+    const l0 = c ? Math.hypot(c.x - px[k]!, c.z - pz[k]!) : 0;
+    const l1 = c ? Math.hypot(px[k + 1]! - c.x, pz[k + 1]! - c.z) : 0;
+    const bow = !!c && l0 > 1 && l1 > 1;
+    curved.push(bow);
+    dx.push(bow ? (c!.x - px[k]!) / l0 : lx);
+    dz.push(bow ? (c!.z - pz[k]!) / l0 : lz);
+    endDx.push(bow ? (px[k + 1]! - c!.x) / l1 : lx);
+    endDz.push(bow ? (pz[k + 1]! - c!.z) / l1 : lz);
     len.push(l);
   }
-  const bend = px.map((_, i) => (i === 0 || i === n - 1 ? 0 : Math.min(Math.max(ps[i]!, 0), 1) * 0.5 * Math.min(len[i - 1]!, len[i]!)));
+  // Biegung nur zwischen zwei Geraden; neben einem Bogen bestimmt der Kurven-Pin die Richtung
+  const bend = px.map((_, i) =>
+    i === 0 || i === n - 1 || curved[i - 1] || curved[i] ? 0 : Math.min(Math.max(ps[i]!, 0), 1) * 0.5 * Math.min(len[i - 1]!, len[i]!));
   const pieces: PathPiece[] = [];
   const pointS = new Array<number>(n).fill(0);
   let s = 0;
@@ -279,7 +311,38 @@ export function buildFlightPath(xs: number[], zs: number[], smooth: number[]): F
     s += l;
   };
   for (let k = 0; k < n - 1; k++) {
-    add(px[k]! + dx[k]! * bend[k]!, pz[k]! + dz[k]! * bend[k]!, px[k + 1]! - dx[k]! * bend[k + 1]!, pz[k + 1]! - dz[k]! * bend[k + 1]!, dx[k]!, dz[k]!, dx[k]!, dz[k]!);
+    const c = pc[k + 1];
+    if (curved[k] && c) {
+      // Bogen: quadratische Kurve vom Punkt über den Kurven-Pin zum nächsten Punkt
+      let prevX = px[k]!;
+      let prevZ = pz[k]!;
+      let prevTx = dx[k]!;
+      let prevTz = dz[k]!;
+      const steps = 32;
+      for (let step = 1; step <= steps; step++) {
+        const t = step / steps;
+        const u = 1 - t;
+        const cx = u * u * px[k]! + 2 * u * t * c.x + t * t * px[k + 1]!;
+        const cz = u * u * pz[k]! + 2 * u * t * c.z + t * t * pz[k + 1]!;
+        let tx = u * (c.x - px[k]!) + t * (px[k + 1]! - c.x);
+        let tz = u * (c.z - pz[k]!) + t * (pz[k + 1]! - c.z);
+        const size = Math.hypot(tx, tz);
+        if (size > 1e-9) {
+          tx /= size;
+          tz /= size;
+        } else {
+          tx = endDx[k]!;
+          tz = endDz[k]!;
+        }
+        add(prevX, prevZ, cx, cz, prevTx, prevTz, tx, tz);
+        prevX = cx;
+        prevZ = cz;
+        prevTx = tx;
+        prevTz = tz;
+      }
+    } else {
+      add(px[k]! + dx[k]! * bend[k]!, pz[k]! + dz[k]! * bend[k]!, px[k + 1]! - dx[k]! * bend[k + 1]!, pz[k + 1]! - dz[k]! * bend[k + 1]!, dx[k]!, dz[k]!, dx[k]!, dz[k]!);
+    }
     const p = k + 1;
     if (p >= n - 1 || bend[p]! <= 0) {
       pointS[p] = s;
@@ -368,7 +431,7 @@ export function renderFlightStages(value: unknown): string {
   const profile = parseFlightProfile(value);
   const lines = ['FlightStages.Reset();'];
   for (const s of profile.stages) {
-    lines.push(`FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("${stageName(s.name)}"), ${s.ground}, ${s.flexible}, EBcsStageSteer::${s.steer}, ${f(s.length)}, ${f(s.endHeight)}, ${f(s.smooth)}));`);
+    lines.push(`FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("${stageName(s.name)}"), ${s.ground}, ${s.flexible}, EBcsStageSteer::${s.steer}, ${f(s.length)}, ${f(s.endHeight)}, ${f(s.smooth)}, ${s.curve}, ${f(s.curveAt)}, ${f(s.curveHeight)}));`);
   }
   lines.push('FlightSpeeds.Reset();');
   for (const p of profile.speeds) {

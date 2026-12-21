@@ -12,7 +12,8 @@ Im Schritt *Funktionen* zeigt die App beim Baustein *Flugzeug: Flugphasen* den G
 | unten: **+** | an einer Kante klicken | neue Etappe an dieser Stelle |
 | Mitte: Tempo | grünen Punkt frei ziehen, ins Feld klicken = neuer Punkt, Doppelklick = löschen | Tempo an genau dieser Stelle |
 | oben: Höhe | Punkt hoch oder runter | Höhe am Ende der Etappe |
-| Tabelle *Etappe* | Name, Lenkung, Boden, Zahlen, Glättung, ↑ ↓ + ✕ | alles genau, Reihenfolge, löschen |
+| oben: rote Raute | Doppelklick in die Höhe setzt einen [Kurven-Pin](#kurven-pin), frei ziehen, Doppelklick entfernt | Bogen der Etappe |
+| Tabelle *Etappe* | Name, Lenkung, Boden, Zahlen, Glättung, Kurve, ↑ ↓ + ✕ | alles genau, Reihenfolge, löschen |
 | Tabelle *Tempo-Punkt* | Etappe, Stelle in %, Tempo, ✕, **+ Tempo-Punkt** | Tempo-Punkte genau setzen |
 
 Farbe der Balken: hellblau *Geradeaus*, blau *Zum Ziel*, orange *Bahnachse*, grau *Boden*, gestrichelt der Reiseflug. Die Linien zeigen die Kurven, denen das Flugzeug folgt.
@@ -71,6 +72,30 @@ flowchart LR
 Im Details-Panel ist es `Smoothness` (0 bis 1) in jeder Etappe von `FlightStages`. Der Graph in der App zeigt die Bahn genau so, wie das Flugzeug sie fliegt.
 
 Beispiel senkrechter Start: erste Etappe Länge 0, Höhe am Ende 10 m, Tempo-Punkt 0 an ihrem Beginn. Das Flugzeug steigt 10 m senkrecht, Nase nach oben, und biegt dann in die nächste Etappe.
+
+## Kurven-Pin
+
+Statt kurz vor dem Punkt einzulenken und dann gerade zu fliegen, macht ein Kurven-Pin aus der ganzen Etappe einen Bogen. Er wirkt wie ein Anfasser im Pfad-Editor: Der Bogen beginnt in Richtung des Pins und kommt aus seiner Richtung am Endpunkt an.
+
+| Aktion | Wo |
+|---|---|
+| Pin setzen | Doppelklick in die Höhe über der Etappe, oder Häkchen *Kurve* in der Tabelle (Pin in der Mitte) |
+| Bogen formen | rote Raute frei ziehen, gestrichelte Linien zeigen die Richtungen an Anfang und Ende |
+| Pin entfernen | Doppelklick auf die Raute, oder Häkchen *Kurve* aus |
+
+```mermaid
+flowchart LR
+    A((Punkt davor)) -. Richtung .-> P{{Kurven-Pin}}
+    P -. Richtung .-> B((Endpunkt))
+    A == Bogen ==> B
+```
+
+| Beispiel | Pin |
+|---|---|
+| senkrecht hoch, oben waagrecht ankommen | über dem Anfang der Etappe, auf Höhe des Endpunkts |
+| waagrecht los, dann sinken | am Anfang der Etappe auf Höhe des Anfangs |
+
+Der Bogen läuft immer durch beide Punkte der Etappe. Neben einer Etappe mit Kurven-Pin gibt es keine *Glättung*, die Richtung kommt dort vom Pin. Für einen Übergang ohne Knick den Pin der nächsten Etappe auf die gleiche Linie legen. Im Details-Panel: `bCurve`, `CurveAt` (0 bis 1) und `CurveHeight` (cm, wie *Höhe am Ende*) in `FlightStages`.
 
 ## Tempo-Punkte
 
