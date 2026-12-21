@@ -55,6 +55,10 @@ Ohne Layout gilt die Standardaufteilung oben. Im Widget-Blueprint leere Elemente
 
 Die Feldnamen stehen unter *Helm › Erweitert*, falls eine eigene Komponente die Werte anders nennt.
 
+## Texte
+
+Beschriftungen unter *Helm › Texts*: `SpeedLabel` (*SPD*), `HeadingLabel`, `TurnRateLabel`, `RudderLabel`, `HeelLabel`, `ThrottleLabel`, `DroneLabel`, `SystemsLabel`, Einheiten `SpeedUnit` (*kn*), `DegreeUnit`, `TurnRateUnit`, Wörter `MaxWord`, `OrderWord`, `OnlineWord`, `HealthWord`, `DestroyedWord`, `NoValueText`, Himmelsrichtungen `NorthText` … `WestText`, Ruderseiten `StarboardText`, `PortText`.
+
 ## Testen
 
 ```text

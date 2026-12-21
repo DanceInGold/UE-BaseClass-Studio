@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 4,
+  "version": 5,
   "id": "tc_camera",
   "label": "Inhalt: Kamerasicht",
   "beschreibung": "Zeigt das Bild einer Kamera des Actors (jede Klasse mit dem Baustein „Kamera für Terminal“, z. B. das Turmsystem) mit Mittelmarkierung, Markierung des im Terminal gewählten Kontakts und Name der Kamera. Eine Taste schaltet durch alle Kameras, der Quellfilter des Fensters wählt eine feste (z. B. Front). Die Kamera nimmt nur auf, solange dieser Inhalt sichtbar ist. Zeichnet in einen Bereich CameraView des Layouts oder über den ganzen Inhalt.",
@@ -84,7 +84,9 @@
       "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nFLinearColor TargetMarkerColor = FLinearColor(1.f, 0.15f, 0.15f, 1.f);",
       "/** Shown where there is no picture: no camera, camera off or offline. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nFLinearColor NoSignalColor = FLinearColor(0.02f, 0.05f, 0.06f, 1.f);",
       "/** Font for the info at the top left. Empty: no text drawn, CameraInfoText in the layout still gets it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\")\nTObjectPtr<UFont> InfoFont;",
-      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\", meta=(ClampMin=\"4\"))\nint32 InfoSize = 12;"
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera View\", meta=(ClampMin=\"4\"))\nint32 InfoSize = 12;",
+      "/** Shown without a camera source. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera|Texts\")\nFText NoCameraText = FText::FromString(TEXT(\"No camera\"));",
+      "/** Before the name of the selected target. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Camera|Texts\")\nFText CameraTargetText = FText::FromString(TEXT(\"Target\"));"
     ],
     "publicFunctions": [
       "/** Shows the next camera of the actor, the first one after the last. False if there is only one. */\nUFUNCTION(BlueprintCallable, Category=\"Camera View\")\nbool NextCamera();",
@@ -123,10 +125,10 @@
     "definitions": [
       "void {{Class}}::RefreshCameras()\n{\n\tUObject* Previous = GetShownCamera();\n\tCameras.Reset();\n\tfor (UObject* Source : GetContentSources())\n\t{\n\t\tif (Cast<IBcsCameraSource>(Source))\n\t\t{\n\t\t\tCameras.Add(TWeakObjectPtr<UObject>(Source));\n\t\t}\n\t}\n\t// Keep the same camera when the list changes, e.g. after a turret system was destroyed\n\tint32 Kept = INDEX_NONE;\n\tfor (int32 Index = 0; Index < Cameras.Num(); ++Index)\n\t{\n\t\tif (Previous && Cameras[Index].Get() == Previous)\n\t\t{\n\t\t\tKept = Index;\n\t\t}\n\t}\n\tCameraIndex = Kept != INDEX_NONE ? Kept : FMath::Clamp(CameraIndex, 0, FMath::Max(Cameras.Num() - 1, 0));\n\tUpdateCameraWatch();\n\tUpdateCameraInfo();\n\tif (GetShownCamera() != Previous)\n\t{\n\t\tOnCameraChanged(GetShownCamera());\n\t}\n}",
       "void {{Class}}::UpdateCameraWatch()\n{\n\tUObject* Wanted = bContentShown ? GetShownCamera() : nullptr;\n\tif (Wanted == WatchedCamera.Get())\n\t{\n\t\treturn;\n\t}\n\tif (IBcsCameraSource* Old = Cast<IBcsCameraSource>(WatchedCamera.Get()))\n\t{\n\t\tOld->ReleaseCameraView(this);\n\t}\n\tWatchedCamera = Wanted;\n\tif (IBcsCameraSource* Watched = Cast<IBcsCameraSource>(Wanted))\n\t{\n\t\tWatched->AcquireCameraView(this);\n\t}\n}",
-      "void {{Class}}::UpdateCameraInfo()\n{\n\tif (!CameraInfoText)\n\t{\n\t\treturn;\n\t}\n\tFString Info = Cameras.Num() > 0\n\t\t? FString::Printf(TEXT(\"%s  %d/%d\"), *GetShownCameraLabel().ToString(), CameraIndex + 1, Cameras.Num())\n\t\t: FString(TEXT(\"No camera\"));\n\tif (const AActor* Selected = GetTerminalSelection())\n\t{\n\t\tInfo += FString::Printf(TEXT(\"\\nTarget %s\"), *Selected->GetName());\n\t}\n\tCameraInfoText->SetText(FText::FromString(Info));\n}",
+      "void {{Class}}::UpdateCameraInfo()\n{\n\tif (!CameraInfoText)\n\t{\n\t\treturn;\n\t}\n\tFString Info = Cameras.Num() > 0\n\t\t? FString::Printf(TEXT(\"%s  %d/%d\"), *GetShownCameraLabel().ToString(), CameraIndex + 1, Cameras.Num())\n\t\t: NoCameraText.ToString();\n\tif (const AActor* Selected = GetTerminalSelection())\n\t{\n\t\tInfo += FString::Printf(TEXT(\"\\n%s %s\"), *CameraTargetText.ToString(), *Selected->GetName());\n\t}\n\tCameraInfoText->SetText(FText::FromString(Info));\n}",
       "UObject* {{Class}}::GetShownCamera() const\n{\n\treturn Cameras.IsValidIndex(CameraIndex) ? Cameras[CameraIndex].Get() : nullptr;\n}",
       "IBcsCameraSource* {{Class}}::GetShownCameraSource() const\n{\n\treturn Cast<IBcsCameraSource>(GetShownCamera());\n}",
-      "FText {{Class}}::GetShownCameraLabel() const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\treturn Camera ? Camera->GetCameraLabel() : FText::FromString(TEXT(\"No camera\"));\n}",
+      "FText {{Class}}::GetShownCameraLabel() const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\treturn Camera ? Camera->GetCameraLabel() : NoCameraText;\n}",
       "UTextureRenderTarget2D* {{Class}}::GetShownCameraTexture() const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\treturn Camera ? Camera->GetCameraRenderTarget() : nullptr;\n}",
       "bool {{Class}}::NextCamera()\n{\n\tif (Cameras.Num() == 0)\n\t{\n\t\tRefreshCameras();\n\t}\n\tif (Cameras.Num() < 2)\n\t{\n\t\treturn false;\n\t}\n\treturn SetCameraIndex((CameraIndex + 1) % Cameras.Num());\n}",
       "bool {{Class}}::SetCameraIndex(int32 Index)\n{\n\tif (!Cameras.IsValidIndex(Index))\n\t{\n\t\treturn false;\n\t}\n\tCameraIndex = Index;\n\tUpdateCameraWatch();\n\tUpdateCameraInfo();\n\tOnCameraChanged(GetShownCamera());\n\treturn true;\n}",

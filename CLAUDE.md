@@ -8,6 +8,7 @@ Gilt für jede Arbeit in diesem Repo. Ausführlich: [CONTRIBUTING.md](CONTRIBUTI
 - **Debugbar:** Jede generierte Klasse ist zur Laufzeit per Konsole testbar: Befehle `bcs.<Kurzname>.<Befehl> [ActorFilter]`, CVar `bcs.<Kurzname>.Debug`, eine `BlueprintCallable` `Log…()`-Funktion pro Klasse, alles in `#if !UE_BUILD_SHIPPING`.
 - **Neutrale Begriffe** in Texten, Presets und Code: *Erfassungssystem*, *Turmsystem*, *Auslösen*.
 - **Sprache:** Doku und Oberfläche Deutsch, Bezeichner und Kommentare im erzeugten C++ Englisch.
+- **Terminal-Inhalte:** Alles, was ein Inhalt (`tc_*`) anzeigt und einen Namen hat (Überschriften, Knöpfe, Zustände, Hinweise), ist eine `FText`-Property unter `<Kategorie>|Texts`, nie ein fester Text im Code. Platzhalter wie `{Seconds}` per `FText::Format`. `pnpm test` prüft das (`scripts/test/terminal-texts.test.mjs`).
 - **Vor jedem PR:** `pnpm validate:presets`, `pnpm typecheck`, `pnpm test`, `pnpm check:cpp`.
 
 ## Doku für Presets

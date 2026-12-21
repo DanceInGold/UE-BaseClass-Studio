@@ -39,6 +39,8 @@ Ein Preset ist eine Datei mit Funktionsbausteinen. Bevor du eins schreibst, lies
 
 Jedes Preset bekommt eine eigene Doku-Seite nach den Regeln unter [Doku für Presets](#doku-für-presets).
 
+Terminal-Inhalte (`tc_*`) zeigen keine festen Texte: Überschriften, Knöpfe, Zustände und Hinweise sind `FText`-Properties unter `<Kategorie>|Texts`, Texte mit Zahlen haben Platzhalter wie `{Seconds}` (`FText::Format`). Englische Namen im Code sind nur fürs Log und als Ersatz erlaubt. `scripts/test/terminal-texts.test.mjs` prüft das.
+
 Jedes Preset bringt außerdem einen Debug-Baustein `<präfix>_debug` in der Standardauswahl mit (oder nutzt den allgemeinen `debug`). Konvention: Konsolenbefehle `bcs.<Kurzname>.<Befehl> [ActorFilter]`, CVar `bcs.<Kurzname>.Debug`, eine `BlueprintCallable` `Log…()`-Funktion, alles in `#if !UE_BUILD_SHIPPING`. Er schließt `debug` aus, damit kein Befehl doppelt registriert wird. Die Tests in `packages/core/test/generator.test.ts` („Debug-Konvention für alle Presets“) prüfen das für jedes Preset.
 
 Schritt für Schritt: [Ein neues Preset hinzufügen](docs/11-entwicklung.md#ein-neues-preset-hinzufügen).

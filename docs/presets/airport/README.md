@@ -15,6 +15,7 @@
 - **Bahnrichtung:** entlang der Socket-X-Achse, umstellbar für Exporte aus Blender.
 - **Senkrechte Landeplätze:** Zeigt die gewählte Achse nach oben oder unten, ist der Socket ein Platz für senkrechten Start und Landung, z. B. für Helikopter.
 - **Hauptbasis:** `bMainBase` markiert die Flughäfen, von denen das Tower-Terminal startet.
+- **Cooldown pro Bahn:** Nach einem Start ist die Bahn für `RunwayCooldown` gesperrt. Das Tower-Terminal wartet, bis sie frei ist.
 - **Auto-Erkennung:** liest optional laufend neu ein, wenn der Spieler ausbaut oder neue Flughäfen baut.
 
 ## So funktioniert es
@@ -27,6 +28,7 @@ flowchart LR
     S --> R[(Runways<br/>Ort + Richtung)]
     R --> F[✈️ Flugzeug]
     R --> T[🗼 Tower-Terminal]
+    T -- Start --> C[Cooldown<br/>Bahn gesperrt] -- abgelaufen --> T
     Auto[ap_auto<br/>alle 2 s] -. neu einlesen .-> M
 ```
 
@@ -55,13 +57,13 @@ flowchart LR
 | Preset | Verbindung | Einstellen |
 |---|---|---|
 | [✈️ Flugzeug](../aircraft/README.md) | findet die Bahnen am Ziel-Actor über die Schnittstelle `IBcsAirport` | `DestinationAirport` oder Flugplan |
-| [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | sucht alle Flughäfen der Welt, startet von denen mit `bMainBase` | `bMainBase` |
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | sucht alle Flughäfen der Welt, startet von denen mit `bMainBase`, sperrt die Bahn nach dem Start und wartet auf ihren Cooldown | `bMainBase`, `RunwayCooldown` |
 
 ## Bausteine
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Flughafen: Landebahnen aus Sockets** `ap_core` | ✓ | `AirportNamePattern`, `RunwaySocketPattern`, `RunwayAxis`, `RunwayLength`, `bMainBase`, `RescanRunways`, `GetRunways`, `FindRunway`, `GetAirportNames`, Event `OnRunwaysChanged`, Ausgabe `RunwayCount` |
+| **Flughafen: Landebahnen aus Sockets** `ap_core` | ✓ | `AirportNamePattern`, `RunwaySocketPattern`, `RunwayAxis`, `RunwayLength`, `bMainBase`, `RunwayCooldown`, `RunwayCooldowns`, `RescanRunways`, `GetRunways`, `FindRunway`, `GetAirportNames`, `GetRunwayCooldownLeft`, `StartRunwayCooldown`, `ResetRunwayCooldowns`, Event `OnRunwaysChanged`, Ausgabe `RunwayCount` |
 | **Flughafen: Auto-Erkennung** `ap_auto` | ✓ | `bAutoRescan`, `RescanInterval`, `SetAutoRescan` |
 | **Flughafen: Debug und Konsolenbefehle** `ap_debug` | ✓ | Pfeil pro Bahn, `LogAirport()`, Befehle unten, CVar `bcs.Airport.Debug` |
 
@@ -77,6 +79,9 @@ flowchart LR
 | Landeplatz für senkrechten Start (Helikopter) | `RunwayAxis` auf die Achse, die nach oben zeigt, meist Z | *Airport* |
 | Länge für Anzeige und Ausrollen | `RunwayLength` (200000 cm) | *Airport* |
 | Tower startet von dieser Basis | `bMainBase` (aus) | *Airport* |
+| Pause einer Bahn nach jedem Start | `RunwayCooldown` (30 s, 0 = keine) | *Airport › Cooldown* |
+| eine Bahn mit eigener Pause | `RunwayCooldowns`: Schlüssel Socket-Name, z. B. `Runway_09` = 60, oder `Flughafen/Socket`, wenn mehrere Flughäfen denselben Socket-Namen haben | *Airport › Cooldown* |
+| eigener Start sperrt die Bahn auch | `StartRunwayCooldown(Airport, Socket)` aus dem Blueprint | – |
 | nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
 | schneller oder seltener neu einlesen | `RescanInterval` (2 s) | *Airport › Auto Detection* |
 | nach dem Bauen sofort neu einlesen | `RescanRunways()` aus dem Blueprint | – |
@@ -85,10 +90,11 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort und Richtung |
+| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort, Richtung, Cooldown und Restzeit |
 | `bcs.Airport.Rescan [Filter]` | Flughäfen und Bahnen sofort neu einlesen |
+| `bcs.Airport.Free [Filter]` | Cooldown aller Bahnen sofort beenden |
 | `bcs.Airport.Enable <0\|1\|toggle> [Filter]` | Component aus- und einschalten |
-| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün. Senkrechte Plätze: Pfeil entlang der Socket-Achse nach oben, Kreis am Boden, kurzer magenta Pfeil für die Ausrichtung |
+| `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün, Name orange mit Restzeit während des Cooldowns. Senkrechte Plätze: Pfeil entlang der Socket-Achse nach oben, Kreis am Boden, kurzer magenta Pfeil für die Ausrichtung |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `LogAirport()`. Alles nicht in Shipping-Builds.
 
@@ -103,7 +109,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogAirport()`. Alles nicht in Shipping
 <details>
 <summary>💡 Ideen für später</summary>
 
-- Bahn belegt / frei, damit zwei Flugzeuge nicht gleichzeitig dieselbe Bahn nutzen
+- Landung sperrt die Bahn ebenfalls, damit Start und Landung sich nicht kreuzen
 - Länge pro Bahn aus einem zweiten Socket am Bahnende
 
 </details>

@@ -1144,7 +1144,7 @@ describe('Terminal-Inhalt Werteliste', () => {
   it('liest die Zeilen bei jeder Aktualisierung und zeigt sie nach Typ an', () => {
     const { cpp } = gen();
     expect(cpp).toContain('\tRefreshValues();\n');
-    expect(cpp).toContain('Line.Text = bOn ? TEXT("Yes") : TEXT("No");');
+    expect(cpp).toContain('Line.Text = (bOn ? ValuesYesText : ValuesNoText).ToString();');
     expect(cpp).toContain('FScriptArrayHelper Entries(ArrayProperty, Value);');
     expect(cpp).toContain('Line.Number = Number * Row.Scale;');
     expect(cpp).toContain('ValueListText->SetText(FText::FromString(Text));');

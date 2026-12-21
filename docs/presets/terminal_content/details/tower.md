@@ -6,18 +6,20 @@ Baustein `tc_atc`. Tower-Terminal für den Flugverkehr: Flüge von der Hauptbasi
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│ Start airport   [<] SM_Airport_North [>]                 │
-│ Start runway    [<] Runway_09 [>]                        │
-│ Destination     [<] BP_Airport_East/Runway_27 [>]        │
+│ Start airport   [<] North [>]                            │
+│ Start runway    [<] 27  free in 12 s [>]                 │
+│ Destination     [<] East / 09 [>]                        │
 │ Delay           [-] 10 s [+] [Add flight]                │
 │                                                          │
 │ Running, next start in 4 s, 1 in the air                 │
-│ 1. Runway_09 -> BP_Airport_East/Runway_27  +0 s  cruise  │
-│ 2. Runway_27 -> BP_Airport_West/Runway_01 +10 s  waiting │
+│ 1. 09 -> East / 27              +0 s  cruise             │
+│ 2. 27 -> Outpost / best runway +10 s  free in 12 s       │
 │                                                          │
 │ [Stop] [Clear done]                                      │
 └──────────────────────────────────────────────────────────┘
 ```
+
+Alle Wörter auf dem Bildschirm und die Namen von Flughäfen und Bahnen sind einstellbar (*Tower › Texts*).
 
 ## Ablauf
 
@@ -32,26 +34,44 @@ sequenceDiagram
     U->>T: Run
     loop jeder wartende Flug
         T->>T: Delay abwarten
+        T->>A: Bahn noch im Cooldown? dann warten
         T->>F: AircraftClass auf der Startbahn spawnen
         T->>F: StartBcsFlight(Flugplan)
+        T->>A: Cooldown der Startbahn beginnt
         F-->>T: Phase bis Landed
     end
 ```
+
+## Startbahnen: einmal pro Warteschlange, mit Cooldown
+
+| Regel | Wirkung | Einstellen |
+|---|---|---|
+| eine Bahn nur einmal | *<* / *>* bei *Start runway* überspringt Bahnen, von denen schon ein wartender Flug startet. Sind alle belegt: *all runways in the queue*, *Add flight* aus | `bOneFlightPerRunway` (an), *Tower* |
+| Cooldown | nach jedem Start ist die Bahn gesperrt. Der nächste Flug von ihr wartet, die Warteschlange bleibt in ihrer Reihenfolge. Anzeige *free in … s* | am [Flughafen](../../airport/README.md): `RunwayCooldown` (30 s), pro Bahn `RunwayCooldowns` |
+
+Ein gestarteter Flug gibt seine Bahn für neue Flüge frei, ab dann zählt nur der Cooldown.
+
+## Ziel: Liste oder übergebener Actor
+
+| Quelle | Ziel | Mehr |
+|---|---|---|
+| Liste (Standard) | *<* / *>* über alle Landebahnen aller Flughäfen | `bDestinationList` (an) |
+| übergebener Actor | beliebiger Actor. *<* / *>* wählt *best runway* oder eine seiner Bahnen. Ohne Flughafen-Component landet das Flugzeug am Actor | [Zielflughafen übergeben](tower-zielflughafen.md) |
 
 ## Knöpfe
 
 | Knopf | Wirkung | Blueprint |
 |---|---|---|
 | *<* / *>* bei *Start airport* | anderer Flughafen der Hauptbasis | `ChangeStartAirport` |
-| *<* / *>* bei *Start runway* | andere Bahn dieses Flughafens | `ChangeStartRunway` |
-| *<* / *>* bei *Destination* | andere Zielbahn, alle Flughäfen | `ChangeDestination` |
+| *<* / *>* bei *Start runway* | andere freie Bahn dieses Flughafens | `ChangeStartRunway`, `GetSelectableStartRunways` |
+| *<* / *>* bei *Destination* | andere Zielbahn aller Flughäfen, bei übergebenem Ziel dessen Bahnen | `ChangeDestination` |
 | *-* / *+* | Wartezeit um `DelayStep` | `ChangeDraftDelay`, `SetDraftDelay` |
-| *Add flight* | Flug ans Ende der Warteschlange | `AddFlight`, `AddFlightBetween` |
+| *Add flight* | Flug ans Ende der Warteschlange | `AddFlight`, `AddFlightBetween`, `AddFlightTo` |
 | *^* / *v* / *x* | Flug nach oben, unten, entfernen | `MoveFlightUp`, `MoveFlightDown`, `RemoveFlight` |
-| *Run* / *Stop* | nacheinander starten, jeder Flug nach seiner Wartezeit / keine weiteren Starts | `RunFlights`, `StopFlights` |
+| *Run* / *Stop* | nacheinander starten, jeder Flug nach seiner Wartezeit und dem Cooldown seiner Bahn / keine weiteren Starts | `RunFlights`, `StopFlights` |
 | *Clear done* | gelandete und fehlgeschlagene Flüge entfernen | `ClearFinishedFlights` |
 
-Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)` startet einen Flug sofort.
+Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)` startet einen Flug sofort, aber nicht während des Cooldowns seiner Bahn.
 
 ## Einrichten
 
@@ -61,6 +81,7 @@ Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)
 | 2 | Widget Blueprint `WBP_Tower` mit dieser Elternklasse, Layout leer |
 | 3 | *Class Defaults*: `AircraftClass` = Blueprint deines Flugzeugs (Preset [Flugzeug](../../aircraft/README.md)) |
 | 4 | in ein Fenster des [Terminals](../../terminal/README.md) (`Windows` › `Contents`) oder zum Testen allein per *Create Widget* und *Add to Viewport* |
+| 5 | optional: Cooldown an den Flughäfen, Ziel von einem anderen Bildschirm ([Zielflughafen übergeben](tower-zielflughafen.md)), eigene Texte und Namen |
 
 ## Einstellungen
 
@@ -68,9 +89,30 @@ Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)
 |---|---|---|
 | welches Flugzeug | `AircraftClass` | *Tower* |
 | Wartezeit eines neuen Flugs, Schritt | `DefaultDelay` (10 s), `DelayStep` (5 s) | *Tower* |
+| eine Bahn mehrmals in die Warteschlange | `bOneFlightPerRunway` aus | *Tower* |
+| Pause einer Bahn nach dem Start | `RunwayCooldown` (30 s), `RunwayCooldowns` | Flughafen › *Airport › Cooldown* |
+| Ziel von einem anderen Bildschirm | `DestinationSourceTag`, `DestinationSourceName`, `DestinationField` (`DestinationAirport`) | *Tower › Destination* |
+| nur übergebene Ziele, keine Liste | `bDestinationList` aus | *Tower › Destination* |
 | Flughäfen seltener suchen | `AirportScanInterval` (2 s) | *Tower* |
 | eigene Knöpfe | `bDrawAtc` aus, Funktionen unter *Tower*, Layout optional `AtcListText` | *Tower* |
-| Farben und Texte | `AtcTextColor`, `AtcFlyingColor`, `AtcDoneColor`, `AtcAddFlightText` … | *Tower › Colors*, *› Texts* |
+| Farben | `AtcTextColor`, `AtcFlyingColor`, `AtcDoneColor`, `AtcButtonColor`, `AtcDimColor` | *Tower › Colors* |
+| andere Wörter | siehe [Texte](#texte) | *Tower › Texts* |
+| Namen statt Mesh- und Socket-Namen | `AtcNames`, z. B. `SM_Airport_North` = *North*, `Runway_09` = *09* | *Tower › Texts* |
+
+## Texte
+
+Jeder Text unter *Tower › Texts*, Standard englisch. `{Seconds}`, `{Count}` und `{Name}` werden ersetzt.
+
+| Was | Properties (Standard) |
+|---|---|
+| Überschriften | `AtcStartAirportText` (*Start airport*), `AtcStartRunwayText` (*Start runway*), `AtcDestinationText` (*Destination*), `AtcDelayText` (*Delay*) |
+| Knöpfe | `AtcAddFlightText`, `AtcRunText`, `AtcStopText`, `AtcClearDoneText` |
+| Auswahl | `AtcNoneText` (*-*), `AtcBestRunwayText` (*best runway*), `AtcVerticalText` (*(vertical)*), `AtcAllRunwaysQueuedText`, `AtcNoPassedDestinationText`, `AtcSecondsFormat` (*{Seconds} s*) |
+| Statuszeile | `AtcRunningFormat`, `AtcRunwayBlockedFormat`, `AtcStoppedFormat`, `AtcNoAirportText`, `AtcNoAircraftClassText`, `AtcNoMainBaseText`, `AtcMoreFormat` |
+| Flüge | `AtcWaitingText`, `AtcCooldownFormat` (*free in {Seconds} s*), `AtcPhaseTexts` (eine Zeile pro Phase), `AtcNoAircraftClassNote`, `AtcSpawnFailedNote`, `AtcNoAircraftNote`, `AtcPlanRefusedNote` |
+| Namen | `AtcNames`: Schlüssel Flughafen, Socket, `Flughafen/Socket`, Actor-Name oder Actor-Tag. Fehlt er, steht der Name selbst da |
+
+Aus Blueprints: `GetAtcName`, `GetRunwayText`, `GetActorText`, `GetPhaseText`, `GetFlightStateText`.
 
 ## Konsole
 
@@ -78,7 +120,9 @@ Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)
 |---|---|
 | `bcs.TerminalTower.AddFlight [Sekunden]` | Flug mit der aktuellen Auswahl anlegen |
 | `bcs.TerminalTower.Flights run\|stop\|clear\|launch\|scan\|next` | starten, anhalten, aufräumen, ersten Flug sofort, Flughäfen neu suchen, nächstes Ziel |
-| `bcs.TerminalTower.List` | Flugzeugklasse, Bahnen, Auswahl, jeder Flug mit Zustand |
+| `bcs.TerminalTower.Destination <ActorName\|clear>` | Actor als Ziel übergeben wie `SetDestinationAirport`, *clear* zurück zu Quelle oder Liste |
+| `bcs.TerminalTower.List` | Flugzeugklasse, Bahnen mit Cooldown, Zielquelle, Auswahl, jeder Flug mit Zustand |
+| `bcs.Airport.Free` | Cooldown aller Bahnen beenden |
 
 ## Fehlersuche
 
@@ -87,4 +131,7 @@ Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)
 | *No airport found* | [Flughafen](../../airport/README.md)-Component an den Basen, Bahn-Sockets prüfen (`bcs.Airport.List`) |
 | *Set Aircraft Class* | `AircraftClass` in den *Class Defaults* setzen |
 | *(no main base marked)* | `bMainBase` an der Hauptbasis einschalten |
+| *waiting for …, free in … s* | Cooldown der Bahn läuft, `RunwayCooldown` am Flughafen kürzer oder `bcs.Airport.Free` |
+| *all runways in the queue* | jede Bahn des Flughafens wartet schon, anderen Flughafen wählen oder `bOneFlightPerRunway` aus |
+| Ziel bleibt bei der Liste | Quelle nicht gefunden oder liefert nichts: `bcs.TerminalTower.List` zeigt Quelle und übergebenen Actor |
 | Flug *failed: Aircraft Class is no aircraft* | `AircraftClass` muss eine Klasse mit dem Preset Flugzeug sein |
