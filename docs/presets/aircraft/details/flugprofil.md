@@ -19,18 +19,18 @@ Farbe der Balken: hellblau *Geradeaus*, blau *Zum Ziel*, orange *Bahnachse*, gra
 
 ## Wie das Flugzeug fliegt
 
-Höhe und Tempo sind glatte Kurven über die ganze Strecke. Das Flugzeug folgt ihnen genau, es gibt keine Grenzwerte, die dazwischenfunken.
+Die Höhenpunkte ergeben eine Flugbahn, das Flugzeug fliegt sie genau ab und zeigt mit der Nase immer entlang der Bahn. Es gibt keine Grenzwerte und keine eigene Start-Logik, die dazwischenfunken.
 
 | Kurve | läuft durch | Eigenschaft |
 |---|---|---|
-| Höhe | Start und das Ende jeder Etappe, genau | zwischen den Punkten gerade, um jeden Punkt eine Biegung so breit wie die [Glättung](#glättung) der Etappe; schießt nie über einen Punkt hinaus, flach an Hoch- und Tiefpunkten |
-| Tempo | die Tempo-Punkte, unabhängig von den Etappen | zwischen zwei Punkten gleichmäßig beschleunigen oder bremsen, auch aus dem Stand; vor dem ersten und nach dem letzten Punkt bleibt das Tempo |
+| Flugbahn | Start und das Ende jeder Etappe | gerade Linien zwischen den Punkten, bei Länge 0 senkrecht; um jeden Punkt eine Biegung so breit wie die [Glättung](#glättung) der Etappe |
+| Tempo | die Tempo-Punkte, unabhängig von den Etappen, gemessen entlang der Flugbahn | zwischen zwei Punkten gleichmäßig beschleunigen oder bremsen, auch aus dem Stand; vor dem ersten und nach dem letzten Punkt bleibt das Tempo |
 | Kurs | Steuerpunkt der Etappe | Drehrate wächst mit `TurnAcceleration` an und läuft vor dem neuen Kurs aus, auch am Boden |
-| Neigung | Richtung der Flugbahn | folgt der Höhenkurve, springt nie |
+| Neigung | Richtung der Flugbahn | von Anfang an entlang der Bahn, senkrecht bei einer Etappe ohne Länge |
 
 ```mermaid
 flowchart LR
-    G[Graph: Höhenpunkte und Tempo-Punkte] --> K[glatte Kurven über die Strecke]
+    G[Graph: Höhenpunkte und Tempo-Punkte] --> K[Flugbahn und Tempo-Kurve]
     K --> F[Flugzeug fliegt sie genau ab]
     D[restliche Strecke zum Ziel] --> R[Reiseflug wird länger oder kürzer]
     R --> K
@@ -48,26 +48,29 @@ Der Reiseflug hat keine feste Länge. Er wächst oder schrumpft mit der Strecke,
 | **Boden** | rollt auf der Bahn. Gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | **Länge** | Strecke der Etappe |
 | **Höhe am Ende** | vor dem Reiseflug über der Startbahn, danach über der Zielbahn, Reiseflug über der höheren |
-| **Glättung** | wie rund die Höhenkurve am Ende der Etappe biegt, siehe [Glättung](#glättung) |
+| **Glättung** | wie rund die Flugbahn am Ende der Etappe biegt, siehe [Glättung](#glättung) |
+| **Länge 0** mit anderer Höhe | senkrecht steigen oder sinken um den Höhenunterschied, Tempo-Punkte darin gelten entlang dieser Strecke |
 
 Kurze Strecke: Passen die festen Etappen nicht hinein, kürzt das Flugzeug beim Start alle Etappen in der Luft samt Höhen im gleichen Verhältnis. Steig- und Sinkwinkel bleiben dabei gleich, der Reiseflug wird niedriger.
 
 ## Glättung
 
-Die Höhenkurve läuft immer genau durch jeden Höhenpunkt. Die Glättung der Etappe bestimmt, wie breit die Biegung um ihren Endpunkt ist.
+Die Flugbahn läuft gerade von Punkt zu Punkt. Die Glättung der Etappe bestimmt, wie weit vor und nach ihrem Endpunkt die Bahn in die neue Richtung biegt. Die Biegung kürzt die Ecke leicht ab, bei 0 % geht die Bahn genau durch den Punkt.
 
 | Glättung | Biegung um den Punkt | passt für |
 |---|---|---|
-| 100 % (Standard) | über die halbe kürzere Nachbar-Etappe, dazwischen nahtlos | weiche Übergänge, lange Etappen |
-| 30–60 % | kurz vor und nach dem Punkt, sonst gerade Strecke mit festem Steig- oder Sinkwinkel | starke Knicke im Graphen, die trotzdem sauber aussehen sollen |
-| 0 % | keine, scharfer Knick | bewusst harte Wechsel |
+| 100 % (Standard) | über die halbe kürzere Nachbarlinie, dazwischen nahtlos | weiche Übergänge |
+| 20–50 % | kurz vor und nach dem Punkt, sonst gerade mit festem Winkel | Knicke, die nah am Punkt sauber umlenken |
+| 0 % | keine, scharfer Knick genau im Punkt | exakt senkrecht bis zur Höhe, dann sofort weiter |
 
 ```mermaid
 flowchart LR
     A[Punkt davor] -- gerade --> B((Biegung<br/>Breite = Glättung)) -- gerade --> C[Punkt danach]
 ```
 
-Im Details-Panel ist es `Smoothness` (0 bis 1) in jeder Etappe von `FlightStages`. Der Graph in der App zeigt die Kurve genau so, wie das Flugzeug sie fliegt.
+Im Details-Panel ist es `Smoothness` (0 bis 1) in jeder Etappe von `FlightStages`. Der Graph in der App zeigt die Bahn genau so, wie das Flugzeug sie fliegt.
+
+Beispiel senkrechter Start: erste Etappe Länge 0, Höhe am Ende 10 m, Tempo-Punkt 0 an ihrem Beginn. Das Flugzeug steigt 10 m senkrecht, Nase nach oben, und biegt dann in die nächste Etappe.
 
 ## Tempo-Punkte
 
@@ -102,7 +105,7 @@ Start-Flughafen und -Bahn legen nur fest, wo das Flugzeug erscheint und wohin di
 | Neigung | von Anfang an entlang der Flugbahn des Graphen, keine Neigung aus dem Socket |
 | senkrechter Platz | wie jede andere Bahn: kein Senkrechtsteigen, der Graph bestimmt Höhe und Steigwinkel |
 
-Steil oder fast senkrecht starten: im Graphen eine kurze erste Etappe mit großer Höhe am Ende setzen, *Glättung* passend wählen.
+Senkrecht starten: erste Etappe mit Länge 0 und der gewünschten Höhe am Ende, siehe [Glättung](#glättung).
 
 ## Senkrecht landen
 
@@ -122,7 +125,7 @@ Jeder Wert darf 0 sein. Das Flugzeug macht dann genau das, auch wenn es seltsam 
 
 | Wert 0 | Folge |
 |---|---|
-| Länge | Etappe ist sofort vorbei, ihr Höhenpunkt ersetzt den davor (Sprung in der Kurve) |
+| Länge | senkrecht steigen oder sinken bis zur Höhe am Ende; bei gleicher Höhe ist die Etappe sofort vorbei |
 | Tempo-Punkt | das Flugzeug wird bis dorthin langsamer bis zum Stillstand und kriecht dann weiter, auch in der Luft |
 | `TurnRate` | dreht sofort auf den neuen Kurs |
 | `TurnAcceleration` | volle Drehrate sofort |
@@ -145,7 +148,7 @@ Meldet die App beim Flugzeug *veraltete Parameter* (z. B. `limitsFromProfile` od
 |---|---|
 | Blueprint fliegt nicht wie der Graph | `FlightStages` und `FlightSpeeds` auf Standard zurücksetzen |
 | Welche Etappe läuft gerade? | `bcs.Aircraft.Debug 1` zeigt über dem Flugzeug *Etappe (Phase)*, z. B. `InitialClimb (Climb)`. Die [Phase](flugphasen.md#wann-welche-phase-beginnt) ist gröber: alle Etappen in der Luft vor dem Reiseflug heißen `Climb`, auch eine, die sinkt. `bcs.Aircraft.List` nennt Etappe, Profilposition und Länge des Reiseflugs |
-| Höhenpunkte werden nicht erreicht | Log auf *short trip, stages in the air shortened* prüfen: bei kurzer Strecke schrumpfen Etappen und Höhen. Sonst Glättung der Etappe kleiner stellen, die Kurve läuft aber immer durch die Punkte |
+| Höhenpunkte werden nicht erreicht | Log auf *short trip, stages in the air shortened* prüfen: bei kurzer Strecke schrumpfen Etappen und Höhen. Sonst Glättung der Etappe kleiner stellen: bei 0 % geht die Bahn genau durch den Punkt |
 | Flugzeug rührt sich kaum | `FlightSpeeds` leer (Warnung im Log) oder alle Punkte auf 0 |
 | Beschleunigung zu heftig | Tempo-Punkte weiter auseinander ziehen, z. B. Punkt am Ende von *InitialClimb* in die Mitte von *Climb* |
 | Kurve zu ruckartig | `TurnAcceleration` kleiner, z. B. 4 |

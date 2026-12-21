@@ -9,7 +9,8 @@ import {
   removeStage,
   renderFlightStages,
   serializeFlightProfile,
-  bendCurve,
+  buildFlightPath,
+  evalFlightPath,
   smoothCurve,
   swapStages,
 } from '../src/flightStages.js';
@@ -77,26 +78,37 @@ describe('Flugprofil: Etappen und Tempo-Punkte', () => {
     expect(slope(99.9)).toBeCloseTo(slope(100.1), 1);
   });
 
-  it('Höhenkurve geht durch die Punkte, schießt nie darüber hinaus und ist mit Glättung 1 ohne Knick', () => {
-    const xs = [0, 100, 300, 400];
-    const ys = [0, 50, 50, 0];
-    for (const smooth of [[1, 1, 1, 1], [0.5, 0.5, 0.5, 0.5], [0, 0, 0, 0]]) {
-      xs.forEach((x, i) => expect(bendCurve(xs, ys, smooth, x)).toBeCloseTo(ys[i]!));
-      for (let x = 0; x <= 400; x += 2) {
-        const y = bendCurve(xs, ys, smooth, x);
-        expect(y).toBeGreaterThanOrEqual(-1e-9);
-        expect(y).toBeLessThanOrEqual(50 + 1e-9);
-      }
+  it('Flugbahn: Etappe ohne Länge steigt senkrecht, Glättung 0 geht genau durch die Punkte', () => {
+    // erste Etappe: Länge 0, 10 m hoch; dann 100 m nach vorne auf 20 m
+    const sharp = buildFlightPath([0, 0, 10000], [0, 1000, 2000], [0, 0, 0]);
+    expect(sharp.length).toBeCloseTo(1000 + Math.hypot(10000, 1000), 3);
+    for (const at of [0, 300, 999]) {
+      const p = evalFlightPath(sharp, at);
+      expect(p.x).toBeCloseTo(0, 6);
+      expect(p.dx).toBeCloseTo(0, 6);
+      expect(p.dz).toBeCloseTo(1, 6);
+      expect(p.z).toBeCloseTo(at, 6);
     }
-    const px = [0, 100, 200];
-    const py = [0, 40, 100];
-    const slope = (smooth: number[], x: number) => (bendCurve(px, py, smooth, x + 0.01) - bendCurve(px, py, smooth, x - 0.01)) / 0.02;
-    expect(slope([1, 1, 1], 99.9)).toBeCloseTo(slope([1, 1, 1], 100.1), 1);
-    // Glättung 0: gerade Strecken mit Knick am Punkt
-    expect(slope([1, 0, 1], 99)).toBeCloseTo(0.4, 5);
-    expect(slope([1, 0, 1], 101)).toBeCloseTo(0.6, 5);
-    // kleinere Glättung: zwischen den Biegungen gerade
-    expect(bendCurve(px, py, [0.2, 0.2, 0.2], 50)).toBeCloseTo(20, 5);
+    expect(evalFlightPath(sharp, 1000).z).toBeCloseTo(1000, 6);
+    expect(sharp.pointS).toEqual([0, 1000, sharp.length]);
+  });
+
+  it('Flugbahn: Biegung ohne Knick, x läuft nie zurück, Bahn bleibt zwischen den Punkthöhen', () => {
+    const path = buildFlightPath([0, 0, 10000, 20000], [0, 1000, 2000, 0], [1, 1, 1, 1]);
+    let lastX = -1;
+    let last = evalFlightPath(path, 0);
+    for (let at = 0; at <= path.length; at += path.length / 2000) {
+      const p = evalFlightPath(path, at);
+      expect(p.x).toBeGreaterThanOrEqual(lastX - 1e-6);
+      expect(p.z).toBeGreaterThanOrEqual(-1e-6);
+      expect(p.z).toBeLessThanOrEqual(2000 + 1e-6);
+      // Richtung ändert sich in kleinen Schritten
+      expect(Math.hypot(p.dx - last.dx, p.dz - last.dz)).toBeLessThan(0.2);
+      lastX = p.x;
+      last = p;
+    }
+    // beginnt senkrecht nach oben
+    expect(evalFlightPath(path, 10).dz).toBeCloseTo(1, 6);
   });
 
   it('liest die Glättung pro Etappe, Standard 1, begrenzt auf 0 bis 1', () => {

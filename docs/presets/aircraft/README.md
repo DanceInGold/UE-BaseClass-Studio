@@ -11,9 +11,9 @@
 ## Was es macht
 
 - **Etappen frei definieren:** Standard ist Startlauf, Anfangssteigflug, Steigflug, Reiseflug, Sinkflug, Endanflug, Ausrollen. Eigene Etappen fügst du an jeder Stelle ein.
-- **Pro Etappe einstellbar:** Länge, Höhe am Ende, Glättung der Höhenkurve, Lenkung (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
+- **Pro Etappe einstellbar:** Länge, Höhe am Ende, Glättung der Flugbahn, Lenkung (Länge 0 = senkrecht) (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
 - **Tempo-Punkte:** frei auf der Strecke gesetzt, unabhängig von den Etappengrenzen.
-- **Immer weich:** Höhe und Tempo folgen Kurven genau durch die Punkte, Kurs und Neigung springen nie. Wie rund die Höhe an jedem Punkt biegt, stellst du pro Etappe ein.
+- **Treu zum Graphen:** Das Flugzeug fliegt die Flugbahn aus den Höhenpunkten ab, die Nase zeigt entlang der Bahn, auch senkrecht. Wie rund die Bahn an jedem Punkt biegt, stellst du pro Etappe ein.
 - **Flugprofil als Graph:** alles in der App einstellen, die Werte werden die Standardwerte von `FlightStages` und `FlightSpeeds`.
 - **Gerade aufsetzen:** liest vor dem Anflug die Ziellandebahn neu ein und lenkt auf die verlängerte Bahnachse ein. Zu weit daneben: Durchstarten.
 - **Ziel generisch:** Der Zielflughafen ist ein beliebiger Actor. Mit [Flughafen](../airport/README.md)-Component landet es auf einer Bahn, sonst am Actor.
@@ -79,7 +79,7 @@ flowchart LR
 | Etappen, Höhen und Tempo auf einen Blick | Graph *Flugprofil* in der App, Schritt *Funktionen* | App |
 | Etappe einfügen, löschen, verschieben | **+** im Graphen oder in der Tabelle, ✕, ↑ ↓ | App |
 | Länge und Höhe einer Etappe | Pin bzw. Punkt ziehen oder Zahl eintippen | App, Feintuning in `FlightStages` *Aircraft › Profile* |
-| Höhenkurve an einem Punkt runder oder kantiger | Spalte *Glättung* (100 %, 0 % = Knick) | App, `Smoothness` in `FlightStages` |
+| Flugbahn an einem Punkt runder oder kantiger | Spalte *Glättung* (100 %, 0 % = Knick) | App, `Smoothness` in `FlightStages` |
 | wann welches Tempo erreicht ist | grüne Tempo-Punkte frei ziehen, ins Tempo-Feld klicken für einen neuen | App, Feintuning in `FlightSpeeds` *Aircraft › Profile* |
 | Etappe fliegt geradeaus, zum Ziel oder auf die Bahn | Spalte *Lenkung* | App |
 | höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo-Punkte am Ende von *Climb* und *Cruise* (15000 cm/s) | App |

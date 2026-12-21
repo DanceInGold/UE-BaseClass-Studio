@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
-  bendCurve,
+  buildFlightPath,
   insertStage,
   parseFlightProfile,
   removeStage,
@@ -256,21 +256,12 @@ export function FlightProfile({ values, onChange }: {
     </g>
   );
 
-  // Höhe: Kurve durch Start und das Ende jeder Etappe, an jedem Punkt so rund wie die Glättung der Etappe
-  const altXs: number[] = [xs[0]!];
-  const altYs: number[] = [0];
-  const altSmooth: number[] = [1];
-  stages.forEach((st, i) => {
-    const h = st.ground ? 0 : st.endHeight;
-    if (xs[i + 1]! <= altXs[altXs.length - 1]! + 0.01) {
-      altYs[altYs.length - 1] = h;
-      altSmooth[altSmooth.length - 1] = st.smooth;
-    } else {
-      altXs.push(xs[i + 1]!);
-      altYs.push(h);
-      altSmooth.push(st.smooth);
-    }
-  });
+  // Höhe: Flugbahn wie im Code, gerade Linien zwischen den Punkten (senkrecht bei Länge 0), Biegungen nach der Glättung.
+  // Gerechnet in cm (x über Grund aus der Anzeige), dann auf den Graphen abgebildet
+  const pathX = xs.map((x) => (x - LEFT) / s.sx);
+  const pathZ = [0, ...stages.map((st) => (st.ground ? 0 : st.endHeight))];
+  const pathSmooth = [0, ...stages.map((st) => st.smooth)];
+  const flightPath = buildFlightPath(pathX, pathZ, pathSmooth);
   // Tempo: wie im Code durch die Quadrate der Tempo-Punkte
   const starts = xs.slice(0, stages.length);
   const widths = stages.map((_, i) => xs[i + 1]! - xs[i]!);
@@ -279,7 +270,9 @@ export function FlightProfile({ values, onChange }: {
     for (let x = LEFT; x <= RIGHT + 0.01; x += 3) parts.push(`${parts.length ? 'L' : 'M'}${x.toFixed(1)},${y(f(x)).toFixed(1)}`);
     return parts.join(' ');
   };
-  const altPath = curve((x) => bendCurve(altXs, altYs, altSmooth, x), yAlt);
+  const altPath = flightPath.pieces.length
+    ? [`M${(LEFT + flightPath.pieces[0]!.x0 * s.sx).toFixed(1)},${yAlt(flightPath.pieces[0]!.z0).toFixed(1)}`, ...flightPath.pieces.map((p) => `L${(LEFT + p.x1 * s.sx).toFixed(1)},${yAlt(p.z1).toFixed(1)}`)].join(' ')
+    : '';
   const spdPath = speeds.length ? curve((x) => speedAt(profile, starts, widths, x), ySpd) : '';
   const narrow = stages.map((st, i) => xs[i + 1]! - xs[i]! < st.name.length * 6.2);
   // Höhenbeschriftungen, die zu nah an der vorigen stehen, entfallen (der Punkt bleibt)
@@ -503,6 +496,7 @@ function derived(stages: FlightStage[], i: number): string {
   if (st.ground) return st.length <= 1 ? 'Länge 0: sofort' : 'auf der Bahn';
   const h0 = prev && !prev.ground ? prev.endHeight : 0;
   const rise = st.endHeight - h0;
+  if (st.length <= 1) return rise === 0 ? 'Länge 0: sofort' : rise > 0 ? 'senkrecht steigen' : 'senkrecht sinken';
   return `${rise >= 0 ? 'Steigen' : 'Sinken'} ${fmtAngle(Math.abs(rise), st.length)}`;
 }
 

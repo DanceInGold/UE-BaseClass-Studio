@@ -216,47 +216,128 @@ export function smoothCurve(xs: number[], ys: number[], x: number, linear: boole
   return (2 * t3 - 3 * t2 + 1) * ys[k]! + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * ys[k + 1]! + (t3 - t2) * m1;
 }
 
+/** Stück der Flugbahn: Beginn und Länge entlang der Bahn, Anfang und Ende, Richtung an Anfang und Ende (x über Grund, z hoch). */
+export interface PathPiece {
+  s: number;
+  len: number;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  tx0: number;
+  tz0: number;
+  tx1: number;
+  tz1: number;
+}
+
+export interface FlightPath {
+  pieces: PathPiece[];
+  /** Stelle entlang der Bahn für jeden Eingabepunkt. */
+  pointS: number[];
+  length: number;
+}
+
 /**
- * Höhenkurve: gerade zwischen den Punkten, um jeden Punkt eine Biegung, deren halbe Breite `smooth[i]` mal die halbe
- * kürzere Nachbarstrecke ist (0 = scharfer Knick, 1 = ganz rund). Läuft immer genau durch die Punkte, schießt nie
- * darüber hinaus, an den Enden und an Hoch- und Tiefpunkten waagrecht. Gleich gerechnet wie EvalBendCurve im erzeugten Code.
+ * Flugbahn aus den Punkten des Graphen (x über Grund, z Höhe): gerade Linien zwischen den Punkten, auch senkrecht bei
+ * einer Etappe ohne Länge. Um jeden inneren Punkt eine Biegung, halbe Breite = `smooth[i]` mal die halbe kürzere
+ * Nachbarlinie (0 = Knick genau durch den Punkt). Gleich gerechnet wie RebuildPath im erzeugten Code.
  */
-export function bendCurve(xs: number[], ys: number[], smooth: number[], x: number): number {
-  const n = xs.length;
-  if (n === 0) return 0;
-  if (n === 1 || x <= xs[0]!) return ys[0]!;
-  if (x >= xs[n - 1]!) return ys[n - 1]!;
-  let k = 0;
-  while (k < n - 2 && x > xs[k + 1]!) k++;
-  const secant = (i: number) => (ys[i + 1]! - ys[i]!) / (xs[i + 1]! - xs[i]!);
-  const slope = (i: number) => {
-    if (i <= 0 || i >= n - 1) return 0;
-    const a = secant(i - 1);
-    const b = secant(i);
-    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+export function buildFlightPath(xs: number[], zs: number[], smooth: number[]): FlightPath {
+  const px: number[] = [];
+  const pz: number[] = [];
+  const ps: number[] = [];
+  const map: number[] = [];
+  xs.forEach((x, i) => {
+    const z = zs[i]!;
+    if (px.length && Math.abs(x - px[px.length - 1]!) <= 1 && Math.abs(z - pz[pz.length - 1]!) <= 1) {
+      ps[ps.length - 1] = smooth[i] ?? 1;
+    } else {
+      px.push(x);
+      pz.push(z);
+      ps.push(smooth[i] ?? 1);
+    }
+    map.push(px.length - 1);
+  });
+  const n = px.length;
+  const dx: number[] = [];
+  const dz: number[] = [];
+  const len: number[] = [];
+  for (let k = 0; k < n - 1; k++) {
+    const l = Math.hypot(px[k + 1]! - px[k]!, pz[k + 1]! - pz[k]!);
+    dx.push((px[k + 1]! - px[k]!) / l);
+    dz.push((pz[k + 1]! - pz[k]!) / l);
+    len.push(l);
+  }
+  const bend = px.map((_, i) => (i === 0 || i === n - 1 ? 0 : Math.min(Math.max(ps[i]!, 0), 1) * 0.5 * Math.min(len[i - 1]!, len[i]!)));
+  const pieces: PathPiece[] = [];
+  const pointS = new Array<number>(n).fill(0);
+  let s = 0;
+  const add = (x0: number, z0: number, x1: number, z1: number, tx0: number, tz0: number, tx1: number, tz1: number) => {
+    const l = Math.hypot(x1 - x0, z1 - z0);
+    if (l <= 0.001) return;
+    pieces.push({ s, len: l, x0, z0, x1, z1, tx0, tz0, tx1, tz1 });
+    s += l;
   };
-  const width = (i: number) => {
-    const share = Math.min(Math.max(smooth[i] ?? 1, 0), 1);
-    let shorter = Infinity;
-    if (i > 0) shorter = Math.min(shorter, xs[i]! - xs[i - 1]!);
-    if (i < n - 1) shorter = Math.min(shorter, xs[i + 1]! - xs[i]!);
-    return share * 0.5 * shorter;
-  };
-  const hermite = (x0: number, y0: number, m0: number, x1: number, y1: number, m1: number) => {
-    const w = x1 - x0;
-    const t = (x - x0) / w;
-    const t2 = t * t;
-    const t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * m0 * w + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * m1 * w;
-  };
-  const line = secant(k);
-  const x0 = xs[k]!;
-  const x1 = xs[k + 1]!;
-  const after = width(k);
-  const before = width(k + 1);
-  if (x < x0 + after) return hermite(x0, ys[k]!, slope(k), x0 + after, ys[k]! + line * after, line);
-  if (x > x1 - before) return hermite(x1 - before, ys[k + 1]! - line * before, line, x1, ys[k + 1]!, slope(k + 1));
-  return ys[k]! + line * (x - x0);
+  for (let k = 0; k < n - 1; k++) {
+    add(px[k]! + dx[k]! * bend[k]!, pz[k]! + dz[k]! * bend[k]!, px[k + 1]! - dx[k]! * bend[k + 1]!, pz[k + 1]! - dz[k]! * bend[k + 1]!, dx[k]!, dz[k]!, dx[k]!, dz[k]!);
+    const p = k + 1;
+    if (p >= n - 1 || bend[p]! <= 0) {
+      pointS[p] = s;
+      continue;
+    }
+    const w = bend[p]!;
+    const sx = px[p]! - dx[k]! * w;
+    const sz = pz[p]! - dz[k]! * w;
+    const ex = px[p]! + dx[p]! * w;
+    const ez = pz[p]! + dz[p]! * w;
+    let prevX = sx;
+    let prevZ = sz;
+    let prevTx = dx[k]!;
+    let prevTz = dz[k]!;
+    const steps = 16;
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      const u = 1 - t;
+      const cx = u * u * sx + 2 * u * t * px[p]! + t * t * ex;
+      const cz = u * u * sz + 2 * u * t * pz[p]! + t * t * ez;
+      let tx = u * dx[k]! + t * dx[p]!;
+      let tz = u * dz[k]! + t * dz[p]!;
+      const size = Math.hypot(tx, tz);
+      if (size > 1e-9) {
+        tx /= size;
+        tz /= size;
+      } else {
+        tx = dx[p]!;
+        tz = dz[p]!;
+      }
+      add(prevX, prevZ, cx, cz, prevTx, prevTz, tx, tz);
+      if (step === steps / 2) pointS[p] = s;
+      prevX = cx;
+      prevZ = cz;
+      prevTx = tx;
+      prevTz = tz;
+    }
+  }
+  return { pieces, pointS: map.map((m) => pointS[m]!), length: s };
+}
+
+/** Punkt der Flugbahn an der Stelle `at` (cm entlang der Bahn): Lage und Richtung. */
+export function evalFlightPath(path: FlightPath, at: number): { x: number; z: number; dx: number; dz: number } {
+  const { pieces } = path;
+  if (!pieces.length) return { x: 0, z: 0, dx: 1, dz: 0 };
+  let lo = 0;
+  let hi = pieces.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (pieces[mid]!.s <= at) lo = mid;
+    else hi = mid - 1;
+  }
+  const p = pieces[lo]!;
+  const t = Math.min(Math.max((at - p.s) / Math.max(p.len, 1e-6), 0), 1);
+  const dx = p.tx0 + (p.tx1 - p.tx0) * t;
+  const dz = p.tz0 + (p.tz1 - p.tz0) * t;
+  const size = Math.max(Math.hypot(dx, dz), 1e-9);
+  return { x: p.x0 + (p.x1 - p.x0) * t, z: p.z0 + (p.z1 - p.z0) * t, dx: dx / size, dz: dz / size };
 }
 
 /** Tempo an Profilposition x (cm) bei gegebenen Etappenanfängen; die Kurve läuft wie im Code durch die Quadrate. */
