@@ -52,6 +52,18 @@ Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste und Anzeigen haben die g
 | `bSyncSameTag` | an | Abgleich mit gleichem Tag |
 | `SyncTag` | leer | eigene Gruppe statt der Tags des Bildschirms |
 
+Was abgeglichen wird:
+
+| Inhalt | abgeglichen | warum nicht mehr |
+|---|---|---|
+| alle | gewählter Kontakt (`Selection`): eine Wahl auf einem Terminal wählt ihn auf den anderen Terminals der Gruppe. Folgt dort `bAutoHandOver`, gehen auch deren Turmsysteme mit | |
+| 🛫 Tower | eine gemeinsame Warteschlange, der älteste Inhalt startet die Flugzeuge | Ziel und Wartezeit wählt jeder Bildschirm selbst |
+| 🎯 Aufgaben | eine gemeinsame Aufgabenliste: die des Terminals mit dem ältesten Inhalt | Eintrag und Anzahl der neuen Aufgabe bleiben pro Bildschirm |
+| 🗺️ Kontaktkarte | Auswahl (siehe alle) | Zoom und Ausschnitt bleiben pro Bildschirm, sonst kann man nicht auf einem nah und auf dem anderen weit schauen |
+| 📷 Kamerasicht | – | jeder Bildschirm zeigt seine eigene Kamera, zwei gleiche Bilder bringen nichts |
+| 🧭 Lage, 📊 Status, HELM, Werte, Anzeigen | – | zeigen nur den Zustand des Actors, der ist ohnehin für alle gleich |
+| 🛫 Tower-Raster | – | die zuletzt geklickte Bahn bleibt pro Raster, sonst zählte ein Klick doppelt. *in the queue* sehen alle |
+
 Blueprint: `GetSyncPartners`, `GetSyncLeader` (der älteste Inhalt der Gruppe), `GetSyncKeys`. Prüfen: `bcs.<Inhalt>.Exchange` zeigt die Zeile *sync* und bei mehreren Bildschirmen *found N screens*.
 
 ## Detail und Zähler
