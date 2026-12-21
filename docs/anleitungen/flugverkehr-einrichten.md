@@ -97,6 +97,8 @@ bcs.Aircraft.Debug 1
 
 Du siehst jede Bahn als Pfeil, über dem Flugzeug Phase, Geschwindigkeit und Höhe, eine gelbe Linie zum Steuerpunkt und einen orangen Ball am Beginn des Endanflugs.
 
+Mit `bcs.Aircraft.Screen 1` stehen zusätzlich alle Werte aus *Aircraft › State* oben links im Viewport, also das, was das Details-Panel zeigt. Dauerhaft pro Flugzeug: `bPrintStateOnScreen` unter *Debug*.
+
 ## 8. Tower-Terminal
 
 1. *Widget Blueprint* `WBP_Tower` mit Elternklasse `TerminalTowerContent`. Layout **leer** lassen.
