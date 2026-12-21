@@ -110,6 +110,8 @@ Mit `bcs.Aircraft.Screen 1` stehen zusätzlich alle Werte aus *Aircraft › Stat
 
 Ohne Maus geht es auch über die Konsole: `bcs.TerminalTower.AddFlight 5` und `bcs.TerminalTower.Flights run`.
 
+Alle fliegenden Flugzeuge mit Tempo, Höhe und Ziel zeigt die [Flugzeugliste](../presets/terminal_content/details/flugzeugliste.md) in einem eigenen Fenster.
+
 ## 9. Schalter am Flugzeug
 
 Unter **Aircraft › Switches** in `BP_Aircraft`:

@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 6,
+  "version": 7,
   "id": "tc_camera",
   "label": "Inhalt: Kamerasicht",
   "beschreibung": "Zeigt das Bild einer Kamera des Actors (jede Klasse mit dem Baustein „Kamera für Terminal“, z. B. das Turmsystem) mit Mittelmarkierung, Markierung des im Terminal gewählten Kontakts und Name der Kamera. Eine Taste oder klickbare Knöpfe im Bild schalten durch alle Kameras, der Quellfilter des Fensters wählt eine feste (z. B. Front). Die Kamera nimmt nur auf, solange dieser Inhalt sichtbar ist. Zeichnet in einen Bereich CameraView des Layouts oder über den ganzen Inhalt.",
@@ -20,7 +20,8 @@
     "tc_values",
     "tc_queue",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "lokal",

@@ -47,6 +47,7 @@ flowchart LR
 | beliebige Klasse | Anzeige und alles mit *Werte lesen von …* | `Data`-Struct der Quelle | Quelle in der App, im Editor `SourceActor` oder `SourceActorClass` |
 | Terminal-Inhalt oder eigener Bildschirm | jeder Terminal-Inhalt | Actors über Kanäle, z. B. `Selection`, `Destination`, `Actor` | `ExchangeInputs` am nehmenden Inhalt ([Datenaustausch](../terminal_content/details/datenaustausch.md)) |
 | beliebiger Bildschirm | Tower-Terminal | Zielflughafen als Actor | `DestinationSourceTag` am Tower, Quelle mit Schnittstelle `BcsDestinationSource` oder Variable `DestinationAirport` |
+| Flugzeug | Flugzeugliste | Phase, Tempo, Höhe, Start, Ziel, Entfernung | nichts nötig, findet jedes Flugzeug im Level ([mehr](../terminal_content/details/flugzeugliste.md)) |
 | Systeme | Energie | Last | `RegisterLoad(Delta)`, Höhe über `PowerDraw` am System |
 
 ## Beispiel: Schiff mit Brücke
@@ -81,5 +82,5 @@ Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
 | `BcsScreenExchange` | eigener Bildschirm in Blueprint | `GetBcsExchangeActor`, `ReceiveBcsExchangeActor` |
 | `IBcsCameraSource` | jede Klasse mit *Kamera für Terminal* | Kamerabild für die Kamerasicht |
 | `IBcsAirport` | Flughafen | Landebahnen, Hauptbasis, Cooldown pro Bahn (`StartBcsRunwayCooldown`, `GetBcsRunwayCooldownLeft`) |
-| `IBcsAircraft` | Flugzeug | `StartBcsFlight`, `GetBcsFlightPhase` |
+| `IBcsAircraft` | Flugzeug | `StartBcsFlight`, `GetBcsFlightPhase`, `GetBcsFlightStatus` |
 | `BcsDestinationSource` | beliebiges Widget oder Actor, auch in Blueprint | `GetBcsDestinationAirport`: Zielflughafen für das Tower-Terminal ([mehr](../terminal_content/details/tower-zielflughafen.md)) |

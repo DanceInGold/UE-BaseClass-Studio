@@ -69,6 +69,7 @@ public:
 	bool StartsWith(const FString&) const { return false; }
 	bool MatchesWildcard(const FString&, ESearchCase::Type SearchCase = ESearchCase::IgnoreCase) const { return false; }
 	FString RightChop(int32) const { return FString(); }
+	FString Left(int32) const { return FString(); }
 	FString RightPad(int32) const { return *this; }
 	FString ToUpper() const { return *this; }
 	FString TrimStartAndEnd() const { return *this; }

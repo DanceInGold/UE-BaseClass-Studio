@@ -43,13 +43,14 @@ flowchart LR
     me((✈️ Flugzeug))
     ap[🛬 Flughafen] -- Landebahnen --> me
     tw[🪟 Terminal-Inhalt<br/>Tower] -- "spawnt,<br/>Flugplan" --> me
+    me -- Statusdaten --> li[🪟 Terminal-Inhalt<br/>Flugzeugliste]
     me -. "Speed, Altitude, Phase" .-> any[Werteliste, Anzeigen]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class ap,tw partner
+    class ap,tw,li partner
     class any optional
 ```
 
@@ -57,12 +58,13 @@ flowchart LR
 |---|---|---|
 | [🛬 Flughafen](../airport/README.md) | Start- und Zielbahnen über `IBcsAirport` am Actor | `StartAirport`, `DestinationAirport` |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | spawnt das Flugzeug auf der Startbahn und übergibt den Flugplan über `IBcsAircraft` | `AircraftClass` im Tower |
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) [*Flugzeugliste*](../terminal_content/details/flugzeugliste.md) | listet jedes aktive Flugzeug und liest seine Statusdaten über `IBcsAircraft` | `AircraftName` |
 
 ## Bausteine
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Vertical*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
+| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Vertical*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `GetFlightStatus`, `AircraftName`, `FlightNumber`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
 | **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, Zustand oben links im Viewport (`bPrintStateOnScreen`), `LogAircraft()`, `GetFlightStateText()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -71,6 +73,7 @@ flowchart LR
 
 | Ich will … | Einstellung | Wo |
 |---|---|---|
+| Name auf Bildschirmen, z. B. *Cargo* | `AircraftName` (leer), die Flugnummer hängt die Liste an | *Aircraft* |
 | direkt zum Ziel-Actor statt auf die Bahn | `bAlignToRunway` aus | *Aircraft › Switches* |
 | anders ausgerichtet starten | `StartHeading`: entlang der Bahn (Standard), zum Ziel oder waagrechte Richtung der Socket-Achse X, −X, Y, −Y. Nur der Kurs beim Spawn, die Neigung kommt vom Graphen | App oder *Aircraft › Switches* |
 | waagrecht bleiben statt die Nase entlang der Flugbahn (Helikopter) | `bPitchWithFlightPath` aus | App oder *Aircraft › Switches* |
@@ -97,7 +100,7 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Aircraft.List [Filter]` | Phase, Geschwindigkeit, Höhe, Profilposition, Länge des Reiseflugs, Schalter, Start, Ziel, Steuerpunkt |
+| `bcs.Aircraft.List [Filter]` | Flugnummer, Phase, Geschwindigkeit, Höhe, Profilposition, Länge des Reiseflugs, Schalter, Start, Ziel, Steuerpunkt |
 | `bcs.Aircraft.Fly <Ziel\|none> [Filter]` | startet von `StartAirport` zum ersten Actor mit dem Text im Namen, `none` = ohne Ziel |
 | `bcs.Aircraft.Abort [Filter]` | hält das Flugzeug an |
 | `bcs.Aircraft.Debug 1` | Etappe, Phase und Werte über dem Flugzeug, gelbe Linie zum Steuerpunkt, oranger Beginn des Endanflugs, Bahnachse cyan |
@@ -113,6 +116,7 @@ Pro Instanz `bDrawDebug` und `bPrintStateOnScreen`, aus Blueprints `LogAircraft(
 | [Flugphasen im Detail](details/flugphasen.md) | wann welche Phase beginnt, Durchstarten, Flugplan aus Blueprints, Fehlersuche |
 | [Basen und Landebahnen einrichten](../airport/details/einrichtung.md) | Sockets, Namen, Achse |
 | [Tower-Terminal](../terminal_content/details/tower.md) | Flüge planen und nacheinander starten |
+| [Flugzeugliste](../terminal_content/details/flugzeugliste.md) | aktive Flugzeuge und ihre Statusdaten am Terminal |
 
 <details>
 <summary>💡 Ideen für später</summary>

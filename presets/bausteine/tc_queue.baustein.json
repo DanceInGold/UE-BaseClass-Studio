@@ -20,7 +20,8 @@
     "tc_camera",
     "tc_values",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "lokal",

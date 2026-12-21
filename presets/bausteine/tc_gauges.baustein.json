@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "tc_gauges",
   "label": "Inhalt: Anzeigen",
   "beschreibung": "Zeigt beliebige Ausgaben der Komponenten grafisch: pro Anzeige ein Wert aus dem Dropdown aller Ausgaben, optional ein Quellfilter, und ein Typ. Drehung dreht eigene Symbole oder eine Nadel mit dem Wert, mit einstellbarem Nullwinkel (bei wie viel Grad der Wert 0 liegt), z. B. für Krängung oder Ruder. Balken füllt sich zwischen Min und Max, Text zeigt die Zahl groß, Lampe leuchtet ab einer Schwelle. Zeichnet selbst an einer Stelle des Inhalts oder in einem benannten Bereich des Layouts, oder bewegt ein Widget des Layouts (Bild drehen, Progress Bar füllen). Braucht keinen Code pro Preset.",
@@ -20,7 +20,8 @@
     "tc_camera",
     "tc_values",
     "tc_queue",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "lokal",
