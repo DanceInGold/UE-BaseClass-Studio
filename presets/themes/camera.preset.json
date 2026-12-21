@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "camera",
+  "label": "Kamera",
+  "beschreibung": "Einfache Kamera als Komponente für jeden Actor. Sitzt, wo man sie platziert, und erscheint in der Kamerasicht jedes Terminals, das den Actor liest. Der Komponentenname ist als Source im Terminal nutzbar, andere Actors kommen per SourceActors dazu.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "SpotCameraComponent",
+  "klassenGruppe": "Camera",
+  "funktionen": [
+    "cm_core"
+  ],
+  "standardAktiv": [
+    "cm_core",
+    "cam",
+    "debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Jeder Rechner nimmt seine eigene Kamera auf, Render Targets werden nie repliziert."
+  }
+}

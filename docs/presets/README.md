@@ -53,6 +53,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 |---|---|---|---|:-:|
 | 🚢 | [**Schiffsbewegung**](ship_movement/README.md) | Fährt und lenkt ein Schiff mit Maschine, Ruder und Krängung, mit Wasserphysik oder ohne | Actor Component | 🟡 |
 | 🪑 | [**Terminal-Platz**](terminal_station/README.md) | Sitzplatz an einer Konsole: E drücken, Kamera fährt hin, Tasten gehen ans Schiff, Alt holt den Mauszeiger | Scene Component | 🔴 |
+| 📷 | [**Kamera**](camera/README.md) | Einfache Kamera als Komponente für jeden Actor, erscheint in der Kamerasicht jedes Terminals | Scene Component | ⚪ |
 | 🛸 | [**Drohnenkamera**](drone_camera/README.md) | Kamera steigt vom Schiff auf, umkreist es mit Zoom oder fliegt frei in einem Bereich | Scene Component | ⚪ |
 | 🧍 | [**Spielfigur**](crew_character/README.md) | Ego-Figur, die ruhig auf einem fahrenden Deck läuft und Plätze benutzt | Character | 🟡 |
 

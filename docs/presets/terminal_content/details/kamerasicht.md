@@ -26,7 +26,7 @@ flowchart LR
 
 | Thema | Regel |
 |---|---|
-| **Welche Kamera** | alle Kameras am Actor in Reihenfolge der Komponenten. `Source` im Fenster-Eintrag (z. B. `Front`) nimmt nur passende. Durchschalten mit `NextCameraKey` (C), `NextCamera()`, `bcs.TerminalCamera.NextCamera` |
+| **Welche Kamera** | alle Kameras am Actor in Reihenfolge der Komponenten, mit `SourceActors` auch die anderer Actors ([Kamera-Preset](../../camera/README.md)). `Source` im Fenster-Eintrag (z. B. `Front`) nimmt nur passende. Durchschalten mit `NextCameraKey` (C), `NextCamera()`, `bcs.TerminalCamera.NextCamera` |
 | **Kosten** | eine Kamera nimmt nur auf, solange ein sichtbarer Inhalt sie zeigt. Zwei Fenster mit derselben Kamera teilen ein Bild. Dazu `CaptureRate` (30/s), `CameraQuality` (Günstig), `bcs.Camera.MaxActive` (4 im ganzen Spiel) |
 | **Overlay** | Mittelmarkierung, Eckklammern um den gewählten Kontakt, außerhalb des Bildes ein Strich am Rand. Mit `InfoFont` oben links Kameraname, Nummer, Entfernung |
 | **Auswahl** | kommt aus dem Terminal: wer ihn in der Karte wählt, sieht ihn sofort in der Kamera |

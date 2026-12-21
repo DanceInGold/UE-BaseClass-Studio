@@ -92,7 +92,8 @@ flowchart LR
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | welches Schiff angezeigt wird | `TargetActor` oder `TargetActorTag`, im Schiff `SetTerminalActor(Self)` | *Terminal* |
-| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
+| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`, `SourceActors`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
+| Inhalt liest auch andere Actors, z. B. deren Kameras | Fenster-Eintrag `SourceActors`: Actor-Namen oder Tags mit Komma ([mehr](../camera/details/im-terminal.md)) | *Terminal › Windows* |
 | Rahmen und Reiter | `FrameColor`, `ActiveTabColor`, `WindowGap` (8) | *Terminal › Windows* |
 | ganzes Terminal dunkler | `Brightness` (1, z. B. 0,3 auf dunkler Brücke) | *Terminal* |
 | schneller auffrischen | `RefreshInterval` (0,1 s) | *Terminal* |

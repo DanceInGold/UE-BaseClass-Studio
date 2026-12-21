@@ -55,6 +55,7 @@ flowchart LR
     dc[🛸 Drohnenkamera] -- DroneState --> me
     hp[❤️ Lebenspunkte] -- "HealthRatio, bDead" --> me
     tur[🗼 Turmsystem] -- "Kamera, Ammo, Heat" --> me
+    cam[📷 Kamera] -- Kamerabild --> me
     term -- "Aufgaben<br/>(tm_queue)" --> me
     ap[🛬 Flughafen] -- Landebahnen --> me
     me -- "spawnt, Flugplan" --> ac[✈️ Flugzeug]
@@ -65,7 +66,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class term,det,sm,dc,hp,tur,ap,ac partner
+    class term,det,sm,dc,hp,tur,ap,ac,cam partner
     class any,scr optional
 ```
 
@@ -76,6 +77,7 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige, Anzeigen (z. B. `Heel`, `Rudder`) | Feldnamen unter *Helm › Erweitert*, `Gauges` › `Value` |
 | [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
 | [❤️ Lebenspunkte](../health/README.md) | HELM, Live-Status | `DamagedBelow` |
+| [📷 Kamera](../camera/README.md) | Kamerasicht, auch an anderen Actors | Komponentenname als `Source`, `SourceActors` |
 | [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
 | [🛬 Flughafen](../airport/README.md) | Tower: alle Bahnen, Start von der Hauptbasis, Cooldown pro Bahn | `bMainBase`, `RunwayCooldown` |
 | [✈️ Flugzeug](../aircraft/README.md) | Tower spawnt es und übergibt den Flugplan | `AircraftClass` |
@@ -86,7 +88,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
+| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, `SourceActors`, `SetSourceActors`, `GetSourceActorList`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
 | **Inhalt: Kontaktkarte** `tc_map` | ✓ | Karte, Zoom, Klick wählt. Kanal `Contacts`. Layout optional `ContactMap`, `ContactListText`, `SelectedContactText` |
 | **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | `DamagedBelow`, `GetSystemStatus`. Layout optional `StatusListText` |
@@ -107,6 +109,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | Werte eines anderen Actors zeigen | `ExchangeInputs` mit `Channel` = `Actor` | *Content › Exchange* |
 | nur dieser Inhalt dunkler | `Brightness` | *Content* |
 | nur eine Komponente zeigen (z. B. vorderer Turm) | `Source` im Fenster-Eintrag des Terminals | Terminal › *Windows* |
+| auch Komponenten anderer Actors lesen, z. B. deren [Kameras](../camera/README.md) | `SourceActors` im Fenster-Eintrag, ohne Terminal am Inhalt: Actor-Namen oder Tags mit Komma | Terminal › *Windows*, *Content* |
 | Kartenmaßstab | `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5) | *Map* |
 | Karte Norden oben | `bHeadingUp` aus | *Map* |
 | Kompassrose Norden oben | `bRoseHeadingUp` aus | *Helm* |
@@ -136,6 +139,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | `bcs.<Inhalt>.List [Filter]` | Zustand und Werte dieses Inhaltstyps |
 | `bcs.<Inhalt>.Refresh [Filter]` | sofort neu lesen, auch unsichtbar |
 | `bcs.<Inhalt>.Brightness <Wert>` | Helligkeit dieses Typs |
+| `bcs.<Inhalt>.SourceActors [Namen\|clear] [Filter]` | welche anderen Actors gelesen werden, oder setzen |
 | `bcs.<Inhalt>.Exchange [Filter]` | Kanäle mit ihren Actors, Zeilen von `ExchangeInputs` mit *found* oder *NOT found* |
 | `bcs.<Inhalt>.Send <Kanal> <ActorName\|clear> [Filter]` | Actor auf einem Kanal geben, wie ein anderer Bildschirm |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter>` | Karten zoomen |
