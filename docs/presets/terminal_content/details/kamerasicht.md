@@ -30,7 +30,7 @@ flowchart LR
 | **Kosten** | eine Kamera nimmt nur auf, solange ein sichtbarer Inhalt sie zeigt. Zwei Fenster mit derselben Kamera teilen ein Bild. Dazu `CaptureRate` (30/s), `CameraQuality` (Günstig), `bcs.Camera.MaxActive` (4 im ganzen Spiel) |
 | **Overlay** | Mittelmarkierung, Eckklammern um den gewählten Kontakt, außerhalb des Bildes ein Strich am Rand. Mit `InfoFont` oben links Kameraname, Nummer, Entfernung |
 | **Auswahl** | kommt aus dem Terminal: wer ihn in der Karte wählt, sieht ihn sofort in der Kamera |
-| **Tasten** | das Terminal gibt Tasten, die keine `SwitchKey` sind, an sichtbare Inhalte weiter. Auf einer Widget Component `HandleTerminalKey(Key)` aufrufen |
+| **Tasten** | das Terminal gibt Tasten, die keine `SwitchKey` sind, an sichtbare Inhalte weiter. Auf einer Widget Component kommt *C* vom [Terminal-Platz](../../terminal_station/details/terminal-tasten.md) am selben Actor (Baustein `ts_terminal`). Prüfen: `bcs.Terminal.Action NextCamera` |
 | **Deckend** | das Bild wird ohne sein Alpha gezeichnet. Eine Szenenaufnahme schreibt kein verlässliches Alpha, sonst flackert das Bild und verschwindet (behoben ab `tc_camera` v3) |
 | **Eigene Optik** | `GetShownCameraTexture` in ein eigenes Image, dafür ein Material mit Opacity 1. `GetTargetPicturePosition` für eigene Marker |
 

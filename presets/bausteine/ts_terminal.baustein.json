@@ -1,0 +1,99 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ts_terminal",
+  "label": "Terminal-Tasten am Platz",
+  "beschreibung": "Ein Terminal auf einer Widget Component hat keinen Tastaturfokus und bekommt keine Tasten. Solange jemand am Platz sitzt, gehen deshalb zwei Input Actions an die Terminals desselben Actors: nächste Kamera (Standard C) und nächster Inhalt der Fenster (Standard Tab). Wie alle Eingaben über generierte Input-Assets, umbelegbar. TerminalFilter beschränkt auf Bildschirme, deren Widget Component diesen Namen enthält.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "ts_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Tasten und Bildschirme sind lokal beim Spieler."
+  },
+  "parameter": [],
+  "ausgaben": [],
+  "eingabeGruppen": [
+    {
+      "name": "StationTerminal",
+      "prioritaet": 3,
+      "beimStartAktiv": true
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "TerminalNextCamera",
+      "label": "Terminal: nächste Kamera",
+      "typ": "bool",
+      "gruppe": "StationTerminal",
+      "tasten": [
+        {
+          "taste": "C"
+        },
+        {
+          "taste": "Gamepad_DPad_Right"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnTerminalNextCameraInput"
+        }
+      ]
+    },
+    {
+      "name": "TerminalNextContent",
+      "label": "Terminal: nächster Inhalt im Fenster",
+      "typ": "bool",
+      "gruppe": "StationTerminal",
+      "tasten": [
+        {
+          "taste": "Tab"
+        },
+        {
+          "taste": "Gamepad_DPad_Up"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnTerminalNextContentInput"
+        }
+      ]
+    }
+  ],
+  "slots": {
+    "forward": [
+      "UWidgetComponent"
+    ],
+    "includesCpp": [
+      "Components/WidgetComponent.h",
+      "Blueprint/UserWidget.h",
+      "GameFramework/Actor.h",
+      "UObject/UnrealType.h"
+    ],
+    "publicProperties": [
+      "/** Only screens whose Widget Component name contains this text get the keys of the station. Empty: every screen of the actor. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Terminal\")\nFString TerminalFilter;"
+    ],
+    "publicFunctions": [
+      "/** Calls PressTerminalAction(Action) on every screen of the actor that has it, e.g. NextCamera. Works also without sitting at the station. Returns how many screens used it. */\nUFUNCTION(BlueprintCallable, Category=\"Station|Terminal\")\nint32 PressStationTerminals(FName Action);",
+      "/** Screens of the actor the station hands its keys to: widgets of its Widget Components with PressTerminalAction, filtered by TerminalFilter. */\nUFUNCTION(BlueprintPure, Category=\"Station|Terminal\")\nTArray<UUserWidget*> GetStationTerminals() const;"
+    ],
+    "protectedFunctions": [
+      "void OnTerminalNextCameraInput(const FInputActionValue& Value);",
+      "void OnTerminalNextContentInput(const FInputActionValue& Value);"
+    ],
+    "definitions": [
+      "TArray<UUserWidget*> {{Class}}::GetStationTerminals() const\n{\n\tTArray<UUserWidget*> Screens;\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn Screens;\n\t}\n\tTArray<UActorComponent*> Components;\n\tOwner->GetComponents(Components);\n\tfor (UActorComponent* Component : Components)\n\t{\n\t\tconst UWidgetComponent* Screen = Cast<UWidgetComponent>(Component);\n\t\tUUserWidget* Widget = Screen ? Screen->GetUserWidgetObject() : nullptr;\n\t\tif (Widget && Widget->FindFunction(TEXT(\"PressTerminalAction\")) && (TerminalFilter.IsEmpty() || Screen->GetName().Contains(TerminalFilter)))\n\t\t{\n\t\t\tScreens.Add(Widget);\n\t\t}\n\t}\n\treturn Screens;\n}",
+      "int32 {{Class}}::PressStationTerminals(FName Action)\n{\n\tint32 Used = 0;\n\tfor (UUserWidget* Widget : GetStationTerminals())\n\t{\n\t\tUFunction* Press = Widget->FindFunction(TEXT(\"PressTerminalAction\"));\n\t\tif (!Press || Press->ParmsSize == 0)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tuint8* Params = static_cast<uint8*>(FMemory_Alloca(Press->ParmsSize));\n\t\tFMemory::Memzero(Params, Press->ParmsSize);\n\t\tfor (TFieldIterator<FProperty> It(Press); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\tIt->InitializeValue_InContainer(Params);\n\t\t\tif (const FNameProperty* ActionParam = CastField<FNameProperty>(*It))\n\t\t\t{\n\t\t\t\tActionParam->SetPropertyValue_InContainer(Params, Action);\n\t\t\t}\n\t\t}\n\t\tWidget->ProcessEvent(Press, Params);\n\t\tfor (TFieldIterator<FProperty> It(Press); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)\n\t\t{\n\t\t\tconst FBoolProperty* Result = It->HasAnyPropertyFlags(CPF_ReturnParm) ? CastField<FBoolProperty>(*It) : nullptr;\n\t\t\tif (Result && Result->GetPropertyValue_InContainer(Params))\n\t\t\t{\n\t\t\t\t++Used;\n\t\t\t}\n\t\t\tIt->DestroyValue_InContainer(Params);\n\t\t}\n\t}\n\treturn Used;\n}",
+      "void {{Class}}::OnTerminalNextCameraInput(const FInputActionValue& Value)\n{\n\tPressStationTerminals(FName(TEXT(\"NextCamera\")));\n}",
+      "void {{Class}}::OnTerminalNextContentInput(const FInputActionValue& Value)\n{\n\tPressStationTerminals(FName(TEXT(\"NextContent\")));\n}"
+    ]
+  }
+}

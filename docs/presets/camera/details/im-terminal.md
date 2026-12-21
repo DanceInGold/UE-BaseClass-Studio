@@ -19,7 +19,7 @@ flowchart LR
 | 1 | Blueprint des Actors › *Add* | `SpotCameraComponent` (bzw. der Name deiner Klasse), umbenennen in z. B. `CamBow` |
 | 2 | Viewport | an die gewünschte Stelle schieben, so drehen, dass X (roter Pfeil) in Blickrichtung zeigt |
 | 3 | `WBP_Terminal` › *Windows* › Fenster › `Contents` | Eintrag mit `Content` = Kamerasicht-Widget |
-| 4 | Play, Fenster mit der Kamerasicht | Bild erscheint, *C* schaltet zur nächsten Kamera des Actors |
+| 4 | Play, Fenster mit der Kamerasicht | Bild erscheint, *C* schaltet zur nächsten Kamera. Auf einer Widget Component nur über den [Terminal-Platz](../../terminal_station/details/terminal-tasten.md) (`ts_terminal`) |
 
 ## Nur eine bestimmte Kamera
 
