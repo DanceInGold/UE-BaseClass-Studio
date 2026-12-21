@@ -753,6 +753,24 @@ describe('Preset Terminal-Inhalt', () => {
     expect(Object.keys(gen('tc_nav', 'TerminalNavContent').spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_nav']);
   });
 
+  it('gibt und nimmt Actors über Kanäle, jeder Typ nur seine eigenen', () => {
+    const map = gen();
+    expect(map.h).toContain('public IBcsTerminalContent, public IBcsTerminalExchange');
+    expect(map.h).toContain('TArray<FBcsExchangeInput> ExchangeInputs;');
+    expect(map.cpp).toContain('AddMapChannels(OutOutputs, OutInputs);');
+    expect(map.cpp).not.toContain('AddQueueChannels');
+    // Inhalte lesen ihre Exchange Inputs bei jedem Auffrischen, ein genommener Actor wird gezeigt
+    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateExchangeInputs\(\);/);
+    expect(map.cpp).toContain('if (ReceivedActor.IsValid())');
+    expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Exchange")');
+    expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Send")');
+    const nav = gen('tc_nav', 'TerminalNavContent');
+    expect(nav.h).toContain('public IBcsTerminalExchange');
+    expect(nav.cpp).not.toMatch(/Add\w+Channels\(/);
+    const tasks = gen('tc_queue', 'TerminalTasksContent');
+    expect(tasks.cpp).toContain('bUsed = ReceiveQueueExchange(Channel, Actor);');
+  });
+
   it('erfüllt die Inhalt-Schnittstelle und frischt nur den eigenen Typ auf', () => {
     const map = gen();
     expect(map.h).toContain('class SPACEGAME_API UTerminalMapContentBase : public UUserWidget, public IBcsTerminalContent');
@@ -795,7 +813,9 @@ describe('Preset Terminal-Inhalt', () => {
     expect(cpp).toContain('DraftEntry.IsValid() ? DraftEntry.Get() : GetSourceSelection();');
     // Andere Terminals: Bildschirm im Level per Widget Component, Tag an Component oder Actor
     expect(cpp).toContain('TObjectIterator<UWidgetComponent>');
-    expect(cpp).toContain('Owner->ActorHasTag(SelectionSourceTag)');
+    // Die Suche ist die gemeinsame des Datenaustauschs (tc_core), nur Terminals außer dem eigenen
+    expect(cpp).toContain('Owner->ActorHasTag(Tag)');
+    expect(cpp).toContain('FoundSelectionSource = SearchExchangeScreen(SelectionSourceTag, SelectionSourceName, true);');
     expect(cpp).toContain('#include "Components/WidgetComponent.h"');
     expect(cpp).toContain('TEXT("bcs.TerminalTasks.Source")');
     expect(gen().cpp).not.toContain('bcs.TerminalMap.Source');

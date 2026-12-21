@@ -21,6 +21,7 @@ flowchart LR
 | Weg | So geht's | Vorrang |
 |:-:|---|:-:|
 | 1 | Blueprint ruft am Tower-Inhalt `SetDestinationAirport(Actor)`. *None* oder `ClearDestinationAirport` setzt zurück | 1 |
+| 2a | Quelle gibt den Kanal `Destination` ([Datenaustausch](datenaustausch.md)), z. B. ein anderer Tower oder ein Blueprint mit `BcsScreenExchange` | 2 |
 | 2 | Quelle hat die Schnittstelle **BcsDestinationSource**: *Class Settings › Interfaces › Add* `BcsDestinationSource`, Funktion `Get Bcs Destination Airport` gibt den Actor zurück | 2 |
 | 3 | Quelle hat eine Actor-Variable oder eine Funktion ohne Parameter namens `DestinationField` (Standard `DestinationAirport`) | 2 |
 | 4 | nichts davon: der **gewählte Kontakt** der Quelle, z. B. ein Klick auf der Kontaktkarte des anderen Bildschirms. Nur mit gesetzter Quelle (Tag, Name oder `SetDestinationSource`) | 3 |
@@ -73,6 +74,8 @@ Die Kontaktkarte zeigt nur Kontakte des Erfassungssystems. Ein Flughafen muss al
 | 2 | Dessen Widget Blueprint: Variable `DestinationAirport` (Actor) anlegen und beim Klick auf einen Flughafen setzen. Oder die Schnittstelle `BcsDestinationSource` einbauen |
 | 3 | `WBP_Tower` › *Class Defaults* › *Tower › Destination* › `DestinationSourceTag` = `SelectScreen` |
 | 4 | Im Tower zeigt *Destination* jetzt den Actor. *<* / *>* wählt *best runway* oder eine Bahn des Actors |
+
+Gleichwertig ohne diese Felder: `ExchangeInputs` mit `Channel` = `Destination`, `SourceTag` = `MapScreen`, `SourceChannel` = `Selection` ([Datenaustausch](datenaustausch.md)). Das geht für jeden Inhalt und jeden Kanal gleich.
 
 ## Was das Flugzeug bekommt
 

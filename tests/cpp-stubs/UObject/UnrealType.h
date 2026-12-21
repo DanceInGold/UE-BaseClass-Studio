@@ -66,6 +66,13 @@ public:
 	void SetPropertyValue_InContainer(void*, double, int32 ArrayIndex = 0) const {}
 };
 
+class FNameProperty : public FProperty
+{
+public:
+	FName GetPropertyValue_InContainer(const void*, int32 ArrayIndex = 0) const { return FName(); }
+	void SetPropertyValue_InContainer(void*, const FName&, int32 ArrayIndex = 0) const {}
+};
+
 /** Sucht ein Feld eines bestimmten Typs per Name. */
 template <typename T>
 T* FindFProperty(const UStruct* Owner, FName FieldName) { return nullptr; }
