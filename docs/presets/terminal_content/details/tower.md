@@ -91,7 +91,7 @@ Die Wartezeit zählt ab dem vorherigen Start bzw. ab *Run*. `LaunchFlight(Index)
 | Wartezeit eines neuen Flugs, Schritt | `DefaultDelay` (10 s), `DelayStep` (5 s) | *Tower* |
 | eine Bahn mehrmals in die Warteschlange | `bOneFlightPerRunway` aus | *Tower* |
 | Pause einer Bahn nach dem Start | `RunwayCooldown` (30 s), `RunwayCooldowns` | Flughafen › *Airport › Cooldown* |
-| Ziel von einem anderen Bildschirm | `DestinationSourceTag`, `DestinationSourceName`, `DestinationField` (`DestinationAirport`) | *Tower › Destination* |
+| Ziel von einem anderen Bildschirm | `DestinationSourceTag`, `DestinationSourceName`, `DestinationField` (`DestinationAirport`), `bDestinationFromSelection` (an: gewählter Kontakt der Quelle) | *Tower › Destination* |
 | nur übergebene Ziele, keine Liste | `bDestinationList` aus | *Tower › Destination* |
 | Flughäfen seltener suchen | `AirportScanInterval` (2 s) | *Tower* |
 | eigene Knöpfe | `bDrawAtc` aus, Funktionen unter *Tower*, Layout optional `AtcListText` | *Tower* |
