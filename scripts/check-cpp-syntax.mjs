@@ -47,7 +47,7 @@ async function findCompiler(probeDir) {
   const probe = join(probeDir, 'probe.cpp');
   writeFileSync(probe, '#include <cstdint>\n#include <cmath>\n#include <utility>\n#include <vector>\n#include <limits>\n#include <functional>\n#include <type_traits>\nint main() { std::vector<int> v; return static_cast<int>(v.size()); }\n');
   const rejected = [];
-  for (const cxx of [process.env.CXX, 'clang++', 'g++'].filter(Boolean)) {
+  for (const cxx of [process.env.CXX, 'g++', 'clang++'].filter(Boolean)) {
     try {
       await run(cxx, ['--version']);
     } catch {
