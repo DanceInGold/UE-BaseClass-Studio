@@ -9,6 +9,9 @@ import {
   removeStage,
   renderFlightStages,
   serializeFlightProfile,
+  buildFlightPath,
+  evalFlightPath,
+  type PathControl,
   smoothCurve,
   swapStages,
 } from '../src/flightStages.js';
@@ -76,10 +79,102 @@ describe('Flugprofil: Etappen und Tempo-Punkte', () => {
     expect(slope(99.9)).toBeCloseTo(slope(100.1), 1);
   });
 
+  it('Flugbahn: Etappe ohne Länge steigt senkrecht, Glättung 0 geht genau durch die Punkte', () => {
+    // erste Etappe: Länge 0, 10 m hoch; dann 100 m nach vorne auf 20 m
+    const sharp = buildFlightPath([0, 0, 10000], [0, 1000, 2000], [0, 0, 0]);
+    expect(sharp.length).toBeCloseTo(1000 + Math.hypot(10000, 1000), 3);
+    for (const at of [0, 300, 999]) {
+      const p = evalFlightPath(sharp, at);
+      expect(p.x).toBeCloseTo(0, 6);
+      expect(p.dx).toBeCloseTo(0, 6);
+      expect(p.dz).toBeCloseTo(1, 6);
+      expect(p.z).toBeCloseTo(at, 6);
+    }
+    expect(evalFlightPath(sharp, 1000).z).toBeCloseTo(1000, 6);
+    expect(sharp.pointS).toEqual([0, 1000, sharp.length]);
+  });
+
+  it('Flugbahn: Biegung ohne Knick, x läuft nie zurück, Bahn bleibt zwischen den Punkthöhen', () => {
+    const path = buildFlightPath([0, 0, 10000, 20000], [0, 1000, 2000, 0], [1, 1, 1, 1]);
+    let lastX = -1;
+    let last = evalFlightPath(path, 0);
+    for (let at = 0; at <= path.length; at += path.length / 2000) {
+      const p = evalFlightPath(path, at);
+      expect(p.x).toBeGreaterThanOrEqual(lastX - 1e-6);
+      expect(p.z).toBeGreaterThanOrEqual(-1e-6);
+      expect(p.z).toBeLessThanOrEqual(2000 + 1e-6);
+      // Richtung ändert sich in kleinen Schritten
+      expect(Math.hypot(p.dx - last.dx, p.dz - last.dz)).toBeLessThan(0.2);
+      lastX = p.x;
+      last = p;
+    }
+    // beginnt senkrecht nach oben
+    expect(evalFlightPath(path, 10).dz).toBeCloseTo(1, 6);
+  });
+
+  it('Flugbahn: Kurven-Pin macht aus der Linie einen Bogen durch beide Punkte', () => {
+    // senkrecht aus dem Start, waagrecht am Ende: Pin über dem Start auf Endhöhe
+    const path = buildFlightPath([0, 0, 73800], [0, 1000, 45000], [0, 1, 1], [null, null, { x: 0, z: 45000 }]);
+    const start = evalFlightPath(path, path.pointS[1]! + 1);
+    expect(start.dx).toBeCloseTo(0, 3);
+    expect(start.dz).toBeCloseTo(1, 3);
+    const end = evalFlightPath(path, path.length - 0.01);
+    expect(end.x).toBeCloseTo(73800, 0);
+    expect(end.z).toBeCloseTo(45000, 0);
+    expect(end.dz).toBeCloseTo(0, 1);
+    let lastX = -1;
+    for (let at = 0; at <= path.length; at += path.length / 1000) {
+      const p = evalFlightPath(path, at);
+      expect(p.x).toBeGreaterThanOrEqual(lastX - 1e-6);
+      expect(p.z).toBeLessThanOrEqual(45000 + 1e-6);
+      lastX = p.x;
+    }
+  });
+
+  it('Flugbahn: an jedem Punkt ohne Knick, auch neben Kurven-Pins, nie rückwärts über Grund', () => {
+    const xs = [0, 0, 73800, 223800, 400000, 500000];
+    const zs = [0, 1000, 45000, 120000, 120000, 3500];
+    const cases: (PathControl | null)[][] = [
+      [],
+      [null, null, { x: 0, z: 45000 }],
+      [null, null, { x: 0, z: 45000 }, null, { x: 300000, z: 120000 }],
+      [null, null, null, { x: 150000, z: 120000 }, { x: 260000, z: 120000 }],
+    ];
+    for (const pins of cases) {
+      const path = buildFlightPath(xs, zs, [1, 0, 1, 1, 1, 1], pins);
+      xs.forEach((x, i) => {
+        const p = evalFlightPath(path, path.pointS[i]!);
+        expect(p.x).toBeCloseTo(x, 0);
+        expect(p.z).toBeCloseTo(zs[i]!, 0);
+      });
+      let last = evalFlightPath(path, 0);
+      for (let at = 0; at <= path.length; at += 200) {
+        const p = evalFlightPath(path, at);
+        expect(p.x).toBeGreaterThanOrEqual(last.x - 1e-6);
+        last = p;
+      }
+      // kein Knick an den Punkten 2 bis 4 (am 10-m-Punkt ist Glättung 0 ein gewollter Knick)
+      for (const i of [2, 3, 4]) {
+        const a = evalFlightPath(path, path.pointS[i]! - 1);
+        const b = evalFlightPath(path, path.pointS[i]! + 1);
+        expect(Math.hypot(a.dx - b.dx, a.dz - b.dz)).toBeLessThan(0.02);
+      }
+    }
+  });
+
+  it('liest die Glättung pro Etappe, Standard 1, begrenzt auf 0 bis 1', () => {
+    const p = parseFlightProfile(JSON.stringify({ stages: [
+      { name: 'A', ground: false, flexible: false, steer: 'Straight', length: 100, endHeight: 10 },
+      { name: 'B', ground: false, flexible: true, steer: 'Destination', length: 0, endHeight: 10, smooth: 0.3 },
+      { name: 'C', ground: false, flexible: false, steer: 'Destination', length: 100, endHeight: 0, smooth: 7 },
+    ], speeds: [] }));
+    expect(p.stages.map((s) => s.smooth)).toEqual([1, 0.3, 1]);
+  });
+
   it('erzeugt C++-Zeilen für Etappen und Tempo-Punkte', () => {
     const cpp = renderFlightStages(serializeFlightProfile(defaultFlightProfile()));
     expect(cpp.split('\n')).toHaveLength(DEFAULT_FLIGHT_STAGES.length + DEFAULT_SPEED_POINTS.length + 2);
-    expect(cpp).toContain('FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("InitialClimb"), false, false, EBcsStageSteer::Straight, 150000.f, 10000.f));');
+    expect(cpp).toContain('FlightStages.Add(BcsAirTraffic::MakeStage(TEXT("InitialClimb"), false, false, EBcsStageSteer::Straight, 150000.f, 10000.f, 1.f, false, 0.5f, 0.f));');
     expect(cpp).toContain('FlightSpeeds.Add(BcsAirTraffic::MakeSpeedPoint(2, 1.f, 15000.f));');
   });
 });

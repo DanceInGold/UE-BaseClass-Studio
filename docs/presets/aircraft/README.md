@@ -11,9 +11,9 @@
 ## Was es macht
 
 - **Etappen frei definieren:** Standard ist Startlauf, Anfangssteigflug, Steigflug, Reiseflug, Sinkflug, Endanflug, Ausrollen. Eigene Etappen fügst du an jeder Stelle ein.
-- **Pro Etappe einstellbar:** Länge, Höhe am Ende, Lenkung (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
+- **Pro Etappe einstellbar:** Länge, Höhe am Ende, Glättung der Flugbahn, Kurven-Pin für einen Bogen, Lenkung (Länge 0 = senkrecht) (*Geradeaus*, *Zum Ziel*, *Bahnachse*), Boden ja/nein.
 - **Tempo-Punkte:** frei auf der Strecke gesetzt, unabhängig von den Etappengrenzen.
-- **Immer weich:** Höhe und Tempo folgen glatten Kurven durch die Punkte, Kurs und Neigung springen nie. Keine Grenzwerte, die gegen den Graphen arbeiten.
+- **Treu zum Graphen:** Das Flugzeug fliegt die Flugbahn aus den Höhenpunkten ab, die Nase zeigt entlang der Bahn, auch senkrecht. Wie rund die Bahn an jedem Punkt biegt, stellst du pro Etappe ein.
 - **Flugprofil als Graph:** alles in der App einstellen, die Werte werden die Standardwerte von `FlightStages` und `FlightSpeeds`.
 - **Gerade aufsetzen:** liest vor dem Anflug die Ziellandebahn neu ein und lenkt auf die verlängerte Bahnachse ein. Zu weit daneben: Durchstarten.
 - **Ziel generisch:** Der Zielflughafen ist ein beliebiger Actor. Mit [Flughafen](../airport/README.md)-Component landet es auf einer Bahn, sonst am Actor.
@@ -62,7 +62,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
+| **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Vertical*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
 | **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, Zustand oben links im Viewport (`bPrintStateOnScreen`), `LogAircraft()`, `GetFlightStateText()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -72,18 +72,21 @@ flowchart LR
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | direkt zum Ziel-Actor statt auf die Bahn | `bAlignToRunway` aus | *Aircraft › Switches* |
-| anders ausgerichtet starten | `StartHeading`: entlang der Bahn (Standard), zum Ziel oder Socket X, −X, Y, −Y, Z, −Z (mit Neigung der Achse) | App oder *Aircraft › Switches* |
+| anders ausgerichtet starten | `StartHeading`: entlang der Bahn (Standard), zum Ziel oder waagrechte Richtung der Socket-Achse X, −X, Y, −Y. Nur der Kurs beim Spawn, die Neigung kommt vom Graphen | App oder *Aircraft › Switches* |
 | waagrecht bleiben statt die Nase entlang der Flugbahn (Helikopter) | `bPitchWithFlightPath` aus | App oder *Aircraft › Switches* |
 | in der Luft starten (Warenimport) | `bNeedsStartAirport` aus | *Aircraft › Switches* |
 | wegfliegen ohne Landung (Warenexport) | `bNeedsDestination` aus, `ExitDistance` (2000000 cm) | *Aircraft › Switches*, *› Route* |
 | Etappen, Höhen und Tempo auf einen Blick | Graph *Flugprofil* in der App, Schritt *Funktionen* | App |
 | Etappe einfügen, löschen, verschieben | **+** im Graphen oder in der Tabelle, ✕, ↑ ↓ | App |
 | Länge und Höhe einer Etappe | Pin bzw. Punkt ziehen oder Zahl eintippen | App, Feintuning in `FlightStages` *Aircraft › Profile* |
+| Flugbahn an einem Punkt runder oder kantiger | Spalte *Glättung* (100 %, 0 % = Knick im Punkt) | App, `Smoothness` in `FlightStages` |
+| ganze Etappe als Bogen statt gerade | [Kurven-Pin](details/flugprofil.md#kurven-pin): Doppelklick in die Höhe, rote Raute ziehen | App, `bCurve`, `CurveAt`, `CurveHeight` in `FlightStages` |
 | wann welches Tempo erreicht ist | grüne Tempo-Punkte frei ziehen, ins Tempo-Feld klicken für einen neuen | App, Feintuning in `FlightSpeeds` *Aircraft › Profile* |
 | Etappe fliegt geradeaus, zum Ziel oder auf die Bahn | Spalte *Lenkung* | App |
 | höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo-Punkte am Ende von *Climb* und *Cruise* (15000 cm/s) | App |
 | engere Kurven | `TurnRate` (20 °/s, 0 = sofort), Schräglage `MaxBankAngle` (30°) | *Aircraft › Turn* |
 | Kurven weicher einleiten | `TurnAcceleration` (8 °/s², 0 = sofort) | *Aircraft › Turn* |
+| senkrecht landen (Helikopterplatz als Ziel) | `VerticalHeight` (3000 cm), `VerticalRate` (500 cm/s), `VerticalAcceleration` (200 cm/s²) | *Aircraft › Vertical* |
 | Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Landing* |
 | Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Landing* |
 | ohne Tower testen | `StartAirport`, `DestinationAirport`, `bStartOnBeginPlay` an | *Aircraft › Route* |
@@ -97,7 +100,7 @@ flowchart LR
 | `bcs.Aircraft.List [Filter]` | Phase, Geschwindigkeit, Höhe, Profilposition, Länge des Reiseflugs, Schalter, Start, Ziel, Steuerpunkt |
 | `bcs.Aircraft.Fly <Ziel\|none> [Filter]` | startet von `StartAirport` zum ersten Actor mit dem Text im Namen, `none` = ohne Ziel |
 | `bcs.Aircraft.Abort [Filter]` | hält das Flugzeug an |
-| `bcs.Aircraft.Debug 1` | Phase und Werte über dem Flugzeug, gelbe Linie zum Steuerpunkt, oranger Beginn des Endanflugs, Bahnachse cyan |
+| `bcs.Aircraft.Debug 1` | Etappe, Phase und Werte über dem Flugzeug, gelbe Linie zum Steuerpunkt, oranger Beginn des Endanflugs, Bahnachse cyan |
 | `bcs.Aircraft.Screen <0\|1> [Filter]` | schreibt die Werte aus *Aircraft › State* laufend oben links in den Viewport: Etappe (*Stage*, Nummer und Name aus dem Profil), Phase (*Phase*, grober Flugzustand), Tempo, Steigrate, Höhe, Flugplan, Landebahn, Durchstarts |
 
 Pro Instanz `bDrawDebug` und `bPrintStateOnScreen`, aus Blueprints `LogAircraft()` und `GetFlightStateText()`. Alles nicht in Shipping-Builds.
