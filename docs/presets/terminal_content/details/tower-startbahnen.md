@@ -1,0 +1,105 @@
+# 🪟 Terminal-Inhalt · Tower: Startbahn-Raster und eigene Warteschlange
+
+← [Tower](tower.md) · [Datenaustausch](datenaustausch.md)
+
+Der [Tower](tower.md) lässt sich auf zwei Fenster aufteilen. Das **Raster** zeigt die Flughäfen der Hauptbasis untereinander, jede Startbahn ist ein Knopf. Ein Klick gibt die Bahn über den Kanal `StartRunway` an die **Warteschlange** im anderen Fenster, die daraus sofort einen Flug macht.
+
+```text
+┌─ Fenster links: AtcView = Runways ─────┐   ┌─ Fenster rechts: AtcView = Queue ───────┐
+│ North                                  │   │ Start runway   North / 27  free in 3 s  │
+│ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐    │   │ Destination    [<] East / 09 [>]        │
+│ │ 09   │ │ 27   │ │ 18   │ │ 36   │    │──▶│ Delay          [-] 10 s [+] [Add flight]│
+│ │ free │ │queue │ │free  │ │ 12 s │    │   │                                          │
+│ └──────┘ └──────┘ └──────┘ └──────┘    │   │ Running, next start in 4 s, 1 in the air │
+│ ┌──────┐                               │   │ 1. 27 -> East / 09   +10 s  waiting      │
+│ │ H1   │                               │   │                                          │
+│ └──────┘                               │   │ [Stop] [Clear done]                      │
+│ South                                  │   └──────────────────────────────────────────┘
+│ ┌──────┐ ┌──────┐                      │
+│ │ 04   │ │ 22   │                      │
+│ └──────┘ └──────┘                      │
+└────────────────────────────────────────┘
+```
+
+```mermaid
+flowchart LR
+    R["🛫 WBP_TowerRunways<br/>AtcView = Runways"] -- "StartRunway<br/>Flughafen-Actor + North/27" --> Q["🛫 WBP_TowerQueue<br/>AtcView = Queue"]
+    Q -- "Flug mit Ziel und Delay" --> W[Warteschlange]
+    W -- "in the queue" -.-> R
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class R,Q,W s
+```
+
+## Ansichten (`AtcView`, *Tower*)
+
+| Ansicht | zeigt | Kanal `StartRunway` |
+|---|---|---|
+| *Selection and queue* `Full` (Standard) | alles in einem Fenster wie bisher | nimmt eine Bahn: wählt sie in *< >*, mit `bAddFlightOnRunway` sofort ein Flug |
+| *Runway grid* `Runways` | Flughäfen der Hauptbasis untereinander, je ein Raster ihrer Startbahnen | gibt die zuletzt geklickte Bahn |
+| *Queue only* `Queue` | Start (aus dem Raster), Ziel, Wartezeit, Warteschlange, *Run* | nimmt die Bahn, sofort ein Flug |
+
+## Raster
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| `RunwayColumns` | 4 | höchstens so viele Bahnen nebeneinander, dann die nächste Reihe. Reihen ergeben sich aus der Zahl der Bahnen |
+| `AirportRunwayColumns` | leer | eigene Spaltenzahl pro Flughafen, Schlüssel wie in `AtcNames` (Mesh-Component oder Actor) |
+| `RunwayButtonLines` | 3.2 | Höhe eines Knopfs in Schriftzeilen |
+
+Alles unter *Tower › Runways*. Name einer Bahn aus `AtcNames`, Zustand darunter:
+
+| Zustand | Farbe | Text (*Tower › Texts*) | Klickbar |
+|---|---|---|:-:|
+| frei | `AtcButtonColor` | `AtcRunwayFreeText` (*free*) | ✓ |
+| Cooldown | `AtcDimColor` | `AtcCooldownFormat` (*free in {Seconds} s*) | ✓ |
+| wartet in einer Warteschlange | `AtcFlyingColor` | `AtcRunwayQueuedText` (*in the queue*) | nur mit `bOneFlightPerRunway` aus |
+| zuletzt geklickt | dicker Rahmen | | ✓ |
+
+## Warteschlange
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| `bAddFlightOnRunway` | an | eine genommene Bahn wird sofort ein Flug, mit gewähltem Ziel und Wartezeit. Aus: nur Start des neuen Flugs, dann *Add flight* |
+| `bRunwaysFromOwnTerminal` | an | liest `StartRunway` vom eigenen Terminal, wenn keine Zeile in `Exchange Inputs` den Kanal nimmt |
+| `AtcPickRunwayText` | *click a runway on the tower* | Start, solange noch keine Bahn kam |
+
+Auf einem anderen Bildschirm: Zeile in `Exchange Inputs` mit `Channel` = `StartRunway` und `SourceTag` oder `SourceName` des Raster-Bildschirms ([Datenaustausch](datenaustausch.md)).
+
+## Einrichten
+
+| Schritt | Wo | Was |
+|:-:|---|---|
+| 1 | Content Browser | zwei Widget Blueprints mit der Tower-Klasse als Elternklasse: `WBP_TowerRunways`, `WBP_TowerQueue` |
+| 2 | `WBP_TowerRunways` › *Class Defaults* › *Tower* | `AtcView` = *Runway grid*, `RunwayColumns` nach Wunsch |
+| 3 | `WBP_TowerQueue` › *Class Defaults* › *Tower* | `AtcView` = *Queue only*, `AircraftClass` setzen |
+| 4 | Terminal › `Windows` | je ein Fenster mit einem der beiden Blueprints |
+| 5 | Play | Bahn im Raster anklicken, in der Warteschlange steht der Flug, im Raster *in the queue* |
+
+## Blueprint
+
+| Funktion | Wirkung |
+|---|---|
+| `PickRunway(Runway)`, `PickRunwayIndex(Index)` | wie ein Klick im Raster |
+| `GetPickedRunway` | zuletzt geklickte Bahn |
+| `SetStartRunway(Runway)` | Start der Warteschlange setzen, mit `bAddFlightOnRunway` sofort ein Flug |
+| `GetStartAirportRunways(Airport)`, `GetRunwayColumns(Airport)` | Bahnen und Spalten eines Flughafens, z. B. für ein eigenes Raster |
+| `IsRunwayQueuedAnywhere(Runway)` | wartet ein Flug irgendeiner Warteschlange auf dieser Bahn |
+| `FindRunway(Actor, Detail)`, `GetRunwayDetail(Runway)` | Bahn aus Actor und *Flughafen/Socket* und zurück |
+
+## Prüfen
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Klick im Raster nachstellen |
+| `bcs.TerminalTower.List` | Zeile *view*: Ansicht, geklickte Bahn mit Zähler, genommene Startbahn, Zahl der Knöpfe |
+| `bcs.TerminalTower.Exchange` | Raster: `StartRunway=<Actor>[North/27 #3]`. Warteschlange: Zeile `input StartRunway`, *found* |
+
+## Fehlersuche
+
+| Zeichen | Ursache |
+|---|---|
+| Warteschlange zeigt *click a runway on the tower* nach dem Klick | Raster nicht im selben Terminal: Zeile in `Exchange Inputs` mit `SourceTag`/`SourceName` des Raster-Bildschirms |
+| Bahn kommt an, aber kein Flug | kein Ziel gewählt, Start gleich Ziel oder Bahn schon in der Warteschlange (Log *not added*) |
+| Raster leer, *No airport found* | Flughäfen fehlen oder keiner ist Hauptbasis (`bMainBase`) |
+| Knopf nicht klickbar | Bahn wartet schon in einer Warteschlange und `bOneFlightPerRunway` ist an |
