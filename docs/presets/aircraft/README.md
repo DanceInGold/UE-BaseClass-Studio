@@ -63,7 +63,7 @@ flowchart LR
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase` |
-| **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, `LogAircraft()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
+| **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, Zustand oben links im Viewport (`bPrintStateOnScreen`), `LogAircraft()`, `GetFlightStateText()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
 
 ✓ = in der Standardauswahl.
 
@@ -88,6 +88,7 @@ flowchart LR
 | Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Landing* |
 | ohne Tower testen | `StartAirport`, `DestinationAirport`, `bStartOnBeginPlay` an | *Aircraft › Route* |
 | nach der Landung stehen lassen | `bDestroyWhenDone` aus | *Aircraft › Route* |
+| Zustand (*Aircraft › State*) live im Viewport sehen | `bPrintStateOnScreen` an (aus) oder `bcs.Aircraft.Screen 1` | App oder *Debug* |
 
 ## Konsole und Debug
 
@@ -97,8 +98,9 @@ flowchart LR
 | `bcs.Aircraft.Fly <Ziel\|none> [Filter]` | startet von `StartAirport` zum ersten Actor mit dem Text im Namen, `none` = ohne Ziel |
 | `bcs.Aircraft.Abort [Filter]` | hält das Flugzeug an |
 | `bcs.Aircraft.Debug 1` | Phase und Werte über dem Flugzeug, gelbe Linie zum Steuerpunkt, oranger Beginn des Endanflugs, Bahnachse cyan |
+| `bcs.Aircraft.Screen <0\|1> [Filter]` | schreibt die Werte aus *Aircraft › State* laufend oben links in den Viewport: Etappe (*Stage*, Nummer und Name aus dem Profil), Phase (*Phase*, grober Flugzustand), Tempo, Steigrate, Höhe, Flugplan, Landebahn, Durchstarts |
 
-Pro Instanz `bDrawDebug`, aus Blueprints `LogAircraft()`. Alles nicht in Shipping-Builds.
+Pro Instanz `bDrawDebug` und `bPrintStateOnScreen`, aus Blueprints `LogAircraft()` und `GetFlightStateText()`. Alles nicht in Shipping-Builds.
 
 ## Mehr dazu
 
