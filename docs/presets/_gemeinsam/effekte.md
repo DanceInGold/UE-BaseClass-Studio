@@ -1,0 +1,80 @@
+# ✨ Effekte
+
+← [Alle Presets](../README.md)
+
+Jeder Effekt ist ein **Blueprint-Actor**. Niagara, Volumen (VDB), Licht, Geometry Cache und Sound stellst du darin ein, die Klasse weiß nur, wann, wo und wie lange. Warum: [ADR 0008](../../adr/0008-effekte-als-blueprint-actors.md).
+
+```mermaid
+flowchart LR
+    K["Klasse<br/>Auslösen, Stufe, Einschlag"] -- spawnt --> A["Blueprint-Actor<br/>Niagara, Volumen, Licht, Sound"]
+    A --> L["läuft<br/>EffectActorLifeSpan"]
+    L --> S["Stopp: keine neuen Partikel,<br/>Sound blendet aus,<br/>Event OnEffectStop"]
+    T["Träger aus<br/>oder zerstört"] -. "bei Laufzeit 0" .-> S
+    S --> N["klingt aus<br/>EffectLingerTime"] --> X([entfernt])
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class K,L,S,N,T s
+    class A go
+```
+
+## Einstellungen pro Effekt
+
+| Feld | Standard | Wirkung |
+|---|---|---|
+| `EffectActor` | leer | der Blueprint-Actor |
+| `EffectActorLifeSpan` | 0, an Mündung und Einschlag 3 s | so lange läuft der Effekt. 0 = bis er gestoppt wird oder sich selbst entfernt |
+| `EffectLingerTime` | 2 s | Nachlaufzeit nach dem Stopp, auch wenn der Träger schon aus oder weg ist. 0 = sofort weg |
+| `bAttachEffectActor` | an | bewegt sich mit dem Träger |
+| `EffectTransform` | keine Verschiebung | Lage, Drehung, Größe am Träger. Mündung: im Blueprint verschieben, Einschlag: `Scale` |
+
+| Träger wird … | Effekt mit Laufzeit | Effekt mit Laufzeit 0 |
+|---|---|---|
+| abgeschaltet (`SetComponentEnabled`) | läuft zu Ende | Turmsystem: klingt aus. Lebenspunkte: läuft weiter, der Schaden ist ja noch da |
+| zerstört | läuft an Ort und Stelle zu Ende | klingt aus |
+
+## Effekt-Actor anlegen
+
+| # | Schritt |
+|:-:|---|
+| 1 | Blueprint-Klasse mit Elternklasse **Actor** anlegen, z. B. `BP_FX_Muzzle` |
+| 2 | Komponenten hinein: *Niagara Particle System*, *Heterogeneous Volume*, *Point Light*, *Audio* … mit *Auto Activate* an. **X zeigt nach vorn**, am Einschlag von der Oberfläche weg |
+| 3 | Kollision der Komponenten auf *NoCollision*, sonst kann der Effekt das Schiff anstoßen |
+| 4 | Blueprint als `EffectActor` eintragen, Laufzeit und Nachlaufzeit setzen |
+
+**Volumen (VDB):** `.vdb`-Sequenz importieren (wird *Sparse Volume Texture*), Material mit *Material Domain* = **Volume**, im Blueprint am *Heterogeneous Volume* Material, Bildrate, Start- und Endbild setzen und bei *BeginPlay* `Play` aufrufen.
+
+**Eigenes Ausblenden:** Niagara und Sound stoppt die Klasse selbst. Für Licht oder Volumen im Blueprint ein *Custom Event* namens **`OnEffectStop`** ohne Eingänge anlegen und dort ausblenden.
+
+## Worauf achten
+
+| Thema | |
+|---|---|
+| Hohe Feuerrate | jedes Auslösen spawnt einen Actor, das kostet mehr als eine reine Niagara-Komponente. Laufzeit kurz halten, teure Effekte mit `MaxEffectActors` begrenzen, mit `stat unit` messen |
+| Laufende Werte (z. B. Hitze) | im Blueprint über *Get Owner* lesen, das ist der Actor mit der Komponente |
+| *BeginPlay* | läuft vor dem Anhängen, *Get Attach Parent Actor* ist dort noch leer. *Get Owner* geht |
+| Multiplayer | Lebenspunkte starten Effekte auf jedem Rechner selbst: *Replicates* im Blueprint **aus**, sonst doppelt. Turmsystem startet sie nur dort, wo `Fire` läuft: mit *Replicates* **an** sehen Clients sie auch |
+| Dedizierter Server | spawnt nur Effekte mit *Replicates* |
+
+## Umstieg von Niagara- und Volumen-Feldern
+
+Alte Felder spielen nicht mehr, vorhandene `EffectActor`-Einträge laufen weiter. Beim Start nennt das Log jede Stelle, an der noch ein altes Niagara-System oder Volumen steht, bei Volumen mit Bildrate, Bildern und Lage.
+
+| Früher | Jetzt |
+|---|---|
+| `EffectType`, `Effect`, `Volume…` am Socket, `HitEffect`, `MissEffect` | `EffectActor` |
+| `MaxVolumes` | `MaxEffectActors` (0 = unbegrenzt) |
+| `ProjectileTrail` | `ProjectileTrailEffect` |
+| `OverheatEffect` | `OverheatedEffect` |
+| Modul `Niagara` in der `.Build.cs` | nicht mehr nötig |
+
+## Wer Effekte hat
+
+| Preset | Stellen | Konsole |
+|---|---|---|
+| [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
+| [❤️ Lebenspunkte](../health/details/treffer-und-stufen.md#effekte) | Schadensstufe, zerstörte Zone, Ausfall | `bcs.Health.Effects`, `.StopEffects` |
+
+## Regel für neue Presets
+
+Struct `FBcsEffect` und Funktionen `BcsEffects::Spawn`, `Track`, `Stop`, `StopAll` aus `tu_core` bzw. `h_zones` übernehmen, nie eigene Felder für Niagara oder Volumen. `pnpm test` prüft das (`scripts/test/effects.test.mjs`). Scharniere, Rückstoß und andere Bewegungen sind keine Effekte und bleiben, wie sie sind.

@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 9,
+  "version": 10,
   "id": "tu_fire",
   "label": "Auslösen",
-  "beschreibung": "Fire löst an den Austrittspunkten aus, abwechselnd oder alle zugleich. Mehrere Einträge auf demselben Socket (z. B. Niagara und Volumen an einer Mündung) sind ein Punkt und lösen zusammen aus: Effekt (Niagara, Volumen oder Actor) und Sound am Socket, Rückstoß des Schlittens, auf dem der Punkt liegt, Scharniere mit Öffnen beim Auslösen (Verzögerung, Öffnen, Offenhalten, Schließen einstellbar), Hülse am Auswurf, auf Wunsch verzögert (Static Mesh pro Socket oder Actor-Klasse, erst ohne Kollision, dann fällt sie aufs Deck und rollt, mit Obergrenze) und optional ein Effekt dort, optional ein Projektil mit Streuung (mit dem Baustein Projektil und Trefferchance ein Mesh, das zum Kontakt fliegt) und das Blueprint-Event OnFired mit der Lage des Punkts. CanFire prüft Feuerrate, Zustand, Munition, Hitze, Sperrzonen und ob das Ziel anvisiert ist. Mit Automatik löst das Turmsystem selbst aus, sobald es ausgerichtet ist.",
+  "beschreibung": "Fire löst an den Austrittspunkten aus, abwechselnd oder alle zugleich. Mehrere Einträge auf demselben Socket (z. B. Blitz und Rauch an einer Mündung) sind ein Punkt und lösen zusammen aus: Effekt (Blueprint-Actor) und Sound am Socket, Rückstoß des Schlittens, auf dem der Punkt liegt, Scharniere mit Öffnen beim Auslösen (Verzögerung, Öffnen, Offenhalten, Schließen einstellbar), Hülse am Auswurf, auf Wunsch verzögert (Static Mesh pro Socket oder Actor-Klasse, erst ohne Kollision, dann fällt sie aufs Deck und rollt, mit Obergrenze) und optional ein Effekt dort, optional ein Projektil mit Streuung (mit dem Baustein Projektil und Trefferchance ein Mesh, das zum Kontakt fliegt) und das Blueprint-Event OnFired mit der Lage des Punkts. CanFire prüft Feuerrate, Zustand, Munition, Hitze, Sperrzonen und ob das Ziel anvisiert ist. Mit Automatik löst das Turmsystem selbst aus, sobald es ausgerichtet ist.",
   "gruppe": "thema",
   "grundtypen": [
     "SceneComponent"

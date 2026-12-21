@@ -39,11 +39,11 @@ Stufen stehen pro Zone von leicht nach schwer. Aktiv ist die letzte, deren Schwe
 
 **Beispiel Rumpf**, `MaxHealth` 1000, `MaxArmor` 300, kritisch:
 
-| # | `HealthRatioAtOrBelow` | `ArmorRatioAtOrBelow` | `Mesh` | `ActivateComponents` |
-|:-:|:-:|:-:|---|---|
-| 0 | 1,0 | 0,0 | `SM_Hull_Scratched` | |
-| 1 | 0,6 | 1,0 | `SM_Hull_Damaged` | `Smoke_Hull` |
-| 2 | 0,25 | 1,0 | `SM_Hull_Wrecked` | `Fire_Hull`, `Alarm_Sound` |
+| # | `HealthRatioAtOrBelow` | `ArmorRatioAtOrBelow` | `Mesh` | `Effects` | `ActivateComponents` |
+|:-:|:-:|:-:|---|---|---|
+| 0 | 1,0 | 0,0 | `SM_Hull_Scratched` | | |
+| 1 | 0,6 | 1,0 | `SM_Hull_Damaged` | `BP_FX_Smoke` | |
+| 2 | 0,25 | 1,0 | `SM_Hull_Wrecked` | `BP_FX_Fire` | `Alarm_Sound` |
 
 Dazu an der Zone `ActivateOnDestroyed` = `Sinking` und im Blueprint eine Sinken-Komponente namens `Sinking` mit *Auto Activate* aus.
 
@@ -66,9 +66,21 @@ stateDiagram-v2
 | Stufe übersprungen | Effekte aller Stufen dazwischen starten trotzdem |
 | Reparatur | Effekte der verlassenen Stufen aus, Mesh zurück |
 
-## Effekte per Komponentenname
+## Effekte
 
-Effekte und Sound laufen über „Komponenten per Name aktivieren“: Niagara-System, Audio-Component oder Licht in den Blueprint legen, *Auto Activate* aus, Namen in die Stufe eintragen. So braucht das Modul keine Abhängigkeit auf Niagara, und die Effekte sitzen schon an der richtigen Stelle. Eigene Komponenten wie Sinken bekommen `Activate`, im Blueprint kommt *On Component Activated*.
+Jeder Effekt ist ein Blueprint-Actor, siehe [Effekte](../../_gemeinsam/effekte.md).
+
+| Liste | Startet | Endet |
+|---|---|---|
+| `Effects` an der Stufe | Stufe erreicht, am Mesh der Zone | Reparatur, klingt `EffectLingerTime` aus |
+| `EffectsOnDestroyed` an der Zone | Zone zerstört, am Mesh der Zone | Reparatur |
+| `EffectsOnDeath` (*Health › Death*) | Besitzer ausgefallen, an seiner Wurzel | Reparatur |
+
+Mit `EffectActorLifeSpan` 0 läuft ein Effekt, solange die Stufe gilt. Wird der Besitzer entfernt (`DestroyOwnerAfter`), laufen Effekte mit Laufzeit zu Ende, die anderen klingen aus.
+
+### Komponenten per Name
+
+`ActivateComponents`, `ActivateOnDestroyed` und `ActivateOnDeath` bleiben für alles, was kein Effekt ist, z. B. eine Sinken-Komponente oder ein Alarm: *Auto Activate* aus, Namen eintragen, im Blueprint kommt *On Component Activated*. Bestehende Einträge mit Niagara-Komponenten funktionieren weiter.
 
 ## Was wo passiert
 

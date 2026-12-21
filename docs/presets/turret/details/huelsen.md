@@ -33,7 +33,7 @@ flowchart LR
 | 1 | In Blender ein Empty `SOCKET_Eject` an der Stelle, wo die Hülse herauskommt, Blick in Wurfrichtung |
 | 2 | Hülsen-Mesh mit **einfacher Kollision** importieren (im Static-Mesh-Editor *Collision › Add Capsule/Box*) |
 | 3 | Im Socket-Eintrag Typ *Ejection point*, unter *Casing* `CasingMesh` wählen |
-| 4 | Optional `EffectType` für Rauch am Auswurf, sonst *No effect* |
+| 4 | Optional `EffectActor` für Rauch am Auswurf, sonst leer |
 | 5 | Testen mit `bcs.Turret.Eject all` |
 
 ## Einstellungen

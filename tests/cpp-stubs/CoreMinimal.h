@@ -27,6 +27,7 @@ class UClass;
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
 #define WITH_EDITOR 1
+#define WITH_EDITORONLY_DATA 1
 #define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
 #define KINDA_SMALL_NUMBER (1.e-4f)
@@ -242,6 +243,7 @@ struct FTransform
 	FVector InverseTransformPositionNoScale(const FVector& V) const { return V; }
 	FTransform GetRelativeTransform(const FTransform&) const { return *this; }
 	FRotator Rotator() const { return FRotator(); }
+	FVector GetScale3D() const { return FVector(); }
 	FVector GetUnitAxis(EAxis::Type) const { return FVector(); }
 };
 inline const FTransform FTransform::Identity;
@@ -546,6 +548,7 @@ public:
 };
 
 template <typename T> T* GetMutableDefault() { return nullptr; }
+template <typename T> const T* GetDefault(const UClass*) { return nullptr; }
 
 /** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
 template <typename Arg>

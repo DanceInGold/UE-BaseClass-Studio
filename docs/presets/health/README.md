@@ -12,7 +12,7 @@
 
 - **Trefferzonen:** pro Mesh eine Zone mit `MaxHealth`, Gewicht und *kritisch*. Meshes ohne Zone nehmen keinen Schaden.
 - **Panzerung:** schluckt einen Anteil jedes Treffers, solange sie reicht.
-- **Schadensstufen:** Mesh tauschen, Rauch, Feuer, Alarm je nach Lebenspunkten.
+- **Schadensstufen:** Mesh tauschen, [Effekte](../_gemeinsam/effekte.md) wie Rauch und Feuer, Alarm je nach Lebenspunkten.
 - **Zerstörung:** Teile ausblenden, abfallen lassen, Komponenten aktivieren (z. B. Sinken), Besitzer entfernen.
 - **Unreal-Schaden:** nimmt `ApplyPointDamage` und `ApplyRadialDamage` an.
 
@@ -69,14 +69,14 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
+| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, `StopEffects`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
 | **Panzerung** `h_armor` | ✓ | pro Zone `MaxArmor`, `ArmorAbsorption`, `GetZoneArmorRatio` |
-| **Schadensstufen mit Mesh-Tausch** `h_stages` | ✓ | pro Zone `Stages`, Event `OnZoneStageChanged` |
+| **Schadensstufen mit Mesh-Tausch** `h_stages` | ✓ | pro Zone `Stages` mit `Mesh`, `Effects`, `ActivateComponents`, Event `OnZoneStageChanged` |
 | **Ersatz-Kollision** `h_collision` | | pro Zone `CollisionMesh`, unsichtbare Kollision zur Laufzeit |
-| **Reaktionen bei Zerstörung** `h_death` | ✓ | pro Zone `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed`. `ActivateOnDeath`, `DestroyOwnerAfter` |
+| **Reaktionen bei Zerstörung** `h_death` | ✓ | pro Zone `EffectsOnDestroyed`, `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed`. `EffectsOnDeath`, `ActivateOnDeath`, `DestroyOwnerAfter` |
 | **Unreal-Schaden empfangen** `h_ue_damage` | ✓ | `ApplyPointDamage`, `ApplyRadialDamage`, `FallbackZone` |
 | **Reparatur** `h_repair` | | `RepairZone`, `RepairAll` |
-| **Debug und Konsolenbefehle** `h_debug` | ✓ | Anzeige an jedem Mesh, Treffer im Log. `LogZones` |
+| **Debug und Konsolenbefehle** `h_debug` | ✓ | Anzeige an jedem Mesh, Treffer im Log. `LogZones`, `LogEffects` |
 
 ## Einstellungen
 
@@ -87,9 +87,9 @@ flowchart LR
 | Teil zählt mehr oder gar nicht zum Ganzen | `Weight` (1, 0 = zählt nicht) | Zone |
 | Teil zerstört = alles zerstört | `bCritical` | Zone |
 | Panzerung | `MaxArmor`, `ArmorAbsorption` (0 bis 1) | Zone |
-| Schadensbilder | `Stages`: Schwelle, `Mesh`, `ActivateComponents` | Zone |
-| was beim Zerstören passiert | `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed` | Zone |
-| was beim Tod passiert | `ActivateOnDeath`, `DestroyOwnerAfter` (−1 = nie) | *Health › Death* |
+| Schadensbilder | `Stages`: Schwelle, `Mesh`, `Effects`, `ActivateComponents` | Zone |
+| was beim Zerstören passiert | `EffectsOnDestroyed`, `ActivateOnDestroyed`, `bHideOnDestroyed`, `bDetachOnDestroyed` | Zone |
+| was beim Tod passiert | `EffectsOnDeath`, `ActivateOnDeath`, `DestroyOwnerAfter` (−1 = nie) | *Health › Death* |
 | Treffer ohne Zone trotzdem zählen | `FallbackZone` | *Health* |
 | vereinfachte Trefferform | `CollisionMesh` | Zone |
 
@@ -101,17 +101,19 @@ flowchart LR
 | `bcs.Health.Damage <Zone> <Menge> [Filter]` | Schaden auf eine Zone, z. B. `bcs.Health.Damage Hull 250` |
 | `bcs.Health.Kill [Zone\|*] [Filter]` | Zone oder alle zerstören, zum Testen von Sinken und Tod |
 | `bcs.Health.Repair [Filter]` | alles auf voll (mit *Reparatur*) |
+| `bcs.Health.Effects [Filter]` | laufende Effekte mit Zone, Stufe und Nachlaufzeit |
+| `bcs.Health.StopEffects [Filter]` | laufende Effekte stoppen, sie klingen aus |
 | `bcs.Health.Enable <0\|1>` | aus: Schaden wird ignoriert |
 | `bcs.Health.Debug 1` | Name, Leben, Panzerung, Stufe über jedem Mesh (grün, kritisch orange, zerstört rot), Treffer im Log |
 
-Pro Instanz `bDebugHealth`, aus Blueprints `LogZones()`. Nicht in Shipping-Builds. Schaden aus der Konsole wirkt nur mit Authority (Standalone, Listen-Server).
+Pro Instanz `bDebugHealth`, aus Blueprints `LogZones()` und `LogEffects()`. Nicht in Shipping-Builds. Schaden aus der Konsole wirkt nur mit Authority (Standalone, Listen-Server).
 
 ## Mehr dazu
 
 | Seite | Inhalt |
 |---|---|
 | [Setup im ShipTest](details/setup-shiptest.md) | Zonen für das Testschiff, Rumpf kritisch, testen |
-| [Treffer und Schadensstufen](details/treffer-und-stufen.md) | Panzerung, Stufen-Beispiel, Effekte per Komponentenname |
+| [Treffer und Schadensstufen](details/treffer-und-stufen.md) | Panzerung, Stufen-Beispiel, Effekte |
 | [Grenzen](details/grenzen.md) | was generiert wird und was im Editor passiert, was noch nicht geht |
 
 <details>
