@@ -26,9 +26,10 @@ flowchart LR
 
 | Thema | Regel |
 |---|---|
-| **Welche Kamera** | alle Kameras am Actor in Reihenfolge der Komponenten, mit `SourceActors` auch die anderer Actors ([Kamera-Preset](../../camera/README.md)). `Source` im Fenster-Eintrag (z. B. `Front`) nimmt nur passende. Durchschalten mit `NextCameraKey` (C), `NextCamera()`, `bcs.TerminalCamera.NextCamera` |
+| **Welche Kamera** | alle Kameras am Actor in Reihenfolge der Komponenten, mit `SourceActors` auch die anderer Actors ([Kamera-Preset](../../camera/README.md)). `Source` im Fenster-Eintrag (z. B. `Front`) nimmt nur passende. Durchschalten mit `NextCameraKey` (C), Knöpfen im Bild, `NextCamera()` / `PreviousCamera()`, `bcs.TerminalCamera.NextCamera` / `.PreviousCamera` |
 | **Kosten** | eine Kamera nimmt nur auf, solange ein sichtbarer Inhalt sie zeigt. Zwei Fenster mit derselben Kamera teilen ein Bild. Dazu `CaptureRate` (30/s), `CameraQuality` (Günstig), `bcs.Camera.MaxActive` (4 im ganzen Spiel) |
 | **Overlay** | Mittelmarkierung, Eckklammern um den gewählten Kontakt, außerhalb des Bildes ein Strich am Rand. Mit `InfoFont` oben links Kameraname, Nummer, Entfernung |
+| **Knöpfe** | ab zwei Kameras: Pfeile links und rechts im Bild für vorige und nächste, mit `InfoFont` unten ein Knopf je Kamera (die gezeigte in `CrosshairColor`). Klick mit der Maus oder am Terminal-Platz mit Mauszeiger (*Alt*). Prüfen: `bcs.TerminalCamera.List` zeigt *camera buttons on screen* |
 | **Auswahl** | kommt aus dem Terminal: wer ihn in der Karte wählt, sieht ihn sofort in der Kamera |
 | **Tasten** | das Terminal gibt Tasten, die keine `SwitchKey` sind, an sichtbare Inhalte weiter. Auf einer Widget Component kommt *C* vom [Terminal-Platz](../../terminal_station/details/terminal-tasten.md) am selben Actor (Baustein `ts_terminal`). Prüfen: `bcs.Terminal.Action NextCamera` |
 | **Deckend** | das Bild wird ohne sein Alpha gezeichnet. Eine Szenenaufnahme schreibt kein verlässliches Alpha, sonst flackert das Bild und verschwindet (behoben ab `tc_camera` v3) |
@@ -40,6 +41,7 @@ flowchart LR
 |---|---|---|
 | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo` | an | Teile des Overlays |
 | `NextCameraKey` | C | nächste Kamera |
+| `bShowCameraButtons`, `CameraButtonColor` | an | klickbare Knöpfe im Bild |
 | `CrosshairColor`, `TargetMarkerColor`, `NoSignalColor` | | Farben |
 | `InfoFont`, `InfoSize` | | Schrift oben links |
 

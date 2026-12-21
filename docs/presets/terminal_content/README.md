@@ -93,7 +93,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | `DamagedBelow`, `GetSystemStatus`. Layout optional `StatusListText` |
 | **Inhalt: HELM** `tc_helm` | | Steuerstand, Teile einzeln abschaltbar, eigene Bilder, `ToggleDrone`, `SwitchDroneMode` |
-| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, `NextCamera` |
+| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, Knöpfe zum Wechseln, `NextCamera`, `PreviousCamera` |
 | **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
 | **Inhalt: Anzeigen** `tc_gauges` | | `Gauges`: pro Anzeige Wert, Quelle, Typ (*Rotation*, *Bar*, *Text*, *Lamp*), `ZeroAngle`, eigene `Symbols`. `GetGaugeStates`, `GetGaugeAngle`, `AddGauge`, `SetGaugeOverride`. Layout optional: Bereiche per `Area`, Widgets per `LayoutWidget` |
 | **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Auswahl von einem anderen Terminal: `SelectionSourceTag`, `SelectionSourceName`, `SetSelectionSourceTerminal`. Kanäle `Entry`, `Task`, `Tasks`. Layout optional `QueueListText` |
@@ -117,7 +117,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | eigene Symbole | `ShipImage`, `ContactImage` bzw. `HullImage`, `ShipImage`, `RoseImage` | *Map › Images*, *Helm › Images* |
 | ab wann „beschädigt“ | `DamagedBelow` (0,5) | *Status* |
 | Lageanzeige liest andere Werte | `RudderField`, `ThrottleField` | *Navigation* |
-| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C) | *Camera View* |
+| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C), `bShowCameraButtons` | *Camera View* |
 | Zeilen der Werteliste | `Rows`, `Decimals` (1), `MissingText` („-“), `ValueFont` | *Values* |
 | Symbol dreht mit einem Wert (Krängung, Ruder) | `Gauges` › `Type` *Rotation*, `ZeroAngle` (0°), `DegreesPerUnit` (1), `Symbols` | *Gauges* |
 | Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
@@ -145,6 +145,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | `bcs.TerminalMap.Zoom <in\|out\|Meter>` | Karten zoomen |
 | `bcs.TerminalHelm.Drone [toggle\|mode]` | Drohne starten, holen, Modus wechseln |
 | `bcs.TerminalCamera.NextCamera` | nächste Kamera |
+| `bcs.TerminalCamera.PreviousCamera` | vorige Kamera |
 | `bcs.TerminalValues.List` | jede Zeile mit Wert und Quelle oder `NOT FOUND in any source` |
 | `bcs.TerminalTasks.Confirm [Anzahl]` | gewählten Eintrag als Aufgabe bestätigen, wie die Knöpfe |
 | `bcs.TerminalTasks.Source [show\|own\|Name\|tag=Tag]` | woher die Auswahl kommt, eigenes Terminal oder anderes per Name oder Tag |

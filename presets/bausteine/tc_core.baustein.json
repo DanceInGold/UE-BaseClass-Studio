@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 9,
+  "version": 10,
   "id": "tc_core",
   "label": "Inhalt-Grundgerüst",
   "beschreibung": "Macht die Klasse zu einem Inhalt, den ein Terminal-Fenster zeigen kann (Schnittstelle IBcsTerminalContent): Name im Reiter, Quelle über das Terminal, gemeinsame Auswahl, Auffrischen nur solange sichtbar, Datenaustausch mit anderen Bildschirmen über Kanäle (Schnittstelle IBcsTerminalExchange). Ohne Terminal läuft der Inhalt auch allein, dann mit eigenem Takt und eigenem Actor.",
@@ -196,7 +196,7 @@
       "void {{Class}}::UpdateSourceActors()\n{\n\tif (SourceActors.IsEmpty())\n\t{\n\t\tFoundSourceActors.Reset();\n\t\tSearchedSourceActors.Reset();\n\t\treturn;\n\t}\n\tbool bLost = false;\n\tfor (const TWeakObjectPtr<AActor>& Other : FoundSourceActors)\n\t{\n\t\tbLost = bLost || !Other.IsValid();\n\t}\n\tconst UWorld* World = GetWorld();\n\tconst double Now = World ? World->GetTimeSeconds() : 0.0;\n\tconst bool bChanged = SearchedSourceActors != SourceActors;\n\t// A name that finds nothing, or an actor that is gone: search again at most once a second, it may be spawned later\n\tif (bChanged || ((bLost || !bSourceActorsComplete) && Now >= NextSourceActorSearch))\n\t{\n\t\tSearchedSourceActors = SourceActors;\n\t\tNextSourceActorSearch = Now + 1.0;\n\t\tbSourceActorsComplete = FindSourceActors();\n\t}\n}",
       "bool {{Class}}::FindSourceActors()\n{\n\tFoundSourceActors.Reset();\n\tconst UWorld* World = GetWorld();\n\tTArray<FString> Names;\n\tSourceActors.ParseIntoArray(Names, TEXT(\",\"), true);\n\tif (!World || Names.Num() == 0)\n\t{\n\t\treturn true;\n\t}\n\tTArray<bool> Matched;\n\tMatched.Init(false, Names.Num());\n\tfor (TObjectIterator<AActor> It; It; ++It)\n\t{\n\t\tAActor* Other = *It;\n\t\tif (!Other || Other->IsTemplate() || Other->GetWorld() != World)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (int32 Index = 0; Index < Names.Num(); ++Index)\n\t\t{\n\t\t\tconst FString Name = Names[Index].TrimStartAndEnd();\n\t\t\tif (!Name.IsEmpty() && (Other->GetName().Contains(Name) || Other->ActorHasTag(FName(*Name))))\n\t\t\t{\n\t\t\t\tMatched[Index] = true;\n\t\t\t\tFoundSourceActors.AddUnique(TWeakObjectPtr<AActor>(Other));\n\t\t\t}\n\t\t}\n\t}\n\treturn !Matched.Contains(false);\n}",
       "void {{Class}}::GetContentKeys(TArray<FKey>& OutKeys) const\n{\n{{#if has.tc_camera}}\tif (NextCameraKey.IsValid())\n\t{\n\t\tOutKeys.AddUnique(NextCameraKey);\n\t}\n{{/if}}}",
-      "bool {{Class}}::HandleContentAction(FName Action)\n{\n{{#if has.tc_camera}}\tif (Action == FName(TEXT(\"NextCamera\")))\n\t{\n\t\treturn NextCamera();\n\t}\n{{/if}}\treturn false;\n}"
+      "bool {{Class}}::HandleContentAction(FName Action)\n{\n{{#if has.tc_camera}}\tif (Action == FName(TEXT(\"NextCamera\")))\n\t{\n\t\treturn NextCamera();\n\t}\n\tif (Action == FName(TEXT(\"PreviousCamera\")))\n\t{\n\t\treturn PreviousCamera();\n\t}\n{{/if}}\treturn false;\n}"
     ],
     "includesH": [
       "Styling/SlateBrush.h",
