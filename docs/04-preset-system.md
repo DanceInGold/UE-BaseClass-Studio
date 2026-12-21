@@ -212,6 +212,7 @@ flowchart LR
     tc_gauges[Terminal-Inhalt: Anzeigen] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core
     tc_atc[Terminal-Inhalt: Tower] --> tc_core
+    tc_aircraft[Terminal-Inhalt: Flugzeugliste] --> tc_core
     ap_auto[Flughafen: Auto-Erkennung] --> ap_core[Flughafen: Landebahnen aus Sockets]
     ap_debug[Flughafen: Debug und Konsolenbefehle] --> ap_core
     ac_debug[Flugzeug: Debug und Konsolenbefehle] --> ac_core[Flugzeug: Flugphasen]

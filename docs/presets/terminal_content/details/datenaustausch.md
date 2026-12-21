@@ -37,6 +37,8 @@ flowchart LR
 | 🛫 Tower | `StartAirport` | Flughafen der gewählten Startbahn | – |
 | 🛫 Tower | `Aircraft` | alle Flugzeuge in der Luft | – |
 | 🛫 Tower | `StartRunway` | nur Ansicht *Runway grid*: Flughafen-Actor der geklickten Bahn, Detail `Flughafen/Socket` | Ansichten *Queue only* und *Full*: Start des neuen Flugs, mit `bAddFlightOnRunway` sofort ein Flug ([mehr](tower-startbahnen.md)) |
+| ✈️ Flugzeugliste | `Aircraft` | gewähltes Flugzeug | wählt es in der Liste |
+| ✈️ Flugzeugliste | `AircraftList` | alle Flugzeuge der Liste | – |
 
 Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste und Anzeigen haben die gemeinsamen Kanäle. Über `Actor` zeigen sie die Werte eines anderen Actors.
 
@@ -91,6 +93,7 @@ Weitere Beispiele:
 | Ich will … | `Channel` | `SourceTag` | `SourceChannel` |
 |---|---|---|---|
 | Werteliste zeigt den Kontakt, der auf der Karte gewählt ist | `Actor` | Karten-Bildschirm | `Selection` |
+| Kamerasicht zeigt die Kamera des Flugzeugs, das in der [Flugzeugliste](flugzeugliste.md) gewählt ist | `Actor` | Bildschirm mit der Liste | `Aircraft` |
 | zwei Terminals mit derselben Auswahl | `Selection` | anderes Terminal | leer |
 | Kamerasicht zeigt das Schiff, das der Tower als Ziel hat | `Actor` | Tower-Bildschirm | `Destination` |
 | Aufgaben übernehmen den Eintrag eines anderen Aufgaben-Bildschirms | `Entry` | anderer Bildschirm | leer |
