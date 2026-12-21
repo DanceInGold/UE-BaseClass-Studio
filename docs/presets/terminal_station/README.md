@@ -95,6 +95,7 @@ flowchart LR
 | `bcs.TerminalStation.ExitTest <Name>` | wo du beim Aussteigen landen würdest |
 | `bcs.TerminalStation.Enable <0\|1\|toggle> [Name]` | Platz aus oder an. Wer drinsitzt, wird sicher herausgesetzt |
 | `bcs.TerminalStation.Input` / `.CreateInput` | aktive Gruppen / Assets anlegen |
+| `bcs.TerminalStation.Terminal [Aktion]` | Bildschirme, die Tasten vom Platz bekommen. Mit Aktion, z. B. `NextCamera`: wie die Taste drücken |
 | `bcs.TerminalStation.Debug 1` | Kamera mit Blickfeld, Reichweite, Kapsel an der Ausstiegsstelle (grün gefunden, rot Notlösung) |
 
 Der Filter passt auch auf den Namen des Platzes, z. B. `HELM`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminalStation()`. Nicht in Shipping-Builds.

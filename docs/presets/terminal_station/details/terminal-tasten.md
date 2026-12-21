@@ -38,6 +38,7 @@ flowchart LR
 | `bcs.Terminal.Action NextCamera` | was die Taste macht, ohne Platz. *not used*: keine Kamerasicht sichtbar |
 | `bcs.Terminal.Key C` | wie *C* mit Fokus |
 | `bcs.Terminal.Key` | Tasten der Fenster und sichtbaren Inhalte |
+| `bcs.TerminalStation.Terminal [Aktion]` | Bildschirme, an die der Platz seine Tasten gibt, und ob *StationTerminal* aktiv ist. Mit Aktion: drücken wie die Taste |
 | `bcs.TerminalStation.Input` | aktive Eingabegruppen, *StationTerminal* muss dabei sein, solange du sitzt |
 
 Aus Blueprints: `PressStationTerminals(NextCamera)` am Platz, `PressTerminalAction` am Terminal.
@@ -46,7 +47,7 @@ Aus Blueprints: `PressStationTerminals(NextCamera)` am Platz, `PressTerminalActi
 
 | Zeichen | Ursache |
 |---|---|
-| *C* tut nichts, `bcs.Terminal.Action NextCamera` schaltet | Baustein `ts_terminal` fehlt, Input-Assets fehlen, oder du sitzt nicht am Platz |
+| *C* tut nichts, `bcs.Terminal.Action NextCamera` schaltet | im Output Log nach *station key NextCamera* suchen. Keine Zeile: Taste kommt nicht an, Baustein `ts_terminal` fehlt in **deiner** Klasse (bei bestehenden Klassen selbst anhaken), Gruppe nicht aktiv oder *C* in einem eigenen Mapping Context mit höherer Priorität belegt. Zeile mit *0 screen(s)*: Platz findet kein Terminal am Actor, `bcs.TerminalStation.Terminal` |
 | auch `Action` schaltet nicht | Kamerasicht nicht sichtbar, oder nur eine Kamera (Anzeige oben links *1/1*) |
 | falscher Bildschirm schaltet | `TerminalFilter` setzen |
 | Terminal ohne Platz, z. B. im Viewport | dort hat es Fokus, `SwitchKey` und *C* wirken direkt |
