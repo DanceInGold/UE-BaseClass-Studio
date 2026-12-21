@@ -46,11 +46,45 @@ flowchart LR
 | `RunwayColumns` | 4 | höchstens so viele Bahnen nebeneinander, dann die nächste Reihe. Reihen ergeben sich aus der Zahl der Bahnen |
 | `AirportRunwayColumns` | leer | eigene Spaltenzahl pro Flughafen, Schlüssel wie in `AtcNames` (Mesh-Component oder Actor) |
 | `RunwayButtonLines` | 3.2 | Höhe eines Knopfs in Schriftzeilen |
+| `RunwayButtonWidth` | 0 | Breite eines Knopfs in Schriftgrößen. 0: die Knöpfe teilen sich die Fensterbreite |
+| `RunwayButtonGap` | 0.4 | Abstand zwischen zwei Knöpfen |
+| `RunwayButtonBevel` | 0.5 | abgeschrägte Ecken der Knöpfe, 0: eckig |
 | `RunwayGroupColumns` | leer | größerer Abstand nach diesen Spalten (ab 1), z. B. `2`: vier Spalten als zwei Paare |
 | `RunwayGroupRows` | leer | größerer Abstand nach diesen Reihen (ab 1) |
 | `RunwayGroupGap` | 1.5 | dieser Abstand in Schriftgrößen |
 
-Alles unter *Tower › Runways*. Zustand jeder Bahn unter ihrem Namen:
+Alles unter *Tower › Runways*, Längen in Schriftgrößen (`AtcFontSize`).
+
+### Boxen und Reihenfolge
+
+```text
+┌ Fenster ─────────────────────────────────┐
+│  ↕ AirportBoxMargin                      │
+│  ╭ North ───────────────────────────╮    │
+│  │ ↕ AirportBoxPadding              │    │
+│  │ ╭────╮ ╭────╮   ╭────╮ ╭────╮    │    │
+│  │ │ 09 │ │ 27 │   │ 18 │ │ 36 │    │    │
+│  │ ╰────╯ ╰────╯   ╰────╯ ╰────╯    │    │
+│  ╰──────────────────────────────────╯    │
+│  ↕ AirportBoxSpacing                     │
+│  ╭ South ──────────╮                     │
+```
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| `AirportOrder` | leer | Flughäfen von oben nach unten, nach Name (Mesh-Component oder Actor wie in `AtcNames`) oder angezeigtem Namen. Nicht genannte folgen danach |
+| `bAirportBoxes` | an | Box um jeden Flughafen mit seinen Bahnen |
+| `AirportBoxMargin` | 0.5 | Abstand vom Fensterrand zur Box |
+| `AirportBoxPadding` | 0.6 | Abstand von der Box zu Name und Knöpfen |
+| `AirportBoxSpacing` | 0.6 | Abstand zwischen zwei Boxen |
+| `AirportBoxBevel` | 0.8 | abgeschrägte Ecken der Box, 0: eckig |
+| `AirportBoxColor` | grau-blau | Rahmen der Box, *Tower › Colors* |
+
+Mit `RunwayButtonWidth` > 0 ist die Box so breit wie ihre Knöpfe, sonst so breit wie das Fenster. `bcs.TerminalTower.List` zeigt die Reihenfolge (*grid airports top to bottom*).
+
+### Zustand
+
+Zustand jeder Bahn unter ihrem Namen:
 
 | Zustand | Farbe | Text (*Tower › Texts*) | Klickbar |
 |---|---|---|:-:|
