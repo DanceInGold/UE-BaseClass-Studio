@@ -73,7 +73,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🖥️ | [**Terminal**](terminal/README.md) | Bildschirm mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt. Hält die gemeinsame Auswahl | User Widget | 🟡 |
-| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen, Aufgaben oder Tower | User Widget | 🟡 |
+| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen, Aufgaben, Tower oder Flugzeugliste | User Widget | 🟡 |
 | 📟 | [**Anzeige**](display/README.md) | Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt | User Widget | ⚪ |
 
 ### ✈️ Flugverkehr
@@ -83,7 +83,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | 🛬 | [**Flughafen**](airport/README.md) | Erkennt die Flughäfen einer Basis per Namensmuster und liest die Landebahnen aus Sockets | Actor Component | 🟢 |
 | ✈️ | [**Flugzeug**](aircraft/README.md) | Fliegt sichtbar von Bahn zu Bahn: Start, Steigflug, Reiseflug, Anflug, Landung. Auch Warenimport und -export | Actor | 🟡 |
 
-Gestartet werden Flüge vom Terminal-Inhalt [Tower](terminal_content/details/tower.md). Einrichtung Schritt für Schritt: [Flugverkehr einrichten](../anleitungen/flugverkehr-einrichten.md).
+Gestartet werden Flüge vom Terminal-Inhalt [Tower](terminal_content/details/tower.md), die [Flugzeugliste](terminal_content/details/flugzeugliste.md) zeigt alle aktiven mit Status. Einrichtung Schritt für Schritt: [Flugverkehr einrichten](../anleitungen/flugverkehr-einrichten.md).
 
 ### 📦 Sonstiges
 

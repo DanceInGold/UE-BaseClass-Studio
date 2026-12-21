@@ -1182,6 +1182,71 @@ describe('Terminal-Inhalt Werteliste', () => {
   });
 });
 
+describe('Terminal-Inhalt Flugzeugliste', () => {
+  const gen = (extra: string[] = []) => {
+    let spec = createTerminalContent(catalog, 'tc_aircraft', 'TerminalAircraftContent');
+    for (const id of extra) spec = disableFeature(catalog, spec, id).spec;
+    const aircraft = createClass(catalog, 'aircraft', 'Aircraft');
+    const r = generateProject(catalog, { ...project(spec), classes: [spec, aircraft, createTerminalContent(catalog, 'tc_atc', 'TerminalTowerContent'), createClass(catalog, 'airport', 'AirportComponent')] });
+    expect(errors(r)).toEqual([]);
+    return {
+      spec,
+      r,
+      h: file(r.files, 'Generated/TerminalAircraftContentBase.h'),
+      cpp: file(r.files, 'Generated/TerminalAircraftContentBase.cpp'),
+      aircraft: file(r.files, 'Generated/AircraftBase.cpp'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('ist ein eigener Inhaltstyp, der die anderen ausschließt', () => {
+    const { spec, h } = gen();
+    expect(Object.keys(spec.features).sort()).toEqual(['tc_aircraft', 'tc_core', 'tc_debug']);
+    expect(h).toContain('FText Label = FText::FromString(TEXT("Aircraft"));');
+    for (const other of ['tc_map', 'tc_nav', 'tc_status', 'tc_helm', 'tc_camera', 'tc_values', 'tc_queue', 'tc_gauges', 'tc_atc']) {
+      expect(enableFeature(catalog, spec, other).blocked, other).toBeTruthy();
+      expect(enableFeature(catalog, createTerminalContent(catalog, other, 'Other'), 'tc_aircraft').blocked, other).toBeTruthy();
+    }
+  });
+
+  it('liest jedes Flugzeug über IBcsAircraft, die Typen des Flugverkehrs gibt es nur einmal', () => {
+    const { cpp, aircraft, shared, r } = gen();
+    expect(cpp).toContain('for (TActorIterator<AActor> It(World); It; ++It)');
+    expect(cpp).toContain('Flight->GetBcsFlightStatus(Status)');
+    expect(cpp).toContain('if (bOnlyActive && !Entry.bSelected && !IsActivePhase(Entry.Status.Phase))');
+    expect(aircraft).toContain('::GetBcsFlightStatus(FBcsFlightStatus& OutStatus) const');
+    expect(aircraft).toContain('\tAssignFlightNumber();\n');
+    // Eigene Flugzeuge ohne Statusdaten bauen weiter
+    expect(shared).toContain('virtual bool GetBcsFlightStatus(FBcsFlightStatus& OutStatus) const { return false; }');
+    expect(shared.split('struct SPACEGAME_API FBcsFlightStatus\n').length - 1).toBe(1);
+    for (const f of r.files) if (/\.(h|cpp)$/.test(f.path)) expect(/[^\x00-\x7F]/.test(f.content), f.path).toBe(false);
+  });
+
+  it('Flugzeug, Flughafen, Tower und Liste teilen denselben Stand der Flugverkehr-Typen', () => {
+    const codes = ['ac_core', 'ap_core', 'tc_atc', 'tc_aircraft'].map((id) => catalog.features.find((f) => f.id === id)!.slots.sharedTypes!.find((t) => t.key === 'BcsAirTraffic')!.code);
+    expect(new Set(codes).size).toBe(1);
+  });
+
+  it('gibt das gewählte Flugzeug auf dem Kanal Aircraft und nimmt eins von dort', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('\tAddAircraftChannels(OutOutputs, OutInputs);\n');
+    expect(cpp).toContain('OutOutputs.Add(FName(TEXT("AircraftList")));');
+    expect(cpp).toContain('bUsed = ReceiveAircraftExchange(Channel, Actor);');
+    // Nur auf Wunsch fürs ganze Terminal: Das kann die Auswahl an Erfassungs- und Turmsystem weitergeben
+    expect(gen().h).toContain('bool bSelectOnTerminal = false;');
+    expect(cpp).toContain('ApplyAircraftTerminalSelection(Selected);');
+    // Dieselbe Liste auf Bildschirmen mit gleichem Tag zieht mit
+    expect(cpp).toContain('Other->SelectAircraft(Aircraft);');
+  });
+
+  it('ist per Konsole testbar', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('TEXT("bcs.TerminalAircraft.Select")');
+    expect(cpp).toContain('\tLogAircraftList();\n');
+    expect(gen(['tc_debug']).cpp).not.toContain('TEXT("bcs.TerminalAircraft.Select")');
+  });
+});
+
 describe('Terminal-Inhalt Anzeigen', () => {
   const gen = (extra: string[] = []) => {
     let spec = createTerminalContent(catalog, 'tc_gauges', 'TerminalGaugesContent');

@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 6,
+  "version": 7,
   "id": "terminal_content",
   "label": "Terminal-Inhalt",
-  "beschreibung": "Ein Inhalt für ein Fenster des Terminals: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen (Drehung, Balken, Text, Lampe) Aufgaben-Warteschlange oder Tower für den Flugverkehr. Pro Klasse genau ein Inhaltstyp, damit jede Klasse klein und ihr Details-Panel kurz bleibt. Funktioniert auch allein ohne Terminal, zum Testen.",
+  "beschreibung": "Ein Inhalt für ein Fenster des Terminals: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen (Drehung, Balken, Text, Lampe), Aufgaben-Warteschlange, Tower für den Flugverkehr oder Flugzeugliste mit Status. Pro Klasse genau ein Inhaltstyp, damit jede Klasse klein und ihr Details-Panel kurz bleibt. Funktioniert auch allein ohne Terminal, zum Testen.",
   "standardGrundtyp": "UserWidget",
   "beispielName": "TerminalMapContent",
   "klassenGruppe": "UI",
@@ -19,6 +19,7 @@
     "tc_queue",
     "tc_gauges",
     "tc_atc",
+    "tc_aircraft",
     "tc_debug"
   ],
   "standardAktiv": [
