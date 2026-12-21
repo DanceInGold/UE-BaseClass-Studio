@@ -45,6 +45,8 @@ namespace ESearchCase
 	enum Type { CaseSensitive, IgnoreCase };
 }
 
+template <typename T> class TArray;
+
 class FString
 {
 public:
@@ -69,6 +71,8 @@ public:
 	FString RightChop(int32) const { return FString(); }
 	FString RightPad(int32) const { return *this; }
 	FString ToUpper() const { return *this; }
+	FString TrimStartAndEnd() const { return *this; }
+	int32 ParseIntoArray(TArray<FString>& OutArray, const TCHAR* Delimiter, bool bCullEmpty = true) const { return 0; }
 	friend FString operator+(const FString& A, const FString&) { return A; }
 	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }

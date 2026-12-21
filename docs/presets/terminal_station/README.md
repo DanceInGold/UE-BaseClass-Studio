@@ -63,6 +63,7 @@ flowchart LR
 |---|:-:|---|
 | **Platz** `ts_core` | ✓ | Kamera, Einsteigen, Steuerung weitergeben, sicheres Verlassen. Gruppe *Station* (Priorität 3): E verlassen, Maus umsehen |
 | **Mauszeiger am Platz** `ts_cursor` | ✓ | Linke Alt-Taste (*CursorSwitch*), Klick und Mausrad (*Cursor*, Priorität 6) an Bildschirme. Eigene Widget Interaction Component, an der Figur ist nichts nötig |
+| **Terminal-Tasten am Platz** `ts_terminal` | ✓ | Gruppe *StationTerminal*: *C* nächste Kamera, *Tab* nächster Inhalt, an die Terminals desselben Actors. `TerminalFilter`, `PressStationTerminals`, `GetStationTerminals` |
 | **Debug und Konsolenbefehle** `ts_debug` | ✓ | Kamera, Blickfeld, Reichweite, Ausstiegsstelle im Viewport. `LogTerminalStation` |
 
 ## Einstellungen
@@ -79,6 +80,8 @@ flowchart LR
 | beim Aussteigen woanders landen | `ExitOffset`, `ExitSearchRadius` (120 cm) | *Station › Exit* |
 | Zeiger reicht nicht bis zum Bildschirm | `CursorReach` (500 cm) | *Station › Cursor* |
 | Zeiger gleich beim Einsteigen an | `bCursorOnEnter` | *Station › Cursor* |
+| Kamera im Terminal per Taste wechseln | `ts_terminal` an, Input-Assets anlegen (`bcs.TerminalStation.CreateInput`) | [mehr](details/terminal-tasten.md) |
+| Tasten nur an einen Bildschirm | `TerminalFilter` (Name der Widget Component) | *Station › Terminal* |
 | andere Taste für den Zeiger | Asset `IMC_TerminalStation_CursorSwitch` | Content Browser |
 
 ## Konsole und Debug
@@ -92,6 +95,7 @@ flowchart LR
 | `bcs.TerminalStation.ExitTest <Name>` | wo du beim Aussteigen landen würdest |
 | `bcs.TerminalStation.Enable <0\|1\|toggle> [Name]` | Platz aus oder an. Wer drinsitzt, wird sicher herausgesetzt |
 | `bcs.TerminalStation.Input` / `.CreateInput` | aktive Gruppen / Assets anlegen |
+| `bcs.TerminalStation.Terminal [Aktion]` | Bildschirme, die Tasten vom Platz bekommen. Mit Aktion, z. B. `NextCamera`: wie die Taste drücken |
 | `bcs.TerminalStation.Debug 1` | Kamera mit Blickfeld, Reichweite, Kapsel an der Ausstiegsstelle (grün gefunden, rot Notlösung) |
 
 Der Filter passt auch auf den Namen des Platzes, z. B. `HELM`. Pro Instanz `bDrawDebug`, aus Blueprints `LogTerminalStation()`. Nicht in Shipping-Builds.
@@ -102,6 +106,7 @@ Der Filter passt auch auf den Namen des Platzes, z. B. `HELM`. Pro Instanz `bDra
 |---|---|
 | [Setup im ShipTest](details/setup-shiptest.md) | Platz HELM an der Brücke einrichten und testen |
 | [Mauszeiger am Platz](details/mauszeiger.md) | Bildschirme anklicken, Tasten, Reichweite, Fehlersuche |
+| [Terminal-Tasten am Platz](details/terminal-tasten.md) | nächste Kamera und nächster Inhalt per Taste, Fehlersuche |
 
 <details>
 <summary>💡 Ideen für später</summary>

@@ -36,8 +36,20 @@ flowchart LR
 | 🛫 Tower | `Destination` | Ziel eines neuen Flugs | wie `SetDestinationAirport` |
 | 🛫 Tower | `StartAirport` | Flughafen der gewählten Startbahn | – |
 | 🛫 Tower | `Aircraft` | alle Flugzeuge in der Luft | – |
+| 🛫 Tower | `StartRunway` | nur Ansicht *Runway grid*: Flughafen-Actor der geklickten Bahn, Detail `Flughafen/Socket` | Ansichten *Queue only* und *Full*: Start des neuen Flugs, mit `bAddFlightOnRunway` sofort ein Flug ([mehr](tower-startbahnen.md)) |
 
 Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste und Anzeigen haben die gemeinsamen Kanäle. Über `Actor` zeigen sie die Werte eines anderen Actors.
+
+## Detail und Zähler
+
+Ein Kanal gibt immer Actors. Manche Inhalte sagen zusätzlich, welcher **Teil** des Actors gemeint ist, und zählen jedes neue Geben mit.
+
+| | Wozu | Beispiel |
+|---|---|---|
+| Detail (`FName`) | Teil des Actors, z. B. eine Bahn | `StartRunway` = Flughafen-Actor, Detail `North/27` |
+| Zähler | dieselbe Bahn zweimal geklickt zählt zweimal | `#3` in `bcs.<Inhalt>.Exchange` |
+
+`Exchange Inputs` lesen beides mit und nehmen neu, wenn sich Actor, Detail oder Zähler ändern. Blueprint: `GetOutputDetail(Channel)`, `ReceiveActorDetail(Channel, Actor, Detail)`, `GetLastReceivedDetail()`. C++: `GetExchangeDetail`, `GetExchangeSerial`, `ReceiveExchangeDetail` an `IBcsTerminalExchange`, Inhalte ohne Detail brauchen nichts davon.
 
 ## Einrichten: ohne Blueprint (*Content › Exchange*)
 
