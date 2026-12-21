@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 4,
+  "version": 5,
   "id": "tc_helm",
   "label": "Inhalt: HELM",
   "beschreibung": "Steuerstand: Kompass als horizontales Band und als Rose, Krängung als Querschnitt des Schiffs, Ruderlage (Ist und befohlen), Fahrhebel und Fahrt, Drehrate, Drohnenmodus und Status der Systeme. Liest die Ausgaben der Schiffsbewegung (Heading, SpeedKnots, Throttle, Rudder, Heel, TurnRate) und der Drohnenkamera (DroneState) per Name, ohne die Werte nimmt es Lage und Fahrt des Actors. Zeichnet alles selbst, Querschnitt, Schiffssymbol und Kompassrose auf Wunsch als eigene Bilder, in einer Standardaufteilung oder in benannte Bereiche des Layouts (HelmTape, HelmRose, HelmHeel, HelmRudder, HelmThrottle, HelmInfo).",
@@ -20,7 +20,8 @@
     "tc_values",
     "tc_queue",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "eingeschraenkt",

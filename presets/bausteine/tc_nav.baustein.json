@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 4,
+  "version": 5,
   "id": "tc_nav",
   "label": "Inhalt: Lageanzeige",
   "beschreibung": "Position, Lage, Kurs und Geschwindigkeit des Actors, dazu Ruder und Fahrstufe aus einer Komponente, die diese Werte ausgibt. Als Struct für Blueprints und optional in Textfelder PositionText, HeadingText, AttitudeText, SpeedText, RudderText und ThrottleText des Layouts.",
@@ -20,7 +20,8 @@
     "tc_values",
     "tc_queue",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "lokal",

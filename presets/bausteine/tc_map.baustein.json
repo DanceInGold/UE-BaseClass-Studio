@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 5,
+  "version": 6,
   "id": "tc_map",
   "label": "Inhalt: Kontaktkarte",
   "beschreibung": "Runde Karte mit allen Kontakten der Erfassungssysteme (Liste DetectedActors), zoombar per Mausrad, Funktion oder Konsole, mit Kurs oben oder Norden oben. Ein Klick wählt einen Kontakt für das ganze Terminal, alle Fenster, das Erfassungssystem und das Turmsystem ziehen mit. Zeichnet in einen Bereich ContactMap des Layouts oder über den ganzen Inhalt, optionale Textfelder ContactListText und SelectedContactText. Marker und Klickradius wachsen mit der Kartengröße. Schiff und Kontakte auf Wunsch als eigene Bilder.",
@@ -20,7 +20,8 @@
     "tc_values",
     "tc_queue",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "eingeschraenkt",

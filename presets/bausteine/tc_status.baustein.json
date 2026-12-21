@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 4,
+  "version": 5,
   "id": "tc_status",
   "label": "Inhalt: Live-Status der Komponenten",
   "beschreibung": "Zustand jeder Komponente, die online, Zustand, Hitze oder Lebenspunkte ausgibt: online, offline, überhitzt, beschädigt oder zerstört. Als Liste für Blueprints und optional als Text StatusListText im Layout. Mit Quellfilter im Fenster nur bestimmte Komponenten.",
@@ -20,7 +20,8 @@
     "tc_values",
     "tc_queue",
     "tc_gauges",
-    "tc_atc"
+    "tc_atc",
+    "tc_aircraft"
   ],
   "multiplayer": {
     "status": "lokal",
