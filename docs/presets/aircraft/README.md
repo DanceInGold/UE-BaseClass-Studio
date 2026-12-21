@@ -72,7 +72,7 @@ flowchart LR
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | direkt zum Ziel-Actor statt auf die Bahn | `bAlignToRunway` aus | *Aircraft › Switches* |
-| anders ausgerichtet starten | `StartHeading`: entlang der Bahn (Standard), zum Ziel oder Socket X, −X, Y, −Y, Z, −Z (mit Neigung der Achse) | App oder *Aircraft › Switches* |
+| anders ausgerichtet starten | `StartHeading`: entlang der Bahn (Standard), zum Ziel oder waagrechte Richtung der Socket-Achse X, −X, Y, −Y. Nur der Kurs beim Spawn, die Neigung kommt vom Graphen | App oder *Aircraft › Switches* |
 | waagrecht bleiben statt die Nase entlang der Flugbahn (Helikopter) | `bPitchWithFlightPath` aus | App oder *Aircraft › Switches* |
 | in der Luft starten (Warenimport) | `bNeedsStartAirport` aus | *Aircraft › Switches* |
 | wegfliegen ohne Landung (Warenexport) | `bNeedsDestination` aus, `ExitDistance` (2000000 cm) | *Aircraft › Switches*, *› Route* |
@@ -85,7 +85,7 @@ flowchart LR
 | höher oder schneller reisen | Etappe *Cruise*: Höhe (120000 cm über der höheren Bahn), Tempo-Punkte am Ende von *Climb* und *Cruise* (15000 cm/s) | App |
 | engere Kurven | `TurnRate` (20 °/s, 0 = sofort), Schräglage `MaxBankAngle` (30°) | *Aircraft › Turn* |
 | Kurven weicher einleiten | `TurnAcceleration` (8 °/s², 0 = sofort) | *Aircraft › Turn* |
-| senkrecht starten und landen (Helikopterplatz) | `VerticalHeight` (3000 cm), `VerticalRate` (500 cm/s), `VerticalAcceleration` (200 cm/s²) | *Aircraft › Vertical* |
+| senkrecht landen (Helikopterplatz als Ziel) | `VerticalHeight` (3000 cm), `VerticalRate` (500 cm/s), `VerticalAcceleration` (200 cm/s²) | *Aircraft › Vertical* |
 | Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Landing* |
 | Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Landing* |
 | ohne Tower testen | `StartAirport`, `DestinationAirport`, `bStartOnBeginPlay` an | *Aircraft › Route* |

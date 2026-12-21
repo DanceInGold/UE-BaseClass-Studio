@@ -91,28 +91,30 @@ Beispiel: Kurs 160° → 280° mit `TurnRate` 20 und `TurnAcceleration` 8 dauert
 
 Kurz vor dem Anflugpunkt fädelt das Flugzeug auf die verlängerte Bahnachse ein. Nach dem Durchstarten fliegt es zum Anflugpunkt zurück und erreicht dessen Höhe und Tempo bis dahin weich.
 
-## Senkrecht starten und landen
+## Start: nur der Graph
 
-Ist Start- oder Zielbahn ein [senkrechter Landeplatz](../../airport/details/einrichtung.md#senkrechte-landeplätze-helikopter), steigt oder sinkt das Flugzeug dort senkrecht um `VerticalHeight`. Die Länge jeder Etappe bleibt immer die Strecke über Grund, auch am senkrechten Platz.
+Start-Flughafen und -Bahn legen nur fest, wo das Flugzeug erscheint und wohin die Nase zeigt (`StartHeading`). Danach fliegt es sofort und nur nach dem Graphen.
 
-| Teil | am senkrechten Platz |
+| Am Start | Verhalten |
 |---|---|
-| Start | steigt senkrecht auf `VerticalHeight` (3000 cm), weich mit `VerticalRate` (500 cm/s) und `VerticalAcceleration` (200 cm/s²) |
-| Übergang | ab der Hälfte des Steigens beginnt der Flug nach vorne mit dem Tempo des Graphen, das Steigen läuft dabei aus |
-| Boden-Etappen am Anfang | fliegen waagrecht in `VerticalHeight` über ihre Länge, Tempo-Punkte darin = Tempo nach vorne |
-| Etappen in der Luft | nie tiefer als `VerticalHeight` über dem Platz |
-| Etappen nach dem Reiseflug | fliegen zum Punkt `VerticalHeight` über dem Platz, *Bahnachse* wirkt wie *Zum Ziel* |
-| Landung | über dem Punkt sinkt es senkrecht auf den Platz, Rest daneben und Tempo laufen dabei weich aus. Die Boden-Etappen am Ende zeigen nur den Namen |
+| Position | Socket der Startbahn, plus `GroundOffset` |
+| Kurs | `StartHeading`: entlang der Bahn, zum Ziel oder waagrechte Richtung einer Socket-Achse |
+| Neigung | von Anfang an entlang der Flugbahn des Graphen, keine Neigung aus dem Socket |
+| senkrechter Platz | wie jede andere Bahn: kein Senkrechtsteigen, der Graph bestimmt Höhe und Steigwinkel |
 
-```mermaid
-flowchart LR
-    P[Platz] -- "senkrecht<br/>VerticalHeight" --> H[Höhe erreicht]
-    H -- "Boden-Etappen:<br/>Länge = Strecke" --> I[InitialClimb ...]
-```
+Steil oder fast senkrecht starten: im Graphen eine kurze erste Etappe mit großer Höhe am Ende setzen, *Glättung* passend wählen.
 
-Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn, beim senkrechten Steigen also nach oben bzw. unten. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
+## Senkrecht landen
 
-Beispiel Helikopter: `bPitchWithFlightPath` aus, `VerticalHeight` 30 m, *Takeoff* Länge 50 m mit Tempo-Punkten 0 am Beginn und 10 m/s am Ende. Die letzte Etappe in der Luft endet mit einem Tempo-Punkt nahe 0, damit es über dem Platz anhält.
+Ist die Zielbahn ein [senkrechter Landeplatz](../../airport/details/einrichtung.md#senkrechte-landeplätze-helikopter), sinkt das Flugzeug dort senkrecht.
+
+| Teil | am senkrechten Zielplatz |
+|---|---|
+| Etappen nach dem Reiseflug | fliegen zum Punkt `VerticalHeight` (3000 cm) über dem Platz, nie tiefer, *Bahnachse* wirkt wie *Zum Ziel* |
+| Landung | sinkt von dort senkrecht, weich mit `VerticalRate` (500 cm/s) und `VerticalAcceleration` (200 cm/s²). Rest daneben und Tempo laufen dabei aus |
+| Boden-Etappen am Ende | zeigen nur den Namen, ihre Länge zählt nicht |
+
+Neigung: Mit `bPitchWithFlightPath` an (Standard) zeigt die Nase entlang der Flugbahn. Aus: Das Flugzeug bleibt den ganzen Flug waagrecht, passend für Helikopter.
 
 ## Werte auf 0
 
@@ -147,8 +149,6 @@ Meldet die App beim Flugzeug *veraltete Parameter* (z. B. `limitsFromProfile` od
 | Flugzeug rührt sich kaum | `FlightSpeeds` leer (Warnung im Log) oder alle Punkte auf 0 |
 | Beschleunigung zu heftig | Tempo-Punkte weiter auseinander ziehen, z. B. Punkt am Ende von *InitialClimb* in die Mitte von *Climb* |
 | Kurve zu ruckartig | `TurnAcceleration` kleiner, z. B. 4 |
-| steigt am senkrechten Platz zu lange gerade nach oben | `VerticalHeight` kleiner. Die Länge der *Takeoff*-Etappe ist dort Strecke nach vorne, keine Höhe |
-| Übergang vom Senkrechtflug zu ruckartig | `VerticalAcceleration` kleiner, erster Tempo-Punkt von *Takeoff* auf 0 |
-| beim Start falsch ausgerichtet oder geneigt | *Ausrichtung am Start* (`StartHeading`) auf die Socket-Achse stellen, entlang der die Nase zeigen soll (X, −X, Y, −Y, Z, −Z), oder *zum Ziel*. Von der Neigung der Achse dreht die Nase in 3 s weich zur Flugbahn. Zeigt die Nase danach im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
+| beim Start in die falsche Richtung | *Ausrichtung am Start* (`StartHeading`): entlang der Bahn, *zum Ziel* oder eine Socket-Achse (X, −X, Y, −Y). Zeigt die Nase im Flug falsch, liegt das Mesh nicht mit der Nase entlang X unter `FlightRoot` |
 | Boden-Häkchen wirkt nicht | Boden gilt nur für Etappen ganz am Anfang oder ganz am Ende |
 | Warnung *no flexible stage* | in `FlightStages` fehlt der Reiseflug, das Flugzeug hängt einen an |
