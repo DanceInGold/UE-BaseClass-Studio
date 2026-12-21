@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 13,
+  "version": 14,
   "id": "tc_core",
   "label": "Inhalt-Grundgerüst",
   "beschreibung": "Macht die Klasse zu einem Inhalt, den ein Terminal-Fenster zeigen kann (Schnittstelle IBcsTerminalContent): Name im Reiter, Quelle über das Terminal, gemeinsame Auswahl, Auffrischen nur solange sichtbar, Datenaustausch mit anderen Bildschirmen über Kanäle (Schnittstelle IBcsTerminalExchange). Ohne Terminal läuft der Inhalt auch allein, dann mit eigenem Takt und eigenem Actor.",
@@ -145,7 +145,9 @@
       "double NextSourceActorSearch = 0.0;",
       "/** Tags of the screen, from UpdateScreenTags. */\nTArray<FName> ScreenTags;",
       "double NextScreenTagTime = 0.0;",
-      "/** Counter of the give taken right now, read by the content types while they take it. 0: none. */\nint32 ReceivingSerial = 0;"
+      "/** Counter of the give taken right now, read by the content types while they take it. 0: none. */\nint32 ReceivingSerial = 0;",
+      "/** Selection when the sync group last agreed, so only a change made here is passed on. */\nTWeakObjectPtr<AActor> SyncedSelection;",
+      "bool bSelectionSynced = false;"
     ],
     "protectedFunctions": [
       "IBcsTerminalHost* GetHost() const;",
@@ -165,7 +167,8 @@
       "/** Tags of the widget component that shows this content or its terminal, and of its actor. Once a second. */\nvoid UpdateScreenTags();",
       "/** For log and screen, e.g. tag MapScreen + name Bridge. */\nstatic FString DescribeExchangeScreen(FName Tag, const FString& Name);",
       "/** In every refresh: finds the actors of SourceActors when the text changed or one is missing. */\nvoid UpdateSourceActors();",
-      "/** Every name or tag of SourceActors finds at least one actor. */\nbool FindSourceActors();"
+      "/** Every name or tag of SourceActors finds at least one actor. */\nbool FindSourceActors();",
+      "/** Sync group: a selection made on this terminal goes to the terminals of the partners, see GetSyncPartners. */\nvoid SyncSelection();"
     ],
     "beginPlay": [
       "SetContentBrightness(Brightness);\nif (!GetHost())\n{\n\tRefreshContent();\n}"
@@ -183,7 +186,8 @@
       "bool {{Class}}::RequestWindowContent(FName WindowSlot, const FString& ContentLabel)\n{\n\tIBcsTerminalHost* Host = GetHost();\n\treturn Host && Host->RequestHostContent(WindowSlot, ContentLabel);\n}",
       "void {{Class}}::BindToTerminal(UUserWidget* InTerminal, const FString& InSourceFilter)\n{\n\tTerminal = InTerminal;\n\tSourceFilter = InSourceFilter;\n\tbContentShown = false;\n}",
       "void {{Class}}::SetContentShown(bool bShown)\n{\n\tbContentShown = bShown;\n{{#if has.tc_camera}}\t// The camera only captures while a window shows it\n\tUpdateCameraWatch();\n{{/if}}\tOnContentShownChanged(bShown);\n}",
-      "void {{Class}}::RefreshContent()\n{\n\tUpdateSourceActors();\n\tUpdateScreenTags();\n\tUpdateExchangeInputs();\n{{#if has.tc_map}}\tRefreshContacts();\n{{/if}}{{#if has.tc_nav}}\tRefreshNav();\n{{/if}}{{#if has.tc_status}}\tRefreshSystems();\n{{/if}}{{#if has.tc_helm}}\tRefreshHelm();\n{{/if}}{{#if has.tc_camera}}\tRefreshCameras();\n{{/if}}{{#if has.tc_values}}\tRefreshValues();\n{{/if}}{{#if has.tc_queue}}\tRefreshQueue();\n{{/if}}{{#if has.tc_gauges}}\tRefreshGauges();\n{{/if}}{{#if has.tc_atc}}\tRefreshAtc();\n{{/if}}{{#if has.tc_aircraft}}\tRefreshAircraft();\n{{/if}}\tOnContentRefreshed();\n}",
+      "void {{Class}}::RefreshContent()\n{\n\tUpdateSourceActors();\n\tUpdateScreenTags();\n\tUpdateExchangeInputs();\n\tSyncSelection();\n{{#if has.tc_map}}\tRefreshContacts();\n{{/if}}{{#if has.tc_nav}}\tRefreshNav();\n{{/if}}{{#if has.tc_status}}\tRefreshSystems();\n{{/if}}{{#if has.tc_helm}}\tRefreshHelm();\n{{/if}}{{#if has.tc_camera}}\tRefreshCameras();\n{{/if}}{{#if has.tc_values}}\tRefreshValues();\n{{/if}}{{#if has.tc_queue}}\tRefreshQueue();\n{{/if}}{{#if has.tc_gauges}}\tRefreshGauges();\n{{/if}}{{#if has.tc_atc}}\tRefreshAtc();\n{{/if}}{{#if has.tc_aircraft}}\tRefreshAircraft();\n{{/if}}\tOnContentRefreshed();\n}",
+      "void {{Class}}::SyncSelection()\n{\n\tAActor* Current = GetTerminalSelection();\n\tif (!bSelectionSynced)\n\t{\n\t\t// First refresh: only remember, the group may already agree\n\t\tbSelectionSynced = true;\n\t\tSyncedSelection = Current;\n\t\treturn;\n\t}\n\tif (Current == SyncedSelection.Get())\n\t{\n\t\treturn;\n\t}\n\tSyncedSelection = Current;\n\tfor (UUserWidget* Partner : GetSyncPartners())\n\t{\n\t\t{{Class}}* Other = Cast<{{Class}}>(Partner);\n\t\tif (!Other || (Other->Terminal.IsValid() && Other->Terminal.Get() == Terminal.Get()))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Other->GetTerminalSelection() != Current)\n\t\t{\n\t\t\tOther->SetTerminalSelection(Current);\n\t\t}\n\t\t// What the partner really has now, e.g. it does not know the contact: so it does not send its old one back\n\t\tOther->SyncedSelection = Other->GetTerminalSelection();\n\t\tOther->bSelectionSynced = true;\n\t}\n}",
       "void {{Class}}::OnTerminalSelectionChanged(AActor* Selected)\n{\n{{#if has.tc_map}}\tApplyMapSelection(Selected);\n{{/if}}{{#if has.tc_camera}}\tUpdateCameraInfo();\n{{/if}}{{#if has.tc_aircraft}}\tApplyAircraftTerminalSelection(Selected);\n{{/if}}}",
       "void {{Class}}::LogContent() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Actor = GetContentActor();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: content %s for %s, %s, filter '%s', %s, %d sources\"), *GetName(), *Label.ToString(), Actor ? *Actor->GetName() : TEXT(\"no actor\"),\n\t\tTerminal.IsValid() ? *FString::Printf(TEXT(\"in %s\"), *Terminal->GetName()) : TEXT(\"on its own\"), *SourceFilter, bContentShown ? TEXT(\"shown\") : TEXT(\"hidden\"), GetContentSources().Num());\n\tUE_LOG(LogTemp, Display, TEXT(\"  brightness %.2f, with terminal %.2f\"), Brightness, PaintTint.R);\n\tif (!SourceActors.IsEmpty())\n\t{\n\t\tFString Found;\n\t\tfor (const AActor* Other : GetSourceActorList())\n\t\t{\n\t\t\tFound += FString::Printf(TEXT(\" %s\"), *Other->GetName());\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  source actors '%s':%s%s\"), *SourceActors, Found.IsEmpty() ? TEXT(\" NOT found (name part of the actor name or a tag of the actor?)\") : *Found,\n\t\t\tbSourceActorsComplete || Found.IsEmpty() ? TEXT(\"\") : TEXT(\" (not every name found, searching once a second)\"));\n\t}\n\tLogExchange();\n{{#if has.tc_map}}\tLogMap();\n{{/if}}{{#if has.tc_nav}}\tLogNav();\n{{/if}}{{#if has.tc_status}}\tLogSystems();\n{{/if}}{{#if has.tc_helm}}\tLogHelm();\n{{/if}}{{#if has.tc_camera}}\tLogCameraView();\n{{/if}}{{#if has.tc_values}}\tLogValues();\n{{/if}}{{#if has.tc_queue}}\tLogQueueContent();\n{{/if}}{{#if has.tc_gauges}}\tLogGauges();\n{{/if}}{{#if has.tc_atc}}\tLogAtc();\n{{/if}}{{#if has.tc_aircraft}}\tLogAircraftList();\n{{/if}}#endif\n}",
       "void {{Class}}::SetContentBrightness(float NewBrightness)\n{\n\tBrightness = FMath::Max(NewBrightness, 0.f);\n\tSetColorAndOpacity(FLinearColor(Brightness, Brightness, Brightness, GetColorAndOpacity().A));\n}",
