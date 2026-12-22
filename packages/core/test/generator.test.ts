@@ -162,6 +162,8 @@ describe('Landebahn wählen und abwählen', () => {
     // Der Start hebt die Auswahl sofort auf, sonst blieben Klappen offen
     expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toMatch(/::StartBcsRunwayCooldown\([\s\S]*Entry\.Selected\.RemoveAll[\s\S]*\+\+Start\.Count/);
     expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('selection taken back from');
+    // Ohne passende Bahn nie stumm
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('but the airport does not have this runway');
   });
 
   it('meldet den Start vom Flugzeug selbst, egal wer es startet', () => {

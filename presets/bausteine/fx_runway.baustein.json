@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "fx_runway",
   "label": "Effekte: Auslöser Landebahnen",
   "beschreibung": "Löst Gruppen aus, wenn auf einer ihrer Landebahnen etwas passiert: Startlauf, Abheben, Anflug, Landung, Ausrollen oder Cooldown. Die Landebahnen sind Sockets des Meshes, an dem die Komponente hängt. Liest Flugzeuge und Flughafen über deren Schnittstellen.",

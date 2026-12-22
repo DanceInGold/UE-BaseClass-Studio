@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 12,
+  "version": 13,
   "id": "tc_atc",
   "label": "Inhalt: Tower (Flugverkehr)",
   "beschreibung": "Tower-Terminal für den Flugverkehr der Hauptbasis: Startflughafen und Startbahn (nur Flughäfen der Hauptbasis) und Ziel mit < und > wählen, Wartezeit mit - und + einstellen, Flug anlegen. Jede Startbahn steht nur einmal in der Warteschlange, und ein Start wartet, bis der Cooldown seiner Bahn abgelaufen ist. Das Ziel kommt aus der Liste aller Landebahnen oder frei als Actor über die Schnittstelle BcsDestinationSource, eine Variable oder SetDestinationAirport, auch von einem anderen Bildschirm des Towers. Alle angezeigten Texte und Namen sind einstellbar. Die Warteschlange ist aufgebaut wie der Inhalt Aufgaben: jede Zeile mit Zustand, Knöpfe nach oben, nach unten und entfernen, dann Start oder Stopp. Start spawnt nacheinander je ein Flugzeug der eingestellten Klasse (Preset Flugzeug) auf der Startbahn und übergibt ihm den Flugplan. Alle Knöpfe gibt es auch als Blueprint-Funktion. Ansicht (AtcView): Full wie bisher alles in einem Fenster; Runways zeigt die Flughäfen der Hauptbasis untereinander, jeder als Raster seiner Startbahnen (Spaltenzahl einstellbar), ein Klick gibt die Bahn über den Kanal StartRunway weiter; Queue ist die Startwarteschlange als eigenes Fenster und nimmt die geklickte Bahn auf. Mehrere Warteschlangen derselben Klasse auf Bildschirmen mit gleichem Tag teilen sich eine Warteschlange.",

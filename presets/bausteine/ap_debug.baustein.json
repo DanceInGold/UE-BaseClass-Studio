@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "ap_debug",
   "label": "Flughafen: Debug und Konsolenbefehle",
   "beschreibung": "Zeichnet jede gefundene Landebahn als Pfeil in Bahnrichtung mit Namen. Log<Kurzname> für Blueprints, Konsole bcs.<Kurzname>.List, .Rescan und CVar .Debug. Nicht in Shipping-Builds.",

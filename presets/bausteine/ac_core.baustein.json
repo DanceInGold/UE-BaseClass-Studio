@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 8,
+  "version": 9,
   "id": "ac_core",
   "label": "Flugzeug: Flugphasen",
   "beschreibung": "Fliegt sichtbar von einem Flughafen zum anderen nach einem Flugprofil aus frei definierbaren Etappen: Startlauf, Steigflug, Reiseflug, Anflug, Ausrollen und eigene Etappen dazwischen. Pro Etappe Länge, Höhe am Ende, Lenkung (geradeaus, zum Ziel, auf der Bahnachse) und Boden ja/nein, dazu frei gesetzte Tempo-Punkte unabhängig von den Etappen, alles im Graphen der App. Höhe und Tempo folgen glatten Kurven durch diese Punkte, Kurs und Neigung ändern sich nie sprunghaft. Liest vor dem Anflug die Ziellandebahn neu ein und setzt auf der verlängerten Bahnachse gerade auf. Der Zielflughafen ist ein beliebiger Actor (Schnittstelle IBcsAircraft für das Tower-Terminal). Schalter: Landebahn-Ausrichtung, Startflughafen nötig (aus: startet in der Luft, Warenimport), Zielflughafen nötig (aus: fliegt weg, Warenexport).",

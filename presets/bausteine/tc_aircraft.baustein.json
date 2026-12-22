@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "tc_aircraft",
   "label": "Inhalt: Flugzeugliste",
   "beschreibung": "Liste aller aktiven Flugzeuge im Level (Schnittstelle IBcsAircraft, Preset Flugzeug), egal wer sie gestartet hat. Ein Klick wählt ein Flugzeug und zeigt daneben seine Statusdaten live: Phase, Etappe, Tempo, Höhe, Steigrate, Kurs, Start, Ziel, Entfernung und Durchstarts. In schmalen Fenstern steht der Status unter der Liste, lange Listen lassen sich mit Mausrad oder Knöpfen scrollen. Gibt das gewählte Flugzeug über den Kanal Aircraft an andere Bildschirme, z. B. an die Kamerasicht oder die Anzeigen, und nimmt eins von dort. Alle angezeigten Texte und Einheiten sind einstellbar.",

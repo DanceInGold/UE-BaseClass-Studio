@@ -187,5 +187,5 @@ Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag
 | Warteschlange zeigt *click a runway on the tower* nach dem Klick | Raster nicht im selben Terminal: Zeile in `Exchange Inputs` mit `SourceTag`/`SourceName` des Raster-Bildschirms |
 | Bahn kommt an, aber kein Flug | kein Ziel gewählt, Start gleich Ziel oder Bahn schon in der Warteschlange (Log *not added*) |
 | Raster leer, *No airport found* | Flughäfen fehlen oder keiner ist Hauptbasis (`bMainBase`) |
-| Bahn bleibt nach dem Start gewählt | `bcs.Airport.List`: *SELECTED by …* nennt den Bildschirm. Log beim Start: *start from …, selection taken back from …*. Fehlt die Zeile, kam das Flugzeug nicht von dieser Bahn |
+| Bahn bleibt nach dem Start gewählt | `bcs.Airport.List`: *SELECTED by …* nennt den Bildschirm. Log beim Start: *start from …, selection taken back from …*. Fehlt die Zeile und endet die Zeile der Bahn in `bcs.Airport.List` nicht mit *… starts*, läuft noch alter Code: neu generieren und bauen |
 | zweiter Klick wählt nicht ab | `bOneFlightPerRunway` ist aus, oder Raster und Warteschlange sind verschiedene Klassen |
