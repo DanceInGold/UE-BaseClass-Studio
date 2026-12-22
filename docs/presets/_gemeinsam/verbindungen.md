@@ -19,12 +19,13 @@ flowchart LR
     dc[🛸 Drohnenkamera] -- DroneState --> cont
     hp[❤️ Lebenspunkte] -- HealthRatio, bDead --> cont
     tur -- "Kamerabild (cam)" --> cont
+    wo[🌍 Weltsystem] -- "Karte, Zonen" --> cont
     any[beliebige Klasse] -. Data .-> disp[📟 Anzeige]
     sys[Systeme] -. RegisterLoad .-> pow[⚡ Energie]
 
     classDef p fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef o fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
-    class crew,st,sm,det,tur,term,cont,dc,hp,disp,pow p
+    class crew,st,sm,det,tur,term,cont,dc,hp,disp,pow,wo p
     class any,sys o
 ```
 
@@ -48,6 +49,8 @@ flowchart LR
 | Terminal-Inhalt oder eigener Bildschirm | jeder Terminal-Inhalt | Actors über Kanäle, z. B. `Selection`, `Destination`, `Actor` | `ExchangeInputs` am nehmenden Inhalt ([Datenaustausch](../terminal_content/details/datenaustausch.md)) |
 | beliebiger Bildschirm | Tower-Terminal | Zielflughafen als Actor | `DestinationSourceTag` am Tower, Quelle mit Schnittstelle `BcsDestinationSource` oder Variable `DestinationAirport` |
 | Flugzeug | Flugzeugliste | Phase, Tempo, Höhe, Start, Ziel, Entfernung | nichts nötig, findet jedes Flugzeug im Level ([mehr](../terminal_content/details/flugzeugliste.md)) |
+| Weltsystem | Kontaktkarte | Küsten, Packeis, Zonen | nichts nötig, ein Weltsystem im Level reicht ([Seekarte](../terminal_content/details/seekarte.md)) |
+| Weltsystem | dein Blueprint | Zone betreten oder verlassen | Events `OnZoneEntered`, `OnZoneLeft` ([Zonen](../world/details/zonen.md)) |
 | Systeme | Energie | Last | `RegisterLoad(Delta)`, Höhe über `PowerDraw` am System |
 
 ## Beispiel: Schiff mit Brücke
@@ -81,6 +84,8 @@ Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
 | `IBcsTerminalExchange` | jeder Terminal-Inhalt | Actors pro Kanal geben und nehmen ([Datenaustausch](../terminal_content/details/datenaustausch.md)) |
 | `BcsScreenExchange` | eigener Bildschirm in Blueprint | `GetBcsExchangeActor`, `ReceiveBcsExchangeActor` |
 | `IBcsCameraSource` | jede Klasse mit *Kamera für Terminal* | Kamerabild für die Kamerasicht |
+| `IBcsWorldService` | Weltsystem | Breite und Länge, kürzester Weg, Kacheln, Zonen, Packeis |
+| `IBcsWorldShift` | Flugzeug, Drohnenkamera, Navigation | `OnBcsWorldShifted`: gemerkte Orte wandern am [Weltrand](../world/details/umlauf.md) mit |
 | `IBcsAirport` | Flughafen | Landebahnen, Hauptbasis, Cooldown pro Bahn (`StartBcsRunwayCooldown`, `GetBcsRunwayCooldownLeft`) |
 | `IBcsAircraft` | Flugzeug | `StartBcsFlight`, `GetBcsFlightPhase`, `GetBcsFlightStatus` |
 | `BcsDestinationSource` | beliebiges Widget oder Actor, auch in Blueprint | `GetBcsDestinationAirport`: Zielflughafen für das Tower-Terminal ([mehr](../terminal_content/details/tower-zielflughafen.md)) |

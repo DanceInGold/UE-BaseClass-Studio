@@ -34,6 +34,7 @@ flowchart TD
 | [10 Roadmap](10-roadmap.md) | Meilensteine M0 bis M5 |
 | [11 Entwicklung](11-entwicklung.md) | Repo, Befehle, CLI, Formate `.bcsproj` und Workspace, Prüfungen |
 | [Konzept: Terminal mit Fenstern und Kamera](konzepte/terminal-fenster-und-kamera.md) | Entwurf: wechselbare Fenster, Inhalte, Kamera-Baustein |
+| [Konzept: Weltsystem, Seekarte und Erfassungssystem](konzepte/weltsystem.md) | Maße der Welt, Naht bei 180°, Kachelpaket, Zonen, vorläufige Entscheidungen, Abgleich mit den Anforderungen |
 | [ADRs](adr/README.md) | Architekturentscheidungen |
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |

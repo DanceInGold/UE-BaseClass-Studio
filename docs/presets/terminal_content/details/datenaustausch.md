@@ -29,7 +29,7 @@ flowchart LR
 | alle | `Actor` | gezeigter Actor (Schiff des Terminals) | zeigt diesen Actor statt des Terminal-Actors, z. B. Werte eines Kontakts. *None*: zurück zum Terminal |
 | alle | `Selection` | gewählter Kontakt des Terminals | wählt ihn für das ganze Terminal |
 | alle | `HandedOver` | an die Turmsysteme übergebener Kontakt | – |
-| 🗺️ Kontaktkarte | `Contacts` | alle Kontakte auf der Karte | – |
+| 🗺️ Kontaktkarte, auch mit [Seekarte](seekarte.md) | `Contacts` | alle Kontakte auf der Karte | – |
 | 🎯 Aufgaben | `Entry` | Eintrag der neuen Aufgabe, sonst die Auswahl | setzt den Eintrag wie *Take entry* |
 | 🎯 Aufgaben | `Task` | Eintrag der laufenden, sonst der nächsten Aufgabe | – |
 | 🎯 Aufgaben | `Tasks` | Einträge aller Aufgaben | – |

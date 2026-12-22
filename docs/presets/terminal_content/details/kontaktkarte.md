@@ -2,7 +2,7 @@
 
 ← [Terminal-Inhalt](../README.md)
 
-Baustein `tc_map`. Runde Karte mit dem eigenen Schiff in der Mitte und den Kontakten eines [Erfassungssystems](../../detection/README.md).
+Baustein `tc_map`. Runde Karte mit dem eigenen Schiff in der Mitte und den Kontakten eines [Erfassungssystems](../../detection/README.md). Mit einem Weltsystem im Level liegt die [Seekarte](seekarte.md) darunter.
 
 ```text
             N
@@ -18,7 +18,7 @@ Baustein `tc_map`. Runde Karte mit dem eigenen Schiff in der Mitte und den Konta
 | Thema | So geht's |
 |---|---|
 | **Ausrichtung** | `bHeadingUp` an (Standard): Karte dreht mit dem Schiff. Aus: Norden (Welt-X) oben |
-| **Zoom** | Mausrad über der Karte, `ZoomIn`, `ZoomOut`, `SetMapRange`, `bcs.TerminalMap.Zoom`. Jede Karte hat ihren eigenen Zoom |
+| **Zoom** | Mausrad über der Karte (mit [Seekarte](seekarte.md) in festen Messbereichen), `ZoomIn`, `ZoomOut`, `SetMapRange`, `bcs.TerminalMap.Zoom`. Jede Karte hat ihren eigenen Zoom |
 | **Wählen** | Linksklick auf einen Kontakt, `SelectContact`, `SelectNextContact`. Geht ans Terminal und damit an alle Fenster, Erfassungs- und Turmsystem |
 | **Größe** | Marker, Linien, Namen und Klickradius wachsen mit der Karte (`bScaleWithMap`, `ReferenceMapRadius`) |
 | **Beschriftung** | mit `LabelFont` stehen Name und Entfernung daneben |

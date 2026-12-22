@@ -14,6 +14,8 @@
 | **Daten-Struct** | Generierte `USTRUCT` `F<Name>Data` mit allen Ausgaben einer Klasse. |
 | **Eigene Klasse** | Die Unterklasse der Base, die dem Nutzer gehört und nie überschrieben wird. |
 | **Grundtyp** | Unreal-Basisklasse: Actor, Actor Component, Scene Component, User Widget. |
+| **Kachel** | Quadratischer Ausschnitt der Weltkarte. Jede Stufe halbiert die Kante, Stufe 0 ist die ganze Welt. |
+| **Kartenpaket** | Datei `*.bcsmap` mit allen Kacheln, gebaut mit `pnpm world:map`. |
 | **Kontakt** | Actor, den ein Erfassungssystem in Reichweite erfasst hat. Erscheint im Terminal auf der Kontaktkarte. |
 | **Leser** | Klasse, die per „Werte lesen von …“ Daten eines Anbieters oder vorhandener C++-Klassen nutzt. |
 | **Live Coding** | Unreal-Funktion zum Neukompilieren im laufenden Editor. Reicht nicht für neue reflektierte Typen. |
@@ -28,4 +30,6 @@
 | **Terminal** | Bedienpult-Widget aus Modulen (Lage, Kontaktkarte, Übergabe an das Turmsystem, Live-Status), das Werte per Name aus den Komponenten seines Actors liest. |
 | **UBT** | UnrealBuildTool, baut C++-Module. |
 | **Workspace-Analyse** | Untersuchung des Unreal-Projekts durch das Plugin. |
+| **Weltsystem** | Preset für die ganze Erde als Spielwelt: Koordinaten, Küsten, Umlauf bei 180°, Zonen. |
 | **World Partition** | Unreal-System für große Welten, bei dem Actors in eigenen Dateien liegen. |
+| **Zone** | Gebiet auf der Weltkarte, das freundlich, neutral oder feindlich ist und beim Hineinfahren ein Event auslöst. |

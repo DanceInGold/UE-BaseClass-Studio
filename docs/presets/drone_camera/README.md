@@ -59,7 +59,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Start, Flug und Orbit** `dc_core` | ✓ | Startflug, Orbit mit Zoom. Gruppen *DroneToggle* (0, V) und *Drone* (4: Maus, Mausrad, Tab) |
+| **Start, Flug und Orbit** `dc_core` | ✓ | Startflug, Orbit mit Zoom. Gruppen *DroneToggle* (0, V) und *Drone* (4: Maus, Mausrad, Tab). Mit einem [Weltsystem](../world/README.md) wandern gemerkte Orte am Weltrand mit (`IBcsWorldShift`) |
 | **Freier Modus** `dc_free` | ✓ | Fliegen im Quader. Gruppe *DroneFree* (5: WASD, Leertaste, Strg, Shift) |
 | **Debug und Konsolenbefehle** `dc_debug` | ✓ | Startpunkt, Orbit, Bereich im Viewport. `LogDroneCamera` |
 

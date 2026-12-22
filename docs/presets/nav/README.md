@@ -58,7 +58,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Wegpunkte** `n_way` | ✓ | `Waypoints`, `AcceptRadius`, `AdvanceWaypoint`, `GetDistanceToWaypoint`, Ausgaben `CurrentWaypoint`, `DistanceToWaypoint` |
+| **Wegpunkte** `n_way` | ✓ | `Waypoints`, `AcceptRadius`, `AdvanceWaypoint`, `GetDistanceToWaypoint`, Ausgaben `CurrentWaypoint`, `DistanceToWaypoint`. Mit einem [Weltsystem](../world/README.md) wandern gemerkte Orte am Weltrand mit (`IBcsWorldShift`) |
 | **Kurs** `n_head` | ✓ | `GetHeading`, Ausgabe `Heading` |
 | **Autopilot** `n_auto` | | `bAutopilot`, `SetAutopilot`, Event `OnAutopilotChanged` |
 | **Kollisionswarnung** `n_warn` | | `WarnDistance`, `CheckCollisionAhead`, Ausgabe `bCollisionWarning` |

@@ -204,6 +204,7 @@ flowchart LR
     tm_aim[Terminal: Kontakt an Turmsystem übergeben] --> tm_core[Terminal: Grundgerüst mit Fenstern]
     tm_debug[Terminal: Debug und Konsolenbefehle] --> tm_core
     tc_map[Terminal-Inhalt: Kontaktkarte] --> tc_core[Terminal-Inhalt: Grundgerüst]
+    tc_chart[Terminal-Inhalt: Seekarte] --> tc_map
     tc_nav[Terminal-Inhalt: Lageanzeige] --> tc_core
     tc_status[Terminal-Inhalt: Live-Status] --> tc_core
     tc_helm[Terminal-Inhalt: HELM] --> tc_core
@@ -216,6 +217,13 @@ flowchart LR
     ap_auto[Flughafen: Auto-Erkennung] --> ap_core[Flughafen: Landebahnen aus Sockets]
     ap_debug[Flughafen: Debug und Konsolenbefehle] --> ap_core
     ac_debug[Flugzeug: Debug und Konsolenbefehle] --> ac_core[Flugzeug: Flugphasen]
+    ws_coast[Weltsystem: Küsten bauen] --> ws_tiles[Weltsystem: Kartendaten laden]
+    ws_tiles --> ws_core[Weltsystem: Koordinaten und Schiff]
+    ws_wrap[Weltsystem: Umlauf bei 180 Grad] --> ws_core
+    ws_ice[Weltsystem: Packeis] --> ws_core
+    ws_ocean[Weltsystem: Ozean mitnehmen] --> ws_core
+    ws_zones[Weltsystem: Zonen] --> ws_core
+    ws_debug[Weltsystem: Debug und Konsolenbefehle] --> ws_core
 ```
 
 Pfeil bedeutet „benötigt“.

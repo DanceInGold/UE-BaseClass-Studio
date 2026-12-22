@@ -70,6 +70,8 @@ Event vom Plugin (ohne `id`):
 | `editor.requestRestart` | App → Plugin | Editor speichern und schließen, damit die App bauen kann | FR-E02 |
 | `project.load` | App → Plugin | Arbeitsstand `<Projektname>.bcsproj` neben der `.uproject` lesen. `content` ist `null`, solange es ihn nicht gibt | FR-P11 |
 | `project.save` | App → Plugin | Arbeitsstand dorthin schreiben. Der Pfad steht fest, die App schickt nur den Inhalt | FR-P11 |
+| `world.loadZones` | App → Plugin | Zonen der Weltkarte aus `Content/WorldMap/WorldZones.json` lesen. `content` ist `null`, solange es die Datei nicht gibt. `map`: liegt dort ein Kartenpaket? | |
+| `world.saveZones` | App → Plugin | Zonen dorthin schreiben, legt den Ordner an. Der Pfad steht fest | |
 | `editor.liveCoding` | App → Plugin | Live Coding auslösen, wenn kein voller Build nötig ist | FR-E02 |
 | `editor.focusAsset` | App → Plugin | Asset im Content Browser zeigen oder Blueprint öffnen | |
 | `workspace.changed` | Plugin → App | Event: Teile des Workspace haben sich geändert | FR-W07 |
@@ -92,10 +94,11 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 | `editor.liveCoding` | Client, Mock, Plugin | Plugin nur, wo Unreal Live Coding mitbaut (Windows), dann mit Fähigkeit `liveCoding`. Startet das Kompilieren und antwortet sofort mit `started: true`, das Ergebnis zeigt der Editor. Ist Live Coding aus oder läuft schon, kommt `EditorBusy` |
 | `workspace.changed`, `editor.closing` | Client, Mock, Plugin | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt. Das Plugin meldet `workspace.changed` höchstens alle zwei Sekunden und ohne Liste der geänderten Teile, die App lädt dann den Schnappschuss neu |
 | `project.load`, `project.save` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen. Ein Plugin, das sie kann, meldet die Fähigkeit `project.store`. Gespeichert wird nur, was gültiges JSON mit `format: "bcsproj"` ist |
+| `world.loadZones`, `world.saveZones` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen, Fähigkeit `world.zones`. Gespeichert wird nur gültiges JSON mit `format: "bcs-zones"` ([Zonen](presets/world/details/zonen.md)) |
 | `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
 | `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
-Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`, `generate.replace`). Die App zeigt nur an, was das Plugin kann. Ohne `generate.replace` schickt die App keine Ersetzungen und sagt, dass das Plugin aktualisiert werden muss.
+Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`, `generate.replace`, `world.zones`). Die App zeigt nur an, was das Plugin kann. Ohne `generate.replace` schickt die App keine Ersetzungen und sagt, dass das Plugin aktualisiert werden muss.
 
 ## Plan und Ausführung
 
@@ -177,7 +180,7 @@ pnpm mock --project <ordner>           eigener Ordner, der das Unreal-Projekt sp
 pnpm mock --workspace <datei>          anderer Workspace-Schnappschuss
 ```
 
-Der Mock gibt einen Link aus (`http://localhost:1420/#connect=<port>:<token>`). Läuft daneben `pnpm dev`, verbindet sich die App im Browser beim Öffnen des Links. Er dient
+Der Mock gibt einen Link aus (`http://localhost:1420/#connect=<port>:<token>`, mit `&view=world` am Ende gleich an der Weltkarte). Läuft daneben `pnpm dev`, verbindet sich die App im Browser beim Öffnen des Links. Er dient
 
 - der Entwicklung der Oberfläche ohne Unreal,
 - automatischen End-to-End-Tests der App in CI,
