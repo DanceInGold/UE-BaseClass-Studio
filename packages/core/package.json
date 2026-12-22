@@ -19,7 +19,9 @@
   "bin": {
     "bcs": "./dist/cli.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -28,7 +30,8 @@
     "cli": "node --enable-source-maps dist/cli.js"
   },
   "dependencies": {
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "earcut": "^3.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

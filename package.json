@@ -22,6 +22,7 @@
     "check:unity": "node scripts/check-unity.mjs",
     "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs",
     "build:plugin": "node scripts/build-plugin.mjs",
-    "unreal": "node scripts/unreal.mjs"
+    "unreal": "node scripts/unreal.mjs",
+    "world:map": "pnpm --silent --filter @bcs/core build && node scripts/world-map.mjs"
   }
 }
