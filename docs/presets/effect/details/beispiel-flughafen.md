@@ -53,6 +53,7 @@ Details-Panel › *Effects*:
 | Liste | Eintrag |
 |---|---|
 | `Triggers` | `Type` **Runway**, `RunwayEvent` **Takeoff** |
+| `Triggers`, wenn die Klappe schon bei der Auswahl im Terminal öffnen soll | zusätzlich `Type` **Runway**, `RunwayEvent` **Selected** |
 | `Effects` [0] | `Name` Steam, `StartDelay` **1.0**, `EffectActor` `BP_FX_Steam`, `EffectActorLifeSpan` **0** (solange der Startlauf dauert) |
 | `Effects` [1] | `Name` Water, `StartDelay` **2.5**, `EffectActor` `BP_FX_Water`, `EffectActorLifeSpan` **4** |
 
@@ -120,7 +121,7 @@ gantt
 |---|---|
 | Auswahllisten leer | Komponente hängt nicht unter dem Mesh. `bcs.Effect.Sockets` nennt das Mesh |
 | Landebahn fehlt in `Runways` | `RunwaySocketPattern` muss zu den Namen passen, wie `RunwaySocketPattern` am Flughafen |
-| Konsole löst aus, Flugzeug nicht | `bcs.Effect.List`: Steht das Flugzeug mit *start Runway_…* da? Sonst startet es von einem anderen Mesh |
+| Konsole löst aus, Flugzeug nicht | Zeile *… starts from …* im Output Log nennt den Grund: [Das Flugzeug startet, aber nichts passiert](ausloeser.md#das-flugzeug-startet-aber-nichts-passiert) |
 | Effekt zeigt zur Seite oder nach oben | `bcs.Effect.SocketAxes Unreal` testen, dann `SocketAxes` umstellen ([Socket-Achsen](../../_gemeinsam/socket-achsen.md)) |
 | Klappe dreht falsch herum | `OpenAngle` negativ, oder `Axis` wählen |
 | Klappe sitzt schief oder versetzt | Ursprung des Meshes gehört ans Scharnier, sonst mit `MeshOffset` ausgleichen |

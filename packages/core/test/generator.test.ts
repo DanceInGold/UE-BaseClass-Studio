@@ -121,8 +121,43 @@ describe('Preset Effekt-Komponente', () => {
     expect(off.shared).toContain('float MotionHeightOffset = 0.f;');
   });
 
+  it('erkennt jeden Start, auch ohne Startlauf, und nennt im Log, welche Gruppen er auslöst', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('const bool bStarts = Flight.bStarting && Trigger.RunwayEvent == EEffectRunwayEvent::Takeoff;');
+    expect(cpp).toContain('LogFlightStart(*Plane, Status, Flight.StartSocket);');
+    expect(cpp).toContain('has NO Takeoff trigger');
+  });
+
+  it('löst aus, sobald eine Landebahn im Terminal gewählt ist', () => {
+    const { cpp, shared } = gen();
+    expect(shared).toContain('\tSelected UMETA(');
+    expect(cpp).toContain('if (AirportInterface->IsBcsRunwaySelected(Runway))');
+  });
+
   it('schließt die Kamera aus, weil beide Socket-Achsen haben', () => {
     expect(enableFeature(catalog, createClass(catalog, 'effect', 'EffectComponent'), 'cam').blocked).toBeTruthy();
+  });
+});
+
+describe('Landebahn wählen und abwählen', () => {
+  it('nimmt eine gewählte Landebahn beim zweiten Klick zurück und meldet die Auswahl an den Flughafen', () => {
+    const r = generateProject(catalog, project(createTerminalContent(catalog, 'tc_atc', 'TerminalTowerContent')));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/TerminalTowerContentBase.cpp');
+    expect(cpp).toContain('ClickRunway(StartRunways[Flight]);');
+    expect(cpp).toContain('DeselectRunway(Back);');
+    // Sonst ginge die Wahl einer zweiten Bahn sofort wieder verloren
+    expect(cpp).toMatch(/PickedRunway = Runway;\n[^\n]*\n\tbPickedRunwayQueued = false;/);
+    expect(cpp).not.toContain('if (!(bQueued && bOneFlightPerRunway))');
+    expect(cpp).toContain('AirportInterface->SetBcsSelectedRunways(this, Selected);');
+    expect(cpp).toContain('TEXT("bcs.TerminalTower.DeselectRunway")');
+  });
+
+  it('führt die gewählten Landebahnen an der Flughafen-Komponente, auch ohne Terminal', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'airport', 'AirportComponent')));
+    expect(errors(r)).toEqual([]);
+    expect(file(r.files, 'Generated/AirportComponentBase.h')).toContain('bool SelectRunway(FName Airport, FName Socket, bool bSelect);');
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('TEXT("bcs.Airport.Select")');
   });
 });
 

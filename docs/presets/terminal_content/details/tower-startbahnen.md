@@ -92,8 +92,12 @@ Zustand jeder Bahn unter ihrem Namen:
 |---|---|---|:-:|
 | frei | `AtcButtonColor` | `AtcRunwayFreeText` (*free*) | ✓ |
 | Cooldown | `AtcDimColor` | `AtcCooldownFormat` (*free in {Seconds} s*) | ✓ |
-| wartet in einer Warteschlange | `AtcFlyingColor` | `AtcRunwayQueuedText` (*in the queue*) | nur mit `bOneFlightPerRunway` aus |
-| zuletzt geklickt | dicker Rahmen | | ✓ |
+| wartet in einer Warteschlange | `AtcFlyingColor` | `AtcRunwayQueuedText` (*in the queue*) | ✓, nimmt sie zurück |
+| zuletzt geklickt | dicker Rahmen, bis der Flug startet | | ✓, nimmt sie zurück |
+
+**Abwählen:** Ein zweiter Klick auf eine gewählte Bahn nimmt ihren wartenden Flug aus jeder Warteschlange. Flugzeuge in der Luft bleiben. Mit `bOneFlightPerRunway` aus fügt jeder Klick einen weiteren Flug hinzu, dann entfernt nur *x* in der Warteschlange.
+
+Gewählte Bahnen meldet der Tower an die [Flughafen-Komponente](../../airport/README.md). Die [Effekt-Komponente](../../effect/details/ausloeser.md#schon-vor-dem-start-selected) kann damit schon vor dem Start auslösen.
 
 ## Namen der Bahnen
 
@@ -150,7 +154,9 @@ Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag
 
 | Funktion | Wirkung |
 |---|---|
-| `PickRunway(Runway)`, `PickRunwayIndex(Index)` | wie ein Klick im Raster |
+| `ClickRunway(Runway)` | wie ein Klick im Raster: wählen, beim zweiten Mal abwählen |
+| `PickRunway(Runway)`, `PickRunwayIndex(Index)` | Bahn wählen, nie abwählen |
+| `DeselectRunway(Runway)` | Bahn abwählen, wartende Flüge entfernen |
 | `GetPickedRunway` | zuletzt geklickte Bahn |
 | `SetStartRunway(Runway)` | Start der Warteschlange setzen, mit `bAddFlightOnRunway` sofort ein Flug |
 | `GetStartAirportRunways(Airport)`, `GetRunwayColumns(Airport)` | Bahnen und Spalten eines Flughafens, z. B. für ein eigenes Raster |
@@ -161,7 +167,8 @@ Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Klick im Raster nachstellen |
+| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Bahn im Raster wählen |
+| `bcs.TerminalTower.DeselectRunway <Socket\|Flughafen/Socket\|all>` | Bahn abwählen |
 | `bcs.TerminalTower.List` | Zeile *view*: Ansicht, geklickte Bahn mit Zähler, genommene Startbahn, Zahl der Knöpfe |
 | `bcs.TerminalTower.Exchange` | Raster: `StartRunway=<Actor>[North/27 #3]`. Warteschlange: Zeile `input StartRunway`, *found* |
 
@@ -172,4 +179,4 @@ Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag
 | Warteschlange zeigt *click a runway on the tower* nach dem Klick | Raster nicht im selben Terminal: Zeile in `Exchange Inputs` mit `SourceTag`/`SourceName` des Raster-Bildschirms |
 | Bahn kommt an, aber kein Flug | kein Ziel gewählt, Start gleich Ziel oder Bahn schon in der Warteschlange (Log *not added*) |
 | Raster leer, *No airport found* | Flughäfen fehlen oder keiner ist Hauptbasis (`bMainBase`) |
-| Knopf nicht klickbar | Bahn wartet schon in einer Warteschlange und `bOneFlightPerRunway` ist an |
+| zweiter Klick wählt nicht ab | `bOneFlightPerRunway` ist aus, oder Raster und Warteschlange sind verschiedene Klassen |

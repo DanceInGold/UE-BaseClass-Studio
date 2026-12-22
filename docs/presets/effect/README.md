@@ -10,7 +10,7 @@
 
 ## Was es macht
 
-- **Auslöser:** jede Ausgabe eines anderen Presets (Munition, Hitze, Zustand …) oder ein Ereignis auf einer Landebahn.
+- **Auslöser:** jede Ausgabe eines anderen Presets (Munition, Hitze, Zustand …) oder ein Ereignis auf einer Landebahn, auch schon ihre Auswahl im Tower-Terminal.
 - **Effekte:** Blueprint-Actors mit Niagara, Volumen (VDB), Licht und Sound, je mit Verzögerung, Laufzeit und Nachlaufzeit.
 - **Gruppen:** mehrere Landebahnen teilen sich Effekt-Sockets und Effekte. Auslöser, Effekte und Klappen stehen nur einmal an der Komponente.
 - **Klappen:** Scharnier oder Schiene. Das Mesh wählst du einmal, jede Gruppe nennt nur die Sockets, an denen es sitzt.
@@ -48,7 +48,8 @@ Effekte mit eigener Laufzeit spielen immer zu Ende. Jeder neue Auslöser startet
 ```mermaid
 flowchart LR
     me((✨ Effekt-<br/>Komponente))
-    ap[🛬 Flughafen] -- Cooldown der Bahn --> me
+    ap[🛬 Flughafen] -- "Cooldown, gewählte Bahn" --> me
+    tw[🪟 Tower-Terminal] -- "gewählte Bahn" --> ap
     ac[✈️ Flugzeug] -- Phase und Landebahn --> me
     tu[🗼 Turmsystem] -- "Munition, Hitze" --> me
     hp[❤️ Lebenspunkte] -- "HealthRatio, bDead" --> me
@@ -58,14 +59,15 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class ap,ac,tu,hp partner
+    class ap,ac,tu,hp,tw partner
     class any optional
 ```
 
 | Preset | Verbindung | Einstellen |
 |---|---|---|
 | [✈️ Flugzeug](../aircraft/README.md) | Phase, Start- und Landebahn über `IBcsAircraft`, jedes Flugzeug der Welt | `Type` *Runway*, `RunwayEvent` |
-| [🛬 Flughafen](../airport/README.md) | Cooldown der Bahn über `IBcsAirport`, am selben Actor | `RunwayEvent` *Cooldown* |
+| [🛬 Flughafen](../airport/README.md) | Cooldown und Auswahl der Bahn über `IBcsAirport`, am selben Actor | `RunwayEvent` *Cooldown*, *Selected* |
+| [🪟 Tower-Terminal](../terminal_content/details/tower-startbahnen.md) | meldet gewählte Bahnen an den Flughafen, von dort liest sie die Komponente | `RunwayEvent` *Selected* |
 | [🗼 Turmsystem](../turret/README.md), [❤️ Lebenspunkte](../health/README.md) und alle anderen | jede Ausgabe aus `Data`, per Name | `Type` *Value*, `Value` aus der Liste |
 
 ## Bausteine
@@ -93,6 +95,7 @@ flowchart LR
 | Landebahnen zusammenfassen | `Runways` (leer = alle Bahnen des Meshes) | *Effects › Groups* |
 | Ort der Effekte | `EffectSockets` (leer = an der Komponente) | *Effects › Groups* |
 | eine Gruppe macht etwas anderes | `bOwnTriggers`, `bOwnEffects`, `bOwnMotions` (aus) | *Effects › Groups* |
+| schon vor dem Start auslösen | Auslöser mit `RunwayEvent` *Selected* | *Effects › Triggers* |
 | nicht zu oft auslösen | `RetriggerPause` (0 s) | *Effects › Groups* |
 | teure Effekte begrenzen | `MaxEffectActors` (0 = unbegrenzt, pro Socket) | *Effects › Effects* |
 | Klappe oder Teil bewegen | `Motions` › `Mesh` (leer) | *Effects › Motions* |
@@ -105,7 +108,7 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Effect.List [Filter]` | Gruppen, Auslöser mit aktuellem Wert, Effekte, Klappen, erkannte Flugzeuge |
+| `bcs.Effect.List [Filter]` | Gruppen, Auslöser mit aktuellem Wert, Effekte, Klappen, erkannte Flugzeuge, gewählte und gesperrte Bahnen |
 | `bcs.Effect.Sockets [Filter]` | Mesh, seine Sockets mit Richtung, Meshes darunter |
 | `bcs.Effect.Trigger <Gruppe\|all> [Filter]` | Gruppe einmal auslösen |
 | `bcs.Effect.Runway <Socket\|all> [Filter]` | alle Gruppen dieser Landebahn auslösen, ohne Flugzeug |

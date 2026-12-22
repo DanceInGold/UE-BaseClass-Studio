@@ -19,7 +19,8 @@ Ein Auslöser in `Triggers` genügt, um eine Gruppe zu starten. Mit `bOwnTrigger
 
 | `RunwayEvent` | Wann | Welche Bahn |
 |---|---|---|
-| Takeoff | Startlauf | Startbahn |
+| Selected | im Terminal gewählt, wartet auf den Start | gewählte Bahn |
+| Takeoff | Start: Startlauf, ohne Startlauf die erste Etappe | Startbahn |
 | Climb | abgehoben, Steigflug | Startbahn |
 | Cruise | Reiseflug | Startbahn |
 | Approach | Anflug | Landebahn |
@@ -28,7 +29,39 @@ Ein Auslöser in `Triggers` genügt, um eine Gruppe zu starten. Mit `bOwnTrigger
 | Landed | steht | Landebahn |
 | Cooldown | Bahn nach einem Start gesperrt | gesperrte Bahn |
 
-**Mehrere Phasen am Stück:** `UntilEvent` nennt die letzte Phase, z. B. `RunwayEvent` Landing und `UntilEvent` Rollout. Liegt sie vor `RunwayEvent`, zählt nur die eine Phase.
+### Schon vor dem Start (`Selected`)
+
+```mermaid
+flowchart LR
+    K["Klick auf die Bahn<br/>im Tower-Raster"] --> S["Selected<br/>aktiv"] -- Flugzeug startet --> T["Takeoff<br/>aktiv"]
+    S -- "zweiter Klick" --> E["vorbei, Klappe schließt"]
+```
+
+| Aufbau | Einstellung |
+|---|---|
+| Klappe von der Auswahl bis zum Ende des Startlaufs offen | zwei Auslöser: *Selected* und *Takeoff*. Die Gruppe bleibt dazwischen aktiv |
+| Dampf nur bei der Auswahl | Gruppe mit `bOwnTriggers`, nur *Selected* |
+| Bahn zählt als gewählt | im Raster angeklickt oder mit wartendem Flug in der Warteschlange, auch in der Ansicht *Full* |
+| ohne Terminal | `SelectRunway(Airport, Socket, bSelect)` an der Flughafen-Komponente, Konsole `bcs.Airport.Select Runway_10 1` |
+
+Mit beiden Auslösern spielen Effekte mit eigener Laufzeit zweimal: bei der Auswahl und beim Start.
+
+### Das Flugzeug startet, aber nichts passiert
+
+Bei jedem Start steht eine Zeile im Output Log, auch ohne Debug:
+
+| Ende der Zeile *… starts from …* | Abhilfe |
+|---|---|
+| `groups Ost` | ausgelöst. Effekt oder Klappe prüfen: `bcs.Effect.List` |
+| `Ost (has NO Takeoff trigger)` | in `Triggers` einen Eintrag *Runway*, *Takeoff* anlegen. Bei `bOwnTriggers` in der Gruppe |
+| `no group has this runway` | Bahn in `Runways` einer Gruppe aufnehmen |
+| `not a runway of this mesh, it lies on …` | Komponente unter das genannte Mesh hängen |
+| `it reports no start runway` | Flugzeug startet ohne Bahn, `bNeedsStartAirport` und Flugplan prüfen |
+| keine Zeile | Flugzeug-Klasse ist nicht aus dem Preset, oder es startet auf dem Server und du siehst einen Client |
+
+### Mehrere Phasen am Stück
+
+`UntilEvent` nennt die letzte Phase, z. B. `RunwayEvent` Landing und `UntilEvent` Rollout. Liegt sie vor `RunwayEvent`, zählt nur die eine Phase.
 
 ## Wert (`Type` Value)
 
