@@ -124,6 +124,10 @@ Unter **Aircraft › Switches** in `BP_Aircraft`:
 
 Am Flughafen unter **Airport › Auto Detection**: `bAutoRescan` an liest Flughäfen und Bahnen laufend neu ein, wenn der Spieler ausbaut. Aus: einmal beim Start.
 
+## 10. Effekte an den Landebahnen (optional)
+
+Dampf, Wasser oder eine Klappe beim Start, je Gruppe von Landebahnen: [Beispiel Flughafen der Effekt-Komponente](../presets/effect/details/beispiel-flughafen.md).
+
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |

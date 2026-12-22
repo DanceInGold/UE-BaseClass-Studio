@@ -52,6 +52,48 @@ describe('Snapshots', () => {
   });
 });
 
+describe('Preset Effekt-Komponente', () => {
+  const gen = (off: string[] = []) => {
+    let spec = createClass(catalog, 'effect', 'EffectComponent');
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return {
+      h: file(r.files, 'Generated/EffectComponentBase.h'),
+      cpp: file(r.files, 'Generated/EffectComponentBase.cpp'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('teilt Auslöser und Effekte zwischen Gruppen, eine Gruppe nimmt mehrere Landebahnen', () => {
+    const { h, shared } = gen();
+    expect(h).toContain('TArray<FEffectTrigger> Triggers;');
+    expect(h).toContain('TArray<FEffectTimedEffect> Effects;');
+    expect(h).toContain('TArray<FEffectGroup> Groups;');
+    const group = shared.slice(shared.indexOf('FEffectGroup\n'));
+    expect(group).toMatch(/GetOptions="GetRunwayOptions"\)\)\s+TArray<FName> Runways;/);
+    expect(group).toMatch(/GetOptions="GetEffectSocketOptions"\)\)\s+TArray<FName> EffectSockets;/);
+    expect(group).toContain('bool bOwnEffects = false;');
+  });
+
+  it('bietet nur Sockets des Meshes an, an dem die Komponente hängt', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('for (USceneComponent* Parent = GetAttachParent(); Parent; Parent = Parent->GetAttachParent())');
+    expect(cpp).toContain('for (const FName& Socket : Carrier->GetAllSocketNames())');
+  });
+
+  it('lässt abgeschaltete Bausteine ohne Reste weg', () => {
+    const { h, cpp, shared } = gen(['fx_value', 'fx_runway', 'fx_motion']);
+    const all = h + cpp + shared;
+    for (const word of ['IBcsAircraft', 'BcsTerminal', 'Runway', 'Motion', 'Hinge']) expect(all, word).not.toContain(word);
+    expect(shared).toContain('EEffectTriggerType Type = EEffectTriggerType::Manual;');
+  });
+
+  it('schließt die Kamera aus, weil beide Socket-Achsen haben', () => {
+    expect(enableFeature(catalog, createClass(catalog, 'effect', 'EffectComponent'), 'cam').blocked).toBeTruthy();
+  });
+});
+
 describe('Preset Health', () => {
   const gen = (ids: string[], off: string[] = []) => {
     let spec = createClass(catalog, 'health', 'HullHealthComponent');
@@ -1222,8 +1264,8 @@ describe('Terminal-Inhalt Flugzeugliste', () => {
     for (const f of r.files) if (/\.(h|cpp)$/.test(f.path)) expect(/[^\x00-\x7F]/.test(f.content), f.path).toBe(false);
   });
 
-  it('Flugzeug, Flughafen, Tower und Liste teilen denselben Stand der Flugverkehr-Typen', () => {
-    const codes = ['ac_core', 'ap_core', 'tc_atc', 'tc_aircraft'].map((id) => catalog.features.find((f) => f.id === id)!.slots.sharedTypes!.find((t) => t.key === 'BcsAirTraffic')!.code);
+  it('Flugzeug, Flughafen, Tower, Liste und Effekt-Komponente teilen denselben Stand der Flugverkehr-Typen', () => {
+    const codes = ['ac_core', 'ap_core', 'tc_atc', 'tc_aircraft', 'fx_runway'].map((id) => catalog.features.find((f) => f.id === id)!.slots.sharedTypes!.find((t) => t.key === 'BcsAirTraffic')!.code);
     expect(new Set(codes).size).toBe(1);
   });
 

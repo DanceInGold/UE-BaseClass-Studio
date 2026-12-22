@@ -44,13 +44,14 @@ flowchart LR
     me((🛬 Flughafen))
     me -- Landebahnen --> ac[✈️ Flugzeug]
     me -- "Landebahnen,<br/>Hauptbasis" --> tw[🪟 Terminal-Inhalt<br/>Tower]
+    me -- "Cooldown,<br/>Bahn-Sockets" --> fx[✨ Effekt-Komponente]
     me -. RunwayCount .-> any[Werteliste, Anzeigen]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class ac,tw partner
+    class ac,tw,fx partner
     class any optional
 ```
 
@@ -58,6 +59,7 @@ flowchart LR
 |---|---|---|
 | [✈️ Flugzeug](../aircraft/README.md) | findet die Bahnen am Ziel-Actor über die Schnittstelle `IBcsAirport` | `DestinationAirport` oder Flugplan |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | sucht alle Flughäfen der Welt, startet von denen mit `bMainBase`, sperrt die Bahn nach dem Start und wartet auf ihren Cooldown | `bMainBase`, `RunwayCooldown` |
+| [✨ Effekt-Komponente](../effect/README.md) | Effekte und Klappen je Landebahn-Gruppe, hängt am Flughafen-Mesh | `Runways`, `EffectSockets` ([Beispiel](../effect/details/beispiel-flughafen.md)) |
 
 ## Bausteine
 

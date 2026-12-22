@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "effect",
+  "label": "Effekt-Komponente",
+  "beschreibung": "Component unter einem Mesh, das Effekte (Blueprint-Actors) an dessen Sockets spielt, sobald ein Wert einer anderen Klasse oder eine Landebahn auslöst. Auslöser und Effekte stehen einmal an der Komponente. Gruppen fassen z. B. mehrere Landebahnen zusammen und teilen sich Effekt-Sockets und Effekte. Dazu Verzögerung pro Effekt und Klappen oder Teile, die sich beim Auslösen bewegen.",
+  "standardGrundtyp": "SceneComponent",
+  "beispielName": "EffectComponent",
+  "klassenGruppe": "Effects",
+  "funktionen": ["fx_core", "fx_value", "fx_runway", "fx_motion", "fx_debug"],
+  "standardAktiv": ["fx_core", "fx_value", "fx_runway", "fx_motion", "fx_debug"],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Effekte und Klappen laufen auf jedem Rechner selbst. Landebahnen lösen nur auf dem Server aus, weil Flugzeuge ihre Phase noch nicht replizieren."
+  }
+}

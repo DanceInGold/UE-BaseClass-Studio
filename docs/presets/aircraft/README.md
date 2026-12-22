@@ -44,13 +44,14 @@ flowchart LR
     ap[🛬 Flughafen] -- Landebahnen --> me
     tw[🪟 Terminal-Inhalt<br/>Tower] -- "spawnt,<br/>Flugplan" --> me
     me -- Statusdaten --> li[🪟 Terminal-Inhalt<br/>Flugzeugliste]
+    me -- "Phase, Landebahn" --> fx[✨ Effekt-Komponente]
     me -. "Speed, Altitude, Phase" .-> any[Werteliste, Anzeigen]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class ap,tw,li partner
+    class ap,tw,li,fx partner
     class any optional
 ```
 
@@ -59,6 +60,7 @@ flowchart LR
 | [🛬 Flughafen](../airport/README.md) | Start- und Zielbahnen über `IBcsAirport` am Actor | `StartAirport`, `DestinationAirport` |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | spawnt das Flugzeug auf der Startbahn und übergibt den Flugplan über `IBcsAircraft` | `AircraftClass` im Tower |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) [*Flugzeugliste*](../terminal_content/details/flugzeugliste.md) | listet jedes aktive Flugzeug und liest seine Statusdaten über `IBcsAircraft` | `AircraftName` |
+| [✨ Effekt-Komponente](../effect/README.md) | Flugphase und Bahn lösen Effekte und Klappen am Flughafen aus | nichts am Flugzeug, `Triggers` an der Komponente |
 
 ## Bausteine
 

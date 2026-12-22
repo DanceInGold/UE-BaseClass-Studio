@@ -74,7 +74,8 @@ Alte Felder spielen nicht mehr, vorhandene `EffectActor`-Einträge laufen weiter
 |---|---|---|
 | [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
 | [❤️ Lebenspunkte](../health/details/treffer-und-stufen.md#effekte) | Schadensstufe, zerstörte Zone, Ausfall | `bcs.Health.Effects`, `.StopEffects` |
+| [✨ Effekt-Komponente](../effect/README.md) | beliebige Sockets eines Meshes, ausgelöst von Werten oder Landebahnen | `bcs.Effect.Trigger`, `.Hold`, `.List`, `.StopEffects` |
 
 ## Regel für neue Presets
 
-Struct `FBcsEffect` und Funktionen `BcsEffects::Spawn`, `Track`, `Stop`, `StopAll` aus `tu_core` bzw. `h_zones` übernehmen, nie eigene Felder für Niagara oder Volumen. `pnpm test` prüft das (`scripts/test/effects.test.mjs`). Scharniere, Rückstoß und andere Bewegungen sind keine Effekte und bleiben, wie sie sind.
+Struct `FBcsEffect` und Funktionen `BcsEffects::Spawn`, `Track`, `Stop`, `StopAll` aus `tu_core`, `h_zones` bzw. `fx_core` übernehmen, nie eigene Felder für Niagara oder Volumen. `pnpm test` prüft das (`scripts/test/effects.test.mjs`). Scharniere, Rückstoß und andere Bewegungen sind keine Effekte und bleiben, wie sie sind.
