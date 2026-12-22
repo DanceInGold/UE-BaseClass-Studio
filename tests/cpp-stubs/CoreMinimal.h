@@ -476,9 +476,11 @@ public:
 	public:
 		explicit operator bool() const { return false; }
 		TIterator& operator++() { return *this; }
-		const K& Key() const { return *static_cast<const K*>(nullptr); }
-		V& Value() const { return *static_cast<V*>(nullptr); }
+		const K& Key() const { return Item->Key; }
+		V& Value() const { return Item->Value; }
 		void RemoveCurrent() {}
+	private:
+		TPair<K, V>* Item = nullptr;
 	};
 	TIterator CreateIterator() { return TIterator(); }
 private:
