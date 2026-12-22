@@ -74,7 +74,7 @@ flowchart LR
 | Abstand und Zoomgrenzen | `OrbitDistance` (12000), `MinDistance` (3000), `MaxDistance` (40000), `ZoomStep` | *Drone › Orbit* |
 | Orbit dreht nicht mit | `bFollowShipYaw` aus | *Drone › Orbit* |
 | nicht zu tief | `MinHeightAboveShip` (300 cm) | *Drone › Orbit* |
-| Kurs und Fahrt weicher oder härter folgen | `FollowSmoothing` (0,5 s, 0 = starr am Schiff) | *Drone › Follow* |
+| Kurs weicher oder härter folgen | `FollowSmoothing` (0,5 s, 0 = dreht starr mit). Der Fahrt folgt die Drohne immer sofort | *Drone › Follow* |
 | Auf und Ab der Wellen mehr oder weniger mitmachen | `HeightSmoothing` (2 s, 0 = starr am Schiff) | *Drone › Follow* |
 | Bereich im freien Flug | `FreeAreaCenter` (0, 0, 4000), `FreeAreaExtent` (20000, 10000, 6000) | *Drone › Free* |
 | schneller fliegen | `FreeSpeed` (3000 cm/s), `FreeBoostFactor` (3) | *Drone › Free* |

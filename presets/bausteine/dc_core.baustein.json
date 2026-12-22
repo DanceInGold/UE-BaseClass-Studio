@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "dc_core",
   "label": "Start, Flug und Orbit mit Zoom",
   "beschreibung": "Drohnenkamera als Komponente im Schiff-Blueprint. Ihre Lage ist der Startpunkt: Auf Knopfdruck startet die Drohne dort, steigt auf und fliegt nach hinten in die Orbit-Position. Im Orbit dreht man sich mit der Maus um das Schiff und zoomt mit dem Mausrad, auf Wunsch dreht der Orbit mit dem Schiff mit. Die Eingaben der Spielfigur ruhen solange, ein possessbarer Platz (HELM) steuert das Schiff weiter. Tasten nur in den Assets: V Drohne an/aus, Maus Umsehen, Mausrad Zoom, Tab Modus.",
@@ -82,7 +82,9 @@
       "GameFramework/Pawn.h",
       "GameFramework/Actor.h",
       "Engine/World.h",
-      "TimerManager.h"
+      "TimerManager.h",
+      "Components/PrimitiveComponent.h",
+      "PhysicsEngine/PhysicsSettings.h"
     ],
     "forward": [
       "ACameraActor"
@@ -111,7 +113,7 @@
       "/** Binds the toggle action for the first local player at begin play. Off: call PushInput yourself. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone\")\nbool bBindToggleOnStart = true;",
       "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Drone|State\")\nEBcsDroneState DroneState = EBcsDroneState::Off;",
       "UPROPERTY(BlueprintAssignable, Category=\"Drone\")\nFBcsDroneStateEvent OnDroneStateChanged;",
-      "/** Seconds the drone needs to follow a change of course and speed. Shakes of the hull do not reach the view, a steady course is followed without lag. 0 = locked to the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Follow\", meta=(ClampMin=\"0\", UIMax=\"3\", Units=\"s\"))\nfloat FollowSmoothing = 0.5f;\n/** Seconds the drone needs to follow the height of the ship. Higher ignores the waves more. 0 = goes up and down with the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Follow\", meta=(ClampMin=\"0\", UIMax=\"10\", Units=\"s\"))\nfloat HeightSmoothing = 2.f;"
+      "/** Seconds the drone needs to follow a change of course. Shakes of the hull do not reach the view, a steady turn is followed without lag. The way of the ship is always followed at once. 0 = turns with the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Follow\", meta=(ClampMin=\"0\", UIMax=\"3\", Units=\"s\"))\nfloat FollowSmoothing = 0.5f;\n/** Seconds the drone needs to follow the height of the ship. Higher ignores the waves more. 0 = goes up and down with the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Drone|Follow\", meta=(ClampMin=\"0\", UIMax=\"10\", Units=\"s\"))\nfloat HeightSmoothing = 2.f;"
     ],
     "publicFunctions": [
       "/** Starts the drone for Player: launches from this component and flies to the orbit. */\nUFUNCTION(BlueprintCallable, Category=\"Drone\")\nbool LaunchDrone(APlayerController* Player);",
@@ -138,7 +140,7 @@
       "FVector CameraLocation = FVector::ZeroVector;",
       "FRotator CameraRotation = FRotator::ZeroRotator;",
       "FTimerHandle BindTimer;",
-      "/** Calm copy of the place and course of the ship, the drone flies around this one. */\nFVector FollowLocation = FVector::ZeroVector;\nFVector FollowVelocity = FVector::ZeroVector;\ndouble FollowYaw = 0.0;\ndouble FollowYawRate = 0.0;\n/** The ship was moved, not sailed, when it is this far from the expected place. */\nstatic constexpr double FollowJump = 5000.0;"
+      "/** Place of the ship with a calm height and a calm course, the drone flies around this one. */\nFVector FollowLocation = FVector::ZeroVector;\ndouble FollowYaw = 0.0;\ndouble FollowYawRate = 0.0;\n/** The ship was moved, not sailed, when it is this far from its last place. */\nstatic constexpr double FollowJump = 5000.0;"
     ],
     "protectedFunctions": [
       "void TryBindFirstPlayer();",
@@ -150,7 +152,7 @@
       "void OnLookInput(const FInputActionValue& Value);",
       "void OnZoomInput(const FInputActionValue& Value);",
       "void OnSwitchModeInput(const FInputActionValue& Value);",
-      "/** Takes over place and course of the ship at once, at the start and after the ship was moved. */\nvoid ResetFollow();\nvoid UpdateFollow(float DeltaTime);"
+      "/** Takes over place and course of the ship at once, at the start and after the ship was moved. */\nvoid ResetFollow();\nvoid UpdateFollow(float DeltaTime);\n/** Time the ship really moved in this frame. Unreal cuts the physics step of long frames, below 30 frames per second a simulated ship moves less than the clock says. */\nfloat GetShipTime(float DeltaTime) const;"
     ],
     "ctor": [
       "// Runs after physics, so the camera sits on the ship of this frame instead of the last one",
@@ -183,7 +185,7 @@
       "void {{Class}}::OnLookInput(const FInputActionValue& Value)\n{\n\tconst FVector2D Axis = Value.Get<FVector2D>();\n{{#if has.dc_free}}\tif (DroneState == EBcsDroneState::Free)\n\t{\n\t\tHandleFreeLook(Axis);\n\t\treturn;\n\t}\n{{/if}}\n\tOrbitYaw = static_cast<float>(FRotator::NormalizeAxis(OrbitYaw + static_cast<float>(Axis.X) * LookSensitivity));\n\tOrbitPitch = FMath::Clamp(OrbitPitch - static_cast<float>(Axis.Y) * LookSensitivity, MinPitch, MaxPitch);\n}",
       "void {{Class}}::OnZoomInput(const FInputActionValue& Value)\n{\n\tconst float Axis = Value.Get<float>();\n{{#if has.dc_free}}\tif (DroneState == EBcsDroneState::Free)\n\t{\n\t\tHandleFreeZoom(Axis);\n\t\treturn;\n\t}\n{{/if}}\n\tSetZoomDistance(TargetDistance - Axis * ZoomStep);\n}",
       "void {{Class}}::OnSwitchModeInput(const FInputActionValue& Value)\n{\n\tSwitchDroneMode();\n}",
-      "void {{Class}}::ResetFollow()\n{\n\tif (const AActor* Owner = GetOwner())\n\t{\n\t\tFollowLocation = Owner->GetActorLocation();\n\t\tFollowVelocity = Owner->GetVelocity();\n\t\tFollowYaw = Owner->GetActorRotation().Yaw;\n\t\tFollowYawRate = 0.0;\n\t}\n}\n\nvoid {{Class}}::UpdateFollow(float DeltaTime)\n{\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || DeltaTime <= 0.f)\n\t{\n\t\treturn;\n\t}\n\tconst FVector Location = Owner->GetActorLocation();\n\t// Go on with the known speed and turn rate, then correct a share of the error. So a steady course has no lag\n\tconst FVector Expected = FollowLocation + FVector(FollowVelocity.X, FollowVelocity.Y, 0.0) * DeltaTime;\n\tconst FVector Error = Location - Expected;\n\tif (Error.Size() > FollowJump)\n\t{\n\t\tResetFollow();\n\t\treturn;\n\t}\n\tconst double Keep = FollowSmoothing > 0.f ? FMath::Exp(-static_cast<double>(DeltaTime) / FollowSmoothing) : 0.0;\n\tconst double Correct = 1.0 - Keep * Keep;\n\tconst double Learn = (1.0 - Keep) * (1.0 - Keep) / DeltaTime;\n\tFollowLocation.X = Expected.X + Error.X * Correct;\n\tFollowLocation.Y = Expected.Y + Error.Y * Correct;\n\tFollowVelocity.X += Error.X * Learn;\n\tFollowVelocity.Y += Error.Y * Learn;\n\n\tconst double ExpectedYaw = FollowYaw + FollowYawRate * DeltaTime;\n\tconst double YawError = FRotator::NormalizeAxis(Owner->GetActorRotation().Yaw - ExpectedYaw);\n\tFollowYaw = FRotator::NormalizeAxis(ExpectedYaw + YawError * Correct);\n\tFollowYawRate += YawError * Learn;\n\n\t// The height only runs after the ship, otherwise the drone would ride the waves\n\tconst double KeepHeight = HeightSmoothing > 0.f ? FMath::Exp(-static_cast<double>(DeltaTime) / HeightSmoothing) : 0.0;\n\tFollowLocation.Z = Location.Z + (FollowLocation.Z - Location.Z) * KeepHeight;\n}"
+      "void {{Class}}::ResetFollow()\n{\n\tif (const AActor* Owner = GetOwner())\n\t{\n\t\tFollowLocation = Owner->GetActorLocation();\n\t\tFollowYaw = Owner->GetActorRotation().Yaw;\n\t\tFollowYawRate = 0.0;\n\t}\n}\n\nvoid {{Class}}::UpdateFollow(float DeltaTime)\n{\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || DeltaTime <= 0.f)\n\t{\n\t\treturn;\n\t}\n\tconst FVector Location = Owner->GetActorLocation();\n\tif (FVector::Dist(Location, FollowLocation) > FollowJump)\n\t{\n\t\tResetFollow();\n\t\treturn;\n\t}\n\tconst double ShipTime = GetShipTime(DeltaTime);\n\t// No smoothing along the water: any lag there changes with the frame time and the speed, and the ship shakes in the picture\n\tFollowLocation.X = Location.X;\n\tFollowLocation.Y = Location.Y;\n\n\t// Go on with the known turn rate, then correct a share of the error. So a steady turn has no lag\n\tconst double Keep = FollowSmoothing > 0.f ? FMath::Exp(-ShipTime / FollowSmoothing) : 0.0;\n\tconst double ExpectedYaw = FollowYaw + FollowYawRate * ShipTime;\n\tconst double YawError = FRotator::NormalizeAxis(Owner->GetActorRotation().Yaw - ExpectedYaw);\n\tFollowYaw = FRotator::NormalizeAxis(ExpectedYaw + YawError * (1.0 - Keep * Keep));\n\tFollowYawRate += YawError * (1.0 - Keep) * (1.0 - Keep) / ShipTime;\n\n\t// The height only runs after the ship, otherwise the drone would ride the waves\n\tconst double KeepHeight = HeightSmoothing > 0.f ? FMath::Exp(-ShipTime / HeightSmoothing) : 0.0;\n\tFollowLocation.Z = Location.Z + (FollowLocation.Z - Location.Z) * KeepHeight;\n}\n\nfloat {{Class}}::GetShipTime(float DeltaTime) const\n{\n\tconst AActor* Owner = GetOwner();\n\tconst UPrimitiveComponent* Body = Owner ? Cast<UPrimitiveComponent>(Owner->GetRootComponent()) : nullptr;\n\tconst UPhysicsSettings* Physics = UPhysicsSettings::Get();\n\tif (!Body || !Body->IsSimulatingPhysics() || !Physics || Physics->bTickPhysicsAsync)\n\t{\n\t\treturn DeltaTime;\n\t}\n\tconst float LongestStep = Physics->bSubstepping ? Physics->MaxSubstepDeltaTime * Physics->MaxSubsteps : Physics->MaxPhysicsDeltaTime;\n\treturn LongestStep > 0.f ? FMath::Min(DeltaTime, LongestStep) : DeltaTime;\n}"
     ],
     "sharedTypes": [
       {
