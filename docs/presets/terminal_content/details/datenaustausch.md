@@ -30,6 +30,7 @@ flowchart LR
 | alle | `Selection` | gewählter Kontakt des Terminals | wählt ihn für das ganze Terminal |
 | alle | `HandedOver` | an die Turmsysteme übergebener Kontakt | – |
 | 🗺️ Kontaktkarte | `Contacts` | alle Kontakte auf der Karte | – |
+| 🖱️ Steuerung | `Controlled` | Actor der Komponente, die gerade mit der Maus gesteuert wird | zeigt die Kameras dieses Actors, bereit zum Steuern ([mehr](steuerung.md)) |
 | 🎯 Aufgaben | `Entry` | Eintrag der neuen Aufgabe, sonst die Auswahl | setzt den Eintrag wie *Take entry* |
 | 🎯 Aufgaben | `Task` | Eintrag der laufenden, sonst der nächsten Aufgabe | – |
 | 🎯 Aufgaben | `Tasks` | Einträge aller Aufgaben | – |
@@ -63,7 +64,7 @@ Was abgeglichen wird:
 | 🎯 Aufgaben | eine gemeinsame Aufgabenliste: die des Terminals mit dem ältesten Inhalt | Eintrag und Anzahl der neuen Aufgabe bleiben pro Bildschirm |
 | ✈️ Flugzeugliste | gewähltes Flugzeug | Bildlauf bleibt pro Bildschirm |
 | 🗺️ Kontaktkarte | Auswahl (siehe alle) | Zoom und Ausschnitt bleiben pro Bildschirm, sonst kann man nicht auf einem nah und auf dem anderen weit schauen |
-| 📷 Kamerasicht | – | jeder Bildschirm zeigt seine eigene Kamera, zwei gleiche Bilder bringen nichts |
+| 📷 Kamerasicht, 🖱️ Steuerung | – | jeder Bildschirm zeigt seine eigene Kamera, zwei gleiche Bilder bringen nichts |
 | 🧭 Lage, 📊 Status, HELM, Werte, Anzeigen | – | zeigen nur den Zustand des Actors, der ist ohnehin für alle gleich |
 | 🛫 Tower-Raster | – | die zuletzt geklickte Bahn bleibt pro Raster, sonst zählte ein Klick doppelt. *in the queue* sehen alle |
 

@@ -1,0 +1,109 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ts_zoom",
+  "label": "Mausradzoom am Platz",
+  "beschreibung": "Das Mausrad holt am Platz den Bildschirm näher heran: Das Sichtfeld der Platzkamera wird enger oder wieder weiter, weich und bis zur einstellbaren Vergrößerung. Umsehen wird beim Heranzoomen feiner. Im Mauszeiger-Modus gehört das Mausrad dem Bildschirm unter dem Zeiger (z. B. Kartenzoom), daneben zoomt es die Sicht. Beim Betreten beginnt der Platz ohne Zoom.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "ts_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Kamera und Mausrad sind lokal beim Spieler."
+  },
+  "parameter": [
+    {
+      "key": "max",
+      "label": "Größte Vergrößerung",
+      "typ": "float",
+      "standard": 4,
+      "min": 1,
+      "max": 20
+    },
+    {
+      "key": "step",
+      "label": "Faktor je Raste des Mausrads",
+      "typ": "float",
+      "standard": 1.25,
+      "min": 1.01,
+      "max": 4
+    },
+    {
+      "key": "time",
+      "label": "Dauer bis zum neuen Zoom",
+      "typ": "float",
+      "standard": 0.15,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [],
+  "eingabeGruppen": [
+    {
+      "name": "StationZoom",
+      "prioritaet": 3,
+      "beimStartAktiv": true
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "StationZoom",
+      "label": "Zoom am Platz",
+      "typ": "axis1d",
+      "gruppe": "StationZoom",
+      "tasten": [
+        {
+          "taste": "MouseWheelAxis"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnStationZoomInput"
+        }
+      ]
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "Camera/CameraActor.h",
+      "Camera/CameraComponent.h"
+    ],
+    "publicProperties": [
+      "/** Largest magnification of the view with the mouse wheel. 1 = no zoom. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Zoom\", meta=(ClampMin=\"1\", ClampMax=\"20\"))\nfloat MaxStationZoom = {{param.max}};",
+      "/** Factor per step of the mouse wheel. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Zoom\", meta=(ClampMin=\"1.01\", ClampMax=\"4\"))\nfloat StationZoomStep = {{param.step}};",
+      "/** Seconds the view takes to the new zoom. 0 = at once. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Zoom\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat StationZoomTime = {{param.time}};",
+      "{{#if has.ts_cursor}}/** With the mouse pointer on: the wheel zooms the view also while the pointer is over a screen. Off: there the wheel belongs to the screen, e.g. the zoom of the map. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Zoom\")\nbool bZoomOverScreens = false;{{/if}}"
+    ],
+    "publicFunctions": [
+      "/** Magnification of the view at the station, 1 up to MaxStationZoom. */\nUFUNCTION(BlueprintCallable, Category=\"Station|Zoom\")\nvoid SetStationZoom(float Magnification);",
+      "/** Steps of the mouse wheel: above 0 closer, below 0 back. */\nUFUNCTION(BlueprintCallable, Category=\"Station|Zoom\")\nvoid StepStationZoom(float Steps);",
+      "UFUNCTION(BlueprintCallable, Category=\"Station|Zoom\")\nvoid ResetStationZoom() { SetStationZoom(1.f); }",
+      "UFUNCTION(BlueprintPure, Category=\"Station|Zoom\")\nfloat GetStationZoom() const { return StationZoom; }"
+    ],
+    "protectedProperties": [
+      "/** Magnification that is set, and the one the view has right now. */\nfloat StationZoom = 1.f;\nfloat StationZoomShown = 1.f;"
+    ],
+    "protectedFunctions": [
+      "void OnStationZoomInput(const FInputActionValue& Value);",
+      "void UpdateStationZoom(float DeltaTime);",
+      "/** Sets the field of view of the station camera from the current zoom. */\nvoid ApplyStationZoom();"
+    ],
+    "tick": [
+      "UpdateStationZoom(DeltaTime);"
+    ],
+    "definitions": [
+      "void {{Class}}::SetStationZoom(float Magnification)\n{\n\tStationZoom = FMath::Clamp(Magnification, 1.f, FMath::Max(MaxStationZoom, 1.f));\n}",
+      "void {{Class}}::StepStationZoom(float Steps)\n{\n\tSetStationZoom(StationZoom * FMath::Pow(FMath::Max(StationZoomStep, 1.01f), Steps));\n}",
+      "void {{Class}}::OnStationZoomInput(const FInputActionValue& Value)\n{\n\tStepStationZoom(Value.Get<float>());\n}",
+      "void {{Class}}::UpdateStationZoom(float DeltaTime)\n{\n\tif (!StationCamera || StationZoomShown == StationZoom)\n\t{\n\t\treturn;\n\t}\n\tconst bool bThere = StationZoomTime <= 0.f || FMath::IsNearlyEqual(StationZoomShown, StationZoom, 0.002f);\n\tStationZoomShown = bThere ? StationZoom : FMath::FInterpTo(StationZoomShown, StationZoom, DeltaTime, 4.f / StationZoomTime);\n\tApplyStationZoom();\n}",
+      "void {{Class}}::ApplyStationZoom()\n{\n\tif (!StationCamera)\n\t{\n\t\treturn;\n\t}\n\t// The magnification divides the tangent of half the angle, so the screen really grows by that factor\n\tconst double HalfTan = FMath::Tan(FMath::DegreesToRadians(static_cast<double>(CameraFOV) * 0.5));\n\tconst double Zoomed = 2.0 * FMath::RadiansToDegrees(FMath::Atan2(HalfTan, FMath::Max(static_cast<double>(StationZoomShown), 1.0)));\n\tStationCamera->GetCameraComponent()->SetFieldOfView(static_cast<float>(Zoomed));\n}"
+    ]
+  }
+}

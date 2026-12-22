@@ -54,8 +54,8 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🚢 | [**Schiffsbewegung**](ship_movement/README.md) | Fährt und lenkt ein Schiff mit Maschine, Ruder und Krängung, mit Wasserphysik oder ohne | Actor Component | 🟡 |
-| 🪑 | [**Terminal-Platz**](terminal_station/README.md) | Sitzplatz an einer Konsole: E drücken, Kamera fährt hin, Tasten gehen ans Schiff, Alt holt den Mauszeiger | Scene Component | 🔴 |
-| 📷 | [**Kamera**](camera/README.md) | Einfache Kamera als Komponente für jeden Actor, erscheint in der Kamerasicht jedes Terminals | Scene Component | ⚪ |
+| 🪑 | [**Terminal-Platz**](terminal_station/README.md) | Sitzplatz an einer Konsole: E drücken, Kamera fährt hin, Tasten gehen ans Schiff, Alt holt den Mauszeiger, das Mausrad zoomt, F steuert Kamera oder Turm mit der Maus | Scene Component | 🔴 |
+| 📷 | [**Kamera**](camera/README.md) | Einfache Kamera als Komponente für jeden Actor, erscheint in der Kamerasicht jedes Terminals, mit Zoomstärken und Maussteuerung | Scene Component | ⚪ |
 | 🛸 | [**Drohnenkamera**](drone_camera/README.md) | Kamera steigt vom Schiff auf, umkreist es mit Zoom oder fliegt frei in einem Bereich | Scene Component | ⚪ |
 | 🧍 | [**Spielfigur**](crew_character/README.md) | Ego-Figur, die ruhig auf einem fahrenden Deck läuft und Plätze benutzt | Character | 🟡 |
 
@@ -76,7 +76,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🖥️ | [**Terminal**](terminal/README.md) | Bildschirm mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt. Hält die gemeinsame Auswahl | User Widget | 🟡 |
-| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen, Aufgaben, Tower oder Flugzeugliste | User Widget | 🟡 |
+| 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Steuerung mit der Maus, Werteliste, Anzeigen, Aufgaben, Tower oder Flugzeugliste | User Widget | 🟡 |
 | 📟 | [**Anzeige**](display/README.md) | Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt | User Widget | ⚪ |
 
 ### ✈️ Flugverkehr
@@ -101,6 +101,7 @@ Gestartet werden Flüge vom Terminal-Inhalt [Tower](terminal_content/details/tow
 | 🛠️ [Einrichtung](_gemeinsam/einrichtung.md) | Vom Preset zur Klasse im Spiel: Ablauf, Module in der `.Build.cs`, Kurzname, Tasten |
 | 🔗 [Verbindungen](_gemeinsam/verbindungen.md) | Wer liest was von wem und wo man es einstellt, Beispiel eines ganzen Schiffs |
 | 🧩 [Bausteine](_gemeinsam/bausteine.md) | Systembasis und allgemeine Bausteine, die in fast jedes Preset passen |
+| 🖱️ [Maussteuerung](_gemeinsam/maussteuerung.md) | Kamera, Turmsystem und andere Komponenten aus der Kamerasicht mit der Maus drehen, zoomen, auslösen |
 | 🧭 [Socket-Achsen](_gemeinsam/socket-achsen.md) | Wie Sockets aus Blender gedreht ankommen und welche Achse vorn und oben ist, für Turmsystem und Kamera |
 | ✨ [Effekte](_gemeinsam/effekte.md) | Jeder Effekt ist ein Blueprint-Actor: anlegen, Laufzeit und Nachlaufzeit, Umstieg |
 | 🌐 [Multiplayer](_gemeinsam/multiplayer.md) | Was mit Replikation geht und was noch fehlt |

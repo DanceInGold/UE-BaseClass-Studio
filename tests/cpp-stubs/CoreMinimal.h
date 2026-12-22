@@ -338,6 +338,7 @@ struct FMath
 	template <typename T> static T Max3(T A, T B, T C) { return Max(Max(A, B), C); }
 	static float Sqrt(float A) { return std::sqrt(A); }
 	static double Sqrt(double A) { return std::sqrt(A); }
+	static int32 TruncToInt(float A) { return static_cast<int32>(A); }
 	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
 	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
@@ -370,6 +371,8 @@ template <typename T>
 class TArray
 {
 public:
+	TArray() = default;
+	TArray(std::initializer_list<T>) {}
 	int32 Num() const { return 0; }
 	void Reset() {}
 	/** Wie in Unreal: gibt den Index des neuen Elements zurück. */

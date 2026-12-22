@@ -1,4 +1,4 @@
-import { availability, classMultiplayer, disableFeature, enableFeature, removeUnknownParams, resolvedParams, setParam, unknownParams, type FeatureAvailability } from '@bcs/core';
+import { availability, classMultiplayer, disableFeature, enableFeature, missingStandardFeatures, removeUnknownParams, resolvedParams, setParam, unknownParams, type FeatureAvailability } from '@bcs/core';
 import { useStudio } from '../context';
 import { workspaceTags } from '../data';
 import { MpBadge } from './Badges';
@@ -14,6 +14,7 @@ export function StepFeatures() {
   if (!spec) return null;
   const preset = catalog.presetById.get(spec.preset)!;
   const list = availability(catalog, spec);
+  const missing = new Set(missingStandardFeatures(catalog, spec).map((f) => f.id));
   const labels = Object.fromEntries(catalog.features.map((f) => [f.id, f.label]));
   const tags = workspaceTags(workspace);
   const mp = classMultiplayer(catalog, spec);
@@ -45,6 +46,7 @@ export function StepFeatures() {
             {g.items.map((a) => {
               const f = a.feature;
               const recommended = preset.empfohleneModule?.includes(f.id) && !a.active;
+              const standardOff = missing.has(f.id);
               const params = resolvedParams(f, spec.features[f.id]);
               const inEditor = f.editor ? EDITOR_KEYS[f.editor] ?? [] : [];
               const editable = f.parameter.filter((p) => !STEP3_PARAMS.has(p.typ) && !inEditor.includes(p.key) && (!p.sichtbarWenn || params[p.sichtbarWenn.param] === p.sichtbarWenn.gleich));
@@ -61,6 +63,7 @@ export function StepFeatures() {
                     <div className="feature-text">
                       <div className="feature-title">
                         {f.label}
+                        {standardOff && <span className="chip accent" title="Neue Klassen mit diesem Preset haben den Baustein von selbst an, hier ist er aus.">Standard, hier aus</span>}
                         {recommended && <span className="chip accent">empfohlen</span>}
                         <MpBadge mp={f.multiplayer} compact />
                       </div>

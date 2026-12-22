@@ -25,7 +25,8 @@
     "e_debug"
   ],
   "empfohleneModule": [
-    "finder"
+    "finder",
+    "mouse_control"
   ],
   "multiplayer": {
     "status": "ja",
