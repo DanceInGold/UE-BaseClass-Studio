@@ -49,11 +49,13 @@ flowchart LR
 | `RunwayButtonWidth` | 0 | Breite eines Knopfs in Schriftgrößen. 0: die Knöpfe teilen sich die Fensterbreite |
 | `RunwayButtonGap` | 0.4 | Abstand zwischen zwei Knöpfen |
 | `RunwayButtonBevel` | 0.5 | abgeschrägte Ecken der Knöpfe, 0: eckig |
+| `RunwayNameFontSize` | 0 | Schriftgröße des Bahnnamens in Pixeln. 0: `AtcFontSize`. Knöpfe, Abstände und Boxen bleiben gleich groß |
+| `RunwayStateFontSize` | 0 | Schriftgröße des Zustands (*free*, *in the queue*), sonst wie oben. Steht unter dem Namen |
 | `RunwayGroupColumns` | leer | größerer Abstand nach diesen Spalten (ab 1), z. B. `2`: vier Spalten als zwei Paare |
 | `RunwayGroupRows` | leer | größerer Abstand nach diesen Reihen (ab 1) |
 | `RunwayGroupGap` | 1.5 | dieser Abstand in Schriftgrößen |
 
-Alles unter *Tower › Runways*, Längen in Schriftgrößen (`AtcFontSize`).
+Alles unter *Tower › Runways*, Längen in Schriftgrößen (`AtcFontSize`). Die beiden Schriftgrößen ändern nur den Text, nicht das Raster.
 
 ### Boxen und Reihenfolge
 
