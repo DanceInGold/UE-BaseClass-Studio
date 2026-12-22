@@ -69,7 +69,7 @@ flowchart LR
 | **Koordinaten und Schiff** `ws_core` | ✓ | `LatLonToWorld`, `WorldToLatLon`, `GetDistanceNm`, `GetBearing`, `GetPositionText`, `GetShortestOffset`, `GetNearestLocation`, `SetShip`, `MoveShipTo`, Ausgaben `Latitude`, `Longitude` |
 | **Umlauf bei 180 Grad** `ws_wrap` | ✓ | versetzt Schiff und bewegliche Objekte im selben Bild, `ShiftActor`, Event `OnWorldWrapped` ([mehr](details/umlauf.md)) |
 | **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
-| **Küsten bauen** `ws_coast` | ✓ | Land mit Steilkante und Kollision aus einfachen Blöcken, `RebuildCoast`, `GetCoastPatchCount` |
+| **Küsten bauen** `ws_coast` | ✓ | Land mit Steilkante und Kollision aus einfachen Blöcken, `RebuildCoast`, `FindNearestCoast`, `GetCoastPatchCount` |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
 | **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone und Sky Atmosphere unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
 | **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |
@@ -99,8 +99,9 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.WorldSystem.List [Filter]` | Position, Karte, Speicher, Küste, Zonen ins Output Log |
-| `bcs.WorldSystem.Goto <Breite> <Länge> [Filter]` | Schiff dorthin setzen, z. B. `36.0 -5.6`. Norden und Osten positiv |
+| `bcs.WorldSystem.List [Filter]` | Position, Karte, Speicher, nächste Küste mit Entfernung und Richtung, Zonen ins Output Log |
+| `bcs.WorldSystem.Goto <Breite> <Länge> [Filter]` | Schiff dorthin setzen, z. B. `53.885 8.7` vor Cuxhaven. Norden und Osten positiv |
+| `bcs.WorldSystem.Coast [Meter] [Filter]` | Schiff vor die nächste Küste im Umkreis von `CoastRadius` setzen (Standard 1500 m davor) |
 | `bcs.WorldSystem.Edge [Meter] [Filter]` | Schiff kurz vor den Weltrand setzen (Standard 2000 m), dann nach Osten fahren |
 | `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
 | `bcs.WorldSystem.Zone reload` | Zonendatei neu lesen, nach dem Speichern in der App |
