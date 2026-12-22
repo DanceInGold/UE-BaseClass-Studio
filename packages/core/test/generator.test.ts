@@ -89,6 +89,19 @@ describe('Preset Effekt-Komponente', () => {
     expect(shared).toContain('EEffectTriggerType Type = EEffectTriggerType::Manual;');
   });
 
+  it('nimmt das Mesh einer Klappe einmal und setzt es an jeden Bewegungs-Socket der Gruppen', () => {
+    const { h, cpp, shared } = gen();
+    expect(h).toContain('TArray<FEffectMotion> Motions;');
+    const motion = shared.slice(shared.indexOf('FEffectMotion\n'), shared.indexOf('FEffectGroup\n'));
+    expect(motion).toContain('TObjectPtr<UStaticMesh> Mesh = nullptr;');
+    expect(motion).not.toContain('FName Socket;');
+    const group = shared.slice(shared.indexOf('FEffectGroup\n'));
+    expect(group).toMatch(/GetOptions="GetEffectSocketOptions"\)\)\s+TArray<FName> MotionSockets;/);
+    expect(group).toContain('bool bOwnMotions = false;');
+    expect(cpp).toContain('for (const FName& Socket : Groups[GroupIndex].MotionSockets)');
+    expect(cpp).toContain('Placed->SetStaticMesh(Config.Mesh);');
+  });
+
   it('schließt die Kamera aus, weil beide Socket-Achsen haben', () => {
     expect(enableFeature(catalog, createClass(catalog, 'effect', 'EffectComponent'), 'cam').blocked).toBeTruthy();
   });

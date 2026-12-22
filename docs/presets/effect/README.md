@@ -12,8 +12,8 @@
 
 - **Auslöser:** jede Ausgabe eines anderen Presets (Munition, Hitze, Zustand …) oder ein Ereignis auf einer Landebahn.
 - **Effekte:** Blueprint-Actors mit Niagara, Volumen (VDB), Licht und Sound, je mit Verzögerung, Laufzeit und Nachlaufzeit.
-- **Gruppen:** mehrere Landebahnen teilen sich Effekt-Sockets und Effekte. Auslöser und Effekte stehen nur einmal an der Komponente.
-- **Klappen:** Scharnier oder Schiene, bewegt ein Mesh beim Auslösen und schließt es wieder.
+- **Gruppen:** mehrere Landebahnen teilen sich Effekt-Sockets und Effekte. Auslöser, Effekte und Klappen stehen nur einmal an der Komponente.
+- **Klappen:** Scharnier oder Schiene. Das Mesh wählst du einmal, jede Gruppe nennt nur die Sockets, an denen es sitzt.
 - **Nur eigene Sockets:** Die Auswahllisten zeigen nur Sockets des Meshes, an dem die Komponente hängt.
 
 ## So funktioniert es
@@ -23,13 +23,16 @@ flowchart LR
     subgraph K["einmal an der Komponente"]
         T["Triggers<br/>z. B. Takeoff"]
         E["Effects<br/>Dampf, Wasser"]
+        MO["Motions<br/>Klappe, ein Mesh"]
     end
     T --> G1["Gruppe West<br/>Runway_09, Runway_10"]
     T --> G2["Gruppe Ost<br/>Runway_27, Runway_28"]
-    G1 --> M["Klappe<br/>öffnet"]
+    G1 --> M1(("Hinge_West"))
+    G2 --> M2(("Hinge_East"))
     G1 -- "StartDelay" --> S1(("FX_West"))
     G2 -- "StartDelay" --> S2(("FX_East"))
     E -.-> S1 & S2
+    MO -.-> M1 & M2
 ```
 
 | Auslöser | Gruppe ist aktiv | Effekt mit Laufzeit 0 |
@@ -71,7 +74,7 @@ flowchart LR
 | **Effekte: Gruppen, Sockets und Verzögerung** `fx_core` | ✓ | `Triggers`, `Effects`, `Groups`, `SocketAxes`, `TriggerGroup`, `StartGroup`, `EndGroup`, `SetGroupEnabled`, `StopEffects`, `IsGroupActive`, Events `OnGroupStarted`, `OnGroupEnded`, Ausgaben `ActiveGroups`, `RunningEffectCount` |
 | **Effekte: Auslöser aus Werten** `fx_value` | ✓ | Auslöser *Value* mit Bedingung, Quelle und Vergleichswert |
 | **Effekte: Auslöser Landebahnen** `fx_runway` | ✓ | Auslöser *Runway*, `Runways` pro Gruppe, `RunwaySocketPattern`, `TriggerRunway` |
-| **Effekte: Klappen und bewegte Teile** `fx_motion` | ✓ | `Motions` pro Gruppe, `bPhysicsNeutralParts`, `CloseMotions`, `GetMotionProgress` |
+| **Effekte: Klappen und bewegte Teile** `fx_motion` | ✓ | `Motions`, `MotionSockets` pro Gruppe, `bPhysicsNeutralParts`, `CloseMotions`, `GetMotionProgress` |
 | **Effekte: Debug und Konsolenbefehle** `fx_debug` | ✓ | `LogEffectGroups()`, `LogEffectSockets()`, Befehle unten, CVar `bcs.Effect.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -87,10 +90,11 @@ flowchart LR
 | Laufzeit und Nachlaufzeit | `EffectActorLifeSpan` (0 = solange der Auslöser dauert), `EffectLingerTime` (2 s) | *Effects › Effects* |
 | Landebahnen zusammenfassen | `Runways` (leer = alle Bahnen des Meshes) | *Effects › Groups* |
 | Ort der Effekte | `EffectSockets` (leer = an der Komponente) | *Effects › Groups* |
-| eine Gruppe macht etwas anderes | `bOwnTriggers`, `bOwnEffects` (aus) | *Effects › Groups* |
+| eine Gruppe macht etwas anderes | `bOwnTriggers`, `bOwnEffects`, `bOwnMotions` (aus) | *Effects › Groups* |
 | nicht zu oft auslösen | `RetriggerPause` (0 s) | *Effects › Groups* |
 | teure Effekte begrenzen | `MaxEffectActors` (0 = unbegrenzt, pro Socket) | *Effects › Effects* |
-| Klappe oder Teil bewegen | `Motions` | *Effects › Groups* |
+| Klappe oder Teil bewegen | `Motions` › `Mesh` (leer) | *Effects › Motions* |
+| Ort der Klappen | `MotionSockets` (leer = nichts bewegt sich) | *Effects › Groups* |
 | Effekt zeigt in die falsche Richtung | `SocketAxes` (Blender-Export) | *Sockets* |
 
 ## Konsole und Debug
