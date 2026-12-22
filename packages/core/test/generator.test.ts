@@ -52,6 +52,139 @@ describe('Snapshots', () => {
   });
 });
 
+describe('Preset Effekt-Komponente', () => {
+  const gen = (off: string[] = []) => {
+    let spec = createClass(catalog, 'effect', 'EffectComponent');
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return {
+      h: file(r.files, 'Generated/EffectComponentBase.h'),
+      cpp: file(r.files, 'Generated/EffectComponentBase.cpp'),
+      shared: file(r.files, 'Generated/BCS_SharedTypes.h'),
+    };
+  };
+
+  it('teilt Auslöser und Effekte zwischen Gruppen, eine Gruppe nimmt mehrere Landebahnen', () => {
+    const { h, shared } = gen();
+    expect(h).toContain('TArray<FEffectTrigger> Triggers;');
+    expect(h).toContain('TArray<FEffectTimedEffect> Effects;');
+    expect(h).toContain('TArray<FEffectGroup> Groups;');
+    const group = shared.slice(shared.indexOf('FEffectGroup\n'));
+    expect(group).toMatch(/GetOptions="GetRunwayOptions"\)\)\s+TArray<FName> Runways;/);
+    expect(group).toMatch(/GetOptions="GetEffectSocketOptions"\)\)\s+TArray<FName> EffectSockets;/);
+    expect(group).toContain('bool bOwnEffects = false;');
+  });
+
+  it('bietet nur Sockets des Meshes an, an dem die Komponente hängt', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('for (USceneComponent* Parent = GetAttachParent(); Parent; Parent = Parent->GetAttachParent())');
+    expect(cpp).toContain('for (const FName& Socket : Carrier->GetAllSocketNames())');
+  });
+
+  it('lässt abgeschaltete Bausteine ohne Reste weg', () => {
+    const { h, cpp, shared } = gen(['fx_value', 'fx_runway', 'fx_motion']);
+    const all = h + cpp + shared;
+    for (const word of ['IBcsAircraft', 'BcsTerminal', 'Runway', 'Motion', 'Hinge']) expect(all, word).not.toContain(word);
+    expect(shared).toContain('EEffectTriggerType Type = EEffectTriggerType::Manual;');
+  });
+
+  it('startet Gruppen ohne Auslöser mit dem Actor, auch ohne die Auslöser-Bausteine', () => {
+    for (const { cpp } of [gen(), gen(['fx_value', 'fx_runway'])]) {
+      expect(cpp).toMatch(/if \(List\.Num\(\) == 0\)\s+\{[^}]*OutCauses\.Add\(Existence\);/);
+      expect(cpp).toMatch(/if \(Groups\.Num\(\) == 0 && Effects\.Num\(\) > 0\)/);
+    }
+  });
+
+  it('nimmt das Mesh einer Klappe einmal und setzt es an jeden Bewegungs-Socket der Gruppen', () => {
+    const { h, cpp, shared } = gen();
+    expect(h).toContain('TArray<FEffectMotion> Motions;');
+    const motion = shared.slice(shared.indexOf('FEffectMotion\n'), shared.indexOf('FEffectGroup\n'));
+    expect(motion).toContain('TObjectPtr<UStaticMesh> Mesh = nullptr;');
+    expect(motion).not.toContain('FName Socket;');
+    const group = shared.slice(shared.indexOf('FEffectGroup\n'));
+    expect(group).toMatch(/GetOptions="GetEffectSocketOptions"\)\)\s+TArray<FName> MotionSockets;/);
+    expect(group).toContain('bool bOwnMotions = false;');
+    expect(cpp).toContain('for (const FName& Socket : Groups[GroupIndex].MotionSockets)');
+    expect(cpp).toContain('Placed->SetStaticMesh(Config.Mesh);');
+  });
+
+  it('setzt Klappen auf Wunsch an die Kreuzung von Landebahn und Scharnier-Linie, je Bahn einzeln ausgelöst', () => {
+    const { cpp, shared } = gen();
+    const group = shared.slice(shared.indexOf('FEffectGroup\n'));
+    for (const field of ['float MotionHeightOffset = 0.f;', 'bool bMotionAtCrossing = false;', 'bool bMotionPerRunway = false;']) expect(group).toContain(field);
+    expect(cpp).toContain('Place.Location = SocketWorld.GetLocation() + Line * Distance + Height;');
+    expect(cpp).toContain('StartMotions(Index, Places, false);');
+    // Ohne Landebahnen bleibt nur der Socket mit Höhe
+    const off = gen(['fx_runway']);
+    expect(off.shared + off.cpp).not.toMatch(/bMotionAtCrossing|GetRunwayOptions/);
+    expect(off.shared).toContain('float MotionHeightOffset = 0.f;');
+  });
+
+  it('erkennt jeden Start, auch ohne Startlauf, und nennt im Log, welche Gruppen er auslöst', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('const bool bStarts = Flight.bStarting && Trigger.RunwayEvent == EEffectRunwayEvent::Takeoff;');
+    expect(cpp).toContain('LogFlightStart(*Plane, Status, Flight.StartSocket);');
+    expect(cpp).toContain('has NO Takeoff trigger');
+  });
+
+  it('löst aus, sobald eine Landebahn im Terminal gewählt ist', () => {
+    const { cpp, shared } = gen();
+    expect(shared).toContain('\tSelected UMETA(');
+    expect(cpp).toContain('if (AirportInterface->IsBcsRunwaySelected(Runway))');
+  });
+
+  it('schließt die Kamera aus, weil beide Socket-Achsen haben', () => {
+    expect(enableFeature(catalog, createClass(catalog, 'effect', 'EffectComponent'), 'cam').blocked).toBeTruthy();
+  });
+});
+
+describe('Landebahn wählen und abwählen', () => {
+  it('nimmt eine gewählte Landebahn beim zweiten Klick zurück und meldet die Auswahl an den Flughafen', () => {
+    const r = generateProject(catalog, project(createTerminalContent(catalog, 'tc_atc', 'TerminalTowerContent')));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/TerminalTowerContentBase.cpp');
+    expect(cpp).toContain('ClickRunway(StartRunways[Flight]);');
+    expect(cpp).toContain('DeselectRunway(Back);');
+    // Sonst ginge die Wahl einer zweiten Bahn sofort wieder verloren
+    expect(cpp).toMatch(/PickedRunway = Runway;\n[^\n]*\n\tbPickedRunwayQueued = false;/);
+    expect(cpp).not.toContain('if (!(bQueued && bOneFlightPerRunway))');
+    expect(cpp).toContain('AirportInterface->SetBcsSelectedRunways(this, Selected);');
+    expect(cpp).toContain('GetRunwayStarts(PickedRunway) > PickedRunwayStarts');
+    expect(cpp).toContain('TEXT("bcs.TerminalTower.DeselectRunway")');
+  });
+
+  it('führt die gewählten Landebahnen an der Flughafen-Komponente, auch ohne Terminal', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'airport', 'AirportComponent')));
+    expect(errors(r)).toEqual([]);
+    expect(file(r.files, 'Generated/AirportComponentBase.h')).toContain('bool SelectRunway(FName Airport, FName Socket, bool bSelect);');
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('TEXT("bcs.Airport.Select")');
+    // Der Start hebt die Auswahl sofort auf, sonst blieben Klappen offen
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toMatch(/::StartBcsRunwayCooldown\([\s\S]*Entry\.Selected\.RemoveAll[\s\S]*\+\+Start\.Count/);
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('selection taken back from');
+    // Ohne passende Bahn nie stumm
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('but the airport does not have this runway');
+  });
+
+  it('meldet den Start vom Flugzeug selbst, egal wer es startet', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'aircraft', 'TransportAircraft')));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/TransportAircraftBase.cpp');
+    expect(cpp).toMatch(/if \(bNeedsStartAirport\)\n\t\{\n\t\tReportStart\(\);/);
+    expect(cpp).toContain('AirportInterface->StartBcsRunwayCooldown(FlightPlan.StartRunway);');
+  });
+
+  it('lässt nach dem Start keinen wartenden Flug die Landebahn weiter wählen', () => {
+    const r = generateProject(catalog, project(createTerminalContent(catalog, 'tc_atc', 'TerminalTowerContent')));
+    const cpp = file(r.files, 'Generated/TerminalTowerContentBase.cpp');
+    // Derselbe Klick in einer zweiten Warteschlange ohne gemeinsamen Tag
+    expect(cpp).toContain('DropPickCopies(Flight.PickSerial);');
+    expect(cpp).toContain('Leader->Flights[Added].PickSerial = ReceivingSerial;');
+    expect(cpp).toContain('Flight.StartsBefore = GetRunwayStarts(StartRunway);');
+    expect(cpp).toContain('if (IsFlightSelecting(Index))');
+  });
+});
+
 describe('Preset Health', () => {
   const gen = (ids: string[], off: string[] = []) => {
     let spec = createClass(catalog, 'health', 'HullHealthComponent');
@@ -1222,8 +1355,8 @@ describe('Terminal-Inhalt Flugzeugliste', () => {
     for (const f of r.files) if (/\.(h|cpp)$/.test(f.path)) expect(/[^\x00-\x7F]/.test(f.content), f.path).toBe(false);
   });
 
-  it('Flugzeug, Flughafen, Tower und Liste teilen denselben Stand der Flugverkehr-Typen', () => {
-    const codes = ['ac_core', 'ap_core', 'tc_atc', 'tc_aircraft'].map((id) => catalog.features.find((f) => f.id === id)!.slots.sharedTypes!.find((t) => t.key === 'BcsAirTraffic')!.code);
+  it('Flugzeug, Flughafen, Tower, Liste und Effekt-Komponente teilen denselben Stand der Flugverkehr-Typen', () => {
+    const codes = ['ac_core', 'ap_core', 'tc_atc', 'tc_aircraft', 'fx_runway'].map((id) => catalog.features.find((f) => f.id === id)!.slots.sharedTypes!.find((t) => t.key === 'BcsAirTraffic')!.code);
     expect(new Set(codes).size).toBe(1);
   });
 

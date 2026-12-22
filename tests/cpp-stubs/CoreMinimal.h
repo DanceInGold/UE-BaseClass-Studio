@@ -243,6 +243,7 @@ struct FTransform
 	FVector GetLocation() const { return FVector(); }
 	FQuat GetRotation() const { return FQuat(); }
 	FVector TransformVectorNoScale(const FVector& V) const { return V; }
+	FVector InverseTransformVector(const FVector& V) const { return V; }
 	FVector InverseTransformVectorNoScale(const FVector& V) const { return V; }
 	FVector TransformPosition(const FVector& V) const { return V; }
 	FVector InverseTransformPosition(const FVector& V) const { return V; }

@@ -15,8 +15,8 @@ UE-BaseClass-Studio/
 │   └── mock-plugin/          @bcs/mock-plugin: spielt das Unreal-Plugin, für Entwicklung und Tests
 ├── presets/
 │   ├── schema/               JSON-Schemas für Presets und Bausteine
-│   ├── themes/               *.preset.json  (7 Themen-Presets)
-│   └── bausteine/            *.baustein.json (31 Bausteine)
+│   ├── themes/               *.preset.json  (18 Themen-Presets)
+│   └── bausteine/            *.baustein.json (91 Bausteine)
 ├── examples/spacegame/       Beispiel-Arbeitsstand (.bcsproj) und Workspace-Schnappschuss
 ├── tests/
 │   ├── snapshots/            Erwartete Generator-Ausgaben, eine Datei pro erzeugter Datei
