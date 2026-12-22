@@ -646,7 +646,7 @@ describe('Preset Terminal', () => {
     expect(cpp).toContain('BcsQueueCall::CallWithoutParameters(Turret, BlockReasonFunction, nullptr, &Blocked)');
     expect(cpp).toContain('TickQueue(DeltaTime);');
     // Solange die Warteschlange läuft, geht eine neue Auswahl nicht ans Turmsystem
-    expect(cpp).toContain('if (bAutoHandOver && !bQueueRunning)');
+    expect(cpp).toContain('if (bAutoHandOver && !bSelectionFromSync && !bQueueRunning)');
     for (const cmd of ['Queue', 'QueueAdd', 'QueueRun', 'QueueStop', 'QueueMove', 'QueueSet', 'QueueRemove', 'QueueClear']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
     const without = gen(['tm_queue']);
     expect(without.cpp).not.toContain('bQueueRunning');

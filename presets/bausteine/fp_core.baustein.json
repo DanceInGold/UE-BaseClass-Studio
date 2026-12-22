@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "fp_core",
   "label": "Ego-Perspektive: Kamera, Laufen, Umsehen, Springen, Sprinten",
   "beschreibung": "First-Person-Spielfigur mit Kamera auf Augenhöhe. Laufen, Umsehen, Springen und Sprinten als generierte Input Actions (WASD, Maus, Leertaste, Shift nur als Standard in den Assets). Die Eingaben werden gebunden, sobald ein Spieler die Figur possesst, und ruhen, solange ein Terminal-Platz oder die Drohne aktiv ist.",
@@ -68,7 +68,8 @@
       "GameFramework/Controller.h"
     ],
     "forward": [
-      "UCameraComponent"
+      "UCameraComponent",
+      "UPrimitiveComponent"
     ],
     "publicProperties": [
       "/** First person camera at eye height. */\nUPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category=\"Character\")\nTObjectPtr<UCameraComponent> FirstPersonCamera;",
@@ -77,7 +78,8 @@
       "/** Multiplies the look input. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Camera\", meta=(ClampMin=\"0\"))\nfloat LookSensitivity = 1.f;"
     ],
     "publicFunctions": [
-      "/** True while a terminal station or the drone has the input. */\nUFUNCTION(BlueprintPure, Category=\"Character\")\nbool IsCharacterInputBlocked() const;"
+      "/** True while a terminal station or the drone has the input. */\nUFUNCTION(BlueprintPure, Category=\"Character\")\nbool IsCharacterInputBlocked() const;",
+      "/** The component the character walks on, e.g. the deck of a ship. Read from the floor of the character movement, so it builds on every engine version (GetMovementBase is deprecated from UE 5.8). Null while falling. */\nUPrimitiveComponent* GetBcsMovementBase() const;"
     ],
     "protectedFunctions": [
       "virtual void NotifyControllerChanged() override;",
@@ -102,7 +104,8 @@
       "void {{Class}}::OnJumpStarted(const FInputActionValue& Value)\n{\n\tif (!IsCharacterInputBlocked())\n\t{\n\t\tJump();\n\t}\n}",
       "void {{Class}}::OnJumpCompleted(const FInputActionValue& Value)\n{\n\tStopJumping();\n}",
       "void {{Class}}::OnSprintStarted(const FInputActionValue& Value)\n{\n\tGetCharacterMovement()->MaxWalkSpeed = SprintSpeed;\n}",
-      "void {{Class}}::OnSprintCompleted(const FInputActionValue& Value)\n{\n\tGetCharacterMovement()->MaxWalkSpeed = WalkSpeed;\n}"
+      "void {{Class}}::OnSprintCompleted(const FInputActionValue& Value)\n{\n\tGetCharacterMovement()->MaxWalkSpeed = WalkSpeed;\n}",
+      "UPrimitiveComponent* {{Class}}::GetBcsMovementBase() const\n{\n\tconst UCharacterMovementComponent* Movement = GetCharacterMovement();\n\treturn Movement && Movement->CurrentFloor.IsWalkableFloor() ? Movement->CurrentFloor.HitResult.GetComponent() : nullptr;\n}"
     ]
   },
   "eingabeGruppen": [

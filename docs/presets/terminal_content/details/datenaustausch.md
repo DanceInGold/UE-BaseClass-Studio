@@ -47,18 +47,18 @@ Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste und Anzeigen haben die g
 | Regel | Wirkung |
 |---|---|
 | eine Zeile in `Exchange Inputs` findet mehrere Bildschirme | alle zählen. Der Bildschirm, der sich zuletzt geändert hat, gewinnt |
-| Inhalte desselben Blueprints auf Bildschirmen mit gemeinsamem Tag (Actor oder Widget Component) | bilden eine Gruppe und gleichen sich ab. Was abgeglichen wird, bestimmt der Inhaltstyp, z. B. die [Tower-Warteschlange](tower-startbahnen.md#mehrere-bildschirme) |
+| Inhalte desselben Blueprints, deren Widget Components einen gemeinsamen Tag haben | bilden eine Gruppe und gleichen sich ab. Actor-Tags zählen nicht, sonst wäre z. B. jeder Bildschirm mit `Ship` in einer Gruppe. Was abgeglichen wird, bestimmt der Inhaltstyp, z. B. die [Tower-Warteschlange](tower-startbahnen.md#mehrere-bildschirme) |
 
 | Einstellung (*Content › Exchange*) | Standard | |
 |---|---|---|
-| `bSyncSameTag` | an | Abgleich mit gleichem Tag |
+| `bSyncSameTag` | an | Abgleich mit gleichem Tag an der Widget Component |
 | `SyncTag` | leer | eigene Gruppe statt der Tags des Bildschirms |
 
 Was abgeglichen wird:
 
 | Inhalt | abgeglichen | warum nicht mehr |
 |---|---|---|
-| alle | gewählter Kontakt (`Selection`): eine Wahl auf einem Terminal wählt ihn auf den anderen Terminals der Gruppe. Folgt dort `bAutoHandOver`, gehen auch deren Turmsysteme mit | |
+| alle | gewählter Kontakt (`Selection`): eine Wahl auf einem Terminal zeigt ihn auf den anderen Terminals der Gruppe | dort richtet er kein Turmsystem aus und wählt nichts im Erfassungssystem, auch mit `bAutoHandOver` und `bSyncDetection`. Das tun nur Wahlen auf dem Terminal selbst |
 | 🛫 Tower | eine gemeinsame Warteschlange, der älteste Inhalt startet die Flugzeuge | Ziel und Wartezeit wählt jeder Bildschirm selbst |
 | 🎯 Aufgaben | eine gemeinsame Aufgabenliste: die des Terminals mit dem ältesten Inhalt | Eintrag und Anzahl der neuen Aufgabe bleiben pro Bildschirm |
 | ✈️ Flugzeugliste | gewähltes Flugzeug | Bildlauf bleibt pro Bildschirm |

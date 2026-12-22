@@ -126,8 +126,9 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
 | Anzahl einer neuen Aufgabe, Schritt von - und + | `DefaultActivations` (5), `ActivationStep` (1) | *Queue* |
 | Flugzeug des Towers, Wartezeit eines neuen Flugs | `AircraftClass`, `DefaultDelay` (10 s), `DelayStep` (5 s) | *Tower* |
-| gleiche Inhalte auf Bildschirmen mit gleichem Tag abgleichen | `bSyncSameTag` (an), `SyncTag` ([mehr](details/datenaustausch.md#mehrere-bildschirme-mit-demselben-tag)) | *Content › Exchange* |
-| Tower-Raster: Abstand zwischen Gruppen, Namen nach Platz | `RunwayGroupColumns`, `RunwayGroupRows`, `RunwayGroupGap` (1.5), `AtcRunwayNameFormat` | *Tower › Runways*, *Tower › Texts* |
+| gleiche Inhalte auf Bildschirmen mit gleichem Tag (Widget Component) abgleichen | `bSyncSameTag` (an), `SyncTag` ([mehr](details/datenaustausch.md#mehrere-bildschirme-mit-demselben-tag)) | *Content › Exchange* |
+| Tower-Raster: Abstand zwischen Gruppen, Namen nach Platz | `RunwayGroupColumns`, `RunwayGroupRows`, `RunwayGroupGap` (1.5), `AtcRunwayNameFormat` |
+| Tower-Raster: Box je Flughafen, Reihenfolge, Knopfgröße, Bevel, Schriftgrößen für Name und Zustand | `bAirportBoxes`, `AirportBoxMargin`, `AirportBoxPadding`, `AirportBoxSpacing`, `AirportOrder`, `RunwayButtonWidth`, `RunwayButtonGap`, `RunwayButtonBevel`, `RunwayNameFontSize`, `RunwayStateFontSize` | *Tower › Runways* | *Tower › Runways*, *Tower › Texts* |
 | Tower: Startbahn-Raster und Warteschlange in zwei Fenstern | `AtcView`, `RunwayColumns` (4), `AirportRunwayColumns`, `bAddFlightOnRunway` (an) | *Tower*, *Tower › Runways* |
 | Tower: jede Startbahn mehrmals in die Warteschlange | `bOneFlightPerRunway` (an) aus | *Tower* |
 | Tower: Zielflughafen von einem anderen Bildschirm | `DestinationSourceTag`, `DestinationSourceName`, `DestinationField` (`DestinationAirport`) | *Tower › Destination* |

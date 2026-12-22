@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "fp_platform",
   "label": "Laufen auf fahrendem Schiff",
   "beschreibung": "Damit die Figur auf einem fahrenden, krängenden Schiff ruhig steht: Bewegung und Kamera rechnen nach der Physik (kein Ruckeln auf einem simulierten Rumpf), die Figur dreht mit dem Schiff mit, und die Kamera neigt sich auf Wunsch mit Krängen und Stampfen des Decks. Funktioniert mit Physik (Water-Plugin) und mit der kinematischen Schiffsbewegung. Die Figur schubst keine Physik-Objekte an, auch nicht den simulierten Rumpf (abschaltbar mit bPushPhysicsObjects).",
@@ -42,7 +42,7 @@
       "/** The character pushes simulated objects when walking into or standing on them. Off by default, so the character never moves the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bPushPhysicsObjects = false;"
     ],
     "publicFunctions": [
-      "/** The component the character stands on, e.g. the hull. */\nUFUNCTION(BlueprintPure, Category=\"Character|Ship\")\nUPrimitiveComponent* GetStandingOn() const { return GetMovementBase(); }"
+      "/** The component the character stands on, e.g. the hull. */\nUFUNCTION(BlueprintPure, Category=\"Character|Ship\")\nUPrimitiveComponent* GetStandingOn() const { return GetBcsMovementBase(); }"
     ],
     "protectedProperties": [
       "FQuat DeckTilt = FQuat::Identity;"
@@ -55,7 +55,7 @@
       "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\t// The tick sets the camera rotation itself: control rotation plus deck tilt\n\tFirstPersonCamera->bUsePawnControlRotation = false;\n}"
     ],
     "tick": [
-      "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\tFQuat Target = FQuat::Identity;\n\tif (const UPrimitiveComponent* Base = GetMovementBase())\n\t{\n\t\tconst FRotator BaseRotation = Base->GetComponentRotation();\n\t\t// Roll and pitch of the deck without its heading\n\t\tconst FQuat Tilt = BaseRotation.Quaternion() * FRotator(0.0, BaseRotation.Yaw, 0.0).Quaternion().Inverse();\n\t\tTarget = FQuat::Slerp(FQuat::Identity, Tilt, DeckTiltFactor);\n\t}\n\tDeckTilt = FQuat::Slerp(DeckTilt, Target, FMath::Clamp(DeltaTime * DeckTiltSmoothing, 0.f, 1.f));\n\tconst FRotator View = Controller ? Controller->GetControlRotation() : GetActorRotation();\n\tFirstPersonCamera->SetWorldRotation(DeckTilt * View.Quaternion());\n}"
+      "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\tFQuat Target = FQuat::Identity;\n\tif (const UPrimitiveComponent* Base = GetBcsMovementBase())\n\t{\n\t\tconst FRotator BaseRotation = Base->GetComponentRotation();\n\t\t// Roll and pitch of the deck without its heading\n\t\tconst FQuat Tilt = BaseRotation.Quaternion() * FRotator(0.0, BaseRotation.Yaw, 0.0).Quaternion().Inverse();\n\t\tTarget = FQuat::Slerp(FQuat::Identity, Tilt, DeckTiltFactor);\n\t}\n\tDeckTilt = FQuat::Slerp(DeckTilt, Target, FMath::Clamp(DeltaTime * DeckTiltSmoothing, 0.f, 1.f));\n\tconst FRotator View = Controller ? Controller->GetControlRotation() : GetActorRotation();\n\tFirstPersonCamera->SetWorldRotation(DeckTilt * View.Quaternion());\n}"
     ]
   }
 }

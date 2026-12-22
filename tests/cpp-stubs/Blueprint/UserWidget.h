@@ -95,6 +95,13 @@ public:
 	bool IsDesignTime() const { return false; }
 	/** Wie in Unreal: jedes Widget hat einen Member Slot. Ein Parameter oder eine lokale Variable Slot verdeckt ihn (C4458). */
 	TObjectPtr<UPanelSlot> Slot;
+	/** Weitere Member von UWidget, die eine lokale Variable gleichen Namens verdeckt (MSVC C4458). */
+	ESlateVisibility Visibility = ESlateVisibility::Visible;
+	float RenderOpacity = 1.f;
+	FText ToolTipText;
+	FVector2D RenderTransformPivot;
+	bool bIsVolatile = false;
+	bool bIsEnabled = true;
 private:
 	FGeometry CachedGeometry;
 };
@@ -113,6 +120,14 @@ public:
 	const FLinearColor& GetColorAndOpacity() const { return ColorAndOpacity; }
 	FLinearColor ColorAndOpacity;
 	TObjectPtr<UWidgetTree> WidgetTree;
+	/** Weitere Member von UUserWidget, die eine lokale Variable gleichen Namens verdeckt (MSVC C4458), z. B. Padding. */
+	FMargin Padding;
+	FLinearColor ForegroundColor;
+	int32 Priority = 0;
+	bool bIsFocusable = false;
+	bool bStopAction = false;
+	TObjectPtr<UWidget> DesiredFocusWidget;
+	TObjectPtr<UObject> InputComponent;
 protected:
 	virtual void NativeOnInitialized() {}
 	virtual void NativeConstruct() {}
