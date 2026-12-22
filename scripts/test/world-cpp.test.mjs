@@ -44,7 +44,7 @@ function build() {
 }
 const exe = build();
 const skip = exe ? false : 'kein C++-Compiler';
-const ask = (lines) => execFileSync(exe, [mapFile], { input: `${lines.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n');
+const ask = (lines) => execFileSync(exe, [mapFile], { input: `${lines.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split(/\r?\n/);
 
 /** Feste Zufallsfolge, damit ein Fehlschlag wiederholbar ist. */
 function random(seed) {
