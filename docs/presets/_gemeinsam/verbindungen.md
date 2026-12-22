@@ -48,6 +48,8 @@ flowchart LR
 | Terminal-Inhalt oder eigener Bildschirm | jeder Terminal-Inhalt | Actors über Kanäle, z. B. `Selection`, `Destination`, `Actor` | `ExchangeInputs` am nehmenden Inhalt ([Datenaustausch](../terminal_content/details/datenaustausch.md)) |
 | beliebiger Bildschirm | Tower-Terminal | Zielflughafen als Actor | `DestinationSourceTag` am Tower, Quelle mit Schnittstelle `BcsDestinationSource` oder Variable `DestinationAirport` |
 | Flugzeug | Flugzeugliste | Phase, Tempo, Höhe, Start, Ziel, Entfernung | nichts nötig, findet jedes Flugzeug im Level ([mehr](../terminal_content/details/flugzeugliste.md)) |
+| jede Klasse mit Ausgaben | Effekt-Komponente | ein Wert mit Bedingung | `Triggers`, `Type` *Value* ([mehr](../effect/details/ausloeser.md)) |
+| Flugzeug, Flughafen | Effekt-Komponente | Flugphase mit Landebahn, Cooldown und Auswahl der Bahn | `Triggers`, `Type` *Runway*, dazu `Runways` je Gruppe |
 | Systeme | Energie | Last | `RegisterLoad(Delta)`, Höhe über `PowerDraw` am System |
 
 ## Beispiel: Schiff mit Brücke

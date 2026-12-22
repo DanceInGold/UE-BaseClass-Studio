@@ -23,9 +23,25 @@ struct FActorSpawnParameters
 /** In Unreal aus Engine/EngineBaseTypes.h. */
 enum ENetMode : int { NM_Standalone, NM_DedicatedServer, NM_ListenServer, NM_Client };
 
+/** Wie in Unreal: DECLARE_MULTICAST_DELEGATE_OneParam(FOnActorSpawned, AActor*), hier nur der Teil für AddOnActorSpawnedHandler. */
+struct FOnActorSpawned
+{
+	struct FDelegate
+	{
+		template <typename UserClass, typename MemberOwner>
+		static FDelegate CreateUObject(UserClass* Object, void (MemberOwner::*Method)(AActor*))
+		{
+			static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Handler gehört nicht zur Klasse");
+			return FDelegate();
+		}
+	};
+};
+
 class UWorld : public UObject
 {
 public:
+	FDelegateHandle AddOnActorSpawnedHandler(const FOnActorSpawned::FDelegate& InHandler) const { return FDelegateHandle(); }
+	void RemoveOnActorSpawnedHandler(FDelegateHandle InHandle) const {}
 	ENetMode GetNetMode() const { return NM_Standalone; }
 	FTimerManager& GetTimerManager() const;
 	double GetTimeSeconds() const { return 0.0; }
