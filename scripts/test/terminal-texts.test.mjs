@@ -25,6 +25,8 @@ function shownLiterals(definition) {
   // …Name() mit const TCHAR* liefert englische Namen fürs Log und als Ersatz, wenn ein Text fehlt
   const head = definition.split('\n')[0];
   if (/^\S.*::(Log|Describe)\w*\(/.test(head) || /^const TCHAR\* .*::\w+Name\(/.test(head)) return found;
+  // Konsolenbefehle: Name und Hilfe stehen nur in der Konsole
+  if (/^#if !UE_BUILD_SHIPPING\nstatic FAuto/.test(definition)) return found;
   let inLog = false;
   for (const line of definition.split('\n')) {
     // UE_LOG über mehrere Zeilen: bis zum Semikolon am Zeilenende

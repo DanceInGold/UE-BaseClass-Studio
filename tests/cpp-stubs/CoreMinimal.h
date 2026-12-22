@@ -296,6 +296,7 @@ struct FLinearColor
 	float R = 0, G = 0, B = 0, A = 1;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	struct FColor ToFColor(bool bSRGB) const;
 };
 
 struct FColor
@@ -312,6 +313,7 @@ struct FColor
 	static const FColor Yellow;
 	static const FColor Magenta;
 };
+inline FColor FLinearColor::ToFColor(bool bSRGB) const { return FColor(); }
 inline const FColor FColor::Magenta;
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;

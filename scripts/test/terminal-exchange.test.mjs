@@ -13,8 +13,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dir = join(root, 'presets', 'bausteine');
 const doc = readFileSync(join(root, 'docs', 'presets', 'terminal_content', 'details', 'datenaustausch.md'), 'utf8');
 
-/** Kein Inhalt, nur Gerüst und Konsole. */
-const skip = new Set(['tc_core', 'tc_debug']);
+/** Kein Inhalt: Gerüst und Konsole, dazu die Seekarte als Zusatz zur Kontaktkarte, deren Kanäle für beide gelten. */
+const skip = new Set(['tc_core', 'tc_debug', 'tc_chart']);
 /**
  * Inhalte, die nur die gemeinsamen Kanäle brauchen (Actor, Selection, HandedOver). Wer hier einen Typ einträgt,
  * begründet es: Er zeigt nur Werte des Actors und hat nichts Eigenes zu geben oder zu nehmen.

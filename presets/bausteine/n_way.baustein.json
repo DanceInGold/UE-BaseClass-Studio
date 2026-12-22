@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "n_way",
   "label": "Wegpunkte",
   "beschreibung": "Liste von Wegpunkten, schaltet bei Ankunft weiter.",
@@ -36,6 +36,18 @@
     }
   ],
   "slots": {
+    "interfaces": [
+      "IBcsWorldShift"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsWorldShift",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "UINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsWorldShift : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/**\n * For classes that remember places in the world, e.g. waypoints. The world system calls it when it moved their actor\n * once around the world at 180 degrees. Add Offset to every remembered place.\n */\nclass {{Api}} IBcsWorldShift\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual void OnBcsWorldShifted(const FVector& Offset) = 0;\n};"
+      }
+    ],
     "publicProperties": [
       "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Navigation\")\nTArray<FVector> Waypoints;",
       "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Navigation\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat AcceptRadius = {{param.acceptRadius}};",
@@ -43,6 +55,7 @@
     ],
     "publicFunctions": [
       "UFUNCTION(BlueprintCallable, Category=\"Navigation\")\nvoid AdvanceWaypoint();",
+      "/** The world system moved this actor once around the world: remembered places move along. */\nvirtual void OnBcsWorldShifted(const FVector& Offset) override;",
       "UFUNCTION(BlueprintPure, Category=\"Navigation\")\nfloat GetDistanceToWaypoint() const;"
     ],
     "tick": [
@@ -50,6 +63,7 @@
     ],
     "definitions": [
       "void {{Class}}::AdvanceWaypoint()\n{\n\tif (Waypoints.Num() > 0)\n\t{\n\t\tCurrentWaypoint = (CurrentWaypoint + 1) % Waypoints.Num();\n\t}\n}",
+      "void {{Class}}::OnBcsWorldShifted(const FVector& Offset)\n{\n\tfor (FVector& Waypoint : Waypoints)\n\t{\n\t\tWaypoint += Offset;\n\t}\n}",
       "float {{Class}}::GetDistanceToWaypoint() const\n{\n\treturn Waypoints.IsValidIndex(CurrentWaypoint) ? FVector::Dist({{Location}}, Waypoints[CurrentWaypoint]) : -1.f;\n}"
     ]
   },
