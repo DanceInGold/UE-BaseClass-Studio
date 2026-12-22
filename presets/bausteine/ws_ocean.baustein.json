@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "ws_ocean",
-  "label": "Weltsystem: Ozean mitnehmen",
-  "beschreibung": "Hält Water Body Ocean und Water Zone unter dem Schiff, damit das Meer nie aufhört und Buoyancy überall Wasser findet. Findet die Actors über ihren Klassennamen, das Water-Plugin ist keine Pflicht. Versetzt wird in großen Schritten, die Wellen hängen an der Weltposition und laufen dabei weiter.",
+  "label": "Weltsystem: Ozean und Himmel mitnehmen",
+  "beschreibung": "Hält Water Body Ocean und Water Zone unter dem Schiff, damit das Meer nie aufhört und Buoyancy überall Wasser findet. Findet die Actors über ihren Klassennamen, das Water-Plugin ist keine Pflicht. Versetzt wird in großen Schritten, die Wellen hängen an der Weltposition und laufen dabei weiter. Nimmt auch die Sky Atmosphere mit: Sie hängt sonst am Weltursprung, und weit weg davon läge das Schiff rechnerisch im Weltraum.",
   "gruppe": "thema",
   "grundtypen": [
     "Actor"
@@ -29,25 +29,33 @@
   ],
   "ausgaben": [],
   "slots": {
+    "forward": [
+      "USkyAtmosphereComponent"
+    ],
     "includesCpp": [
+      "Components/SkyAtmosphereComponent.h",
       "EngineUtils.h",
       "UObject/Class.h"
     ],
     "publicProperties": [
       "/** Moves the ocean along with the ship. Off: you place an ocean that is big enough yourself. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\")\nbool bFollowWithOcean = true;",
-      "/** The ocean moves in steps of this size, so it does not rebuild all the time. Keep it well below half the size of the ocean. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\", meta=(ClampMin=\"100\", Units=\"cm\"))\ndouble OceanStep = {{param.step}};",
-      "/** Actors of these classes or their children move along. Compared by class name without prefix. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\", AdvancedDisplay)\nTArray<FName> OceanClasses = { TEXT(\"WaterZone\"), TEXT(\"WaterBodyOcean\") };"
+      "/** Ocean and sky move in steps of this size, so they are not rebuilt all the time. Keep it well below half the size of the ocean. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\", meta=(ClampMin=\"100\", Units=\"cm\"))\ndouble OceanStep = {{param.step}};",
+      "/** Actors of these classes or their children move along. Compared by class name without prefix. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\", AdvancedDisplay)\nTArray<FName> OceanClasses = { TEXT(\"WaterZone\"), TEXT(\"WaterBodyOcean\") };",
+      "/** Moves the planet of the sky atmosphere along with the ship. Off: far from the origin the ship is above the curved planet, and the sky turns black. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World|Ocean\")\nbool bFollowWithSky = true;"
     ],
     "publicFunctions": [
-      "/** Searches the ocean actors again, e.g. after one was spawned. */\nUFUNCTION(BlueprintCallable, Category=\"World|Ocean\")\nint32 FindOceanActors();"
+      "/** Searches the ocean and sky actors again, e.g. after one was spawned. Returns the number of ocean actors. */\nUFUNCTION(BlueprintCallable, Category=\"World|Ocean\")\nint32 FindOceanActors();"
     ],
     "protectedProperties": [
       "/** Ocean actors. Their place relative to the step they belong to stays. */\nTArray<TWeakObjectPtr<AActor>> OceanActors;",
       "TArray<FVector> OceanOffsets;",
-      "FVector OceanCenter = FVector::ZeroVector;"
+      "FVector OceanCenter = FVector::ZeroVector;",
+      "/** Sky atmospheres that move along. The planet top is at their place. */\nTArray<TWeakObjectPtr<USkyAtmosphereComponent>> SkyComponents;",
+      "TArray<FVector> SkyOffsets;"
     ],
     "protectedFunctions": [
-      "void UpdateOcean();"
+      "void UpdateOcean();",
+      "/** Takes over the sky atmosphere of an actor, if it has one. */\nvoid AddSky(const AActor* Actor);"
     ],
     "beginPlay": [
       "FindOceanActors();"
@@ -56,8 +64,9 @@
       "UpdateOcean();"
     ],
     "definitions": [
-      "int32 {{Class}}::FindOceanActors()\n{\n\tOceanActors.Reset();\n\tOceanOffsets.Reset();\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tAActor* Actor = *It;\n\t\tif (!Actor || !Actor->GetRootComponent())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (const UClass* Type = Actor->GetClass(); Type; Type = Type->GetSuperClass())\n\t\t{\n\t\t\tif (OceanClasses.Contains(Type->GetFName()))\n\t\t\t{\n\t\t\t\tOceanActors.Add(Actor);\n\t\t\t\tOceanOffsets.Add(Actor->GetActorLocation() - OceanCenter);\n\t\t\t\tbreak;\n\t\t\t}\n\t\t}\n\t}\n\treturn OceanActors.Num();\n}",
-      "void {{Class}}::UpdateOcean()\n{\n\tif (!bFollowWithOcean || !CurrentShip.IsValid() || OceanActors.Num() == 0)\n\t{\n\t\treturn;\n\t}\n\tconst double Step = FMath::Max(OceanStep, 100.0);\n\tif (FMath::Abs(ShipLocation.X - OceanCenter.X) < Step * 0.75 && FMath::Abs(ShipLocation.Y - OceanCenter.Y) < Step * 0.75)\n\t{\n\t\treturn;\n\t}\n\tOceanCenter = FVector(FMath::RoundToDouble(ShipLocation.X / Step) * Step, FMath::RoundToDouble(ShipLocation.Y / Step) * Step, 0.0);\n\tfor (int32 Index = 0; Index < OceanActors.Num(); ++Index)\n\t{\n\t\tAActor* Ocean = OceanActors[Index].Get();\n\t\tUSceneComponent* Root = Ocean ? Ocean->GetRootComponent() : nullptr;\n\t\tif (!Root)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Root->Mobility != EComponentMobility::Movable)\n\t\t{\n\t\t\t// Water bodies are static by default, a static actor would refuse to move\n\t\t\tRoot->SetMobility(EComponentMobility::Movable);\n\t\t}\n\t\tOcean->SetActorLocation(OceanCenter + OceanOffsets[Index], false, nullptr, ETeleportType::TeleportPhysics);\n\t}\n}"
+      "int32 {{Class}}::FindOceanActors()\n{\n\tOceanActors.Reset();\n\tOceanOffsets.Reset();\n\tSkyComponents.Reset();\n\tSkyOffsets.Reset();\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tAActor* Actor = *It;\n\t\tif (!Actor || !Actor->GetRootComponent())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (bFollowWithSky)\n\t\t{\n\t\t\tAddSky(Actor);\n\t\t}\n\t\tfor (const UClass* Type = Actor->GetClass(); Type; Type = Type->GetSuperClass())\n\t\t{\n\t\t\tif (OceanClasses.Contains(Type->GetFName()))\n\t\t\t{\n\t\t\t\tOceanActors.Add(Actor);\n\t\t\t\tOceanOffsets.Add(Actor->GetActorLocation() - OceanCenter);\n\t\t\t\tbreak;\n\t\t\t}\n\t\t}\n\t}\n\treturn OceanActors.Num();\n}",
+      "void {{Class}}::AddSky(const AActor* Actor)\n{\n\tUSkyAtmosphereComponent* Sky = Actor->FindComponentByClass<USkyAtmosphereComponent>();\n\tif (!Sky || Sky->TransformMode == ESkyAtmosphereTransformMode::PlanetCenterAtComponentTransform)\n\t{\n\t\t// A planet placed by its center is set up by hand, e.g. for views from space\n\t\treturn;\n\t}\n\tif (Sky->Mobility != EComponentMobility::Movable)\n\t{\n\t\tSky->SetMobility(EComponentMobility::Movable);\n\t}\n\tif (Sky->TransformMode == ESkyAtmosphereTransformMode::PlanetTopAtAbsoluteWorldOrigin)\n\t{\n\t\t// The default mode ignores the place of the component, so the planet could not move\n\t\tSky->TransformMode = ESkyAtmosphereTransformMode::PlanetTopAtComponentTransform;\n\t\tSky->SetWorldLocation(OceanCenter);\n\t\tSky->MarkRenderStateDirty();\n\t}\n\tSkyComponents.Add(Sky);\n\tSkyOffsets.Add(Sky->GetComponentLocation() - OceanCenter);\n}",
+      "void {{Class}}::UpdateOcean()\n{\n\tif (!CurrentShip.IsValid() || (OceanActors.Num() == 0 && SkyComponents.Num() == 0))\n\t{\n\t\treturn;\n\t}\n\tconst double Step = FMath::Max(OceanStep, 100.0);\n\tif (FMath::Abs(ShipLocation.X - OceanCenter.X) < Step * 0.75 && FMath::Abs(ShipLocation.Y - OceanCenter.Y) < Step * 0.75)\n\t{\n\t\treturn;\n\t}\n\tOceanCenter = FVector(FMath::RoundToDouble(ShipLocation.X / Step) * Step, FMath::RoundToDouble(ShipLocation.Y / Step) * Step, 0.0);\n\tfor (int32 Index = 0; Index < SkyComponents.Num(); ++Index)\n\t{\n\t\tif (USkyAtmosphereComponent* Sky = SkyComponents[Index].Get())\n\t\t{\n\t\t\tSky->SetWorldLocation(OceanCenter + SkyOffsets[Index]);\n\t\t\tSky->MarkRenderStateDirty();\n\t\t}\n\t}\n\tif (!bFollowWithOcean)\n\t{\n\t\treturn;\n\t}\n\tfor (int32 Index = 0; Index < OceanActors.Num(); ++Index)\n\t{\n\t\tAActor* Ocean = OceanActors[Index].Get();\n\t\tUSceneComponent* Root = Ocean ? Ocean->GetRootComponent() : nullptr;\n\t\tif (!Root)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Root->Mobility != EComponentMobility::Movable)\n\t\t{\n\t\t\t// Water bodies are static by default, a static actor would refuse to move\n\t\t\tRoot->SetMobility(EComponentMobility::Movable);\n\t\t}\n\t\tOcean->SetActorLocation(OceanCenter + OceanOffsets[Index], false, nullptr, ETeleportType::TeleportPhysics);\n\t}\n}"
     ]
   }
 }

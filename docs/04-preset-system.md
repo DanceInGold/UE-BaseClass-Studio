@@ -230,7 +230,7 @@ flowchart LR
     ws_tiles --> ws_core[Weltsystem: Koordinaten und Schiff]
     ws_wrap[Weltsystem: Umlauf bei 180 Grad] --> ws_core
     ws_ice[Weltsystem: Packeis] --> ws_core
-    ws_ocean[Weltsystem: Ozean mitnehmen] --> ws_core
+    ws_ocean[Weltsystem: Ozean und Himmel mitnehmen] --> ws_core
     ws_zones[Weltsystem: Zonen] --> ws_core
     ws_debug[Weltsystem: Debug und Konsolenbefehle] --> ws_core
 ```

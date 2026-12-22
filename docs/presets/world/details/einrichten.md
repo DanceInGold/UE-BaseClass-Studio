@@ -22,16 +22,93 @@ Das ist die mitgelieferte grobe Weltkarte (3,9 MB). Für genaue Küsten danach e
 | `ProceduralMeshComponent` und `Json` in die `.Build.cs` | IDE |
 | Bauen, Konfiguration *Development Editor* | App oder IDE |
 
-## 3. Level
+## 3. Level aufsetzen
+
+```mermaid
+flowchart LR
+    A[1 Leeres Level<br/>Empty Open World] --> B[2 Licht und Himmel]
+    B --> C[3 Ozean]
+    C --> D[4 Weltsystem]
+    D --> E[5 Schiff und Figur]
+    E --> F[6 immer geladen]
+
+    classDef p fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class A,B,C,D,E,F p
+```
+
+### 3.1 Leeres Level
+
+1. *File › New Level* (`Strg+N`, macOS `Cmd+N`), Vorlage **Empty Open World**, *Create*.
+2. Speichern, z. B. als `Content/Maps/L_World`.
+
+> ⚠️ Nicht *Open World* nehmen: Diese Vorlage bringt ein Landscape von 2 × 2 km mit, das aus vielen Teilen besteht und sich schlecht löschen lässt. Das Weltsystem baut das Land selbst.
+
+> Zusammengestellt aus der Unreal-Dokumentation und Erfahrungen aus dem Forum, noch nicht in UE 5.8 durchgespielt. Heißt ein Feld bei dir anders, bitte melden.
+
+Das neue Level ist schwarz, weil es noch kein Licht hat. Das ist richtig so.
+
+### 3.2 Licht und Himmel
+
+*Window › Env. Light Mixer* öffnen und oben nacheinander alle fünf Knöpfe zum Anlegen drücken:
+
+| Anlegen | Wofür |
+|---|---|
+| **Atmospheric Light** | Sonne |
+| **Sky Atmosphere** | Himmel. Bei allem anderen Standard lassen, das Weltsystem nimmt ihn beim Spielen mit |
+| **Sky Light** | Licht aus dem Himmel, *Real Time Capture* an |
+| **Volumetric Cloud** | Wolken |
+| **Height Fog** | Dunst am Horizont |
+
+### 3.3 Ozean
+
+Das **Water**-Plugin muss an sein (*Edit › Plugins*, danach neu starten).
+
+| # | Schritt | Wert |
+|:-:|---|---|
+| 1 | *Place Actors* › nach **Water Body Ocean** suchen, ins Level ziehen, *Location* | 0, 0, 0 |
+| 2 | Im Outliner nach **Water Zone** sehen. Fehlt sie, ebenfalls ins Level ziehen, *Location* | 0, 0, 0 |
+| 3 | Water Body Ocean, *Affects Landscape* | **aus**, sonst verlangt er ein Landscape |
+| 4 | Water Zone, *Zone Extent* | 4000000 × 4000000 |
+| 5 | Water Zone, *Local Tessellation* | an |
+| 6 | Water Body Ocean, Knopf **Fill Water Zone With Ocean** | – |
+| 7 | Water Body Ocean, *Collision Extents* | 2000000, 2000000, 10000. Nur darin schwimmt das Schiff |
+| 8 | Die Spline-Punkte des Ozeans zu einem kleinen Ring zusammenziehen | etwa 5 m um die Mitte. Der Ring ist eine **Insel ohne Wasser** |
+
+Mehr dazu und Fehlersuche: [Ozean und Buoyancy](ozean-buoyancy.md).
+
+### 3.4 Weltsystem
+
+1. Im Content Browser *Blueprint Class* › Elternklasse **WorldSystemActor**, Name `BP_WorldSystem`.
+2. **Ein** Mal ins Level ziehen, Position egal.
+3. `LandMaterial` setzen: ein Material mit *World Aligned Texture*. Das Land hat keine passenden UVs für Kacheln. Ohne Material geht es zum Testen auch.
+
+### 3.5 Schiff und Figur
+
+| Was | Wo |
+|---|---|
+| `BP_Ship` | X 200000, Y 200000, knapp über dem Wasser. Nicht auf 0, 0, dort liegt der Ring aus 3.3 |
+| **Player Start** | auf das Deck, etwa 1 m über dem Boden |
+| *World Settings › GameMode Override* | dein GameMode, im ShipTest `BP_ShipGameMode` |
+
+Breite 0°, Länge 0° ist offenes Meer im Golf von Guinea. Du siehst dort also **nur Wasser**. Zur Küste geht es mit `bcs.WorldSystem.Goto`, siehe [Prüfliste](#4-prüfliste).
+
+### 3.6 Alles immer geladen lassen
+
+World Partition entlädt einen Actor, sobald du weit von seinem Platz **im Editor** weg bist, auch wenn er inzwischen mitgefahren ist.
+
+Darum im Outliner diese Actors zusammen markieren und *World Partition › Is Spatially Loaded* **ausschalten**: `BP_Ship`, Player Start, Water Body Ocean, Water Zone und die fünf aus 3.2. Ist der Haken bei einem ausgegraut, ist er schon richtig. Das Weltsystem macht es selbst.
+
+### Später: handgebaute Häfen
+
+Erst wenn du eigene Orte ins Level baust, in den *World Settings* unter *World Partition Setup*:
 
 | Einstellung | Wert | Warum |
 |---|---|---|
-| Neues Level *Open World* | World Partition an | handgebaute Häfen werden gestreamt |
-| *World Settings › Runtime Settings › Cell Size* | 61150 | gleiches Raster wie die Karte |
-| Blueprint aus `WorldSystemActor` | **ein** Mal ins Level, Position egal | rechnet mit Weltkoordinaten |
-| Water Body Ocean, Water Zone | wie in [Ozean und Buoyancy](ozean-buoyancy.md) | Wasser unter dem Schiff |
-| Landscape am Ursprung aus der Vorlage | löschen | Breite 0°, Länge 0° ist Meer im Golf von Guinea |
-| `LandMaterial` | Material mit *World Aligned Texture* | das Land hat keine passenden UVs für Kacheln |
+| *Enable Streaming* | an | ist bei *Empty Open World* zuerst aus |
+| *Runtime Settings › Runtime Partitions › Cell Size* | 61150 | gleiches Raster wie die Karte |
+| *Runtime Settings › Runtime Partitions › Loading Range* | 122300 oder mehr | sonst taucht der Hafen erst kurz vor dem Bug auf |
+
+Bei den Hafen-Actors bleibt *Is Spatially Loaded* **an**.
 
 ## 4. Prüfliste
 
@@ -68,6 +145,10 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 
 | Problem | Ursache und Abhilfe |
 |---|---|
+| Level bleibt schwarz | Licht fehlt, Schritt 3.2 |
+| riesiges Landscape im Level | Vorlage *Open World* erwischt. Neues Level mit *Empty Open World* ist am schnellsten. Sonst im Outliner erst alle *LandscapeStreamingProxy* löschen, dann das *Landscape* |
+| Schiff, Wasser oder Licht verschwinden nach `Goto` | *Is Spatially Loaded* ausschalten, Schritt 3.6 |
+| Himmel wird weit weg vom Start schwarz | `bFollowWithSky` ist aus, oder die Klasse ist noch der alte Stand: in der App aktualisieren und bauen. `bcs.WorldSystem.List` zeigt *sky 1* |
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |
 | Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier bauen](kartendaten.md) |
 | Schiff hängt an Land | `bcs.WorldSystem.Goto <Breite> <Länge>` auf See |

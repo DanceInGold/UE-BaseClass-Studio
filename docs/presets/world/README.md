@@ -24,7 +24,7 @@ flowchart LR
     Z[("WorldZones.json<br/>App › Weltkarte")] --> W
     S[🚢 Schiff] -- Position --> W
     W -- "baut" --> K[Küste, Packeis]
-    W -- "zieht mit" --> O[Water Body Ocean]
+    W -- "zieht mit" --> O[Ozean, Himmel]
     W -- "OnZoneEntered" --> B[dein Blueprint<br/>spawnt Schiffe]
     W -- "IBcsWorldService" --> T[🗺️ Seekarte]
 
@@ -71,7 +71,7 @@ flowchart LR
 | **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
 | **Küsten bauen** `ws_coast` | ✓ | Land mit Steilkante und Kollision, `RebuildCoast`, `GetCoastPatchCount` |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
-| **Ozean mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean und Water Zone unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
+| **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone und Sky Atmosphere unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
 | **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |
 | **Debug und Konsolenbefehle** `ws_debug` | ✓ | `LogWorldSystem()`, Befehle unten, CVar `bcs.WorldSystem.Debug` |
 
@@ -92,7 +92,7 @@ flowchart LR
 | Kollision weiter weg oder aus | `CoastCollisionRadius` (500.000 cm = 5 km), `0` aus | *World › Coast* |
 | Packeis früher oder später | `IceLatitude` (80°), `IceRoughness` (400.000 cm) | *World › Ice* |
 | einen Actor am Weltrand nie versetzen | Actor-Tag `BcsWorldFixed` (`FixedActorTag`) | *World › Around the World* |
-| den Ozean selbst platzieren | `bFollowWithOcean` aus | *World › Ocean* |
+| den Ozean oder den Himmel selbst platzieren | `bFollowWithOcean` aus, `bFollowWithSky` aus | *World › Ocean* |
 | andere Zonendatei, Takt der Prüfung | `ZoneFile` (`WorldMap/WorldZones.json`), `ZoneCheckInterval` (0,5 s) | *World › Zones* |
 
 ## Konsole und Debug
