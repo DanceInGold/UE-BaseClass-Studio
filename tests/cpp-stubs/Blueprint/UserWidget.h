@@ -38,6 +38,7 @@ struct FKey
 	FKey() = default;
 	FKey(const TCHAR*) {}
 	bool operator==(const FKey&) const { return true; }
+	bool operator!=(const FKey&) const { return false; }
 	bool IsValid() const { return false; }
 	FString ToString() const { return FString(); }
 };
@@ -69,6 +70,8 @@ class FReply
 public:
 	static FReply Handled() { return FReply(); }
 	static FReply Unhandled() { return FReply(); }
+	FReply& CaptureMouse(TSharedRef<class SWidget> InMouseCaptor) { return *this; }
+	FReply& ReleaseMouseCapture() { return *this; }
 };
 class FPointerEvent
 {

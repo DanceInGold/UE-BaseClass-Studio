@@ -22,6 +22,12 @@ public:
 		static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Timer-Methode gehört nicht zur Klasse");
 	}
 	void SetTimer(FTimerHandle& Handle, const FTimerDelegate& Delegate, float Rate, bool bLoop, float FirstDelay = -1.f) {}
+	template <typename UserClass, typename MemberOwner>
+	FTimerHandle SetTimerForNextTick(UserClass* Object, void (MemberOwner::*Method)())
+	{
+		static_assert(std::is_base_of_v<MemberOwner, UserClass>, "Timer-Methode gehört nicht zur Klasse");
+		return FTimerHandle();
+	}
 	void ClearTimer(FTimerHandle& Handle) {}
 	bool IsTimerActive(FTimerHandle Handle) const { return false; }
 };

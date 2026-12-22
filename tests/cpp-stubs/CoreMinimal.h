@@ -504,6 +504,7 @@ public:
 	T* operator->() const { return Ptr; }
 	T& operator*() const { return *Ptr; }
 	void Reset() { Ptr = nullptr; }
+	auto ToSharedRef() const;
 private:
 	T* Ptr = nullptr;
 };
@@ -517,6 +518,7 @@ public:
 	T& operator*() const { return *static_cast<T*>(nullptr); }
 	template <typename U, typename = std::enable_if_t<std::is_convertible_v<T*, U*>>> operator TSharedPtr<U>() const { return TSharedPtr<U>(); }
 };
+template <typename T> auto TSharedPtr<T>::ToSharedRef() const { return TSharedRef<T>(); }
 template <typename T, typename... Args>
 TSharedRef<T> MakeShared(Args&&...) { return TSharedRef<T>(); }
 

@@ -4,7 +4,7 @@
 
 | Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
 |---|---|---|---|:-:|---|
-| `world` | Actor | `WorldSystemActor` | `WorldSystem` | 🟡 | `ProceduralMeshComponent`, `Json` |
+| `world` | Actor | `WorldSystemActor` | `WorldSystem` | 🟡 | `ProceduralMeshComponent`, `Json`, `Slate`, `SlateCore`, `InputCore` |
 
 🟡 Für Einzelspieler gebaut. Der Umlauf bei 180° richtet sich nach einem Schiff.
 
@@ -15,6 +15,7 @@
 - **Einmal um die Erde:** hinter 180° geht es ohne Ladebildschirm auf der anderen Seite weiter, im Norden und Süden steht Packeis.
 - **Zonen:** Seegebiete und eigene Zeichnungen aus der [Weltkarte der App](details/zonen.md), als Auslöser für freundliche oder feindliche Schiffe.
 - **Seekarte:** liefert die Karte für die [Kontaktkarte im Terminal](../terminal_content/details/seekarte.md).
+- **Testkarte:** im laufenden Spiel einen Ort anklicken, schon steht das Schiff mit allen an Bord [dort](details/testkarte.md).
 
 ## So funktioniert es
 
@@ -73,6 +74,7 @@ flowchart LR
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
 | **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone und Sky Atmosphere unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
 | **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |
+| **Testkarte zum Teleportieren** `ws_map` | ✓ | Weltkarte über dem Bild, Klick versetzt das Schiff. `ToggleWorldMap`, `IsWorldMapOpen` ([mehr](details/testkarte.md)) |
 | **Debug und Konsolenbefehle** `ws_debug` | ✓ | `LogWorldSystem()`, Befehle unten, CVar `bcs.WorldSystem.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -92,6 +94,7 @@ flowchart LR
 | Kollision weiter weg oder aus | `CoastCollisionRadius` (500.000 cm = 5 km), `0` aus | *World › Coast* |
 | Packeis früher oder später | `IceLatitude` (80°), `IceRoughness` (400.000 cm) | *World › Ice* |
 | einen Actor am Weltrand nie versetzen | Actor-Tag `BcsWorldFixed` (`FixedActorTag`) | *World › Around the World* |
+| eigene Orte auf der Testkarte | `MapPlaces` (Name, Breite, Länge), `bCloseMapAfterJump` (an) | *World › Test Map* |
 | den Ozean oder den Himmel selbst platzieren | `bFollowWithOcean` aus, `bFollowWithSky` aus | *World › Ocean* |
 | andere Zonendatei, Takt der Prüfung | `ZoneFile` (`WorldMap/WorldZones.json`), `ZoneCheckInterval` (0,5 s) | *World › Zones* |
 
@@ -101,6 +104,7 @@ flowchart LR
 |---|---|
 | `bcs.WorldSystem.List [Filter]` | Position, Karte, Speicher, nächste Küste mit Entfernung und Richtung, Zonen ins Output Log |
 | `bcs.WorldSystem.Goto <Breite> <Länge> [Filter]` | Schiff dorthin setzen, z. B. `53.885 8.7` vor Cuxhaven. Norden und Osten positiv |
+| `bcs.WorldSystem.Map [Filter]` | [Testkarte](details/testkarte.md) auf und zu, Ort anklicken zum Teleportieren |
 | `bcs.WorldSystem.Coast [Meter] [Filter]` | Schiff vor die nächste Küste im Umkreis von `CoastRadius` setzen (Standard 1500 m davor) |
 | `bcs.WorldSystem.Edge [Meter] [Filter]` | Schiff kurz vor den Weltrand setzen (Standard 2000 m), dann nach Osten fahren |
 | `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
@@ -116,6 +120,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Ship
 |---|---|
 | [Einrichten und testen](details/einrichten.md) | Level, Karte, Ozean und Schiff Schritt für Schritt, Prüfliste, Fehlersuche |
 | [Kartendaten](details/kartendaten.md) | Pakete bauen: Reviere, ganze Welt, Größen, Lizenzen |
+| [Testkarte](details/testkarte.md) | im Spiel einen Ort anklicken und dorthin teleportieren |
 | [Zonen](details/zonen.md) | Weltkarte in der App, Schiffe in Zonen spawnen |
 | [Umlauf bei 180°](details/umlauf.md) | was versetzt wird, eigene Klassen anschließen, Grenzen |
 | [Ozean und Buoyancy](details/ozean-buoyancy.md) | Water-Plugin einstellen |

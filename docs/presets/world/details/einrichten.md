@@ -19,7 +19,7 @@ Das ist die mitgelieferte grobe Weltkarte (3,9 MB). Für genaue Küsten danach e
 | Schritt | Wo |
 |---|---|
 | Klasse aus dem Preset *Weltsystem* anlegen, alles eingeschaltet lassen, ins Projekt schreiben | App |
-| `ProceduralMeshComponent` und `Json` in die `.Build.cs` | IDE |
+| `ProceduralMeshComponent`, `Json`, `Slate`, `SlateCore` und `InputCore` in die `.Build.cs`, soweit sie noch fehlen | IDE |
 | Bauen, Konfiguration *Development Editor* | App oder IDE |
 
 ## 3. Level aufsetzen
@@ -118,6 +118,7 @@ Bei den Hafen-Actors bleibt *Is Spatially Loaded* **an**.
 |---|---|
 | Spielen, `bcs.WorldSystem.List` | Position, *map … loaded* und Kacheln im Log. *0 zones* ist richtig, solange du in der App noch keine [Zonen](zonen.md) gespeichert hast |
 | `bcs.WorldSystem.Goto 36.0 -5.6`, **aus Sicht der Figur** (nicht mit `F8` gelöst) | Im Log steht der Name deines Schiffs. Schiff in der Straße von Gibraltar, die Küste Spaniens baut sich 1,5 km nördlich auf. Land entsteht nur im Umkreis von `CoastRadius` (30 km), auf offener See ist nichts zu sehen |
+| `bcs.WorldSystem.Map` | [Testkarte](testkarte.md): Ort anklicken statt Koordinaten tippen |
 | `bcs.WorldSystem.Goto 53.885 8.7` | vor Cuxhaven, die Küste ist 1,2 km südlich. Mit dem Revier `deutsche-bucht` deutlich feiner als mit der Grundkarte |
 | `bcs.WorldSystem.Goto 54.165 7.89` | Helgoland, 700 m nördlich. Gibt es **nur** mit dem Revier `deutsche-bucht` oder `--osm-world` |
 | `bcs.WorldSystem.Debug 1` | Kacheln und Zellen als Rahmen |
