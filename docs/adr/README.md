@@ -11,5 +11,6 @@ Jede größere Entscheidung bekommt ein kurzes Dokument: Kontext, Entscheidung, 
 | [0005](0005-zweistufige-pruefung.md) | Erzeugten Code in zwei Stufen prüfen | angenommen |
 | [0006](0006-windows-und-macos-gleichwertig.md) | Windows und macOS gleichwertig, Skripte in Node | angenommen |
 | [0007](0007-websocket-server-des-plugins.md) | WebSocket-Server des Plugins aus Unreals eigenem Plugin | angenommen |
+| [0008](0008-effekte-als-blueprint-actors.md) | Effekte als Blueprint-Actors | angenommen |
 
 Vorlage für neue ADRs: [0000-vorlage.md](0000-vorlage.md)

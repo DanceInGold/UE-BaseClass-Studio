@@ -20,9 +20,13 @@ struct FActorSpawnParameters
 	EObjectFlags ObjectFlags = RF_Transactional;
 };
 
+/** In Unreal aus Engine/EngineBaseTypes.h. */
+enum ENetMode : int { NM_Standalone, NM_DedicatedServer, NM_ListenServer, NM_Client };
+
 class UWorld : public UObject
 {
 public:
+	ENetMode GetNetMode() const { return NM_Standalone; }
 	FTimerManager& GetTimerManager() const;
 	double GetTimeSeconds() const { return 0.0; }
 	float GetGravityZ() const { return -980.f; }

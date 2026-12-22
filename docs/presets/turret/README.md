@@ -4,7 +4,7 @@
 
 | Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
 |---|---|---|---|:-:|---|
-| `turret` | Scene Component | `TurretComponent` | `Turret` | 🟡 | `Niagara` |
+| `turret` | Scene Component | `TurretComponent` | `Turret` | 🟡 | – |
 
 🟡 Ausrichtung läuft auf jedem Rechner, das Ziel kommt aus dem Erfassungssystem. `Fire` vom Client braucht noch einen Server-RPC. Läuft ganz ohne Possession.
 
@@ -14,8 +14,8 @@
 - **Physikneutral:** die drehenden Teile bewegen das Schiff nie, siehe [Physik](details/physik.md).
 - **Ausrichten:** Gier- und Nickachse mit Grenzen, Tempo und Beschleunigung, ohne Ziel zurück in die Ruhelage.
 - **Nur erfasste Ziele:** nimmt ausschließlich Actors aus der Liste eines [Erfassungssystems](../detection/README.md).
-- **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, [Hülsen](details/huelsen.md) als Static Mesh am Auswurf, Effekte (Niagara, Volumen, Actor), Munition, Überhitzung.
-- **Projektil und Trefferchance:** ein Mesh fliegt zum Kontakt, Treffer oder Fehlschuss nur per Wahrscheinlichkeit (stehend, bewegt mit exponentiellem Abfall, besser mit jedem Schuss), Einschlag mit Niagara oder VDB, Meldung ans Terminal. Siehe [Projektil und Trefferchance](details/projektil-und-trefferchance.md).
+- **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, [Hülsen](details/huelsen.md) als Static Mesh am Auswurf, [Effekte](details/effekte.md) als Blueprint-Actors, Munition, Überhitzung.
+- **Projektil und Trefferchance:** ein Mesh fliegt zum Kontakt, Treffer oder Fehlschuss nur per Wahrscheinlichkeit (stehend, bewegt mit exponentiellem Abfall, besser mit jedem Schuss), Einschlag mit Effekt, Meldung ans Terminal. Siehe [Projektil und Trefferchance](details/projektil-und-trefferchance.md).
 - **Reichweite:** einstellbare `MaxRange`, Ziele weiter weg ignoriert es oder verfolgt sie ohne auszulösen. Die Nickachse hebt sich im ballistischen Bogen, siehe [Reichweite](details/reichweite.md).
 - **Sperrzonen:** Bereiche, in die es nicht zeigt oder in denen es nicht auslöst.
 - **Kamera:** mit dem Baustein `cam` ein Bild für die [Kamerasicht](../terminal_content/details/kamerasicht.md).
@@ -78,11 +78,11 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, `SetEffectFallsBack`, Event `OnAimTargetChanged` |
+| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, `StopEffects`, `GetRunningEffectCount`, `SetEffectFallsBack`, Event `OnAimTargetChanged` |
 | **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `GetActivationCount` (Ausgabe `Activations`), `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
-| **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrail`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
+| **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrailEffect`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
-| **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, Effekt und Sounds |
+| **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, `OverheatedEffect`, Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
 | **Reichweite** `tu_range` | ✓ | `MaxRange`, `RangeElevation`, `OutOfRangeMode`, `IsInRange`, `IsTargetInRange`, `GetRangeTo`, `GetElevationLift`, `GetLaunchSpeed`, `LogRange` |
 | **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Reichweite, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics`, `LogEffects` |
@@ -102,22 +102,23 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Rückstoß | Socket *Rückstoß*: `RecoilDistance`, `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, Glättung `RecoilEaseOut`, `RecoilReturnEase` (je 2) | *Turret › Sockets* |
 | Klappe | Socket *Scharnier*: `ClosedAngle`, `OpenAngle`, `HingeSpeed`, Glättung `HingeEase` (2), `bOpenWhileReloading` | *Turret › Sockets* |
 | Klappe öffnet bei jedem Schuss | Socket *Scharnier*: `bOpenOnFire`, `FireOpenDelay` (0 s), `FireOpenTime` (0,1 s), `FireHoldTime` (0,3 s), `FireCloseTime` (0,3 s) | *Turret › Sockets* › *Hinge* |
-| Effekt am Austrittspunkt | `EffectType` (Niagara, Volumen, Actor, nur Sound), `Sound` | *Turret › Sockets* |
-| Volumen-Effekte überlappen (Sequenz länger als der Abstand der Schüsse) | `MaxVolumes` (4) | *Turret › Sockets* › *Effect* |
-| Mündungseffekt löst sich vom Turm und fällt hinter dem Schiff zurück (Niagara, Volumen, Actor) | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3 /s, exponentiell) | *Turret › Sockets* › *Effect* |
+| Effekt am Austrittspunkt | `EffectActor` (Blueprint), `Sound` | *Turret › Sockets* › *Effect* |
+| Effekt läuft länger oder klingt länger aus, auch wenn der Turm weg ist | `EffectActorLifeSpan` (3 s), `EffectLingerTime` (2 s) | *Turret › Sockets* › *Effect* |
+| nicht zu viele teure Effekte zugleich | `MaxEffectActors` (0 = unbegrenzt) | *Turret › Sockets* › *Effect* |
+| Mündungseffekt löst sich vom Turm und fällt hinter dem Schiff zurück | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3 /s, exponentiell) | *Turret › Sockets* › *Effect* |
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
 | Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingEjectDelay` (0 s), `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
 | Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd pro Socket, alle zugleich). Einträge auf einem Socket lösen zusammen aus | *Turret › Fire* |
 | selbst auslösen | `bAutoFire` an | *Turret › Fire* |
-| Mesh fliegt zum Kontakt | `ProjectileMesh`, `ProjectileScale`, `ProjectileRotation`, `ProjectileTrail`, `ProjectileSpeed` (20000 cm/s) | *Turret › Projectile* |
+| Mesh fliegt zum Kontakt | `ProjectileMesh`, `ProjectileScale`, `ProjectileRotation`, `ProjectileTrailEffect`, `ProjectileSpeed` (20000 cm/s) | *Turret › Projectile* |
 | Trefferchance stehend / bewegt | `HitChanceStationary` (0,9), `HitChanceMoving` (0,6), `StationarySpeed` (50 cm/s) | *Turret › Hit Chance* |
 | schnelle Kontakte schwerer treffen | `SpeedFalloff` (1, exponentiell), `FalloffSpeed` (2000 cm/s) | *Turret › Hit Chance* |
 | besser mit jedem Schuss auf denselben Kontakt | `HitChanceGainPerShot` (0,1), `MaxHitChance` (0,95) | *Turret › Hit Chance* |
-| Einschlag und Fehlschuss | `HitEffect`, `MissEffect` (Niagara, Volumen, Actor), `HitSpread` (0,3), `MissDistanceMin` (100 cm), `MissDistanceMax` (600 cm), `MissFlyOn` (5000 cm), `HitDamage` (0) | *Turret › Impact* |
+| Einschlag und Fehlschuss | `HitEffect`, `MissEffect` (`EffectActor`, `EffectActorLifeSpan`, `EffectLingerTime`), `HitSpread` (0,3), `MissDistanceMin` (100 cm), `MissDistanceMax` (600 cm), `MissFlyOn` (5000 cm), `HitDamage` (0) | *Turret › Impact* |
 | Magazin und Nachladen | `MaxAmmo` (30), `ReloadTime` (3 s), `bAutoReload` | *Turret › Ammo* |
-| Hitze | `HeatPerShot` (0,08), `CoolingRate` (0,25), `CooledBelow` (0,3) | *Turret › Heat* |
+| Hitze | `HeatPerShot` (0,08), `CoolingRate` (0,25), `CooledBelow` (0,3), `OverheatedEffect` | *Turret › Heat* |
 | maximale Reichweite | `MaxRange` (10000 cm, 0 = unbegrenzt) | *Turret › Range* |
 | Nickachse an Entfernung anpassen | `RangeElevation`: *Ballistic* (Standard, Bogen) oder *Direct* | *Turret › Range* |
 | Ziel außer Reichweite | `OutOfRangeMode`: *Ignore* (Ruhelage) oder *Track* (verfolgen, nicht auslösen) | *Turret › Range* |
@@ -128,7 +129,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Befehl | Wirkung |
 |---|---|
 | `bcs.Turret.List` | Ziel, Winkel, ausgerichtet, Ruhelage, Zustand, Munition, Hitze, Sperrgrund |
-| `bcs.Turret.Sockets` | Meshes unter der Komponente, jeder Socket mit Typ, Effektart, gefunden ja/nein |
+| `bcs.Turret.Sockets` | Meshes unter der Komponente, jeder Socket mit Typ, Effekt, gefunden ja/nein |
 | `bcs.Turret.SocketAxes [Blender\|Unreal\|Custom]` | Socket-Achsen loggen oder umschalten, pro Socket vorn und oben auf dem Mesh |
 | `bcs.Turret.Physics [neutral]` | pro Turm-Mesh welded, simuliert, Kollision, Masse des Schiffs / sofort physikneutral |
 | `bcs.Turret.Targets` | welches Erfassungssystem, welche Actors erlaubt |
@@ -141,7 +142,8 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Impact <hit\|miss>` | `HitEffect` am Ziel / `MissEffect` daneben, ohne auszulösen |
 | `bcs.Turret.Effect <Socket\|all>` | Effekt und Sound abspielen, ohne auszulösen |
 | `bcs.Turret.FallBack <on\|off\|log> [Socket\|all]` | Zurückfallen der Effekte umschalten, Werte zeigen |
-| `bcs.Turret.Effects` | pro Austrittspunkt und Auswurf: ausgelöst, gestartet, verpasst, Volumen (spielend / max.) |
+| `bcs.Turret.Effects` | pro Austrittspunkt und Auswurf: ausgelöst, gestartet, verpasst, gerade in der Welt, Zeiten. Nennt auch Effekte aus alten Versionen |
+| `bcs.Turret.StopEffects` | laufende Effekte an den Sockets stoppen, sie klingen aus |
 | `bcs.Turret.Eject <Socket\|all>` | Hülse auswerfen, ohne auszulösen |
 | `bcs.Turret.Range [cm\|arc\|direct\|ignore\|track]` | Reichweite setzen oder umschalten, dann pro erfasstem Actor Entfernung, in Reichweite, Winkel |
 | `bcs.Turret.Camera <on\|off\|show\|hide\|log\|state>` | Kamera (mit `cam`), `state` prüft die Pixel des Bilds |
@@ -160,6 +162,6 @@ Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints 
 | [Projektil und Trefferchance](details/projektil-und-trefferchance.md) | Mesh zum Kontakt, Wahrscheinlichkeit, Einschlag, Meldung ans Terminal |
 | [Reichweite](details/reichweite.md) | `MaxRange`, Nickachse im ballistischen Bogen, Ziel außer Reichweite, Mündungsgeschwindigkeit |
 | [Hülsen am Auswurf](details/huelsen.md) | Static Mesh pro Auswurf, erst ohne Kollision, dann aufs Deck |
-| [Effekte](details/effekte.md) | Niagara, Volumen (VDB) oder Actor an Mündung und Auswurf |
+| [Effekte](details/effekte.md) | Blueprint-Actor an Mündung und Auswurf, Laufzeit, Zurückfallen |
 | [Kamera](details/kamera.md) | `SOCKET_Camera`, Gizmo im Viewport, Kamerasicht im Terminal |
 | [Fehlersuche](details/fehlersuche.md) | typische Fehler und wie man sie findet |

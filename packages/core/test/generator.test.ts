@@ -1007,7 +1007,7 @@ describe('Socket-Achsen (tu_core und cam)', () => {
     // Turm: Auto-Achsen, Effekte und Projektile folgen der Einstellung, die Kamera auch
     expect(cpp).toContain('Runtime.AxisVector = ResolveAxis(Config.Axis, Up);');
     expect(cpp).toContain('const FTransform Point = GetAlignedSocketTransform(Index);');
-    expect(cpp).toContain('GetSocketFrame().Rotator(), EAttachLocation::SnapToTarget');
+    expect(cpp).toContain('BcsEffects::Spawn(GetWorld(), Effect, GetAlignedSocketTransform(Index)');
     expect(cpp).toContain('CameraCapture->SetRelativeTransform(CameraOffset * GetCameraSocketFrame(Socket));');
     expect(cpp).toMatch(/void UTurretComponentBase::ApplySocketAxes\(\)\n\{\n\tUpdateSocketAxes\(\);\n\tif \(CameraCapture\)/);
   });
@@ -1335,7 +1335,7 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
     for (const t of ['YawAxis', 'PitchAxis', 'Hinge', 'Recoil', 'EffectPoint', 'EjectionPoint']) expect(shared).toContain(`\t${t} UMETA(`);
     expect(shared).toContain('meta=(GetOptions="GetSocketOptions")');
     expect(shared).toContain('EditCondition="Type == ETurretSocketType::Recoil", EditConditionHides');
-    for (const field of ['RecoilDistance', 'RecoilTime', 'RecoilHoldTime', 'RecoilReturnTime', 'MinAngle', 'MaxAngle', 'Speed', 'Acceleration', 'OpenAngle', 'Effect', 'Sound']) {
+    for (const field of ['RecoilDistance', 'RecoilTime', 'RecoilHoldTime', 'RecoilReturnTime', 'MinAngle', 'MaxAngle', 'Speed', 'Acceleration', 'OpenAngle', 'EffectActorLifeSpan', 'EffectLingerTime', 'Sound']) {
       expect(shared).toMatch(new RegExp(`\\s${field} = `));
     }
     expect(h).toContain('TArray<FTurretSocket> Sockets;');
@@ -1391,30 +1391,45 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('spawnt Effekte und Sounds an den Sockets', () => {
     const { cpp } = build(['tu_heat']);
-    expect(cpp).toContain('UNiagaraFunctionLibrary::SpawnSystemAttached(Config.Effect, Mesh, SocketName');
-    expect(cpp).toContain('UGameplayStatics::SpawnSoundAttached(Config.Sound, Mesh, SocketName);');
-    expect(cpp).toContain('#include "NiagaraFunctionLibrary.h"');
+    expect(cpp).toContain('BcsEffects::Spawn(GetWorld(), Effect, GetAlignedSocketTransform(Index), GetOwner(), Runtime.SocketMesh, Runtime.SocketName)');
+    expect(cpp).toContain('BcsEffects::Spawn(GetWorld(), OverheatedEffect,');
+    expect(cpp).toContain('UGameplayStatics::SpawnSoundAttached(Config.Sound, SocketStates[Index].SocketMesh, SocketStates[Index].SocketName);');
   });
 
-  it('hat pro Effekt-Slot eine Effektart: Niagara, Volumen (VDB) oder Actor', () => {
-    const { cpp, h, shared } = build([]);
-    expect(shared).toContain('enum class ETurretEffectType : uint8');
-    for (const t of ['SoundOnly', 'Niagara', 'Volume', 'Actor']) expect(shared).toContain(`\t${t} UMETA(`);
-    expect(shared).toContain('ETurretEffectType EffectType = ETurretEffectType::Niagara;');
-    for (const field of ['VolumeMaterial', 'VolumeFrameRate', 'VolumeStartFrame', 'VolumeEndFrame', 'VolumeDuration', 'bVolumeLoop', 'EffectActorLifeSpan']) {
-      expect(shared).toMatch(new RegExp(`\\s${field} = `));
-    }
+  it('spielt jeden Effekt als Blueprint-Actor, ohne Abhängigkeit von Niagara', () => {
+    const { r, cpp, h, shared } = build(['tu_heat']);
+    expect(shared).toContain('struct SPACEGAME_API FBcsEffect');
     expect(shared).toContain('TSubclassOf<AActor> EffectActor;');
     expect(shared).toContain('#include "Templates/SubclassOf.h"');
-    expect(shared).toContain('EffectType == ETurretEffectType::Volume", EditConditionHides');
-    // Volumen über den Heterogeneous Volume Component der Engine, ohne zusätzliche Modul-Abhängigkeit
-    expect(cpp).toContain('TEXT("/Script/Engine.HeterogeneousVolumeComponent")');
-    expect(cpp).toContain('Created->SetMaterial(0, Config.VolumeMaterial);');
-    expect(cpp).toContain('SetVolumeBool(Volume, TEXT("SetPlaying"), TEXT("bPlaying"), true);');
-    expect(cpp).toContain('Volume->SetVisibility(false);');
-    expect(cpp).toContain('World->SpawnActor<AActor>(Config.EffectActor');
+    expect(h).toContain('FBcsEffect ProjectileTrailEffect;');
+    expect(h).toContain('FBcsEffect OverheatedEffect;');
+    for (const f of r.files) expect(f.content, f.path).not.toMatch(/UNiagara|#include "Niagara|HeterogeneousVolume|EffectType/);
     expect(h).toContain('int32 PlaySocketEffect(FName Socket);');
     expect(cpp).toContain('TEXT("bcs.Turret.Effect")');
+  });
+
+  it('lässt Effekte nachlaufen, auch wenn der Träger weg ist', () => {
+    const { cpp, h, shared } = build([]);
+    // Laufzeit hängt am Effekt selbst und an der Welt, nicht am Tick des Trägers
+    expect(shared).toContain('Spawned->SetLifeSpan(Effect.EffectActorLifeSpan + FMath::Max(Effect.EffectLingerTime, 0.f));');
+    expect(shared).toContain('FTimerDelegate::CreateWeakLambda(Spawned,');
+    expect(shared).toContain('Effect->FindFunction(TEXT("OnEffectStop"))');
+    const end = cpp.slice(cpp.indexOf('::EndPlay('), cpp.indexOf('Super::EndPlay('));
+    expect(end).toContain('if (EndPlayReason == EEndPlayReason::Destroyed)');
+    expect(end).toContain('BcsEffects::StopAll(Runtime.Effects, true);');
+    expect(cpp).toContain('BcsEffects::Stop(Shot.Trail.Get(), ProjectileTrailEffect.EffectLingerTime);');
+    // Aus heißt ohne Tick: dauerhafte Effekte klingen beim Abschalten aus
+    const off = cpp.slice(cpp.indexOf('::Deactivate()\n{'), cpp.indexOf('Super::Deactivate();'));
+    expect(off).toContain('BcsEffects::StopAll(Runtime.Effects, true);');
+    expect(h).toContain('int32 StopEffects();');
+    expect(cpp).toContain('TEXT("bcs.Turret.StopEffects")');
+  });
+
+  it('nennt Effekte aus älteren Versionen im Log, statt sie still zu verlieren', () => {
+    const { cpp, shared } = build([]);
+    expect(shared).toMatch(/#if WITH_EDITORONLY_DATA[\s\S]*TObjectPtr<UObject> VolumeMaterial = nullptr;[\s\S]*#endif/);
+    expect(cpp).toContain('WarnOldEffects();');
+    expect(cpp).toContain('It no longer plays: put it into a Blueprint actor');
   });
 
   it('löst Einträge auf demselben Socket zusammen aus, abwechselnd pro Socket', () => {
@@ -1444,24 +1459,10 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('startet Effekte bei jedem Auslösen neu, auch wenn der letzte noch läuft', () => {
     const { cpp, h, shared } = build([]);
-    // Niagara: eigene Komponente pro Auslösen, ohne Pool und ohne Vorab-Culling
-    expect(cpp).toContain('EAttachLocation::SnapToTarget, true, true, ENCPoolMethod::None, false);');
-    // Volumen: Vorrat pro Socket statt einer wiederverwendeten Komponente
-    expect(shared).toContain('TArray<TObjectPtr<UPrimitiveComponent>> Volumes;');
-    expect(shared).toContain('int32 MaxVolumes = 4;');
-    expect(shared).not.toContain('TObjectPtr<UPrimitiveComponent> Volume = nullptr;');
-    const play = cpp.slice(cpp.indexOf('void UTurretComponentBase::PlayVolumeEffect'), cpp.indexOf('UPrimitiveComponent* UTurretComponentBase::CreateVolume'));
-    expect(play).toContain('Runtime.Volumes.Num() < FMath::Max(Config.MaxVolumes, 1)');
-    expect(play).toContain('RestartVolume(Volume, Config);');
-    // Neustart über die Blueprint-Funktionen der Engine: erst stoppen, Startframe setzen, dann Play
-    const restart = cpp.slice(cpp.indexOf('void UTurretComponentBase::RestartVolume'));
-    const stop = restart.indexOf('TEXT("SetPlaying"), TEXT("bPlaying"), false');
-    const frame = restart.indexOf('TEXT("SetFrame"), TEXT("Frame")');
-    const start = restart.indexOf('CallVolumeFunction(Volume, TEXT("Play")');
-    expect(stop).toBeGreaterThanOrEqual(0);
-    expect(frame).toBeGreaterThan(stop);
-    expect(start).toBeGreaterThan(frame);
-    expect(cpp).toContain('Object->ProcessEvent(Function, Params.GetData());');
+    const spawn = cpp.slice(cpp.indexOf('void UTurretComponentBase::SpawnEffectActor'), cpp.indexOf('int32 UTurretComponentBase::PlaySocketEffect'));
+    expect(spawn).toContain('BcsEffects::Track(Runtime.Effects, Spawned, Effect);');
+    expect(shared).toContain('int32 MaxEffectActors = 0;');
+    expect(spawn).toContain('Runtime.Effects.Num() > Config.MaxEffectActors');
     // Zähler und Konsolenbefehl zum Prüfen
     expect(h).toContain('void LogEffects() const;');
     expect(cpp).toContain('TEXT("bcs.Turret.Effects")');
@@ -1684,22 +1685,18 @@ describe('Weiche Bewegungen und zurückfallende Effekte (tu_core)', () => {
   it('lässt Effekte eine Weile am Socket und dann mit abnehmendem Tempo zurückfallen', () => {
     const { shared, cpp } = gen();
     for (const f of ['bool bEffectFallsBack = false;', 'float EffectHoldTime = 0.1f;', 'float EffectInheritSpeed = 1.f;', 'float EffectSpeedLoss = 3.f;', 'struct FTurretTrailingEffect']) expect(shared).toContain(f);
-    expect(cpp).toContain('AddTrailingEffect(Index, Spawned);');
     expect(cpp).toContain('AddTrailingEffect(Index, Spawned->GetRootComponent());');
     expect(cpp).toContain('Effect->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);');
     expect(cpp).toContain('Entry.Velocity = Entry.Velocity * FMath::Exp(-Entry.SpeedLoss * DeltaTime);');
     expect(cpp).toContain('UpdateTrailingEffects(DeltaTime);');
   });
 
-  it('löst auch Volumen sofort vom Turm, damit sie nicht mit Gier und Nick drehen', () => {
-    const { shared, cpp } = gen();
-    // Einstellungen für jede Effektart außer nur Sound
-    expect(shared).toContain('EffectType != ETurretEffectType::SoundOnly && bEffectFallsBack", EditConditionHides');
+  it('löst zurückfallende Effekte sofort vom Turm, damit sie nicht mit Gier und Nick drehen', () => {
+    const { cpp } = gen();
+    expect(cpp).toContain('Effect.bAttachEffectActor = Config.bAttachEffectActor && !Config.bEffectFallsBack;');
     const add = cpp.slice(cpp.indexOf('void UTurretComponentBase::AddTrailingEffect'), cpp.indexOf('void UTurretComponentBase::RemoveTrailingEffect'));
     expect(add).toContain('Effect->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);');
     expect(add).toContain('Entry.Velocity = Owner ? Owner->GetVelocity() : FVector::ZeroVector;');
-    const play = cpp.slice(cpp.indexOf('void UTurretComponentBase::PlayVolumeEffect'), cpp.indexOf('UPrimitiveComponent* UTurretComponentBase::CreateVolume'));
-    expect(play).toContain('AddTrailingEffect(Index, Volume);');
     expect(cpp).toContain('int32 UTurretComponentBase::SetEffectFallsBack(FName Socket, bool bFallsBack)');
     expect(cpp).toContain('TEXT("bcs.Turret.FallBack")');
   });
@@ -1758,6 +1755,24 @@ describe('Maximale Reichweite (tu_range)', () => {
     expect(h).not.toContain('MaxRange');
     expect(cpp).not.toContain('AcceptsRange');
     expect(cpp).not.toContain('GetElevationLift');
+  });
+});
+
+describe('Effekte an den Lebenspunkten (h_stages, h_death)', () => {
+  it('startet Effekt-Actors pro Stufe, Zerstörung und Ausfall und lässt sie nachlaufen', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'health', 'HealthComponent')));
+    expect(errors(r)).toEqual([]);
+    const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
+    const h = file(r.files, 'Generated/HealthComponentBase.h');
+    const cpp = file(r.files, 'Generated/HealthComponentBase.cpp');
+    // UHT liest von oben nach unten: der Effekt steht vor den Structs, die ihn enthalten
+    expect(shared.indexOf('FBcsEffect\n{')).toBeLessThan(shared.indexOf('TArray<FBcsEffect> Effects;'));
+    expect(shared).toContain('TArray<FBcsEffect> EffectsOnDestroyed;');
+    expect(shared).toContain('TArray<FName> ActivateComponents;');
+    expect(h).toContain('TArray<FBcsEffect> EffectsOnDeath;');
+    expect(cpp).toContain('StopEffectsOf(Index, StageIndex);');
+    expect(cpp).toContain('BcsEffects::StopAll(RunningEffects, true);');
+    for (const c of ['bcs.Health.Effects', 'bcs.Health.StopEffects']) expect(cpp).toContain(`TEXT("${c}")`);
   });
 });
 

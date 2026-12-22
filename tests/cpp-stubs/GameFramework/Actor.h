@@ -50,6 +50,9 @@ public:
 	bool SetRootComponent(USceneComponent* NewRootComponent) { return true; }
 	void SetReplicateMovement(bool bInReplicateMovement) {}
 	void SetLifeSpan(float InLifespan) {}
+	bool IsActorBeingDestroyed() const { return false; }
+	bool GetIsReplicated() const { return false; }
+	bool SetActorTransform(const FTransform&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }
 	void AddInstanceComponent(UActorComponent* Component) {}
 	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }
 	TBcsDynamicMulticastN<AActor*, float, AController*, FVector, UPrimitiveComponent*, FName, FVector, const UDamageType*, AActor*> OnTakePointDamage;

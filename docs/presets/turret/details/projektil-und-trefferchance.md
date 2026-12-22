@@ -28,8 +28,8 @@ flowchart LR
 |:-:|---|---|
 | 1 | Baustein **Projektil und Trefferchance** an (Standard), Klasse neu erzeugen | App |
 | 2 | `ProjectileMesh` wählen, bei Bedarf `ProjectileScale`, `ProjectileRotation` (Spitze zeigt nach X) | *Turret › Projectile* |
-| 3 | optional `ProjectileTrail` (Niagara, folgt dem Projektil und blendet danach aus) | *Turret › Projectile* |
-| 4 | `HitEffect` und `MissEffect`: Effektart wie an den Sockets (Niagara, Volumen aus VDB, Actor, nur Sound) | *Turret › Impact* |
+| 3 | optional `ProjectileTrailEffect`: Blueprint-Actor, folgt dem Projektil und klingt nach der Ankunft `EffectLingerTime` (2 s) aus | *Turret › Projectile* |
+| 4 | `HitEffect` und `MissEffect`: `EffectActor` mit Blueprint, siehe [Effekt-Actor anlegen](../../_gemeinsam/effekte.md#effekt-actor-anlegen) | *Turret › Impact* |
 | 5 | Kontakt braucht Kollision auf *Visibility*, sonst explodiert der Treffer in der Mitte statt an der Hülle | Kontakt-Actor |
 | 6 | `ProjectileClass` von `tu_fire` leer lassen, sonst fliegt zusätzlich ein eigener Actor | *Turret › Fire* |
 
@@ -91,10 +91,9 @@ Flugzeit = Abstand ÷ `ProjectileSpeed` (20000 cm/s), festgelegt beim Abschuss. 
 
 | Feld | |
 |---|---|
-| `EffectType` | Niagara, Volumen (VDB als Sparse Volume Texture), Actor, nur Sound |
-| `Effect` | Niagara-System |
-| `VolumeMaterial`, `VolumeFrameRate`, `VolumeStartFrame`, `VolumeEndFrame`, `VolumeDuration`, `VolumeTransform` | Volumen, einrichten wie in [Effekte](effekte.md#volumen-einrichten-ue-58) |
-| `EffectActor`, `EffectActorLifeSpan` | Actor, z. B. Geometry Cache |
+| `EffectActor` | Blueprint-Actor mit dem ganzen Effekt, X zeigt von der Oberfläche weg. Leer: nur Sound |
+| `EffectActorLifeSpan` | 3 s, läuft auch weiter, wenn der Kontakt zerstört ist. 0 = bis er sich selbst entfernt |
+| `EffectLingerTime` | 2 s Nachlauf |
 | `Scale` | Größe des Effekts |
 | `bAttachToContact` | Treffer: Effekt fährt mit dem Kontakt |
 | `Sound` | am Einschlag |
