@@ -238,6 +238,7 @@ struct FTransform
 	FVector GetLocation() const { return FVector(); }
 	FQuat GetRotation() const { return FQuat(); }
 	FVector TransformVectorNoScale(const FVector& V) const { return V; }
+	FVector InverseTransformVector(const FVector& V) const { return V; }
 	FVector InverseTransformVectorNoScale(const FVector& V) const { return V; }
 	FVector TransformPosition(const FVector& V) const { return V; }
 	FVector InverseTransformPosition(const FVector& V) const { return V; }
@@ -430,6 +431,7 @@ public:
 	TMap() = default;
 	TMap(std::initializer_list<TPair<K, V>>) {}
 	void Add(const K&, const V&) {}
+	V& FindOrAdd(const K&) { static V Value{}; return Value; }
 	V* Find(const K&) { return nullptr; }
 	const V* Find(const K&) const { return nullptr; }
 	int32 Remove(const K&) { return 0; }

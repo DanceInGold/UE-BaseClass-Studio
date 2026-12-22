@@ -126,7 +126,8 @@ Aus Blueprints: `GetAtcName`, `GetRunwayText`, `GetActorText`, `GetPhaseText`, `
 | `bcs.TerminalTower.AddFlight [Sekunden]` | Flug mit der aktuellen Auswahl anlegen |
 | `bcs.TerminalTower.Flights run\|stop\|clear\|launch\|scan\|next` | starten, anhalten, aufräumen, ersten Flug sofort, Flughäfen neu suchen, nächstes Ziel |
 | `bcs.TerminalTower.Destination <ActorName\|clear>` | Actor als Ziel übergeben wie `SetDestinationAirport`, *clear* zurück zu Quelle oder Liste |
-| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Klick im Startbahn-Raster nachstellen |
+| `bcs.TerminalTower.PickRunway <Index\|Socket\|Flughafen/Socket>` | Bahn im Startbahn-Raster wählen |
+| `bcs.TerminalTower.DeselectRunway <Socket\|Flughafen/Socket\|all>` | Bahn wieder abwählen, wartende Flüge verlassen die Warteschlange |
 | `bcs.TerminalTower.List` | Flugzeugklasse, Bahnen mit Cooldown, Zielquelle, Auswahl, jeder Flug mit Zustand |
 | `bcs.Airport.Free` | Cooldown aller Bahnen beenden |
 

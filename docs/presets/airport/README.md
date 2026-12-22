@@ -15,6 +15,7 @@
 - **Bahnrichtung:** entlang der Socket-X-Achse, umstellbar für Exporte aus Blender.
 - **Senkrechte Landeplätze:** Zeigt die gewählte Achse nach oben oder unten, ist der Socket ein Platz für senkrechten Start und Landung, z. B. für Helikopter.
 - **Hauptbasis:** `bMainBase` markiert die Flughäfen, von denen das Tower-Terminal startet.
+- **Gewählte Bahnen:** merkt sich, welche Bahnen im Tower-Terminal für einen Start gewählt sind, für die [Effekt-Komponente](../effect/README.md). Der Start hebt die Auswahl auf.
 - **Cooldown pro Bahn:** Nach einem Start ist die Bahn für `RunwayCooldown` gesperrt. Das Tower-Terminal wartet, bis sie frei ist.
 - **Auto-Erkennung:** liest optional laufend neu ein, wenn der Spieler ausbaut oder neue Flughäfen baut.
 
@@ -44,13 +45,14 @@ flowchart LR
     me((🛬 Flughafen))
     me -- Landebahnen --> ac[✈️ Flugzeug]
     me -- "Landebahnen,<br/>Hauptbasis" --> tw[🪟 Terminal-Inhalt<br/>Tower]
+    me -- "Cooldown, Auswahl,<br/>Bahn-Sockets" --> fx[✨ Effekt-Komponente]
     me -. RunwayCount .-> any[Werteliste, Anzeigen]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class ac,tw partner
+    class ac,tw,fx partner
     class any optional
 ```
 
@@ -58,12 +60,13 @@ flowchart LR
 |---|---|---|
 | [✈️ Flugzeug](../aircraft/README.md) | findet die Bahnen am Ziel-Actor über die Schnittstelle `IBcsAirport` | `DestinationAirport` oder Flugplan |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | sucht alle Flughäfen der Welt, startet von denen mit `bMainBase`, sperrt die Bahn nach dem Start und wartet auf ihren Cooldown | `bMainBase`, `RunwayCooldown` |
+| [✨ Effekt-Komponente](../effect/README.md) | Effekte und Klappen je Landebahn-Gruppe, hängt am Flughafen-Mesh | `Runways`, `EffectSockets` ([Beispiel](../effect/details/beispiel-flughafen.md)) |
 
 ## Bausteine
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Flughafen: Landebahnen aus Sockets** `ap_core` | ✓ | `AirportNamePattern`, `RunwaySocketPattern`, `RunwayAxis`, `RunwayLength`, `bMainBase`, `RunwayCooldown`, `RunwayCooldowns`, `RescanRunways`, `GetRunways`, `FindRunway`, `GetAirportNames`, `GetRunwayCooldownLeft`, `StartRunwayCooldown`, `ResetRunwayCooldowns`, Event `OnRunwaysChanged`, Ausgabe `RunwayCount` |
+| **Flughafen: Landebahnen aus Sockets** `ap_core` | ✓ | `AirportNamePattern`, `RunwaySocketPattern`, `RunwayAxis`, `RunwayLength`, `bMainBase`, `RunwayCooldown`, `RunwayCooldowns`, `RescanRunways`, `GetRunways`, `FindRunway`, `GetAirportNames`, `GetRunwayCooldownLeft`, `StartRunwayCooldown`, `ResetRunwayCooldowns`, `IsRunwaySelected`, `SelectRunway`, Event `OnRunwaysChanged`, Ausgabe `RunwayCount` |
 | **Flughafen: Auto-Erkennung** `ap_auto` | ✓ | `bAutoRescan`, `RescanInterval`, `SetAutoRescan` |
 | **Flughafen: Debug und Konsolenbefehle** `ap_debug` | ✓ | Pfeil pro Bahn, `LogAirport()`, Befehle unten, CVar `bcs.Airport.Debug` |
 
@@ -81,7 +84,8 @@ flowchart LR
 | Tower startet von dieser Basis | `bMainBase` (aus) | *Airport* |
 | Pause einer Bahn nach jedem Start | `RunwayCooldown` (30 s, 0 = keine) | *Airport › Cooldown* |
 | eine Bahn mit eigener Pause | `RunwayCooldowns`: Schlüssel Socket-Name, z. B. `Runway_09` = 60, oder `Flughafen/Socket`, wenn mehrere Flughäfen denselben Socket-Namen haben | *Airport › Cooldown* |
-| eigener Start sperrt die Bahn auch | `StartRunwayCooldown(Airport, Socket)` aus dem Blueprint | – |
+| Bahn ohne Terminal für einen Start wählen | `SelectRunway(Airport, Socket, bSelect)` aus dem Blueprint | – |
+| Start eines eigenen Flugzeugs sperrt die Bahn und hebt ihre Auswahl auf | Flugzeuge aus dem [Flugzeug-Preset](../aircraft/README.md) melden ihn selbst, sonst `StartRunwayCooldown(Airport, Socket)` | – |
 | nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
 | schneller oder seltener neu einlesen | `RescanInterval` (2 s) | *Airport › Auto Detection* |
 | nach dem Bauen sofort neu einlesen | `RescanRunways()` aus dem Blueprint | – |
@@ -90,8 +94,9 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort, Richtung, Cooldown und Restzeit |
+| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort, Richtung, Cooldown, Restzeit, *SELECTED by* mit dem Bildschirm und Zahl der Starts |
 | `bcs.Airport.Rescan [Filter]` | Flughäfen und Bahnen sofort neu einlesen |
+| `bcs.Airport.Select <Socket> <0\|1> [Filter]` | Bahn für einen Start wählen oder abwählen, wie das Terminal |
 | `bcs.Airport.Free [Filter]` | Cooldown aller Bahnen sofort beenden |
 | `bcs.Airport.Enable <0\|1\|toggle> [Filter]` | Component aus- und einschalten |
 | `bcs.Airport.Debug 1` | jede Bahn als Pfeil in Bahnrichtung mit Namen, Hauptbasis cyan, andere grün, Name orange mit Restzeit während des Cooldowns. Senkrechte Plätze: Pfeil entlang der Socket-Achse nach oben, Kreis am Boden, kurzer magenta Pfeil für die Ausrichtung |

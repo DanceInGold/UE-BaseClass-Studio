@@ -19,6 +19,7 @@ flowchart LR
         hp[❤️ Lebenspunkte]
         nav[🧭 Navigation] -. Kurs .-> drv[🚀 Antrieb]
         pow[⚡ Energie]
+        fx[✨ Effekt-Komponente]
     end
     subgraph B["🖥️ Bedienung"]
         direction TB
@@ -34,11 +35,12 @@ flowchart LR
     Y -- "Kontakte, Zustand, Kamerabild" --> B
     B -- "Auswahl, Ziel" --> Y
     B -- "Tower: Flüge" --> L
+    air -- "Phase, Landebahn" --> fx
 
     classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
     classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class S,Y,B,L grp
-    class crew,station,ship,drone,det,tur,hp,pow,nav,drv,term,cont,disp,apt,air pre
+    class crew,station,ship,drone,det,tur,hp,pow,fx,nav,drv,term,cont,disp,apt,air pre
 ```
 
 Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
@@ -67,6 +69,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | ⚡ | [**Energie**](power/README.md) | Energiekern mit Leistung, Last und Überlast-Abschaltung | Actor Component | 🟢 |
 | 🧭 | [**Navigation**](nav/README.md) | Wegpunkte, Kurs, Autopilot-Schalter, Kollisionswarnung. Bewegt selbst nichts | Actor Component | 🟢 |
 | 🚀 | [**Antrieb**](drive/README.md) | Einfacher Schub mit Treibstoff und Boost für Fahrzeuge ohne Wasserphysik | Actor Component | 🟡 |
+| ✨ | [**Effekt-Komponente**](effect/README.md) | Spielt Effekte an Sockets und bewegt Klappen, ausgelöst von Werten anderer Presets oder Landebahnen, in Gruppen | Scene Component | 🟡 |
 
 ### 🖥️ Bedienung (Widgets)
 
