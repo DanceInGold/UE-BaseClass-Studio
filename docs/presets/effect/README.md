@@ -37,6 +37,7 @@ flowchart LR
 
 | Auslöser | Gruppe ist aktiv | Effekt mit Laufzeit 0 |
 |---|---|---|
+| keiner eingetragen | ab *Begin Play*, solange der Actor existiert | läuft, bis der Actor weg ist, klingt dann aus |
 | dauert an (Startlauf, Wert über Schwelle) | solange er zutrifft | läuft so lange, klingt dann aus |
 | Moment (Wert sinkt, `TriggerGroup`) | nur kurz | läuft bis zum nächsten Auslösen oder `StopEffects` |
 
@@ -83,7 +84,8 @@ flowchart LR
 
 | Ich will … | Einstellung (Standard) | Wo |
 |---|---|---|
-| alle Gruppen gleich auslösen | `Triggers` (leer) | *Effects* |
+| Effekt läuft einfach, sobald der Actor da ist | nur `Effects` füllen, `Triggers` und `Groups` leer | *Effects* |
+| alle Gruppen gleich auslösen | `Triggers` (leer = startet mit dem Actor) | *Effects* |
 | alle Gruppen spielen dieselben Effekte | `Effects` (leer) | *Effects* |
 | Effekt später starten | `StartDelay` (0 s) | *Effects › Effects* |
 | Effekt erst, wenn der Auslöser vorbei ist | `bPlayAtEnd` (aus) | *Effects › Effects* |

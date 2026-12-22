@@ -89,6 +89,13 @@ describe('Preset Effekt-Komponente', () => {
     expect(shared).toContain('EEffectTriggerType Type = EEffectTriggerType::Manual;');
   });
 
+  it('startet Gruppen ohne Auslöser mit dem Actor, auch ohne die Auslöser-Bausteine', () => {
+    for (const { cpp } of [gen(), gen(['fx_value', 'fx_runway'])]) {
+      expect(cpp).toMatch(/if \(List\.Num\(\) == 0\)\s+\{[^}]*OutCauses\.Add\(Existence\);/);
+      expect(cpp).toMatch(/if \(Groups\.Num\(\) == 0 && Effects\.Num\(\) > 0\)/);
+    }
+  });
+
   it('nimmt das Mesh einer Klappe einmal und setzt es an jeden Bewegungs-Socket der Gruppen', () => {
     const { h, cpp, shared } = gen();
     expect(h).toContain('TArray<FEffectMotion> Motions;');

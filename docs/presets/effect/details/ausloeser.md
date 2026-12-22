@@ -4,6 +4,17 @@
 
 Ein Auslöser in `Triggers` genügt, um eine Gruppe zu starten. Mit `bOwnTriggers` hat eine Gruppe ihre eigenen.
 
+## Kein Auslöser
+
+| Einstellung | Wirkung |
+|---|---|
+| `Triggers` leer | alle Gruppen ohne eigene Auslöser starten bei *Begin Play* und bleiben aktiv, solange der Actor existiert |
+| `Triggers` und `Groups` leer | die Effekte spielen an der Komponente selbst, auch ohne Mesh |
+| nur eine Gruppe soll sofort starten | in der Gruppe `bOwnTriggers` an, Liste leer lassen |
+| `Type` **Manual** | startet **nicht** von selbst, nur per Funktion oder Konsole |
+
+`StartDelay` zählt ab *Begin Play*. Ein Effekt mit Laufzeit 0 läuft durch, einer mit eigener Laufzeit spielt einmal. Klappen öffnen sich und bleiben offen.
+
 ## Landebahn (`Type` Runway)
 
 | `RunwayEvent` | Wann | Welche Bahn |
@@ -46,7 +57,7 @@ Klassen veröffentlichen ihre Werte alle 0,1 s (`DataInterval`). Mehrere Änderu
 
 | Aufruf | Wirkung |
 |---|---|
-| `TriggerGroup(Name)` | einmal auslösen |
+| `TriggerGroup(Name)` | einmal auslösen. Damit die Gruppe nicht schon mit dem Actor startet: ein Auslöser mit `Type` Manual |
 | `StartGroup(Name)`, `EndGroup(Name)` | aktiv halten und beenden |
 | `TriggerRunway(Socket)` | alle Gruppen dieser Landebahn |
 
