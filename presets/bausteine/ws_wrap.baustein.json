@@ -1,0 +1,78 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ws_wrap",
+  "label": "Weltsystem: Umlauf bei 180 Grad",
+  "beschreibung": "Schließt die Welt von Ost nach West. Fährt das Schiff über den 180. Längengrad, versetzt das Weltsystem das Schiff und alle beweglichen Objekte im selben Bild um eine Weltbreite. Geschwindigkeit und Physik laufen weiter, es gibt keinen Ladebildschirm. Objekte jenseits der Naht stehen immer auf der Seite, die dem Schiff am nächsten ist.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ws_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Für Einzelspieler gebaut: Der Versatz richtet sich nach einem Schiff."
+  },
+  "parameter": [
+    {
+      "key": "margin",
+      "label": "Versatz erst so weit hinter 180 Grad",
+      "typ": "float",
+      "standard": 5000000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "cameraCut",
+      "label": "Bildverlauf beim Versatz zurücksetzen (kein Verwischen)",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "keepTag",
+      "label": "Actor-Tag: nie versetzen",
+      "typ": "tag",
+      "standard": "BcsWorldFixed"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "Components/PrimitiveComponent.h",
+      "EngineUtils.h",
+      "Camera/PlayerCameraManager.h",
+      "GameFramework/SpringArmComponent.h",
+      "GameFramework/PlayerController.h"
+    ],
+    "publicProperties": [
+      "/** The ship is moved to the other side only this far behind 180 degrees, so sailing along the line does not switch back and forth. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Around the World\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble WrapMargin = {{param.margin}};",
+      "/** Resets the picture history when moving, otherwise motion blur and temporal anti aliasing smear for a frame. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Around the World\")\nbool bCameraCutOnWrap = {{param.cameraCut}};",
+      "/** Actors with this tag always stay where they are. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Around the World\")\nFName FixedActorTag = TEXT(\"{{param.keepTag}}\");",
+      "/** How often movable actors are brought to the side of the world nearest to the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Around the World\", meta=(ClampMin=\"0.1\", Units=\"s\"), AdvancedDisplay)\nfloat WrapCheckInterval = 1.f;"
+    ],
+    "publicFunctions": [
+      "/** Moves an actor without touching its velocity: body, loose physics parts, camera lag and remembered places move along. */\nUFUNCTION(BlueprintCallable, Category=\"World|Around the World\")\nvoid ShiftActor(AActor* Actor, FVector Offset);",
+      "/** The ship and every movable actor were just moved around the world. Add the offset to places your Blueprints remember. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"World|Around the World\")\nvoid OnWorldWrapped(FVector Offset);"
+    ],
+    "protectedProperties": [
+      "double NextWrapCheck = 0.0;",
+      "int32 WrapCount = 0;"
+    ],
+    "protectedFunctions": [
+      "void UpdateWrap();",
+      "/** Brings every movable actor to the side of the world nearest to the ship. */\nint32 GatherActors();"
+    ],
+    "tick": [
+      "UpdateWrap();"
+    ],
+    "definitions": [
+      "void {{Class}}::UpdateWrap()\n{\n\tAActor* Ship = CurrentShip.Get();\n\tif (!Ship)\n\t{\n\t\treturn;\n\t}\n\tconst double Width = GetWorldWidth();\n\tif (FMath::Abs(ShipLocation.Y) > Width * 0.5 + WrapMargin)\n\t{\n\t\t// Everything in the same frame, before physics: nothing sees a half moved world\n\t\tconst FVector Offset(0.0, BcsWorldMath::WrapEast(ShipLocation.Y, Width) - ShipLocation.Y, 0.0);\n\t\tShiftActor(Ship, Offset);\n\t\tUpdateShip();\n\t\tGatherActors();\n\t\t++WrapCount;\n\t\tif (const APlayerController* Player = GetWorld()->GetFirstPlayerController())\n\t\t{\n\t\t\tif (bCameraCutOnWrap && Player->PlayerCameraManager)\n\t\t\t{\n\t\t\t\tPlayer->PlayerCameraManager->SetGameCameraCutThisFrame();\n\t\t\t}\n\t\t}\n\t\tOnWorldWrapped(Offset);\n#if !UE_BUILD_SHIPPING\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: around the world, moved by %.0f km\"), *GetName(), Offset.Y / 100000.0);\n#endif\n\t\treturn;\n\t}\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tif (Now >= NextWrapCheck)\n\t{\n\t\tNextWrapCheck = Now + WrapCheckInterval;\n\t\tGatherActors();\n\t}\n}",
+      "int32 {{Class}}::GatherActors()\n{\n\tconst double Width = GetWorldWidth();\n\tint32 Moved = 0;\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tAActor* Actor = *It;\n\t\tconst USceneComponent* Root = Actor ? Actor->GetRootComponent() : nullptr;\n\t\tif (!Root || Actor == this || Actor->GetAttachParentActor() || Root->Mobility != EComponentMobility::Movable || Actor->ActorHasTag(FixedActorTag))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst double Away = Actor->GetActorLocation().Y - ShipLocation.Y;\n\t\tconst double Step = BcsWorldMath::WrapEast(Away, Width) - Away;\n\t\t// Exactly 0 or a multiple of the width, apart from rounding\n\t\tif (FMath::Abs(Step) > Width * 0.5)\n\t\t{\n\t\t\tShiftActor(Actor, FVector(0.0, FMath::RoundToDouble(Step / Width) * Width, 0.0));\n\t\t\t++Moved;\n\t\t}\n\t}\n\treturn Moved;\n}",
+      "void {{Class}}::ShiftActor(AActor* Actor, FVector Offset)\n{\n\tif (!Actor || Offset.IsZero())\n\t{\n\t\treturn;\n\t}\n\t// Attached actors move along by themselves, but they remember places of their own\n\tTArray<AActor*> Group;\n\tActor->GetAttachedActors(Group, true, true);\n\tGroup.Insert(Actor, 0);\n\tTArray<UPrimitiveComponent*> Loose;\n\tfor (const AActor* Member : Group)\n\t{\n\t\tTInlineComponentArray<UActorComponent*> Components(Member);\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\t// Components without a place of their own remember the last one, e.g. the character movement. So does the lag of a spring arm\n\t\t\tif (!Component->IsA<USceneComponent>() || Component->IsA<USpringArmComponent>())\n\t\t\t{\n\t\t\t\tComponent->ApplyWorldOffset(Offset, false);\n\t\t\t}\n\t\t\t// Physics parts that broke away do not follow their actor\n\t\t\tUPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Component);\n\t\t\tif (Primitive && Primitive != Member->GetRootComponent() && Primitive->IsSimulatingPhysics() && !Primitive->GetAttachParent())\n\t\t\t{\n\t\t\t\tLoose.Add(Primitive);\n\t\t\t}\n\t\t}\n\t}\n\tActor->SetActorLocation(Actor->GetActorLocation() + Offset, false, nullptr, ETeleportType::TeleportPhysics);\n\tfor (UPrimitiveComponent* Primitive : Loose)\n\t{\n\t\tPrimitive->SetWorldLocation(Primitive->GetComponentLocation() + Offset, false, nullptr, ETeleportType::TeleportPhysics);\n\t}\n\tfor (AActor* Member : Group)\n\t{\n\t\tif (IBcsWorldShift* Shifted = Cast<IBcsWorldShift>(Member))\n\t\t{\n\t\t\tShifted->OnBcsWorldShifted(Offset);\n\t\t}\n\t\tTInlineComponentArray<UActorComponent*> Components(Member);\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\tif (IBcsWorldShift* ShiftedComponent = Cast<IBcsWorldShift>(Component))\n\t\t\t{\n\t\t\t\tShiftedComponent->OnBcsWorldShifted(Offset);\n\t\t\t}\n\t\t}\n\t}\n}"
+    ]
+  }
+}

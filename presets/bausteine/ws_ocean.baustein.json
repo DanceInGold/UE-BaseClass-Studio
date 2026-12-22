@@ -1,0 +1,63 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ws_ocean",
+  "label": "Weltsystem: Ozean mitnehmen",
+  "beschreibung": "Hält Water Body Ocean und Water Zone unter dem Schiff, damit das Meer nie aufhört und Buoyancy überall Wasser findet. Findet die Actors über ihren Klassennamen, das Water-Plugin ist keine Pflicht. Versetzt wird in großen Schritten, die Wellen hängen an der Weltposition und laufen dabei weiter.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ws_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Folgt auf jedem Rechner dem eigenen Schiff."
+  },
+  "parameter": [
+    {
+      "key": "step",
+      "label": "Schrittweite",
+      "typ": "float",
+      "standard": 978400,
+      "min": 100,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "EngineUtils.h",
+      "UObject/Class.h"
+    ],
+    "publicProperties": [
+      "/** Moves the ocean along with the ship. Off: you place an ocean that is big enough yourself. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\")\nbool bFollowWithOcean = true;",
+      "/** The ocean moves in steps of this size, so it does not rebuild all the time. Keep it well below half the size of the ocean. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\", meta=(ClampMin=\"100\", Units=\"cm\"))\ndouble OceanStep = {{param.step}};",
+      "/** Actors of these classes or their children move along. Compared by class name without prefix. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ocean\", AdvancedDisplay)\nTArray<FName> OceanClasses = { TEXT(\"WaterZone\"), TEXT(\"WaterBodyOcean\") };"
+    ],
+    "publicFunctions": [
+      "/** Searches the ocean actors again, e.g. after one was spawned. */\nUFUNCTION(BlueprintCallable, Category=\"World|Ocean\")\nint32 FindOceanActors();"
+    ],
+    "protectedProperties": [
+      "/** Ocean actors. Their place relative to the step they belong to stays. */\nTArray<TWeakObjectPtr<AActor>> OceanActors;",
+      "TArray<FVector> OceanOffsets;",
+      "FVector OceanCenter = FVector::ZeroVector;"
+    ],
+    "protectedFunctions": [
+      "void UpdateOcean();"
+    ],
+    "beginPlay": [
+      "FindOceanActors();"
+    ],
+    "tick": [
+      "UpdateOcean();"
+    ],
+    "definitions": [
+      "int32 {{Class}}::FindOceanActors()\n{\n\tOceanActors.Reset();\n\tOceanOffsets.Reset();\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tAActor* Actor = *It;\n\t\tif (!Actor || !Actor->GetRootComponent())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (const UClass* Type = Actor->GetClass(); Type; Type = Type->GetSuperClass())\n\t\t{\n\t\t\tif (OceanClasses.Contains(Type->GetFName()))\n\t\t\t{\n\t\t\t\tOceanActors.Add(Actor);\n\t\t\t\tOceanOffsets.Add(Actor->GetActorLocation() - OceanCenter);\n\t\t\t\tbreak;\n\t\t\t}\n\t\t}\n\t}\n\treturn OceanActors.Num();\n}",
+      "void {{Class}}::UpdateOcean()\n{\n\tif (!bFollowWithOcean || !CurrentShip.IsValid() || OceanActors.Num() == 0)\n\t{\n\t\treturn;\n\t}\n\tconst double Step = FMath::Max(OceanStep, 100.0);\n\tif (FMath::Abs(ShipLocation.X - OceanCenter.X) < Step * 0.75 && FMath::Abs(ShipLocation.Y - OceanCenter.Y) < Step * 0.75)\n\t{\n\t\treturn;\n\t}\n\tOceanCenter = FVector(FMath::RoundToDouble(ShipLocation.X / Step) * Step, FMath::RoundToDouble(ShipLocation.Y / Step) * Step, 0.0);\n\tfor (int32 Index = 0; Index < OceanActors.Num(); ++Index)\n\t{\n\t\tAActor* Ocean = OceanActors[Index].Get();\n\t\tUSceneComponent* Root = Ocean ? Ocean->GetRootComponent() : nullptr;\n\t\tif (!Root)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Root->Mobility != EComponentMobility::Movable)\n\t\t{\n\t\t\t// Water bodies are static by default, a static actor would refuse to move\n\t\t\tRoot->SetMobility(EComponentMobility::Movable);\n\t\t}\n\t\tOcean->SetActorLocation(OceanCenter + OceanOffsets[Index], false, nullptr, ETeleportType::TeleportPhysics);\n\t}\n}"
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ws_coast",
+  "label": "Weltsystem: Küsten bauen",
+  "beschreibung": "Baut die Küsten um das Schiff zur Laufzeit als flaches Land mit Steilkante, mit Kollision in der Nähe. Nah am Schiff feine Kacheln, weiter weg gröbere. Der Bau verteilt sich über die Bilder, alte Kacheln bleiben stehen, bis ihr Ersatz fertig ist. Handgebaute Orte streamt World Partition daneben wie gewohnt.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ws_core",
+    "ws_tiles"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Jeder Rechner baut die Küste aus derselben Karte."
+  },
+  "parameter": [
+    {
+      "key": "radius",
+      "label": "Umkreis mit Küste",
+      "typ": "float",
+      "standard": 3000000,
+      "min": 10000,
+      "einheit": "cm"
+    },
+    {
+      "key": "stage",
+      "label": "Kachelstufe in der Ferne",
+      "typ": "int",
+      "standard": 11,
+      "min": 8,
+      "max": 16
+    },
+    {
+      "key": "finest",
+      "label": "Feinste Kachelstufe am Schiff",
+      "typ": "int",
+      "standard": 15,
+      "min": 8,
+      "max": 16
+    },
+    {
+      "key": "height",
+      "label": "Höhe des Landes",
+      "typ": "float",
+      "standard": 1500,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "depth",
+      "label": "Steilkante unter Wasser",
+      "typ": "float",
+      "standard": 3000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "collision",
+      "label": "Umkreis mit Kollision",
+      "typ": "float",
+      "standard": 500000,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "UProceduralMeshComponent",
+      "UMaterialInterface"
+    ],
+    "includesCpp": [
+      "ProceduralMeshComponent.h",
+      "Materials/MaterialInterface.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsCoastPatch",
+        "code": "/** A piece of coast that was built. */\nstruct FBcsCoastPatch\n{\n\tFBcsMapTile Tile;\n\tFVector Corner = FVector::ZeroVector;\n\tuint64 SourceKey = 0;\n\tbool bFinal = false;\n\tbool bCollision = false;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** Coast is built this far around the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"10000\", Units=\"cm\"))\ndouble CoastRadius = {{param.radius}};",
+      "/** Stage of the tiles far away. One more stage halves the tile, stage 11 is 19.6 km wide at scale 1:1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"8\", ClampMax=\"16\"))\nint32 CoastStage = {{param.stage}};",
+      "/** Finest stage right at the ship, as far as the map has it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"8\", ClampMax=\"16\"))\nint32 FinestCoastStage = {{param.finest}};",
+      "/** A tile splits into four finer ones when the ship is closer than this many tile widths. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"0.1\", ClampMax=\"4\"), AdvancedDisplay)\nfloat CoastSplitDistance = 0.75f;",
+      "/** The land is flat, this high above the sea. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat LandHeight = {{param.height}};",
+      "/** The steep edge reaches this far below the sea, so waves show no gap. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat CoastDepth = {{param.depth}};",
+      "/** Height of the sea in the world, the height of your Water Body Ocean. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(Units=\"cm\"))\nfloat SeaLevel = 0.f;",
+      "/** Land closer than this gets collision. 0: none. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble CoastCollisionRadius = {{param.collision}};",
+      "/** Pieces of coast built in one frame at most. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\", meta=(ClampMin=\"1\"), AdvancedDisplay)\nint32 CoastPatchesPerFrame = 1;",
+      "/** Material of the land seen from above. Use world aligned textures. Empty: the default material. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\")\nTObjectPtr<UMaterialInterface> LandMaterial;",
+      "/** Material of the steep edge. Empty: LandMaterial. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Coast\")\nTObjectPtr<UMaterialInterface> CliffMaterial;"
+    ],
+    "publicFunctions": [
+      "/** Builds all coast again, e.g. after changing height or material. */\nUFUNCTION(BlueprintCallable, Category=\"World|Coast\")\nvoid RebuildCoast();",
+      "/** Pieces of coast in the world right now. */\nUFUNCTION(BlueprintPure, Category=\"World|Coast\")\nint32 GetCoastPatchCount() const { return CoastMeshes.Num(); }"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(Transient)\nTMap<uint64, TObjectPtr<UProceduralMeshComponent>> CoastMeshes;",
+      "/** Every tile that is done, also those with water only. */\nTMap<uint64, FBcsCoastPatch> CoastPatches;"
+    ],
+    "protectedFunctions": [
+      "void UpdateCoast();",
+      "/** Adds the tile, or its four children where the ship is close and the map has more. */\nvoid CollectCoast(const FBcsMapTile& Tile, TArray<FBcsMapTile>& OutTiles) const;",
+      "/** Shortest way from the ship to the tile. */\ndouble GetTileDistance(const FBcsMapTile& Tile) const;",
+      "void BuildCoastPatch(const FBcsTileView& View, bool bWithCollision);",
+      "void RemoveCoastPatch(uint64 Key);"
+    ],
+    "tick": [
+      "UpdateCoast();"
+    ],
+    "definitions": [
+      "double {{Class}}::GetTileDistance(const FBcsMapTile& Tile) const\n{\n\tconst double Width = GetWorldWidth();\n\tconst double Edge = BcsWorldMath::TileEdge(Tile.Stage, Width);\n\tconst FVector Corner = BcsWorldMath::TileCorner(Tile, ShipLocation, Width);\n\tconst double North = FMath::Max(FMath::Max(ShipLocation.X - Corner.X, Corner.X - Edge - ShipLocation.X), 0.0);\n\tconst double East = FMath::Max(FMath::Max(Corner.Y - ShipLocation.Y, ShipLocation.Y - Corner.Y - Edge), 0.0);\n\treturn FMath::Sqrt(North * North + East * East);\n}",
+      "void {{Class}}::CollectCoast(const FBcsMapTile& Tile, TArray<FBcsMapTile>& OutTiles) const\n{\n\tconst double Edge = BcsWorldMath::TileEdge(Tile.Stage, GetWorldWidth());\n\tif (Tile.Stage >= FinestCoastStage || Tile.Stage >= BcsWorldMath::GridStage || GetTileDistance(Tile) > Edge * CoastSplitDistance || !HasFinerTiles(Tile))\n\t{\n\t\tOutTiles.Add(Tile);\n\t\treturn;\n\t}\n\tfor (int32 Child = 0; Child < 4; ++Child)\n\t{\n\t\tFBcsMapTile Part;\n\t\tPart.Stage = Tile.Stage + 1;\n\t\tPart.Column = Tile.Column * 2 + (Child & 1);\n\t\tPart.Row = Tile.Row * 2 + (Child >> 1);\n\t\tCollectCoast(Part, OutTiles);\n\t}\n}",
+      "void {{Class}}::UpdateCoast()\n{\n\tif (!IsMapLoaded())\n\t{\n\t\treturn;\n\t}\n\tTArray<FBcsMapTile> Coarse;\n\tBcsWorldMath::TilesInCircle(ShipLocation, CoastRadius, FMath::Clamp(CoastStage, 0, BcsWorldMath::GridStage), GetWorldWidth(), Coarse);\n\tTArray<FBcsMapTile> Wanted;\n\tfor (const FBcsMapTile& Tile : Coarse)\n\t{\n\t\tCollectCoast(Tile, Wanted);\n\t}\n\tWanted.Sort([this](const FBcsMapTile& A, const FBcsMapTile& B)\n\t{\n\t\treturn GetTileDistance(A) < GetTileDistance(B);\n\t});\n\n\tTSet<uint64> WantedKeys;\n\tTArray<FBcsMapTile> Missing;\n\tint32 Built = 0;\n\tfor (const FBcsMapTile& Tile : Wanted)\n\t{\n\t\tconst uint64 Key = Tile.Key();\n\t\tWantedKeys.Add(Key);\n\t\tconst double Distance = GetTileDistance(Tile);\n\t\tconst bool bWithCollision = Distance < CoastCollisionRadius;\n\t\tconst FBcsCoastPatch* Known = CoastPatches.Find(Key);\n\t\tif (Known && Known->bFinal && (Known->bCollision || !bWithCollision))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tFBcsTileView View;\n\t\tGetTile(Tile, ShipLocation, 2000.0 + Distance / FMath::Max(CoastRadius, 1.0), View);\n\t\tconst bool bNothingYet = !View.bFinal && View.SourceKey == 0 && !View.Land.IsValid();\n\t\tconst bool bBetter = !Known || View.SourceKey != Known->SourceKey || View.bFinal != Known->bFinal || (bWithCollision && !Known->bCollision);\n\t\tif (!bNothingYet && bBetter && Built < FMath::Max(CoastPatchesPerFrame, 1))\n\t\t{\n\t\t\tBuildCoastPatch(View, bWithCollision);\n\t\t\t// Water costs nothing\n\t\t\tBuilt += View.Land.IsValid() ? 1 : 0;\n\t\t}\n\t\telse if (!Known)\n\t\t{\n\t\t\tMissing.Add(Tile);\n\t\t}\n\t}\n\n\t// Old pieces stay until everything that replaces them is built\n\tTArray<uint64> Obsolete;\n\tfor (const TPair<uint64, FBcsCoastPatch>& Patch : CoastPatches)\n\t{\n\t\tif (WantedKeys.Contains(Patch.Key))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FBcsMapTile& Old = Patch.Value.Tile;\n\t\tconst bool bStillNeeded = Missing.ContainsByPredicate([&Old](const FBcsMapTile& Tile)\n\t\t{\n\t\t\tconst int32 Stage = FMath::Min(Old.Stage, Tile.Stage);\n\t\t\treturn (Old.Column >> (Old.Stage - Stage)) == (Tile.Column >> (Tile.Stage - Stage)) && (Old.Row >> (Old.Stage - Stage)) == (Tile.Row >> (Tile.Stage - Stage));\n\t\t});\n\t\tif (!bStillNeeded)\n\t\t{\n\t\t\tObsolete.Add(Patch.Key);\n\t\t}\n\t}\n\tfor (const uint64 Key : Obsolete)\n\t{\n\t\tRemoveCoastPatch(Key);\n\t}\n\n\t// After sailing around the world the same coast stands on the other side\n\tfor (const TPair<uint64, TObjectPtr<UProceduralMeshComponent>>& Mesh : CoastMeshes)\n\t{\n\t\tFBcsCoastPatch* Patch = CoastPatches.Find(Mesh.Key);\n\t\tUProceduralMeshComponent* Component = Mesh.Value.Get();\n\t\tif (!Patch || !Component)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FVector Corner = BcsWorldMath::TileCorner(Patch->Tile, ShipLocation, GetWorldWidth());\n\t\tif (FMath::Abs(Corner.Y - Patch->Corner.Y) > 1.0)\n\t\t{\n\t\t\tPatch->Corner = Corner;\n\t\t\tComponent->SetWorldLocation(FVector(Corner.X, Corner.Y, SeaLevel), false, nullptr, ETeleportType::TeleportPhysics);\n\t\t}\n\t}\n}",
+      "void {{Class}}::BuildCoastPatch(const FBcsTileView& View, bool bWithCollision)\n{\n\tconst uint64 Key = View.Tile.Key();\n\tFBcsCoastPatch Patch;\n\tPatch.Tile = View.Tile;\n\tPatch.Corner = View.Corner;\n\tPatch.SourceKey = View.SourceKey;\n\tPatch.bFinal = View.bFinal;\n\tPatch.bCollision = bWithCollision;\n\tCoastPatches.Add(Key, Patch);\n\n\tUProceduralMeshComponent* Mesh = nullptr;\n\tif (const TObjectPtr<UProceduralMeshComponent>* Known = CoastMeshes.Find(Key))\n\t{\n\t\tMesh = Known->Get();\n\t}\n\tif (!View.Land.IsValid() || View.Land->Triangles.Num() == 0)\n\t{\n\t\tif (Mesh)\n\t\t{\n\t\t\tMesh->DestroyComponent();\n\t\t\tCoastMeshes.Remove(Key);\n\t\t}\n\t\treturn;\n\t}\n\tif (!Mesh)\n\t{\n\t\tMesh = NewObject<UProceduralMeshComponent>(this);\n\t\tMesh->SetMobility(EComponentMobility::Movable);\n\t\tMesh->bUseAsyncCooking = true;\n\t\tMesh->SetupAttachment(WorldRoot);\n\t\tMesh->SetCollisionProfileName(TEXT(\"BlockAll\"));\n\t\tMesh->RegisterComponent();\n\t\tCoastMeshes.Add(Key, Mesh);\n\t}\n\tMesh->SetWorldLocation(FVector(View.Corner.X, View.Corner.Y, SeaLevel));\n\n\t// Small numbers around the corner of the tile: exact also 20000 km from the origin\n\tconst FBcsLandTile& Land = *View.Land;\n\tTArray<FVector> Vertices;\n\tTArray<FVector> Normals;\n\tTArray<FVector2D> UVs;\n\tTArray<FLinearColor> Colors;\n\tTArray<FProcMeshTangent> Tangents;\n\tVertices.Reserve(Land.Points.Num());\n\tNormals.Reserve(Land.Points.Num());\n\tUVs.Reserve(Land.Points.Num());\n\tfor (const FVector2f& Point : Land.Points)\n\t{\n\t\tVertices.Add(FVector(-Point.Y * View.Edge, Point.X * View.Edge, LandHeight));\n\t\tNormals.Add(FVector(0.0, 0.0, 1.0));\n\t\tUVs.Add(FVector2D(Point.X * View.Edge / 1000.0, Point.Y * View.Edge / 1000.0));\n\t}\n\tMesh->CreateMeshSection_LinearColor(0, Vertices, Land.Triangles, Normals, UVs, Colors, Tangents, bWithCollision);\n\tMesh->SetMaterial(0, LandMaterial);\n\n\tVertices.Reset();\n\tNormals.Reset();\n\tUVs.Reset();\n\tTArray<int32> Triangles;\n\tconst double Bottom = -CoastDepth;\n\tconst double Top = LandHeight;\n\tfor (int32 Index = 0; Index + 1 < Land.Coast.Num(); Index += 2)\n\t{\n\t\tconst FVector2f& From = Land.Points[Land.Coast[Index]];\n\t\tconst FVector2f& To = Land.Points[Land.Coast[Index + 1]];\n\t\tconst FVector A(-From.Y * View.Edge, From.X * View.Edge, 0.0);\n\t\tconst FVector B(-To.Y * View.Edge, To.X * View.Edge, 0.0);\n\t\tconst double Length = FVector::Dist(A, B);\n\t\tif (Length < 1.0)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\t// Land on the left, the wall faces the sea on the right\n\t\tconst FVector Outward(-(B.Y - A.Y) / Length, (B.X - A.X) / Length, 0.0);\n\t\tconst int32 First = Vertices.Num();\n\t\tVertices.Add(FVector(A.X, A.Y, Bottom));\n\t\tVertices.Add(FVector(B.X, B.Y, Bottom));\n\t\tVertices.Add(FVector(B.X, B.Y, Top));\n\t\tVertices.Add(FVector(A.X, A.Y, Top));\n\t\tUVs.Add(FVector2D(0.0, (Top - Bottom) / 1000.0));\n\t\tUVs.Add(FVector2D(Length / 1000.0, (Top - Bottom) / 1000.0));\n\t\tUVs.Add(FVector2D(Length / 1000.0, 0.0));\n\t\tUVs.Add(FVector2D(0.0, 0.0));\n\t\tfor (const int32 Corner : { 0, 1, 2, 0, 2, 3 })\n\t\t{\n\t\t\tTriangles.Add(First + Corner);\n\t\t}\n\t\tfor (int32 Corner = 0; Corner < 4; ++Corner)\n\t\t{\n\t\t\tNormals.Add(Outward);\n\t\t}\n\t}\n\tif (Vertices.Num() > 0)\n\t{\n\t\tMesh->CreateMeshSection_LinearColor(1, Vertices, Triangles, Normals, UVs, Colors, Tangents, bWithCollision);\n\t\tMesh->SetMaterial(1, CliffMaterial ? CliffMaterial.Get() : LandMaterial.Get());\n\t}\n\telse\n\t{\n\t\tMesh->ClearMeshSection(1);\n\t}\n}",
+      "void {{Class}}::RemoveCoastPatch(uint64 Key)\n{\n\tif (const TObjectPtr<UProceduralMeshComponent>* Known = CoastMeshes.Find(Key))\n\t{\n\t\tif (UProceduralMeshComponent* Mesh = Known->Get())\n\t\t{\n\t\t\tMesh->DestroyComponent();\n\t\t}\n\t\tCoastMeshes.Remove(Key);\n\t}\n\tCoastPatches.Remove(Key);\n}",
+      "void {{Class}}::RebuildCoast()\n{\n\tTArray<uint64> Keys;\n\tCoastPatches.GetKeys(Keys);\n\tfor (const uint64 Key : Keys)\n\t{\n\t\tRemoveCoastPatch(Key);\n\t}\n}"
+    ]
+  }
+}

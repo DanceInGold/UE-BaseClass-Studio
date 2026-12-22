@@ -47,6 +47,8 @@ public:
 		static_assert(std::is_base_of_v<UActorComponent, T>, "GetComponents braucht ein Component");
 	}
 	USceneComponent* GetRootComponent() const { return nullptr; }
+	AActor* GetAttachParentActor() const { return nullptr; }
+	void GetAttachedActors(TArray<AActor*>& OutActors, bool bResetArray = true, bool bRecursivelyIncludeAttachedActors = false) const {}
 	bool SetRootComponent(USceneComponent* NewRootComponent) { return true; }
 	void SetReplicateMovement(bool bInReplicateMovement) {}
 	void SetLifeSpan(float InLifespan) {}
@@ -64,6 +66,10 @@ public:
 protected:
 	virtual void BeginPlay() {}
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) {}
+#if WITH_EDITORONLY_DATA
+	/** World Partition: aus heißt immer geladen. */
+	uint8 bIsSpatiallyLoaded : 1 = 1;
+#endif
 };
 
 template <typename T>

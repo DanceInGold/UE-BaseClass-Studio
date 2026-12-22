@@ -1,0 +1,13 @@
+#pragma once
+#include "Components/MeshComponent.h"
+
+struct FProcMeshTangent {};
+
+/** In Unreal aus dem Plugin ProceduralMeshComponent. */
+class UProceduralMeshComponent : public UMeshComponent
+{
+public:
+	bool bUseAsyncCooking = false;
+	void CreateMeshSection_LinearColor(int32 SectionIndex, const TArray<FVector>& Vertices, const TArray<int32>& Triangles, const TArray<FVector>& Normals, const TArray<FVector2D>& UV0, const TArray<FLinearColor>& VertexColors, const TArray<FProcMeshTangent>& Tangents, bool bCreateCollision, bool bSRGBConversion = false) {}
+	void ClearMeshSection(int32 SectionIndex) {}
+};

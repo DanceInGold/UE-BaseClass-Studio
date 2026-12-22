@@ -1,0 +1,95 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ws_ice",
+  "label": "Weltsystem: Packeis im Norden und Süden",
+  "beschreibung": "Begrenzt die Welt im Norden und Süden sichtbar mit einer Packeiskante statt einer unsichtbaren Wand. Die Kante schlängelt sich um einen einstellbaren Breitengrad, wird um das Schiff herum gebaut und hat Kollision. Die Seekarte zeigt dieselbe Kante.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ws_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Die Form der Kante ist auf jedem Rechner dieselbe."
+  },
+  "parameter": [
+    {
+      "key": "latitude",
+      "label": "Breitengrad der Packeiskante",
+      "typ": "float",
+      "standard": 80,
+      "min": 10,
+      "max": 85,
+      "einheit": "°"
+    },
+    {
+      "key": "roughness",
+      "label": "So weit schwankt die Kante",
+      "typ": "float",
+      "standard": 400000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "height",
+      "label": "Höhe des Eises",
+      "typ": "float",
+      "standard": 250,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "distance",
+      "label": "Eis bauen ab dieser Entfernung",
+      "typ": "float",
+      "standard": 3000000,
+      "min": 10000,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "UProceduralMeshComponent",
+      "UMaterialInterface"
+    ],
+    "includesCpp": [
+      "ProceduralMeshComponent.h",
+      "Materials/MaterialInterface.h"
+    ],
+    "publicProperties": [
+      "/** The pack ice begins around this latitude, north and south. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World|Ice\", meta=(ClampMin=\"10\", ClampMax=\"85\", Units=\"deg\"))\ndouble IceLatitude = {{param.latitude}};",
+      "/** The edge winds this far towards the pole and back. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World|Ice\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble IceRoughness = {{param.roughness}};",
+      "/** The ice stands this high out of the water. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World|Ice\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble IceHeight = {{param.height}};",
+      "/** Ice is built when the ship is this close to the edge. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ice\", meta=(ClampMin=\"10000\", Units=\"cm\"))\ndouble IceDistance = {{param.distance}};",
+      "/** Height of the sea in the world, the height of your Water Body Ocean. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World|Ice\", meta=(Units=\"cm\"))\ndouble IceSeaLevel = 0.0;",
+      "/** Material of the ice. Use world aligned textures. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Ice\")\nTObjectPtr<UMaterialInterface> IceMaterial;"
+    ],
+    "publicFunctions": [
+      "virtual double GetBcsIceEdge(bool bNorth) const override;",
+      "virtual double GetBcsIceRoughness() const override { return IceRoughness; }",
+      "/** X of the ice edge at this place. */\nUFUNCTION(BlueprintPure, Category=\"World|Ice\")\ndouble GetIceEdgeAt(double East, bool bNorth) const;"
+    ],
+    "protectedProperties": [
+      "/** Pieces of ice by column, the southern ones with a negative key. */\nUPROPERTY(Transient)\nTMap<int32, TObjectPtr<UProceduralMeshComponent>> IceMeshes;"
+    ],
+    "protectedFunctions": [
+      "void UpdateIce();",
+      "void BuildIcePatch(int32 Column, bool bNorth);"
+    ],
+    "tick": [
+      "UpdateIce();"
+    ],
+    "definitions": [
+      "double {{Class}}::GetBcsIceEdge(bool bNorth) const\n{\n\treturn BcsWorldMath::NorthFromLatitude(bNorth ? IceLatitude : -IceLatitude, GetWorldWidth());\n}",
+      "double {{Class}}::GetIceEdgeAt(double East, bool bNorth) const\n{\n\tconst double Bay = (BcsWorldMath::IceShape(East, GetWorldWidth()) - 0.5) * 2.0 * IceRoughness;\n\treturn GetBcsIceEdge(bNorth) + (bNorth ? Bay : -Bay);\n}",
+      "void {{Class}}::UpdateIce()\n{\n\tconstexpr int32 PatchStage = 12;\n\tconst double Width = GetWorldWidth();\n\tconst double Edge = BcsWorldMath::TileEdge(PatchStage, Width);\n\tconst bool bNorth = ShipLocation.X > 0.0;\n\tTSet<int32> Wanted;\n\tif (FMath::Abs(ShipLocation.X) > FMath::Abs(GetBcsIceEdge(bNorth)) - IceRoughness - IceDistance)\n\t{\n\t\tconst int32 Reach = static_cast<int32>(FMath::CeilToDouble(IceDistance / Edge));\n\t\tconst int32 Middle = BcsWorldMath::TileAt(ShipLocation, PatchStage, Width).Column;\n\t\tfor (int32 Step = -Reach; Step <= Reach; ++Step)\n\t\t{\n\t\t\tconst int32 Column = BcsWorldMath::WrapColumn(Middle + Step, PatchStage);\n\t\t\tWanted.Add(bNorth ? Column : -1 - Column);\n\t\t}\n\t}\n\tfor (auto It = IceMeshes.CreateIterator(); It; ++It)\n\t{\n\t\tif (!Wanted.Contains(It.Key()))\n\t\t{\n\t\t\tif (UProceduralMeshComponent* Mesh = It.Value().Get())\n\t\t\t{\n\t\t\t\tMesh->DestroyComponent();\n\t\t\t}\n\t\t\tIt.RemoveCurrent();\n\t\t}\n\t}\n\tbool bBuilt = false;\n\tfor (const int32 Key : Wanted)\n\t{\n\t\tconst int32 Column = Key >= 0 ? Key : -1 - Key;\n\t\tconst TObjectPtr<UProceduralMeshComponent>* Known = IceMeshes.Find(Key);\n\t\tif (!Known)\n\t\t{\n\t\t\t// One piece per frame is enough at the speed of a ship\n\t\t\tif (!bBuilt)\n\t\t\t{\n\t\t\t\tBuildIcePatch(Column, bNorth);\n\t\t\t\tbBuilt = true;\n\t\t\t}\n\t\t\tcontinue;\n\t\t}\n\t\tFBcsMapTile Tile;\n\t\tTile.Stage = PatchStage;\n\t\tTile.Column = Column;\n\t\tconst FVector Corner = BcsWorldMath::TileCorner(Tile, ShipLocation, Width);\n\t\tUProceduralMeshComponent* Mesh = Known->Get();\n\t\tif (Mesh && FMath::Abs(Mesh->GetComponentLocation().Y - Corner.Y) > 1.0)\n\t\t{\n\t\t\tMesh->SetWorldLocation(FVector(GetBcsIceEdge(bNorth), Corner.Y, IceSeaLevel), false, nullptr, ETeleportType::TeleportPhysics);\n\t\t}\n\t}\n}",
+      "void {{Class}}::BuildIcePatch(int32 Column, bool bNorth)\n{\n\tconstexpr int32 PatchStage = 12;\n\tconstexpr int32 Steps = 32;\n\tconst double Width = GetWorldWidth();\n\tconst double Edge = BcsWorldMath::TileEdge(PatchStage, Width);\n\tconst double Line = GetBcsIceEdge(bNorth);\n\tconst double Pole = bNorth ? 1.0 : -1.0;\n\tconst double Back = Pole * (IceRoughness + FMath::Max(IceDistance, Edge) * 2.0);\n\tFBcsMapTile Tile;\n\tTile.Stage = PatchStage;\n\tTile.Column = Column;\n\tconst FVector Corner = BcsWorldMath::TileCorner(Tile, ShipLocation, Width);\n\n\tTArray<FVector> Vertices;\n\tTArray<FVector> Normals;\n\tTArray<FVector2D> UVs;\n\tTArray<int32> Triangles;\n\tconst TArray<FLinearColor> Colors;\n\tconst TArray<FProcMeshTangent> Tangents;\n\tconst auto AddQuad = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Normal)\n\t{\n\t\t// Seen from the front the corners run clockwise in the south, so turn them there\n\t\tconst int32 First = Vertices.Num();\n\t\tfor (const FVector& Point : { A, B, C, D })\n\t\t{\n\t\t\tVertices.Add(Point);\n\t\t\tNormals.Add(Normal);\n\t\t\tUVs.Add(FVector2D(Point.Y / 1000.0, (Point.X + Point.Z) / 1000.0));\n\t\t}\n\t\tfor (const int32 Index : { 0, 1, 2, 0, 2, 3 })\n\t\t{\n\t\t\tTriangles.Add(First + (bNorth ? Index : 3 - Index));\n\t\t}\n\t};\n\tfor (int32 Step = 0; Step < Steps; ++Step)\n\t{\n\t\tconst double West = Edge * Step / Steps;\n\t\tconst double East = Edge * (Step + 1) / Steps;\n\t\tconst double WestEdge = GetIceEdgeAt(Corner.Y + West, bNorth) - Line;\n\t\tconst double EastEdge = GetIceEdgeAt(Corner.Y + East, bNorth) - Line;\n\t\t// Top, counterclockwise from above in the north: southwest, southeast, northeast, northwest\n\t\tAddQuad(FVector(WestEdge, West, IceHeight), FVector(EastEdge, East, IceHeight), FVector(Back, East, IceHeight), FVector(Back, West, IceHeight), FVector(0.0, 0.0, 1.0));\n\t\t// Wall towards the equator, down to four times its height like real ice\n\t\tconst FVector Outward = FVector(-Pole * (East - West), Pole * (EastEdge - WestEdge), 0.0).GetSafeNormal();\n\t\tAddQuad(FVector(WestEdge, West, -IceHeight * 4.0), FVector(EastEdge, East, -IceHeight * 4.0), FVector(EastEdge, East, IceHeight), FVector(WestEdge, West, IceHeight), Outward);\n\t}\n\n\tUProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);\n\tMesh->SetMobility(EComponentMobility::Movable);\n\tMesh->bUseAsyncCooking = true;\n\tMesh->SetupAttachment(WorldRoot);\n\tMesh->SetCollisionProfileName(TEXT(\"BlockAll\"));\n\tMesh->RegisterComponent();\n\tMesh->SetWorldLocation(FVector(Line, Corner.Y, IceSeaLevel));\n\tMesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, true);\n\tMesh->SetMaterial(0, IceMaterial);\n\tIceMeshes.Add(bNorth ? Column : -1 - Column, Mesh);\n}"
+    ]
+  }
+}

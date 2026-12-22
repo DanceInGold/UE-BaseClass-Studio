@@ -5,4 +5,5 @@ class APlayerCameraManager : public AActor
 {
 public:
 	FVector GetCameraLocation() const { return FVector(); }
+	void SetGameCameraCutThisFrame() {}
 };
