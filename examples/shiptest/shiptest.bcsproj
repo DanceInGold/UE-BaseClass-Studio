@@ -21,6 +21,8 @@
       "features": {
         "ts_core": {},
         "ts_cursor": {},
+        "ts_zoom": {},
+        "ts_control": {},
         "ts_terminal": {},
         "ts_debug": {}
       }

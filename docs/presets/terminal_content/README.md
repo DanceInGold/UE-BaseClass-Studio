@@ -1,6 +1,6 @@
 # 🪟 Terminal-Inhalt
 
-> Ein Inhalt für ein Fenster des [Terminals](../terminal/README.md). Pro Klasse genau ein Typ: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Werteliste, Anzeigen, Aufgaben, Tower oder Flugzeugliste.
+> Ein Inhalt für ein Fenster des [Terminals](../terminal/README.md). Pro Klasse genau ein Typ: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Steuerung mit der Maus, Werteliste, Anzeigen, Aufgaben, Tower oder Flugzeugliste.
 
 | Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
 |---|---|---|---|:-:|---|
@@ -17,6 +17,7 @@
 | 🩺 | **Live-Status** | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `HealthRatio`, `bDead` |
 | 🎛️ | [**HELM**](details/helm.md) | Steuerstand: Kompass, Krängung, Ruder, Fahrhebel, Drohne | Schiffsbewegung, Drohnenkamera |
 | 📷 | [**Kamerasicht**](details/kamerasicht.md) | Kamerabild mit Markierung des gewählten Kontakts | jede Klasse mit `cam` |
+| 🖱️ | [**Steuerung**](details/steuerung.md) | Kamerabild, aus dem man Kamera oder Turmsystem mit der Maus dreht, zoomt und auslöst | jede Klasse mit `mouse_control` |
 | 📋 | [**Werteliste**](details/werteliste.md) | beliebige Ausgaben als Zeilen *Name Wert Einheit* | jede Ausgabe jeder Klasse |
 | 🎚️ | [**Anzeigen**](details/anzeigen.md) | beliebige Ausgaben grafisch: Drehung eigener Symbole mit Nullwinkel, Balken, Text, Lampe | jede Ausgabe jeder Klasse |
 | 🛫 | [**Tower**](details/tower.md) | Flüge planen: Startflughafen und -bahn der Hauptbasis, Zielbahn, Wartezeit, Warteschlange mit ^ v x, Run. Aufteilbar in Startbahn-Raster und Warteschlange | alle [Flughäfen](../airport/README.md), spawnt [Flugzeuge](../aircraft/README.md) |
@@ -80,8 +81,9 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | HELM, Lageanzeige, Anzeigen (z. B. `Heel`, `Rudder`) | Feldnamen unter *Helm › Erweitert*, `Gauges` › `Value` |
 | [🛸 Drohnenkamera](../drone_camera/README.md) | HELM | `DroneStateField` |
 | [❤️ Lebenspunkte](../health/README.md) | HELM, Live-Status | `DamagedBelow` |
-| [📷 Kamera](../camera/README.md) | Kamerasicht, auch an anderen Actors | Komponentenname als `Source`, `SourceActors` |
-| [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
+| [📷 Kamera](../camera/README.md) | Kamerasicht, auch an anderen Actors. Steuerung dreht und zoomt sie | Komponentenname als `Source`, `SourceActors`, `mouse_control` |
+| [🪑 Terminal-Platz](../terminal_station/README.md) | Steuerung bekommt Maus und Klicks | `ts_control` |
+| [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Steuerung, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
 | [🛬 Flughafen](../airport/README.md) | Tower: alle Bahnen, Start von der Hauptbasis, Cooldown pro Bahn | `bMainBase`, `RunwayCooldown` |
 | [✈️ Flugzeug](../aircraft/README.md) | Tower spawnt es und übergibt den Flugplan, Flugzeugliste zeigt seine Statusdaten | `AircraftClass`, `AircraftName` am Flugzeug |
 | [🌍 Weltsystem](../world/README.md) | Kontaktkarte: Seekarte mit Land, Echos und Zonen | Baustein `tc_chart`, sonst nichts |
@@ -98,7 +100,8 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | `DamagedBelow`, `GetSystemStatus`. Layout optional `StatusListText` |
 | **Inhalt: HELM** `tc_helm` | | Steuerstand, Teile einzeln abschaltbar, eigene Bilder, `ToggleDrone`, `SwitchDroneMode` |
-| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, Knöpfe zum Wechseln, `NextCamera`, `PreviousCamera` |
+| **Inhalt: Kamerasicht** `tc_camera` | | Kamerabild, Mittelmarkierung, Zielmarkierung, Knöpfe zum Wechseln, Mausrad zoomt, `NextCamera`, `PreviousCamera`, `ZoomShownCamera` |
+| **Inhalt: Steuerung mit der Maus** `tc_control` | | Kamerasicht plus Maussteuerung: Zeiger im Bild, Klick startet, `StartMouseControl`, `StopMouseControl`, `MoveMouseControl`, `PressMouseControl`, Events `OnScreenControlChanged`, `OnMouseControlRequested`. Kanal `Controlled`. Schaltet `tc_camera` mit ein. Layout optional `ControlInfoText` |
 | **Inhalt: Werteliste** `tc_values` | | `Rows` mit Wert aus dem Dropdown, `GetValueLines`, `AddValueRow` |
 | **Inhalt: Anzeigen** `tc_gauges` | | `Gauges`: pro Anzeige Wert, Quelle, Typ (*Rotation*, *Bar*, *Text*, *Lamp*), `ZeroAngle`, eigene `Symbols`. `GetGaugeStates`, `GetGaugeAngle`, `AddGauge`, `SetGaugeOverride`. Layout optional: Bereiche per `Area`, Widgets per `LayoutWidget` |
 | **Inhalt: Aufgaben-Warteschlange** `tc_queue` | | Knöpfe *Take entry*, *-*, *+*, *Confirm*, *^*, *v*, *x*, *Run*, *Stop*, *Clear done*. `TakeSelectedEntry`, `ConfirmTask`, `MoveTaskUp`, `RemoveTask`, `RunQueue`, `GetQueueTasks`. Auswahl von einem anderen Terminal: `SelectionSourceTag`, `SelectionSourceName`, `SetSelectionSourceTerminal`. Kanäle `Entry`, `Task`, `Tasks`. Layout optional `QueueListText` |
@@ -125,7 +128,8 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | eigene Symbole | `ShipImage`, `ContactImage` bzw. `HullImage`, `ShipImage`, `RoseImage` | *Map › Images*, *Helm › Images* |
 | ab wann „beschädigt“ | `DamagedBelow` (0,5) | *Status* |
 | Lageanzeige liest andere Werte | `RudderField`, `ThrottleField` | *Navigation* |
-| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C), `bShowCameraButtons` | *Camera View* |
+| Kamera-Overlay | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo`, `NextCameraKey` (C), `bShowCameraButtons`, `bWheelZoomsCamera` | *Camera View* |
+| Zeiger und Start der Maussteuerung | `ControlCursorColor`, `ControlCursorSize` (3 %), `bClickStartsControl` (an) | *Mouse Control* |
 | Zeilen der Werteliste | `Rows`, `Decimals` (1), `MissingText` („-“), `ValueFont` | *Values* |
 | Symbol dreht mit einem Wert (Krängung, Ruder) | `Gauges` › `Type` *Rotation*, `ZeroAngle` (0°), `DegreesPerUnit` (1), `Symbols` | *Gauges* |
 | Balken, Zahl, Lampe | `Gauges` › `Type`, `MinValue` (-45), `MaxValue` (45), `Threshold` (0,5) | *Gauges* |
@@ -140,7 +144,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | Flugzeugliste: auch geparkte und gelandete Flugzeuge | `bOnlyActive` (an) aus | *Aircraft List* |
 | Flugzeugliste: Breite, Suche nach neuen Flugzeugen | `ListShare` (0,45), `AircraftScanInterval` (0,5 s) | *Aircraft List* |
 | Kamera oder Werte des gewählten Flugzeugs zeigen | `ExchangeInputs`: `Channel` = `Actor`, `SourceChannel` = `Aircraft` | anderer Inhalt, *Content › Exchange* |
-| jedes angezeigte Wort ändern, z. B. *Start airport* | `FText`-Properties, Platzhalter wie `{Seconds}` | *Tower › Texts*, *Helm › Texts*, *Queue › Texts*, *Map › Texts*, *Navigation › Texts*, *Status › Texts*, *Camera › Texts*, *Values › Texts*, *Gauges › Texts*, *Aircraft List › Texts* |
+| jedes angezeigte Wort ändern, z. B. *Start airport* | `FText`-Properties, Platzhalter wie `{Seconds}` | *Tower › Texts*, *Helm › Texts*, *Queue › Texts*, *Map › Texts*, *Navigation › Texts*, *Status › Texts*, *Camera › Texts*, *Mouse Control › Texts*, *Values › Texts*, *Gauges › Texts*, *Aircraft List › Texts* |
 | Namen von Flughäfen und Bahnen im Tower | `AtcNames` | *Tower › Texts* |
 | Aufgaben mit eigenen Knöpfen | `bDrawQueue` aus, Blueprint-Funktionen unter *Queue* | *Queue* |
 | Aufgabenliste auf einem Bildschirm, Auswahl auf der Karte eines anderen | `SelectionSourceTag` oder `SelectionSourceName` (leer = eigenes Terminal), zur Laufzeit `SetSelectionSourceTerminal` | *Queue › Selection* |
@@ -162,6 +166,8 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | `bcs.TerminalHelm.Drone [toggle\|mode]` | Drohne starten, holen, Modus wechseln |
 | `bcs.TerminalCamera.NextCamera` | nächste Kamera |
 | `bcs.TerminalCamera.PreviousCamera` | vorige Kamera |
+| `bcs.TerminalCamera.Zoom <in\|out>` | Zoomstärke der gezeigten Kamera |
+| `bcs.TerminalControl.Control on\|off\|left\|right\|log` | gezeigte Komponente ohne Maus steuern, `Control move 20 5` bewegt den Zeiger um Grad |
 | `bcs.TerminalValues.List` | jede Zeile mit Wert und Quelle oder `NOT FOUND in any source` |
 | `bcs.TerminalTasks.Confirm [Anzahl]` | gewählten Eintrag als Aufgabe bestätigen, wie die Knöpfe |
 | `bcs.TerminalTasks.Source [show\|own\|Name\|tag=Tag]` | woher die Auswahl kommt, eigenes Terminal oder anderes per Name oder Tag |
@@ -184,6 +190,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | [Seekarte](details/seekarte.md) | Küsten, Echos und Zonen unter den Kontakten, Messbereiche |
 | [HELM](details/helm.md) | Aufbau des Steuerstands, eigene Aufteilung, Feldnamen |
 | [Kamerasicht](details/kamerasicht.md) | welche Kamera, Kosten, Overlay, Tasten |
+| [Steuerung mit der Maus](details/steuerung.md) | Einrichtung, Verhalten, Datenaustausch, ohne Terminal-Platz |
 | [Werteliste](details/werteliste.md) | Zeilen aus dem Dropdown, Anzeige nach Typ |
 | [Anzeigen](details/anzeigen.md) | Drehung mit Nullwinkel und eigenen Symbolen, Balken, Text, Lampe, Beispiele Krängung und Ruder |
 | [Aufgaben](details/aufgaben.md) | Knöpfe, Farben, Einrichtung im Fenster mit dem Live-Status |

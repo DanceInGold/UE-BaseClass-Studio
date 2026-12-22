@@ -352,6 +352,7 @@ struct FMath
 	template <typename T> static T Max3(T A, T B, T C) { return Max(Max(A, B), C); }
 	static float Sqrt(float A) { return std::sqrt(A); }
 	static double Sqrt(double A) { return std::sqrt(A); }
+	static int32 TruncToInt(float A) { return static_cast<int32>(A); }
 	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
 	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
@@ -384,6 +385,8 @@ template <typename T>
 class TArray
 {
 public:
+	TArray() = default;
+	TArray(std::initializer_list<T>) {}
 	int32 Num() const { return 0; }
 	bool IsEmpty() const { return true; }
 	void Reset(int32 NewSize = 0) {}
@@ -398,8 +401,6 @@ public:
 	template <typename Predicate> T* FindByPredicate(Predicate&& Pred) { return Data && Pred(*Data) ? Data : nullptr; }
 	void SetNumUninitialized(int32) {}
 	T& AddDefaulted_GetRef() { return *Data; }
-	TArray() = default;
-	TArray(std::initializer_list<T>) {}
 	bool Contains(const T&) const { return false; }
 	int32 Find(const T&) const { return -1; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }

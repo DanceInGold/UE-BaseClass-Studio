@@ -99,6 +99,8 @@ SpaceGame.bcsproj                    Arbeitsstand des Tools, ins Repo einchecken
 
 Beim Schreiben vermerkt die App in der `.bcsproj` unter `written`, mit welchem Stand jede Klasse ins Projekt kam: Tool-Version, Preset und Version, aktive Bausteine mit Version und Prüfsummen über Eingabe, Einstellungen und gelesene Quelle (`ClassStamp`, `packages/core/src/status.ts`). Die Projektübersicht in der App vergleicht das mit dem jetzigen Katalog und nennt die Gründe, zum Beispiel „Preset Turmsystem v4 → v5“ oder „Baustein Munition v1 → v2“. Das geht auch ohne Editor.
 
+Kommt mit einer Preset-Version ein Standard-Baustein dazu, schaltet das Aktualisieren ihn nicht ein. Die Projektübersicht nennt ihn unter „Standard-Bausteine aus“ (`missingStandardFeatures`, `packages/core/src/rules.ts`).
+
 Mit Verbindung fragt sie zusätzlich das Plugin per `generate.plan`, wie die Dateien wirklich auf der Platte liegen. Der Plan ändert nichts. Die Platte gewinnt: Abweichende Dateien heißen „veraltet“, fehlende „nicht im Projekt“, von Hand geänderte bleiben stehen.
 
 Aktualisiert man eine Klasse, nimmt die App veraltete Klassen mit, die Werte von ihr lesen oder deren Werte sie liest (aus dem Graph), und weiter so. Ändert sich die gemeinsame Typen-Datei `BCS_SharedTypes.h`, kommen alle veralteten Klassen mit, die dort Typen haben. Sonst passen Struct und Code nicht mehr zusammen. Geschrieben wird erst nach Bestätigung, danach speichert die App die `.bcsproj` mit dem neuen Vermerk.

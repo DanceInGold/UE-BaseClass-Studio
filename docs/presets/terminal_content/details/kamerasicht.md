@@ -30,6 +30,8 @@ flowchart LR
 | **Kosten** | eine Kamera nimmt nur auf, solange ein sichtbarer Inhalt sie zeigt. Zwei Fenster mit derselben Kamera teilen ein Bild. Dazu `CaptureRate` (30/s), `CameraQuality` (Günstig), `bcs.Camera.MaxActive` (4 im ganzen Spiel) |
 | **Overlay** | Mittelmarkierung, Eckklammern um den gewählten Kontakt, außerhalb des Bildes ein Strich am Rand. Mit `InfoFont` oben links Kameraname, Nummer, Entfernung |
 | **Knöpfe** | ab zwei Kameras: Pfeile links und rechts im Bild für vorige und nächste, mit `InfoFont` unten ein Knopf je Kamera (die gezeigte in `CrosshairColor`). Klick mit der Maus oder am Terminal-Platz mit Mauszeiger (*Alt*). Prüfen: `bcs.TerminalCamera.List` zeigt *camera buttons on screen* |
+| **Zoom** | Mausrad über dem Bild, am Terminal-Platz mit Mauszeiger (*Alt*). Geht durch `CameraZoomLevels` der Kamera ([Zoomstärken](../../_gemeinsam/maussteuerung.md#zoomstärken)), oben links steht z. B. `x4`. Blueprint `ZoomShownCamera`, Aktionen `ZoomIn` und `ZoomOut`, `bcs.TerminalCamera.Zoom` |
+| **Steuern** | Kamera oder Turm mit der Maus drehen: Inhalt [Steuerung](steuerung.md) statt der reinen Kamerasicht |
 | **Auswahl** | kommt aus dem Terminal: wer ihn in der Karte wählt, sieht ihn sofort in der Kamera |
 | **Tasten** | das Terminal gibt Tasten, die keine `SwitchKey` sind, an sichtbare Inhalte weiter. Auf einer Widget Component kommt *C* vom [Terminal-Platz](../../terminal_station/details/terminal-tasten.md) am selben Actor (Baustein `ts_terminal`). Prüfen: `bcs.Terminal.Action NextCamera` |
 | **Deckend** | das Bild wird ohne sein Alpha gezeichnet. Eine Szenenaufnahme schreibt kein verlässliches Alpha, sonst flackert das Bild und verschwindet (behoben ab `tc_camera` v3) |
@@ -42,6 +44,8 @@ flowchart LR
 | `bShowCrosshair`, `bShowTargetMarker`, `bShowInfo` | an | Teile des Overlays |
 | `NextCameraKey` | C | nächste Kamera |
 | `bShowCameraButtons`, `CameraButtonColor` | an | klickbare Knöpfe im Bild |
+| `bWheelZoomsCamera` | an | Mausrad über dem Bild zoomt |
+| `CameraZoomText` (*Camera › Texts*) | `x{Zoom}` | Zoom hinter dem Kameranamen, nicht bei 1 |
 | `CrosshairColor`, `TargetMarkerColor`, `NoSignalColor` | | Farben |
 | `InfoFont`, `InfoSize` | | Schrift oben links |
 

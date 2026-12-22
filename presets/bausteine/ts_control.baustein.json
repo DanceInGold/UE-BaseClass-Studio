@@ -1,0 +1,222 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ts_control",
+  "label": "Komponenten vom Bildschirm aus mit der Maus steuern",
+  "beschreibung": "Gibt die Maus am Platz an einen Bildschirm mit dem Terminal-Inhalt Steuerung weiter: Klick mit dem Mauszeiger auf das Kamerabild oder eine Taste (Standard: F) übernimmt die Steuerung der gezeigten Komponente, z. B. Kamera oder Turmsystem. Dann bewegt die Maus den Zeiger im Bild, Links- und Rechtsklick und Mausrad gehen an die Komponente, die Kamera des Platzes steht still. Zurück mit derselben Taste oder mit der linken Alt-Taste, beim Verlassen des Platzes endet die Steuerung von selbst.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "SceneComponent"
+  ],
+  "benoetigt": [
+    "ts_core",
+    "ts_cursor"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Maus, Bildschirm und Steuerung sind lokal beim Spieler."
+  },
+  "parameter": [
+    {
+      "key": "onEnter",
+      "label": "Beim Betreten gleich steuern",
+      "typ": "bool",
+      "standard": false
+    },
+    {
+      "key": "sensitivity",
+      "label": "Faktor auf die Mausempfindlichkeit des Platzes",
+      "typ": "float",
+      "standard": 1,
+      "min": 0.01
+    }
+  ],
+  "ausgaben": [],
+  "eingabeGruppen": [
+    {
+      "name": "ControlSwitch",
+      "prioritaet": 3,
+      "beimStartAktiv": true
+    },
+    {
+      "name": "MouseControl",
+      "prioritaet": 7,
+      "beimStartAktiv": false
+    }
+  ],
+  "eingaben": [
+    {
+      "name": "ControlMode",
+      "label": "Steuerung mit der Maus an oder aus",
+      "typ": "bool",
+      "gruppe": "ControlSwitch",
+      "tasten": [
+        {
+          "taste": "F"
+        },
+        {
+          "taste": "Gamepad_DPad_Down"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnControlModeInput"
+        }
+      ]
+    },
+    {
+      "name": "ControlMove",
+      "label": "Zeiger im Kamerabild",
+      "typ": "axis2d",
+      "gruppe": "MouseControl",
+      "tasten": [
+        {
+          "taste": "Mouse2D"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnControlMoveInput"
+        }
+      ]
+    },
+    {
+      "name": "ControlLeft",
+      "label": "Linksklick auf die gesteuerte Komponente",
+      "typ": "bool",
+      "gruppe": "MouseControl",
+      "tasten": [
+        {
+          "taste": "LeftMouseButton"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnControlLeftInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnControlLeftInput"
+        }
+      ]
+    },
+    {
+      "name": "ControlRight",
+      "label": "Rechtsklick auf die gesteuerte Komponente",
+      "typ": "bool",
+      "gruppe": "MouseControl",
+      "tasten": [
+        {
+          "taste": "RightMouseButton"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Started",
+          "funktion": "OnControlRightInput"
+        },
+        {
+          "ereignis": "Completed",
+          "funktion": "OnControlRightInput"
+        }
+      ]
+    },
+    {
+      "name": "ControlZoom",
+      "label": "Mausrad: Zoom der gesteuerten Kamera",
+      "typ": "axis1d",
+      "gruppe": "MouseControl",
+      "tasten": [
+        {
+          "taste": "MouseWheelAxis"
+        }
+      ],
+      "bindungen": [
+        {
+          "ereignis": "Triggered",
+          "funktion": "OnControlZoomInput"
+        }
+      ]
+    }
+  ],
+  "slots": {
+    "forward": [
+      "UUserWidget",
+      "UWidgetComponent",
+      "UWidget"
+    ],
+    "includesCpp": [
+      "Blueprint/UserWidget.h",
+      "Blueprint/WidgetTree.h",
+      "Camera/CameraActor.h",
+      "Components/Widget.h",
+      "Components/WidgetComponent.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "IBcsMouseControlScreen",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "UINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsMouseControlScreen : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** A screen that steers a component with the mouse, seen through its camera, e.g. the terminal content Control. A terminal station passes the mouse on to it without knowing the class. */\nclass {{Api}} IBcsMouseControlScreen\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** True if the screen shows a camera whose component can be steered right now. */\n\tvirtual bool CanStartMouseControl() const = 0;\n\tvirtual bool StartMouseControl() = 0;\n\tvirtual void StopMouseControl() = 0;\n\tvirtual bool IsMouseControlActive() const = 0;\n\t/** Mouse movement in degrees, like looking around: X to the right, Y up. */\n\tvirtual void MoveMouseControl(const FVector2D& Degrees) = 0;\n\tvirtual void PressMouseControl(bool bRightButton, bool bPressed) = 0;\n\t/** Mouse wheel. */\n\tvirtual void ZoomMouseControl(float Steps) = 0;\n\t/** True once after a click on the picture: the player wants to steer. */\n\tvirtual bool ConsumeMouseControlRequest() = 0;\n};"
+      },
+      {
+        "key": "BcsStationControlEvent",
+        "code": "/** A terminal station started (true) or stopped (false) passing the mouse on to a screen. */\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FBcsStationControlEvent, bool, bControlOn);"
+      }
+    ],
+    "publicProperties": [
+      "/** Starts to steer right away when entering, if a screen of the actor can, e.g. for a gunner seat. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Mouse Control\")\nbool bControlOnEnter = {{param.onEnter}};",
+      "/** Factor on Look Sensitivity while steering. 1 = the cursor in the picture is as fast as looking around. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Mouse Control\", meta=(ClampMin=\"0.01\"))\nfloat ControlSensitivity = {{param.sensitivity}};",
+      "/** Mouse up moves the cursor down. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Station|Mouse Control\")\nbool bInvertControlY = false;",
+      "UPROPERTY(BlueprintAssignable, Category=\"Station|Mouse Control\")\nFBcsStationControlEvent OnMouseControlModeChanged;"
+    ],
+    "publicFunctions": [
+      "/** Passes the mouse on to a screen that can steer, only while the station is in use. Screen null: the one under the pointer, else the one closest to the middle of the view. False if there is none. */\nUFUNCTION(BlueprintCallable, Category=\"Station|Mouse Control\")\nbool StartStationControl(UUserWidget* Screen = nullptr);",
+      "/** Back to the mouse pointer or to looking around, as before. */\nUFUNCTION(BlueprintCallable, Category=\"Station|Mouse Control\")\nvoid StopStationControl();",
+      "UFUNCTION(BlueprintPure, Category=\"Station|Mouse Control\")\nbool IsStationControlling() const { return bStationControl; }",
+      "/** The content that gets the mouse right now, null if none. */\nUFUNCTION(BlueprintPure, Category=\"Station|Mouse Control\")\nUUserWidget* GetControlledContent() const { return bStationControl ? ControlContent.Get() : nullptr; }",
+      "/** Contents on the screens of the actor that can steer a component with the mouse, also those that cannot right now. */\nUFUNCTION(BlueprintPure, Category=\"Station|Mouse Control\")\nTArray<UUserWidget*> GetControlContents() const;"
+    ],
+    "protectedProperties": [
+      "TWeakObjectPtr<UUserWidget> ControlContent;\nbool bStationControl = false;\n/** The pointer was on before: it comes back afterwards. */\nbool bPointerBeforeControl = false;\n/** The click that started the control is not one for the component. */\ndouble ControlStartTime = -100.0;"
+    ],
+    "protectedFunctions": [
+      "void OnControlModeInput(const FInputActionValue& Value);",
+      "void OnControlMoveInput(const FInputActionValue& Value);",
+      "void OnControlLeftInput(const FInputActionValue& Value);",
+      "void OnControlRightInput(const FInputActionValue& Value);",
+      "void OnControlZoomInput(const FInputActionValue& Value);",
+      "void PressControlButton(bool bRightButton, bool bPressed);",
+      "/** Gives the control back. bRestorePointer: the pointer comes back if it was on before. */\nvoid EndStationControl(bool bRestorePointer);",
+      "/** After a click with the pointer: starts if a content of the clicked screen asks for the control. */\nvoid CheckControlRequest();",
+      "/** The screen itself and every widget inside it that can steer. */\nstatic void CollectControlContents(UUserWidget* Screen, TArray<UUserWidget*>& OutContents);",
+      "/** Ends when the content lost the control by itself, e.g. hidden, switched off or destroyed. */\nvoid WatchStationControl();"
+    ],
+    "tick": [
+      "WatchStationControl();"
+    ],
+    "definitions": [
+      "void {{Class}}::CollectControlContents(UUserWidget* Screen, TArray<UUserWidget*>& OutContents)\n{\n\tif (!Screen)\n\t{\n\t\treturn;\n\t}\n\tif (Cast<IBcsMouseControlScreen>(Screen))\n\t{\n\t\tOutContents.AddUnique(Screen);\n\t}\n\tif (!Screen->WidgetTree)\n\t{\n\t\treturn;\n\t}\n\tScreen->WidgetTree->ForEachWidget([&OutContents](UWidget* Child)\n\t{\n\t\tUUserWidget* Inner = Cast<UUserWidget>(Child);\n\t\tif (Inner && Cast<IBcsMouseControlScreen>(Inner))\n\t\t{\n\t\t\tOutContents.AddUnique(Inner);\n\t\t}\n\t});\n}",
+      "TArray<UUserWidget*> {{Class}}::GetControlContents() const\n{\n\tTArray<UUserWidget*> Contents;\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn Contents;\n\t}\n\tTInlineComponentArray<UWidgetComponent*> Screens(Owner);\n\tfor (const UWidgetComponent* Screen : Screens)\n\t{\n\t\tCollectControlContents(Screen ? Screen->GetUserWidgetObject() : nullptr, Contents);\n\t}\n\treturn Contents;\n}",
+      "bool {{Class}}::StartStationControl(UUserWidget* Screen)\n{\n\tif (!IsInUse() || !StationCamera)\n\t{\n\t\treturn false;\n\t}\n\tUUserWidget* Best = nullptr;\n\tTArray<UUserWidget*> Contents;\n\tconst UWidgetComponent* Pointed = Screen ? nullptr : GetCursorScreen();\n\tCollectControlContents(Pointed ? Pointed->GetUserWidgetObject() : Screen, Contents);\n\tfor (UUserWidget* Content : Contents)\n\t{\n\t\tif (!Best && Cast<IBcsMouseControlScreen>(Content)->CanStartMouseControl())\n\t\t{\n\t\t\tBest = Content;\n\t\t}\n\t}\n\tconst AActor* Owner = GetOwner();\n\tif (!Best && !Screen && Owner)\n\t{\n\t\t// The screen closest to the middle of the view\n\t\tconst FVector Eye = StationCamera->GetActorLocation();\n\t\tconst FVector View = StationCamera->GetActorForwardVector();\n\t\tdouble BestDot = -2.0;\n\t\tTInlineComponentArray<UWidgetComponent*> Components(Owner);\n\t\tfor (const UWidgetComponent* Component : Components)\n\t\t{\n\t\t\tif (!Component)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst double Dot = FVector::DotProduct((Component->GetComponentLocation() - Eye).GetSafeNormal(), View);\n\t\t\tif (Best && Dot <= BestDot)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tContents.Reset();\n\t\t\tCollectControlContents(Component->GetUserWidgetObject(), Contents);\n\t\t\tfor (UUserWidget* Content : Contents)\n\t\t\t{\n\t\t\t\tif (Cast<IBcsMouseControlScreen>(Content)->CanStartMouseControl())\n\t\t\t\t{\n\t\t\t\t\tBest = Content;\n\t\t\t\t\tBestDot = Dot;\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\tif (!Best)\n\t{\n\t\treturn false;\n\t}\n\tif (bStationControl && ControlContent.Get() == Best)\n\t{\n\t\treturn true;\n\t}\n\tEndStationControl(false);\n\tif (!Cast<IBcsMouseControlScreen>(Best)->StartMouseControl())\n\t{\n\t\treturn false;\n\t}\n\t// The pointer goes away, the movement of the mouse now belongs to the cursor in the picture\n\tbPointerBeforeControl = bCursorMode;\n\tSetCursorMode(false);\n\tControlContent = Best;\n\tbStationControl = true;\n\tconst UWorld* World = GetWorld();\n\tControlStartTime = World ? World->GetRealTimeSeconds() : 0.0;\n\tSetInputGroupActive(TEXT(\"MouseControl\"), true);\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: station %s passes the mouse on to %s\"), *GetNameSafe(GetOwner()), *StationName, *Best->GetName());\n\tOnMouseControlModeChanged.Broadcast(true);\n\treturn true;\n}",
+      "void {{Class}}::StopStationControl()\n{\n\tEndStationControl(true);\n}",
+      "void {{Class}}::EndStationControl(bool bRestorePointer)\n{\n\tif (!bStationControl)\n\t{\n\t\treturn;\n\t}\n\tbStationControl = false;\n\tSetInputGroupActive(TEXT(\"MouseControl\"), false);\n\tif (IBcsMouseControlScreen* Content = Cast<IBcsMouseControlScreen>(ControlContent.Get()))\n\t{\n\t\tContent->StopMouseControl();\n\t}\n\tControlContent = nullptr;\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: station %s mouse control off\"), *GetNameSafe(GetOwner()), *StationName);\n\tOnMouseControlModeChanged.Broadcast(false);\n\tif (bRestorePointer && bPointerBeforeControl)\n\t{\n\t\tSetCursorMode(true);\n\t}\n}",
+      "void {{Class}}::CheckControlRequest()\n{\n\tconst UWidgetComponent* Screen = GetCursorScreen();\n\tTArray<UUserWidget*> Contents;\n\tCollectControlContents(Screen ? Screen->GetUserWidgetObject() : nullptr, Contents);\n\tfor (UUserWidget* Content : Contents)\n\t{\n\t\tif (Cast<IBcsMouseControlScreen>(Content)->ConsumeMouseControlRequest())\n\t\t{\n\t\t\tStartStationControl(Content);\n\t\t\treturn;\n\t\t}\n\t}\n}",
+      "void {{Class}}::WatchStationControl()\n{\n\tif (!bStationControl)\n\t{\n\t\treturn;\n\t}\n\tconst IBcsMouseControlScreen* Content = Cast<IBcsMouseControlScreen>(ControlContent.Get());\n\tif (!Content || !Content->IsMouseControlActive())\n\t{\n\t\tEndStationControl(true);\n\t}\n}",
+      "void {{Class}}::OnControlModeInput(const FInputActionValue& Value)\n{\n\tif (bStationControl)\n\t{\n\t\tStopStationControl();\n\t}\n\telse if (!StartStationControl())\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: station %s has no screen that can steer a component right now\"), *GetNameSafe(GetOwner()), *StationName);\n\t}\n}",
+      "void {{Class}}::OnControlMoveInput(const FInputActionValue& Value)\n{\n\tif (IBcsMouseControlScreen* Content = bStationControl ? Cast<IBcsMouseControlScreen>(ControlContent.Get()) : nullptr)\n\t{\n\t\tconst FVector2D Axis = Value.Get<FVector2D>();\n\t\tconst double Factor = static_cast<double>(LookSensitivity * ControlSensitivity);\n\t\tContent->MoveMouseControl(FVector2D(Axis.X * Factor, Axis.Y * Factor * (bInvertControlY ? -1.0 : 1.0)));\n\t}\n}",
+      "void {{Class}}::PressControlButton(bool bRightButton, bool bPressed)\n{\n\tconst UWorld* World = GetWorld();\n\tif (bPressed && World && World->GetRealTimeSeconds() - ControlStartTime < 0.2)\n\t{\n\t\treturn;\n\t}\n\tif (IBcsMouseControlScreen* Content = bStationControl ? Cast<IBcsMouseControlScreen>(ControlContent.Get()) : nullptr)\n\t{\n\t\tContent->PressMouseControl(bRightButton, bPressed);\n\t}\n}",
+      "void {{Class}}::OnControlLeftInput(const FInputActionValue& Value)\n{\n\tPressControlButton(false, Value.Get<bool>());\n}",
+      "void {{Class}}::OnControlRightInput(const FInputActionValue& Value)\n{\n\tPressControlButton(true, Value.Get<bool>());\n}",
+      "void {{Class}}::OnControlZoomInput(const FInputActionValue& Value)\n{\n\tif (IBcsMouseControlScreen* Content = bStationControl ? Cast<IBcsMouseControlScreen>(ControlContent.Get()) : nullptr)\n\t{\n\t\tContent->ZoomMouseControl(Value.Get<float>());\n\t}\n}"
+    ]
+  }
+}

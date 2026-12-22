@@ -40,6 +40,8 @@ Die Spielfigur muss schon stehen: [Spielfigur › Setup](../../crew_character/de
 | R | Ruder mittschiffs |
 | X | Alle Maschinen stopp |
 | Alt (links) | Mauszeiger an oder aus |
+| Mausrad | Sicht zoomen ([mehr](zoom.md)) |
+| F | Kamera oder Turm mit der Maus steuern ([mehr](maussteuerung.md)) |
 | E | aussteigen |
 
 ## Wenn etwas nicht klappt

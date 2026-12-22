@@ -18,6 +18,7 @@ public:
 	FVector GetForwardVector() const { return FVector(); }
 	FRotator GetRelativeRotation() const { return FRotator(); }
 	void SetRelativeRotation(const FRotator&) {}
+	void SetRelativeRotation(const FQuat&) {}
 	USceneComponent* GetAttachParent() const { return nullptr; }
 	const FTransform& GetComponentTransform() const { static FTransform T; return T; }
 	void SetMobility(EComponentMobility::Type) {}
