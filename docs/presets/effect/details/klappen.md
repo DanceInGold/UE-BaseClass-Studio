@@ -35,6 +35,36 @@ flowchart LR
 | `Ease` | 2 | 1 = gleichmäßig, höher = weicher |
 | `bCloseAgain` | an | aus: bleibt offen bis `CloseMotions` |
 
+## Eine Klappe je Landebahn
+
+Mit `bMotionAtCrossing` reicht **ein** Scharnier-Socket für alle Bahnen der Gruppe. Jede Bahn bekommt ihre Klappe dort, wo sich ihre Linie mit der Scharnier-Linie kreuzt.
+
+```mermaid
+flowchart LR
+    H["Hinge_West<br/>Linie nach rechts (Y)"] --- K1(("Klappe<br/>Runway_09")) --- K2(("Klappe<br/>Runway_10"))
+    R1["Runway_09<br/>Linie nach vorn (X)"] --- K1
+    R2["Runway_10<br/>Linie nach vorn (X)"] --- K2
+```
+
+| Feld der Gruppe | Standard | Wirkung |
+|---|---|---|
+| `bMotionAtCrossing` | aus | aus: Klappe sitzt am Socket. An: eine Klappe je Bahn an der Kreuzung |
+| `bMotionPerRunway` | aus | aus: alle Klappen der Gruppe zusammen. An: nur die der ausgelösten Bahn |
+| `MotionHeightOffset` | 0 cm | hebt die Klappe an, negativ senkt sie. Gilt auch ohne Kreuzung |
+| `RunwayLineAxis` | Auto | Achse des Bahn-Sockets. Auto = nach vorn, nach `SocketAxes` |
+| `MotionLineAxis` | Auto | Achse des Scharnier-Sockets. Auto = nach rechts, nach `SocketAxes` |
+
+Bei Unreal-Achsen ist nach vorn X und nach rechts Y. Höhe und Drehung der Klappe kommen vom Scharnier-Socket.
+
+| Gut zu wissen | |
+|---|---|
+| Effekte | spielen weiter für die ganze Gruppe an `EffectSockets` |
+| `Runway_09` und `Runway_27` auf derselben Bahn | teilen sich eine Klappe (Kreuzungen näher als 10 cm) |
+| Auslöser ohne Bahn (Wert, `TriggerGroup`, kein Auslöser) | bewegt alle Klappen der Gruppe |
+| `RetriggerPause` | gilt für die Gruppe. Mit `bMotionPerRunway` folgt die Klappe trotzdem ihrer Bahn |
+| Testen | `bcs.Effect.Runway Runway_10` öffnet nur diese Klappe, `bcs.Effect.Debug 1` zeichnet die Linien gelb |
+| Klappe fehlt | Log-Warnung *parallel*: Achsen zeigen in dieselbe Richtung, `RunwayLineAxis` oder `MotionLineAxis` ändern |
+
 ## Besondere Fälle
 
 | Thema | |

@@ -109,6 +109,18 @@ describe('Preset Effekt-Komponente', () => {
     expect(cpp).toContain('Placed->SetStaticMesh(Config.Mesh);');
   });
 
+  it('setzt Klappen auf Wunsch an die Kreuzung von Landebahn und Scharnier-Linie, je Bahn einzeln ausgelöst', () => {
+    const { cpp, shared } = gen();
+    const group = shared.slice(shared.indexOf('FEffectGroup\n'));
+    for (const field of ['float MotionHeightOffset = 0.f;', 'bool bMotionAtCrossing = false;', 'bool bMotionPerRunway = false;']) expect(group).toContain(field);
+    expect(cpp).toContain('Place.Location = SocketWorld.GetLocation() + Line * Distance + Height;');
+    expect(cpp).toContain('StartMotions(Index, Places, false);');
+    // Ohne Landebahnen bleibt nur der Socket mit Höhe
+    const off = gen(['fx_runway']);
+    expect(off.shared + off.cpp).not.toMatch(/bMotionAtCrossing|GetRunwayOptions/);
+    expect(off.shared).toContain('float MotionHeightOffset = 0.f;');
+  });
+
   it('schließt die Kamera aus, weil beide Socket-Achsen haben', () => {
     expect(enableFeature(catalog, createClass(catalog, 'effect', 'EffectComponent'), 'cam').blocked).toBeTruthy();
   });

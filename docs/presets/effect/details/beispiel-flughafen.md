@@ -82,6 +82,8 @@ Jede Gruppe nennt nur noch den Ort:
 | West | `Hinge_West` |
 | Ost | `Hinge_East` |
 
+Jede Bahn soll ihre eigene Klappe haben? `bMotionAtCrossing` und `bMotionPerRunway` an, der Socket bleibt derselbe: [Eine Klappe je Landebahn](klappen.md#eine-klappe-je-landebahn).
+
 Die Klappen erscheinen beim Start des Spiels an ihren Sockets, im Blueprint-Editor sieht man sie nicht.
 
 `StartDelay` des Dampfs ist gleich `OpenTime` der Klappe: Er kommt, sobald sie offen ist.

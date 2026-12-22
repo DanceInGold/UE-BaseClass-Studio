@@ -75,7 +75,7 @@ flowchart LR
 | **Effekte: Gruppen, Sockets und Verzögerung** `fx_core` | ✓ | `Triggers`, `Effects`, `Groups`, `SocketAxes`, `TriggerGroup`, `StartGroup`, `EndGroup`, `SetGroupEnabled`, `StopEffects`, `IsGroupActive`, Events `OnGroupStarted`, `OnGroupEnded`, Ausgaben `ActiveGroups`, `RunningEffectCount` |
 | **Effekte: Auslöser aus Werten** `fx_value` | ✓ | Auslöser *Value* mit Bedingung, Quelle und Vergleichswert |
 | **Effekte: Auslöser Landebahnen** `fx_runway` | ✓ | Auslöser *Runway*, `Runways` pro Gruppe, `RunwaySocketPattern`, `TriggerRunway` |
-| **Effekte: Klappen und bewegte Teile** `fx_motion` | ✓ | `Motions`, `MotionSockets` pro Gruppe, `bPhysicsNeutralParts`, `CloseMotions`, `GetMotionProgress` |
+| **Effekte: Klappen und bewegte Teile** `fx_motion` | ✓ | `Motions`, `MotionSockets`, `MotionHeightOffset`, `bMotionAtCrossing`, `bMotionPerRunway` pro Gruppe, `bPhysicsNeutralParts`, `CloseMotions`, `GetMotionProgress` |
 | **Effekte: Debug und Konsolenbefehle** `fx_debug` | ✓ | `LogEffectGroups()`, `LogEffectSockets()`, Befehle unten, CVar `bcs.Effect.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -96,7 +96,9 @@ flowchart LR
 | nicht zu oft auslösen | `RetriggerPause` (0 s) | *Effects › Groups* |
 | teure Effekte begrenzen | `MaxEffectActors` (0 = unbegrenzt, pro Socket) | *Effects › Effects* |
 | Klappe oder Teil bewegen | `Motions` › `Mesh` (leer) | *Effects › Motions* |
-| Ort der Klappen | `MotionSockets` (leer = nichts bewegt sich) | *Effects › Groups* |
+| Ort der Klappen | `MotionSockets` (leer = nichts bewegt sich), `MotionHeightOffset` (0 cm) | *Effects › Groups* |
+| Klappe je Landebahn, wo sich Bahn und Scharnier-Linie kreuzen | `bMotionAtCrossing` (aus) | *Effects › Groups* |
+| nur die Klappe der ausgelösten Bahn bewegen | `bMotionPerRunway` (aus) | *Effects › Groups* |
 | Effekt zeigt in die falsche Richtung | `SocketAxes` (Blender-Export) | *Sockets* |
 
 ## Konsole und Debug
@@ -112,7 +114,7 @@ flowchart LR
 | `bcs.Effect.StopEffects [Filter]` | alle Effekte stoppen, sie klingen aus |
 | `bcs.Effect.SocketAxes [Blender\|Unreal\|Custom\|log] [Filter]` | Socket-Achsen zur Laufzeit umschalten |
 | `bcs.Effect.Enable <0\|1\|toggle> [Filter]` | Component aus- und einschalten |
-| `bcs.Effect.Debug 1` | Pfeil pro Effekt-Socket (grün = aktiv), Linien von den Landebahnen, Drehachsen der Klappen |
+| `bcs.Effect.Debug 1` | Pfeil pro Effekt-Socket (grün = aktiv), Linien von den Landebahnen, Drehachsen der Klappen, gelb die Linien einer Kreuzung |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `LogEffectGroups()`. Alles nicht in Shipping-Builds.
 
@@ -122,7 +124,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogEffectGroups()`. Alles nicht in Shi
 |---|---|
 | [Beispiel Flughafen](details/beispiel-flughafen.md) | Schritt für Schritt: Effekte und Klappen je Landebahn-Gruppe |
 | [Auslöser](details/ausloeser.md) | Landebahn-Ereignisse, Werte und Bedingungen mit Beispielen |
-| [Klappen und bewegte Teile](details/klappen.md) | Scharnier, Schiene, Zeiten |
+| [Klappen und bewegte Teile](details/klappen.md) | Scharnier, Schiene, Zeiten, Kreuzung mit der Landebahn |
 | [Effekte](../_gemeinsam/effekte.md) | Effekt-Actor mit Niagara oder VDB anlegen |
 
 <details>
