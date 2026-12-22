@@ -157,6 +157,7 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | nach `Goto` ist alles leer, auch das Schiff fehlt | die mit `F8` gelöste Kamera bleibt am alten Ort. `F8` drücken, oder das Schiff im Outliner doppelklicken |
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |
 | Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier bauen](kartendaten.md) |
+| Schiff zittert nur weit weg vom Ursprung | *Project Settings › Physics › Tick Physics Async* ausschalten, das Water-Plugin rechnet die Wellen dort sonst ungenau. Messen mit [`bcs.DroneCamera.Shake`](../../drone_camera/details/setup-shiptest.md#bild-zittert) |
 | Schiff hängt an Land | `bcs.WorldSystem.Goto <Breite> <Länge>` auf See |
 | Land steckt unter Wasser oder schwebt | `SeaLevel` auf die Höhe des Water Body Ocean setzen |
 | falsches oder kein Schiff | `bcs.WorldSystem.List` zeigt den Namen. `ShipActor` am Actor im Level setzen oder `SetShip` aufrufen |

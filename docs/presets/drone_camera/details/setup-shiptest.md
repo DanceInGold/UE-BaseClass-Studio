@@ -37,3 +37,15 @@
 | V startet nicht | weiter als `ActivationRange` vom Schiff weg, oder abgeschaltet. `bcs.DroneCamera.List` |
 | Drohne fliegt durch das Schiff | im Orbit hält sie nur `MinHeightAboveShip`, Kollision prüft sie nicht. `MinDistance` größer |
 | WASD bewegt im freien Flug die Figur | Input-Assets fehlen oder Priorität geändert. `bcs.DroneCamera.Input` |
+| Bild zittert | siehe [unten](#bild-zittert) |
+
+## Bild zittert
+
+Drohne starten, Maus loslassen, `bcs.DroneCamera.Shake` eingeben. Nach 5 s steht das Ergebnis im Output Log, die Werte sind Abweichungen je Bild. Hoch heißt grob: über 1 cm oder über 0,02°.
+
+| Im Log | Bedeutung | Abhilfe |
+|---|---|---|
+| `ship` hoch, `camera` klein | der Schiffskörper selbst zittert | Dämpfung unter *Ship › Water*, Pontons der Buoyancy prüfen |
+| `ship` und `camera` hoch | die Drohne hängt zu starr am Schiff | `FollowSmoothing` und `HeightSmoothing` größer |
+| beide klein, `longest` weit über `average` | einzelne lange Bilder, kein Zittern | `stat unit` ansehen |
+| `Tick Physics Async ON` und viele km vom Ursprung | das Water-Plugin rechnet die Wellen dort ungenau | *Project Settings › Physics › Tick Physics Async* aus |
