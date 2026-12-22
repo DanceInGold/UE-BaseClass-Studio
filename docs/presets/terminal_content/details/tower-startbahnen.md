@@ -130,7 +130,7 @@ flowchart LR
 
 | Aufbau | Was passiert |
 |---|---|
-| Raster und Warteschlange auf jedem Terminal, Terminals mit gleichem Tag (z. B. `TowerScreen`) | jede Warteschlange zeigt dieselben Flüge. Die älteste führt sie und startet die Flugzeuge, die anderen geben ihre Knöpfe an sie weiter |
+| Raster und Warteschlange auf jedem Terminal, Widget Components mit gleichem Tag (z. B. `TowerScreen`) | jede Warteschlange zeigt dieselben Flüge. Die älteste führt sie und startet die Flugzeuge, die anderen geben ihre Knöpfe an sie weiter |
 | eine Warteschlange, mehrere Raster mit demselben Tag | eine Zeile in `Exchange Inputs` mit diesem `SourceTag` liest **alle** Raster, jeder Klick zählt, egal in welcher Reihenfolge |
 | eine Bahn wird von mehreren abgeglichenen Warteschlangen gelesen | wird trotzdem nur einmal ein Flug, jeder Klick hat eine eigene Nummer |
 
