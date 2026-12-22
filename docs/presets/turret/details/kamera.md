@@ -45,9 +45,12 @@ Geht im Level und im Blueprint-Editor, nicht bei Actor-Klassen mit Kamera, dort 
 | `CameraOffset` | | Versatz zum Socket, nach `SocketAxes` |
 | `SocketAxes` (*Sockets*) | Blender export | welche Socket-Achse Blickrichtung ist. Mit Turmsystem in derselben Klasse gilt dessen Wert |
 | `CameraFieldOfView` | 60° | Bildwinkel |
+| `CameraZoomLevels`, `bCameraZoomStepless`, `CameraZoomTime` (*Camera › Zoom*) | 1, 2, 4, 8, aus, 0,2 s | [Zoomstärken](../../_gemeinsam/maussteuerung.md#zoomstärken) für Mausrad, Klick und Blueprint |
 | `CameraResolution`, `CameraAspectRatio` | 512, 1,78 | Bildgröße |
 | `CaptureRate` | 30/s | Bilder pro Sekunde |
 | `CameraQuality` | Günstig | Aufwand des Renderns |
+
+Den Turm aus der Kamerasicht mit der Maus drehen: Baustein `mouse_control`, siehe [Maussteuerung](../../_gemeinsam/maussteuerung.md#mit-turmsystem).
 
 ## Testen
 

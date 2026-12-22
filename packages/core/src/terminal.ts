@@ -27,6 +27,8 @@ export const TERMINAL_CONTENT_TYPES: TerminalContentType[] = [
   { feature: 'tc_map', tab: 'Map', label: 'Kontaktkarte', className: 'TerminalMapContent', standard: true },
   { feature: 'tc_nav', tab: 'Navigation', label: 'Lageanzeige', className: 'TerminalNavContent', standard: true },
   { feature: 'tc_status', tab: 'Status', label: 'Live-Status', className: 'TerminalStatusContent', standard: true },
+  // Vor der Kamerasicht: Die Steuerung enthält sie, der erste Treffer zählt (terminalContentType)
+  { feature: 'tc_control', tab: 'Control', label: 'Steuerung mit der Maus', className: 'TerminalControlContent', standard: false },
   { feature: 'tc_camera', tab: 'Camera', label: 'Kamerasicht', className: 'TerminalCameraContent', standard: true },
   { feature: 'tc_values', tab: 'Values', label: 'Werteliste', className: 'TerminalValuesContent', standard: true },
   { feature: 'tc_gauges', tab: 'Gauges', label: 'Anzeigen (Drehung, Balken, Text, Lampe)', className: 'TerminalGaugesContent', standard: false },

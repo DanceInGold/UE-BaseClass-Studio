@@ -1,0 +1,130 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "tc_control",
+  "label": "Inhalt: Steuerung mit der Maus",
+  "beschreibung": "Kamerasicht, aus der man die gezeigte Komponente mit der Maus steuert (jede Klasse mit dem Baustein „Maussteuerung aus der Kamerasicht“, z. B. Kamera oder Turmsystem). Klick auf das Bild übernimmt die Steuerung: Der Zeiger im Bild bewegt sich frei mit der eigenen Mausempfindlichkeit, die Komponente dreht ihm so schnell nach, wie sie kann. Linksklick, Rechtsklick und Achsen stellt die Komponente ein, das Mausrad zoomt. Die Maus kommt vom Terminal-Platz, oder aus einem Blueprint mit MoveMouseControl. Gibt den gesteuerten Actor auf dem Kanal Controlled an andere Bildschirme.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "UserWidget"
+  ],
+  "benoetigt": [
+    "tc_core",
+    "tc_camera"
+  ],
+  "schliesstAus": [
+    "tc_map",
+    "tc_nav",
+    "tc_status",
+    "tc_helm",
+    "tc_values",
+    "tc_queue",
+    "tc_gauges",
+    "tc_atc",
+    "tc_aircraft"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Steuert die Komponente nur auf dem eigenen Rechner. Die Winkel werden nicht repliziert."
+  },
+  "parameter": [
+    {
+      "key": "clickStarts",
+      "label": "Klick auf das Bild startet die Steuerung",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "interfaces": [
+      "IBcsMouseControlScreen"
+    ],
+    "forward": [
+      "UTextBlock"
+    ],
+    "includesCpp": [
+      "Blueprint/WidgetBlueprintLibrary.h",
+      "Components/ActorComponent.h",
+      "Components/TextBlock.h",
+      "Engine/Font.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "IBcsMouseControllable",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class UObject;\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsMouseControllable : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/**\n * Implemented by every class with the building block \"Mouse control\". A terminal content steers any of them from the picture of its camera without knowing the class.\n * The mouse moves a cursor freely; the component turns after it as fast as it can.\n */\nclass {{Api}} IBcsMouseControllable\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** True if Controller could take the control: switched on, online and not steered by someone else. */\n\tvirtual bool CanMouseControl(const UObject* Controller) const = 0;\n\t/** Takes the control. Controller is whoever passes the input on, e.g. the terminal content. */\n\tvirtual bool BeginMouseControl(UObject* Controller) = 0;\n\tvirtual void EndMouseControl(UObject* Controller) = 0;\n\t/** True while Controller has the control. */\n\tvirtual bool IsMouseControlledBy(const UObject* Controller) const = 0;\n\t/** Moves the cursor, in degrees without zoom: X to the right, Y up. */\n\tvirtual void AddMouseControlInput(UObject* Controller, const FVector2D& Degrees) = 0;\n\tvirtual void PressMouseControlButton(UObject* Controller, bool bRightButton, bool bPressed) = 0;\n\t/** Mouse wheel, one zoom strength of the camera per step. */\n\tvirtual void ZoomMouseControl(UObject* Controller, float Steps) = 0;\n\t/** Where the cursor is, in degrees from the middle of the camera picture: X to the right, Y up. The component still has to turn this far. */\n\tvirtual FVector2D GetMouseControlLead() const = 0;\n\t/** Writes the state of the control to the output log. */\n\tvirtual void LogMouseControl() const = 0;\n};"
+      },
+      {
+        "key": "IBcsMouseControlScreen",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "UINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsMouseControlScreen : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** A screen that steers a component with the mouse, seen through its camera, e.g. the terminal content Control. A terminal station passes the mouse on to it without knowing the class. */\nclass {{Api}} IBcsMouseControlScreen\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** True if the screen shows a camera whose component can be steered right now. */\n\tvirtual bool CanStartMouseControl() const = 0;\n\tvirtual bool StartMouseControl() = 0;\n\tvirtual void StopMouseControl() = 0;\n\tvirtual bool IsMouseControlActive() const = 0;\n\t/** Mouse movement in degrees, like looking around: X to the right, Y up. */\n\tvirtual void MoveMouseControl(const FVector2D& Degrees) = 0;\n\tvirtual void PressMouseControl(bool bRightButton, bool bPressed) = 0;\n\t/** Mouse wheel. */\n\tvirtual void ZoomMouseControl(float Steps) = 0;\n\t/** True once after a click on the picture: the player wants to steer. */\n\tvirtual bool ConsumeMouseControlRequest() = 0;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** A click on the picture asks for the control. The terminal station then passes the mouse on. Off: only its key or StartMouseControl. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control\")\nbool bClickStartsControl = {{param.clickStarts}};",
+      "/** Cursor in the picture. It moves freely, the component turns after it. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control\")\nFLinearColor ControlCursorColor = FLinearColor(1.f, 0.75f, 0.2f, 1.f);",
+      "/** Half the size of the cursor in percent of the picture height. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control\", meta=(ClampMin=\"0.5\", ClampMax=\"20\"))\nfloat ControlCursorSize = 3.f;",
+      "/** Line from the middle of the picture to the cursor: how far the component still has to turn. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control\")\nbool bShowControlLine = true;",
+      "/** At the bottom of the picture while nobody steers. {Camera} is the name of the camera. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control|Texts\")\nFText ControlStartText = FText::FromString(TEXT(\"Click to steer {Camera}\"));",
+      "/** While the mouse steers. {Camera} is the name of the camera. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control|Texts\")\nFText ControlActiveText = FText::FromString(TEXT(\"Steering {Camera}\"));",
+      "/** The shown camera belongs to something the mouse cannot steer, or it is off or used by someone else. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Mouse Control|Texts\")\nFText ControlUnavailableText = FText::FromString(TEXT(\"No control\"));"
+    ],
+    "publicFunctions": [
+      "/** Takes the control of the component whose camera is shown. False if it cannot be steered. A terminal station calls this; without one, pass the mouse on with MoveMouseControl, PressMouseControl and ZoomMouseControl. */\nUFUNCTION(BlueprintCallable, Category=\"Mouse Control\")\nvirtual bool StartMouseControl() override;",
+      "/** Gives the control back. */\nUFUNCTION(BlueprintCallable, Category=\"Mouse Control\")\nvirtual void StopMouseControl() override;",
+      "/** Moves the cursor in degrees, like looking around: X to the right, Y up. */\nUFUNCTION(BlueprintCallable, Category=\"Mouse Control\")\nvirtual void MoveMouseControl(const FVector2D& Degrees) override;",
+      "/** Presses or releases the left or right button. What it does is set at the component (LeftMouseAction, RightMouseAction). */\nUFUNCTION(BlueprintCallable, Category=\"Mouse Control\")\nvirtual void PressMouseControl(bool bRightButton, bool bPressed) override;",
+      "/** Mouse wheel: one zoom strength of the camera per step. */\nUFUNCTION(BlueprintCallable, Category=\"Mouse Control\")\nvirtual void ZoomMouseControl(float Steps) override;",
+      "UFUNCTION(BlueprintPure, Category=\"Mouse Control\")\nvirtual bool IsMouseControlActive() const override;",
+      "/** True if the component of the shown camera can be steered right now. */\nUFUNCTION(BlueprintPure, Category=\"Mouse Control\")\nvirtual bool CanStartMouseControl() const override;",
+      "virtual bool ConsumeMouseControlRequest() override;",
+      "/** Component or actor the mouse steers, null while nobody steers. */\nUFUNCTION(BlueprintPure, Category=\"Mouse Control\")\nUObject* GetSteeredObject() const { return IsMouseControlActive() ? SteeredObject.Get() : nullptr; }",
+      "/** When this screen takes the control or gives it back. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Mouse Control\")\nvoid OnScreenControlChanged(bool bActive, UObject* Steered);",
+      "/** After a click on the picture. A terminal station handles it by itself; without one, start the control here. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Mouse Control\")\nvoid OnMouseControlRequested();"
+    ],
+    "protectedProperties": [
+      "/** Gets the hint text, if the layout has it. */\nUPROPERTY(meta=(BindWidgetOptional))\nTObjectPtr<UTextBlock> ControlInfoText;",
+      "/** What this screen steers. */\nTWeakObjectPtr<UObject> SteeredObject;",
+      "/** Real time of the last click on the picture, below 0 without one. */\ndouble ControlRequestTime = -1.0;"
+    ],
+    "protectedFunctions": [
+      "/** The control moves on with the shown camera, and ends when the content is hidden. */\nvoid FollowShownCamera();",
+      "/** A click on the picture. True if it asks for the control. */\nbool RequestMouseControl(const FGeometry& InGeometry, const FVector2D& LocalPosition);",
+      "/** Hint for the current state with the name of the camera. */\nFText GetControlHint() const;",
+      "/** Draws the cursor and the hint into the picture. */\nvoid DrawMouseControl(FPaintContext& Context, const FVector2D& ImageMin, const FVector2D& ImageSize, double Unit) const;",
+      "void AddControlChannels(TArray<FName>& OutOutputs, TArray<FName>& OutInputs) const;",
+      "bool GetControlExchange(FName Channel, TArray<AActor*>& OutActors) const;",
+      "bool ReceiveControlExchange(FName Channel, AActor* Actor);",
+      "void LogMouseControlScreen() const;"
+    ],
+    "endPlay": [
+      "StopMouseControl();"
+    ],
+    "definitions": [
+      "bool {{Class}}::IsMouseControlActive() const\n{\n\tconst IBcsMouseControllable* Steered = Cast<IBcsMouseControllable>(SteeredObject.Get());\n\treturn Steered && Steered->IsMouseControlledBy(this);\n}",
+      "bool {{Class}}::CanStartMouseControl() const\n{\n\tconst IBcsMouseControllable* Shown = Cast<IBcsMouseControllable>(GetShownCamera());\n\treturn bContentShown && Shown && Shown->CanMouseControl(this);\n}",
+      "bool {{Class}}::StartMouseControl()\n{\n\tif (IsMouseControlActive())\n\t{\n\t\treturn true;\n\t}\n\tUObject* Shown = GetShownCamera();\n\tIBcsMouseControllable* Steered = Cast<IBcsMouseControllable>(Shown);\n\tif (!bContentShown || !Steered || !Steered->BeginMouseControl(this))\n\t{\n\t\treturn false;\n\t}\n\tSteeredObject = Shown;\n\tControlRequestTime = -1.0;\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: steers %s with the mouse\"), *GetName(), *GetNameSafe(Shown));\n\tOnScreenControlChanged(true, Shown);\n\treturn true;\n}",
+      "void {{Class}}::StopMouseControl()\n{\n\tControlRequestTime = -1.0;\n\tUObject* Before = SteeredObject.Get();\n\tSteeredObject = nullptr;\n\tIBcsMouseControllable* Steered = Cast<IBcsMouseControllable>(Before);\n\tif (!Steered)\n\t{\n\t\treturn;\n\t}\n\tSteered->EndMouseControl(this);\n\tOnScreenControlChanged(false, Before);\n}",
+      "void {{Class}}::MoveMouseControl(const FVector2D& Degrees)\n{\n\tif (IsMouseControlActive())\n\t{\n\t\tCast<IBcsMouseControllable>(SteeredObject.Get())->AddMouseControlInput(this, Degrees);\n\t}\n}",
+      "void {{Class}}::PressMouseControl(bool bRightButton, bool bPressed)\n{\n\tif (IsMouseControlActive())\n\t{\n\t\tCast<IBcsMouseControllable>(SteeredObject.Get())->PressMouseControlButton(this, bRightButton, bPressed);\n\t}\n}",
+      "void {{Class}}::ZoomMouseControl(float Steps)\n{\n\tif (IsMouseControlActive())\n\t{\n\t\tCast<IBcsMouseControllable>(SteeredObject.Get())->ZoomMouseControl(this, Steps);\n\t}\n}",
+      "bool {{Class}}::ConsumeMouseControlRequest()\n{\n\tconst UWorld* World = GetWorld();\n\tconst bool bAsked = World && ControlRequestTime >= 0.0 && World->GetRealTimeSeconds() - ControlRequestTime < 0.5;\n\tControlRequestTime = -1.0;\n\treturn bAsked;\n}",
+      "void {{Class}}::FollowShownCamera()\n{\n\tUObject* Before = SteeredObject.Get();\n\tUObject* Wanted = bContentShown ? GetShownCamera() : nullptr;\n\tif (!Before || Before == Wanted)\n\t{\n\t\treturn;\n\t}\n\tconst bool bWasActive = IsMouseControlActive();\n\tStopMouseControl();\n\tif (bWasActive && Wanted)\n\t{\n\t\t// Another camera on the screen: the mouse steers that one now, if it can\n\t\tStartMouseControl();\n\t}\n}",
+      "bool {{Class}}::RequestMouseControl(const FGeometry& InGeometry, const FVector2D& LocalPosition)\n{\n\tFVector2D AreaMin;\n\tFVector2D AreaSize;\n\tconst UWorld* World = GetWorld();\n\tif (!bClickStartsControl || !World || !GetCameraArea(InGeometry, AreaMin, AreaSize) || !CanStartMouseControl())\n\t{\n\t\treturn false;\n\t}\n\tconst FVector2D Point = LocalPosition - AreaMin;\n\tif (Point.X < 0.0 || Point.Y < 0.0 || Point.X > AreaSize.X || Point.Y > AreaSize.Y)\n\t{\n\t\treturn false;\n\t}\n\tControlRequestTime = World->GetRealTimeSeconds();\n\tOnMouseControlRequested();\n\treturn true;\n}",
+      "FText {{Class}}::GetControlHint() const\n{\n\tFFormatNamedArguments Arguments;\n\tArguments.Add(TEXT(\"Camera\"), GetShownCameraLabel());\n\tconst bool bActive = IsMouseControlActive();\n\tconst FText& Pattern = bActive ? ControlActiveText : CanStartMouseControl() ? ControlStartText : ControlUnavailableText;\n\treturn FText::Format(Pattern, Arguments);\n}",
+      "void {{Class}}::DrawMouseControl(FPaintContext& Context, const FVector2D& ImageMin, const FVector2D& ImageSize, double Unit) const\n{\n\tconst IBcsCameraSource* Camera = GetShownCameraSource();\n\tif (!Camera)\n\t{\n\t\treturn;\n\t}\n\tconst IBcsMouseControllable* Steered = Cast<IBcsMouseControllable>(SteeredObject.Get());\n\tif (Steered && IsMouseControlActive())\n\t{\n\t\t// The same projection as the picture: degrees from the middle to a place in the picture\n\t\tconst FVector2D Lead = Steered->GetMouseControlLead();\n\t\tconst double HalfTan = FMath::Max(FMath::Tan(FMath::DegreesToRadians(static_cast<double>(Camera->GetCameraViewFieldOfView()) * 0.5)), 0.0001);\n\t\tconst double HalfWidth = ImageSize.X * 0.5;\n\t\tconst double Right = FMath::Clamp(HalfWidth * FMath::Tan(FMath::DegreesToRadians(Lead.X)) / HalfTan, -HalfWidth, HalfWidth);\n\t\tconst double Up = FMath::Clamp(HalfWidth * FMath::Tan(FMath::DegreesToRadians(Lead.Y)) / HalfTan, -ImageSize.Y * 0.5, ImageSize.Y * 0.5);\n\t\tconst FVector2D Middle = ImageMin + ImageSize * 0.5;\n\t\tconst FVector2D Cursor = Middle + FVector2D(Right, -Up);\n\t\tconst FLinearColor Color = Tinted(ControlCursorColor);\n\t\tconst double Size = ImageSize.Y * static_cast<double>(ControlCursorSize) / 100.0;\n\t\tconst float Thickness = static_cast<float>(Unit * 0.5);\n\t\tif (bShowControlLine && FMath::Abs(Right) + FMath::Abs(Up) > Size * 2.0)\n\t\t{\n\t\t\tFLinearColor Faint = Color;\n\t\t\tFaint.A *= 0.35f;\n\t\t\tUWidgetBlueprintLibrary::DrawLine(Context, Middle, Cursor, Faint, true, Thickness);\n\t\t}\n\t\t// A diamond with a dot in the middle, so it differs from the fixed cross of the camera\n\t\tconst FVector2D Top = Cursor + FVector2D(0.0, -Size);\n\t\tconst FVector2D RightTip = Cursor + FVector2D(Size, 0.0);\n\t\tconst FVector2D Bottom = Cursor + FVector2D(0.0, Size);\n\t\tconst FVector2D LeftTip = Cursor + FVector2D(-Size, 0.0);\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Top, RightTip, Color, true, Thickness);\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, RightTip, Bottom, Color, true, Thickness);\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Bottom, LeftTip, Color, true, Thickness);\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, LeftTip, Top, Color, true, Thickness);\n\t\tUWidgetBlueprintLibrary::DrawLine(Context, Cursor + FVector2D(-Unit * 0.5, 0.0), Cursor + FVector2D(Unit * 0.5, 0.0), Color, true, static_cast<float>(Unit));\n\t}\n\tif (bShowInfo && InfoFont)\n\t{\n\t\t// Above the row of camera buttons\n\t\tconst FVector2D HintPlace(ImageMin.X + 2.0 * Unit, ImageMin.Y + ImageSize.Y - 4.0 * Unit - static_cast<double>(InfoSize) * 3.4);\n\t\tUWidgetBlueprintLibrary::DrawTextFormatted(Context, GetControlHint(), HintPlace, InfoFont.Get(), InfoSize, FName(TEXT(\"Regular\")), Tinted(IsMouseControlActive() ? ControlCursorColor : CameraButtonColor));\n\t}\n}",
+      "void {{Class}}::AddControlChannels(TArray<FName>& OutOutputs, TArray<FName>& OutInputs) const\n{\n\tOutOutputs.Add(FName(TEXT(\"Controlled\")));\n\tOutInputs.Add(FName(TEXT(\"Controlled\")));\n}",
+      "bool {{Class}}::GetControlExchange(FName Channel, TArray<AActor*>& OutActors) const\n{\n\tif (Channel != FName(TEXT(\"Controlled\")))\n\t{\n\t\treturn false;\n\t}\n\tUObject* Steered = GetSteeredObject();\n\tconst UActorComponent* Component = Cast<UActorComponent>(Steered);\n\tif (AActor* Actor = Component ? Component->GetOwner() : Cast<AActor>(Steered))\n\t{\n\t\tOutActors.Add(Actor);\n\t}\n\treturn true;\n}",
+      "bool {{Class}}::ReceiveControlExchange(FName Channel, AActor* Actor)\n{\n\tif (Channel != FName(TEXT(\"Controlled\")))\n\t{\n\t\treturn false;\n\t}\n\t// Shows the cameras of that actor from the next refresh on, ready to be steered. Null: the actor of the terminal again\n\tReceivedActor = Actor;\n\treturn true;\n}",
+      "void {{Class}}::LogMouseControlScreen() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst IBcsMouseControllable* Shown = Cast<IBcsMouseControllable>(GetShownCamera());\n\tUE_LOG(LogTemp, Display, TEXT(\"  mouse control: %s, shown camera %s\"), IsMouseControlActive() ? TEXT(\"STEERS\") : TEXT(\"off\"),\n\t\t!Shown ? TEXT(\"cannot be steered (class without the building block Mouse control)\") : CanStartMouseControl() ? TEXT(\"can be steered\") : TEXT(\"cannot be steered now (hidden, switched off, offline or steered by someone else)\"));\n\tif (Shown)\n\t{\n\t\tShown->LogMouseControl();\n\t}\n#endif\n}"
+    ]
+  }
+}

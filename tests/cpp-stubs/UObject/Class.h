@@ -22,9 +22,13 @@ public:
 	UObject* GetDefaultObject(bool bCreateIfNeeded = true) const { return nullptr; }
 };
 
+/** In Unreal aus UObject/Script.h. */
+enum EFunctionFlags : uint32 { FUNC_None = 0, FUNC_BlueprintCallable = 0x04000000, FUNC_BlueprintPure = 0x10000000 };
+
 class UFunction : public UStruct
 {
 public:
+	bool HasAnyFunctionFlags(EFunctionFlags) const { return false; }
 	uint16_t ParmsSize = 0;
 	bool IsSignatureCompatibleWith(const UFunction* OtherFunction) const { return true; }
 };
@@ -34,6 +38,9 @@ class UEnum : public UObject
 public:
 	FString GetNameStringByValue(int64) const { return FString(); }
 };
+
+/** In Unreal aus UObject/ReflectedTypeAccessors.h, das Class.h mitbringt. */
+template <typename EnumType> UEnum* StaticEnum() { static UEnum Enum; return &Enum; }
 
 enum class EUniqueObjectNameOptions : uint8 { None = 0 };
 /** In Unreal aus UObject/UObjectGlobals.h. */

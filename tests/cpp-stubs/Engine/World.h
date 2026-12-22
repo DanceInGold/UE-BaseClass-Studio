@@ -29,6 +29,7 @@ public:
 	ENetMode GetNetMode() const { return NM_Standalone; }
 	FTimerManager& GetTimerManager() const;
 	double GetTimeSeconds() const { return 0.0; }
+	double GetRealTimeSeconds() const { return 0.0; }
 	float GetGravityZ() const { return -980.f; }
 	template <typename T>
 	T* SpawnActor(UClass* Class, const FTransform& Transform, const FActorSpawnParameters& Params = FActorSpawnParameters()) { return nullptr; }

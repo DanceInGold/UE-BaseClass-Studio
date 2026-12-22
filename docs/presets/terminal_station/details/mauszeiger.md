@@ -26,6 +26,8 @@ sequenceDiagram
 | *CursorSwitch* | 3 | linke Alt-Taste: Zeiger an/aus | am Platz |
 | *Cursor* | 6 | Linksklick, Mausrad | nur im Zeiger-Modus |
 
+Neben einem Bildschirm zoomt das Mausrad die Sicht ([Mausradzoom](zoom.md)). Ein Klick auf das Bild des Inhalts *Steuerung* übergibt die Maus an die gezeigte Komponente ([Maussteuerung](maussteuerung.md)).
+
 Assets einmal anlegen: `bcs.TerminalStation.CreateInput` (legt `IMC_TerminalStation_CursorSwitch`, `IMC_TerminalStation_Cursor` und die Actions an). Ohne das laufen Ersatz-Assets mit Warnung. Andere Taste: in `IMC_TerminalStation_CursorSwitch` die Taste von `IA_TerminalStation_CursorMode` ändern.
 
 ## Einstellungen (*Station › Cursor*)

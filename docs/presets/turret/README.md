@@ -19,6 +19,7 @@
 - **Reichweite:** einstellbare `MaxRange`, Ziele weiter weg ignoriert es oder verfolgt sie ohne auszulösen. Die Nickachse hebt sich im ballistischen Bogen, siehe [Reichweite](details/reichweite.md).
 - **Sperrzonen:** Bereiche, in die es nicht zeigt oder in denen es nicht auslöst.
 - **Kamera:** mit dem Baustein `cam` ein Bild für die [Kamerasicht](../terminal_content/details/kamerasicht.md).
+- **Von Hand steuern:** mit `mouse_control` dreht und löst man mit der Maus aus der Kamerasicht aus, Grenzen und Sperrzonen gelten weiter.
 
 ## So funktioniert es
 
@@ -70,7 +71,7 @@ flowchart LR
 |---|---|---|
 | [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst das erste am Actor |
 | [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget`, bekommt jeden Treffer und Fehlschuss zurück (`OnShotReport`). Die [Aufgaben-Warteschlange](../terminal/details/aufgaben-warteschlange.md) löst per `Fire` aus und zählt `Activations` | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent`, `bQueueTriggers` am Terminal |
-| [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
+| [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, [Steuerung](../terminal_content/details/steuerung.md) richtet es mit der Maus aus, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
 | [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass` |
 | [⚡ Energie](../power/README.md) | Last über die Systembasis | `PowerDraw` |
 
@@ -87,6 +88,7 @@ flowchart LR
 | **Reichweite** `tu_range` | ✓ | `MaxRange`, `RangeElevation`, `OutOfRangeMode`, `IsInRange`, `IsTargetInRange`, `GetRangeTo`, `GetElevationLift`, `GetLaunchSpeed`, `LogRange` |
 | **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Reichweite, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics`, `LogEffects` |
 | **Kamera für Terminal** `cam` | | allgemeiner Baustein, siehe [Kamera](details/kamera.md) |
+| **Maussteuerung aus der Kamerasicht** `mouse_control` | | allgemeiner Baustein, schaltet `cam` mit ein. `MouseAxes` wählt Gier- und Nickachse, Linksklick löst aus, Rechtsklick zoomt. Siehe [Maussteuerung](../_gemeinsam/maussteuerung.md#mit-turmsystem) |
 
 Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Ziele immer vom Erfassungssystem.
 
@@ -111,6 +113,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
 | Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingEjectDelay` (0 s), `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
 | Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd pro Socket, alle zugleich). Einträge auf einem Socket lösen zusammen aus | *Turret › Fire* |
+| mit der Maus steuern, Klicks belegen | `MouseAxes`, `LeftMouseAction` (*Fire*), `RightMouseAction` (*Largest zoom while held*) | *Mouse Control* |
 | selbst auslösen | `bAutoFire` an | *Turret › Fire* |
 | Mesh fliegt zum Kontakt | `ProjectileMesh`, `ProjectileScale`, `ProjectileRotation`, `ProjectileTrailEffect`, `ProjectileSpeed` (20000 cm/s) | *Turret › Projectile* |
 | Trefferchance stehend / bewegt | `HitChanceStationary` (0,9), `HitChanceMoving` (0,6), `StationarySpeed` (50 cm/s) | *Turret › Hit Chance* |
@@ -135,6 +138,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Targets` | welches Erfassungssystem, welche Actors erlaubt |
 | `bcs.Turret.Aim <Name>` / `.AimClear` / `.Rest` | auf erfassten Actor ausrichten / frei, sofort Ruhelage |
 | `bcs.Turret.Fire` / `.Reload` | einmal auslösen (sonst der Grund) / nachladen |
+| `bcs.Turret.Mouse on\|off\|log\|left\|right\|rest` | mit `mouse_control`: von Hand steuern ohne Terminal, `Mouse move 20 5` bewegt den Zeiger um Grad |
 | `bcs.Turret.Hinge <Socket> <0\|1>` / `.Recoil` | Klappe / Rückstoß testen |
 | `bcs.Turret.HingeFire <Socket\|all>` | Klappen mit `bOpenOnFire` öffnen und schließen wie beim Schuss |
 | `bcs.Turret.Shots` | Trefferchance des nächsten Schusses, Tempo des Ziels, Schüsse darauf, Treffer, Fehlschüsse, im Flug |
