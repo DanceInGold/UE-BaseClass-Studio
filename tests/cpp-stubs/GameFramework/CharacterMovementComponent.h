@@ -1,6 +1,14 @@
 #pragma once
 #include "Components/ActorComponent.h"
+#include "Engine/HitResult.h"
 class UPrimitiveComponent;
+/** Wie in Unreal: der Boden, auf dem die Figur steht. */
+struct FFindFloorResult
+{
+	FHitResult HitResult;
+	bool IsWalkableFloor() const { return false; }
+};
+
 class UCharacterMovementComponent : public UActorComponent
 {
 public:
@@ -19,4 +27,5 @@ public:
 	bool bImpartBaseVelocityZ = true;
 	bool bImpartBaseAngularVelocity = true;
 	EMovementMode MovementMode = MOVE_Walking;
+	FFindFloorResult CurrentFloor;
 };

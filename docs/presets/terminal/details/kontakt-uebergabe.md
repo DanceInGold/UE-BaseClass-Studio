@@ -23,6 +23,7 @@ sequenceDiagram
 | welche Komponenten | alle am Actor mit einer Funktion `SetAimTarget` (Name über `AimFunction`) |
 | nur bestimmte | `TurretFilter`: Name enthält Text |
 | ohne Automatik | `bAutoHandOver` aus, dann übergibt erst `HandOverSelectedContact`, z. B. von einem Knopf |
+| Auswahl von einem anderen Terminal | ein abgeglichener Inhalt (`bSyncSameTag`, [mehr](../../terminal_content/details/datenaustausch.md#mehrere-bildschirme-mit-demselben-tag)) zeigt die Wahl nur an. Übergeben wird sie hier nicht, auch mit `bAutoHandOver` |
 | Ablehnung | das Turmsystem nimmt nur Kontakte aus seiner Erfassungsliste, eine Ablehnung zählt nicht als Übergabe |
 | freigeben | `ClearTurretAim` bzw. `bcs.Terminal.AimClear` |
 

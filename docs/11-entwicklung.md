@@ -74,7 +74,7 @@ Alles läuft gleichwertig unter **Windows und macOS**, Linux wird mitgeprüft ([
 
 Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`.
 
-`pnpm check:cpp` nimmt den ersten Compiler, der eine kleine Probe mit der Standardbibliothek übersetzt, in der Reihenfolge Umgebungsvariable `CXX`, `clang++`, `g++`. Unter Windows benutzt clang++ die Standardbibliothek von Visual Studio, und die verlangt eine aktuelle Clang-Version. Passt das nicht zusammen, überspringt das Skript clang++ mit einem Hinweis und nimmt g++ (MinGW).
+`pnpm check:cpp` nimmt den ersten Compiler, der eine kleine Probe mit der Standardbibliothek übersetzt, in der Reihenfolge Umgebungsvariable `CXX`, `g++`, `clang++`. g++ steht vorn, weil nur g++ mit `-Wshadow` wie MSVC (C4458) meldet, wenn eine lokale Variable einen geerbten Member verdeckt, z. B. `Padding` von `UUserWidget`. clang++ meldet nur Member der eigenen Klasse. Unter Windows benutzt clang++ die Standardbibliothek von Visual Studio, und die verlangt eine aktuelle Clang-Version. Passt ein Compiler nicht zu seiner Standardbibliothek, überspringt das Skript ihn mit einem Hinweis.
 
 Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 
