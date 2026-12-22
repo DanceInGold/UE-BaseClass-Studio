@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "ws_core",
   "label": "Weltsystem: Koordinaten und Schiff",
   "beschreibung": "Zentraler Umrechnungsdienst der Spielwelt: Position in der Ebene, Breite und Länge, Entfernung, Peilung und Kacheln, überall mit dem kürzesten Weg über die Naht bei 180 Grad. Die Welt ist die Erde in Mercator-Projektion, Norden ist X, Osten ist Y. Verfolgt das Schiff und liefert seine Position mit Grad und Minuten. Ein Actor je Level, andere Klassen finden ihn über IBcsWorldService.",
@@ -53,8 +53,12 @@
       "APawn"
     ],
     "includesCpp": [
+      "Components/PrimitiveComponent.h",
       "Components/SceneComponent.h",
       "Engine/World.h",
+      "EngineUtils.h",
+      "GameFramework/Character.h",
+      "GameFramework/CharacterMovementComponent.h",
       "GameFramework/Pawn.h",
       "GameFramework/PlayerController.h"
     ],
@@ -83,7 +87,7 @@
     ],
     "publicProperties": [
       "/** Edge of a tile of stage 16. The equator is 65536 of them long: 61150 cm give the earth at scale 1:1. Use the same number as cell size of World Partition. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World\", meta=(ClampMin=\"100\", Units=\"cm\"))\ndouble CellSize = {{param.cellSize}};",
-      "/** The ship everything follows. Empty: the pawn of the player, or what it is attached to. */\nUPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category=\"World\")\nTObjectPtr<AActor> ShipActor;",
+      "/** The ship everything follows. Empty: the pawn of the player, or what it stands on or is attached to. */\nUPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category=\"World\")\nTObjectPtr<AActor> ShipActor;",
       "/** Off: 1 nm is always 1852 m of the plane, so distances fit the map. On: real miles, shorter towards the poles. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World\")\nbool bTrueNauticalMiles = {{param.trueMiles}};"
     ],
     "publicFunctions": [
@@ -99,7 +103,8 @@
       "/** Degrees and minutes, e.g. 54 10.5' N 007 53.0' E. */\nUFUNCTION(BlueprintPure, Category=\"World\")\nFString GetPositionText(FVector Location) const;",
       "/** The ship everything follows right now. */\nUFUNCTION(BlueprintPure, Category=\"World\")\nAActor* GetShip() const { return CurrentShip.Get(); }",
       "UFUNCTION(BlueprintCallable, Category=\"World\")\nvoid SetShip(AActor* NewShip);",
-      "/** Moves the ship to a place on the earth, its height stays. */\nUFUNCTION(BlueprintCallable, Category=\"World\")\nbool MoveShipTo(double Latitude, double Longitude);"
+      "/** Moves the ship to a place on the earth, its height stays. The player and everyone on board come along. */\nUFUNCTION(BlueprintCallable, Category=\"World\")\nbool MoveShipTo(double Latitude, double Longitude);",
+      "/** Moves the ship by this way, with the player and everyone who stands on it. */\nvoid MoveShipBy(const FVector& Offset);"
     ],
     "protectedProperties": [
       "UPROPERTY(VisibleAnywhere, Category=\"World\")\nTObjectPtr<USceneComponent> WorldRoot;",
@@ -107,10 +112,12 @@
       "FVector ShipLocation = FVector::ZeroVector;",
       "FVector ShipVelocity = FVector::ZeroVector;",
       "double ShipLatitude = 0.0;",
-      "double ShipLongitude = 0.0;"
+      "double ShipLongitude = 0.0;",
+      "/** A character closer than this to the last ship still belongs to it, e.g. while jumping, swimming or ashore. */\nstatic constexpr double BoardingRange = 500000.0;"
     ],
     "protectedFunctions": [
-      "void UpdateShip();"
+      "void UpdateShip();",
+      "/** What carries this pawn: the outermost actor it is attached to, or on whose deck it stands. The pawn itself if nothing does. */\nAActor* FindCarrier(APawn* Pawn) const;\n/** Moves one actor without sweep, components that remember the last place included. */\nvoid MoveActorBy(AActor* Actor, const FVector& Offset);"
     ],
     "ctor": [
       "WorldRoot = CreateDefaultSubobject<USceneComponent>(TEXT(\"WorldRoot\"));\nSetRootComponent(WorldRoot);",
@@ -123,7 +130,10 @@
       "UpdateShip();"
     ],
     "definitions": [
-      "void {{Class}}::UpdateShip()\n{\n\tAActor* Ship = ShipActor.Get();\n\tif (!Ship)\n\t{\n\t\tconst APlayerController* Player = GetWorld()->GetFirstPlayerController();\n\t\tShip = Player ? Player->GetPawn() : nullptr;\n\t\twhile (Ship && Ship->GetAttachParentActor())\n\t\t{\n\t\t\tShip = Ship->GetAttachParentActor();\n\t\t}\n\t}\n\tCurrentShip = Ship;\n\tif (Ship)\n\t{\n\t\tShipLocation = Ship->GetActorLocation();\n\t\tShipVelocity = Ship->GetVelocity();\n\t}\n\tBcsWorldMath::ToGeo(ShipLocation, GetWorldWidth(), ShipLatitude, ShipLongitude);\n}",
+      "AActor* {{Class}}::FindCarrier(APawn* Pawn) const\n{\n\tAActor* Carrier = Pawn;\n\tif (const ACharacter* Character = Cast<ACharacter>(Pawn))\n\t{\n\t\t// Someone who walks on deck is not attached, only the floor of the movement knows the ship\n\t\tconst UCharacterMovementComponent* Movement = Character->GetCharacterMovement();\n\t\tif (!Character->GetAttachParentActor() && Movement && Movement->CurrentFloor.IsWalkableFloor())\n\t\t{\n\t\t\tconst UPrimitiveComponent* Floor = Movement->CurrentFloor.HitResult.GetComponent();\n\t\t\tAActor* Deck = Floor ? Floor->GetOwner() : nullptr;\n\t\t\twhile (Deck && Deck->GetAttachParentActor())\n\t\t\t{\n\t\t\t\tDeck = Deck->GetAttachParentActor();\n\t\t\t}\n\t\t\t// The coast belongs to this actor, a pier does not move\n\t\t\tconst USceneComponent* Root = Deck ? Deck->GetRootComponent() : nullptr;\n\t\t\tif (Deck != this && Root && Root->Mobility == EComponentMobility::Movable)\n\t\t\t{\n\t\t\t\treturn Deck;\n\t\t\t}\n\t\t}\n\t}\n\twhile (Carrier && Carrier->GetAttachParentActor())\n\t{\n\t\tCarrier = Carrier->GetAttachParentActor();\n\t}\n\treturn Carrier;\n}",
+      "void {{Class}}::MoveActorBy(AActor* Actor, const FVector& Offset)\n{\n{{#if has.ws_wrap}}\n\tShiftActor(Actor, Offset);\n{{else}}\n\t// The character movement remembers the last place of the deck and would add the way again\n\tif (const ACharacter* Character = Cast<ACharacter>(Actor))\n\t{\n\t\tif (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())\n\t\t{\n\t\t\tMovement->ApplyWorldOffset(Offset, false);\n\t\t}\n\t}\n\tActor->SetActorLocation(Actor->GetActorLocation() + Offset, false, nullptr, ETeleportType::TeleportPhysics);\n{{/if}}\n}",
+      "void {{Class}}::MoveShipBy(const FVector& Offset)\n{\n\tAActor* Ship = CurrentShip.Get();\n\tif (!Ship)\n\t{\n\t\treturn;\n\t}\n\tconst APlayerController* Player = GetWorld()->GetFirstPlayerController();\n\tTArray<AActor*> Group;\n\tGroup.Add(Ship);\n\tfor (TActorIterator<APawn> It(GetWorld()); It; ++It)\n\t{\n\t\t// Attached ones move with the ship. The player comes along also from overboard or while jumping\n\t\tAPawn* Pawn = *It;\n\t\tconst bool bPlayer = Player && Player->GetPawn() == Pawn && FVector::Dist(Pawn->GetActorLocation(), Ship->GetActorLocation()) < BoardingRange;\n\t\tif (Pawn != Ship && !Pawn->GetAttachParentActor() && (bPlayer || FindCarrier(Pawn) == Ship))\n\t\t{\n\t\t\tGroup.Add(Pawn);\n\t\t}\n\t}\n\tfor (AActor* Actor : Group)\n\t{\n\t\tMoveActorBy(Actor, Offset);\n\t}\n\tUpdateShip();\n}",
+      "void {{Class}}::UpdateShip()\n{\n\tAActor* Ship = ShipActor.Get();\n\tif (!Ship)\n\t{\n\t\tconst APlayerController* Player = GetWorld()->GetFirstPlayerController();\n\t\tAPawn* Pawn = Player ? Player->GetPawn() : nullptr;\n\t\tShip = FindCarrier(Pawn);\n\t\tAActor* Last = CurrentShip.Get();\n\t\tif (Last && Ship == Pawn && (!Pawn || (Pawn->IsA<ACharacter>() && FVector::Dist(Pawn->GetActorLocation(), Last->GetActorLocation()) < BoardingRange)))\n\t\t{\n\t\t\t// In the air, overboard, ashore nearby or without a pawn: still the same ship\n\t\t\tShip = Last;\n\t\t}\n\t}\n\tCurrentShip = Ship;\n\tif (Ship)\n\t{\n\t\tShipLocation = Ship->GetActorLocation();\n\t\tShipVelocity = Ship->GetVelocity();\n\t}\n\tBcsWorldMath::ToGeo(ShipLocation, GetWorldWidth(), ShipLatitude, ShipLongitude);\n}",
       "FVector {{Class}}::LatLonToWorld(double Latitude, double Longitude) const\n{\n\treturn BcsWorldMath::ToWorld(FMath::Clamp(Latitude, -BcsWorldMath::MaxLatitude, BcsWorldMath::MaxLatitude), Longitude, GetWorldWidth());\n}",
       "void {{Class}}::WorldToLatLon(FVector Location, double& Latitude, double& Longitude) const\n{\n\tBcsWorldMath::ToGeo(Location, GetWorldWidth(), Latitude, Longitude);\n}",
       "FVector {{Class}}::GetShortestOffset(FVector From, FVector To) const\n{\n\treturn BcsWorldMath::ShortestOffset(From, To, GetWorldWidth());\n}",
@@ -131,8 +141,8 @@
       "double {{Class}}::GetDistanceNm(FVector From, FVector To) const\n{\n\treturn BcsWorldMath::DistanceNm(From, To, GetWorldWidth(), bTrueNauticalMiles);\n}",
       "double {{Class}}::GetBearing(FVector From, FVector To) const\n{\n\treturn BcsWorldMath::Bearing(From, To, GetWorldWidth());\n}",
       "FString {{Class}}::GetPositionText(FVector Location) const\n{\n\tdouble Latitude = 0.0;\n\tdouble Longitude = 0.0;\n\tWorldToLatLon(Location, Latitude, Longitude);\n\treturn BcsWorldMath::FormatAngle(Latitude, TEXT(\"N\"), TEXT(\"S\"), false) + TEXT(\" \") + BcsWorldMath::FormatAngle(Longitude, TEXT(\"E\"), TEXT(\"W\"), true);\n}",
-      "void {{Class}}::SetShip(AActor* NewShip)\n{\n\tShipActor = NewShip;\n\tUpdateShip();\n}",
-      "bool {{Class}}::MoveShipTo(double Latitude, double Longitude)\n{\n\tAActor* Ship = CurrentShip.Get();\n\tif (!Ship)\n\t{\n\t\treturn false;\n\t}\n\tFVector Target = LatLonToWorld(Latitude, Longitude);\n\tTarget.Z = Ship->GetActorLocation().Z;\n\t{{#if has.ws_wrap}}ShiftActor(Ship, Target - Ship->GetActorLocation());{{else}}Ship->SetActorLocation(Target, false, nullptr, ETeleportType::TeleportPhysics);{{/if}}\n\tUpdateShip();\n\treturn true;\n}"
+      "void {{Class}}::SetShip(AActor* NewShip)\n{\n\tShipActor = NewShip;\n\tCurrentShip = nullptr;\n\tUpdateShip();\n}",
+      "bool {{Class}}::MoveShipTo(double Latitude, double Longitude)\n{\n\tAActor* Ship = CurrentShip.Get();\n\tif (!Ship)\n\t{\n\t\treturn false;\n\t}\n\tFVector Target = LatLonToWorld(Latitude, Longitude);\n\tTarget.Z = Ship->GetActorLocation().Z;\n\tMoveShipBy(Target - Ship->GetActorLocation());\n\treturn true;\n}"
     ]
   }
 }

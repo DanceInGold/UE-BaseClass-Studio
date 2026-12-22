@@ -26,6 +26,8 @@ public:
 	void SetupAttachment(USceneComponent* InParent, FName InSocketName = FName()) {}
 	void DetachFromComponent(const FDetachmentTransformRules&) {}
 	void SetVisibility(bool bNewVisibility, bool bPropagateToChildren = false) {}
+	bool GetVisibleFlag() const { return true; }
+	virtual void UpdateBounds() {}
 	void SetHiddenInGame(bool bNewHidden, bool bPropagateToChildren = false) {}
 	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }
 	void SetWorldLocationAndRotation(const FVector& NewLocation, const FQuat& NewRotation) {}

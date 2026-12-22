@@ -117,7 +117,7 @@ Bei den Hafen-Actors bleibt *Is Spatially Loaded* **an**.
 | Schritt | Erwartung |
 |---|---|
 | Spielen, `bcs.WorldSystem.List` | Position, *map … loaded*, Kacheln und Zonen im Log |
-| `bcs.WorldSystem.Goto 36.0 -5.6` | Schiff in der Straße von Gibraltar, die Küste Spaniens baut sich 1,5 km nördlich auf. Land entsteht nur im Umkreis von `CoastRadius` (30 km), auf offener See ist nichts zu sehen |
+| `bcs.WorldSystem.Goto 36.0 -5.6`, **aus Sicht der Figur** (nicht mit `F8` gelöst) | Im Log steht der Name deines Schiffs. Schiff in der Straße von Gibraltar, die Küste Spaniens baut sich 1,5 km nördlich auf. Land entsteht nur im Umkreis von `CoastRadius` (30 km), auf offener See ist nichts zu sehen |
 | `bcs.WorldSystem.Debug 1` | Kacheln und Zellen als Rahmen |
 | mit voller Fahrt an der Küste entlang, `stat unit` | keine sichtbaren Ruckler, wenn neue Küste kommt |
 | `bcs.WorldSystem.Goto -17 179.9`, nach Osten über 180° | kein Sprung im Bild, Fahrt und Wellengang laufen weiter |
@@ -153,10 +153,12 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | Himmel wird weit weg vom Start schwarz | `bFollowWithSky` ist aus, oder die Klasse ist noch der alte Stand: in der App aktualisieren und bauen. `bcs.WorldSystem.List` zeigt *sky 1* |
 | 1 km große Platte am Weltursprung | alte Grundkarte mit der erfundenen *Null Island*. Repo aktualisieren, Schritt 1 wiederholen |
 | *Ensure condition failed* in `CollisionResolution.cpp` oder `ParticlePairMidPhase.cpp` | zwei Dreiecksnetze berühren sich, die Physik kann das nicht. Weltsystem aktualisieren. Kommt es weiter: am Mesh des Rumpfs *Collision Complexity* nicht auf *Use Complex Collision As Simple*, dafür einfache Formen anlegen |
+| nach `Goto` weder Wasser noch Küste, das Schiff schwebt am Start | statt des Schiffs wurde die Figur versetzt. Weltsystem in der App aktualisieren und bauen, oder `ShipActor` auf das Schiff setzen |
+| nach `Goto` ist alles leer, auch das Schiff fehlt | die mit `F8` gelöste Kamera bleibt am alten Ort. `F8` drücken, oder das Schiff im Outliner doppelklicken |
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |
 | Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier bauen](kartendaten.md) |
 | Schiff hängt an Land | `bcs.WorldSystem.Goto <Breite> <Länge>` auf See |
 | Land steckt unter Wasser oder schwebt | `SeaLevel` auf die Höhe des Water Body Ocean setzen |
-| falsches oder kein Schiff | `ShipActor` am Actor im Level setzen oder `SetShip` aufrufen |
+| falsches oder kein Schiff | `bcs.WorldSystem.List` zeigt den Namen. `ShipActor` am Actor im Level setzen oder `SetShip` aufrufen |
 | handgebauter Hafen fehlt in der Nähe von 180° | am Rand springt die Position des Schiffs. Handgebaute Orte mindestens 100 km von 180° entfernt bauen |
 | Fehler *unresolved external* bei `UProceduralMeshComponent` | `ProceduralMeshComponent` fehlt in der `.Build.cs` |

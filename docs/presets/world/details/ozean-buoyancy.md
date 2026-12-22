@@ -22,7 +22,9 @@ Ein Water Body Ocean für die ganze Erde ist nicht möglich. Das Weltsystem häl
 | **Water Body Ocean** | Höhe | 0 | sonst `SeaLevel` am Weltsystem gleich setzen |
 | **Schiff** | Buoyancy Component wie bisher | – | findet das Wasser über den Ozean |
 
-Der Ozean wandert in Schritten von `OceanStep` (978.400 cm, knapp 10 km). Das hält ihn ruhig und baut ihn selten neu. Steht er auf *Static*, stellt ihn das Weltsystem beim Start auf *Movable*.
+Der Ozean wandert in Schritten von `OceanStep` (978.400 cm, knapp 10 km). Das hält ihn ruhig und baut ihn selten neu. Steht er auf *Static*, stellt ihn das Weltsystem beim ersten Versatz auf *Movable*.
+
+Unreal baut die Wasseroberfläche nur im Editor neu, wenn die Zone wandert. Das Weltsystem stößt den Neubau darum nach jedem Versatz selbst an.
 
 ## Himmel
 
@@ -42,6 +44,7 @@ Das Weltsystem stellt sie darum beim Start auf *Planet Top at Component Transfor
 
 | Problem | Ursache und Abhilfe |
 |---|---|
+| Wasser fehlt nach `Goto` | Weltsystem in der App aktualisieren und bauen. Meldet `bcs.WorldSystem.List` *SOME ARE UNLOADED*, *Is Spatially Loaded* ausschalten |
 | Schiff fällt nach `Goto` durch das Wasser | *Collision Extents* zu klein, oder der Ozean wurde nicht gefunden: `OceanClasses` prüfen |
 | Meldung, dass der Ozean ein Landscape braucht, oder nur der Spline ist zu sehen | *Affects Landscape* aus, dann *Fill Water Zone With Ocean* |
 | Loch im Wasser | der Ring aus dem Spline. Kleiner ziehen |

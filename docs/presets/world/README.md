@@ -58,7 +58,7 @@ flowchart LR
 
 | Preset | Verbindung | Einstellen |
 |---|---|---|
-| [🚢 Schiffsbewegung](../ship_movement/README.md) | der Actor des Spielers ist das Schiff, auch wenn der Pawn darauf steht | nichts, sonst `ShipActor` |
+| [🚢 Schiffsbewegung](../ship_movement/README.md) | das Schiff ist, worauf der Spieler steht oder sitzt, sonst sein Pawn | nichts, sonst `ShipActor` |
 | [🪟 Terminal-Inhalt](../terminal_content/details/seekarte.md) | Seekarte unter den Kontakten | Baustein *Seekarte in der Kontaktkarte* |
 | [🛸 Drohnenkamera](../drone_camera/README.md), [🧭 Navigation](../nav/README.md), [✈️ Flugzeug](../aircraft/README.md) | ihre gemerkten Orte wandern am Weltrand mit | nichts |
 
