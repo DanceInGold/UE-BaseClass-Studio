@@ -42,7 +42,7 @@ flowchart LR
 | Klappe von der Auswahl bis zum Ende des Startlaufs offen | zwei Auslöser: *Selected* und *Takeoff*. Die Gruppe bleibt dazwischen aktiv |
 | Ende von *Selected* | sofort beim Start oder beim Abwählen. Danach hält nur noch *Takeoff* bis `UntilEvent` die Klappe offen, dann `HoldTime` und Schließen |
 | Dampf nur bei der Auswahl | Gruppe mit `bOwnTriggers`, nur *Selected* |
-| Bahn zählt als gewählt | im Raster angeklickt oder mit wartendem Flug in der Warteschlange, auch in der Ansicht *Full* |
+| Bahn zählt als gewählt | im Raster angeklickt oder mit wartendem Flug in der Warteschlange, auch in der Ansicht *Full*. Endet mit dem Start, egal wer das Flugzeug startet |
 | ohne Terminal | `SelectRunway(Airport, Socket, bSelect)` an der Flughafen-Komponente, Konsole `bcs.Airport.Select Runway_10 1` |
 
 Mit beiden Auslösern spielen Effekte mit eigener Laufzeit zweimal: bei der Auswahl und beim Start.

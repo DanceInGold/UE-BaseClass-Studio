@@ -57,7 +57,7 @@ flowchart LR
 
 | Preset | Verbindung | Einstellen |
 |---|---|---|
-| [🛬 Flughafen](../airport/README.md) | Start- und Zielbahnen über `IBcsAirport` am Actor | `StartAirport`, `DestinationAirport` |
+| [🛬 Flughafen](../airport/README.md) | Start- und Zielbahnen über `IBcsAirport` am Actor. Meldet dort seinen Start: Cooldown beginnt, die Bahn ist nicht mehr gewählt | `StartAirport`, `DestinationAirport` |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | spawnt das Flugzeug auf der Startbahn und übergibt den Flugplan über `IBcsAircraft` | `AircraftClass` im Tower |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) [*Flugzeugliste*](../terminal_content/details/flugzeugliste.md) | listet jedes aktive Flugzeug und liest seine Statusdaten über `IBcsAircraft` | `AircraftName` |
 | [✨ Effekt-Komponente](../effect/README.md) | Flugphase und Bahn lösen Effekte und Klappen am Flughafen aus | nichts am Flugzeug, `Triggers` an der Komponente |

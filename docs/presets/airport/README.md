@@ -85,7 +85,7 @@ flowchart LR
 | Pause einer Bahn nach jedem Start | `RunwayCooldown` (30 s, 0 = keine) | *Airport › Cooldown* |
 | eine Bahn mit eigener Pause | `RunwayCooldowns`: Schlüssel Socket-Name, z. B. `Runway_09` = 60, oder `Flughafen/Socket`, wenn mehrere Flughäfen denselben Socket-Namen haben | *Airport › Cooldown* |
 | Bahn ohne Terminal für einen Start wählen | `SelectRunway(Airport, Socket, bSelect)` aus dem Blueprint | – |
-| eigener Start sperrt die Bahn auch und hebt ihre Auswahl auf | `StartRunwayCooldown(Airport, Socket)` aus dem Blueprint | – |
+| Start eines eigenen Flugzeugs sperrt die Bahn und hebt ihre Auswahl auf | Flugzeuge aus dem [Flugzeug-Preset](../aircraft/README.md) melden ihn selbst, sonst `StartRunwayCooldown(Airport, Socket)` | – |
 | nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
 | schneller oder seltener neu einlesen | `RescanInterval` (2 s) | *Airport › Auto Detection* |
 | nach dem Bauen sofort neu einlesen | `RescanRunways()` aus dem Blueprint | – |
@@ -94,7 +94,7 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort, Richtung, Cooldown, Restzeit und *SELECTED* |
+| `bcs.Airport.List [Filter]` | Muster, jedes Static Mesh mit „airport“ oder „no airport“, alle Bahnen mit Ort, Richtung, Cooldown, Restzeit, *SELECTED by* mit dem Bildschirm und Zahl der Starts |
 | `bcs.Airport.Rescan [Filter]` | Flughäfen und Bahnen sofort neu einlesen |
 | `bcs.Airport.Select <Socket> <0\|1> [Filter]` | Bahn für einen Start wählen oder abwählen, wie das Terminal |
 | `bcs.Airport.Free [Filter]` | Cooldown aller Bahnen sofort beenden |

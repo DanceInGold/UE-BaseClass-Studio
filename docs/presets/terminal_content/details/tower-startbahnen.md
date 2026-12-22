@@ -95,7 +95,14 @@ Zustand jeder Bahn unter ihrem Namen:
 | wartet in einer Warteschlange | `AtcFlyingColor` | `AtcRunwayQueuedText` (*in the queue*) | ✓, nimmt sie zurück |
 | zuletzt geklickt | dicker Rahmen, bis der Flug startet | | ✓, nimmt sie zurück |
 
-**Abwählen:** Ein zweiter Klick auf eine gewählte Bahn nimmt ihren wartenden Flug aus jeder Warteschlange. Flugzeuge in der Luft bleiben. **Nach dem Start** ist die Bahn sofort von selbst abgewählt, auf jedem Bildschirm. Mit `bOneFlightPerRunway` aus fügt jeder Klick einen weiteren Flug hinzu, dann entfernt nur *x* in der Warteschlange.
+**Abwählen:** Ein zweiter Klick auf eine gewählte Bahn nimmt ihren wartenden Flug aus jeder Warteschlange. Flugzeuge in der Luft bleiben. Mit `bOneFlightPerRunway` aus fügt jeder Klick einen weiteren Flug hinzu, dann entfernt nur *x* in der Warteschlange.
+
+**Nach dem Start** ist die Bahn sofort von selbst abgewählt, auf jedem Bildschirm und ohne Einstellung:
+
+| Was noch wartet | Nach dem Start |
+|---|---|
+| derselbe Klick in einer zweiten Warteschlange ohne gemeinsamen Tag | der doppelte Flug wird entfernt |
+| ein weiterer Flug von derselben Bahn | bleibt, wählt die Bahn aber erst wieder, wenn er in einer laufenden Warteschlange als nächster dran ist und der Cooldown vorbei ist |
 
 Gewählte Bahnen meldet der Tower an die [Flughafen-Komponente](../../airport/README.md). Die [Effekt-Komponente](../../effect/details/ausloeser.md#schon-vor-dem-start-selected) kann damit schon vor dem Start auslösen.
 
@@ -136,6 +143,7 @@ flowchart LR
 |---|---|
 | Raster und Warteschlange auf jedem Terminal, Widget Components mit gleichem Tag (z. B. `TowerScreen`) | jede Warteschlange zeigt dieselben Flüge. Die älteste führt sie und startet die Flugzeuge, die anderen geben ihre Knöpfe an sie weiter |
 | eine Warteschlange, mehrere Raster mit demselben Tag | eine Zeile in `Exchange Inputs` mit diesem `SourceTag` liest **alle** Raster, jeder Klick zählt, egal in welcher Reihenfolge |
+| zwei Warteschlangen **ohne** gemeinsamen Tag oder aus verschiedenen Widget Blueprints lesen dasselbe Raster | jede macht einen eigenen Flug. Sobald einer startet, verschwindet der andere |
 | eine Bahn wird von mehreren abgeglichenen Warteschlangen gelesen | wird trotzdem nur einmal ein Flug, jeder Klick hat eine eigene Nummer |
 
 Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag` (*Content › Exchange*), eigene Gruppe: `SyncTag`. Prüfen: `bcs.TerminalTower.List` zeigt *queue runs here* oder *shown from leader …* und die Zeile *sync*.
@@ -179,4 +187,5 @@ Ziel und Wartezeit wählt jede Warteschlange selbst. Abgleich aus: `bSyncSameTag
 | Warteschlange zeigt *click a runway on the tower* nach dem Klick | Raster nicht im selben Terminal: Zeile in `Exchange Inputs` mit `SourceTag`/`SourceName` des Raster-Bildschirms |
 | Bahn kommt an, aber kein Flug | kein Ziel gewählt, Start gleich Ziel oder Bahn schon in der Warteschlange (Log *not added*) |
 | Raster leer, *No airport found* | Flughäfen fehlen oder keiner ist Hauptbasis (`bMainBase`) |
+| Bahn bleibt nach dem Start gewählt | `bcs.Airport.List`: *SELECTED by …* nennt den Bildschirm. Log beim Start: *start from …, selection taken back from …*. Fehlt die Zeile, kam das Flugzeug nicht von dieser Bahn |
 | zweiter Klick wählt nicht ab | `bOneFlightPerRunway` ist aus, oder Raster und Warteschlange sind verschiedene Klassen |

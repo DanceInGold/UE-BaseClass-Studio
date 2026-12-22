@@ -160,7 +160,26 @@ describe('Landebahn wählen und abwählen', () => {
     expect(file(r.files, 'Generated/AirportComponentBase.h')).toContain('bool SelectRunway(FName Airport, FName Socket, bool bSelect);');
     expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('TEXT("bcs.Airport.Select")');
     // Der Start hebt die Auswahl sofort auf, sonst blieben Klappen offen
-    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toMatch(/\+\+RunwayStarts\.FindOrAdd[\s\S]*Entry\.Selected\.RemoveAll/);
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toMatch(/::StartBcsRunwayCooldown\([\s\S]*Entry\.Selected\.RemoveAll[\s\S]*\+\+Start\.Count/);
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('selection taken back from');
+  });
+
+  it('meldet den Start vom Flugzeug selbst, egal wer es startet', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'aircraft', 'TransportAircraft')));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/TransportAircraftBase.cpp');
+    expect(cpp).toMatch(/if \(bNeedsStartAirport\)\n\t\{\n\t\tReportStart\(\);/);
+    expect(cpp).toContain('AirportInterface->StartBcsRunwayCooldown(FlightPlan.StartRunway);');
+  });
+
+  it('lässt nach dem Start keinen wartenden Flug die Landebahn weiter wählen', () => {
+    const r = generateProject(catalog, project(createTerminalContent(catalog, 'tc_atc', 'TerminalTowerContent')));
+    const cpp = file(r.files, 'Generated/TerminalTowerContentBase.cpp');
+    // Derselbe Klick in einer zweiten Warteschlange ohne gemeinsamen Tag
+    expect(cpp).toContain('DropPickCopies(Flight.PickSerial);');
+    expect(cpp).toContain('Leader->Flights[Added].PickSerial = ReceivingSerial;');
+    expect(cpp).toContain('Flight.StartsBefore = GetRunwayStarts(StartRunway);');
+    expect(cpp).toContain('if (IsFlightSelecting(Index))');
   });
 });
 
