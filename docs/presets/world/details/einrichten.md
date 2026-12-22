@@ -98,6 +98,8 @@ World Partition entlädt einen Actor, sobald du weit von seinem Platz **im Edito
 
 Darum im Outliner diese Actors zusammen markieren und *World Partition › Is Spatially Loaded* **ausschalten**: `BP_Ship`, Player Start, Water Body Ocean, Water Zone und die fünf aus 3.2. Ist der Haken bei einem ausgegraut, ist er schon richtig. Das Weltsystem macht es selbst.
 
+Am `BP_Ship` geht es dauerhaft im Blueprint: *Class Defaults* › *Is Spatially Loaded* aus. Ein Actor, der beim Spielen im Outliner **ausgegraut** ist, wurde entladen.
+
 ### Später: handgebaute Häfen
 
 Erst wenn du eigene Orte ins Level baust, in den *World Settings* unter *World Partition Setup*:
@@ -149,6 +151,8 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | riesiges Landscape im Level | Vorlage *Open World* erwischt. Neues Level mit *Empty Open World* ist am schnellsten. Sonst im Outliner erst alle *LandscapeStreamingProxy* löschen, dann das *Landscape* |
 | Schiff, Wasser oder Licht verschwinden nach `Goto` | *Is Spatially Loaded* ausschalten, Schritt 3.6 |
 | Himmel wird weit weg vom Start schwarz | `bFollowWithSky` ist aus, oder die Klasse ist noch der alte Stand: in der App aktualisieren und bauen. `bcs.WorldSystem.List` zeigt *sky 1* |
+| 1 km große Platte am Weltursprung | alte Grundkarte mit der erfundenen *Null Island*. Repo aktualisieren, Schritt 1 wiederholen |
+| *Ensure condition failed* in `CollisionResolution.cpp` oder `ParticlePairMidPhase.cpp` | zwei Dreiecksnetze berühren sich, die Physik kann das nicht. Weltsystem aktualisieren. Kommt es weiter: am Mesh des Rumpfs *Collision Complexity* nicht auf *Use Complex Collision As Simple*, dafür einfache Formen anlegen |
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |
 | Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier bauen](kartendaten.md) |
 | Schiff hängt an Land | `bcs.WorldSystem.Goto <Breite> <Länge>` auf See |

@@ -69,7 +69,7 @@ flowchart LR
 | **Koordinaten und Schiff** `ws_core` | ✓ | `LatLonToWorld`, `WorldToLatLon`, `GetDistanceNm`, `GetBearing`, `GetPositionText`, `GetShortestOffset`, `GetNearestLocation`, `SetShip`, `MoveShipTo`, Ausgaben `Latitude`, `Longitude` |
 | **Umlauf bei 180 Grad** `ws_wrap` | ✓ | versetzt Schiff und bewegliche Objekte im selben Bild, `ShiftActor`, Event `OnWorldWrapped` ([mehr](details/umlauf.md)) |
 | **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
-| **Küsten bauen** `ws_coast` | ✓ | Land mit Steilkante und Kollision, `RebuildCoast`, `GetCoastPatchCount` |
+| **Küsten bauen** `ws_coast` | ✓ | Land mit Steilkante und Kollision aus einfachen Blöcken, `RebuildCoast`, `GetCoastPatchCount` |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
 | **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone und Sky Atmosphere unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
 | **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |

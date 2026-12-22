@@ -13,10 +13,12 @@ export function readLand(path: string, areas: GeoBounds[] | null = null): Polygo
 }
 
 export function readGeoJsonLand(path: string, areas: GeoBounds[] | null = null): Polygon[] {
-  const data = JSON.parse(readFileSync(path, 'utf8')) as { features: { geometry: { type: string; coordinates: number[][][] | number[][][][] } | null }[] };
+  const data = JSON.parse(readFileSync(path, 'utf8')) as { features: { properties?: { featurecla?: string } | null; geometry: { type: string; coordinates: number[][][] | number[][][][] } | null }[] };
   const out: Polygon[] = [];
   for (const f of data.features) {
     if (!f.geometry) continue;
+    // Natural Earth führt bei 0°/0° eine erfundene Insel, 1 km groß. Im Spiel läge sie genau am Weltursprung
+    if (/^null island$/i.test(f.properties?.featurecla ?? '')) continue;
     const polygons = f.geometry.type === 'Polygon' ? [f.geometry.coordinates as number[][][]] : f.geometry.type === 'MultiPolygon' ? (f.geometry.coordinates as number[][][][]) : [];
     for (const p of polygons) {
       const flat = p.map((ring) => Float64Array.from(ring.flatMap((c) => [c[0]!, c[1]!])));

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,7 +8,7 @@ import {
   shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones,
   type LandTile, type SeaArea, type WorldZone,
 } from '../src/index.js';
-import { buildPyramid, prepareRing, type Polygon } from '../src/node.js';
+import { buildPyramid, prepareRing, readGeoJsonLand, type Polygon } from '../src/node.js';
 import { ROOT } from './helpers.js';
 
 const W = DEFAULT_WORLD_WIDTH;
@@ -194,6 +195,19 @@ describe('mitgelieferte Grundkarte und Seegebiete', () => {
     const at = (list: [number, number][]) => list.map(([lat, lon]) => land(m, lon, lat));
     expect(at([[52.5, 13.4], [20, 10], [-82, 0], [66, 179.99], [66, -179.99], [40, -100]])).toEqual([true, true, true, true, true, true]);
     expect(at([[56, 3], [0, -150], [0, 180], [0, -180], [40, -40], [42, 51]])).toEqual([false, false, false, false, false, false]);
+  });
+
+  it('am Weltursprung ist Meer: die erfundene Null Island aus Natural Earth fehlt', () => {
+    for (const lat of [-0.004, 0, 0.004]) for (const lon of [-0.004, 0, 0.004]) expect(land(m, lon, lat)).toBe(false);
+    const dir = mkdtempSync(join(tmpdir(), 'bcs-land-'));
+    try {
+      const square = (at: number) => [[[at, at], [at + 1, at], [at + 1, at + 1], [at, at + 1], [at, at]]];
+      const feature = (featurecla: string, at: number) => ({ type: 'Feature', properties: { featurecla }, geometry: { type: 'Polygon', coordinates: square(at) } });
+      writeFileSync(join(dir, 'land.geojson'), JSON.stringify({ type: 'FeatureCollection', features: [feature('Null island', 0), feature('Land', 5)] }));
+      expect(readGeoJsonLand(join(dir, 'land.geojson'))).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   it('jede Kachel ist lesbar, Zweige sind vollständig', () => {
