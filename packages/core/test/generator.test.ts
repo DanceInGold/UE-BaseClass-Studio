@@ -1721,7 +1721,7 @@ describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfig
     expect(cpp).toContain('CursorInteraction->InteractionSource = EWidgetInteractionSource::Mouse;');
     expect(cpp).toContain('CursorInteraction->PressPointerKey(CursorClickKey);');
     // Umsehen ruht im Zeiger-Modus, Verlassen schaltet ihn ab
-    expect(cpp).toContain('if (!StationCamera || bCursorMode)');
+    expect(cpp).toContain('if (!StationCamera || bCursorMode || bStationControl)');
     expect(cpp).toMatch(/void UTerminalStationComponentBase::LeaveStation\(\)[\s\S]*?SetCursorMode\(false\);/);
     expect(cpp).toContain('TEXT("bcs.TerminalStation.Cursor")');
   });

@@ -5,6 +5,7 @@ import {
   diskState,
   markWritten,
   mergeProjects,
+  missingStandardFeatures,
   untrackedClasses,
   mergeStatus,
   recordedStatus,
@@ -263,6 +264,7 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
               const spec = entry?.spec;
               const preset = spec ? catalog.presetById.get(spec.preset) : undefined;
               const st = STATE[s.state];
+              const missing = spec && preset ? missingStandardFeatures(catalog, spec) : [];
               return (
                 <tr key={s.name}>
                   <td>
@@ -272,7 +274,13 @@ export function ProjectOverview({ request }: { request: 'check' | 'update' | nul
                   </td>
                   <td>{preset ? `${preset.label} v${preset.version}` : spec?.preset}</td>
                   <td><span className={`state state-${st.cls}`}>{st.label}</span>{s.handEdited && <span className="state state-muted" title="Erzeugte Dateien wurden von Hand geändert und bleiben beim Aktualisieren stehen.">von Hand geändert</span>}</td>
-                  <td className="overview-reasons">{s.reasons.length ? <ul>{s.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : <span className="muted">–</span>}</td>
+                  <td className="overview-reasons">{s.reasons.length ? <ul>{s.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : <span className="muted">–</span>}
+                    {missing.length > 0 && (
+                      <div className="muted overview-missing" title="Neue Klassen mit diesem Preset haben diese Bausteine von selbst an. Beim Aktualisieren bleiben sie aus.">
+                        Standard-Bausteine aus: {missing.map((f) => f.label).join(', ')}.{' '}
+                        <button className="link" onClick={() => { if (entry) { dispatch({ type: 'select', index: entry.index }); dispatch({ type: 'step', step: 'features' }); } }}>Bausteine öffnen</button>
+                      </div>
+                    )}</td>
                   <td>
                     {needsUpdate(s) && (
                       <button className="ghost small" disabled={blocked || busy !== null} onClick={() => void prepare([s.name], disk, status)}>Aktualisieren</button>

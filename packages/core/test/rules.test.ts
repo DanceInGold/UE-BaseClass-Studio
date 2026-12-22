@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalog } from './helpers.js';
-import { availability, checkRules, classMultiplayer, createClass, disableFeature, enableFeature, removeUnknownParams, setBaseType, unknownParams } from '../src/rules.js';
+import { availability, checkRules, classMultiplayer, createClass, disableFeature, enableFeature, missingStandardFeatures, removeUnknownParams, setBaseType, unknownParams } from '../src/rules.js';
 
 const ids = (spec: { features: Record<string, unknown> }) => Object.keys(spec.features).sort();
 
@@ -136,5 +136,20 @@ describe('Veraltete Parameter', () => {
     expect(clean.features.ac_core).toEqual({ alignToRunway: false });
     expect(spec.features.ac_core).toHaveProperty('takeoffRoll');
     expect(checkRules(catalog, clean).some((i) => i.code === 'unknown-param')).toBe(false);
+  });
+});
+
+describe('Standard-Bausteine, die an bestehenden Klassen fehlen', () => {
+  it('nennt Bausteine, die mit einer neuen Preset-Version dazukamen', () => {
+    const spec = createClass(catalog, 'terminal_station');
+    expect(missingStandardFeatures(catalog, spec)).toEqual([]);
+    const before = { ...spec, features: { ts_core: {}, ts_cursor: {}, ts_terminal: {}, ts_debug: {} } };
+    expect(missingStandardFeatures(catalog, before).map((f) => f.id).sort()).toEqual(['ts_control', 'ts_zoom']);
+  });
+
+  it('nennt nichts, was sich mit der Auswahl ausschließt', () => {
+    const map = createClass(catalog, 'terminal_content');
+    const helm = enableFeature(catalog, disableFeature(catalog, map, 'tc_map').spec, 'tc_helm').spec;
+    expect(missingStandardFeatures(catalog, helm).map((f) => f.id)).not.toContain('tc_map');
   });
 });

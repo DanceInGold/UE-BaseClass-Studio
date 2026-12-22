@@ -212,7 +212,7 @@ flowchart LR
     mouse_control[Maussteuerung aus der Kamerasicht] --> cam[Kamera für Terminal]
     ts_cursor[Terminal-Platz: Mauszeiger] --> ts_core[Terminal-Platz: Grundgerüst]
     ts_zoom[Terminal-Platz: Mausradzoom] --> ts_core
-    ts_control[Terminal-Platz: Komponenten mit der Maus steuern] --> ts_cursor
+    ts_control[Terminal-Platz: Komponenten vom Bildschirm aus mit der Maus steuern] --> ts_cursor
     tc_values[Terminal-Inhalt: Werteliste] --> tc_core
     tc_gauges[Terminal-Inhalt: Anzeigen] --> tc_core
     tc_debug[Terminal-Inhalt: Debug und Konsolenbefehle] --> tc_core

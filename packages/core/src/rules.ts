@@ -99,6 +99,17 @@ export function availability(catalog: Catalog, spec: ClassSpec): FeatureAvailabi
   });
 }
 
+/**
+ * Standard-Bausteine des Presets, die an der Klasse aus sind und sich einschalten lassen. Neue Klassen bekommen sie
+ * von selbst, bestehende nicht: Kommt mit einer Preset-Version ein Baustein dazu, bleibt er dort aus.
+ */
+export function missingStandardFeatures(catalog: Catalog, spec: ClassSpec): Feature[] {
+  const standard = catalog.presetById.get(spec.preset)?.standardAktiv ?? [];
+  return availability(catalog, spec)
+    .filter((a) => standard.includes(a.feature.id) && !a.active && !enableFeature(catalog, spec, a.feature.id).blocked)
+    .map((a) => a.feature);
+}
+
 /** Standardwerte aller Parameter eines Bausteins. */
 export function defaultParams(f: Feature): Record<string, ParamValue> {
   const out: Record<string, ParamValue> = {};

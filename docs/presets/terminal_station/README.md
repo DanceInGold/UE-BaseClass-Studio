@@ -73,7 +73,7 @@ flowchart LR
 | **Platz** `ts_core` | ✓ | Kamera, Einsteigen, Steuerung weitergeben, sicheres Verlassen. Gruppe *Station* (Priorität 3): E verlassen, Maus umsehen |
 | **Mauszeiger am Platz** `ts_cursor` | ✓ | Linke Alt-Taste (*CursorSwitch*), Klick und Mausrad (*Cursor*, Priorität 6) an Bildschirme. Eigene Widget Interaction Component, an der Figur ist nichts nötig |
 | **Mausradzoom am Platz** `ts_zoom` | ✓ | Gruppe *StationZoom* (Priorität 3). `MaxStationZoom`, `SetStationZoom`, `StepStationZoom`, siehe [Mausradzoom](details/zoom.md) |
-| **Komponenten mit der Maus steuern** `ts_control` | ✓ | F (*ControlSwitch*), Maus, Klicks und Mausrad (*MouseControl*, Priorität 7) an den Inhalt *Steuerung*. `StartStationControl`, `StopStationControl`, siehe [Maussteuerung](details/maussteuerung.md) |
+| **Komponenten vom Bildschirm aus mit der Maus steuern** `ts_control` | ✓ | F (*ControlSwitch*), Maus, Klicks und Mausrad (*MouseControl*, Priorität 7) an den Inhalt *Steuerung*. `StartStationControl`, `StopStationControl`, siehe [Maussteuerung](details/maussteuerung.md) |
 | **Terminal-Tasten am Platz** `ts_terminal` | ✓ | Gruppe *StationTerminal*: *C* nächste Kamera, *Tab* nächster Inhalt, an die Terminals desselben Actors. `TerminalFilter`, `PressStationTerminals`, `GetStationTerminals` |
 | **Debug und Konsolenbefehle** `ts_debug` | ✓ | Kamera, Blickfeld, Reichweite, Ausstiegsstelle im Viewport. `LogTerminalStation` |
 
@@ -124,7 +124,7 @@ Der Filter passt auch auf den Namen des Platzes, z. B. `HELM`. Pro Instanz `bDra
 | [Setup im ShipTest](details/setup-shiptest.md) | Platz HELM an der Brücke einrichten und testen |
 | [Mauszeiger am Platz](details/mauszeiger.md) | Bildschirme anklicken, Tasten, Reichweite, Fehlersuche |
 | [Mausradzoom](details/zoom.md) | wann das Rad die Sicht und wann den Bildschirm zoomt |
-| [Komponenten mit der Maus steuern](details/maussteuerung.md) | F, Klick aufs Kamerabild, Tasten, Fehlersuche |
+| [Komponenten vom Bildschirm aus mit der Maus steuern](details/maussteuerung.md) | F, Klick aufs Kamerabild, Tasten, Fehlersuche |
 | [Terminal-Tasten am Platz](details/terminal-tasten.md) | nächste Kamera und nächster Inhalt per Taste, Fehlersuche |
 
 <details>

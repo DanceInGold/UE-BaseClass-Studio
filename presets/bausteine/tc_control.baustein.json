@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "tc_control",
   "label": "Inhalt: Steuerung mit der Maus",
   "beschreibung": "Kamerasicht, aus der man die gezeigte Komponente mit der Maus steuert (jede Klasse mit dem Baustein „Maussteuerung aus der Kamerasicht“, z. B. Kamera oder Turmsystem). Klick auf das Bild übernimmt die Steuerung: Der Zeiger im Bild bewegt sich frei mit der eigenen Mausempfindlichkeit, die Komponente dreht ihm so schnell nach, wie sie kann. Linksklick, Rechtsklick und Achsen stellt die Komponente ein, das Mausrad zoomt. Die Maus kommt vom Terminal-Platz, oder aus einem Blueprint mit MoveMouseControl. Gibt den gesteuerten Actor auf dem Kanal Controlled an andere Bildschirme.",
@@ -125,6 +125,9 @@
       "bool {{Class}}::GetControlExchange(FName Channel, TArray<AActor*>& OutActors) const\n{\n\tif (Channel != FName(TEXT(\"Controlled\")))\n\t{\n\t\treturn false;\n\t}\n\tUObject* Steered = GetSteeredObject();\n\tconst UActorComponent* Component = Cast<UActorComponent>(Steered);\n\tif (AActor* Actor = Component ? Component->GetOwner() : Cast<AActor>(Steered))\n\t{\n\t\tOutActors.Add(Actor);\n\t}\n\treturn true;\n}",
       "bool {{Class}}::ReceiveControlExchange(FName Channel, AActor* Actor)\n{\n\tif (Channel != FName(TEXT(\"Controlled\")))\n\t{\n\t\treturn false;\n\t}\n\t// Shows the cameras of that actor from the next refresh on, ready to be steered. Null: the actor of the terminal again\n\tReceivedActor = Actor;\n\treturn true;\n}",
       "void {{Class}}::LogMouseControlScreen() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst IBcsMouseControllable* Shown = Cast<IBcsMouseControllable>(GetShownCamera());\n\tUE_LOG(LogTemp, Display, TEXT(\"  mouse control: %s, shown camera %s\"), IsMouseControlActive() ? TEXT(\"STEERS\") : TEXT(\"off\"),\n\t\t!Shown ? TEXT(\"cannot be steered (class without the building block Mouse control)\") : CanStartMouseControl() ? TEXT(\"can be steered\") : TEXT(\"cannot be steered now (hidden, switched off, offline or steered by someone else)\"));\n\tif (Shown)\n\t{\n\t\tShown->LogMouseControl();\n\t}\n#endif\n}"
+    ],
+    "tick": [
+      "#if !UE_BUILD_SHIPPING\nif (ControlRequestTime >= 0.0 && GetWorld() && GetWorld()->GetRealTimeSeconds() - ControlRequestTime > 0.5)\n{\n\t// Nobody took the click: the station in use cannot pass the mouse on\n\tControlRequestTime = -1.0;\n\tUE_LOG(LogTemp, Warning, TEXT(\"%s: click on the picture, but nobody passes the mouse on. Switch on the building block 'Komponenten vom Bildschirm aus mit der Maus steuern' of the terminal station class, regenerate and build it.\"), *GetName());\n}\n#endif"
     ]
   }
 }

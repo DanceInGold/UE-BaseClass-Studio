@@ -360,6 +360,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .overview-table th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .overview-table td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--line); }
 .overview-reasons ul { margin: 0; padding-left: 16px; }
+.overview-missing { margin-top: 4px; }
 .state { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--panel-2); margin-right: 4px; white-space: nowrap; }
 .state-ok { color: var(--ok); }
 .state-warn { color: var(--warn); background: rgba(242, 184, 75, 0.15); }

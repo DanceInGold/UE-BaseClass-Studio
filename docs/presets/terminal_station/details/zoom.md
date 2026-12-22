@@ -4,6 +4,8 @@
 
 Baustein `ts_zoom`. Das Mausrad holt den Bildschirm näher heran, ohne dass sich die Kamera bewegt.
 
+> **Klasse gab es schon vorher?** Neue Bausteine bleiben beim Aktualisieren aus. In der App an der Terminal-Platz-Klasse *Mausradzoom am Platz* einschalten, dann schreiben, bauen und `bcs.TerminalStation.CreateInput`.
+
 | Lage | Mausrad |
 |---|---|
 | Umsehen | zoomt die Sicht |

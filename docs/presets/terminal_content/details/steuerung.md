@@ -28,7 +28,7 @@ sequenceDiagram
 | 1 | an der [Kamera](../../camera/README.md) oder am [Turmsystem](../../turret/README.md) *Maussteuerung aus der Kamerasicht* `mouse_control` einschalten (am Turm auch *Kamera für Terminal*), erzeugen, bauen |
 | 2 | `TerminalControlContent` anlegen (Schnellstart *Steuerung mit der Maus*, oder *Kontaktkarte* aus und *Inhalt: Steuerung mit der Maus* an), `WBP_Control`, `InfoFont` setzen |
 | 3 | im Terminal `WBP_Control` als Inhalt eines Fensters eintragen, `Source` = Name der Kamera |
-| 4 | den [Terminal-Platz](../../terminal_station/details/maussteuerung.md) neu erzeugen, `bcs.TerminalStation.CreateInput` |
+| 4 | am [Terminal-Platz](../../terminal_station/details/maussteuerung.md) *Komponenten vom Bildschirm aus mit der Maus steuern* und *Mausradzoom am Platz* einschalten (bei bestehenden Klassen von Hand), neu erzeugen, bauen, `bcs.TerminalStation.CreateInput` |
 | 5 | spielen, hinsetzen, `F` drücken |
 
 ## Einstellungen (*Mouse Control*)
