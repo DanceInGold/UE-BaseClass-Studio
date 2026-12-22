@@ -150,6 +150,7 @@ describe('Landebahn wählen und abwählen', () => {
     expect(cpp).toMatch(/PickedRunway = Runway;\n[^\n]*\n\tbPickedRunwayQueued = false;/);
     expect(cpp).not.toContain('if (!(bQueued && bOneFlightPerRunway))');
     expect(cpp).toContain('AirportInterface->SetBcsSelectedRunways(this, Selected);');
+    expect(cpp).toContain('GetRunwayStarts(PickedRunway) > PickedRunwayStarts');
     expect(cpp).toContain('TEXT("bcs.TerminalTower.DeselectRunway")');
   });
 
@@ -158,6 +159,8 @@ describe('Landebahn wählen und abwählen', () => {
     expect(errors(r)).toEqual([]);
     expect(file(r.files, 'Generated/AirportComponentBase.h')).toContain('bool SelectRunway(FName Airport, FName Socket, bool bSelect);');
     expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toContain('TEXT("bcs.Airport.Select")');
+    // Der Start hebt die Auswahl sofort auf, sonst blieben Klappen offen
+    expect(file(r.files, 'Generated/AirportComponentBase.cpp')).toMatch(/\+\+RunwayStarts\.FindOrAdd[\s\S]*Entry\.Selected\.RemoveAll/);
   });
 });
 

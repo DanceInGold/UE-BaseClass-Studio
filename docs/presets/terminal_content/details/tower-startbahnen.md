@@ -95,7 +95,7 @@ Zustand jeder Bahn unter ihrem Namen:
 | wartet in einer Warteschlange | `AtcFlyingColor` | `AtcRunwayQueuedText` (*in the queue*) | ✓, nimmt sie zurück |
 | zuletzt geklickt | dicker Rahmen, bis der Flug startet | | ✓, nimmt sie zurück |
 
-**Abwählen:** Ein zweiter Klick auf eine gewählte Bahn nimmt ihren wartenden Flug aus jeder Warteschlange. Flugzeuge in der Luft bleiben. Mit `bOneFlightPerRunway` aus fügt jeder Klick einen weiteren Flug hinzu, dann entfernt nur *x* in der Warteschlange.
+**Abwählen:** Ein zweiter Klick auf eine gewählte Bahn nimmt ihren wartenden Flug aus jeder Warteschlange. Flugzeuge in der Luft bleiben. **Nach dem Start** ist die Bahn sofort von selbst abgewählt, auf jedem Bildschirm. Mit `bOneFlightPerRunway` aus fügt jeder Klick einen weiteren Flug hinzu, dann entfernt nur *x* in der Warteschlange.
 
 Gewählte Bahnen meldet der Tower an die [Flughafen-Komponente](../../airport/README.md). Die [Effekt-Komponente](../../effect/details/ausloeser.md#schon-vor-dem-start-selected) kann damit schon vor dem Start auslösen.
 

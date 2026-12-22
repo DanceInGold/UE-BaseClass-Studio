@@ -15,7 +15,7 @@
 - **Bahnrichtung:** entlang der Socket-X-Achse, umstellbar für Exporte aus Blender.
 - **Senkrechte Landeplätze:** Zeigt die gewählte Achse nach oben oder unten, ist der Socket ein Platz für senkrechten Start und Landung, z. B. für Helikopter.
 - **Hauptbasis:** `bMainBase` markiert die Flughäfen, von denen das Tower-Terminal startet.
-- **Gewählte Bahnen:** merkt sich, welche Bahnen im Tower-Terminal für einen Start gewählt sind, für die [Effekt-Komponente](../effect/README.md).
+- **Gewählte Bahnen:** merkt sich, welche Bahnen im Tower-Terminal für einen Start gewählt sind, für die [Effekt-Komponente](../effect/README.md). Der Start hebt die Auswahl auf.
 - **Cooldown pro Bahn:** Nach einem Start ist die Bahn für `RunwayCooldown` gesperrt. Das Tower-Terminal wartet, bis sie frei ist.
 - **Auto-Erkennung:** liest optional laufend neu ein, wenn der Spieler ausbaut oder neue Flughäfen baut.
 
@@ -85,7 +85,7 @@ flowchart LR
 | Pause einer Bahn nach jedem Start | `RunwayCooldown` (30 s, 0 = keine) | *Airport › Cooldown* |
 | eine Bahn mit eigener Pause | `RunwayCooldowns`: Schlüssel Socket-Name, z. B. `Runway_09` = 60, oder `Flughafen/Socket`, wenn mehrere Flughäfen denselben Socket-Namen haben | *Airport › Cooldown* |
 | Bahn ohne Terminal für einen Start wählen | `SelectRunway(Airport, Socket, bSelect)` aus dem Blueprint | – |
-| eigener Start sperrt die Bahn auch | `StartRunwayCooldown(Airport, Socket)` aus dem Blueprint | – |
+| eigener Start sperrt die Bahn auch und hebt ihre Auswahl auf | `StartRunwayCooldown(Airport, Socket)` aus dem Blueprint | – |
 | nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
 | schneller oder seltener neu einlesen | `RescanInterval` (2 s) | *Airport › Auto Detection* |
 | nach dem Bauen sofort neu einlesen | `RescanRunways()` aus dem Blueprint | – |

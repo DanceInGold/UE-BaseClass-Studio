@@ -431,6 +431,7 @@ public:
 	TMap() = default;
 	TMap(std::initializer_list<TPair<K, V>>) {}
 	void Add(const K&, const V&) {}
+	V& FindOrAdd(const K&) { static V Value{}; return Value; }
 	V* Find(const K&) { return nullptr; }
 	const V* Find(const K&) const { return nullptr; }
 	int32 Remove(const K&) { return 0; }
