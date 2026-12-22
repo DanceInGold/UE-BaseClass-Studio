@@ -37,6 +37,8 @@ namespace
 	const int32 DefaultPort = 38510;
 	const int32 PortAttempts = 20;
 	const TCHAR* PluginVersion = TEXT("0.1.0");
+	/** Zonen der Weltkarte, relativ zum Projektordner. Muss zu packages/core/src/world/zones.ts passen. */
+	const TCHAR* ZonesFileName = TEXT("Content/WorldMap/WorldZones.json");
 	/** Groesste Nachricht, die der Server annimmt. generate.plan traegt alle Dateien eines Arbeitsstands. */
 	const int32 MaxMessageBytes = 64 * 1024 * 1024;
 	/** Fruehestens so oft meldet der Server Aenderungen am Workspace. */
@@ -458,6 +460,14 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::Dispatch(FClient& Client, const FStrin
 	{
 		return HandleProjectSave(Params, OutError);
 	}
+	if (Method == TEXT("world.loadZones"))
+	{
+		return HandleLoadZones();
+	}
+	if (Method == TEXT("world.saveZones"))
+	{
+		return HandleSaveZones(Params, OutError);
+	}
 	OutError.Code = ErrMethodNotFound;
 	OutError.Message = FString::Printf(TEXT("Unbekannte Methode: %s"), *Method);
 	return nullptr;
@@ -498,7 +508,7 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSh
 	Result->SetArrayField(TEXT("modules"), BcsJson::ToJsonArray(BcsWorkspace::ProjectModules()));
 	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
 	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
-	TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")) };
+	TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")), FString(TEXT("world.zones")) };
 #if WITH_LIVE_CODING
 	Capabilities.Add(TEXT("liveCoding"));
 #endif
@@ -778,6 +788,67 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleProjectSave(const TSharedRef<FJs
 	UE_LOG(LogBaseClassStudio, Log, TEXT("Arbeitsstand gespeichert: %s"), *Absolute);
 	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
 	Result->SetStringField(TEXT("path"), Name);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleLoadZones()
+{
+	const FString Folder = FPaths::Combine(ProjectDir(), TEXT("Content"), TEXT("WorldMap"));
+	const FString Absolute = FPaths::Combine(ProjectDir(), ZonesFileName);
+
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetStringField(TEXT("path"), ZonesFileName);
+	FString Content;
+	if (IFileManager::Get().FileExists(*Absolute) && FFileHelper::LoadFileToString(Content, *Absolute))
+	{
+		Result->SetStringField(TEXT("content"), Content);
+	}
+	else
+	{
+		// Noch keine Zonen gespeichert.
+		Result->SetField(TEXT("content"), MakeShared<FJsonValueNull>());
+	}
+	TArray<FString> Maps;
+	IFileManager::Get().FindFiles(Maps, *FPaths::Combine(Folder, TEXT("*.bcsmap")), true, false);
+	Result->SetBoolField(TEXT("map"), Maps.Num() > 0);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleSaveZones(const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	FString Content;
+	if (!Params->TryGetStringField(TEXT("content"), Content))
+	{
+		OutError.Code = ErrInvalidParams;
+		OutError.Message = TEXT("world.saveZones braucht content.");
+		return nullptr;
+	}
+
+	// Nur schreiben, was wirklich eine Zonendatei ist. Der Pfad steht fest, die App kann keinen anderen waehlen.
+	TSharedPtr<FJsonObject> Parsed;
+	const TSharedRef<TJsonReader<TCHAR>> Reader = TJsonReaderFactory<TCHAR>::Create(Content);
+	FString Format;
+	if (!FJsonSerializer::Deserialize(Reader, Parsed) || !Parsed.IsValid()
+		|| !Parsed->TryGetStringField(TEXT("format"), Format)
+		|| !Format.Equals(TEXT("bcs-zones"), ESearchCase::CaseSensitive))
+	{
+		OutError.Code = ErrInvalidParams;
+		OutError.Message = TEXT("Das ist keine Zonendatei der Weltkarte.");
+		return nullptr;
+	}
+
+	const FString Absolute = FPaths::Combine(ProjectDir(), ZonesFileName);
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Absolute), true);
+	if (!FFileHelper::SaveStringToFile(Content, *Absolute, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		OutError.Code = ErrInternal;
+		OutError.Message = FString::Printf(TEXT("Datei l\u00e4sst sich nicht schreiben: %s"), ZonesFileName);
+		return nullptr;
+	}
+
+	UE_LOG(LogBaseClassStudio, Log, TEXT("Zonen gespeichert: %s. Im laufenden Spiel laedt bcs.<Kurzname>.Zone reload sie neu."), *Absolute);
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	Result->SetStringField(TEXT("path"), ZonesFileName);
 	return Result;
 }
 

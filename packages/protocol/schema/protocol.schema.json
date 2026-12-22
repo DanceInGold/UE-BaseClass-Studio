@@ -14,7 +14,9 @@
     "editor.requestRestart": { "params": { "$ref": "#/$defs/RestartParams" }, "result": { "$ref": "#/$defs/RestartResult" } },
     "editor.liveCoding": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/LiveCodingResult" } },
     "project.load": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ProjectFile" } },
-    "project.save": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } }
+    "project.save": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } },
+    "world.loadZones": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ZonesResult" } },
+    "world.saveZones": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } }
   },
   "events": {
     "workspace.changed": { "params": { "$ref": "#/$defs/WorkspaceChanged" } },
@@ -60,7 +62,7 @@
         "protocolVersion": { "type": "integer" },
         "capabilities": {
           "type": "array",
-          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store", "generate.replace"] }
+          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store", "generate.replace", "world.zones"] }
         }
       }
     },
@@ -287,6 +289,17 @@
       "properties": {
         "path": { "type": "string", "minLength": 1 },
         "content": { "type": ["string", "null"] }
+      }
+    },
+    "ZonesResult": {
+      "description": "Zonen der Weltkarte in Content/WorldMap/WorldZones.json. content ist null, solange es die Datei nicht gibt. map: Liegt ein Kartenpaket im selben Ordner?",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "content", "map"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "content": { "type": ["string", "null"] },
+        "map": { "type": "boolean" }
       }
     },
     "ProjectSaveParams": {

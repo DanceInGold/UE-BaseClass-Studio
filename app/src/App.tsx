@@ -16,6 +16,7 @@ import { StepWrite } from './components/StepWrite';
 import { useBridge } from './bridge';
 import { FileViewer } from './components/FileViewer';
 import { Toasts } from './components/Toasts';
+import { WorldMapView } from './components/WorldMap';
 import { ProjectFileSync } from './components/ProjectFileSync';
 
 export function App() {
@@ -65,9 +66,11 @@ export function App() {
       <div className={`app ${showPreview ? 'with-preview' : ''}`}>
         <Header workspaceName={state.workspaceName} showPreview={state.showPreview} />
         <ClassList view={state.view} />
-        <main className="main">
+        <main className={`main ${state.view === 'world' ? 'full' : ''}`}>
           {state.view === 'overview' ? (
             <ProjectOverview request={state.overviewRequest} />
+          ) : state.view === 'world' ? (
+            <WorldMapView />
           ) : graph ? (
             <ClassGraphView />
           ) : spec ? (

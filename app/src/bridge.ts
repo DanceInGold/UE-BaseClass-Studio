@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TOOL_VERSION } from '@bcs/core';
 import { BridgeClient, type BridgeStatus, type Credentials, type HelloResult, type MethodName, type Methods } from '@bcs/protocol';
 import type { Action } from './state';
-import { desktopSocket, diagLogFile, isDesktop, launchProject, readSession } from './platform';
+import { desktopSocket, diagLogFile, isDesktop, launchProject, launchView, readSession } from './platform';
 
 /** Wie die App an Port und Token kommt. */
 export type ConnectRequest =
@@ -52,10 +52,14 @@ function remember(request: ConnectRequest | null): void {
   }
 }
 
-/** Liest `#connect=<port>:<token>` aus der Adresse und entfernt es, damit das Token nicht im Verlauf bleibt. */
-function fromLink(): ConnectRequest | null {
-  const m = /^#connect=(\d{2,5}):([A-Za-z0-9_-]{8,})$/.exec(window.location.hash);
+/**
+ * Liest `#connect=<port>:<token>` aus der Adresse und entfernt es, damit das Token nicht im Verlauf bleibt.
+ * Mit `&view=world` am Ende öffnet der Link gleich die Weltkarte.
+ */
+function fromLink(dispatch: (a: Action) => void): ConnectRequest | null {
+  const m = /^#connect=(\d{2,5}):([A-Za-z0-9_-]{8,}?)(?:&view=(\w+))?$/.exec(window.location.hash);
   if (!m) return null;
+  if (m[3] === 'world') dispatch({ type: 'view', view: 'world' });
   history.replaceState(null, '', window.location.pathname + window.location.search);
   return { kind: 'direct', port: Number(m[1]), token: m[2]! };
 }
@@ -144,7 +148,8 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const link = fromLink();
+    const link = fromLink(dispatch);
+    if (isDesktop) void launchView().then((view) => view === 'world' && dispatch({ type: 'view', view: 'world' })).catch(() => undefined);
     const fallback = () => {
       const request = link ?? remembered();
       if (request) {
@@ -164,7 +169,7 @@ export function useBridge(dispatch: (a: Action) => void): Bridge {
   // Der Link kann auch in ein schon offenes Fenster eingefügt werden. Dann lädt die Seite nicht neu.
   useEffect(() => {
     const onHash = () => {
-      const link = fromLink();
+      const link = fromLink(dispatch);
       if (link) void connect(link).catch((e: unknown) => void reportFailure(dispatch, e));
     };
     window.addEventListener('hashchange', onHash);

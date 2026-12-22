@@ -282,6 +282,14 @@ function runBuild(opts) {
   });
 }
 
+/** Natural Earth nennt Nord- und Südteil auf Deutsch gleich. */
+const OCEAN_NAMES = {
+  'North Atlantic Ocean': 'Nordatlantik',
+  'South Atlantic Ocean': 'Südatlantik',
+  'North Pacific Ocean': 'Nordpazifik',
+  'South Pacific Ocean': 'Südpazifik',
+};
+
 /** Seegebiete aus Natural Earth, auf 0,01° gerundet und vereinfacht. */
 function buildSeaAreas() {
   const data = JSON.parse(readFileSync(join(RAW, 'ne_10m_geography_marine_polys.geojson'), 'utf8'));
@@ -294,7 +302,7 @@ function buildSeaAreas() {
     const name = title(f.properties.name.trim());
     const id = core.zoneId(name, taken);
     taken.add(id);
-    return { id, name, nameDe: (f.properties.name_de || name).trim(), rank: f.properties.scalerank, polygons };
+    return { id, name, nameDe: OCEAN_NAMES[name] ?? (f.properties.name_de || name).trim(), rank: f.properties.scalerank, polygons };
   }).filter((a) => a.polygons.length);
   areas.sort((a, b) => a.rank - b.rank || (a.nameDe < b.nameDe ? -1 : 1));
   writeFileSync(SEA_AREAS, `[\n${areas.map((a) => JSON.stringify(a)).join(',\n')}\n]\n`);

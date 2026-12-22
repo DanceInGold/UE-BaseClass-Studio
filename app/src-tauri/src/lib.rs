@@ -95,6 +95,12 @@ fn launch_project() -> Option<String> {
     project
 }
 
+/// Ansicht aus der Kommandozeile (`--view world`). So öffnet das Plugin die App gleich an der Weltkarte.
+#[tauri::command]
+fn launch_view() -> Option<String> {
+    unreal::view_from_args(&std::env::args().collect::<Vec<_>>())
+}
+
 /// Wo das Verbindungsprotokoll liegt, damit die Oberfläche es bei Fehlern nennen kann.
 #[tauri::command]
 fn diag_log_file() -> Option<String> {
@@ -117,6 +123,7 @@ pub fn run() {
             app_info,
             read_session,
             launch_project,
+            launch_view,
             diag_log_file,
             bridge_socket::bridge_open,
             bridge_socket::bridge_send,

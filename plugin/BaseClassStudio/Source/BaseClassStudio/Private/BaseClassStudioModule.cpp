@@ -59,6 +59,38 @@ namespace
 			TEXT("In der App auf \"Verbinden\" klicken und diesen Projektordner angeben. Port und Token liest sie selbst aus:\n%s\nDas Token wechselt bei jedem Start des Editors."),
 			*Server->GetSessionFile()));
 	}
+
+	/** Startet die App mit diesem Projekt, auf Wunsch gleich in einer Ansicht ("world": Weltkarte). */
+	FReply OpenApp(const TWeakPtr<FBcsBridgeServer>& WeakServer, const FString& View)
+	{
+		// Ohne gebaute Desktop-App im Repo oeffnet der Knopf die App im Browser, wenn der Entwicklermodus an ist.
+		FString BrowserLink;
+		if (const TSharedPtr<FBcsBridgeServer> Pinned = WeakServer.Pin())
+		{
+			if (Pinned->IsRunning() && Pinned->AllowsDevOrigins())
+			{
+				BrowserLink = FString::Printf(TEXT("http://localhost:1420/#connect=%d:%s"), Pinned->GetPort(), *Pinned->GetToken());
+				if (!View.IsEmpty())
+				{
+					BrowserLink += FString::Printf(TEXT("&view=%s"), *View);
+				}
+			}
+		}
+		FString Message;
+		if (BcsAppLauncher::Launch(View, BrowserLink, Message))
+		{
+			UE_LOG(LogBaseClassStudio, Log, TEXT("%s"), *Message);
+			FNotificationInfo Info(FText::FromString(Message));
+			Info.ExpireDuration = 6.0f;
+			FSlateNotificationManager::Get().AddNotification(Info);
+		}
+		else
+		{
+			UE_LOG(LogBaseClassStudio, Warning, TEXT("App \u00f6ffnen: %s"), *Message);
+			FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Message));
+		}
+		return FReply::Handled();
+	}
 }
 
 #if !UE_BUILD_SHIPPING
@@ -225,32 +257,16 @@ TSharedRef<SDockTab> FBaseClassStudioModule::SpawnStatusTab(const FSpawnTabArgs&
 								? FString(TEXT("Die App wurde am Standardort nicht gefunden. Pfad rechts eintragen."))
 								: FString::Printf(TEXT("Startet %s mit diesem Projekt. Die App verbindet sich von selbst."), *App));
 						})
-						.OnClicked_Lambda([WeakServer]()
-						{
-							// Ohne gebaute Desktop-App im Repo oeffnet der Knopf die App im Browser, wenn der Entwicklermodus an ist.
-							FString BrowserLink;
-							if (const TSharedPtr<FBcsBridgeServer> Pinned = WeakServer.Pin())
-							{
-								if (Pinned->IsRunning() && Pinned->AllowsDevOrigins())
-								{
-									BrowserLink = FString::Printf(TEXT("http://localhost:1420/#connect=%d:%s"), Pinned->GetPort(), *Pinned->GetToken());
-								}
-							}
-							FString Message;
-							if (BcsAppLauncher::Launch(BrowserLink, Message))
-							{
-								UE_LOG(LogBaseClassStudio, Log, TEXT("%s"), *Message);
-								FNotificationInfo Info(FText::FromString(Message));
-								Info.ExpireDuration = 6.0f;
-								FSlateNotificationManager::Get().AddNotification(Info);
-							}
-							else
-							{
-								UE_LOG(LogBaseClassStudio, Warning, TEXT("App \u00f6ffnen: %s"), *Message);
-								FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(Message));
-							}
-							return FReply::Handled();
-						})
+						.OnClicked_Lambda([WeakServer]() { return OpenApp(WeakServer, FString()); })
+					]
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.Padding(0.0f, 0.0f, 8.0f, 0.0f)
+					[
+						SNew(SButton)
+						.Text(FText::FromString(TEXT("Weltkarte \u00f6ffnen")))
+						.ToolTipText(FText::FromString(TEXT("\u00d6ffnet die App gleich an der Weltkarte. Dort Seegebiete oder eigene Zonen einer Seite zuordnen. Die Zonen landen in Content/WorldMap/WorldZones.json.")))
+						.OnClicked_Lambda([WeakServer]() { return OpenApp(WeakServer, TEXT("world")); })
 					]
 					+ SHorizontalBox::Slot()
 					.FillWidth(1.0f)

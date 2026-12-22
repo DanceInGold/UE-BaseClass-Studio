@@ -117,11 +117,12 @@ namespace BcsAppLauncher
 		}
 
 		/** Startet das Programm. Unter macOS eine .app ueber open, damit Fehler zurueckkommen statt still zu verpuffen. */
-		bool StartProgram(const FString& App, const FString& Project, FString& OutMessage)
+		bool StartProgram(const FString& App, const FString& Project, const FString& View, FString& OutMessage)
 		{
+			const FString ViewArg = View.IsEmpty() ? FString() : FString::Printf(TEXT(" --view %s"), *View);
 			if (IsAppBundle(App))
 			{
-				const FString Args = FString::Printf(TEXT("-a \"%s\" --args --project \"%s\""), *App, *Project);
+				const FString Args = FString::Printf(TEXT("-a \"%s\" --args --project \"%s\"%s"), *App, *Project, *ViewArg);
 				UE_LOG(LogBaseClassStudio, Log, TEXT("App \u00f6ffnen: /usr/bin/open %s"), *Args);
 				int32 ReturnCode = -1;
 				FString StdOut;
@@ -138,7 +139,7 @@ namespace BcsAppLauncher
 			// Pfad in der Schreibweise des Systems (unter Windows mit Backslashes), so wie ihn die App auch selbst sieht.
 			FString NativeProject = Project;
 			FPaths::MakePlatformFilename(NativeProject);
-			const FString Args = FString::Printf(TEXT("--project \"%s\""), *NativeProject);
+			const FString Args = FString::Printf(TEXT("--project \"%s\"%s"), *NativeProject, *ViewArg);
 			const FString WorkingDir = FPaths::GetPath(App);
 			UE_LOG(LogBaseClassStudio, Log, TEXT("App \u00f6ffnen: \"%s\" %s"), *App, *Args);
 			FProcHandle Handle = FPlatformProcess::CreateProc(*App, *Args, true, false, false, nullptr, 0, *WorkingDir, nullptr);
@@ -189,7 +190,7 @@ namespace BcsAppLauncher
 		}
 	}
 
-	bool Launch(const FString& BrowserLink, FString& OutMessage)
+	bool Launch(const FString& View, const FString& BrowserLink, FString& OutMessage)
 	{
 		FString Path = AppPath();
 		FPaths::NormalizeDirectoryName(Path);
@@ -212,7 +213,7 @@ namespace BcsAppLauncher
 			const FString Built = BuiltAppInRepo(Path);
 			if (!Built.IsEmpty())
 			{
-				return StartProgram(Built, Project, OutMessage);
+				return StartProgram(Built, Project, View, OutMessage);
 			}
 			if (BrowserLink.IsEmpty())
 			{
@@ -244,6 +245,6 @@ namespace BcsAppLauncher
 			}
 			Path = Inside;
 		}
-		return StartProgram(Path, Project, OutMessage);
+		return StartProgram(Path, Project, View, OutMessage);
 	}
 }
