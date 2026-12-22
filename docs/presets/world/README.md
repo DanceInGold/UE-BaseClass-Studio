@@ -100,7 +100,7 @@ flowchart LR
 | Befehl | Wirkung |
 |---|---|
 | `bcs.WorldSystem.List [Filter]` | Position, Karte, Speicher, Küste, Zonen ins Output Log |
-| `bcs.WorldSystem.Goto <Breite> <Länge> [Filter]` | Schiff dorthin setzen, z. B. `54.0 8.2`. Norden und Osten positiv |
+| `bcs.WorldSystem.Goto <Breite> <Länge> [Filter]` | Schiff dorthin setzen, z. B. `36.0 -5.6`. Norden und Osten positiv |
 | `bcs.WorldSystem.Edge [Meter] [Filter]` | Schiff kurz vor den Weltrand setzen (Standard 2000 m), dann nach Osten fahren |
 | `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
 | `bcs.WorldSystem.Zone reload` | Zonendatei neu lesen, nach dem Speichern in der App |

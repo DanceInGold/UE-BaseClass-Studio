@@ -117,7 +117,7 @@ Bei den Hafen-Actors bleibt *Is Spatially Loaded* **an**.
 | Schritt | Erwartung |
 |---|---|
 | Spielen, `bcs.WorldSystem.List` | Position, *map … loaded*, Kacheln und Zonen im Log |
-| `bcs.WorldSystem.Goto 54.0 8.2` | Schiff in der Deutschen Bucht, Küste baut sich um das Schiff auf |
+| `bcs.WorldSystem.Goto 36.0 -5.6` | Schiff in der Straße von Gibraltar, die Küste Spaniens baut sich 1,5 km nördlich auf. Land entsteht nur im Umkreis von `CoastRadius` (30 km), auf offener See ist nichts zu sehen |
 | `bcs.WorldSystem.Debug 1` | Kacheln und Zellen als Rahmen |
 | mit voller Fahrt an der Küste entlang, `stat unit` | keine sichtbaren Ruckler, wenn neue Küste kommt |
 | `bcs.WorldSystem.Goto -17 179.9`, nach Osten über 180° | kein Sprung im Bild, Fahrt und Wellengang laufen weiter |

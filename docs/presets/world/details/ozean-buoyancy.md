@@ -35,7 +35,7 @@ Das Weltsystem stellt sie darum beim Start auf *Planet Top at Component Transfor
 | Schritt | Erwartung |
 |---|---|
 | `bcs.WorldSystem.List` | *ocean actors 2, sky 1* |
-| `bcs.WorldSystem.Goto 54.0 8.2` | Wasser ist sofort da, das Schiff schwimmt auf, der Himmel sieht aus wie am Start |
+| `bcs.WorldSystem.Goto 36.0 -5.6` | Wasser ist sofort da, das Schiff schwimmt auf, der Himmel sieht aus wie am Start |
 | 10 km geradeaus | beim Versatz des Ozeans kein Ruck und kein Loch im Wasser |
 
 ## Wenn etwas nicht klappt
