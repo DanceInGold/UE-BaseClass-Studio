@@ -28,6 +28,17 @@ flowchart LR
 
 Dazwischen geht es fließend über. Mit `CliffBias` lässt sich die ganze Welt verschieben: `-1` nur Strände, `0` wie in der Karte, `1` nur Klippen.
 
+### Flussufer und Kai
+
+Flüsse und Häfen aus `world/waterways` haben ein eigenes Ufer, damit große Schiffe auch in schmalen Becken fahren.
+
+| | Fluss, z. B. Elbe | Hafen und Kanäle |
+|---|---|---|
+| Über Wasser | wie ein Strand oder eine Klippe | Kaimauer, 4 m hoch, dahinter flach |
+| 20 m vor dem Ufer | gut 3 m tief | 30 m tief (`CoastDepth`) |
+| 50 m vor dem Ufer | knapp 12 m tief | 30 m tief |
+
+
 ## Einstellen
 
 | Ich will … | Einstellung | Wo |
@@ -82,6 +93,7 @@ Gerechnet wird im Hintergrund, je Bild kommt höchstens ein Stück dazu. Außerh
 | `bcs.WorldSystem.Goto 36.0 -5.6` | Berge an beiden Seiten der Straße von Gibraltar, geht mit jeder Karte |
 | `bcs.WorldSystem.Goto 51.13 1.42` | Klippen von Dover, mit *Ärmelkanal* und *Feine Höhen* |
 | `bcs.WorldSystem.Goto 53.885 8.7` | flache Küste bei Cuxhaven, mit *Deutsche Bucht* und *Feine Höhen* |
+| `bcs.WorldSystem.Goto 53.5437 9.955` | Elbe vor den Landungsbrücken mit Kaimauern, mit *Hamburg und Elbe* ([mehr Orte](hamburg.md#prüfen)) |
 | `bcs.WorldSystem.Ground` | Boden an der Kamera und an der nächsten Küste: Höhe, Neigung, Abstand zum Wasser, Klippenanteil |
 
 ## Für eigene Klassen
@@ -93,7 +105,7 @@ Gerechnet wird im Hintergrund, je Bild kommt höchstens ein Stück dazu. Außerh
 - Molen und Inseln schmaler als etwa 10 m fehlen, eine Zelle ist 9,5 m breit.
 - Kommt man näher, tauscht ein Stück gegen feinere. Den Wechsel sieht man an Bergkanten.
 - Die grobe Weltkarte kennt nur alle 10 km eine Höhe. Berge stehen richtig, ihre Form ist erfunden.
-- Kein Wasser an Land: Flüsse und Seen fehlen.
+- Kein Wasser an Land: Flüsse und Seen fehlen, außer der [Elbe bis Hamburg](hamburg.md).
 
 ## Fehlersuche
 

@@ -93,6 +93,7 @@ export function writeFiles(outDir: string, files: GeneratedFile[], options: Writ
 
 /** Pipeline der Seekarte, siehe scripts/world-map.mjs. */
 export { buildParts, buildPyramid, joinParts, LAND_VERSION, listParts, splitStage, clipPolygons, prepareRing, type BuildOptions, type BuiltPart, type DetailArea, type MapPart, type Polygon } from './world/tiler.js';
+export { prepareWaterways, subtractWater, WATER_VERSION, type WaterwayFile, type Waterways } from './world/waterways.js';
 export { indexShapefile, readIndexed, readLand, readGeoJsonLand, readShapefile, weighTiles, type GeoBounds } from './world/sources.js';
 export {
   COARSE_HEIGHTS, FINE_HEIGHTS, HEIGHTS_VERSION, decodeHeightTile, decodeRgbPng, SOURCE_SIZE, decodeTerrarium, encodeHeightTile, heightSourceTiles, heightSourceZoom, heightTilesFor, makeHeightTile, unpackHeightTile,

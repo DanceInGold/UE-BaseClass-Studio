@@ -23,6 +23,12 @@
     "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs",
     "build:plugin": "pnpm --silent --filter @bcs/core build && node scripts/build-plugin.mjs",
     "unreal": "node scripts/unreal.mjs",
-    "world:map": "pnpm --silent --filter @bcs/core build && node scripts/world-map.mjs"
+    "world:map": "pnpm --silent --filter @bcs/core build && node scripts/world-map.mjs",
+    "world:water": "node scripts/world-water.mjs"
+  },
+  "devDependencies": {
+    "clipper2-ts": "2.0.1-20",
+    "hyparquet": "1.35.3",
+    "hyparquet-compressors": "1.1.5"
   }
 }

@@ -71,6 +71,8 @@ Ganz Wasser und ganz Land stehen nur im Verzeichnis. Darum braucht der größte 
 
 Landflächen sind fertig in Dreiecke zerlegt, Punkte mit 16 Bit je Achse (Stufe 15: 2 cm). Das Spiel muss nichts mehr triangulieren.
 
+Die Stücke der Küste stehen nach Ufer sortiert: erst Meer, dann Fluss, dann Kai. Dazwischen steht je ein Trenner, ein Stück mit zweimal demselben Punkt. Kacheln ohne Fluss und Hafen haben keine Trenner.
+
 ### Höhenkachel
 
 69 × 69 Punkte: 64 Zellen und zwei Punkte Rand, damit jede Kachel ohne Nachbarn auskommt. Je Punkt drei Werte, als Unterschied zum Nachbarn gespeichert und mit zlib gepackt.

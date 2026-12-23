@@ -72,6 +72,8 @@ export function setupKey(root, choice, rawFiles) {
   }
   const code = join(root, 'packages', 'core', 'dist', 'world');
   for (const f of readdirSync(code).filter((n) => n.endsWith('.js')).sort()) hash.update(readFileSync(join(code, f)));
+  const water = join(root, 'world', 'waterways');
+  for (const f of readdirSync(water).sort()) hash.update(readFileSync(join(water, f)));
   // Die groben Höhen kommen aus der Grundkarte
   for (const f of [['scripts', 'world-map.mjs'], ['scripts', 'lib', 'map-parts.mjs'], ['scripts', 'lib', 'map-worker.mjs'], ['world', 'world-base.bcsmap']]) hash.update(readFileSync(join(root, ...f)));
   return hash.digest('hex').slice(0, 16);

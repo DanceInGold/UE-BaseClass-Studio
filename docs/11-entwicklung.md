@@ -23,7 +23,7 @@ UE-BaseClass-Studio/
 │   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
 │   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
 ├── plugin/BaseClassStudio/   Unreal-Editor-Plugin (C++): Bridge-Server, Scan, Dateien schreiben
-├── world/                    Grundkarte (.bcsmap) und Seegebiete für die Weltkarte
+├── world/                    Grundkarte (.bcsmap), Seegebiete und Wasserwege (waterways/) für die Weltkarte
 ├── scripts/                  world-map.mjs, check-cpp-syntax.mjs, check-unity.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
 ├── prototype/preview/        Preview aus der Konzeptphase
 └── docs/
@@ -129,6 +129,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm check:unity` | Plugin-Quellen ohne Compiler auf Unity-Build-Fallen prüfen: gleichnamige Hilfsfunktionen im anonymen Namespace oder mit `static` in mehreren .cpp-Dateien eines Moduls, und `Set...Field`-Aufrufe ohne Feldnamen. Läuft auch vor jedem `pnpm build:plugin` |
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm world:map <befehl>` | Kartendaten: `setup`, `status`, `clean`, `download`, `build`, `install`, `info`, `base`. Das Plugin startet dasselbe Skript mit `--json`, `build:plugin` legt es ihm nach `Resources/WorldMap`. Siehe [Kartendaten](presets/world/details/kartendaten.md) |
+| `pnpm world:water <revier>` | Wasserflächen von Flüssen und Häfen aus Overture Maps nach `world/waterways/` holen. Nur für neue Flüsse oder neuere Daten |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
 | `pnpm unreal <befehl> [projekt]` | Unreal-Projekt bauen und starten: `info`, `projectfiles`, `build`, `start`, `stop`, `all`. Siehe unten |
@@ -343,7 +344,7 @@ Eine weitere Einheit kommt erst in die Liste, wenn `pnpm build:matrix` mit ihr d
 
 ### Kartenrechnung geändert
 
-Das Kartenskript nimmt fertige Kacheln wieder, solange `LAND_VERSION` (`tiler.ts`) und `HEIGHTS_VERSION` (`heights.ts`) gleich bleiben. Ergibt eine Änderung andere Kacheln, schlägt `packages/core/test/world-parts.test.ts` fehl: Version hochzählen, neue Prüfsumme eintragen.
+Das Kartenskript nimmt fertige Kacheln wieder, solange `LAND_VERSION` (`tiler.ts`) und `HEIGHTS_VERSION` (`heights.ts`) gleich bleiben. Ergibt eine Änderung andere Kacheln, schlägt `packages/core/test/world-parts.test.ts` fehl: Version hochzählen, neue Prüfsumme eintragen. Für Flüsse und Häfen gilt `WATER_VERSION` (`waterways.ts`).
 
 ## Testmatrix mit Unreal bauen
 

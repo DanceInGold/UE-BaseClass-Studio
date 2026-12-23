@@ -20,7 +20,7 @@ import { downloadFile } from './lib/map-download.mjs';
 import { jsonMode, mb, progress, startJson, step, emit } from './lib/map-events.mjs';
 
 // Dieses Skript läuft auch als Kopie im Editor-Plugin (scripts/lib/map-tool.mjs). Dort gibt es vom Repo nur
-// packages/core/dist/world, earcut und world/. Darum nichts anderes aus packages/ laden.
+// packages/core/dist/world, earcut, clipper2-ts und world/. Darum nichts anderes aus packages/ laden.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'packages', 'core', 'dist', 'world');
 const argv = process.argv.slice(2).filter((a) => a !== '--');
@@ -31,7 +31,7 @@ if (!existsSync(join(dist, 'index.js'))) {
 }
 const load = (name) => import(pathToFileURL(join(dist, name)).href);
 const core = await load('index.js');
-const nodeCore = { ...(await load('tiler.js')), ...(await load('sources.js')), ...(await load('heights.js')) };
+const nodeCore = { ...(await load('tiler.js')), ...(await load('sources.js')), ...(await load('heights.js')), ...(await load('waterways.js')) };
 
 const cacheAt = argv.indexOf('--cache');
 const CACHE = cacheAt >= 0 && argv[cacheAt + 1] ? resolve(argv[cacheAt + 1]) : defaultCacheDir(root);
@@ -40,6 +40,8 @@ const DEFAULT_OUT = join(CACHE, 'World.bcsmap');
 /** Das zuletzt mit `setup` gebaute Paket. Eigene Datei, damit ein von Hand gebautes Paket bleibt. */
 const SETUP_OUT = join(CACHE, 'Setup.bcsmap');
 const BASE_MAP = join(root, 'world', 'world-base.bcsmap');
+/** Flüsse und Häfen hinter der Küste, aus scripts/world-water.mjs. Gelten in jeder Karte mit OpenStreetMap. */
+const WATERWAYS = join(root, 'world', 'waterways');
 const SEA_AREAS = join(root, 'world', 'sea-areas.json');
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/';
 const NATURAL_EARTH = { name: 'Natural Earth 5.1.2 (1:10m)', license: 'Public Domain', attribution: 'Made with Natural Earth' };
@@ -66,6 +68,7 @@ const OSM_URL = 'https://osmdata.openstreetmap.de/download/land-polygons-complet
 /** Fertige Reviere: Westen, Süden, Osten, Norden in Grad. */
 const REGIONS = {
   'deutsche-bucht': [6.5, 53.2, 9.2, 55.2],
+  hamburg: [8.5, 53.42, 10.13, 54.02],
   nordsee: [-4.5, 50.8, 12.5, 61.5],
   ostsee: [9.5, 53.5, 30.5, 66],
   aermelkanal: [-6.5, 48, 2.8, 51.5],
@@ -338,8 +341,8 @@ async function buildLand({ options, osm, osmBoxes, old, write, threads }) {
   const split = nodeCore.splitStage(options);
   const id = (p) => `${p.column}/${p.row}`;
   const stamps = [...naturalEarthFiles, ...(options.hasFine ? [osm] : [])].map(fileStamp);
-  const { detail, ...common } = options;
-  const parts = nodeCore.listParts(options).map((p) => ({ ...p, key: partKey(nodeCore.LAND_VERSION, stamps, common, split, id(p), nodeCore.detailFor(detail, p, split)) }));
+  const { detail, water, ...common } = options;
+  const parts = nodeCore.listParts(options).map((p) => ({ ...p, key: partKey(nodeCore.LAND_VERSION, stamps, common, split, id(p), nodeCore.detailFor(detail, p, split), ...(nodeCore.touchesWater(water, nodeCore.tileBox(split, p.column, p.row)) ? [nodeCore.WATER_VERSION, water] : [])) }));
 
   const built = [];
   const add = (part, data) => {
@@ -401,6 +404,7 @@ async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmW
     const se = core.unitToGeo(d.east + pad, Math.min(1, d.south + pad));
     return [nw.longitude, se.latitude, se.longitude, nw.latitude];
   });
+  const waterways = useOsm ? readdirSync(WATERWAYS).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(join(WATERWAYS, f), 'utf8'))) : [];
   mkdirSync(dirname(out), { recursive: true });
   const old = reuse ? openParts(out, readIndex) : null;
   const part = `${out}.part`;
@@ -418,7 +422,7 @@ async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmW
       return offset;
     };
     land = await buildLand({
-      options: { coarseStage: useOsm ? coarseStage : worldStage, worldStage, detail, tolerance: 1 / tolerance, hasFine: useOsm },
+      options: { coarseStage: useOsm ? coarseStage : worldStage, worldStage, detail, tolerance: 1 / tolerance, hasFine: useOsm, ...(useOsm ? { water: nodeCore.prepareWaterways(waterways) } : {}) },
       osm, osmBoxes, old, write, threads,
     });
     const { entries } = land;
@@ -452,7 +456,7 @@ async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmW
     }
     const info = {
       name,
-      sources: [NATURAL_EARTH, ...(useOsm ? [{ ...OSM, date: statSync(osm).mtime.toISOString().slice(0, 10) }] : []), ...(heightEntries.length ? [heights.stage ? HEIGHTS_FINE : HEIGHTS] : [])],
+      sources: [NATURAL_EARTH, ...(useOsm ? [{ ...OSM, date: statSync(osm).mtime.toISOString().slice(0, 10) }, ...waterways.map((w) => ({ ...w.source, name: `${w.name}: ${w.source.name}` }))] : []), ...(heightEntries.length ? [heights.stage ? HEIGHTS_FINE : HEIGHTS] : [])],
       worldStage,
       regions,
       ...(heightEntries.length ? { heights: { worldStage: BASE_HEIGHT_STAGE, stage: heights.stage || BASE_HEIGHT_STAGE } } : {}),
