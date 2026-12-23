@@ -379,3 +379,12 @@ test('Umlauf: der Ozean wandert nur mit UpdateOcean, sonst wird das Wasser nicht
   const skipOcean = gather.indexOf('OceanActors.Contains(Actor)');
   assert.ok(skipOcean > 0 && skipOcean < gather.indexOf('ShiftActor(Actor'), 'GatherActors muss die Actors des Ozeans auslassen');
 });
+
+test('Himmelslicht: wandert mit der Atmosphäre und wird neu aufgenommen, sonst fehlt es weit weg vom Ursprung', () => {
+  const slots = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_ocean.baustein.json'), 'utf8')).slots;
+  const add = slots.definitions.find((d) => d.includes('::AddSky('));
+  assert.match(add, /FindComponentByClass<USkyLightComponent>/);
+  assert.match(add, /bRealTimeCapture/);
+  const move = slots.definitions.find((d) => d.includes('::UpdateOcean('));
+  assert.match(move, /Sky->SetWorldLocation\(OceanCenter \+ SkyOffsets\[Index\]\);\s+Sky->MarkRenderStateDirty\(\);/);
+});
