@@ -12,6 +12,7 @@ struct FActorComponentTickFunction { bool bCanEverTick = false; ETickingGroup Ti
 class UActorComponent : public UObject, protected BcsEngineNames::UActorComponentNames
 {
 public:
+	static UClass* StaticClass() { return nullptr; }
 	AActor* GetOwner() const { return nullptr; }
 	bool ComponentHasTag(FName) const { return false; }
 	TArray<FName> ComponentTags;

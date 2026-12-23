@@ -221,6 +221,7 @@ flowchart LR
     tc_aircraft[Terminal-Inhalt: Flugzeugliste] --> tc_core
     ap_auto[Flughafen: Auto-Erkennung] --> ap_core[Flughafen: Landebahnen aus Sockets]
     ap_flights[Flughafen: Zufällige Flüge zur Hauptbasis] --> ap_core
+    ap_landing[Flughafen: Auslöser bei Landung] --> ap_core
     ap_debug[Flughafen: Debug und Konsolenbefehle] --> ap_core
     fx_value[Effekte: Auslöser aus Werten] --> fx_core[Effekte: Gruppen, Sockets und Verzögerung]
     fx_runway[Effekte: Auslöser Landebahnen] --> fx_core

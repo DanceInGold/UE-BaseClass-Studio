@@ -34,6 +34,8 @@ public:
 	bool HasAnyPropertyFlags(EPropertyFlags) const { return false; }
 	void InitializeValue_InContainer(void*) const {}
 	void DestroyValue_InContainer(void*) const {}
+	/** Liest einen Wert aus Text. In Unreal nullptr, wenn er nicht passt. */
+	const TCHAR* ImportText_Direct(const TCHAR* Buffer, void* PropertyPtr, UObject* OwnerObject, int32 PortFlags) const { return Buffer; }
 	void ExportTextItem_Direct(FString& ValueStr, const void* PropertyValue, const void* DefaultValue, UObject* Parent, int32 PortFlags, UObject* ExportRootScope = nullptr) const {}
 };
 

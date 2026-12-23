@@ -16,6 +16,8 @@
 - **Zerstörung:** Teile ausblenden, abfallen lassen, Komponenten aktivieren (z. B. Sinken), Besitzer entfernen.
 - **Unreal-Schaden:** nimmt `ApplyPointDamage` und `ApplyRadialDamage` an.
 
+- **Für Gegner:** ein Häkchen `bBelongsToAI`, dann kosten Treffer deines Turms immer Lebenspunkte.
+
 ## So funktioniert es
 
 ```mermaid
@@ -60,7 +62,7 @@ flowchart LR
 |---|---|---|
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | HELM-Zeile `SYS`, Live-Status, Werteliste lesen `HealthRatio`, `bDead` | `DamagedBelow` am Live-Status |
 | [📟 Anzeige](../display/README.md) | Werte in Textfelder | Quelle in der App |
-| [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | nichts, Treffer ohne eigene Zone zählen für die nächste (`bClosestZone`) |
+| [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | `bBelongsToAI` am Gegner. Treffer ohne eigene Zone zählen für die nächste (`bClosestZone`) |
 | [🧠 KI für Schiffe](../ship_ai/README.md) | flieht je nach `HealthRatio`, steht bei `bDead` | `FleeBelowHealth` an der KI |
 | [Systembasis](../_gemeinsam/bausteine.md#systembasis) | verträgt sich nicht mit *Schaden* `sys_health`, die Zonen ersetzen ihn | – |
 
@@ -68,7 +70,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, `StopEffects`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
+| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, `bBelongsToAI`, `SetBelongsToAI`, `StopEffects`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
 | **Panzerung** `h_armor` | ✓ | pro Zone `MaxArmor`, `ArmorAbsorption`, `GetZoneArmorRatio` |
 | **Schadensstufen mit Mesh-Tausch** `h_stages` | ✓ | pro Zone `Stages` mit `Mesh`, `Effects`, `ActivateComponents`, Event `OnZoneStageChanged` |
 | **Ersatz-Kollision** `h_collision` | | pro Zone `CollisionMesh`, unsichtbare Kollision zur Laufzeit |
@@ -91,6 +93,7 @@ flowchart LR
 | was beim Tod passiert | `EffectsOnDeath`, `ActivateOnDeath`, `DestroyOwnerAfter` (−1 = nie) | *Health › Death* |
 | Treffer ohne Zone immer auf dieselbe Zone | `FallbackZone` | *Health* |
 | Treffer ohne Zone ignorieren | `bClosestZone` (an) aus, `FallbackZone` leer. An: sie zählen für die nächste Zone, die noch nicht zerstört ist | *Health* |
+| Lebenspunkte gehören zur Gegner-KI | `bBelongsToAI` (aus) an, siehe [Turm für die KI](../turret/details/ki.md#treffer-auf-den-gegner) | *Health › AI* |
 | vereinfachte Trefferform | `CollisionMesh` | Zone |
 
 ## Konsole und Debug
@@ -101,6 +104,7 @@ flowchart LR
 | `bcs.Health.Damage <Zone> <Menge> [Filter]` | Schaden auf eine Zone, z. B. `bcs.Health.Damage Hull 250` |
 | `bcs.Health.Kill [Zone\|*] [Filter]` | Zone oder alle zerstören, zum Testen von Sinken und Tod |
 | `bcs.Health.Repair [Filter]` | alles auf voll (mit *Reparatur*) |
+| `bcs.Health.AI <0\|1> [Filter]` | gehört zur Gegner-KI oder nicht, ohne den Blueprint zu ändern |
 | `bcs.Health.Effects [Filter]` | laufende Effekte mit Zone, Stufe und Nachlaufzeit |
 | `bcs.Health.StopEffects [Filter]` | laufende Effekte stoppen, sie klingen aus |
 | `bcs.Health.Enable <0\|1>` | aus: Schaden wird ignoriert |

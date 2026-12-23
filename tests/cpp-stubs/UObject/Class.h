@@ -32,6 +32,7 @@ class UFunction : public UStruct
 {
 public:
 	bool HasAnyFunctionFlags(EFunctionFlags) const { return false; }
+	UClass* GetOwnerClass() const { return nullptr; }
 	uint16_t ParmsSize = 0;
 	bool IsSignatureCompatibleWith(const UFunction* OtherFunction) const { return true; }
 };

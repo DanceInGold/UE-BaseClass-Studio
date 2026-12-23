@@ -52,6 +52,7 @@ An der `ShipAIComponent` unter *AI › Behavior* ein `Profile` wählen. Für wei
 
 1. Das [Turmsystem](../../turret/README.md) mit seinen Meshes aus dem eigenen Schiff in den Blueprint des Gegners kopieren.
 2. Dort `bUsedByAI` unter *Turret › AI* **an**. Alle anderen Einstellungen bleiben.
+3. An den Lebenspunkten des Gegners `bBelongsToAI` unter *Health › AI* **an**, damit deine Treffer ihn Lebenspunkte kosten.
 
 Ein Erfassungssystem, Tags oder Reichweiten sind nicht mehr nötig. Treffer kosten dein Schiff [Lebenspunkte](../../health/README.md), Einzelheiten in [Turm für die KI](../../turret/details/ki.md).
 

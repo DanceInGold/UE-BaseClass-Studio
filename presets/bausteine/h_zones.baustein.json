@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 5,
+  "version": 6,
   "id": "h_zones",
   "label": "Trefferzonen und Lebenspunkte",
-  "beschreibung": "Lebenspunkte pro Mesh des Blueprints. Meshes ohne Zone nehmen keinen Schaden. Kritische Zonen und Gewichtung bestimmen, wann das Ganze tot ist.",
+  "beschreibung": "Lebenspunkte pro Mesh des Blueprints. Meshes ohne Zone nehmen keinen Schaden. Kritische Zonen und Gewichtung bestimmen, wann das Ganze tot ist. Ein Häkchen sagt, dass die Lebenspunkte zu einem Schiff der Gegner-KI gehören.",
   "gruppe": "thema",
   "multiplayer": {
     "status": "ja",
@@ -68,7 +68,8 @@
       "/** Hit zones of the owner. \"Create Zones From Meshes\" adds one zone per static mesh. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health\", meta=(TitleProperty=\"MeshComponent\"))\nTArray<F{{Short}}HitZone> Zones;",
       "UPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}ZoneDamaged OnZoneDamaged;",
       "UPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}ZoneDestroyed OnZoneDestroyed;",
-      "/** The owner is dead: a critical zone or all zones with a weight are destroyed. */\nUPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}Death OnDeath;"
+      "/** The owner is dead: a critical zone or all zones with a weight are destroyed. */\nUPROPERTY(BlueprintAssignable, Category=\"Health\")\nFOn{{Short}}Death OnDeath;",
+      "/** On: this health belongs to a ship of the enemy AI. A hit of the turret of the player always costs it health, also when Hit Damage of that turret is 0 (then its AIHitDamage counts). Off: the own ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Health|AI\")\nbool bBelongsToAI = false;"
     ],
     "publicFunctions": [
       "/** Deals damage to one zone. Returns the health actually lost. */\nUFUNCTION(BlueprintCallable, Category=\"Health\")\nfloat ApplyZoneDamage(FName Zone, float Amount);",
@@ -81,7 +82,8 @@
       "UFUNCTION(BlueprintPure, Category=\"Health\")\nbool IsDead() const { return bDead; }",
       "/** Names of all static mesh components of the owner, for the zone dropdown. */\nUFUNCTION()\nTArray<FString> GetMeshComponentNames() const;",
       "/** Adds a zone for every static mesh component of the owner that has none yet. */\nUFUNCTION(CallInEditor, Category=\"Health\")\nvoid CreateZonesFromMeshes();",
-      "/** Stops all running effects of stages, destroyed zones and death: they fade out for their EffectLingerTime and are removed. Returns how many were in the world. */\nUFUNCTION(BlueprintCallable, Category=\"Health\")\nint32 StopEffects();"
+      "/** Stops all running effects of stages, destroyed zones and death: they fade out for their EffectLingerTime and are removed. Returns how many were in the world. */\nUFUNCTION(BlueprintCallable, Category=\"Health\")\nint32 StopEffects();",
+      "/** Says that this health belongs to a ship of the enemy AI, also while playing. */\nUFUNCTION(BlueprintCallable, Category=\"Health|AI\")\nvoid SetBelongsToAI(bool bBelongs) { bBelongsToAI = bBelongs; }"
     ],
     "protectedProperties": [
       "UPROPERTY({{#if has.rep}}ReplicatedUsing=OnRep_ZoneStates, {{/if}}VisibleInstanceOnly, BlueprintReadOnly, Category=\"Health\")\nTArray<F{{Short}}ZoneState> ZoneStates;",

@@ -1966,7 +1966,7 @@ describe('Turmsystem für die Gegner-KI (bUsedByAI)', () => {
     const { h, cpp } = build('turret', 'TurretComponent');
     expect(h).toContain('bool bUsedByAI = false;');
     expect(h).toContain('return bUsedByAI && MaxRange > 0.f ? FMath::Max(MaxRange, AIMinRange) : MaxRange;');
-    expect(cpp).toContain('return HitDamage <= 0.f && bUsedByAI && !ProjectileClass ? AIHitDamage : HitDamage;');
+    expect(cpp).toContain('return HitDamage <= 0.f && !ProjectileClass && (bUsedByAI || IsContactOfAI(Contact)) ? AIHitDamage : HitDamage;');
     expect(cpp).toContain('if ((bAutoFire || bUsedByAI) && CurrentTarget.IsValid() && CanFire())');
     expect(cpp).toContain('TEXT("bcs.Turret.AI")');
   });
@@ -1988,6 +1988,17 @@ describe('Turmsystem für die Gegner-KI (bUsedByAI)', () => {
     expect(cpp).not.toContain('AIHitDamage');
   });
 
+  it('eigene Treffer kosten einen Gegner immer Lebenspunkte, wenn sie der KI gehören', () => {
+    const health = build('health', 'HealthComponent');
+    const turret = build('turret', 'TurretComponent');
+    expect(health.h).toContain('bool bBelongsToAI = false;');
+    // Eigener Name: an bUsedByAI erkennt die Schiffs-KI ihre Türme
+    expect(health.h).not.toContain('bUsedByAI');
+    expect(health.cpp).toContain('TEXT("bcs.Health.AI")');
+    expect(turret.cpp).toContain('FindDetectionField(Component, TEXT("bBelongsToAI"), Value)');
+    expect(turret.cpp).toContain('const float Damage = GetHitDamageAt(Contact);');
+  });
+
   it('Treffer ohne eigene Zone zählen für die nächste', () => {
     const { h, cpp } = build('health', 'HealthComponent');
     expect(h).toContain('bool bClosestZone = true;');
@@ -2005,5 +2016,40 @@ describe('Zufällige Flüge von Nebenbasen (ap_flights)', () => {
     expect(cpp).toContain('!AirportInterface->IsMainBaseAirport()');
     expect(cpp).toContain('TEXT("bcs.Airport.Flights")');
     expect(cpp).toContain('TEXT("bcs.Airport.Fly")');
+  });
+});
+
+describe('Auslöser bei Landung (ap_landing)', () => {
+  const build = (preset: string, name: string, off: string[] = []) => {
+    let spec = createClass(catalog, preset, name);
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { cpp: file(r.files, `Generated/${name}Base.cpp`), h: file(r.files, `Generated/${name}Base.h`), shared: file(r.files, 'Generated/BCS_SharedTypes.h') };
+  };
+
+  it('das Flugzeug meldet die Landung über die Schnittstelle, der Flughafen nimmt sie an', () => {
+    const aircraft = build('aircraft', 'AircraftActor');
+    const airport = build('airport', 'AirportComponent');
+    expect(aircraft.shared).toContain('virtual void NotifyBcsLanding(AActor* Aircraft, const FBcsRunway& Runway) {}');
+    expect(aircraft.cpp).toContain('AirportInterface->NotifyBcsLanding(this, Runway);');
+    expect(airport.h).toContain('virtual void NotifyBcsLanding(AActor* Aircraft, const FBcsRunway& Runway) override;');
+    expect(airport.cpp).toContain('Own.IsSameRunway(Runway)');
+  });
+
+  it('gilt für Haupt- und Nebenbasis und ist per Konsole testbar', () => {
+    const { h, cpp } = build('airport', 'AirportComponent');
+    expect(h).toContain('TArray<FAirportLandingAction> LandingActions;');
+    expect(h).toContain('FOnAirportAircraftLanded OnAircraftLanded;');
+    const landing = cpp.slice(cpp.indexOf('::NotifyBcsLanding('), cpp.indexOf('::SplitLandingFunction('));
+    expect(landing).not.toContain('bMainBase');
+    expect(cpp).toContain('TEXT("bcs.Airport.Landings")');
+    expect(cpp).toContain('TEXT("bcs.Airport.Land")');
+  });
+
+  it('geht auch ohne die zufälligen Flüge', () => {
+    const { cpp } = build('airport', 'AirportComponent', ['ap_flights']);
+    expect(cpp).toContain('::TriggerLanding(');
+    expect(cpp).not.toContain('GetFlightShip');
   });
 });

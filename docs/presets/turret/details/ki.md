@@ -37,11 +37,24 @@ flowchart LR
 
 `AIMinRange` gibt es, weil Schiffe der KI Abstand halten und nie auf 100 m herankommen. Reicht der Turm nicht bis `CombatDistance`, fährt das Schiff näher heran ([Verhalten](../../ship_ai/details/verhalten.md#mit-turm)).
 
+## Treffer auf den Gegner
+
+An den Lebenspunkten des Gegners `bBelongsToAI` unter *Health › AI* **an**, an deinem Schiff bleibt es aus. Dein eigener Turm braucht keine Änderung.
+
+| `HitDamage` an deinem Turm | Gegner ohne Häkchen | Gegner mit `bBelongsToAI` |
+|---|---|---|
+| größer als 0 | `HitDamage` | `HitDamage` |
+| 0, `ProjectileClass` leer | kein Schaden | `AIHitDamage` deines Turms (5) |
+
+Ob ein Schuss trifft, entscheidet auf beiden Seiten die Trefferchance. Der Schaden geht an die Zone des getroffenen Meshs, sonst an die nächste Zone am Einschlag.
+
 ## Prüfen
 
 | Befehl | Erwartet |
 |---|---|
 | `bcs.Turret.List` | `used by the AI 1`, Name der Schiffs-KI, `damage per hit` über 0 |
+| `bcs.Health.List` | beim Gegner `belongs to the AI 1`, bei dir `0` |
+| `bcs.Turret.List` mit dem Gegner als Ziel | an deinem Turm `target belongs to the AI 1`, `damage per hit` über 0 |
 | `bcs.ShipAI.List` | *turret reaches … m*, Ziel ist dein Schiff |
 | `bcs.Turret.Chance 1` | jeder Schuss trifft, zurück mit `off` |
 | `bcs.Turret.AI 1 <Name>` | Häkchen im Spiel setzen, ohne den Blueprint zu ändern |
