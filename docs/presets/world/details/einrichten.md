@@ -153,6 +153,7 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | Himmel wird weit weg vom Start schwarz | `bFollowWithSky` ist aus, oder die Klasse ist noch der alte Stand: in der App aktualisieren und bauen. `bcs.WorldSystem.List` zeigt *sky 1* |
 | 1 km große Platte am Weltursprung | alte Grundkarte mit der erfundenen *Null Island*. Repo aktualisieren, Schritt 1 wiederholen |
 | *Ensure condition failed* in `CollisionResolution.cpp` oder `ParticlePairMidPhase.cpp` | zwei Dreiecksnetze berühren sich, die Physik kann das nicht. Weltsystem aktualisieren. Kommt es weiter: am Mesh des Rumpfs *Collision Complexity* nicht auf *Use Complex Collision As Simple*, dafür einfache Formen anlegen |
+| Wasser verschwindet beim Umlauf bei 180° | die Klasse ist noch der alte Stand: neu erzeugen und bauen |
 | nach `Goto` weder Wasser noch Küste, das Schiff schwebt am Start | statt des Schiffs wurde die Figur versetzt. Weltsystem in der App aktualisieren und bauen, oder `ShipActor` auf das Schiff setzen |
 | nach `Goto` ist alles leer, auch das Schiff fehlt | die mit `F8` gelöste Kamera bleibt am alten Ort. `F8` drücken, oder das Schiff im Outliner doppelklicken |
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |

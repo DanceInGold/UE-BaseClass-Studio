@@ -25,6 +25,8 @@ function build() {
     const shared = feature.slots.sharedTypes.find((s) => s.key === key);
     writeFileSync(join(work, `${key}.h`), `#pragma once\n${shared.code}\n`);
   }
+  const launch = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'dc_core.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::LaunchCurve('));
+  writeFileSync(join(work, 'DroneLaunch.h'), `#pragma once\nstatic ${launch.replace('{{Class}}::', '')}\n`);
   for (const f of ['unreal-mini.h', 'main.cpp']) copyFileSync(join(here, 'world-math', f), join(work, f));
   const exe = join(work, process.platform === 'win32' ? 'world.exe' : 'world');
   const errors = [];
@@ -251,4 +253,21 @@ test('Gelände ohne Höhendaten und offenes Meer', { skip }, () => {
   assert.ok(flat.maxHeight > 500 && flat.maxHeight < 6000, `ohne Höhen etwa so hoch wie LandHeight: ${flat.maxHeight}`);
   const [sea] = terrain([tileOf(40, -40, 14)]);
   assert.equal(sea.vertices, 0);
+});
+
+test('Start der Drohne ist am anderen Ende der Welt so ruhig wie am Ursprung', { skip }, () => {
+  const steps = Array.from({ length: 241 }, (_, i) => i / 240);
+  const hawaii = core.geoToWorld({ latitude: 21, longitude: -157 });
+  const way = (north, east) => ask(steps.map((e) => `launch ${W} ${north} ${east} ${e}`)).map((a) => a.split(' ').map(Number));
+  const here = way(0, 0);
+  const there = way(hawaii.north, hawaii.east);
+  assert.deepEqual(here[0], [0, 0, 0]);
+  assert.deepEqual(here.at(-1), [-8000, 900, 4000]);
+  here.forEach((p, i) => p.forEach((v, axis) => near(there[i][axis], v, 0.001, `Bild ${i}, Achse ${axis}`)));
+});
+
+test('Umlauf: der Ozean wandert nur mit UpdateOcean, sonst wird das Wasser nicht neu gebaut', () => {
+  const gather = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_wrap.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::GatherActors()'));
+  const skipOcean = gather.indexOf('OceanActors.Contains(Actor)');
+  assert.ok(skipOcean > 0 && skipOcean < gather.indexOf('ShiftActor(Actor'), 'GatherActors muss die Actors des Ozeans auslassen');
 });

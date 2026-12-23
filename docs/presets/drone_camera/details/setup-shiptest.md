@@ -41,7 +41,9 @@
 
 ## Bild zittert
 
-**Zuerst** *Project Settings › Physics › Framerate › Substepping* an. Unreal kürzt sonst unter 30 Bildern pro Sekunde den Physikschritt: Das Schiff fährt zu langsam, das Meer zieht ruckelnd vorbei.
+**Nur beim Start, weit weg vom Ursprung** (z. B. nahe Hawaii)? Dann ist die Klasse ein alter Stand: Die Flugkurve verlor dort Rechengenauigkeit und sprang um rund 2 m je Bild. Klasse neu erzeugen und bauen.
+
+**Sonst zuerst** *Project Settings › Physics › Framerate › Substepping* an. Unreal kürzt sonst unter 30 Bildern pro Sekunde den Physikschritt: Das Schiff fährt zu langsam, das Meer zieht ruckelnd vorbei.
 
 Danach Drohne starten, Maus loslassen, `bcs.DroneCamera.Shake` eingeben. Nach 5 s steht das Ergebnis im Output Log als Abweichung je Bild, hoch heißt grob über 1 cm oder über 0,02°.
 

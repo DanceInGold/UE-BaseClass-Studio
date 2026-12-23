@@ -2,6 +2,7 @@
 #include "unreal-mini.h"
 #include "BcsWorldMath.h"
 #include "BcsTerrain.h"
+#include "DroneLaunch.h"
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -265,6 +266,16 @@ int main(int Count, char** Values)
 			PrintList("shore", Mesh.GroundShore);
 			PrintList("cliff", Mesh.GroundCliff);
 			std::printf("}\n");
+		}
+		else if (Command == "launch")
+		{
+			double North = 0.0;
+			double East = 0.0;
+			float Ease = 0.f;
+			std::cin >> North >> East >> Ease;
+			const FVector Start(North, East, 1500.0);
+			const FVector Way = LaunchCurve(Start, Start + FVector(-8000.0, 900.0, 4000.0), Ease) - Start;
+			std::printf("%.12g %.12g %.12g\n", Way.X, Way.Y, Way.Z);
 		}
 		else if (Command == "ice")
 		{

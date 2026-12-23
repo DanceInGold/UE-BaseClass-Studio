@@ -20,6 +20,7 @@ flowchart LR
 | | |
 |---|---|
 | Schiff, andere Schiffe, Projektile, Flugzeuge | wandern mit, Geschwindigkeit bleibt |
+| Ozean und Himmel | holt der Baustein *Ozean und Himmel mitnehmen* im selben Bild nach und baut das Wasser dort neu |
 | Küste und Packeis | stehen auf beiden Seiten gleich, werden schon vor der Naht aus den richtigen Kacheln gebaut |
 | Kontakten auf der Karte, Peilung, Entfernung | immer kürzester Weg, die Naht fällt nicht auf |
 | Actors mit *Mobility: Static* und mit Tag `BcsWorldFixed` | bleiben stehen |
