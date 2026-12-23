@@ -3,6 +3,19 @@
 #include "BcsWorldMath.h"
 #include "BcsTerrain.h"
 #include "DroneLaunch.h"
+
+/** Zählwerk des Spawners: UpdateAmount aus dem Baustein sp_core, drumherum nur das Nötigste. Jeder Actor findet sofort Platz. */
+struct FSpawnerAmount
+{
+	static constexpr int32 INDEX_NONE = -1;
+	int32 MinCount = 0, MaxCount = 0, MaxTotal = 0, Waiting = 0, TotalSpawned = 0, PendingClass = INDEX_NONE;
+	bool bRefill = true, bOn = false, bWasSpawning = false, bGroupCame = false, bWasShort = true;
+	double RefillPause = 0.0, RefillAt = 0.0, StoppedSince = -1.0;
+	TArray<int32> SpawnedActors;
+	bool IsSpawning() const { return bOn; }
+	void UpdateAmount(double Now);
+};
+#include "SpawnerAmount.h"
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -175,6 +188,80 @@ int main(int Count, char** Values)
 			const double CutEdge = BcsWorldMath::TileEdge(Tile.Stage, Width);
 			std::printf("%d entry %d %.9g %d\n", BcsWorldMath::IsLandInTile(Land, (A.Y - Corner.Y) / Edge, (Corner.X - A.X) / Edge) ? 1 : 0, Source.Stage, AreaOf(Cut),
 				BcsWorldMath::IsLandInTile(Cut, (A.Y - CutCorner.Y) / CutEdge, (CutCorner.X - A.X) / CutEdge) ? 1 : 0);
+		}
+		else if (Command == "spawner")
+		{
+			// Min Max Gesamt Auffüllen Pause, dann Ereignisse "Zeit Art" bis "end": on, off, lose. Gibt nach jeder Sekunde die Zahl der Lebenden aus
+			FSpawnerAmount Spawner;
+			std::cin >> Spawner.MinCount >> Spawner.MaxCount >> Spawner.MaxTotal >> Spawner.bRefill >> Spawner.RefillPause;
+			std::vector<std::pair<double, std::string>> Events;
+			std::string Kind;
+			for (double Time = 0.0; std::cin >> Time >> Kind && Kind != "end";)
+			{
+				Events.emplace_back(Time, Kind);
+			}
+			for (int32 Step = 0; Step < 240; ++Step)
+			{
+				const double Now = Step * 0.25;
+				for (const auto& [Time, Name] : Events)
+				{
+					if (Time == Now)
+					{
+						Spawner.bOn = Name == "on" || (Spawner.bOn && Name != "off");
+						if (Name == "lose")
+						{
+							Spawner.SpawnedActors.SetNum(Spawner.SpawnedActors.Num() - 1);
+						}
+					}
+				}
+				Spawner.UpdateAmount(Now);
+				if (Spawner.Waiting > 0)
+				{
+					Spawner.SpawnedActors.Add(1);
+					++Spawner.TotalSpawned;
+					--Spawner.Waiting;
+				}
+				if (Step % 4 == 3)
+				{
+					std::printf("%d ", Spawner.SpawnedActors.Num());
+				}
+			}
+			std::printf("\n");
+		}
+		else if (Command == "sea")
+		{
+			// Wie CheckLandAlong im Baustein ws_tiles, nur ohne Warten auf Kacheln: 1 frei, 0 Land im Weg, dazu die Zahl der Kacheln
+			double Lat = 0.0, Lon = 0.0, OtherLat = 0.0, OtherLon = 0.0, Clearance = 0.0;
+			std::cin >> Lat >> Lon >> OtherLat >> OtherLon >> Clearance;
+			const FVector From = BcsWorldMath::ToWorld(Lat, Lon, Width);
+			const FVector Way = BcsWorldMath::ShortestOffset(From, BcsWorldMath::ToWorld(OtherLat, OtherLon, Width), Width);
+			TArray<FBcsMapTile> Tiles;
+			BcsWorldMath::TilesAlongWay(From, From + Way, Clearance, Width, Tiles);
+			bool bFree = true;
+			for (const FBcsMapTile& Tile : Tiles)
+			{
+				const FBcsMapLookup Known = Index.Lookup(Tile);
+				FBcsMapTile Source = Tile;
+				FBcsLandTile Land;
+				if (!Known.bPlain)
+				{
+					const FBcsMapEntry* Entry = Known.Path[Known.PathNum - 1];
+					Source.Stage = static_cast<int32>(Entry->Key >> 32);
+					Source.Row = static_cast<int32>((Entry->Key >> 16) & 0xFFFF);
+					Source.Column = static_cast<int32>(Entry->Key & 0xFFFF);
+					BcsWorldMath::ReadLand(ReadBytes(File, Entry->Offset, Entry->Size), Land);
+				}
+				else if (Known.bLand)
+				{
+					BcsWorldMath::FillTile(Land);
+				}
+				const double Edge = BcsWorldMath::TileEdge(Source.Stage, Width);
+				const FVector Corner = BcsWorldMath::TileCorner(Source, From + Way * 0.5, Width);
+				const double X = (From.Y - Corner.Y) / Edge;
+				const double Y = (Corner.X - From.X) / Edge;
+				bFree = bFree && BcsWorldMath::IsWayFreeInTile(Land, X, Y, X + Way.Y / Edge, Y - Way.X / Edge, Clearance / Edge);
+			}
+			std::printf("%d %d\n", bFree ? 1 : 0, Tiles.Num());
 		}
 		else if (Command == "clip")
 		{

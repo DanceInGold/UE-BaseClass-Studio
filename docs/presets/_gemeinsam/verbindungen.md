@@ -50,6 +50,8 @@ flowchart LR
 | beliebiger Bildschirm | Tower-Terminal | Zielflughafen als Actor | `DestinationSourceTag` am Tower, Quelle mit Schnittstelle `BcsDestinationSource` oder Variable `DestinationAirport` |
 | Flugzeug | Flugzeugliste | Phase, Tempo, Höhe, Start, Ziel, Entfernung | nichts nötig, findet jedes Flugzeug im Level ([mehr](../terminal_content/details/flugzeugliste.md)) |
 | Weltsystem | Kontaktkarte | Küsten, Packeis, Zonen | nichts nötig, ein Weltsystem im Level reicht ([Seekarte](../terminal_content/details/seekarte.md)) |
+| Weltsystem | Spawner | Zonen, freies Wasser, Schiff des Spielers | nichts nötig, `ZoneSides` und `ZoneIds` am [Spawner](../spawner/README.md) |
+| Lebenspunkte | Spawner | `bDead`: zählt nicht mehr als lebend | `DeadValue` |
 | Weltsystem | dein Blueprint | Zone betreten oder verlassen | Events `OnZoneEntered`, `OnZoneLeft` ([Zonen](../world/details/zonen.md)) |
 | jede Klasse mit Ausgaben | Effekt-Komponente | ein Wert mit Bedingung | `Triggers`, `Type` *Value* ([mehr](../effect/details/ausloeser.md)) |
 | Flugzeug, Flughafen | Effekt-Komponente | Flugphase mit Landebahn, Cooldown und Auswahl der Bahn | `Triggers`, `Type` *Runway*, dazu `Runways` je Gruppe |
@@ -86,7 +88,7 @@ Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
 | `IBcsTerminalExchange` | jeder Terminal-Inhalt | Actors pro Kanal geben und nehmen ([Datenaustausch](../terminal_content/details/datenaustausch.md)) |
 | `BcsScreenExchange` | eigener Bildschirm in Blueprint | `GetBcsExchangeActor`, `ReceiveBcsExchangeActor` |
 | `IBcsCameraSource` | jede Klasse mit *Kamera für Terminal* | Kamerabild für die Kamerasicht |
-| `IBcsWorldService` | Weltsystem | Breite und Länge, kürzester Weg, Kacheln, Zonen, Packeis |
+| `IBcsWorldService` | Weltsystem | Breite und Länge, kürzester Weg, Kacheln, Zonen, Packeis, freies Wasser (`CheckBcsSeaPlace`, `CheckBcsSeaWay`), Schiff |
 | `IBcsWorldShift` | Flugzeug, Drohnenkamera, Navigation | `OnBcsWorldShifted`: gemerkte Orte wandern am [Weltrand](../world/details/umlauf.md) mit |
 | `IBcsAirport` | Flughafen | Landebahnen, Hauptbasis, Cooldown pro Bahn (`StartBcsRunwayCooldown`, `GetBcsRunwayCooldownLeft`) |
 | `IBcsAircraft` | Flugzeug | `StartBcsFlight`, `GetBcsFlightPhase`, `GetBcsFlightStatus` |

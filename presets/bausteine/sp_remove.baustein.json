@@ -1,0 +1,67 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sp_remove",
+  "label": "Spawner: Aufräumen",
+  "beschreibung": "Entfernt Actors, die zu weit weg sind, und nach dem Stopp oder dem Verlassen der Zone auch die übrigen, sobald sie außer Sichtweite sind. Wracks gehören dazu.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "sp_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Entfernt auf dem Server, Clients folgen."
+  },
+  "parameter": [
+    {
+      "key": "distance",
+      "label": "Entfernen ab dieser Entfernung",
+      "typ": "float",
+      "standard": 3000000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "afterStop",
+      "label": "Nach Stopp oder Verlassen der Zone entfernen",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "delay",
+      "label": "Wartezeit nach dem Stopp",
+      "typ": "float",
+      "standard": 30,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "keep",
+      "label": "Näher am Schiff nicht entfernen",
+      "typ": "float",
+      "standard": 300000,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Removed when farther from the center than this, at least a tenth beyond Max Distance. 0: never. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Remove\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble RemoveDistance = {{param.distance}};",
+      "/** When the ship left the zone or the spawner was stopped, the rest is removed too. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Remove\")\nbool bRemoveAfterStop = {{param.afterStop}};",
+      "/** Not before this time after the stop. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Remove\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat RemoveDelay = {{param.delay}};",
+      "/** After the stop those this close to the ship of the player stay until they are farther away, so nothing vanishes in plain sight. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Remove\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble KeepDistance = {{param.keep}};"
+    ],
+    "protectedFunctions": [
+      "void RemoveSpawned(double Now);"
+    ],
+    "definitions": [
+      "void {{Class}}::RemoveSpawned(double Now)\n{\n\tFVector Center = FVector::ZeroVector;\n\tFVector Ship = FVector::ZeroVector;\n\tif (!FindSpawnCenter(Center) || !FindShipPlace(Ship))\n\t{\n\t\treturn;\n\t}\n\tconst double Limit = FMath::Max(RemoveDistance, MaxDistance * 1.1);\n\tconst bool bAfterStop = bRemoveAfterStop && StoppedSince >= 0.0 && Now - StoppedSince >= RemoveDelay;\n\tfor (TArray<TWeakObjectPtr<AActor>>* List : { &SpawnedActors, &Wrecks })\n\t{\n\t\tfor (int32 Index = List->Num() - 1; Index >= 0; --Index)\n\t\t{\n\t\t\tAActor* Actor = (*List)[Index].Get();\n\t\t\tif (!Actor)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tconst FVector Place = Actor->GetActorLocation();\n\t\t\tconst bool bFar = RemoveDistance > 0.0 && GetWay(Center, Place).Size() > Limit;\n\t\t\tif (bFar || (bAfterStop && GetWay(Ship, Place).Size() > KeepDistance))\n\t\t\t{\n\t\t\t\tList->RemoveAt(Index);\n#if !UE_BUILD_SHIPPING\n\t\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s removed, %s\"), *GetName(), *Actor->GetName(), bFar ? TEXT(\"too far away\") : TEXT(\"spawner stopped\"));\n#endif\n\t\t\t\tActor->Destroy();\n\t\t\t}\n\t\t}\n\t}\n}"
+    ]
+  }
+}
