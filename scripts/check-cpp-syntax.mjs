@@ -8,6 +8,9 @@
  * "static" dürfen nur in einer Datei des Moduls vorkommen (scripts/lib/unity-check.mjs).
  * Einzeln übersetzt fällt eine doppelte Hilfsfunktion sonst nie auf.
  *
+ * Dazu Namen, die Unreals Basisklassen schon benutzen (tests/cpp-stubs/EngineNames.h): Lokale Variablen findet
+ * -Wshadow, Properties scripts/lib/engine-names.mjs.
+ *
  *   node scripts/check-cpp-syntax.mjs [--keep] [--only matrix|example|shiptest]
  *
  * Voraussetzung: pnpm --filter @bcs/core build
@@ -19,6 +22,7 @@ import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { findUnityCollisions, formatCollisions } from './lib/unity-check.mjs';
+import { findTakenNames, readEngineNames } from './lib/engine-names.mjs';
 
 const run = promisify(execFile);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -130,6 +134,7 @@ const keep = process.argv.includes('--keep');
 const work = mkdtempSync(join(tmpdir(), 'bcs-cpp-'));
 const cxx = await findCompiler(work);
 const stubs = join(root, 'tests', 'cpp-stubs');
+const engineNames = readEngineNames(join(stubs, 'EngineNames.h'));
 
 const workspace = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'workspace.json'), 'utf8'));
 const example = JSON.parse(readFileSync(join(root, 'examples', 'spacegame', 'spacegame.bcsproj'), 'utf8'));
@@ -157,6 +162,11 @@ for (const { id, project, workspace: ws } of projects) {
   if (collisions.length) {
     console.error(`${id}: ${collisions.length} Name(n) wären im Unity-Build doppelt definiert:\n${formatCollisions(collisions)}`);
     failed += collisions.length;
+  }
+  const taken = findTakenNames(result.files, engineNames);
+  if (taken.length) {
+    console.error(`${id}: ${taken.length} Property(s) heißen wie ein Member der Unreal-Basisklasse:\n${taken.slice(0, 20).map((t) => `  ${t.path}: ${t.cls}::${t.member} gibt es schon in ${t.owner}`).join('\n')}`);
+    failed += taken.length;
   }
   const flags = [
     '-std=c++20', '-fsyntax-only', '-Wall', '-Wextra', '-Werror',

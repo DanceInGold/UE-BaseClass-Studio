@@ -77,6 +77,13 @@ Unter Linux braucht Tauri zusätzlich `libwebkit2gtk-4.1-dev` und `librsvg2-dev`
 
 `pnpm check:cpp` nimmt den ersten Compiler, der eine kleine Probe mit der Standardbibliothek übersetzt, in der Reihenfolge Umgebungsvariable `CXX`, `g++`, `clang++`. g++ steht vorn, weil nur g++ mit `-Wshadow` wie MSVC (C4458) meldet, wenn eine lokale Variable einen geerbten Member verdeckt, z. B. `Padding` von `UUserWidget`. clang++ meldet nur Member der eigenen Klasse. Unter Windows benutzt clang++ die Standardbibliothek von Visual Studio, und die verlangt eine aktuelle Clang-Version. Passt ein Compiler nicht zu seiner Standardbibliothek, überspringt das Skript ihn mit einem Hinweis.
 
+| Vergebene Namen | |
+|---|---|
+| **Liste** | `tests/cpp-stubs/EngineNames.h`: Member von `AActor`, `UWidget` und Co., auch geschützte und private |
+| **Lokale Variable, Parameter** | die Stub-Klassen erben die Liste, g++ meldet `shadows a member` wie MSVC mit C4458 |
+| **Property** | `scripts/lib/engine-names.mjs` meldet sie, Unreals Header-Tool würde sie ablehnen |
+| **Build bricht trotzdem mit C4458 ab** | Name in der Liste ergänzen, dann im Baustein umbenennen |
+
 Für den Alltag (App im Browser, Tests, Kommandozeile) reichen Node und pnpm.
 
 ### Windows-Hinweise

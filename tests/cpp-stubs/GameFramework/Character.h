@@ -1,9 +1,10 @@
 #pragma once
+#include "EngineNames.h"
 #include "GameFramework/Pawn.h"
 class UCharacterMovementComponent;
 class UCapsuleComponent;
 class UPrimitiveComponent;
-class ACharacter : public APawn
+class ACharacter : public APawn, protected BcsEngineNames::ACharacterNames
 {
 public:
 	UCharacterMovementComponent* GetCharacterMovement() const { return nullptr; }

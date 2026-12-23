@@ -1,7 +1,8 @@
 #pragma once
+#include "EngineNames.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Controller.h"
-class APawn : public AActor
+class APawn : public AActor, protected BcsEngineNames::APawnNames
 {
 public:
 	AController* GetController() const { return Controller; }

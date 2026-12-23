@@ -1,10 +1,11 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "EngineNames.h"
 #include "Blueprint/UserWidget.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 
 /** Wie in Unreal: Grundklasse aller Slate-Widgets. */
-class SWidget
+class SWidget : protected BcsEngineNames::SWidgetNames
 {
 public:
 	virtual ~SWidget() = default;
