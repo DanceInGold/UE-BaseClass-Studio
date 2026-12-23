@@ -1,0 +1,158 @@
+import {
+  distance,
+  geoToUnit,
+  geoToWorld,
+  unitToGeo,
+  zoneArea,
+  zoneContains,
+  type LonLat,
+  type SeaArea,
+  type WorldZone,
+  type ZonePolygon,
+  type ZoneSide,
+} from '@bcs/core';
+
+/**
+ * Rechnung der Weltkarte ohne Oberfläche: Ausschnitt, Treffer, Zonen ändern. Alles in Weltanteilen (u nach Osten,
+ * v nach Süden, je 0 bis 1). u darf über 1 hinausgehen, weil sich die Welt nach Osten und Westen wiederholt.
+ */
+export interface MapView {
+  /** Mitte des Ausschnitts. */
+  u: number;
+  v: number;
+  /** Breite der ganzen Welt in Pixeln. */
+  world: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export const MAX_WORLD_PIXELS = 2 ** 25;
+
+export const SIDE_LABEL: Record<ZoneSide, string> = { friendly: 'Freundlich', neutral: 'Neutral', enemy: 'Feindlich' };
+/** Reihenfolge der Knöpfe. */
+export const SIDES: ZoneSide[] = ['friendly', 'neutral', 'enemy'];
+
+/** Kleinste Vergrößerung: Die Welt füllt die Fläche, damit nie ein leerer Rand zu sehen ist. */
+export const minWorld = (size: Size): number => Math.max(size.width, size.height, 256);
+
+export function clampView(view: MapView, size: Size): MapView {
+  const world = Math.max(minWorld(size), Math.min(MAX_WORLD_PIXELS, view.world));
+  const half = size.height / 2 / world;
+  return { world, u: view.u - Math.floor(view.u), v: Math.max(half, Math.min(1 - half, view.v)) };
+}
+
+export const toScreen = (view: MapView, size: Size, u: number, v: number): [number, number] => [(u - view.u) * view.world + size.width / 2, (v - view.v) * view.world + size.height / 2];
+
+export const toUnit = (view: MapView, size: Size, x: number, y: number): [number, number] => [(x - size.width / 2) / view.world + view.u, (y - size.height / 2) / view.world + view.v];
+
+/** Vergrößern um den Punkt unter dem Mauszeiger, der dabei stehen bleibt. */
+export function zoomAt(view: MapView, size: Size, x: number, y: number, factor: number): MapView {
+  const [u, v] = toUnit(view, size, x, y);
+  const world = Math.max(minWorld(size), Math.min(MAX_WORLD_PIXELS, view.world * factor));
+  return clampView({ world, u: u - (x - size.width / 2) / world, v: v - (y - size.height / 2) / world }, size);
+}
+
+/** Kacheln im Ausschnitt. `column` läuft über den Rand der Welt hinaus, `wrapped` ist die Spalte im Paket. */
+export function tilesInView(view: MapView, size: Size, maxStage: number): { stage: number; column: number; wrapped: number; row: number }[] {
+  const stage = Math.max(0, Math.min(maxStage, Math.ceil(Math.log2(view.world / 512))));
+  const n = 2 ** stage;
+  const [u0, v0] = toUnit(view, size, 0, 0);
+  const [u1, v1] = toUnit(view, size, size.width, size.height);
+  const out = [];
+  for (let row = Math.max(0, Math.floor(v0 * n)); row <= Math.min(n - 1, Math.floor(v1 * n)); row++) {
+    for (let column = Math.floor(u0 * n); column <= Math.floor(u1 * n); column++) out.push({ stage, column, wrapped: ((column % n) + n) % n, row });
+  }
+  return out;
+}
+
+/** Um wie viele ganze Welten eine Fläche versetzt im Ausschnitt liegt, z. B. `[0, 1]` an der Naht bei 180°. */
+export function copiesInView(view: MapView, size: Size, west: number, east: number): number[] {
+  const left = toUnit(view, size, 0, 0)[0];
+  const right = toUnit(view, size, size.width, 0)[0];
+  const out = [];
+  for (let k = Math.ceil(left - east); k <= Math.floor(right - west); k++) out.push(k);
+  return out;
+}
+
+export interface UnitBounds {
+  west: number;
+  east: number;
+  north: number;
+  south: number;
+}
+
+export function unitBounds(polygons: ZonePolygon[]): UnitBounds {
+  const b = { west: Infinity, east: -Infinity, north: Infinity, south: -Infinity };
+  for (const [ring] of polygons) {
+    for (const [lon, lat] of ring!) {
+      const [u, v] = geoToUnit(lon, lat);
+      b.west = Math.min(b.west, u);
+      b.east = Math.max(b.east, u);
+      b.north = Math.min(b.north, v);
+      b.south = Math.max(b.south, v);
+    }
+  }
+  return b;
+}
+
+/** Ausschnitt, in dem die Fläche mit etwas Rand ganz zu sehen ist. */
+export function fitView(bounds: UnitBounds, size: Size): MapView {
+  const w = Math.max(1e-6, bounds.east - bounds.west);
+  const h = Math.max(1e-6, bounds.south - bounds.north);
+  const world = Math.min((size.width * 0.7) / w, (size.height * 0.7) / h, 2 ** 22);
+  return clampView({ u: (bounds.west + bounds.east) / 2, v: (bounds.north + bounds.south) / 2, world }, size);
+}
+
+export const zoneSourceOf = (area: SeaArea): string => `sea:${area.id}`;
+
+/** Gebiete an einer Stelle, das kleinste zuerst. */
+export function areasAt<T extends { polygons: ZonePolygon[] }>(areas: T[], [lon, lat]: LonLat): T[] {
+  return areas.filter((a) => zoneContains(a.polygons, lon, lat)).sort((a, b) => zoneArea(a.polygons) - zoneArea(b.polygons));
+}
+
+/**
+ * Gezeichnete Punkte: Jeder schließt auf dem kürzeren Weg an den vorigen an, damit eine Zone über 180° nicht einmal um
+ * die Welt läuft. Der erste liegt zwischen -180 und 180.
+ */
+export function appendPoint(points: LonLat[], u: number, v: number): LonLat[] {
+  const { longitude, latitude } = unitToGeo(u, v);
+  const last = points.at(-1)?.[0] ?? 0;
+  const lon = longitude - 360 * Math.round((longitude - last) / 360);
+  return [...points, [round(lon), round(latitude)]];
+}
+
+/** Fünf Stellen sind etwa ein Meter. */
+export const round = (x: number): number => Math.round(x * 1e5) / 1e5;
+
+/** Echte Entfernung in Seemeilen, für die Anzeige beim Zeichnen. */
+export function nauticalMiles([lonA, latA]: LonLat, [lonB, latB]: LonLat): number {
+  // Auf der Mercator-Karte wachsen Strecken mit 1/cos(Breite). Für kurze Seiten reicht die mittlere Breite.
+  const map = distance(geoToWorld({ longitude: lonA, latitude: latA }, 360 * 60), geoToWorld({ longitude: lonB, latitude: latB }, 360 * 60), 360 * 60);
+  return map * Math.cos((((latA + latB) / 2) * Math.PI) / 180);
+}
+
+/** Zwei Seiten einer Zone kreuzen sich: Dann ist nicht klar, was innen liegt. */
+export function crossesItself(ring: LonLat[]): boolean {
+  const cross = (a: LonLat, b: LonLat, c: LonLat) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % ring.length]!;
+    for (let j = i + 2; j < ring.length; j++) {
+      if (i === 0 && j === ring.length - 1) continue;
+      const c = ring[j]!;
+      const d = ring[(j + 1) % ring.length]!;
+      if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return true;
+    }
+  }
+  return false;
+}
+
+/** Punkte einer selbst gezeichneten Zone lassen sich ziehen, die eines Seegebiets nicht. */
+export const isEditable = (zone: WorldZone): boolean => !zone.source && zone.polygons.length === 1 && zone.polygons[0]!.length === 1;
+
+export function withRing(zone: WorldZone, ring: LonLat[]): WorldZone {
+  return { ...zone, polygons: [[ring]] };
+}

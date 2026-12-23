@@ -37,3 +37,19 @@
 | V startet nicht | weiter als `ActivationRange` vom Schiff weg, oder abgeschaltet. `bcs.DroneCamera.List` |
 | Drohne fliegt durch das Schiff | im Orbit hält sie nur `MinHeightAboveShip`, Kollision prüft sie nicht. `MinDistance` größer |
 | WASD bewegt im freien Flug die Figur | Input-Assets fehlen oder Priorität geändert. `bcs.DroneCamera.Input` |
+| Bild zittert | siehe [unten](#bild-zittert) |
+
+## Bild zittert
+
+**Zuerst** *Project Settings › Physics › Framerate › Substepping* an. Unreal kürzt sonst unter 30 Bildern pro Sekunde den Physikschritt: Das Schiff fährt zu langsam, das Meer zieht ruckelnd vorbei.
+
+Danach Drohne starten, Maus loslassen, `bcs.DroneCamera.Shake` eingeben. Nach 5 s steht das Ergebnis im Output Log als Abweichung je Bild, hoch heißt grob über 1 cm oder über 0,02°.
+
+| Im Log | Bedeutung | Abhilfe |
+|---|---|---|
+| `only moves at … percent of real time` | Bilder sind länger als der Physikschritt | *Substepping* an |
+| `camera seen from the ship`: `yaw` hoch | die Drohne dreht nicht ruhig mit dem Schiff | `FollowSmoothing` ändern |
+| `ship`: `height` hoch | der Schiffskörper selbst zittert | Dämpfung unter *Ship › Water*, Pontons der Buoyancy prüfen |
+| `camera`: `height` hoch | die Drohne macht die Wellen mit | `HeightSmoothing` größer |
+| alles klein, `longest` weit über `average` | einzelne lange Bilder, kein Zittern | `stat unit` ansehen |
+| `Tick Physics Async ON` und viele km vom Ursprung | das Water-Plugin rechnet die Wellen dort ungenau | *Project Settings › Physics › Tick Physics Async* aus |

@@ -12,7 +12,7 @@
 
 | | Typ | Zeigt | Liest |
 |---|---|---|---|
-| 🗺️ | [**Kontaktkarte**](details/kontaktkarte.md) | runde, zoombare Karte mit Kontakten, Klick wählt | `DetectedActors` |
+| 🗺️ | [**Kontaktkarte**](details/kontaktkarte.md) | runde, zoombare Karte mit Kontakten, Klick wählt. Dazu die [**Seekarte**](details/seekarte.md) mit Küsten, Echos und Zonen | `DetectedActors`, [Weltsystem](../world/README.md) |
 | 🧭 | **Lageanzeige** | Position, Lage, Kurs, Fahrt, Ruder, Fahrstufe | Transformation, `RudderAngle`, `Throttle` |
 | 🩺 | **Live-Status** | Zustand jeder Komponente | `bOnline`, `State`, `Heat`, `HealthRatio`, `bDead` |
 | 🎛️ | [**HELM**](details/helm.md) | Steuerstand: Kompass, Krängung, Ruder, Fahrhebel, Drohne | Schiffsbewegung, Drohnenkamera |
@@ -62,6 +62,7 @@ flowchart LR
     ap[🛬 Flughafen] -- Landebahnen --> me
     me -- "spawnt, Flugplan" --> ac[✈️ Flugzeug]
     ac -- Statusdaten --> me
+    wo[🌍 Weltsystem] -- "Seekarte, Zonen" --> me
     any[jede Klasse] -. Ausgaben .-> me
     me <-. "Kanäle<br/>(Datenaustausch)" .-> scr[andere Bildschirme]
 
@@ -69,7 +70,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class term,det,sm,dc,hp,tur,ap,ac,cam partner
+    class term,det,sm,dc,hp,tur,ap,ac,cam,wo partner
     class any,scr optional
 ```
 
@@ -85,6 +86,7 @@ flowchart LR
 | [🗼 Turmsystem](../turret/README.md) | Kamerasicht, Steuerung, Live-Status, Werteliste, Anzeigen | Baustein `cam`, `Source` |
 | [🛬 Flughafen](../airport/README.md) | Tower: alle Bahnen, Start von der Hauptbasis, Cooldown pro Bahn | `bMainBase`, `RunwayCooldown` |
 | [✈️ Flugzeug](../aircraft/README.md) | Tower spawnt es und übergibt den Flugplan, Flugzeugliste zeigt seine Statusdaten | `AircraftClass`, `AircraftName` am Flugzeug |
+| [🌍 Weltsystem](../world/README.md) | Kontaktkarte: Seekarte mit Land, Echos und Zonen | Baustein `tc_chart`, sonst nichts |
 
 ## Bausteine
 
@@ -94,6 +96,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 |---|:-:|---|
 | **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, `SourceActors`, `SetSourceActors`, `GetSourceActorList`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
 | **Inhalt: Kontaktkarte** `tc_map` | ✓ | Karte, Zoom, Klick wählt. Kanal `Contacts`. Layout optional `ContactMap`, `ContactListText`, `SelectedContactText` |
+| **Seekarte in der Kontaktkarte** `tc_chart` | ✓ | Zusatz zu `tc_map`: Land, Küste, Packeis, Zonen, Echos, Messbereiche in Seemeilen, Ort am Mauszeiger. `SetChartVisible`, `SetEchoesVisible`, `SetChartRange`, `GetChartCursor`, `LocalToChart`, `HasChart`. Layout optional `ChartRangeLabel`, `ChartCursorLabel` |
 | **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
 | **Inhalt: Live-Status** `tc_status` | | `DamagedBelow`, `GetSystemStatus`. Layout optional `StatusListText` |
 | **Inhalt: HELM** `tc_helm` | | Steuerstand, Teile einzeln abschaltbar, eigene Bilder, `ToggleDrone`, `SwitchDroneMode` |
@@ -118,6 +121,8 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | auch Komponenten anderer Actors lesen, z. B. deren [Kameras](../camera/README.md) | `SourceActors` im Fenster-Eintrag, ohne Terminal am Inhalt: Actor-Namen oder Tags mit Komma | Terminal › *Windows*, *Content* |
 | Kartenmaßstab | `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5) | *Map* |
 | Karte Norden oben | `bHeadingUp` aus | *Map* |
+| Seekarte: Messbereiche, Karte, Zonen, Farben | `ChartRanges`, `StartChartRange` (6 sm), `bShowChart`, `bShowZones` | *Map › Chart* |
+| Seekarte: Echos, Rauschen, Strahl | `bShowEchoes`, `EchoNoise` (0,3), `bSweep`, `SweepTime` (2,5 s) | *Map › Echoes* |
 | Kompassrose Norden oben | `bRoseHeadingUp` aus | *Helm* |
 | HELM-Teile ausblenden | `bShowTape`, `bShowRose`, `bShowHeel`, `bShowRudder`, `bShowThrottle`, `bShowInfo` | *Helm › Parts* |
 | eigene Symbole | `ShipImage`, `ContactImage` bzw. `HullImage`, `ShipImage`, `RoseImage` | *Map › Images*, *Helm › Images* |
@@ -157,6 +162,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | `bcs.<Inhalt>.Exchange [Filter]` | Kanäle mit ihren Actors, Zeilen von `ExchangeInputs` mit *found* oder *NOT found* |
 | `bcs.<Inhalt>.Send <Kanal> <ActorName\|clear> [Filter]` | Actor auf einem Kanal geben, wie ein anderer Bildschirm |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter>` | Karten zoomen |
+| `bcs.TerminalMap.Range [sm]`, `bcs.TerminalMap.Chart [0\|1]`, `bcs.TerminalMap.Echoes [0\|1]` | Seekarte: Messbereich, Karte, Echos |
 | `bcs.TerminalHelm.Drone [toggle\|mode]` | Drohne starten, holen, Modus wechseln |
 | `bcs.TerminalCamera.NextCamera` | nächste Kamera |
 | `bcs.TerminalCamera.PreviousCamera` | vorige Kamera |
@@ -181,6 +187,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | Seite | Inhalt |
 |---|---|
 | [Kontaktkarte](details/kontaktkarte.md) | Darstellung, Zoom, Wählen, eigene Optik |
+| [Seekarte](details/seekarte.md) | Küsten, Echos und Zonen unter den Kontakten, Messbereiche |
 | [HELM](details/helm.md) | Aufbau des Steuerstands, eigene Aufteilung, Feldnamen |
 | [Kamerasicht](details/kamerasicht.md) | welche Kamera, Kosten, Overlay, Tasten |
 | [Steuerung mit der Maus](details/steuerung.md) | Einrichtung, Verhalten, Datenaustausch, ohne Terminal-Platz |

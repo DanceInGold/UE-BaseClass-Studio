@@ -1,0 +1,126 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ws_tiles",
+  "label": "Weltsystem: Kartendaten laden",
+  "beschreibung": "Liest das Kartenpaket World.bcsmap aus Content/WorldMap und lädt im Hintergrund nur die Kacheln, die gerade gebraucht werden, mit Vorsprung in Fahrtrichtung. Fehlt eine feine Kachel noch, steht die gröbere dafür ein, es gibt keine Löcher. Ein Speicherbudget wirft die am längsten unbenutzten Kacheln hinaus. Beantwortet auch, ob ein Ort an Land liegt.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ws_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Jeder Rechner liest seine eigene Kartendatei."
+  },
+  "parameter": [
+    {
+      "key": "mapFile",
+      "label": "Kartendatei unter Content",
+      "typ": "string",
+      "standard": "WorldMap/World.bcsmap"
+    },
+    {
+      "key": "budget",
+      "label": "Speicherbudget für Kacheln in MB",
+      "typ": "int",
+      "standard": 64,
+      "min": 4
+    },
+    {
+      "key": "parallel",
+      "label": "Gleichzeitige Ladevorgänge",
+      "typ": "int",
+      "standard": 4,
+      "min": 1,
+      "max": 32
+    },
+    {
+      "key": "ahead",
+      "label": "Vorausladen in Fahrtrichtung",
+      "typ": "float",
+      "standard": 120,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bMapLoaded",
+      "label": "Karte geladen",
+      "ausdruck": "IsMapLoaded()"
+    },
+    {
+      "typ": "bool",
+      "name": "bOverLand",
+      "label": "An Land",
+      "ausdruck": "IsLandAt(ShipLocation)"
+    }
+  ],
+  "slots": {
+    "includesH": [
+      "Async/Future.h"
+    ],
+    "includesCpp": [
+      "Async/Async.h",
+      "HAL/FileManager.h",
+      "Misc/Paths.h",
+      "Serialization/Archive.h"
+    ],
+    "publicProperties": [
+      "/** Map file, relative to the Content folder. Made with pnpm world:map, see docs/presets/world. Loose files: add its folder to Additional Non-Asset Directories to Package. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"World|Map\")\nFString MapFile = TEXT(\"{{param.mapFile}}\");",
+      "/** Memory for loaded tiles in MB. Beyond it the tiles that were not used for the longest time go. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Map\", meta=(ClampMin=\"4\"))\nint32 TileBudgetMB = {{param.budget}};",
+      "/** Tiles that load at the same time in the background. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Map\", meta=(ClampMin=\"1\", ClampMax=\"32\"))\nint32 MaxTileLoads = {{param.parallel}};",
+      "/** Loads tiles where the ship will be in this time. 0: only around the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Map\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat LoadAheadTime = {{param.ahead}};"
+    ],
+    "publicFunctions": [
+      "/** The directory of the map file is read, tiles can load. */\nUFUNCTION(BlueprintPure, Category=\"World|Map\")\nbool IsMapLoaded() const { return MapIndex.IsValid(); }",
+      "/** Land at this place, as fine as loaded so far. False where the map is not loaded yet. */\nUFUNCTION(BlueprintPure, Category=\"World|Map\")\nbool IsLandAt(FVector Location) const;",
+      "virtual void GetBcsTiles(const FVector& Center, double Radius, int32 Stage, TArray<FBcsTileView>& OutTiles) override;",
+      "virtual int32 GetBcsTileRevision() const override { return TileRevision; }",
+      "/** The best view of one tile right now. Asks for the finer land, smaller Priority loads first. */\nvoid GetTile(const FBcsMapTile& Tile, const FVector& Near, double Priority, FBcsTileView& OutView);",
+      "/** The map has finer tiles below this one. */\nbool HasFinerTiles(const FBcsMapTile& Tile) const;"
+    ],
+    "protectedProperties": [
+      "TSharedPtr<const FBcsMapIndex> MapIndex;",
+      "TFuture<TSharedPtr<FBcsMapIndex>> MapIndexLoad;",
+      "FString MapPath;",
+      "TMap<uint64, FBcsCachedTile> TileCache;",
+      "/** Parts of coarser tiles that stand in for finer ones. */\nTMap<uint64, FBcsTileView> CutTiles;",
+      "/** Tiles asked for lately. X: when, Y: how urgent, below 0 until it is loaded. */\nTMap<uint64, FVector2D> WantedTiles;",
+      "TMap<uint64, TFuture<TSharedPtr<FBcsLandTile>>> TileLoads;",
+      "int64 TileBytes = 0;",
+      "int32 TileRevision = 0;",
+      "int32 FailedTiles = 0;"
+    ],
+    "protectedFunctions": [
+      "void OpenMap();",
+      "void UpdateTiles();",
+      "void WantTile(const FBcsMapEntry* Entry, double Priority, bool bKeep = false);",
+      "/** Both run on a background thread and touch nothing of the actor. */\nstatic TSharedPtr<FBcsMapIndex> ReadMapIndex(const FString& Path);",
+      "static TSharedPtr<FBcsLandTile> ReadMapTile(const FString& Path, int64 Offset, int64 Size);"
+    ],
+    "beginPlay": [
+      "OpenMap();"
+    ],
+    "tick": [
+      "UpdateTiles();"
+    ],
+    "definitions": [
+      "TSharedPtr<FBcsMapIndex> {{Class}}::ReadMapIndex(const FString& Path)\n{\n\tconst TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));\n\tif (!File || File->TotalSize() < 64)\n\t{\n\t\treturn nullptr;\n\t}\n\tTArray<uint8> Bytes;\n\tBytes.SetNumUninitialized(64);\n\tFile->Serialize(Bytes.GetData(), 64);\n\tint32 MaxStage = 0;\n\tint64 Count = 0;\n\tint64 Offset = 0;\n\tif (!BcsWorldMath::ReadHeader(Bytes, MaxStage, Count, Offset) || Offset + Count * 24 > File->TotalSize() || Count * 24 > MAX_int32)\n\t{\n\t\treturn nullptr;\n\t}\n\tBytes.SetNumUninitialized(static_cast<int32>(Count * 24));\n\tFile->Seek(Offset);\n\tFile->Serialize(Bytes.GetData(), Count * 24);\n\tif (File->IsError())\n\t{\n\t\treturn nullptr;\n\t}\n\tTSharedPtr<FBcsMapIndex> Index = MakeShared<FBcsMapIndex>();\n\tIndex->MaxStage = MaxStage;\n\tBcsWorldMath::ReadEntries(Bytes, Index->Entries);\n\treturn Index;\n}",
+      "TSharedPtr<FBcsLandTile> {{Class}}::ReadMapTile(const FString& Path, int64 Offset, int64 Size)\n{\n\tconst TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));\n\tif (!File || Offset + Size > File->TotalSize() || Size > MAX_int32)\n\t{\n\t\treturn nullptr;\n\t}\n\tTArray<uint8> Bytes;\n\tBytes.SetNumUninitialized(static_cast<int32>(Size));\n\tFile->Seek(Offset);\n\tFile->Serialize(Bytes.GetData(), Size);\n\tTSharedPtr<FBcsLandTile> Land = MakeShared<FBcsLandTile>();\n\tif (File->IsError() || !BcsWorldMath::ReadLand(Bytes, *Land))\n\t{\n\t\treturn nullptr;\n\t}\n\treturn Land;\n}",
+      "void {{Class}}::OpenMap()\n{\n\tMapPath = FPaths::Combine(FPaths::ProjectContentDir(), MapFile);\n\tconst FString Path = MapPath;\n\tMapIndexLoad = Async(EAsyncExecution::ThreadPool, [Path]()\n\t{\n\t\treturn ReadMapIndex(Path);\n\t});\n}",
+      "void {{Class}}::WantTile(const FBcsMapEntry* Entry, double Priority, bool bKeep)\n{\n\tif (FBcsCachedTile* Known = TileCache.Find(Entry->Key))\n\t{\n\t\tKnown->LastUse = GetWorld()->GetTimeSeconds();\n\t\tKnown->bKeep = Known->bKeep || bKeep;\n\t\treturn;\n\t}\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tFVector2D* Wanted = WantedTiles.Find(Entry->Key);\n\tif (!Wanted)\n\t{\n\t\tWantedTiles.Add(Entry->Key, FVector2D(Now, Priority));\n\t}\n\telse if (Wanted->Y >= 0.0)\n\t{\n\t\t// Asked twice in the same moment: the more urgent one counts\n\t\t*Wanted = FVector2D(Now, Wanted->X == Now ? FMath::Min(Wanted->Y, Priority) : Priority);\n\t}\n}",
+      "void {{Class}}::UpdateTiles()\n{\n\tif (!MapIndex.IsValid())\n\t{\n\t\tif (!MapIndexLoad.IsValid() || !MapIndexLoad.IsReady())\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tMapIndex = MapIndexLoad.Get();\n\t\tMapIndexLoad.Reset();\n\t\tif (!MapIndex.IsValid())\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no map in %s. Make it with pnpm world:map build and copy it with pnpm world:map install.\"), *GetName(), *MapPath);\n\t\t\treturn;\n\t\t}\n\t\t++TileRevision;\n\t\t// The three coarsest stages cover the whole world and stay: whatever comes later, there is always something to show\n\t\tfor (const FBcsMapEntry& Entry : MapIndex->Entries)\n\t\t{\n\t\t\tif ((Entry.Key >> 32) > 2)\n\t\t\t{\n\t\t\t\tbreak;\n\t\t\t}\n\t\t\tif (Entry.Size > 0)\n\t\t\t{\n\t\t\t\tWantTile(&Entry, -1.0, true);\n\t\t\t}\n\t\t}\n\t}\n\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\t// Take over what the background threads finished\n\tfor (auto It = TileLoads.CreateIterator(); It; ++It)\n\t{\n\t\tif (!It.Value().IsReady())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tFBcsCachedTile Tile;\n\t\tTile.Land = It.Value().Get();\n\t\tif (!Tile.Land.IsValid())\n\t\t{\n\t\t\t// Broken tile: remember it as empty, otherwise it would load forever\n\t\t\t++FailedTiles;\n\t\t\tTile.Land = MakeShared<FBcsLandTile>();\n\t\t}\n\t\tTile.Bytes = Tile.Land->GetBytes();\n\t\tTile.LastUse = Now;\n\t\tTile.bKeep = (It.Key() >> 32) <= 2;\n\t\tTileBytes += Tile.Bytes;\n\t\tTileCache.Add(It.Key(), Tile);\n\t\tWantedTiles.Remove(It.Key());\n\t\tIt.RemoveCurrent();\n\t\t++TileRevision;\n\t}\n\n\t// Start the most urgent ones, forget what nobody asked for lately\n\tTArray<TPair<double, uint64>> Queue;\n\tfor (auto It = WantedTiles.CreateIterator(); It; ++It)\n\t{\n\t\tif (Now - It.Value().X > 1.0 && It.Value().Y >= 0.0)\n\t\t{\n\t\t\tIt.RemoveCurrent();\n\t\t}\n\t\telse if (!TileLoads.Contains(It.Key()))\n\t\t{\n\t\t\tQueue.Emplace(It.Value().Y, It.Key());\n\t\t}\n\t}\n\tQueue.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B)\n\t{\n\t\treturn A.Key < B.Key;\n\t});\n\tfor (const TPair<double, uint64>& Next : Queue)\n\t{\n\t\tif (TileLoads.Num() >= MaxTileLoads)\n\t\t{\n\t\t\tbreak;\n\t\t}\n\t\tconst FBcsMapEntry* Entry = MapIndex->Find(Next.Value);\n\t\tif (!Entry)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FString Path = MapPath;\n\t\tconst int64 Offset = static_cast<int64>(Entry->Offset);\n\t\tconst int64 Size = Entry->Size;\n\t\tTileLoads.Add(Next.Value, Async(EAsyncExecution::ThreadPool, [Path, Offset, Size]()\n\t\t{\n\t\t\treturn ReadMapTile(Path, Offset, Size);\n\t\t}));\n\t}\n\n\t// Over the budget: the longest unused go first, but never what was used just now\n\tconst int64 Budget = static_cast<int64>(TileBudgetMB) * 1024 * 1024;\n\tif (TileBytes > Budget)\n\t{\n\t\tTArray<TPair<double, uint64>> Old;\n\t\tfor (const TPair<uint64, FBcsCachedTile>& Tile : TileCache)\n\t\t{\n\t\t\tif (!Tile.Value.bKeep && Now - Tile.Value.LastUse > 2.0)\n\t\t\t{\n\t\t\t\tOld.Emplace(Tile.Value.LastUse, Tile.Key);\n\t\t\t}\n\t\t}\n\t\tOld.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B)\n\t\t{\n\t\t\treturn A.Key < B.Key;\n\t\t});\n\t\tfor (const TPair<double, uint64>& Next : Old)\n\t\t{\n\t\t\tif (TileBytes <= Budget)\n\t\t\t{\n\t\t\t\tbreak;\n\t\t\t}\n\t\t\tTileBytes -= TileCache[Next.Value].Bytes;\n\t\t\tTileCache.Remove(Next.Value);\n\t\t}\n\t}\n\tif (CutTiles.Num() > 256)\n\t{\n\t\tCutTiles.Reset();\n\t}\n}",
+      "void {{Class}}::GetTile(const FBcsMapTile& Tile, const FVector& Near, double Priority, FBcsTileView& OutView)\n{\n\tOutView = FBcsTileView();\n\tOutView.Tile = Tile;\n\tOutView.Edge = BcsWorldMath::TileEdge(Tile.Stage, GetWorldWidth());\n\tOutView.Corner = BcsWorldMath::TileCorner(Tile, Near, GetWorldWidth());\n\tif (!MapIndex.IsValid())\n\t{\n\t\treturn;\n\t}\n\tconst FBcsMapLookup Known = MapIndex->Lookup(Tile);\n\tif (Known.bPlain)\n\t{\n\t\tOutView.bFinal = true;\n\t\tif (Known.bLand)\n\t\t{\n\t\t\tconst TSharedPtr<FBcsLandTile> Full = MakeShared<FBcsLandTile>();\n\t\t\tBcsWorldMath::FillTile(*Full);\n\t\t\tOutView.Land = Full;\n\t\t}\n\t\treturn;\n\t}\n\tint32 Best = Known.PathNum - 1;\n\tWantTile(Known.Path[Best], Priority);\n\twhile (Best >= 0 && !TileCache.Contains(Known.Path[Best]->Key))\n\t{\n\t\t--Best;\n\t}\n\tOutView.bFinal = Best == Known.PathNum - 1;\n\tif (!OutView.bFinal && Best < Known.PathNum - 3)\n\t{\n\t\t// Far from sharp: a tile three stages coarser covers 64 of these and comes first\n\t\tWantTile(Known.Path[Known.PathNum - 3], FMath::Max(Priority - 1000.0, 0.0));\n\t}\n\tif (Best < 0)\n\t{\n\t\treturn;\n\t}\n\tFBcsCachedTile& Cached = TileCache[Known.Path[Best]->Key];\n\tCached.LastUse = GetWorld()->GetTimeSeconds();\n\tOutView.SourceKey = Known.Path[Best]->Key;\n\tif (OutView.SourceKey == Tile.Key())\n\t{\n\t\tOutView.Land = Cached.Land;\n\t\treturn;\n\t}\n\tconst FBcsTileView* Cut = CutTiles.Find(Tile.Key());\n\tif (Cut && Cut->SourceKey == OutView.SourceKey)\n\t{\n\t\tOutView.Land = Cut->Land;\n\t\treturn;\n\t}\n\tFBcsMapTile Source;\n\tSource.Stage = static_cast<int32>(OutView.SourceKey >> 32);\n\tSource.Row = static_cast<int32>((OutView.SourceKey >> 16) & 0xFFFF);\n\tSource.Column = static_cast<int32>(OutView.SourceKey & 0xFFFF);\n\tconst TSharedPtr<FBcsLandTile> Part = MakeShared<FBcsLandTile>();\n\tBcsWorldMath::CutTile(Source, *Cached.Land, Tile, *Part);\n\tOutView.Land = Part;\n\tCutTiles.Add(Tile.Key(), OutView);\n}",
+      "void {{Class}}::GetBcsTiles(const FVector& Center, double Radius, int32 Stage, TArray<FBcsTileView>& OutTiles)\n{\n\tconst double Width = GetWorldWidth();\n\tconst int32 Used = FMath::Clamp(Stage, 0, BcsWorldMath::GridStage);\n\tTArray<FBcsMapTile> Tiles;\n\tBcsWorldMath::TilesInCircle(Center, Radius, Used, Width, Tiles);\n\tOutTiles.Reset(Tiles.Num());\n\tfor (const FBcsMapTile& Tile : Tiles)\n\t{\n\t\tconst FVector Corner = BcsWorldMath::TileCorner(Tile, Center, Width);\n\t\tconst double HalfEdge = BcsWorldMath::TileEdge(Used, Width) * 0.5;\n\t\tconst double Away = FMath::Abs(Corner.X - HalfEdge - Center.X) + FMath::Abs(Corner.Y + HalfEdge - Center.Y);\n\t\tFBcsTileView View;\n\t\tGetTile(Tile, Center, 1000.0 + Away / FMath::Max(Radius, 1.0), View);\n\t\tOutTiles.Add(View);\n\t}\n\t// Where the ship is going, at most one radius ahead\n\tconst FVector Way(ShipVelocity.X * LoadAheadTime, ShipVelocity.Y * LoadAheadTime, 0.0);\n\tconst double WayLength = Way.Size();\n\tif (MapIndex.IsValid() && WayLength > 1.0)\n\t{\n\t\tTiles.Reset();\n\t\tBcsWorldMath::TilesInCircle(Center + Way * FMath::Min(1.0, Radius / WayLength), Radius, Used, Width, Tiles);\n\t\tfor (const FBcsMapTile& Tile : Tiles)\n\t\t{\n\t\t\tconst FBcsMapLookup Known = MapIndex->Lookup(Tile);\n\t\t\tif (!Known.bPlain)\n\t\t\t{\n\t\t\t\tWantTile(Known.Path[Known.PathNum - 1], 5000.0);\n\t\t\t}\n\t\t}\n\t}\n}",
+      "bool {{Class}}::HasFinerTiles(const FBcsMapTile& Tile) const\n{\n\tif (!MapIndex.IsValid() || Tile.Stage >= MapIndex->MaxStage)\n\t{\n\t\treturn false;\n\t}\n\tconst FBcsMapEntry* Entry = MapIndex->Find(Tile.Key());\n\tfor (int32 Child = 0; Entry && Child < 4; ++Child)\n\t{\n\t\tif (((Entry->Children >> (Child * 2)) & 3) != 3)\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
+      "bool {{Class}}::IsLandAt(FVector Location) const\n{\n\tif (!MapIndex.IsValid())\n\t{\n\t\treturn false;\n\t}\n\tconst double Width = GetWorldWidth();\n\tconst FBcsMapLookup Known = MapIndex->Lookup(BcsWorldMath::TileAt(Location, MapIndex->MaxStage, Width));\n\tif (Known.bPlain)\n\t{\n\t\treturn Known.bLand;\n\t}\n\tfor (int32 Index = Known.PathNum - 1; Index >= 0; --Index)\n\t{\n\t\tconst FBcsCachedTile* Cached = TileCache.Find(Known.Path[Index]->Key);\n\t\tif (Cached && Cached->Land.IsValid())\n\t\t{\n\t\t\tconst int32 Stage = static_cast<int32>(Known.Path[Index]->Key >> 32);\n\t\t\tconst double Count = static_cast<double>(1 << Stage);\n\t\t\tconst double X = (BcsWorldMath::WrapEast(Location.Y, Width) / Width + 0.5) * Count;\n\t\t\tconst double Y = (0.5 - Location.X / Width) * Count;\n\t\t\treturn BcsWorldMath::IsLandInTile(*Cached->Land, X - FMath::FloorToDouble(X), Y - FMath::FloorToDouble(Y));\n\t\t}\n\t}\n\treturn false;\n}"
+    ]
+  }
+}

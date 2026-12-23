@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 9,
+  "version": 10,
   "id": "ac_core",
   "label": "Flugzeug: Flugphasen",
   "beschreibung": "Fliegt sichtbar von einem Flughafen zum anderen nach einem Flugprofil aus frei definierbaren Etappen: Startlauf, Steigflug, Reiseflug, Anflug, Ausrollen und eigene Etappen dazwischen. Pro Etappe Länge, Höhe am Ende, Lenkung (geradeaus, zum Ziel, auf der Bahnachse) und Boden ja/nein, dazu frei gesetzte Tempo-Punkte unabhängig von den Etappen, alles im Graphen der App. Höhe und Tempo folgen glatten Kurven durch diese Punkte, Kurs und Neigung ändern sich nie sprunghaft. Liest vor dem Anflug die Ziellandebahn neu ein und setzt auf der verlängerten Bahnachse gerade auf. Der Zielflughafen ist ein beliebiger Actor (Schnittstelle IBcsAircraft für das Tower-Terminal). Schalter: Landebahn-Ausrichtung, Startflughafen nötig (aus: startet in der Luft, Warenimport), Zielflughafen nötig (aus: fliegt weg, Warenexport).",
@@ -120,9 +120,17 @@
       "EngineUtils.h"
     ],
     "interfaces": [
-      "IBcsAircraft"
+      "IBcsAircraft",
+      "IBcsWorldShift"
     ],
     "sharedTypes": [
+      {
+        "key": "BcsWorldShift",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "UINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsWorldShift : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/**\n * For classes that remember places in the world, e.g. waypoints. The world system calls it when it moved their actor\n * once around the world at 180 degrees. Add Offset to every remembered place.\n */\nclass {{Api}} IBcsWorldShift\n{\n\tGENERATED_BODY()\n\npublic:\n\tvirtual void OnBcsWorldShifted(const FVector& Offset) = 0;\n};"
+      },
       {
         "key": "BcsAirTraffic",
         "includes": [
@@ -171,6 +179,7 @@
     ],
     "publicFunctions": [
       "/** Starts a flight. False if the plan does not fit the switches, e.g. no start runway while Needs Start Airport is on. */\nUFUNCTION(BlueprintCallable, Category=\"Aircraft\")\nbool StartFlight(const FBcsFlightPlan& Plan);",
+      "/** The world system moved this actor once around the world: remembered places move along. */\nvirtual void OnBcsWorldShifted(const FVector& Offset) override;",
       "/** Starts a flight from a runway of FromAirport to ToAirport. Runway None: the first runway at the start, the best one at the destination. FromAirport null: starts in the air. */\nUFUNCTION(BlueprintCallable, Category=\"Aircraft\")\nbool FlyFromTo(AActor* FromAirport, FName FromRunway, AActor* ToAirport, FName ToRunway);",
       "/** Starts the flight set under Route. */\nUFUNCTION(BlueprintCallable, Category=\"Aircraft\")\nbool StartConfiguredFlight();",
       "/** Stops the aircraft where it is. */\nUFUNCTION(BlueprintCallable, Category=\"Aircraft\")\nvoid AbortFlight();",
@@ -284,6 +293,7 @@
     ],
     "definitions": [
       "double {{Class}}::FlatDistance(const FVector& A, const FVector& B)\n{\n\treturn FMath::Sqrt(FMath::Square(A.X - B.X) + FMath::Square(A.Y - B.Y));\n}",
+      "void {{Class}}::OnBcsWorldShifted(const FVector& Offset)\n{\n\tDirectTarget += Offset;\n\tDepartPoint += Offset;\n\tSteerPoint += Offset;\n\tLandingRunway.Location += Offset;\n\tFlightPlan.StartRunway.Location += Offset;\n\tFlightPlan.DestinationRunway.Location += Offset;\n}",
       "bool {{Class}}::IsFlying() const\n{\n\treturn FlightPhase != EBcsFlightPhase::Idle && FlightPhase != EBcsFlightPhase::Landed && FlightPhase != EBcsFlightPhase::Departed;\n}",
       "bool {{Class}}::PickRunway(const AActor* Airport, FName Socket, const FVector& From, FBcsRunway& OutRunway)\n{\n\tconst TArray<FBcsRunway> Candidates = BcsAirTraffic::GetActorRunways(Airport);\n\tdouble BestScore = 0.0;\n\tbool bFound = false;\n\tfor (const FBcsRunway& Candidate : Candidates)\n\t{\n\t\tif (!Socket.IsNone())\n\t\t{\n\t\t\tif (Candidate.Socket == Socket)\n\t\t\t{\n\t\t\t\tOutRunway = Candidate;\n\t\t\t\treturn true;\n\t\t\t}\n\t\t\tcontinue;\n\t\t}\n\t\t// The runway whose landing direction points most away from From needs the least turning\n\t\tconst FVector ToRunway(Candidate.Location.X - From.X, Candidate.Location.Y - From.Y, 0.0);\n\t\tconst double Score = FVector::DotProduct(ToRunway.GetSafeNormal(), Candidate.Direction);\n\t\tif (!bFound || Score > BestScore)\n\t\t{\n\t\t\tBestScore = Score;\n\t\t\tOutRunway = Candidate;\n\t\t\tbFound = true;\n\t\t}\n\t}\n\treturn bFound;\n}",
       "bool {{Class}}::FlyFromTo(AActor* FromAirport, FName FromRunway, AActor* ToAirport, FName ToRunway)\n{\n\tFBcsFlightPlan Plan;\n\tif (FromAirport)\n\t{\n\t\tconst TArray<FBcsRunway> StartRunways = BcsAirTraffic::GetActorRunways(FromAirport);\n\t\tfor (const FBcsRunway& Candidate : StartRunways)\n\t\t{\n\t\t\tif (FromRunway.IsNone() || Candidate.Socket == FromRunway)\n\t\t\t{\n\t\t\t\tPlan.StartRunway = Candidate;\n\t\t\t\tbreak;\n\t\t\t}\n\t\t}\n\t\tif (!Plan.StartRunway.IsSet())\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no runway %s on %s (does it have the airport component?)\"), *GetName(), FromRunway.IsNone() ? TEXT(\"at all\") : *FromRunway.ToString(), *FromAirport->GetName());\n\t\t}\n\t}\n\tPlan.Destination = ToAirport;\n\tPlan.DestinationSocket = ToRunway;\n\treturn StartFlight(Plan);\n}",

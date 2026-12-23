@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { generateProject, inspectContent, type Project, type Workspace } from '@bcs/core';
+import { emptyZones, generateProject, inspectContent, serializeZones, type Project, type Workspace } from '@bcs/core';
 import { loadCatalogFromDirs } from '@bcs/core/node';
 import { BridgeClient, BridgeError, ErrorCode, EVENTS, METHODS, PROTOCOL_VERSION, type BridgeStatus, type SessionFile } from '@bcs/protocol';
 import { startMockPlugin, type MockPlugin } from '../src/server.js';
@@ -357,5 +357,32 @@ describe('Neustart des Editors (FR-E02)', () => {
     expect(c.status).toBe('offline');
     await expect(c.request('session.ping', {})).rejects.toBeInstanceOf(BridgeError);
     await until(() => mock.clients === 0);
+  });
+});
+
+describe('Zonen der Weltkarte', () => {
+  const text = serializeZones({ ...emptyZones(), zones: [{ id: 'hafen', name: 'Hafen', side: 'enemy', polygons: [[[[8, 53], [9, 53], [9, 54]]]] }] });
+
+  it('meldet, dass es noch keine gibt und ob ein Kartenpaket im Projekt liegt', async () => {
+    const c = client();
+    await c.connect();
+    expect(c.hello?.capabilities).toContain('world.zones');
+    const none = await c.request('world.loadZones', {});
+    expect(valid('ZonesResult', none)).toEqual([]);
+    expect(none).toEqual({ path: 'Content/WorldMap/WorldZones.json', content: null, map: false });
+    mkdirSync(join(dir, 'Content', 'WorldMap'), { recursive: true });
+    writeFileSync(join(dir, 'Content', 'WorldMap', 'World.bcsmap'), '');
+    expect((await c.request('world.loadZones', {})).map).toBe(true);
+  });
+
+  it('speichert sie Byte für Byte und nimmt nichts anderes an', async () => {
+    const c = client();
+    await c.connect();
+    const saved = await c.request('world.saveZones', { content: text });
+    expect(valid('ProjectSaveResult', saved)).toEqual([]);
+    expect(readFileSync(join(dir, 'Content', 'WorldMap', 'WorldZones.json'), 'utf8')).toBe(text);
+    expect((await c.request('world.loadZones', {})).content).toBe(text);
+    await expect(c.request('world.saveZones', { content: '{"format":"bcsproj"}' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+    await expect(c.request('world.saveZones', { content: '{ kaputt' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
   });
 });

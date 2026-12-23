@@ -27,8 +27,9 @@ namespace BcsAppLauncher
 
 	/**
 	 * Startet die App mit dem Projekt.
+	 * @param View        Ansicht, die gleich offen sein soll ("world": Weltkarte), leer fuer die normale.
 	 * @param BrowserLink Link fuer die App im Browser (mit Port und Token), leer wenn der Entwicklermodus aus ist.
 	 * @param OutMessage  Bei Erfolg, was gestartet wurde. Bei einem Fehler der Grund und was zu tun ist.
 	 */
-	bool Launch(const FString& BrowserLink, FString& OutMessage);
+	bool Launch(const FString& View, const FString& BrowserLink, FString& OutMessage);
 }

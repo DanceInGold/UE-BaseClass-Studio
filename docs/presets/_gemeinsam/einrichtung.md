@@ -40,6 +40,7 @@ Der **Kurzname** ist der Klassenname ohne `Component`, `Widget`, `Actor`, `Conte
 | alle | `Core`, `CoreUObject`, `Engine` |
 | mit Tasten (Schiffsbewegung, Terminal-Platz, Drohnenkamera, Spielfigur) | `InputCore`, `EnhancedInput`, `AssetRegistry` |
 | Widgets (Terminal, Terminal-Inhalt, Anzeige) | `UMG`, `Slate`, `SlateCore`, `InputCore` |
+| Weltsystem | `ProceduralMeshComponent`, `Json`, `Slate`, `SlateCore`, `InputCore` |
 
 Fehlt ein Modul, baut das Projekt nicht. Die Fehlermeldung steht im Ausgabefenster der IDE, nicht im Log des Editors.
 

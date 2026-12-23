@@ -880,8 +880,8 @@ describe('Preset Terminal-Inhalt', () => {
     return { spec, h: file(r.files, `Generated/${name}Base.h`), cpp: file(r.files, `Generated/${name}Base.cpp`) };
   };
 
-  it('hat pro Klasse genau einen Inhaltstyp, Standard ist die Karte', () => {
-    expect(Object.keys(gen().spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_map']);
+  it('hat pro Klasse genau einen Inhaltstyp, Standard ist die Karte mit Seekarte', () => {
+    expect(Object.keys(gen().spec.features).sort()).toEqual(['tc_chart', 'tc_core', 'tc_debug', 'tc_map']);
     // Ein anderer Typ statt der Karte
     expect(Object.keys(gen('tc_nav', 'TerminalNavContent').spec.features).sort()).toEqual(['tc_core', 'tc_debug', 'tc_nav']);
   });

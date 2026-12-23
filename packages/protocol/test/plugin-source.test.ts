@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BACKUP_ROOT, REDIRECT_INI } from '@bcs/core';
+import { BACKUP_ROOT, REDIRECT_INI, WORLD_MAP_DIR, ZONES_FILE } from '@bcs/core';
 import { DEFAULT_PORT, ErrorCode, EVENTS, METHODS, PROTOCOL_VERSION, SESSION_FILE } from '../src/index.js';
 
 /**
@@ -77,7 +77,7 @@ describe('Quelltexte des Unreal-Plugins', () => {
 
   it('melden nur Fähigkeiten, die es gibt', () => {
     const line = /TArray<FString> Capabilities = \{([^}]*)\}/.exec(server)?.[1] ?? '';
-    expect(all(line, /TEXT\("([^"]+)"\)/g)).toEqual(['workspace.fast', 'generate', 'restart', 'project.store', 'generate.replace']);
+    expect(all(line, /TEXT\("([^"]+)"\)/g)).toEqual(['workspace.fast', 'generate', 'restart', 'project.store', 'generate.replace', 'world.zones']);
     // Live Coding nur, wo Unreal es mitbaut (Windows).
     expect(server).toMatch(/#if WITH_LIVE_CODING\s+Capabilities\.Add\(TEXT\("liveCoding"\)\);\s+#endif/);
   });
@@ -88,10 +88,14 @@ describe('Quelltexte des Unreal-Plugins', () => {
         expect(text, `${def}.${field} fehlt`).toMatch(new RegExp(`Set\\w+Field\\(TEXT\\("${field}"\\)`));
       }
     };
-    for (const def of ['SessionFile', 'HelloResult', 'PingResult', 'SnapshotResult', 'Progress', 'PlanResult', 'ApplyResult', 'RestartResult', 'LiveCodingResult', 'ProjectFile', 'ProjectSaveResult', 'WorkspaceChanged', 'EditorClosing']) {
+    for (const def of ['SessionFile', 'HelloResult', 'PingResult', 'SnapshotResult', 'Progress', 'PlanResult', 'ApplyResult', 'RestartResult', 'LiveCodingResult', 'ProjectFile', 'ProjectSaveResult', 'ZonesResult', 'WorkspaceChanged', 'EditorClosing']) {
       expectFields(server, def);
     }
     for (const def of ['Workspace', 'Blueprint', 'CppClass']) expectFields(scan, def);
+  });
+
+  it('legen die Zonen dorthin, wo Generator und Spiel sie suchen', () => {
+    expect(server).toContain(`TEXT("${WORLD_MAP_DIR}/${ZONES_FILE}")`);
   });
 
   it('schreiben beim Plan dieselben Arten und Gründe wie der Generator', () => {

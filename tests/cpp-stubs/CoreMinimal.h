@@ -12,6 +12,7 @@
 typedef int32_t int32;
 typedef int64_t int64;
 typedef uint8_t uint8;
+typedef uint16_t uint16;
 typedef uint32_t uint32;
 typedef uint64_t uint64;
 typedef char16_t TCHAR;
@@ -30,6 +31,7 @@ class UClass;
 #define WITH_EDITORONLY_DATA 1
 #define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
+#define MAX_int32 (std::numeric_limits<int32>::max())
 #define KINDA_SMALL_NUMBER (1.e-4f)
 #define UE_DOUBLE_PI (3.141592653589793238462643383279502884197169399)
 #define UE_PI (3.1415926535897932f)
@@ -103,6 +105,7 @@ inline void BcsLogStub(Args&&...) {}
 struct FCString
 {
 	static float Atof(const TCHAR*) { return 0.f; }
+	static double Atod(const TCHAR*) { return 0.0; }
 	static int32 Atoi(const TCHAR*) { return 0; }
 };
 
@@ -171,7 +174,9 @@ struct FVector
 	FVector GetClampedToMaxSize(double) const { return *this; }
 	FVector GetSafeNormal() const { return *this; }
 	bool IsNearlyZero(double Tolerance = 1.e-4) const { return false; }
+	bool IsZero() const { return false; }
 	double Size() const { return 0; }
+	double Size2D() const { return 0; }
 	FRotator Rotation() const;
 	FString ToString() const { return FString(); }
 	FString ToCompactString() const { return FString(); }
@@ -292,6 +297,7 @@ struct FLinearColor
 	float R = 0, G = 0, B = 0, A = 1;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	struct FColor ToFColor(bool bSRGB) const;
 };
 
 struct FColor
@@ -308,6 +314,7 @@ struct FColor
 	static const FColor Yellow;
 	static const FColor Magenta;
 };
+inline FColor FLinearColor::ToFColor(bool bSRGB) const { return FColor(); }
 inline const FColor FColor::Magenta;
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
@@ -329,6 +336,13 @@ struct FMath
 	static double Cos(double A) { return std::cos(A); }
 	static double Sin(double A) { return std::sin(A); }
 	static double Atan2(double Y, double X) { return std::atan2(Y, X); }
+	static double Atan(double A) { return std::atan(A); }
+	static double Loge(double A) { return std::log(A); }
+	static double Exp(double A) { return std::exp(A); }
+	static double FloorToDouble(double A) { return std::floor(A); }
+	static double CeilToDouble(double A) { return std::ceil(A); }
+	static double RoundToDouble(double A) { return std::floor(A + 0.5); }
+	static double FRandRange(double Lo, double Hi) { return Lo; }
 	static double Tan(double A) { return std::tan(A); }
 	static float DegreesToRadians(float A) { return A; }
 	static double DegreesToRadians(double A) { return A; }
@@ -374,10 +388,18 @@ public:
 	TArray() = default;
 	TArray(std::initializer_list<T>) {}
 	int32 Num() const { return 0; }
-	void Reset() {}
+	bool IsEmpty() const { return true; }
+	void Reset(int32 NewSize = 0) {}
 	/** Wie in Unreal: gibt den Index des neuen Elements zurück. */
 	template <typename U> int32 Add(U&&) { return 0; }
 	template <typename U> void AddUnique(U&&) {}
+	template <typename... Args> int32 Emplace(Args&&... Values) { const T Item{ static_cast<Args&&>(Values)... }; return 0; }
+	template <typename U> int32 Insert(U&&, int32 Index) { return Index; }
+	template <typename U> int32 Remove(const U&) { return 0; }
+	template <typename U> void Append(const U&) {}
+	template <typename Predicate> const T* FindByPredicate(Predicate&& Pred) const { return Data && Pred(*Data) ? Data : nullptr; }
+	template <typename Predicate> T* FindByPredicate(Predicate&& Pred) { return Data && Pred(*Data) ? Data : nullptr; }
+	void SetNumUninitialized(int32) {}
 	T& AddDefaulted_GetRef() { return *Data; }
 	bool Contains(const T&) const { return false; }
 	int32 Find(const T&) const { return -1; }
@@ -418,6 +440,8 @@ public:
 	void Remove(const T&) {}
 	void Reset() {}
 	TArray<T> Array() const { return TArray<T>(); }
+	const T* begin() const { return nullptr; }
+	const T* end() const { return nullptr; }
 };
 
 template <typename K, typename V>
@@ -433,13 +457,85 @@ class TMap
 public:
 	TMap() = default;
 	TMap(std::initializer_list<TPair<K, V>>) {}
-	void Add(const K&, const V&) {}
-	V& FindOrAdd(const K&) { static V Value{}; return Value; }
+	V& Add(const K&, const V&) { return *Pairs()->ValuePtr(); }
+	V& Add(const K&, V&&) { return *Pairs()->ValuePtr(); }
+	V& FindOrAdd(const K&) { return *Pairs()->ValuePtr(); }
 	V* Find(const K&) { return nullptr; }
 	const V* Find(const K&) const { return nullptr; }
+	bool Contains(const K&) const { return false; }
+	V& operator[](const K&) { return *Pairs()->ValuePtr(); }
+	const V& operator[](const K&) const { return *Pairs()->ValuePtr(); }
+	int32 GetKeys(TArray<K>& OutKeys) const { return 0; }
 	int32 Remove(const K&) { return 0; }
 	void Reset() {}
 	int32 Num() const { return 0; }
+	const TPair<K, V>* begin() const { return nullptr; }
+	const TPair<K, V>* end() const { return nullptr; }
+	TPair<K, V>* begin() { return nullptr; }
+	TPair<K, V>* end() { return nullptr; }
+	class TIterator
+	{
+	public:
+		explicit operator bool() const { return false; }
+		TIterator& operator++() { return *this; }
+		const K& Key() const { return Item->Key; }
+		V& Value() const { return Item->Value; }
+		void RemoveCurrent() {}
+	private:
+		TPair<K, V>* Item = nullptr;
+	};
+	TIterator CreateIterator() { return TIterator(); }
+private:
+	struct FStorage { V* ValuePtr() const { return Item; } V* Item = nullptr; };
+	const FStorage* Pairs() const { static const FStorage Storage; return &Storage; }
+};
+
+/** Wie in Unreal: gemeinsamer Zeiger, TSharedRef ist nie leer. */
+template <typename T>
+class TSharedPtr
+{
+public:
+	TSharedPtr() = default;
+	TSharedPtr(std::nullptr_t) {}
+	template <typename U, typename = std::enable_if_t<std::is_convertible_v<U*, T*>>> TSharedPtr(const TSharedPtr<U>& Other) : Ptr(Other.Get()) {}
+	bool IsValid() const { return Ptr != nullptr; }
+	explicit operator bool() const { return Ptr != nullptr; }
+	T* Get() const { return Ptr; }
+	T* operator->() const { return Ptr; }
+	T& operator*() const { return *Ptr; }
+	void Reset() { Ptr = nullptr; }
+	auto ToSharedRef() const;
+private:
+	T* Ptr = nullptr;
+};
+template <typename T>
+class TSharedRef
+{
+public:
+	template <typename U, typename = std::enable_if_t<std::is_convertible_v<U*, T*>>> TSharedRef(const TSharedRef<U>&) {}
+	TSharedRef() = default;
+	T* operator->() const { return nullptr; }
+	T& operator*() const { return *static_cast<T*>(nullptr); }
+	template <typename U, typename = std::enable_if_t<std::is_convertible_v<T*, U*>>> operator TSharedPtr<U>() const { return TSharedPtr<U>(); }
+};
+template <typename T> auto TSharedPtr<T>::ToSharedRef() const { return TSharedRef<T>(); }
+template <typename T, typename... Args>
+TSharedRef<T> MakeShared(Args&&...) { return TSharedRef<T>(); }
+
+template <typename T>
+class TUniquePtr
+{
+public:
+	TUniquePtr() = default;
+	explicit TUniquePtr(T* In) : Ptr(In) {}
+	TUniquePtr(TUniquePtr&&) = default;
+	TUniquePtr(const TUniquePtr&) = delete;
+	explicit operator bool() const { return Ptr != nullptr; }
+	bool operator!() const { return Ptr == nullptr; }
+	T* operator->() const { return Ptr; }
+	T* Get() const { return Ptr; }
+private:
+	T* Ptr = nullptr;
 };
 
 template <typename T>
@@ -451,6 +547,7 @@ public:
 	bool IsValid() const { return Ptr != nullptr; }
 	T* Get() const { return Ptr; }
 	T* operator->() const { return Ptr; }
+	bool operator==(const TWeakObjectPtr& Other) const { return Ptr == Other.Ptr; }
 private:
 	T* Ptr = nullptr;
 };
@@ -612,6 +709,8 @@ public:
 struct FMemory
 {
 	static void Memzero(void*, size_t) {}
+	static void* Memcpy(void* Dest, const void*, size_t) { return Dest; }
+	static int32 Memcmp(const void*, const void*, size_t) { return 0; }
 };
 #define FMemory_Alloca(Size) (static_cast<void*>(nullptr))
 

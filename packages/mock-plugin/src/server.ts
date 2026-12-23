@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { addRedirects, backupDir, planWrite, targetDir, type PlanAction, type Workspace } from '@bcs/core';
+import { addRedirects, backupDir, parseZones, planWrite, targetDir, WORLD_MAP_DIR, ZONES_FILE, type PlanAction, type Workspace } from '@bcs/core';
 import {
   APP_ORIGINS,
   DEFAULT_PORT,
@@ -98,6 +98,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
 
   /** Der Arbeitsstand liegt neben der .uproject und heißt wie das Projekt (FR-P11). */
   const projectFile = `${options.workspace.project}.bcsproj`;
+  const zonesFile = `${WORLD_MAP_DIR}/${ZONES_FILE}`;
 
   function read(path: string): string | undefined {
     const abs = inProject(path);
@@ -119,7 +120,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         modules: options.workspace.modules,
         pluginVersion: PLUGIN_VERSION,
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: ['workspace.fast', 'generate', 'restart', 'liveCoding', 'project.store', 'generate.replace'],
+        capabilities: ['workspace.fast', 'generate', 'restart', 'liveCoding', 'project.store', 'generate.replace', 'world.zones'],
       };
       return hello;
     },
@@ -202,6 +203,22 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
       writeFileSync(inProject(projectFile), params.content, 'utf8');
       log(`Arbeitsstand gespeichert: ${projectFile}`);
       return { path: projectFile };
+    },
+    'world.loadZones': () => {
+      const dir = inProject(WORLD_MAP_DIR);
+      return { path: zonesFile, content: read(zonesFile) ?? null, map: existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.bcsmap')) };
+    },
+    'world.saveZones': (params) => {
+      try {
+        parseZones(params.content);
+      } catch (e) {
+        throw new RpcError(ErrorCode.InvalidParams, (e as Error).message);
+      }
+      const abs = inProject(zonesFile);
+      mkdirSync(dirname(abs), { recursive: true });
+      writeFileSync(abs, params.content, 'utf8');
+      log(`Zonen gespeichert: ${zonesFile}`);
+      return { path: zonesFile };
     },
     'editor.liveCoding': () => {
       // Der Mock kompiliert nichts. Er bestätigt nur, wie das Plugin unter Windows.

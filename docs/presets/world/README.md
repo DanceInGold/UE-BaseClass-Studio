@@ -1,0 +1,136 @@
+# 🌍 Weltsystem
+
+> Die ganze Erde als Spielwelt in einem Level: echte Küsten rund um das Schiff, nahtlos einmal herum, mit Zonen für Freund und Feind.
+
+| Preset-ID | Grundtyp | Beispielname | Kurzname | Multiplayer | `.Build.cs` |
+|---|---|---|---|:-:|---|
+| `world` | Actor | `WorldSystemActor` | `WorldSystem` | 🟡 | `ProceduralMeshComponent`, `Json`, `Slate`, `SlateCore`, `InputCore` |
+
+🟡 Für Einzelspieler gebaut. Der Umlauf bei 180° richtet sich nach einem Schiff.
+
+## Was es macht
+
+- **Koordinaten:** rechnet zwischen Weltposition und Breite/Länge um, misst Seemeilen und Peilung, immer auf dem kürzeren Weg.
+- **Küsten:** lädt echte Karten im Hintergrund und baut das Land um das Schiff, nah fein, fern grob.
+- **Einmal um die Erde:** hinter 180° geht es ohne Ladebildschirm auf der anderen Seite weiter, im Norden und Süden steht Packeis.
+- **Zonen:** Seegebiete und eigene Zeichnungen aus der [Weltkarte der App](details/zonen.md), als Auslöser für freundliche oder feindliche Schiffe.
+- **Seekarte:** liefert die Karte für die [Kontaktkarte im Terminal](../terminal_content/details/seekarte.md).
+- **Testkarte:** im laufenden Spiel einen Ort anklicken, schon steht das Schiff mit allen an Bord [dort](details/testkarte.md).
+
+## So funktioniert es
+
+```mermaid
+flowchart LR
+    P[("World.bcsmap<br/>pnpm world:map")] -- "Kacheln im<br/>Hintergrund" --> W[🌍 Weltsystem<br/>ws_core]
+    Z[("WorldZones.json<br/>App › Weltkarte")] --> W
+    S[🚢 Schiff] -- Position --> W
+    W -- "baut" --> K[Küste, Packeis]
+    W -- "zieht mit" --> O[Ozean, Himmel]
+    W -- "OnZoneEntered" --> B[dein Blueprint<br/>spawnt Schiffe]
+    W -- "IBcsWorldService" --> T[🗺️ Seekarte]
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class W self
+    class P,Z,S,K,O,B,T s
+```
+
+**Ein** Actor je Level. Norden ist +X, Osten ist +Y, der Yaw des Schiffs ist also der Kurs. Wie das im Ganzen zusammenhängt: [Konzept Weltsystem](../../konzepte/weltsystem.md).
+
+## Kompatible Presets
+
+```mermaid
+flowchart LR
+    me((🌍 Weltsystem))
+    sm[🚢 Schiffsbewegung] -- "Schiff" --> me
+    me -- "Karte, Zonen" --> tc[🗺️ Terminal-Inhalt<br/>Kontaktkarte]
+    me -- "Versatz am Weltrand" --> dc[🛸 Drohnenkamera]
+    me -- "Versatz am Weltrand" --> nav[🧭 Navigation]
+    me -- "Versatz am Weltrand" --> ac[✈️ Flugzeug]
+    me -. "Zone betreten" .-> own[dein Spawner]
+
+    classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
+    classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
+    class me self
+    class sm,tc,dc,nav,ac partner
+    class own optional
+```
+
+| Preset | Verbindung | Einstellen |
+|---|---|---|
+| [🚢 Schiffsbewegung](../ship_movement/README.md) | das Schiff ist, worauf der Spieler steht oder sitzt, sonst sein Pawn | nichts, sonst `ShipActor` |
+| [🪟 Terminal-Inhalt](../terminal_content/details/seekarte.md) | Seekarte unter den Kontakten | Baustein *Seekarte in der Kontaktkarte* |
+| [🛸 Drohnenkamera](../drone_camera/README.md), [🧭 Navigation](../nav/README.md), [✈️ Flugzeug](../aircraft/README.md) | ihre gemerkten Orte wandern am Weltrand mit | nichts |
+
+## Bausteine
+
+| Baustein | | Was er bringt |
+|---|:-:|---|
+| **Koordinaten und Schiff** `ws_core` | ✓ | `LatLonToWorld`, `WorldToLatLon`, `GetDistanceNm`, `GetBearing`, `GetPositionText`, `GetShortestOffset`, `GetNearestLocation`, `SetShip`, `MoveShipTo`, Ausgaben `Latitude`, `Longitude` |
+| **Umlauf bei 180 Grad** `ws_wrap` | ✓ | versetzt Schiff und bewegliche Objekte im selben Bild, `ShiftActor`, Event `OnWorldWrapped` ([mehr](details/umlauf.md)) |
+| **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
+| **Küsten bauen** `ws_coast` | ✓ | Land mit Steilkante und Kollision aus einfachen Blöcken, `RebuildCoast`, `FindNearestCoast`, `GetCoastPatchCount` |
+| **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
+| **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone und Sky Atmosphere unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
+| **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |
+| **Testkarte zum Teleportieren** `ws_map` | ✓ | Weltkarte über dem Bild, Klick versetzt das Schiff. `ToggleWorldMap`, `IsWorldMapOpen` ([mehr](details/testkarte.md)) |
+| **Debug und Konsolenbefehle** `ws_debug` | ✓ | `LogWorldSystem()`, Befehle unten, CVar `bcs.WorldSystem.Debug` |
+
+✓ = in der Standardauswahl.
+
+## Einstellungen
+
+| Ich will … | Einstellung | Wo |
+|---|---|---|
+| eine kleinere Erde | `CellSize` (61150 cm = Maßstab 1:1), halber Wert = halbe Erde | *World* |
+| echte Seemeilen statt Kartenmeilen | `bTrueNauticalMiles` (aus) | *World* |
+| ein anderes Schiff verfolgen | `ShipActor`, zur Laufzeit `SetShip` | *World* |
+| ein anderes Kartenpaket | `MapFile` (`WorldMap/World.bcsmap`) | *World › Map* |
+| mehr oder weniger Speicher für Karten | `TileBudgetMB` (64), `MaxTileLoads` (4), `LoadAheadTime` (120 s) | *World › Map* |
+| Küste weiter sehen | `CoastRadius` (3.000.000 cm = 30 km), `CoastStage` (11), `FinestCoastStage` (15) | *World › Coast* |
+| Aussehen und Höhe des Landes | `LandMaterial`, `CliffMaterial`, `LandHeight` (1500 cm), `CoastDepth` (3000 cm) | *World › Coast* |
+| Küste passend zur Höhe des Meeres | `SeaLevel` (0 cm), `IceSeaLevel` (0 cm) | *World › Coast*, *World › Ice* |
+| Kollision weiter weg oder aus | `CoastCollisionRadius` (500.000 cm = 5 km), `0` aus | *World › Coast* |
+| Packeis früher oder später | `IceLatitude` (80°), `IceRoughness` (400.000 cm) | *World › Ice* |
+| einen Actor am Weltrand nie versetzen | Actor-Tag `BcsWorldFixed` (`FixedActorTag`) | *World › Around the World* |
+| eigene Orte auf der Testkarte | `MapPlaces` (Name, Breite, Länge), `bCloseMapAfterJump` (an) | *World › Test Map* |
+| den Ozean oder den Himmel selbst platzieren | `bFollowWithOcean` aus, `bFollowWithSky` aus | *World › Ocean* |
+| andere Zonendatei, Takt der Prüfung | `ZoneFile` (`WorldMap/WorldZones.json`), `ZoneCheckInterval` (0,5 s) | *World › Zones* |
+
+## Konsole und Debug
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.WorldSystem.List [Filter]` | Position, Karte, Speicher, nächste Küste mit Entfernung und Richtung, Zonen ins Output Log |
+| `bcs.WorldSystem.Goto <Breite> <Länge> [Filter]` | Schiff dorthin setzen, z. B. `53.885 8.7` vor Cuxhaven. Norden und Osten positiv |
+| `bcs.WorldSystem.Map [Filter]` | [Testkarte](details/testkarte.md) auf und zu, Ort anklicken zum Teleportieren |
+| `bcs.WorldSystem.Coast [Meter] [Filter]` | Schiff vor die nächste Küste im Umkreis von `CoastRadius` setzen (Standard 1500 m davor) |
+| `bcs.WorldSystem.Edge [Meter] [Filter]` | Schiff kurz vor den Weltrand setzen (Standard 2000 m), dann nach Osten fahren |
+| `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
+| `bcs.WorldSystem.Zone reload` | Zonendatei neu lesen, nach dem Speichern in der App |
+| `bcs.WorldSystem.Rebuild [Filter]` | Küste neu bauen |
+| `bcs.WorldSystem.Debug 1` | Zellen von World Partition gelb, Küstenkacheln grün und orange mit Stufe, Zonen in ihrer Farbe |
+
+Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Shipping-Builds.
+
+## Mehr dazu
+
+| Seite | Inhalt |
+|---|---|
+| [Einrichten und testen](details/einrichten.md) | Level, Karte, Ozean und Schiff Schritt für Schritt, Prüfliste, Fehlersuche |
+| [Kartendaten](details/kartendaten.md) | Pakete bauen: Reviere, ganze Welt, Größen, Lizenzen |
+| [Testkarte](details/testkarte.md) | im Spiel einen Ort anklicken und dorthin teleportieren |
+| [Zonen](details/zonen.md) | Weltkarte in der App, Schiffe in Zonen spawnen |
+| [Umlauf bei 180°](details/umlauf.md) | was versetzt wird, eigene Klassen anschließen, Grenzen |
+| [Ozean und Buoyancy](details/ozean-buoyancy.md) | Water-Plugin einstellen |
+| [Seekarte im Terminal](../terminal_content/details/seekarte.md) | Karte und Echos auf der Kontaktkarte |
+| [Konzept Weltsystem](../../konzepte/weltsystem.md) | Maße, Kacheln, Dateiformat, Abgleich mit den Anforderungen |
+
+<details>
+<summary>💡 Ideen für später</summary>
+
+- Wassertiefen (GEBCO) und Seezeichen (OpenSeaMap) als weitere Ebenen, das Format hat dafür Platz
+- Höhen statt flachem Land
+
+</details>

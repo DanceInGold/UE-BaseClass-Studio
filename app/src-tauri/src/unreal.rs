@@ -516,6 +516,12 @@ pub fn project_from_args(args: &[String]) -> Option<String> {
     args.get(at + 1).filter(|p| !p.is_empty()).cloned()
 }
 
+/// Ansicht, die beim Start gleich offen sein soll (`--view world`: Weltkarte), vom Plugin aus.
+pub fn view_from_args(args: &[String]) -> Option<String> {
+    let at = args.iter().position(|a| a == "--view")?;
+    args.get(at + 1).filter(|v| !v.is_empty()).cloned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,6 +603,13 @@ mod tests {
         let args: Vec<String> = ["app", "--project", "C:\\P\\Ship.uproject"].iter().map(|s| s.to_string()).collect();
         assert_eq!(project_from_args(&args).as_deref(), Some("C:\\P\\Ship.uproject"));
         assert_eq!(project_from_args(&["app".to_string()]), None);
+    }
+
+    #[test]
+    fn ansicht_aus_den_startargumenten() {
+        let args: Vec<String> = ["app", "--project", "C:\\P\\Ship.uproject", "--view", "world"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(view_from_args(&args).as_deref(), Some("world"));
+        assert_eq!(view_from_args(&args[..3]), None);
     }
 
     #[cfg(unix)]

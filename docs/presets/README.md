@@ -31,7 +31,14 @@ flowchart LR
         apt[🛬 Flughafen] -- Landebahnen --> air[✈️ Flugzeug]
     end
 
+    subgraph W["🌍 Welt"]
+        direction TB
+        wo[🌍 Weltsystem]
+    end
+
     S -- "Kurs, Fahrt, Drohne" --> B
+    W -- "Küsten, Ozean, Zonen" --> S
+    W -- Seekarte --> B
     Y -- "Kontakte, Zustand, Kamerabild" --> B
     B -- "Auswahl, Ziel" --> Y
     B -- "Tower: Flüge" --> L
@@ -39,8 +46,8 @@ flowchart LR
 
     classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
     classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
-    class S,Y,B,L grp
-    class crew,station,ship,drone,det,tur,hp,pow,fx,nav,drv,term,cont,disp,apt,air pre
+    class S,Y,B,L,W grp
+    class crew,station,ship,drone,det,tur,hp,pow,fx,nav,drv,term,cont,disp,apt,air,wo pre
 ```
 
 Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
@@ -78,6 +85,12 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | 🖥️ | [**Terminal**](terminal/README.md) | Bildschirm mit festen Fenstern, deren Inhalt per Reiter oder Taste wechselt. Hält die gemeinsame Auswahl | User Widget | 🟡 |
 | 🪟 | [**Terminal-Inhalt**](terminal_content/README.md) | Ein Inhalt pro Klasse: Kontaktkarte, Lageanzeige, Live-Status, HELM, Kamerasicht, Steuerung mit der Maus, Werteliste, Anzeigen, Aufgaben, Tower oder Flugzeugliste | User Widget | 🟡 |
 | 📟 | [**Anzeige**](display/README.md) | Widget-Basis, die Werte einer anderen Klasse in Textfelder schreibt | User Widget | ⚪ |
+
+### 🌍 Welt
+
+| | Preset | Was es macht | Grundtyp | MP |
+|---|---|---|---|:-:|
+| 🌍 | [**Weltsystem**](world/README.md) | Die ganze Erde in einem Level: echte Küsten, einmal herum ohne Ladebildschirm, Zonen für Freund und Feind, Karte für die [Seekarte](terminal_content/details/seekarte.md) | Actor | 🟡 |
 
 ### ✈️ Flugverkehr
 

@@ -23,7 +23,8 @@ UE-BaseClass-Studio/
 │   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
 │   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
 ├── plugin/BaseClassStudio/   Unreal-Editor-Plugin (C++): Bridge-Server, Scan, Dateien schreiben
-├── scripts/                  check-cpp-syntax.mjs, check-unity.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
+├── world/                    Grundkarte (.bcsmap) und Seegebiete für die Weltkarte
+├── scripts/                  world-map.mjs, check-cpp-syntax.mjs, check-unity.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
 ├── prototype/preview/        Preview aus der Konzeptphase
 └── docs/
 ```
@@ -120,10 +121,13 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm check:cpp` | Erst `check:unity`, dann alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren, einzeln und zusätzlich zu Unity-Sammeldateien zusammengefasst wie in Unreal |
 | `pnpm check:unity` | Plugin-Quellen ohne Compiler auf Unity-Build-Fallen prüfen: gleichnamige Hilfsfunktionen im anonymen Namespace oder mit `static` in mehreren .cpp-Dateien eines Moduls, und `Set...Field`-Aufrufe ohne Feldnamen. Läuft auch vor jedem `pnpm build:plugin` |
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
+| `pnpm world:map <befehl>` | Kartendaten: `download`, `build`, `install`, `info`, `base`. Siehe [Kartendaten](presets/world/details/kartendaten.md) |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
 | `pnpm unreal <befehl> [projekt]` | Unreal-Projekt bauen und starten: `info`, `projectfiles`, `build`, `start`, `stop`, `all`. Siehe unten |
 | `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`, Desktop-App neu bauen (ohne Installer, damit neue Presets darin auftauchen; ohne Rust übersprungen, abwählen mit `--no-desktop`). Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
+
+`pnpm test` übersetzt mit `scripts/test/world-cpp.test.mjs` auch die Rechnung des Weltsystems (`BcsWorldMath` aus `ws_core`) mit dem C++-Compiler und vergleicht Orte, Kacheln und Land mit `packages/core/src/world`. Beide Seiten müssen dasselbe rechnen, sonst passt die Karte der App nicht zum Spiel.
 
 Nach einer gewollten Änderung an einem Baustein: `pnpm --filter @bcs/core test:update` aktualisiert die Snapshots. Der Diff in `tests/snapshots/` zeigt im PR, was sich am erzeugten Code ändert.
 

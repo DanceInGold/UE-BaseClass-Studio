@@ -95,6 +95,11 @@ export function launchProject(): Promise<string | null> {
   return invokeCmd('launch_project', {});
 }
 
+/** Ansicht, mit der die App gestartet wurde (`--view world`), etwa vom Plugin aus. */
+export function launchView(): Promise<string | null> {
+  return invokeCmd('launch_view', {});
+}
+
 /** Wo die Desktop-App protokolliert, wie sie den Editor sucht (`verbindung.log`). */
 export function diagLogFile(): Promise<string | null> {
   return invokeCmd('diag_log_file', {});

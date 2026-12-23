@@ -49,6 +49,7 @@ Ohne Platz geht es sofort per Konsole. Mit Platz: [Terminal-Platz › Setup](../
 | Schiff fährt seitwärts oder rückwärts | Rumpf zeigt nicht nach +X. Meshes im Blueprint drehen, nicht den Actor im Level |
 | Warnung *Move Mode is Physics, but the root component does not simulate physics* | *Simulate Physics* am Rumpf an, oder `MoveMode` Auto |
 | Mit Wasser kaum Fahrt | *Apply Drag Forces In Water* aus, *Linear Damping* am Rumpf kleiner |
+| Unter 30 Bildern pro Sekunde zu langsam, Bewegung ruckelt | *Project Settings › Physics › Framerate › Substepping* an, sonst kürzt Unreal den Physikschritt |
 | Mit Wasser sinkt es | Pontoons zu klein oder zu wenige |
 | Mit Wasser wippt oder springt es | [Wasserlage beruhigen](fahrmodell.md#wasserlage-beruhigen). Nicht *Linear Damping* hoch, das bremst auch die Fahrt |
 | Am Platz bewegt sich nichts | `ControlFilter` am Platz passt nicht. `bcs.ShipMovement.List` zeigt, ob gesteuert wird |

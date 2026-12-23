@@ -14,6 +14,9 @@ public:
 
 class UScriptStruct : public UStruct {};
 
+/** In Unreal liefert Get() die Beschreibung des Structs. */
+template <typename StructType> struct TBaseStructure { static UScriptStruct* Get() { return nullptr; } };
+
 class UClass : public UStruct
 {
 public:
