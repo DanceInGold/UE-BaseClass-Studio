@@ -15,6 +15,7 @@ import { pipeline } from 'node:stream/promises';
 import { createInflateRaw } from 'node:zlib';
 import { totalmem } from 'node:os';
 import { catalogSources, defaultCacheDir, freeBytes, loadMapCatalog, resolveSelection, setupKey } from './lib/map-setup.mjs';
+import { fileStamp, openParts, partKey, partsFile, runThreads, saveParts, splitEvenly, threadCount } from './lib/map-parts.mjs';
 import { downloadFile } from './lib/map-download.mjs';
 import { jsonMode, mb, progress, startJson, step, emit } from './lib/map-events.mjs';
 
@@ -87,12 +88,13 @@ Optionen für build
   --region <Name|Name:W,S,O,N>[:Stufe]   Revier mit feiner Küste aus OpenStreetMap, mehrfach möglich.
                                          Namen: ${Object.keys(REGIONS).join(', ')}. Stufe 15, wenn nichts dasteht
   --world-stage <0-15>    bis zu dieser Stufe weltweit. Standard 8 (Natural Earth), mit --osm-world 12
-  --osm-world             OpenStreetMap weltweit statt nur in den Revieren (braucht etwa 8 GB Speicher)
+  --osm-world             OpenStreetMap weltweit statt nur in den Revieren (braucht 6 bis 10 GB Speicher, je nach Threads)
   --coarse-stage <n>      letzte Stufe aus Natural Earth, Standard 7
   --tolerance <n>         Vereinfachung als Teil der Kachelkante, Standard 1000 (ein Tausendstel)
   --heights <none|base|10-14>  Geländehöhen. base: die groben der Grundkarte, weltweit (Standard).
                           Eine Zahl: in den Revieren bis zu dieser Stufe, 12 empfohlen. Lädt fehlende Kacheln selbst
   --osm <Datei.shp>       eigene Küstendaten, WGS84
+  --jobs <1-32>           so viele Threads rechnen. Standard: Kerne minus einer, höchstens 8, je 4 GB Speicher einer
   --out <Datei>
 
 Für alle Befehle
@@ -118,7 +120,7 @@ function options(args) {
     else if (a === '--json') continue;
     else {
       const key = a.slice(2);
-      if (!['region', 'world-stage', 'coarse-stage', 'tolerance', 'osm', 'out', 'map', 'heights', 'cache', 'select'].includes(key)) fail(`Unbekannte Option ${a}. Hilfe: pnpm world:map --help`);
+      if (!['region', 'world-stage', 'coarse-stage', 'tolerance', 'osm', 'out', 'map', 'heights', 'cache', 'select', 'jobs'].includes(key)) fail(`Unbekannte Option ${a}. Hilfe: pnpm world:map --help`);
       const value = args[++i];
       if (value === undefined) fail(`Nach ${a} fehlt ein Wert.`);
       if (key === 'region') opts.region.push(value);
@@ -299,89 +301,134 @@ async function downloadHeights(jobs) {
   }));
 }
 
-/** Rechnet Höhenkacheln und schreibt sie ins Paket. */
-function writeHeights(jobs, precision, write) {
-  const cache = new Map();
-  const source = (zoom, column, row) => {
-    const key = core.tileKey(zoom, column, row);
-    if (cache.has(key)) return cache.get(key);
-    const file = heightFile({ zoom, column, row });
-    const data = existsSync(file) ? readFileSync(file) : null;
-    const tile = data?.length ? nodeCore.decodeTerrarium(data) : null;
-    if (cache.size > 600) cache.delete(cache.keys().next().value);
-    cache.set(key, tile);
-    return tile;
-  };
-  const stats = new Map();
-  const entries = jobs.map((j, number) => {
-    progress(0.5 + (number + 1) / jobs.length / 2, 1);
-    const tile = nodeCore.makeHeightTile(source, j.stage, j.column, j.row, j.extra, j.smoothInland);
-    const blob = tile ? nodeCore.encodeHeightTile(tile, precision) : null;
-    const s = stats.get(j.stage) ?? { tiles: 0, bytes: 0 };
-    s.tiles++;
-    s.bytes += blob?.length ?? 0;
-    stats.set(j.stage, s);
-    return { stage: j.stage, column: j.column, row: j.row, own: core.TileState.Water, children: [3, 3, 3, 3], offset: blob ? write(blob) : 0, size: blob?.length ?? 0 };
+/** Rechnet Höhenkacheln und schreibt sie ins Paket. `write` bekommt ein Stück und nennt seinen Platz. */
+async function writeHeights(jobs, precision, write, threads) {
+  // In Blöcken von 8 × 8, damit ein Thread die Kacheln der Quelle nicht für jede Zeile neu entpackt
+  const blocks = new Map();
+  for (const j of jobs) {
+    const key = core.tileKey(j.stage, j.column >> 3, j.row >> 3);
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key).push(j);
+  }
+  const out = [];
+  await runThreads(threads, { kind: 'terrain', dir: join(RAW, 'heights'), precision }, [...blocks.values()], ({ entries }, data) => {
+    const at = write(data);
+    for (const e of entries) out.push(e.size ? { ...e, offset: e.offset + at } : e);
+    progress(0.5 + out.length / jobs.length / 2, 1);
   });
-  for (const [stage, s] of [...stats].sort((a, b) => a[0] - b[0])) console.log(`  Höhen Stufe ${String(stage).padStart(2)}: ${s.tiles} Kacheln, ${mb(s.bytes)}`);
-  return entries;
+  return out;
 }
 
-async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, tolerance, heights, onHeights, selection, setupKey: buildKey }) {
+function logTiles(title, entries) {
+  const stats = new Map();
+  for (const e of entries) {
+    const s = stats.get(e.stage) ?? { tiles: 0, bytes: 0 };
+    if (e.size) s.tiles++;
+    s.bytes += e.size;
+    stats.set(e.stage, s);
+  }
+  for (const [stage, s] of [...stats].sort((a, b) => a[0] - b[0])) console.log(`  ${title} ${String(stage).padStart(2)}: ${s.tiles} Kacheln, ${mb(s.bytes)}`);
+}
+
+/**
+ * Küsten: teilt die Pyramide in Zweige, nimmt unveränderte aus dem alten Paket und rechnet den Rest auf mehreren Kernen.
+ * Liefert die Einträge und je Zweig Schlüssel und Zustand für das nächste Mal.
+ */
+async function buildLand({ options, osm, osmBoxes, old, write, threads }) {
+  const split = nodeCore.splitStage(options);
+  const id = (p) => `${p.column}/${p.row}`;
+  const stamps = [...naturalEarthFiles, ...(options.hasFine ? [osm] : [])].map(fileStamp);
+  const { detail, ...common } = options;
+  const parts = nodeCore.listParts(options).map((p) => ({ ...p, key: partKey(nodeCore.LAND_VERSION, stamps, common, split, id(p), nodeCore.detailFor(detail, p, split)) }));
+
+  const built = [];
+  const add = (part, data) => {
+    const at = write(data);
+    for (const e of part.entries) if (e.size) e.offset += at;
+    built.push(part);
+  };
+  const missing = [];
+  const oldEntries = new Map();
+  for (const e of old?.index.entries ?? []) {
+    if (e.stage < split) continue;
+    const key = `${e.column >> (e.stage - split)}/${e.row >> (e.stage - split)}`;
+    if (!oldEntries.has(key)) oldEntries.set(key, []);
+    oldEntries.get(key).push(e);
+  }
+  for (const p of parts) {
+    const known = old?.parts.land?.[id(p)];
+    const found = known?.[0] === p.key ? old.readPart(oldEntries.get(id(p)) ?? []) : null;
+    if (found) add({ column: p.column, row: p.row, state: known[1], entries: found.entries }, found.data);
+    else missing.push(p);
+  }
+  console.log(`Küsten: ${parts.length - missing.length} von ${parts.length} Teilen sind schon fertig`);
+
+  if (missing.length) {
+    const started = Date.now();
+    let index = null;
+    let weights = null;
+    if (options.hasFine) {
+      index = nodeCore.indexShapefile(osm, osmBoxes, (at, size) => progress(at / size / 10, 1));
+      weights = nodeCore.weighTiles(osm, index, split);
+      console.log(`OpenStreetMap: ${index.length / nodeCore.RECORD_FIELDS} Flächen (${((Date.now() - started) / 1000).toFixed(0)} s)`);
+    }
+    // Auch ein Zweig ganz ohne feine Küste kostet etwas
+    const weigh = (p) => 2000 + (weights?.[p.row * 2 ** split + p.column] ?? 0);
+    const total = missing.reduce((sum, p) => sum + weigh(p), 0);
+    let done = 0;
+    await runThreads(threads, { kind: 'land', coarseFiles: naturalEarthFiles, osm, index, options }, splitEvenly(missing.map(({ column, row }) => ({ column, row })), threads, weigh), (part, data) => {
+      add(part, data);
+      done += weigh(part);
+      progress(0.1 + (done / total) * 0.9, 1);
+    });
+  }
+  const coarse = naturalEarthFiles.flatMap((f) => nodeCore.readLand(f));
+  const states = new Map(built.map((p) => [id(p), p.state]));
+  return { entries: nodeCore.joinParts({ ...options, coarse, write }, built), parts: Object.fromEntries(parts.map((p) => [id(p), [p.key, states.get(id(p))]])) };
+}
+
+/** `reuse`: fertige Teile aus dem Paket an `out` übernehmen und sich merken, welche drin sind. */
+async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, tolerance, heights, onHeights, selection, setupKey: buildKey, reuse, threads }) {
   const started = Date.now();
   for (const f of naturalEarthFiles) if (!existsSync(f)) fail(`Natural Earth fehlt (${f}). Erst: pnpm world:map download`);
   const useOsm = osmWorld || regions.some((r) => r.stage > coarseStage);
   if (useOsm && !existsSync(osm)) fail(`Küstendaten fehlen (${osm}). Erst: pnpm world:map download osm`);
-  const coarse = naturalEarthFiles.flatMap((f) => nodeCore.readLand(f));
-  console.log(`Natural Earth: ${coarse.length} Flächen`);
-  const detail = regions.map((r) => {
-    const [west, north] = core.geoToUnit(r.bounds[0], r.bounds[3]);
-    const [east, south] = core.geoToUnit(r.bounds[2], r.bounds[1]);
-    return { west, east, north, south, stage: r.stage };
+  const detail = regions.map((r) => ({ ...unitBox(r.bounds), stage: r.stage }));
+  // Kacheln am Rand des Reviers reichen darüber hinaus, bis zu einer Kachel der ersten feinen Stufe
+  const pad = 1 / 2 ** (coarseStage + 1);
+  const osmBoxes = osmWorld ? null : detail.map((d) => {
+    const nw = core.unitToGeo(d.west - pad, Math.max(0, d.north - pad));
+    const se = core.unitToGeo(d.east + pad, Math.min(1, d.south + pad));
+    return [nw.longitude, se.latitude, se.longitude, nw.latitude];
   });
-  let fine = [];
-  if (useOsm) {
-    // Kacheln am Rand des Reviers reichen darüber hinaus, bis zu einer Kachel der ersten feinen Stufe
-    const pad = 1 / 2 ** (coarseStage + 1);
-    const boxes = osmWorld ? null : detail.map((d) => {
-      const nw = core.unitToGeo(d.west - pad, Math.max(0, d.north - pad));
-      const se = core.unitToGeo(d.east + pad, Math.min(1, d.south + pad));
-      return [nw.longitude, se.latitude, se.longitude, nw.latitude];
-    });
-    fine = nodeCore.readLand(osm, boxes, (at, size) => progress(at / size / 2, 1));
-    console.log(`OpenStreetMap: ${fine.length} Flächen (${((Date.now() - started) / 1000).toFixed(0)} s)`);
-  }
   mkdirSync(dirname(out), { recursive: true });
+  const old = reuse ? openParts(out, readIndex) : null;
   const part = `${out}.part`;
   const fd = openSync(part, 'w');
-  const stats = new Map();
   let at = core.MAP_HEADER_SIZE;
+  let land;
+  let heightEntries = [];
+  const heightsKey = partKey(nodeCore.HEIGHTS_VERSION, nodeCore.FINE_HEIGHTS);
   try {
     writeSync(fd, new Uint8Array(core.MAP_HEADER_SIZE), 0, core.MAP_HEADER_SIZE, 0);
     const write = (blob) => {
-      writeSync(fd, blob, 0, blob.length, at);
+      for (let sent = 0; sent < blob.length;) sent += writeSync(fd, blob, sent, blob.length - sent, at + sent);
       const offset = at;
       at += blob.length;
       return offset;
     };
-    const entries = nodeCore.buildPyramid({
-      coarse, fine, coarseStage: useOsm ? coarseStage : worldStage, worldStage, detail, tolerance: 1 / tolerance, write,
-      onTile: (stage, points) => {
-        const s = stats.get(stage) ?? { tiles: 0, points: 0, max: 0 };
-        s.tiles++;
-        s.points += points;
-        s.max = Math.max(s.max, points);
-        stats.set(stage, s);
-      },
-      onProgress: (part) => progress(useOsm ? 0.5 + part / 2 : part, 1),
+    land = await buildLand({
+      options: { coarseStage: useOsm ? coarseStage : worldStage, worldStage, detail, tolerance: 1 / tolerance, hasFine: useOsm },
+      osm, osmBoxes, old, write, threads,
     });
+    const { entries } = land;
+    console.log(`Küsten fertig nach ${((Date.now() - started) / 1000).toFixed(0)} s`);
     const known = new Map(entries.map((e) => [core.tileKey(e.stage, e.column, e.row), e]));
     const lookup = (stage, column, row) => core.lookupTile(known, stage, column, row);
-    let heightEntries = [];
     if (heights.mode === 'world') {
       const jobs = baseHeightJobs(lookup);
       await downloadHeights(jobs);
-      heightEntries = writeHeights(jobs, nodeCore.COARSE_HEIGHTS, write);
+      heightEntries = await writeHeights(jobs, nodeCore.COARSE_HEIGHTS, write, threads);
     } else if (heights.mode !== 'none') {
       // Weltweit grob aus der Grundkarte, ohne Download
       const base = new core.MapPack(readFileSync(BASE_MAP));
@@ -390,8 +437,17 @@ async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmW
       if (heights.stage) {
         onHeights?.();
         const jobs = heightJobs(lookup, regions, heights.stage);
-        await downloadHeights(jobs);
-        heightEntries = heightEntries.concat(writeHeights(jobs, nodeCore.FINE_HEIGHTS, write));
+        const ready = new Map();
+        if (old?.parts.heights === heightsKey) for (const e of old.index.heights) ready.set(core.tileKey(e.stage, e.column, e.row), e);
+        const missing = [];
+        for (const j of jobs) {
+          const e = ready.get(core.tileKey(j.stage, j.column, j.row));
+          if (e) heightEntries.push(e.size ? { ...e, offset: write(old.read(e.offset, e.size)) } : e);
+          else missing.push(j);
+        }
+        console.log(`Feine Höhen: ${jobs.length - missing.length} von ${jobs.length} Kacheln sind schon fertig`);
+        await downloadHeights(missing);
+        for (const e of await writeHeights(missing, nodeCore.FINE_HEIGHTS, write, threads)) heightEntries.push(e);
       }
     }
     const info = {
@@ -403,14 +459,17 @@ async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmW
       ...(selection ? { selection, setupKey: buildKey } : {}),
     };
     const { header, tail } = core.encodeIndex(entries, info, at, heightEntries);
-    writeSync(fd, tail, 0, tail.length, at);
+    write(tail);
     writeSync(fd, header, 0, header.length, 0);
   } finally {
     closeSync(fd);
+    old?.close();
   }
   renameSync(part, out);
-  for (const [stage, s] of [...stats].sort((a, b) => a[0] - b[0])) console.log(`  Stufe ${String(stage).padStart(2)}: ${s.tiles} Kacheln, im Mittel ${Math.round(s.points / s.tiles)} Punkte, höchstens ${s.max}`);
-  console.log(`${out}: ${mb(statSync(out).size)} in ${((Date.now() - started) / 1000).toFixed(0)} s`);
+  if (reuse) saveParts(out, { setupKey: buildKey, land: land.parts, heights: heightsKey });
+  logTiles('Stufe', land.entries);
+  if (heightEntries.length) logTiles('Höhen Stufe', heightEntries);
+  console.log(`${out}: ${mb(statSync(out).size)} in ${((Date.now() - started) / 1000).toFixed(0)} s mit ${threads} Threads`);
 }
 
 async function runBuild(opts, extra = {}) {
@@ -433,6 +492,7 @@ async function runBuild(opts, extra = {}) {
     osm: resolve(opts.osm ?? osmFile),
     osmWorld: !!opts.osmWorld,
     tolerance: number(opts.tolerance, 1000, 50, 10000, '--tolerance'),
+    threads: number(opts.jobs, threadCount(), 1, 32, '--jobs'),
     ...extra,
   });
 }
@@ -609,7 +669,7 @@ async function runSetup(opts) {
   else {
     step(++at, count, 'Karte bauen');
     await runBuild(options([...choice.args, '--out', SETUP_OUT]), {
-      name: choice.name, selection: choice.ids, setupKey: key(), onHeights: () => step(at, count, 'Höhen laden und Gelände rechnen'),
+      name: choice.name, selection: choice.ids, setupKey: key(), reuse: true, onHeights: () => step(at, count, 'Höhen laden und Gelände rechnen'),
     });
   }
   step(++at, count, 'Karte ins Projekt legen');
@@ -662,7 +722,7 @@ function runStatus(opts) {
 
 /** Dateien, die dieses Skript selbst angelegt hat und `clean` löschen darf. */
 function cacheFiles() {
-  const own = [...Object.values(rawFiles).flatMap((f) => f()), join(RAW, 'ne_10m_geography_marine_polys.geojson'), join(RAW, 'land-polygons-complete-4326.zip'), SETUP_OUT];
+  const own = [...Object.values(rawFiles).flatMap((f) => f()), join(RAW, 'ne_10m_geography_marine_polys.geojson'), join(RAW, 'land-polygons-complete-4326.zip'), SETUP_OUT, partsFile(SETUP_OUT)];
   const heights = join(RAW, 'heights');
   const tiles = existsSync(heights) ? readdirSync(heights, { recursive: true }).filter((f) => /\.png(\.part)?$/.test(f)).map((f) => join(heights, f)) : [];
   return own.flatMap((f) => [f, `${f}.part`, `${f}.part.json`]).filter((f) => existsSync(f)).concat(tiles);
@@ -737,6 +797,6 @@ else if (command === 'clean') runClean();
 else if (command === 'info') runInfo(opts._[0]);
 else if (command === 'base') {
   await runDownload(['natural-earth']);
-  await buildMap({ out: BASE_MAP, heights: { mode: 'world', stage: 0 }, name: 'Grundkarte', coarseStage: 6, worldStage: 6, regions: [], osm: '', osmWorld: false, tolerance: 300 });
+  await buildMap({ out: BASE_MAP, heights: { mode: 'world', stage: 0 }, name: 'Grundkarte', coarseStage: 6, worldStage: 6, regions: [], osm: '', osmWorld: false, tolerance: 300, threads: threadCount() });
   buildSeaAreas();
 } else fail(`Unbekannter Befehl „${command}“.\n\n${HELP}`);

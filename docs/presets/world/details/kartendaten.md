@@ -28,19 +28,31 @@ flowchart LR
 | Karte | Größe | Küste | Bauen dauert etwa |
 |---|---|---|---|
 | Grobe Weltkarte | 10 MB | grob, bis Stufe 6 | nichts, liegt bei |
-| Ganze Welt genau | 930 MB | überall bis Stufe 12 | 2 min, 4 GB Arbeitsspeicher |
+| Ganze Welt genau | 930 MB | überall bis Stufe 12 | 50 s, 6 GB Arbeitsspeicher |
 | + Deutsche Bucht, empfohlen zum Entwickeln | 16 MB | dort bis Stufe 15 | 10 s |
 | + Ärmelkanal | 32 MB | dort bis Stufe 15 | 10 s |
-| + Mittelmeer | 133 MB | dort bis Stufe 15 | 20 s |
-| + Nordsee | 173 MB | dort bis Stufe 15 | 20 s |
-| + Ostsee | 397 MB | dort bis Stufe 15 | 40 s |
+| + Mittelmeer | 133 MB | dort bis Stufe 15 | 15 s |
+| + Nordsee | 173 MB | dort bis Stufe 15 | 15 s |
+| + Ostsee | 397 MB | dort bis Stufe 15 | 20 s |
 
 | + Feine Höhen | je Revier, siehe unten | unverändert, Berge und Klippen genauer | siehe unten |
 
-Zeiten von einem Rechner mit 4 Kernen. Vor der ersten genauen Karte lädt das Plugin **einmalig 930 MB**, danach geht alles ohne Internet.
+Zeiten von einem Rechner mit 4 Kernen, mit mehr Kernen geht es schneller. Vor der ersten genauen Karte lädt das Plugin **einmalig 930 MB**, danach geht alles ohne Internet.
+
+### Beim nächsten Mal
+
+Fertige Teile bleiben liegen, gerechnet wird nur, was fehlt.
+
+| Was sich ändert | Was neu gerechnet wird | Ganze Welt mit Deutscher Bucht und feinen Höhen |
+|---|---|---|
+| nichts | nichts, die Karte wird nur kopiert | 1 s |
+| ein Update des Tools, Karte gleich | nichts, das Paket wird neu zusammengesetzt | 3 s |
+| ein Revier dazu | dieses Revier und seine Höhen | Ärmelkanal: 30 s |
+| ein Update, das die Kartenrechnung ändert, oder neue Rohdaten | alles | 55 s |
 
 | Gut zu wissen | |
 |---|---|
+| **Kerne** | alle bis auf einen, höchstens 8, und je 4 GB Arbeitsspeicher einer. Mehr Threads brauchen mehr Speicher, mit 8 etwa 10 GB (geschätzt). Im Terminal: `--jobs` |
 | **Abbrechen** | die Karte im Projekt bleibt, ein halber Download geht beim nächsten Mal weiter |
 | Zwischenspeicher | etwa 1,3 GB Rohdaten plus die zuletzt gebaute Karte, für alle Projekte gemeinsam. Mit Repo in `out/world`, sonst im Cache-Ordner des Benutzers |
 | **Leeren** | löscht den Zwischenspeicher. Die nächste Karte lädt den neuesten Stand von OpenStreetMap |
@@ -52,12 +64,12 @@ Zeiten von einem Rechner mit 4 Kernen. Vor der ersten genauen Karte lädt das Pl
 | | Punkt alle | Karte größer um | Einmalig laden | Bauen |
 |---|---|---|---|---|
 | grob, immer dabei | 9,8 km | 6 MB | nichts | nichts |
-| fein: Deutsche Bucht | 150 m | 2 MB | 45 MB | 10 s |
-| fein: Ärmelkanal | 150 m | 30 MB | 180 MB | 2 min |
-| fein: Nordsee, Ostsee | 150 m | 200 bis 350 MB | 1 bis 1,7 GB | 10 bis 15 min |
-| fein: Mittelmeer | 150 m | 550 MB | 3 GB | 25 min |
+| fein: Deutsche Bucht | 150 m | 2 MB | 35 MB | 5 s |
+| fein: Ärmelkanal | 150 m | 16 MB | 145 MB | 15 s |
+| fein: Nordsee, Ostsee | 150 m | 80 bis 110 MB | 0,6 bis 0,8 GB | 1 bis 2 min |
+| fein: Mittelmeer | 150 m | 160 MB | 1,3 GB | 2 min |
 
-Außer für die Deutsche Bucht sind die Werte geschätzt. Was die Höhen im Spiel tun: [Gelände](gelaende.md).
+Zeiten ohne das Laden. Nordsee, Ostsee und Mittelmeer sind aus der Zahl der Kacheln hochgerechnet. Was die Höhen im Spiel tun: [Gelände](gelaende.md).
 
 ### Konsole
 
@@ -99,6 +111,7 @@ pnpm world:map install "<Projekt>"                           installieren
 | `--osm-world` | ganze Welt aus OpenStreetMap |
 | `--heights base` | grobe Höhen aus der Grundkarte (Standard), `none` ohne |
 | `--heights 12` | feine Höhen in den Revieren, 10 bis 14. Eine Stufe mehr: doppelt so fein, viermal so groß |
+| `--jobs <n>` | so viele Threads rechnen |
 | `--out <Datei>` | anderer Ort, Standard `out/world/World.bcsmap` |
 
 `pnpm world:map info` zeigt Stufen, Größen und Quellen eines Pakets. Alle Optionen: `pnpm world:map --help`.

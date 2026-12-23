@@ -3,12 +3,13 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { downloadFile } from '../lib/map-download.mjs';
 import { defaultCacheDir, loadMapCatalog, resolveSelection } from '../lib/map-setup.mjs';
+import { partsFile, splitEvenly, threadCount } from '../lib/map-parts.mjs';
 import { copyMapTool } from '../lib/map-tool.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -102,6 +103,100 @@ test('Laufende Installation sperrt den Zwischenspeicher, eine abgebrochene nicht
   assert.equal(run('clean').status, 0);
   assert.equal(existsSync(tile), false, 'clean nimmt auch die Höhenkacheln mit');
   assert.equal(existsSync(lock), false);
+});
+
+test('Threads: ein Kern bleibt frei, der Speicher begrenzt, die Arbeit ist verteilt', () => {
+  assert.equal(threadCount({ cores: 16, memory: 32e9 }), 8);
+  assert.equal(threadCount({ cores: 16, memory: 8e9 }), 2);
+  assert.equal(threadCount({ cores: 4, memory: 64e9 }), 3);
+  assert.equal(threadCount({ cores: 1, memory: 1e9 }), 1);
+  const items = [1, 1, 1, 9, 1, 1, 1, 1, 8];
+  const groups = splitEvenly(items, 3, (n) => n);
+  assert.deepEqual(groups.flat(), items);
+  assert.equal(groups.length, 3);
+  assert.ok(Math.max(...groups.map((g) => g.reduce((a, b) => a + b))) <= 12);
+  assert.deepEqual(splitEvenly([5], 4, (n) => n), [[5]]);
+  assert.deepEqual(splitEvenly([], 4, (n) => n), []);
+});
+
+/** Kleine Rohdaten: ein Festland im Osten der Nordsee und eine Insel, als GeoJSON und als Shapefile. */
+function writeRaw(raw) {
+  const ring = (lon, lat, size) => Array.from({ length: 81 }, (_, i) => {
+    const a = (-(i % 80) / 80) * 2 * Math.PI;
+    const r = size * (1 + (((i % 80) * 7) % 5) / 20);
+    return [lon + Math.cos(a) * r, lat + Math.sin(a) * r];
+  });
+  const rings = [ring(9.5, 54, 1.5), ring(3, 56, 0.4), ring(-60, 10, 5)];
+  mkdirSync(raw, { recursive: true });
+  const features = rings.map((r) => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [r] } }));
+  writeFileSync(join(raw, 'ne_10m_land.geojson'), JSON.stringify({ type: 'FeatureCollection', features }));
+  writeFileSync(join(raw, 'ne_10m_minor_islands.geojson'), JSON.stringify({ type: 'FeatureCollection', features: [] }));
+  const head = Buffer.alloc(100);
+  head.writeInt32BE(9994, 0);
+  head.writeInt32LE(5, 32);
+  [-180, -90, 180, 90].forEach((v, i) => head.writeDoubleLE(v, 36 + i * 8));
+  const records = rings.map((r, n) => {
+    const b = Buffer.alloc(56 + r.length * 16);
+    b.writeInt32BE(n + 1, 0);
+    b.writeInt32BE((b.length - 8) / 2, 4);
+    b.writeInt32LE(5, 8);
+    const [lon, lat] = [r.map((p) => p[0]), r.map((p) => p[1])];
+    [Math.min(...lon), Math.min(...lat), Math.max(...lon), Math.max(...lat)].forEach((v, i) => b.writeDoubleLE(v, 12 + i * 8));
+    b.writeInt32LE(1, 44);
+    b.writeInt32LE(r.length, 48);
+    r.flat().forEach((v, i) => b.writeDoubleLE(v, 56 + i * 8));
+    return b;
+  });
+  writeFileSync(join(raw, 'land_polygons.shp'), Buffer.concat([head, ...records]));
+}
+
+test('Neue Auswahl rechnet nur, was fehlt, und ergibt dieselbe Karte wie ein ganzer Bau', async () => {
+  const core = await import(new URL('../../packages/core/dist/world/index.js', import.meta.url));
+  writeRaw(join(cache, 'raw'));
+  const built = join(cache, 'Setup.bcsmap');
+  const content = (file) => {
+    const pack = new core.MapPack(readFileSync(file));
+    return [...pack.allEntries(), ...pack.heights].map((e) => [e.stage, e.column, e.row, e.own, e.children.join(''), Buffer.from(pack.blob(e)).toString('base64')].join(' ')).sort();
+  };
+  const reused = (r) => Number(/^Küsten: (\d+) von 1024/.exec(r.of('log').map((e) => e.text).find((t) => t.startsWith('Küsten: ')))[1]);
+  const setup = (select) => {
+    const r = run('setup', project, '--select', select);
+    assert.equal(r.status, 0, JSON.stringify(r.of('error')));
+    return r;
+  };
+
+  assert.equal(reused(setup('deutsche-bucht')), 0);
+  const more = reused(setup('deutsche-bucht,nordsee'));
+  assert.ok(more > 1000 && more < 1024, `${more} Teile übernommen`);
+  const direct = join(work, 'direct.bcsmap');
+  assert.equal(run('build', '--region', 'deutsche-bucht', '--region', 'nordsee', '--jobs', '1', '--out', direct).status, 0);
+  assert.deepEqual(content(built), content(direct));
+  assert.ok(setup('deutsche-bucht,nordsee').of('log').some((e) => /schon gebaut/.test(e.text)));
+
+  // Neue Rohdaten: nichts übernehmen
+  const shp = join(cache, 'raw', 'land_polygons.shp');
+  utimesSync(shp, new Date(), new Date(Date.now() - 86400000));
+  assert.equal(reused(setup('deutsche-bucht,nordsee')), 0);
+  // Teileliste kaputt oder von einem anderen Paket: alles neu, kein Fehler
+  writeFileSync(partsFile(built), '{');
+  assert.equal(reused(setup('deutsche-bucht')), 0);
+  writeFileSync(partsFile(built), JSON.stringify({ ...JSON.parse(readFileSync(partsFile(built), 'utf8')), setupKey: 'anders' }));
+  assert.equal(reused(setup('nordsee')), 0);
+  assert.equal(run('clean').status, 0);
+  assert.equal(existsSync(partsFile(built)), false);
+});
+
+test('Fehler in einem Thread bricht den Bau ab, die alte Karte bleibt', () => {
+  writeRaw(join(cache, 'raw'));
+  assert.equal(run('setup', project, '--select', 'deutsche-bucht').status, 0);
+  const before = readFileSync(join(project, 'Content', 'WorldMap', 'World.bcsmap'));
+  // Der Hauptthread liest diese Datei erst ganz am Schluss
+  writeFileSync(join(cache, 'raw', 'ne_10m_land.geojson'), 'kaputt');
+  const r = run('setup', project, '--select', 'nordsee');
+  assert.equal(r.status, 1);
+  assert.equal(r.of('error').length, 1);
+  assert.deepEqual(readFileSync(join(project, 'Content', 'WorldMap', 'World.bcsmap')), before);
+  assert.equal(run('clean').status, 0);
 });
 
 test('Fehler kommen als error mit Exit 1', () => {

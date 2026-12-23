@@ -12,7 +12,7 @@
       "kind": "one",
       "options": [
         { "id": "grob", "name": "Grobe Weltkarte", "description": "Liegt dem Plugin bei, sofort fertig. Küsten eckig, kleine Inseln fehlen, Berge nur grob.", "sizeMb": 10, "memoryGb": 0, "needs": [], "args": [], "ready": "world/world-base.bcsmap" },
-        { "id": "osm-world", "name": "Ganze Welt genau", "description": "Alle Küsten und Inseln der Erde aus OpenStreetMap.", "sizeMb": 930, "memoryGb": 4, "needs": ["natural-earth", "osm"], "args": ["--osm-world"] }
+        { "id": "osm-world", "name": "Ganze Welt genau", "description": "Alle Küsten und Inseln der Erde aus OpenStreetMap.", "sizeMb": 930, "memoryGb": 8, "needs": ["natural-earth", "osm"], "args": ["--osm-world"] }
       ]
     },
     {
@@ -32,7 +32,7 @@
       "name": "Gelände",
       "kind": "many",
       "options": [
-        { "id": "feine-hoehen", "name": "Feine Höhen", "description": "Berge, Strände und Klippen der gewählten Reviere genauer, alle 150 m ein Wert. Lädt einmalig dazu: Deutsche Bucht 45 MB, Ärmelkanal 180 MB. Nordsee, Ostsee und Mittelmeer 1 bis 3 GB, Bauen 10 bis 30 min.", "sizeMb": 15, "memoryGb": 0, "needs": [], "args": ["--heights", "12"], "requires": "regions" }
+        { "id": "feine-hoehen", "name": "Feine Höhen", "description": "Berge, Strände und Klippen der gewählten Reviere genauer, alle 150 m ein Wert. Lädt einmalig dazu: Deutsche Bucht 45 MB, Ärmelkanal 180 MB. Nordsee, Ostsee und Mittelmeer 0,6 bis 1,3 GB, Bauen 1 bis 3 min.", "sizeMb": 15, "memoryGb": 0, "needs": [], "args": ["--heights", "12"], "requires": "regions" }
       ]
     }
   ]
