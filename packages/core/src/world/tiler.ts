@@ -9,6 +9,12 @@ import earcut from 'earcut';
 import { encodeLandTile, TILE_EXTENT, TileState, type LandTile, type MapEntry } from './format.js';
 import { geoToUnit } from './geo.js';
 
+/**
+ * Stand der Rechnung in dieser Datei. Hochzählen, sobald dieselben Rohdaten andere Kacheln ergeben: Erst dann baut `setup`
+ * fertige Teile neu. Ob es nötig ist, sagt packages/core/test/world-parts.test.ts.
+ */
+export const LAND_VERSION = 1;
+
 /** Ein Ring als flache Liste u, v, Gewicht. Das Gewicht sagt, bis zu welcher Toleranz ein Punkt bleibt. */
 type Ring = Float64Array;
 /** Fläche: erst der äußere Ring, dann Löcher. */
@@ -36,10 +42,22 @@ export interface BuildOptions {
   tolerance?: number;
   /** Nimmt den Inhalt einer Kachel und nennt seinen Platz in der Datei. */
   write: (blob: Uint8Array) => number;
-  onTile?: (stage: number, points: number) => void;
-  /** Fortschritt von 0 bis 1, nach Fläche der schon besuchten Kacheln. Wird sehr oft gerufen. */
-  onProgress?: (part: number) => void;
 }
+
+/** Zweig der Pyramide: eine Kachel der Stufe `splitStage` mit allem darunter. */
+export interface MapPart {
+  column: number;
+  row: number;
+}
+
+export interface BuiltPart extends MapPart {
+  /** `TileState` der obersten Kachel, wie ihn der Vorfahr in `children` einträgt. */
+  state: number;
+  entries: MapEntry[];
+}
+
+/** Einstellungen, die jeder Thread braucht. `fine` ist hier nur ein Ja oder Nein. */
+export type PartOptions = Pick<BuildOptions, 'coarseStage' | 'worldStage' | 'detail' | 'tolerance'> & { hasFine: boolean };
 
 /** Toleranz je Kachel: ein Tausendstel der Kante, bei 330 Bildpunkten je Kachel ein Drittel Bildpunkt. */
 export const DEFAULT_TOLERANCE = 1 / 1000;
@@ -269,41 +287,67 @@ export function makeTile(polygons: Polygon[], box: Box, relativeTolerance = DEFA
   return { points: Uint16Array.from(points), triangles: Uint16Array.from(triangles), coast: Uint16Array.from(coast) };
 }
 
-/** Baut die Pyramide von oben nach unten. Ganz gleiche Zweige brechen sofort ab. */
-export function buildPyramid(options: BuildOptions): MapEntry[] {
-  const entries: MapEntry[] = [];
-  const hasFine = options.fine.length > 0;
+/** Feiner teilt niemand auf: 1024 Zweige sind klein genug, um einzelne neu zu bauen, und groß genug für mehrere Kerne. */
+const FINEST_SPLIT = 5;
 
+/** Stufe, an der die Pyramide in unabhängige Zweige zerfällt. Darüber genügt immer die grobe Quelle. */
+export function splitStage(options: Pick<BuildOptions, 'coarseStage'>): number {
+  return Math.min(FINEST_SPLIT, options.coarseStage);
+}
+
+export function tileBox(stage: number, column: number, row: number): Box {
+  const n = 2 ** stage;
+  return { west: column / n, east: (column + 1) / n, north: row / n, south: (row + 1) / n };
+}
+
+const touches = (d: DetailArea, box: Box) => d.west < box.east && d.east > box.west && d.north < box.south && d.south > box.north;
+
+/** Reviere, die einen Zweig berühren. Andere ändern an ihm nichts. */
+export function detailFor(detail: DetailArea[], part: MapPart, stage: number): DetailArea[] {
+  const box = tileBox(stage, part.column, part.row);
+  return detail.filter((d) => touches(d, box));
+}
+
+type Visit = (stage: number, column: number, row: number, coarse: Polygon[], fine: Polygon[]) => number;
+
+/** Beschneidet beide Quellen auf eine Kachel. Immer Stufe für Stufe von oben, sonst weichen Schnittpunkte im letzten Bit ab. */
+function clipSources(options: PartOptions, stage: number, box: Box, coarse: Polygon[], fine: Polygon[]): [Polygon[], Polygon[]] {
+  return [stage <= options.coarseStage || !options.hasFine ? clipPolygons(coarse, box) : [], options.hasFine ? clipPolygons(fine, box) : []];
+}
+
+/** Mit `built` endet der Weg an der Teilungsstufe, dort gilt das Ergebnis der Zweige. */
+function visitor(options: PartOptions, entries: MapEntry[], write: BuildOptions['write'], built?: (column: number, row: number) => number): Visit {
+  const { hasFine } = options;
+  const split = splitStage(options);
   const limitFor = (box: Box): number => {
     let limit = options.worldStage;
-    for (const d of options.detail) {
-      if (d.west < box.east && d.east > box.west && d.north < box.south && d.south > box.north) limit = Math.max(limit, d.stage);
-    }
+    for (const d of options.detail) if (touches(d, box)) limit = Math.max(limit, d.stage);
     return limit;
   };
 
-  const visit = (stage: number, column: number, row: number, coarse: Polygon[], fine: Polygon[], from: number): number => {
-    options.onProgress?.(from);
-    const n = 2 ** stage;
-    const box: Box = { west: column / n, east: (column + 1) / n, north: row / n, south: (row + 1) / n };
+  const visit: Visit = (stage, column, row, coarse, fine) => {
+    if (built && stage === split) return built(column, row);
+    const box = tileBox(stage, column, row);
     const limit = limitFor(box);
     const useFine = hasFine && stage > options.coarseStage;
     const own = useFine ? fine : coarse;
     // Unter dieser Kachel kann die feine Quelle noch etwas anderes zeigen als die grobe
     const pending = hasFine && !useFine && limit > options.coarseStage ? fine : [];
     const ownLand = own.length > 0 && coversBox(own, box);
-    if (!own.length && !pending.length) return TileState.Water;
-    if (ownLand && (!(hasFine && !useFine && limit > options.coarseStage) || coversBox(pending, box))) return TileState.Land;
+    // Nur Abkürzungen: Ohne sie käme unten aus den Kindern dasselbe heraus. Über den Zweigen fehlt die feine Quelle dafür
+    if (!built) {
+      if (!own.length && !pending.length) return TileState.Water;
+      if (ownLand && (!(hasFine && !useFine && limit > options.coarseStage) || coversBox(pending, box))) return TileState.Land;
+    }
 
     const children: MapEntry['children'] = [TileState.Coarser, TileState.Coarser, TileState.Coarser, TileState.Coarser];
     if (stage < limit) {
       for (let c = 0; c < 4; c++) {
         const cc = column * 2 + (c & 1);
         const cr = row * 2 + (c >> 1);
-        const m = n * 2;
-        const cb: Box = { west: cc / m, east: (cc + 1) / m, north: cr / m, south: (cr + 1) / m };
+        const cb = tileBox(stage + 1, cc, cr);
         if (stage + 1 > limitFor(cb)) continue;
-        children[c] = visit(stage + 1, cc, cr, stage + 1 <= options.coarseStage || !hasFine ? clipPolygons(coarse, cb) : [], hasFine ? clipPolygons(fine, cb) : [], from + c / 4 ** (stage + 1));
+        children[c] = visit(stage + 1, cc, cr, ...clipSources(options, stage + 1, cb, coarse, fine));
       }
     }
     const tile = own.length && !ownLand ? makeTile(own, box, options.tolerance) : null;
@@ -311,13 +355,68 @@ export function buildPyramid(options: BuildOptions): MapEntry[] {
     // Nach dem Vereinfachen ist nichts übrig, und darunter gibt es auch nichts anderes
     if (!tile && children.every((s) => s === uniform || s === TileState.Coarser)) return uniform;
     const blob = tile ? encodeLandTile(tile) : null;
-    if (tile) options.onTile?.(stage, tile.points.length / 2);
-    entries.push({ stage, column, row, own: tile ? TileState.Entry : uniform, children, offset: blob ? options.write(blob) : 0, size: blob?.length ?? 0 });
+    entries.push({ stage, column, row, own: tile ? TileState.Entry : uniform, children, offset: blob ? write(blob) : 0, size: blob?.length ?? 0 });
     return TileState.Entry;
   };
+  return visit;
+}
 
-  if (visit(0, 0, 0, options.coarse, options.fine, 0) !== TileState.Entry) {
-    entries.push({ stage: 0, column: 0, row: 0, own: TileState.Water, children: [3, 3, 3, 3], offset: 0, size: 0 });
-  }
+/**
+ * Baut einzelne Zweige, unabhängig von allen anderen und darum in jedem Thread. `coarse` und `fine` brauchen nur die Flächen,
+ * die einen der Zweige berühren. `write` bekommt die Kacheln eines Zweigs am Stück, danach kommt `onPart`.
+ */
+export function buildParts(options: PartOptions & Pick<BuildOptions, 'coarse' | 'fine' | 'write'>, parts: MapPart[], onPart: (part: BuiltPart) => void): void {
+  const split = splitStage(options);
+  const descend = (stage: number, column: number, row: number, coarse: Polygon[], fine: Polygon[], wanted: MapPart[]) => {
+    if (stage === split) {
+      const entries: MapEntry[] = [];
+      const state = visitor(options, entries, options.write)(stage, column, row, coarse, fine);
+      onPart({ column, row, state, entries });
+      return;
+    }
+    for (let c = 0; c < 4; c++) {
+      const cc = column * 2 + (c & 1);
+      const cr = row * 2 + (c >> 1);
+      const shift = split - stage - 1;
+      const inside = wanted.filter((p) => p.column >> shift === cc && p.row >> shift === cr);
+      if (inside.length) descend(stage + 1, cc, cr, ...clipSources(options, stage + 1, tileBox(stage + 1, cc, cr), coarse, fine), inside);
+    }
+  };
+  if (parts.length) descend(0, 0, 0, options.coarse, options.fine, parts);
+}
+
+/** Alle Zweige der Pyramide, Nachbarn stehen nah beieinander (Z-Kurve). */
+export function listParts(options: Pick<BuildOptions, 'coarseStage'>): MapPart[] {
+  const split = splitStage(options);
+  return Array.from({ length: 4 ** split }, (_, i) => {
+    const part = { column: 0, row: 0 };
+    for (let b = 0; b < split; b++) {
+      part.column |= ((i >> (2 * b)) & 1) << b;
+      part.row |= ((i >> (2 * b + 1)) & 1) << b;
+    }
+    return part;
+  });
+}
+
+/** Setzt die Stufen über den Zweigen darauf. Liefert alle Einträge, die der Zweige mit ihren Plätzen aus `parts`. */
+export function joinParts(options: PartOptions & Pick<BuildOptions, 'coarse' | 'write'>, parts: BuiltPart[]): MapEntry[] {
+  const split = splitStage(options);
+  const states = new Map(parts.map((p) => [p.row * 2 ** split + p.column, p.state]));
+  const entries: MapEntry[] = [];
+  const state = visitor(options, entries, options.write, (column, row) => {
+    const found = states.get(row * 2 ** split + column);
+    if (found === undefined) throw new Error(`Zweig ${split}/${column}/${row} fehlt.`);
+    return found;
+  })(0, 0, 0, options.coarse, []);
+  for (const p of parts) for (const e of p.entries) entries.push(e);
+  if (state !== TileState.Entry) entries.push({ stage: 0, column: 0, row: 0, own: state, children: [3, 3, 3, 3], offset: 0, size: 0 });
   return entries;
+}
+
+/** Baut die ganze Pyramide in einem Thread. */
+export function buildPyramid(options: BuildOptions): MapEntry[] {
+  const settings = { ...options, hasFine: options.fine.length > 0 };
+  const built: BuiltPart[] = [];
+  buildParts(settings, listParts(options), (p) => built.push(p));
+  return joinParts(settings, built);
 }

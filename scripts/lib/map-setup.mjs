@@ -60,7 +60,10 @@ export function resolveSelection(catalog, ids) {
   };
 }
 
-/** Prüfsumme über Auswahl, Rohdaten und den Code, der daraus das Paket baut. */
+/**
+ * Prüfsumme über Auswahl, Rohdaten und den Code, der daraus das Paket baut. Ändert sie sich, setzt `setup` das Paket neu
+ * zusammen. Welche Teile es dabei wirklich neu rechnet, entscheiden die Schlüssel in map-parts.mjs.
+ */
 export function setupKey(root, choice, rawFiles) {
   const hash = createHash('sha256').update(JSON.stringify([choice.name, choice.args]));
   for (const f of rawFiles) {
@@ -70,7 +73,7 @@ export function setupKey(root, choice, rawFiles) {
   const code = join(root, 'packages', 'core', 'dist', 'world');
   for (const f of readdirSync(code).filter((n) => n.endsWith('.js')).sort()) hash.update(readFileSync(join(code, f)));
   // Die groben Höhen kommen aus der Grundkarte
-  for (const f of [['scripts', 'world-map.mjs'], ['world', 'world-base.bcsmap']]) hash.update(readFileSync(join(root, ...f)));
+  for (const f of [['scripts', 'world-map.mjs'], ['scripts', 'lib', 'map-parts.mjs'], ['scripts', 'lib', 'map-worker.mjs'], ['world', 'world-base.bcsmap']]) hash.update(readFileSync(join(root, ...f)));
   return hash.digest('hex').slice(0, 16);
 }
 

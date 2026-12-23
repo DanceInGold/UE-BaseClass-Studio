@@ -126,6 +126,7 @@ Getroffen ohne Rückfrage, alle an einer Stelle änderbar.
 | Umkreis und Feinheit des Landes | 60 km, am Schiff 9,5 m je Zelle | `CoastRadius`, `FinestCoastStage` |
 | Küste der groben Karte | bekommt bis 200 m Buchten, die die Seekarte nicht zeigt | `CoastWiggle` |
 | Größe der Grundkarte | 10 MB, weil Höhen für die ganze Erde drin sind | `BASE_HEIGHT_STAGE` in `scripts/world-map.mjs` |
+| Bauen auf mehreren Kernen | 1024 unabhängige Zweige ab Stufe 5, unveränderte kommen aus dem zuletzt gebauten Paket | `FINEST_SPLIT` in `tiler.ts`, `scripts/lib/map-parts.mjs` |
 | „Im Plugin“ interaktiv betrachten | in der App, mit Knopf im Editor-Plugin ([ADR 0001](../adr/0001-plugin-plus-app.md)) | – |
 | Echte Seekarten-Zonen | Seegebiete aus Natural Earth | andere Quelle in `scripts/world-map.mjs` |
 | Karte an oder aus | an, liegt immer unter den Echos | `bShowChart` |

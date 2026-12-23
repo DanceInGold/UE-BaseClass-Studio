@@ -8,6 +8,9 @@
 import { deflateSync, inflateSync } from 'node:zlib';
 import { HEIGHT_BORDER, HEIGHT_CELLS, HEIGHT_SAMPLES, MapLayer, tileKey, type TileLookup } from './format.js';
 
+/** Wie `LAND_VERSION`, für die Höhenkacheln: hochzählen, sobald dieselben Rohdaten andere Höhen ergeben. */
+export const HEIGHTS_VERSION = 1;
+
 /** Bildpunkte einer Höhenkachel der Quelle. */
 export const SOURCE_SIZE = 256;
 

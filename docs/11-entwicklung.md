@@ -334,6 +334,10 @@ Was das Header-Tool von Unreal (UHT) ablehnt, sehen die Stubs nicht. Scheitert e
 
 Eine weitere Einheit kommt erst in die Liste, wenn `pnpm build:matrix` mit ihr durchgelaufen ist.
 
+### Kartenrechnung geändert
+
+Das Kartenskript nimmt fertige Kacheln wieder, solange `LAND_VERSION` (`tiler.ts`) und `HEIGHTS_VERSION` (`heights.ts`) gleich bleiben. Ergibt eine Änderung andere Kacheln, schlägt `packages/core/test/world-parts.test.ts` fehl: Version hochzählen, neue Prüfsumme eintragen.
+
 ## Testmatrix mit Unreal bauen
 
 ```text
