@@ -2012,7 +2012,12 @@ describe('Zufällige Flüge von Nebenbasen (ap_flights)', () => {
     expect(errors(r)).toEqual([]);
     const cpp = file(r.files, 'Generated/AirportComponentBase.cpp');
     expect(cpp).toContain('bRandomFlights && !bMainBase && FlightClass && IsBcsEnabled()');
-    expect(cpp).toContain('Distance >= FlightShipDistanceMin && Distance <= FlightShipDistanceMax');
+    expect(cpp).toContain('if (Distance < FlightShipDistanceMin)');
+    expect(cpp).toContain('if (Distance > FlightShipDistanceMax)');
+    // Gemessen ab der Bahn, der erste Flug kommt bald, und eine Runde außerhalb setzt die Pause nicht zurück
+    expect(cpp).toContain('return Runways[0].Location;');
+    expect(cpp).toContain('NextFlightTime = Now + FirstFlightDelay;');
+    expect(cpp).not.toContain('NextFlightTime = -1.0;');
     expect(cpp).toContain('!AirportInterface->IsMainBaseAirport()');
     expect(cpp).toContain('TEXT("bcs.Airport.Flights")');
     expect(cpp).toContain('TEXT("bcs.Airport.Fly")');

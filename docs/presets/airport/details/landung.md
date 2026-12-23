@@ -32,13 +32,13 @@ Gilt an jedem Flughafen, egal ob `bMainBase` an oder aus ist. Flugzeuge aus dem 
 | `Function` | leer | Funktion einer erzeugten Klasse, `Klasse.Funktion`. Hat das Ziel mehrere Komponenten dieser Klasse, gilt sie für alle |
 | `OwnEvent` | leer | statt `Function`: Name eines eigenen Events im Blueprint des Ziels |
 | `Inputs` | leer | Eingaben der Reihe nach, mit Komma getrennt, z. B. `Hull, 50, 0`. Eine Actor-Eingabe bekommt von selbst das Flugzeug |
-| `Target` | *This airport* | wo aufgerufen wird, siehe unten |
+| `Target` | *Own actor* | wo aufgerufen wird, siehe unten |
 | `OnlyAircraft` | leer | nur wenn ein Flugzeug dieser Klasse landet |
 | `Delay` | 0 s | so lange nach der Landung |
 
 | `Target` | Ziel |
 |---|---|
-| *This airport* | der Actor mit diesem `AirportComponent` und seine Komponenten |
+| *Own actor (with this airport)* | nur der Actor, in dem dieses `AirportComponent` sitzt, und seine Komponenten |
 | *Ship of the player* | dein Schiff und seine Komponenten |
 | *The aircraft* | das gelandete Flugzeug |
 | *One actor* | ein Actor im Level, `Actor` |
@@ -51,7 +51,7 @@ Gilt an jedem Flughafen, egal ob `bMainBase` an oder aus ist. Flugzeuge aus dem 
 | mein Schiff reparieren (Baustein `h_repair`) | `HealthComponent.RepairAll` | – | *Ship of the player* |
 | meine Türme nachladen | `TurretComponent.Reload` | – | *Ship of the player* |
 | zwei Gegner erscheinen lassen | `SpawnerActor.SpawnNow` | `2` | *All actors with a tag* |
-| Effekt am Flughafen auslösen | `EffectComponent.TriggerGroup` | Name der Gruppe | *This airport* |
+| Effekt am Flughafen auslösen | `EffectComponent.TriggerGroup` | Name der Gruppe | *Own actor* |
 
 Die Namen richten sich nach deinen Klassen. Effekte an einer Landebahn gehen auch ohne Eintrag, mit dem [Auslöser *Landed*](../../effect/details/ausloeser.md) der Effekt-Komponente.
 

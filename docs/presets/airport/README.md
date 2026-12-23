@@ -98,8 +98,8 @@ flowchart LR
 | nur einmal einlesen | `bAutoRescan` aus | *Airport › Auto Detection* |
 | schneller oder seltener neu einlesen | `RescanInterval` (2 s) | *Airport › Auto Detection* |
 | Helikopter von einer Nebenbasis zur Hauptbasis fliegen lassen | `FlightClass` = Blueprint des Helikopters | *Airport › Random Flights* |
-| nur, wenn mein Schiff so nah ist | `FlightShipDistanceMin` (50000 cm), `FlightShipDistanceMax` (1000000 cm) | *Airport › Random Flights* |
-| wie oft und wie viele | `FlightIntervalMin` (60 s), `FlightIntervalMax` (180 s), `FlightCountMin` (1), `FlightCountMax` (1), `MaxRandomFlights` (3) | *Airport › Random Flights* |
+| nur, wenn mein Schiff so nah ist | `FlightShipDistanceMin` (0 cm), `FlightShipDistanceMax` (1000000 cm) | *Airport › Random Flights* |
+| wie oft und wie viele | `FirstFlightDelay` (10 s), `FlightIntervalMin` (60 s), `FlightIntervalMax` (180 s), `FlightCountMin` (1), `FlightCountMax` (1), `MaxRandomFlights` (3) | *Airport › Random Flights* |
 | etwas auslösen, wenn ein Flugzeug landet | `LandingActions`: `Function` und `Target`, oder Event `OnAircraftLanded` | *Airport › Landing* |
 | nach dem Bauen sofort neu einlesen | `RescanRunways()` aus dem Blueprint | – |
 
