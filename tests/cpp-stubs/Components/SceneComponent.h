@@ -1,10 +1,11 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "EngineNames.h"
 #include "Components/ActorComponent.h"
 
 enum ERelativeTransformSpace : int { RTS_World, RTS_Actor, RTS_Component, RTS_ParentBoneSpace };
 
-class USceneComponent : public UActorComponent
+class USceneComponent : public UActorComponent, protected BcsEngineNames::USceneComponentNames
 {
 public:
 	static UClass* StaticClass() { return nullptr; }

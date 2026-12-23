@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "EngineNames.h"
 #include "UObject_Net.h"
 #include "Engine/EngineTypes.h"
 
@@ -8,7 +9,7 @@ class AActor;
 enum ELevelTick { LEVELTICK_All };
 struct FActorComponentTickFunction { bool bCanEverTick = false; ETickingGroup TickGroup = TG_PrePhysics; };
 
-class UActorComponent : public UObject
+class UActorComponent : public UObject, protected BcsEngineNames::UActorComponentNames
 {
 public:
 	AActor* GetOwner() const { return nullptr; }

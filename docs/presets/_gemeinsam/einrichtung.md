@@ -64,6 +64,7 @@ Tasten änderst du in den generierten Assets unter `Content/BaseClassStudio/Inpu
 | Problem | Prüfen |
 |---|---|
 | Projekt baut nicht | Module in der `.Build.cs` (Tabelle oben). Meldung im Ausgabefenster der IDE |
+| Build bricht in einer erzeugten Klasse ab, der Editor startet deshalb nicht | Tool aktualisieren, dann ohne App und Editor neu erzeugen: `pnpm bcs generate "<Projekt>/<Projekt>.bcsproj" --out "<Projekt>/Source/<Modul>/<Ordner>"`. Danach `pnpm unreal build` |
 | Keine Tasten | Input-Assets angelegt? `EnhancedInput` in der `.Build.cs`? `bcs.<Kurzname>.Input` zeigt aktive Gruppen |
 | Klasse tut nichts | `bcs.<Kurzname>.List`: gefunden, an (`Enable`), online? |
 | Zwei Klassen reden nicht | [Verbindungen](verbindungen.md): selber Actor? Feldname gleich? |

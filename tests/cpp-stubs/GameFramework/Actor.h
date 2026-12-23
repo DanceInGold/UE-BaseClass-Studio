@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "EngineNames.h"
 #include "UObject_Net.h"
 #include "Components/ActorComponent.h"
 
@@ -10,7 +11,7 @@ class AController;
 struct FCollisionQueryParams;
 class UDamageType;
 
-class AActor : public UObject
+class AActor : public UObject, protected BcsEngineNames::AActorNames
 {
 public:
 	FVector GetActorLocation() const { return FVector(); }

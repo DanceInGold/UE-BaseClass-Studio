@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "EngineNames.h"
 
 class APawn;
 class UWidgetAnimation;
@@ -91,7 +92,7 @@ struct FPaintContext
 	int32 MaxLayer = 0;
 };
 
-class UWidget : public UObject
+class UWidget : public UObject, protected BcsEngineNames::UWidgetNames
 {
 public:
 	const FGeometry& GetCachedGeometry() const { return CachedGeometry; }
@@ -111,7 +112,7 @@ private:
 	FGeometry CachedGeometry;
 };
 
-class UUserWidget : public UWidget
+class UUserWidget : public UWidget, protected BcsEngineNames::UUserWidgetNames
 {
 public:
 	APawn* GetOwningPlayerPawn() const { return nullptr; }
