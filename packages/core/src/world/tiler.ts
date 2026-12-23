@@ -37,6 +37,8 @@ export interface BuildOptions {
   /** Nimmt den Inhalt einer Kachel und nennt seinen Platz in der Datei. */
   write: (blob: Uint8Array) => number;
   onTile?: (stage: number, points: number) => void;
+  /** Fortschritt von 0 bis 1, nach Fläche der schon besuchten Kacheln. Wird sehr oft gerufen. */
+  onProgress?: (part: number) => void;
 }
 
 /** Toleranz je Kachel: ein Tausendstel der Kante, bei 330 Bildpunkten je Kachel ein Drittel Bildpunkt. */
@@ -280,7 +282,8 @@ export function buildPyramid(options: BuildOptions): MapEntry[] {
     return limit;
   };
 
-  const visit = (stage: number, column: number, row: number, coarse: Polygon[], fine: Polygon[]): number => {
+  const visit = (stage: number, column: number, row: number, coarse: Polygon[], fine: Polygon[], from: number): number => {
+    options.onProgress?.(from);
     const n = 2 ** stage;
     const box: Box = { west: column / n, east: (column + 1) / n, north: row / n, south: (row + 1) / n };
     const limit = limitFor(box);
@@ -300,7 +303,7 @@ export function buildPyramid(options: BuildOptions): MapEntry[] {
         const m = n * 2;
         const cb: Box = { west: cc / m, east: (cc + 1) / m, north: cr / m, south: (cr + 1) / m };
         if (stage + 1 > limitFor(cb)) continue;
-        children[c] = visit(stage + 1, cc, cr, stage + 1 <= options.coarseStage || !hasFine ? clipPolygons(coarse, cb) : [], hasFine ? clipPolygons(fine, cb) : []);
+        children[c] = visit(stage + 1, cc, cr, stage + 1 <= options.coarseStage || !hasFine ? clipPolygons(coarse, cb) : [], hasFine ? clipPolygons(fine, cb) : [], from + c / 4 ** (stage + 1));
       }
     }
     const tile = own.length && !ownLand ? makeTile(own, box, options.tolerance) : null;
@@ -313,7 +316,7 @@ export function buildPyramid(options: BuildOptions): MapEntry[] {
     return TileState.Entry;
   };
 
-  if (visit(0, 0, 0, options.coarse, options.fine) !== TileState.Entry) {
+  if (visit(0, 0, 0, options.coarse, options.fine, 0) !== TileState.Entry) {
     entries.push({ stage: 0, column: 0, row: 0, own: TileState.Water, children: [3, 3, 3, 3], offset: 0, size: 0 });
   }
   return entries;

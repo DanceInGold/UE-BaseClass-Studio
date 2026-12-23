@@ -2,43 +2,86 @@
 
 ← [Weltsystem](../README.md) · [Alle Presets](../../README.md)
 
-Das Spiel braucht kein Internet. Alle Küsten stehen in **einer Datei** `Content/WorldMap/World.bcsmap`, die ein Skript des Tools baut.
+Das Spiel braucht kein Internet. Alle Küsten stehen in **einer Datei** `Content/WorldMap/World.bcsmap`. Das Editor-Plugin lädt, baut und installiert sie.
 
 ```mermaid
 flowchart LR
     NE[(Natural Earth<br/>grob, weltweit)] --> B
-    OSM[(OpenStreetMap<br/>fein)] --> B[pnpm world:map build]
-    B --> P[("World.bcsmap")]
-    P -- install --> U[Unreal-Projekt]
+    OSM[(OpenStreetMap<br/>fein)] --> B[Tools › Weltkarte installieren]
+    B --> P[("World.bcsmap<br/>im Projekt")]
+    P --> W[🌍 Weltsystem]
     P -. "Genauere Karte" .-> A[App › Weltkarte]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class B self
-    class NE,OSM,P,U,A s
+    class NE,OSM,P,W,A s
 ```
 
-## Welches Paket
+## Im Editor installieren
 
-| Paket | Bauen | Größe | Küste |
+1. **Tools › Weltkarte installieren** öffnen, oder den Knopf im Fenster **BaseClass Studio**.
+2. Eine Weltkarte wählen, dazu beliebig viele Reviere.
+3. **Installieren**. Der Editor bleibt benutzbar, das Fenster darf zu.
+
+| Karte | Größe | Küste | Bauen dauert etwa |
 |---|---|---|---|
-| Grundkarte, liegt im Repo | nichts | 3,9 MB | grob, bis Stufe 6 |
-| **ein Revier genau**, empfohlen zum Entwickeln | siehe unten | 54 MB mit Nordsee und Deutscher Bucht | dort bis Stufe 15 |
-| ganze Welt | `--osm-world` | etwa 930 MB | überall bis Stufe 12 |
+| Grobe Weltkarte | 4 MB | grob, bis Stufe 6 | nichts, liegt bei |
+| Ganze Welt genau | 930 MB | überall bis Stufe 12 | 2 min, 4 GB Arbeitsspeicher |
+| + Deutsche Bucht, empfohlen zum Entwickeln | 16 MB | dort bis Stufe 15 | 10 s |
+| + Ärmelkanal | 32 MB | dort bis Stufe 15 | 10 s |
+| + Mittelmeer | 133 MB | dort bis Stufe 15 | 20 s |
+| + Nordsee | 173 MB | dort bis Stufe 15 | 20 s |
+| + Ostsee | 397 MB | dort bis Stufe 15 | 40 s |
 
-## Ein Revier bauen
+Zeiten von einem Rechner mit 4 Kernen. Vor der ersten genauen Karte lädt das Plugin **einmalig 930 MB**, danach geht alles ohne Internet.
+
+| Gut zu wissen | |
+|---|---|
+| **Abbrechen** | die Karte im Projekt bleibt, ein halber Download geht beim nächsten Mal weiter |
+| Zwischenspeicher | etwa 1,3 GB Rohdaten plus die zuletzt gebaute Karte, für alle Projekte gemeinsam. Mit Repo in `out/world`, sonst im Cache-Ordner des Benutzers |
+| **Leeren** | löscht den Zwischenspeicher. Die nächste Karte lädt den neuesten Stand von OpenStreetMap |
+| Voraussetzung | [Node.js](https://nodejs.org) 22 oder neuer. Das Plugin merkt sich beim Installieren, wo es liegt |
+| Git | Karten über 100 MB nimmt GitHub nicht an. `Content/WorldMap/World.bcsmap` in die `.gitignore` oder nach Git LFS |
+
+### Konsole
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.Studio.Map` | Zustand, Pfad zu Skript und Node, ids der Karten |
+| `bcs.Studio.Map install osm-world,deutsche-bucht` | installieren ohne Fenster |
+| `bcs.Studio.Map cancel` | abbrechen |
+| `bcs.Studio.Map clean` | Zwischenspeicher leeren |
+
+### Wenn etwas nicht klappt
+
+| Meldung | Abhilfe |
+|---|---|
+| *Node.js fehlt* | installieren und **Neu einlesen**, oder den Pfad in das Feld darunter eintragen |
+| *Dem Plugin fehlt das Kartenskript* | Plugin mit `pnpm build:plugin --install` oder `update-tool.mjs` neu installieren |
+| *lässt sich nicht ersetzen* | das Spiel im Editor beenden, noch einmal klicken. Gebaut wird dabei nicht neu |
+| *unerwartet beendet* | meist zu wenig Arbeitsspeicher. Andere Programme schließen oder nur Reviere wählen |
+
+### Eine Karte ergänzen
+
+Die Auswahl steht in [`world/map-packages.json`](../../../../world/map-packages.json), der Code des Plugins kennt keine einzelne Karte. Eine neue Option braucht nur `args` für `pnpm world:map build`.
+
+## Im Terminal bauen
+
+Für eigene Reviere und Stufen, im Repo-Ordner des Tools:
 
 ```text
-pnpm world:map download                            einmal, etwa 930 MB
-pnpm world:map build --region deutsche-bucht
-pnpm world:map install "<Projekt>"
+pnpm world:map setup "<Projekt>" --select deutsche-bucht     dasselbe wie das Fenster
+pnpm world:map download natural-earth osm                    oder einzeln: laden,
+pnpm world:map build --region "Fidschi:176,-20,180,-15:14"   bauen,
+pnpm world:map install "<Projekt>"                           installieren
 ```
 
-| Option | Wirkung |
+| Option für `build` | Wirkung |
 |---|---|
 | `--region <Name>[:Stufe]` | fertige Namen: `deutsche-bucht`, `nordsee`, `ostsee`, `aermelkanal`, `mittelmeer`. Mehrfach möglich |
 | `--region "Fidschi:176,-20,180,-15:14"` | eigenes Revier: Westen, Süden, Osten, Norden in Grad, dann die Stufe. Über 180° hinweg zwei Reviere |
-| `--osm-world` | ganze Welt aus OpenStreetMap, braucht etwa 8 GB Arbeitsspeicher |
+| `--osm-world` | ganze Welt aus OpenStreetMap |
 | `--out <Datei>` | anderer Ort, Standard `out/world/World.bcsmap` |
 
 `pnpm world:map info` zeigt Stufen, Größen und Quellen eines Pakets. Alle Optionen: `pnpm world:map --help`.

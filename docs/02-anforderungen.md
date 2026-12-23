@@ -121,6 +121,7 @@ mindmap
 | FR-E05 | Vor jedem Schreibvorgang zeigt das Tool eine Liste der geplanten Aktionen (Dateien, Blueprints) und braucht eine Bestätigung. | M | M2 |
 | FR-E06 | Änderungen an Blueprints sind über das Undo-System des Editors rückgängig zu machen. | S | M3 |
 | FR-E07 | Das Plugin hat ein eigenes Editor-Fenster mit Verbindungsstatus und kann die App starten. | S | M2 |
+| FR-E08 | Das Plugin lädt, baut und installiert die Weltkarte ohne Terminal, mit Fortschritt und Abbruch. | S | M3 |
 
 ### App (FR-A)
 

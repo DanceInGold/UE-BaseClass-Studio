@@ -7,24 +7,37 @@
  *
  * Voraussetzung: pnpm --filter @bcs/core build (pnpm world:map macht das selbst)
  */
-import { closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync, fstatSync } from 'node:fs';
+import { constants, closeSync, copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync, fstatSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Readable, Transform } from 'node:stream';
+import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createInflateRaw } from 'node:zlib';
+import { totalmem } from 'node:os';
+import { catalogSources, defaultCacheDir, freeBytes, loadMapCatalog, resolveSelection, setupKey } from './lib/map-setup.mjs';
+import { downloadFile } from './lib/map-download.mjs';
+import { jsonMode, mb, progress, startJson, step, emit } from './lib/map-events.mjs';
 
+// Dieses Skript läuft auch als Kopie im Editor-Plugin (scripts/lib/map-tool.mjs). Dort gibt es vom Repo nur
+// packages/core/dist/world, earcut und world/. Darum nichts anderes aus packages/ laden.
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = join(root, 'packages', 'core', 'dist');
-if (!existsSync(join(dist, 'node.js'))) {
+const dist = join(root, 'packages', 'core', 'dist', 'world');
+const argv = process.argv.slice(2).filter((a) => a !== '--');
+if (argv.includes('--json')) startJson();
+if (!existsSync(join(dist, 'index.js'))) {
   console.error('packages/core ist nicht gebaut. Erst: pnpm --filter @bcs/core build');
   process.exit(2);
 }
-const core = await import(pathToFileURL(join(dist, 'index.js')).href);
-const nodeCore = await import(pathToFileURL(join(dist, 'node.js')).href);
+const load = (name) => import(pathToFileURL(join(dist, name)).href);
+const core = await load('index.js');
+const nodeCore = { ...(await load('tiler.js')), ...(await load('sources.js')) };
 
-const RAW = join(root, 'out', 'world', 'raw');
-const DEFAULT_OUT = join(root, 'out', 'world', 'World.bcsmap');
+const cacheAt = argv.indexOf('--cache');
+const CACHE = cacheAt >= 0 && argv[cacheAt + 1] ? resolve(argv[cacheAt + 1]) : defaultCacheDir(root);
+const RAW = join(CACHE, 'raw');
+const DEFAULT_OUT = join(CACHE, 'World.bcsmap');
+/** Das zuletzt mit `setup` gebaute Paket. Eigene Datei, damit ein von Hand gebautes Paket bleibt. */
+const SETUP_OUT = join(CACHE, 'Setup.bcsmap');
 const BASE_MAP = join(root, 'world', 'world-base.bcsmap');
 const SEA_AREAS = join(root, 'world', 'sea-areas.json');
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/';
@@ -46,6 +59,9 @@ const HELP = `Kartendaten der Seekarte (Weltsystem)
   pnpm world:map download [natural-earth] [osm]   Rohdaten nach out/world/raw (osm: 930 MB, entpackt 1,3 GB)
   pnpm world:map build [Optionen]                 Kartenpaket bauen, Standard: out/world/World.bcsmap
   pnpm world:map install <Projekt> [--map Datei]  Paket nach <Projekt>/Content/WorldMap/World.bcsmap legen
+  pnpm world:map setup <Projekt> --select <ids>   alles in einem: laden, bauen, ins Projekt legen. Das nutzt das Plugin
+  pnpm world:map status [Projekt]                 Karten zur Auswahl, installierte Karte, geladene Rohdaten
+  pnpm world:map clean                            geladene Rohdaten und das mit setup gebaute Paket löschen
   pnpm world:map info [Datei]                     Inhalt eines Pakets
   pnpm world:map base                             mitgelieferte Grundkarte und Seegebiete neu bauen (world/)
 
@@ -59,11 +75,17 @@ Optionen für build
   --osm <Datei.shp>       eigene Küstendaten, WGS84
   --out <Datei>
 
+Für alle Befehle
+  --cache <Ordner>        Ort für Rohdaten und gebaute Pakete, Standard: out/world
+  --json                  Ausgabe als JSON-Zeilen, für das Editor-Plugin
+
+Auswahl für setup: ids aus world/map-packages.json mit Komma, z. B. osm-world,deutsche-bucht
 Beispiel: pnpm world:map build --region nordsee:12 --region deutsche-bucht
 Messbereich und Stufe: 48 sm = 9, 24 = 10, 12 = 11, 6 = 12, 3 = 13, 1,5 = 14, 0,75 = 15`;
 
 const fail = (text) => {
-  console.error(text);
+  if (jsonMode()) emit({ type: 'error', text });
+  else console.error(text);
   process.exit(1);
 };
 
@@ -73,9 +95,10 @@ function options(args) {
     const a = args[i];
     if (!a.startsWith('--')) opts._.push(a);
     else if (a === '--osm-world') opts.osmWorld = true;
+    else if (a === '--json') continue;
     else {
       const key = a.slice(2);
-      if (!['region', 'world-stage', 'coarse-stage', 'tolerance', 'osm', 'out', 'map'].includes(key)) fail(`Unbekannte Option ${a}. Hilfe: pnpm world:map --help`);
+      if (!['region', 'world-stage', 'coarse-stage', 'tolerance', 'osm', 'out', 'map', 'cache', 'select'].includes(key)) fail(`Unbekannte Option ${a}. Hilfe: pnpm world:map --help`);
       const value = args[++i];
       if (value === undefined) fail(`Nach ${a} fehlt ein Wert.`);
       if (key === 'region') opts.region.push(value);
@@ -108,36 +131,7 @@ const number = (text, standard, min, max, label) => {
   return n;
 };
 
-const mb = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
-
-async function download(url, target) {
-  if (existsSync(target)) {
-    console.log(`Schon da: ${target}`);
-    return;
-  }
-  mkdirSync(dirname(target), { recursive: true });
-  console.log(`Lade ${url}`);
-  const res = await fetch(url);
-  if (!res.ok || !res.body) fail(`Download fehlgeschlagen (HTTP ${res.status}): ${url}`);
-  const total = Number(res.headers.get('content-length')) || 0;
-  let done = 0;
-  let shown = 0;
-  const progress = new Transform({
-    transform(chunk, _enc, cb) {
-      done += chunk.length;
-      if (done - shown > 5e7) {
-        shown = done;
-        console.log(`  ${mb(done)}${total ? ` von ${mb(total)}` : ''}`);
-      }
-      cb(null, chunk);
-    },
-  });
-  const part = `${target}.part`;
-  await pipeline(Readable.fromWeb(res.body), progress, createWriteStream(part));
-  if (total && done !== total && !res.headers.get('content-encoding')) fail(`Download unvollständig: ${mb(done)} von ${mb(total)}. Bitte noch einmal starten.`);
-  renameSync(part, target);
-  console.log(`  fertig: ${target} (${mb(done)})`);
-}
+const download = (url, target) => downloadFile(url, target).catch((e) => fail(e.message));
 
 /** Holt eine Datei aus einem ZIP, ohne es ganz in den Speicher zu laden. */
 async function unzipOne(zip, suffix, target) {
@@ -172,7 +166,15 @@ async function unzipOne(zip, suffix, target) {
   console.log(`Entpacke ${basename(target)} (${mb(found.size)})`);
   const input = createReadStream(zip, { start: found.start, end: found.start + found.packed - 1 });
   const part = `${target}.part`;
-  await (found.method === 0 ? pipeline(input, createWriteStream(part)) : pipeline(input, createInflateRaw(), createWriteStream(part)));
+  let read = 0;
+  const count = new Transform({
+    transform(chunk, _enc, cb) {
+      read += chunk.length;
+      progress(read, found.packed, 'bytes');
+      cb(null, chunk);
+    },
+  });
+  await (found.method === 0 ? pipeline(input, count, createWriteStream(part)) : pipeline(input, count, createInflateRaw(), createWriteStream(part)));
   if (statSync(part).size !== found.size) fail('Entpacken unvollständig.');
   renameSync(part, target);
 }
@@ -198,7 +200,7 @@ async function runDownload(what) {
   }
 }
 
-function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, tolerance }) {
+function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, tolerance, selection, setupKey: buildKey }) {
   const started = Date.now();
   for (const f of naturalEarthFiles) if (!existsSync(f)) fail(`Natural Earth fehlt (${f}). Erst: pnpm world:map download`);
   const useOsm = osmWorld || regions.some((r) => r.stage > coarseStage);
@@ -219,7 +221,7 @@ function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, 
       const se = core.unitToGeo(d.east + pad, Math.min(1, d.south + pad));
       return [nw.longitude, se.latitude, se.longitude, nw.latitude];
     });
-    fine = nodeCore.readLand(osm, boxes);
+    fine = nodeCore.readLand(osm, boxes, (at, size) => progress(at / size / 2, 1));
     console.log(`OpenStreetMap: ${fine.length} Flächen (${((Date.now() - started) / 1000).toFixed(0)} s)`);
   }
   mkdirSync(dirname(out), { recursive: true });
@@ -244,12 +246,14 @@ function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, 
         s.max = Math.max(s.max, points);
         stats.set(stage, s);
       },
+      onProgress: (part) => progress(useOsm ? 0.5 + part / 2 : part, 1),
     });
     const info = {
       name,
       sources: useOsm ? [NATURAL_EARTH, { ...OSM, date: statSync(osm).mtime.toISOString().slice(0, 10) }] : [NATURAL_EARTH],
       worldStage,
       regions,
+      ...(selection ? { selection, setupKey: buildKey } : {}),
     };
     const { header, tail } = core.encodeIndex(entries, info, at);
     writeSync(fd, tail, 0, tail.length, at);
@@ -262,7 +266,7 @@ function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, 
   console.log(`${out}: ${mb(statSync(out).size)} in ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
 
-function runBuild(opts) {
+function runBuild(opts, extra = {}) {
   const regions = opts.region.map(parseRegion);
   const worldStage = number(opts['world-stage'], opts.osmWorld ? 12 : 8, 0, 15, '--world-stage');
   const coarseStage = Math.min(number(opts['coarse-stage'], 7, 0, 10, '--coarse-stage'), worldStage);
@@ -279,6 +283,7 @@ function runBuild(opts) {
     osm: resolve(opts.osm ?? osmFile),
     osmWorld: !!opts.osmWorld,
     tolerance: number(opts.tolerance, 1000, 50, 10000, '--tolerance'),
+    ...extra,
   });
 }
 
@@ -341,7 +346,7 @@ function simplify(ring, tolerance) {
 }
 
 /** Liest nur Kopf, Beschreibung und Verzeichnis, damit auch Pakete über 2 GB gehen. */
-function openIndex(path) {
+function readIndex(path) {
   const fd = openSync(path, 'r');
   try {
     const read = (at, length) => {
@@ -350,24 +355,47 @@ function openIndex(path) {
       return b;
     };
     return core.readMapIndex(read, fstatSync(fd).size);
-  } catch (e) {
-    return fail(`${path}: ${e.message}`);
   } finally {
     closeSync(fd);
   }
 }
 
-function runInstall(opts) {
-  const target = opts._[0];
-  if (!target) fail('Projekt fehlt: pnpm world:map install <Projektordner oder .uproject>');
+function openIndex(path) {
+  try {
+    return readIndex(path);
+  } catch (e) {
+    return fail(`${path}: ${e.message}`);
+  }
+}
+
+function projectDir(target, command) {
+  if (!target) fail(`Projekt fehlt: pnpm world:map ${command} <Projektordner oder .uproject>`);
   const project = /\.uproject$/i.test(target) ? dirname(resolve(target)) : resolve(target);
   if (!existsSync(project)) fail(`Projektordner gibt es nicht: ${project}`);
-  const source = resolve(opts.map ?? (existsSync(DEFAULT_OUT) ? DEFAULT_OUT : BASE_MAP));
+  return project;
+}
+
+function runInstall(opts) {
+  const project = projectDir(opts._[0], 'install');
+  installMap(project, resolve(opts.map ?? (existsSync(DEFAULT_OUT) ? DEFAULT_OUT : BASE_MAP)));
+}
+
+function installMap(project, source) {
   const { info } = openIndex(source);
   const dir = join(project, ...core.WORLD_MAP_DIR.split('/'));
   mkdirSync(dir, { recursive: true });
-  copyFileSync(source, join(dir, 'World.bcsmap'));
-  console.log(`${source}\n  → ${join(dir, 'World.bcsmap')} (${mb(statSync(source).size)})`);
+  const target = join(dir, 'World.bcsmap');
+  const part = `${target}.part`;
+  // Erst daneben kopieren, dann tauschen: Bricht es ab, bleibt die alte Karte heil
+  try {
+    copyFileSync(source, part, constants.COPYFILE_FICLONE);
+    renameSync(part, target);
+  } catch (e) {
+    rmSync(part, { force: true });
+    if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) fail(`Die Karte lässt sich nicht ersetzen (${e.code}): ${target}\nLäuft das Spiel noch? Beenden und noch einmal versuchen.`);
+    throw e;
+  }
+  console.log(`${source}\n  → ${target} (${mb(statSync(source).size)})`);
   if (info.sources.some((s) => s.license !== 'Public Domain')) console.log(`Im Spiel nennen: ${info.sources.map((s) => s.attribution).join('; ')}`);
   const zones = join(dir, core.ZONES_FILE);
   if (!existsSync(zones)) {
@@ -375,6 +403,153 @@ function runInstall(opts) {
     console.log(`  → ${zones} (leer, Zonen legt die App unter „Weltkarte“ an)`);
   }
   console.log('Fürs fertige Spiel: Project Settings › Packaging › Additional Non-Asset Directories to Package: WorldMap');
+}
+
+// ---- Alles in einem, fürs Editor-Plugin ---------------------------------------------------------
+
+/** Was eine Rohdatenquelle auf der Platte hat. Neue Quelle: hier, in runDownload und in map-packages.json. */
+const rawFiles = {
+  'natural-earth': () => naturalEarthFiles,
+  osm: () => [osmFile],
+};
+const hasRaw = (source) => rawFiles[source]().every((f) => existsSync(f));
+
+async function runSetup(opts) {
+  const project = projectDir(opts._[0], 'setup');
+  const catalog = loadMapCatalog(root);
+  let choice;
+  try {
+    choice = resolveSelection(catalog, (opts.select ?? '').split(',').map((s) => s.trim()).filter(Boolean));
+  } catch (e) {
+    fail(e.message);
+  }
+  if (choice.ready) {
+    step(1, 1, 'Karte ins Projekt legen');
+    installMap(project, join(root, choice.ready));
+    emit({ type: 'done', text: `${choice.name} ist installiert.` });
+    return;
+  }
+
+  const missing = choice.needs.filter((s) => !hasRaw(s));
+  const key = () => setupKey(root, choice, choice.needs.flatMap((s) => rawFiles[s]()));
+  const built = () => {
+    try {
+      return existsSync(SETUP_OUT) && readIndex(SETUP_OUT).info.setupKey === key();
+    } catch {
+      return false;
+    }
+  };
+  const ready = !missing.length && built();
+
+  mkdirSync(CACHE, { recursive: true });
+  lockCache();
+  const cacheNeed = ready ? 0 : missing.reduce((sum, s) => sum + catalog.sources[s].diskMb, 0) + choice.sizeMb;
+  for (const [dir, need] of [[CACHE, cacheNeed], [project, choice.sizeMb]]) {
+    const free = freeBytes(dir);
+    if (free !== null && free < need * 1e6) fail(`Zu wenig Platz: Gebraucht werden etwa ${mb(need * 1e6)}, frei sind ${mb(free)}.\n${dir}`);
+  }
+
+  const count = missing.length + (ready ? 1 : 2);
+  let at = 0;
+  for (const s of missing) {
+    step(++at, count, `${catalog.sources[s].name} laden`);
+    await runDownload([s]);
+  }
+  if (ready) console.log('Diese Karte ist schon gebaut.');
+  else {
+    step(++at, count, 'Karte bauen');
+    runBuild(options([...choice.args, '--out', SETUP_OUT]), { name: choice.name, selection: choice.ids, setupKey: key() });
+  }
+  step(++at, count, 'Karte ins Projekt legen');
+  installMap(project, SETUP_OUT);
+  emit({ type: 'done', text: `${choice.name} ist installiert.` });
+}
+
+function runStatus(opts) {
+  const catalog = loadMapCatalog(root);
+  let installed = null;
+  if (opts._[0]) {
+    const file = join(projectDir(opts._[0], 'status'), ...core.WORLD_MAP_DIR.split('/'), 'World.bcsmap');
+    if (existsSync(file)) {
+      try {
+        const { info } = readIndex(file);
+        const base = info.name === 'Grundkarte' ? resolveSelection(catalog, []) : null;
+        installed = {
+          name: base?.name ?? info.name,
+          sizeMb: Math.round(statSync(file).size / 1e5) / 10,
+          worldStage: info.worldStage,
+          selection: info.selection ?? base?.ids ?? [],
+          attribution: info.sources.filter((s) => s.license !== 'Public Domain').map((s) => s.attribution).join('; '),
+        };
+      } catch (e) {
+        installed = { name: `nicht lesbar (${e.message})`, sizeMb: 0, worldStage: 0, selection: [], attribution: '' };
+      }
+    }
+  }
+  const files = cacheFiles();
+  const status = {
+    type: 'status',
+    groups: catalog.groups,
+    sources: catalogSources(catalog, hasRaw),
+    installed,
+    cache: { dir: CACHE, sizeMb: Math.round(files.reduce((sum, f) => sum + statSync(f).size, 0) / 1e6) },
+    memoryGb: Math.round(totalmem() / 2 ** 30),
+  };
+  if (jsonMode()) {
+    emit(status);
+    return;
+  }
+  for (const g of catalog.groups) {
+    console.log(`${g.name}${g.kind === 'one' ? ' (eine davon)' : ''}`);
+    for (const o of g.options) console.log(`  ${o.id.padEnd(16)} ${o.name}, etwa ${o.sizeMb} MB`);
+  }
+  for (const s of status.sources) console.log(`Rohdaten ${s.name}: ${s.present ? 'geladen' : `fehlen, ${s.downloadMb} MB`}`);
+  console.log(`Zwischenspeicher: ${CACHE}, ${status.cache.sizeMb} MB`);
+  if (opts._[0]) console.log(installed ? `Im Projekt: ${installed.name}, ${installed.sizeMb} MB` : 'Im Projekt: keine Karte');
+}
+
+/** Dateien, die dieses Skript selbst angelegt hat und `clean` löschen darf. */
+function cacheFiles() {
+  const own = [...Object.values(rawFiles).flatMap((f) => f()), join(RAW, 'ne_10m_geography_marine_polys.geojson'), join(RAW, 'land-polygons-complete-4326.zip'), SETUP_OUT];
+  return own.flatMap((f) => [f, `${f}.part`, `${f}.part.json`]).filter((f) => existsSync(f));
+}
+
+/**
+ * Zwei Editoren teilen sich den Zwischenspeicher. Wer zuerst kommt, baut, der andere bekommt eine Meldung. Die
+ * Datei bleibt nach einem Abbruch liegen und zählt nicht mehr, sobald es den Prozess nicht mehr gibt.
+ */
+function lockCache() {
+  const lock = join(CACHE, 'setup.lock');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST' || attempt) throw e;
+      const pid = Number(readFileSync(lock, 'utf8'));
+      if (pid && isAlive(pid)) fail('Es läuft schon eine Karteninstallation, vielleicht in einem anderen Projekt. Bitte warten, bis sie fertig ist.');
+      rmSync(lock, { force: true });
+    }
+  }
+  process.on('exit', () => rmSync(lock, { force: true }));
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0); // prüft nur, geht auch unter Windows
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
+function runClean() {
+  if (existsSync(CACHE)) lockCache();
+  const files = cacheFiles();
+  const bytes = files.reduce((sum, f) => sum + statSync(f).size, 0);
+  for (const f of files) rmSync(f);
+  emit({ type: 'done', text: `${mb(bytes)} gelöscht.` });
+  console.log(`${mb(bytes)} gelöscht aus ${CACHE}`);
 }
 
 function runInfo(file) {
@@ -393,12 +568,15 @@ function runInfo(file) {
   for (const [stage, s] of [...tiles].sort((a, b) => a[0] - b[0])) console.log(`  Stufe ${String(stage).padStart(2)}: ${s.tiles} Kacheln, ${mb(s.bytes)}`);
 }
 
-const [command, ...rest] = process.argv.slice(2);
+const [command, ...rest] = argv;
 const opts = options(rest.filter((a) => a !== '--help' && a !== '-h'));
 if (!command || command === '--help' || command === '-h' || rest.includes('--help')) console.log(HELP);
 else if (command === 'download') await runDownload(opts._);
 else if (command === 'build') runBuild(opts);
 else if (command === 'install') runInstall(opts);
+else if (command === 'setup') await runSetup(opts);
+else if (command === 'status') runStatus(opts);
+else if (command === 'clean') runClean();
 else if (command === 'info') runInfo(opts._[0]);
 else if (command === 'base') {
   await runDownload(['natural-earth']);
