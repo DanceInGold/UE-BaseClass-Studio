@@ -6,8 +6,9 @@
  * Je Stufe wird vereinfacht: Punkte, die weniger als etwa ein Bildpunkt ausmachen, fallen weg.
  */
 import earcut from 'earcut';
-import { encodeLandTile, TILE_EXTENT, TileState, type LandTile, type MapEntry } from './format.js';
+import { encodeLandTile, joinBanks, TILE_EXTENT, TileState, type LandTile, type MapEntry } from './format.js';
 import { geoToUnit } from './geo.js';
+import { banksOf, subtractWater, touchesWater, type BankAt, type Waterways } from './waterways.js';
 
 /**
  * Stand der Rechnung in dieser Datei. Hochzählen, sobald dieselben Rohdaten andere Kacheln ergeben: Erst dann baut `setup`
@@ -38,6 +39,8 @@ export interface BuildOptions {
   /** Bis zu dieser Stufe weltweit. */
   worldStage: number;
   detail: DetailArea[];
+  /** Flüsse und Häfen, die in der feinen Quelle fehlen. Gilt ab `coarseStage + 1`. */
+  water?: Waterways;
   /** Wie viel beim Vereinfachen verloren gehen darf, als Anteil der Kachelkante. Größer = kleinere Datei. */
   tolerance?: number;
   /** Nimmt den Inhalt einer Kachel und nennt seinen Platz in der Datei. */
@@ -57,7 +60,7 @@ export interface BuiltPart extends MapPart {
 }
 
 /** Einstellungen, die jeder Thread braucht. `fine` ist hier nur ein Ja oder Nein. */
-export type PartOptions = Pick<BuildOptions, 'coarseStage' | 'worldStage' | 'detail' | 'tolerance'> & { hasFine: boolean };
+export type PartOptions = Pick<BuildOptions, 'coarseStage' | 'worldStage' | 'detail' | 'tolerance' | 'water'> & { hasFine: boolean };
 
 /** Toleranz je Kachel: ein Tausendstel der Kante, bei 330 Bildpunkten je Kachel ein Drittel Bildpunkt. */
 export const DEFAULT_TOLERANCE = 1 / 1000;
@@ -84,7 +87,7 @@ export function prepareRing(lonLat: ArrayLike<number>): Ring | null {
   return ring;
 }
 
-function weighRing(r: Ring): void {
+export function weighRing(r: Ring): void {
   const n = r.length / 3;
   // Zwei Anker teilen den geschlossenen Ring: der erste Punkt und der am weitesten entfernte
   let far = 0;
@@ -161,7 +164,7 @@ function clipHalf(r: Ring, axis: 0 | 1, at: number, keepGreater: boolean, buf: {
   return o >= 9 ? out.slice(0, o) : null;
 }
 
-interface Box {
+export interface Box {
   west: number;
   east: number;
   north: number;
@@ -214,13 +217,16 @@ function signedArea(r: Ring): number {
   return sum / 2;
 }
 
-/** Inhalt einer Kachel: vereinfacht, auf 16 Bit gerundet, in Dreiecke zerlegt. `null`, wenn nichts übrig bleibt. */
-export function makeTile(polygons: Polygon[], box: Box, relativeTolerance = DEFAULT_TOLERANCE): LandTile | null {
+/** Inhalt einer Kachel: vereinfacht, auf 16 Bit gerundet, in Dreiecke zerlegt. `null`, wenn nichts übrig bleibt. `bankAt` ordnet die Küste nach Ufern. */
+export function makeTile(polygons: Polygon[], box: Box, relativeTolerance = DEFAULT_TOLERANCE, bankAt?: BankAt): LandTile | null {
   const size = box.east - box.west;
   const tolerance = (size * relativeTolerance) ** 2;
   const points: number[] = [];
   const triangles: number[] = [];
-  const coast: number[] = [];
+  /** Nach Ufer: Meer, Fluss, Kai. */
+  const coast: [number[], number[], number[]] = [[], [], []];
+  // So weit vor der Küste fragen, dass die Vereinfachung nicht stört
+  const off = size * relativeTolerance * 2;
   const quantize = (value: number, from: number) => Math.max(0, Math.min(TILE_EXTENT, Math.round(((value - from) / size) * TILE_EXTENT)));
   for (const polygon of polygons) {
     const flat: number[] = [];
@@ -279,12 +285,19 @@ export function makeTile(polygons: Polygon[], box: Box, relativeTolerance = DEFA
         const b = start + ((i + 1) % count);
         const ax = flat[a * 2]!, ay = flat[a * 2 + 1]!, bx = flat[b * 2]!, by = flat[b * 2 + 1]!;
         const border = (ax === bx && (ax === 0 || ax === TILE_EXTENT)) || (ay === by && (ay === 0 || ay === TILE_EXTENT));
-        if (!border) coast.push(base + a, base + b);
+        if (border) continue;
+        let bank: 0 | 1 | 2 = 0;
+        if (bankAt) {
+          // Wasser liegt in Laufrichtung rechts
+          const length = Math.hypot(bx - ax, by - ay);
+          bank = bankAt(box.west + ((ax + bx) / 2 / TILE_EXTENT) * size - ((by - ay) / length) * off, box.north + ((ay + by) / 2 / TILE_EXTENT) * size + ((bx - ax) / length) * off);
+        }
+        coast[bank].push(base + a, base + b);
       }
     }
   }
   if (!triangles.length) return null;
-  return { points: Uint16Array.from(points), triangles: Uint16Array.from(triangles), coast: Uint16Array.from(coast) };
+  return { points: Uint16Array.from(points), triangles: Uint16Array.from(triangles), coast: Uint16Array.from(joinBanks(...coast)) };
 }
 
 /** Feiner teilt niemand auf: 1024 Zweige sind klein genug, um einzelne neu zu bauen, und groß genug für mehrere Kerne. */
@@ -312,7 +325,10 @@ type Visit = (stage: number, column: number, row: number, coarse: Polygon[], fin
 
 /** Beschneidet beide Quellen auf eine Kachel. Immer Stufe für Stufe von oben, sonst weichen Schnittpunkte im letzten Bit ab. */
 function clipSources(options: PartOptions, stage: number, box: Box, coarse: Polygon[], fine: Polygon[]): [Polygon[], Polygon[]] {
-  return [stage <= options.coarseStage || !options.hasFine ? clipPolygons(coarse, box) : [], options.hasFine ? clipPolygons(fine, box) : []];
+  let land = options.hasFine ? clipPolygons(fine, box) : [];
+  // Einmal, an der ersten feinen Stufe. Alles darunter kommt aus dem Ergebnis
+  if (stage === options.coarseStage + 1 && touchesWater(options.water, box)) land = subtractWater(land, options.water, box);
+  return [stage <= options.coarseStage || !options.hasFine ? clipPolygons(coarse, box) : [], land];
 }
 
 /** Mit `built` endet der Weg an der Teilungsstufe, dort gilt das Ergebnis der Zweige. */
@@ -337,7 +353,7 @@ function visitor(options: PartOptions, entries: MapEntry[], write: BuildOptions[
     // Nur Abkürzungen: Ohne sie käme unten aus den Kindern dasselbe heraus. Über den Zweigen fehlt die feine Quelle dafür
     if (!built) {
       if (!own.length && !pending.length) return TileState.Water;
-      if (ownLand && (!(hasFine && !useFine && limit > options.coarseStage) || coversBox(pending, box))) return TileState.Land;
+      if (ownLand && (!(hasFine && !useFine && limit > options.coarseStage) || (coversBox(pending, box) && !touchesWater(options.water, box)))) return TileState.Land;
     }
 
     const children: MapEntry['children'] = [TileState.Coarser, TileState.Coarser, TileState.Coarser, TileState.Coarser];
@@ -350,7 +366,7 @@ function visitor(options: PartOptions, entries: MapEntry[], write: BuildOptions[
         children[c] = visit(stage + 1, cc, cr, ...clipSources(options, stage + 1, cb, coarse, fine));
       }
     }
-    const tile = own.length && !ownLand ? makeTile(own, box, options.tolerance) : null;
+    const tile = own.length && !ownLand ? makeTile(own, box, options.tolerance, useFine && touchesWater(options.water, box) ? banksOf(options.water, box) : undefined) : null;
     const uniform = ownLand ? TileState.Land : TileState.Water;
     // Nach dem Vereinfachen ist nichts übrig, und darunter gibt es auch nichts anderes
     if (!tile && children.every((s) => s === uniform || s === TileState.Coarser)) return uniform;

@@ -126,6 +126,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Ship
 | [Einrichten und testen](details/einrichten.md) | Level, Karte, Ozean und Schiff Schritt für Schritt, Prüfliste, Fehlersuche |
 | [Gelände](details/gelaende.md) | Berge, Strände, Klippen, Material, Leistung |
 | [Kartendaten](details/kartendaten.md) | Pakete bauen: Reviere, ganze Welt, Größen, Lizenzen |
+| [Hamburg und Elbe](details/hamburg.md) | Revier mit Fluss, Hafen und Kanälen: Orte, Engstellen, Grenzen |
 | [Testkarte](details/testkarte.md) | im Spiel einen Ort anklicken und dorthin teleportieren |
 | [Zonen](details/zonen.md) | Weltkarte in der App, Schiffe in Zonen spawnen |
 | [Umlauf bei 180°](details/umlauf.md) | was versetzt wird, eigene Klassen anschließen, Grenzen |
@@ -138,6 +139,6 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Ship
 
 - Wassertiefen (GEBCO) und Seezeichen (OpenSeaMap) als weitere Ebenen, das Format hat dafür Platz
 - Häfen, Orte und Bäume automatisch dort, wo sie hinpassen. `GetGroundAt` liefert dafür Neigung und Abstand zum Wasser
-- Flüsse und Seen
+- Weitere Flüsse und Seen, bisher gibt es die [Elbe bis Hamburg](details/hamburg.md)
 
 </details>

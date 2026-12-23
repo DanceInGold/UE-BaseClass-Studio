@@ -9,6 +9,7 @@ flowchart LR
     NE[(Natural Earth<br/>grob, weltweit)] --> B
     OSM[(OpenStreetMap<br/>fein)] --> B[Tools › Weltkarte installieren]
     AWS[(Terrain Tiles<br/>Höhen)] --> B
+    WW[(Wasserwege<br/>Elbe und Hafen, liegt bei)] --> B
     B --> P[("World.bcsmap<br/>im Projekt")]
     P --> W[🌍 Weltsystem]
     P -. "Genauere Karte" .-> A[App › Weltkarte]
@@ -16,7 +17,7 @@ flowchart LR
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class B self
-    class NE,OSM,AWS,P,W,A s
+    class NE,OSM,AWS,WW,P,W,A s
 ```
 
 ## Im Editor installieren
@@ -30,6 +31,7 @@ flowchart LR
 | Grobe Weltkarte | 10 MB | grob, bis Stufe 6 | nichts, liegt bei |
 | Ganze Welt genau | 930 MB | überall bis Stufe 12 | 50 s, 6 GB Arbeitsspeicher |
 | + Deutsche Bucht, empfohlen zum Entwickeln | 16 MB | dort bis Stufe 15 | 10 s |
+| + [Hamburg und Elbe](hamburg.md) | 12 MB | dort bis Stufe 15 | 7 s |
 | + Ärmelkanal | 32 MB | dort bis Stufe 15 | 10 s |
 | + Mittelmeer | 133 MB | dort bis Stufe 15 | 15 s |
 | + Nordsee | 173 MB | dort bis Stufe 15 | 15 s |
@@ -65,6 +67,7 @@ Fertige Teile bleiben liegen, gerechnet wird nur, was fehlt.
 |---|---|---|---|---|
 | grob, immer dabei | 9,8 km | 6 MB | nichts | nichts |
 | fein: Deutsche Bucht | 150 m | 2 MB | 35 MB | 5 s |
+| fein: Hamburg und Elbe | 150 m | 1 MB | 13 MB | 3 s, mit Laden |
 | fein: Ärmelkanal | 150 m | 16 MB | 145 MB | 15 s |
 | fein: Nordsee, Ostsee | 150 m | 80 bis 110 MB | 0,6 bis 0,8 GB | 1 bis 2 min |
 | fein: Mittelmeer | 150 m | 160 MB | 1,3 GB | 2 min |
@@ -93,6 +96,16 @@ Zeiten ohne das Laden. Nordsee, Ostsee und Mittelmeer sind aus der Zahl der Kach
 
 Die Auswahl steht in [`world/map-packages.json`](../../../../world/map-packages.json), der Code des Plugins kennt keine einzelne Karte. Eine neue Option braucht nur `args` für `pnpm world:map build`.
 
+### Einen Fluss ergänzen
+
+OpenStreetMap zählt Flüsse nur bis zur Mündung zur Küste, weiter oben ist die Karte Land. Schiffbare Flüsse und Häfen liegen darum als kleine Dateien in [`world/waterways/`](../../../../world/waterways). Der Kartenbau zieht sie vom Land ab, in jeder Karte mit OpenStreetMap.
+
+| Schritt | Wo |
+|---|---|
+| 1. Grenzen, Hafen und einen Punkt im Fluss eintragen | `AREAS` in [`scripts/world-water.mjs`](../../../../scripts/world-water.mjs) |
+| 2. Wasserflächen holen, braucht Internet | `pnpm world:water <name>` |
+| 3. Datei einchecken | `world/waterways/<name>.json` |
+
 ## Im Terminal bauen
 
 Für eigene Reviere und Stufen, im Repo-Ordner des Tools:
@@ -106,7 +119,7 @@ pnpm world:map install "<Projekt>"                           installieren
 
 | Option für `build` | Wirkung |
 |---|---|
-| `--region <Name>[:Stufe]` | fertige Namen: `deutsche-bucht`, `nordsee`, `ostsee`, `aermelkanal`, `mittelmeer`. Mehrfach möglich |
+| `--region <Name>[:Stufe]` | fertige Namen: `deutsche-bucht`, `hamburg`, `nordsee`, `ostsee`, `aermelkanal`, `mittelmeer`. Mehrfach möglich |
 | `--region "Fidschi:176,-20,180,-15:14"` | eigenes Revier: Westen, Süden, Osten, Norden in Grad, dann die Stufe. Über 180° hinweg zwei Reviere |
 | `--osm-world` | ganze Welt aus OpenStreetMap |
 | `--heights base` | grobe Höhen aus der Grundkarte (Standard), `none` ohne |
@@ -137,7 +150,7 @@ Fehlt eine feine Kachel, gilt die gröbere darüber. Löcher gibt es nicht.
 |---|---|---|
 | [Natural Earth](https://www.naturalearthdata.com/) | gemeinfrei | keine |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright), Küsten von [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/) | ODbL 1.0 | **Im Spiel nennen**, z. B. im Abspann: *© OpenStreetMap contributors*. Wer die Kartendatei weitergibt, gibt sie unter ODbL weiter |
-
+| [Overture Maps](https://docs.overturemaps.org/attribution/), Wasserwege aus OpenStreetMap, `world/waterways/` | ODbL 1.0 | **Im Spiel nennen**: *© OpenStreetMap contributors, Overture Maps Foundation*. Gilt auch für die Dateien im Repo |
 | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Höhen) | je Quelle frei, auch kommerziell, [mit Nennung](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | **Im Spiel nennen**. Den fertigen Text zeigt `pnpm world:map info`, feine Höhen haben einen längeren |
 
 Die Quellen stehen auch im Paket selbst, `pnpm world:map info` zeigt sie.

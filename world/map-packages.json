@@ -21,6 +21,7 @@
       "kind": "many",
       "options": [
         { "id": "deutsche-bucht", "name": "Deutsche Bucht", "description": "Cuxhaven, Helgoland, Nordfriesland. Klein und schnell, gut zum Entwickeln.", "sizeMb": 16, "memoryGb": 0, "needs": ["natural-earth", "osm"], "args": ["--region", "deutsche-bucht"] },
+        { "id": "hamburg", "name": "Hamburg und Elbe", "description": "Die Elbe von der Mündung bis Hamburg, dazu Hafenbecken, Kanäle und Alster.", "sizeMb": 12, "memoryGb": 0, "needs": ["natural-earth", "osm"], "args": ["--region", "hamburg"] },
         { "id": "nordsee", "name": "Nordsee", "description": "Von Dover bis Bergen.", "sizeMb": 173, "memoryGb": 0, "needs": ["natural-earth", "osm"], "args": ["--region", "nordsee"] },
         { "id": "ostsee", "name": "Ostsee", "description": "Von Kiel bis zum Bottnischen Meerbusen.", "sizeMb": 397, "memoryGb": 0, "needs": ["natural-earth", "osm"], "args": ["--region", "ostsee"] },
         { "id": "aermelkanal", "name": "Ärmelkanal", "description": "Von den Scilly-Inseln bis Calais.", "sizeMb": 32, "memoryGb": 0, "needs": ["natural-earth", "osm"], "args": ["--region", "aermelkanal"] },
@@ -32,7 +33,7 @@
       "name": "Gelände",
       "kind": "many",
       "options": [
-        { "id": "feine-hoehen", "name": "Feine Höhen", "description": "Berge, Strände und Klippen der gewählten Reviere genauer, alle 150 m ein Wert. Lädt einmalig dazu: Deutsche Bucht 45 MB, Ärmelkanal 180 MB. Nordsee, Ostsee und Mittelmeer 0,6 bis 1,3 GB, Bauen 1 bis 3 min.", "sizeMb": 15, "memoryGb": 0, "needs": [], "args": ["--heights", "12"], "requires": "regions" }
+        { "id": "feine-hoehen", "name": "Feine Höhen", "description": "Berge, Strände und Klippen der gewählten Reviere genauer, alle 150 m ein Wert. Lädt einmalig dazu: Deutsche Bucht 45 MB, Hamburg 15 MB, Ärmelkanal 180 MB. Nordsee, Ostsee und Mittelmeer 0,6 bis 1,3 GB, Bauen 1 bis 3 min.", "sizeMb": 15, "memoryGb": 0, "needs": [], "args": ["--heights", "12"], "requires": "regions" }
       ]
     }
   ]
