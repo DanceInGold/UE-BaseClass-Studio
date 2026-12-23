@@ -46,6 +46,10 @@ export function resolveSelection(catalog, ids) {
     if (chosen.length > 1) throw new Error(`${g.name}: nur eine davon wählen (${chosen.map((o) => o.id).join(', ')}).`);
     return chosen.length ? chosen : [g.options[0]];
   });
+  for (const o of options) {
+    const group = catalog.groups.find((g) => g.id === o.requires);
+    if (group && !group.options.some((other) => options.includes(other))) throw new Error(`${o.name}: dazu mindestens eins wählen aus „${group.name}“.`);
+  }
   return {
     ids: options.map((o) => o.id),
     name: options.map((o) => o.name).join(' + '),
@@ -65,7 +69,8 @@ export function setupKey(root, choice, rawFiles) {
   }
   const code = join(root, 'packages', 'core', 'dist', 'world');
   for (const f of readdirSync(code).filter((n) => n.endsWith('.js')).sort()) hash.update(readFileSync(join(code, f)));
-  hash.update(readFileSync(join(root, 'scripts', 'world-map.mjs')));
+  // Die groben Höhen kommen aus der Grundkarte
+  for (const f of [['scripts', 'world-map.mjs'], ['world', 'world-base.bcsmap']]) hash.update(readFileSync(join(root, ...f)));
   return hash.digest('hex').slice(0, 16);
 }
 

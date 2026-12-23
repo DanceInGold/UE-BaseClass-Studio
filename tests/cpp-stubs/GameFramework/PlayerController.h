@@ -26,6 +26,7 @@ struct FInputModeUIOnly : public FInputModeDataBase
 class APlayerController : public AController
 {
 public:
+	virtual void GetPlayerViewPoint(FVector& Location, FRotator& Rotation) const {}
 	ULocalPlayer* GetLocalPlayer() const { return nullptr; }
 	void PushInputComponent(UInputComponent* Input) {}
 	bool PopInputComponent(UInputComponent* Input) { return true; }

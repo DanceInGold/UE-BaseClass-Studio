@@ -1,0 +1,78 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ws_heights",
+  "label": "Weltsystem: Höhendaten laden",
+  "beschreibung": "Lädt die Höhen des Geländes aus dem Kartenpaket, im Hintergrund und nur rund um das Schiff. Weltweit liegen grobe Höhen bei, für einzelne Reviere lassen sich feine dazubauen. Je Punkt stehen dort Höhe, Rauheit und wie steil die Küste ist, die feinen Formen rechnet das Gelände daraus. Ohne diesen Baustein oder ohne Höhen in der Karte ist das Land überall etwa gleich hoch.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ws_core",
+    "ws_tiles",
+    "ws_coast"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Jeder Rechner liest seine eigene Kartendatei."
+  },
+  "parameter": [
+    {
+      "key": "budget",
+      "label": "Höhenkacheln im Speicher",
+      "typ": "int",
+      "standard": 256,
+      "min": 16
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesH": [
+      "Async/Future.h"
+    ],
+    "includesCpp": [
+      "Async/Async.h",
+      "HAL/FileManager.h",
+      "Misc/Compression.h",
+      "Serialization/Archive.h"
+    ],
+    "sharedTypes": [
+      {
+        "key": "BcsCachedHeights",
+        "code": "/** Loaded heights with their last use. */\nstruct FBcsCachedHeights\n{\n\tTSharedPtr<const FBcsHeightTile> Heights;\n\tdouble LastUse = 0.0;\n};"
+      }
+    ],
+    "publicProperties": [
+      "/** Uses the heights of the map. Off: all land is about LandHeight high. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Terrain\")\nbool bUseMapHeights = true;",
+      "/** Height tiles that stay in memory, 57 KB each. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"World|Terrain\", meta=(ClampMin=\"16\"), AdvancedDisplay)\nint32 MaxHeightTiles = {{param.budget}};"
+    ],
+    "publicFunctions": [
+      "/** The map file has heights. */\nUFUNCTION(BlueprintPure, Category=\"World|Terrain\")\nbool HasMapHeights() const { return HeightIndex.IsValid() && HeightIndex->Entries.Num() > 0; }"
+    ],
+    "protectedProperties": [
+      "TSharedPtr<const FBcsMapIndex> HeightIndex;",
+      "TFuture<TSharedPtr<FBcsMapIndex>> HeightIndexLoad;",
+      "TMap<uint64, FBcsCachedHeights> HeightCache;",
+      "TMap<uint64, TFuture<TSharedPtr<FBcsHeightTile>>> HeightLoads;",
+      "int32 FailedHeights = 0;"
+    ],
+    "protectedFunctions": [
+      "void UpdateHeights();",
+      "/** The finest heights the map has for a tile, null without any. False while they still load. */\nbool FindHeights(const FBcsMapTile& Tile, TSharedPtr<const FBcsHeightTile>& OutHeights);",
+      "/** Both run on a background thread and touch nothing of the actor. */\nstatic TSharedPtr<FBcsMapIndex> ReadHeightIndex(const FString& Path);",
+      "static TSharedPtr<FBcsHeightTile> ReadHeightTile(const FString& Path, const FBcsMapEntry& Entry);"
+    ],
+    "tick": [
+      "UpdateHeights();"
+    ],
+    "definitions": [
+      "TSharedPtr<FBcsMapIndex> {{Class}}::ReadHeightIndex(const FString& Path)\n{\n\t// Always an answer: a map without heights is an empty list\n\tconst TSharedPtr<FBcsMapIndex> Index = MakeShared<FBcsMapIndex>();\n\tconst TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));\n\tif (!File || File->TotalSize() < 64)\n\t{\n\t\treturn Index;\n\t}\n\tTArray<uint8> Bytes;\n\tBytes.SetNumUninitialized(64);\n\tFile->Serialize(Bytes.GetData(), 64);\n\tint32 MaxStage = 0;\n\tint64 LandCount = 0;\n\tint64 LandOffset = 0;\n\tconst int64 Offset = static_cast<int64>(BcsWorldMath::ReadNumber<uint64>(Bytes, 40));\n\tconst int64 Size = static_cast<int64>(BcsWorldMath::ReadNumber<uint32>(Bytes, 48)) * 24;\n\tif (!BcsWorldMath::ReadHeader(Bytes, MaxStage, LandCount, LandOffset) || Offset < 64 || Size > MAX_int32 || Offset > File->TotalSize() - Size)\n\t{\n\t\treturn Index;\n\t}\n\tBytes.SetNumUninitialized(static_cast<int32>(Size));\n\tFile->Seek(Offset);\n\tFile->Serialize(Bytes.GetData(), Size);\n\tif (!File->IsError())\n\t{\n\t\tBcsWorldMath::ReadEntries(Bytes, Index->Entries);\n\t}\n\treturn Index;\n}",
+      "TSharedPtr<FBcsHeightTile> {{Class}}::ReadHeightTile(const FString& Path, const FBcsMapEntry& Entry)\n{\n\tconst int64 Offset = static_cast<int64>(Entry.Offset);\n\tconst int64 Size = Entry.Size;\n\tconst TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));\n\tif (!File || Size <= 16 || Size > 1000000 || Offset > File->TotalSize() - Size)\n\t{\n\t\treturn nullptr;\n\t}\n\tTArray<uint8> Bytes;\n\tBytes.SetNumUninitialized(static_cast<int32>(Size));\n\tFile->Seek(Offset);\n\tFile->Serialize(Bytes.GetData(), Size);\n\t// Kind of layer, length, samples per edge, three precisions, then zlib\n\tif (File->IsError() || BcsWorldMath::ReadNumber<uint32>(Bytes, 0) != 4 || Bytes[8] != FBcsHeightTile::Samples)\n\t{\n\t\treturn nullptr;\n\t}\n\tTArray<uint8> Planes;\n\tPlanes.SetNumUninitialized(FBcsHeightTile::Samples * FBcsHeightTile::Samples * 4);\n\tif (!FCompression::UncompressMemory(NAME_Zlib, Planes.GetData(), Planes.Num(), Bytes.GetData() + 16, Bytes.Num() - 16))\n\t{\n\t\treturn nullptr;\n\t}\n\tconst TSharedPtr<FBcsHeightTile> Heights = MakeShared<FBcsHeightTile>();\n\tHeights->Tile.Stage = static_cast<int32>(Entry.Key >> 32);\n\tHeights->Tile.Row = static_cast<int32>((Entry.Key >> 16) & 0xFFFF);\n\tHeights->Tile.Column = static_cast<int32>(Entry.Key & 0xFFFF);\n\tif (!BcsTerrain::ReadHeights(Planes, Bytes.GetData() + 9, *Heights))\n\t{\n\t\treturn nullptr;\n\t}\n\treturn Heights;\n}",
+      "void {{Class}}::UpdateHeights()\n{\n\tif (!HeightIndex.IsValid())\n\t{\n\t\tif (!IsMapLoaded())\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tif (!HeightIndexLoad.IsValid())\n\t\t{\n\t\t\tconst FString Path = MapPath;\n\t\t\tHeightIndexLoad = Async(EAsyncExecution::ThreadPool, [Path]()\n\t\t\t{\n\t\t\t\treturn ReadHeightIndex(Path);\n\t\t\t});\n\t\t\treturn;\n\t\t}\n\t\tif (!HeightIndexLoad.IsReady())\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tHeightIndex = HeightIndexLoad.Get();\n\t\tHeightIndexLoad.Reset();\n\t\tif (HeightIndex->Entries.Num() == 0)\n\t\t{\n\t\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: %s has no heights, all land is about %.0f m high. Install the map again, see docs/presets/world.\"), *GetName(), *MapPath, LandHeight / 100.f);\n\t\t}\n\t}\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tfor (auto It = HeightLoads.CreateIterator(); It; ++It)\n\t{\n\t\tif (!It.Value().IsReady())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tFBcsCachedHeights Loaded;\n\t\tLoaded.Heights = It.Value().Get();\n\t\tLoaded.LastUse = Now;\n\t\t// A broken tile stays in the cache as empty, otherwise it would load forever\n\t\tFailedHeights += Loaded.Heights.IsValid() ? 0 : 1;\n\t\tHeightCache.Add(It.Key(), Loaded);\n\t\tIt.RemoveCurrent();\n\t}\n\tif (HeightCache.Num() > MaxHeightTiles)\n\t{\n\t\tTArray<TPair<double, uint64>> Old;\n\t\tfor (const TPair<uint64, FBcsCachedHeights>& Known : HeightCache)\n\t\t{\n\t\t\tif (Now - Known.Value.LastUse > 2.0)\n\t\t\t{\n\t\t\t\tOld.Emplace(Known.Value.LastUse, Known.Key);\n\t\t\t}\n\t\t}\n\t\tOld.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B)\n\t\t{\n\t\t\treturn A.Key < B.Key;\n\t\t});\n\t\tfor (int32 Index = 0; Index < Old.Num() && HeightCache.Num() > MaxHeightTiles; ++Index)\n\t\t{\n\t\t\tHeightCache.Remove(Old[Index].Value);\n\t\t}\n\t}\n}",
+      "bool {{Class}}::FindHeights(const FBcsMapTile& Tile, TSharedPtr<const FBcsHeightTile>& OutHeights)\n{\n\tOutHeights.Reset();\n\tif (!bUseMapHeights)\n\t{\n\t\treturn true;\n\t}\n\tif (!HeightIndex.IsValid())\n\t{\n\t\treturn false;\n\t}\n\tfor (int32 Shift = 0; Shift <= Tile.Stage; ++Shift)\n\t{\n\t\tFBcsMapTile Source;\n\t\tSource.Stage = Tile.Stage - Shift;\n\t\tSource.Column = Tile.Column >> Shift;\n\t\tSource.Row = Tile.Row >> Shift;\n\t\tconst FBcsMapEntry* Entry = HeightIndex->Find(Source.Key());\n\t\tif (!Entry)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (Entry->Size == 0)\n\t\t{\n\t\t\t// The map knows this place and there is nothing but sea\n\t\t\treturn true;\n\t\t}\n\t\tif (FBcsCachedHeights* Known = HeightCache.Find(Entry->Key))\n\t\t{\n\t\t\tKnown->LastUse = GetWorld()->GetTimeSeconds();\n\t\t\tOutHeights = Known->Heights;\n\t\t\treturn true;\n\t\t}\n\t\tif (!HeightLoads.Contains(Entry->Key) && HeightLoads.Num() < MaxTileLoads)\n\t\t{\n\t\t\tconst FString Path = MapPath;\n\t\t\tconst FBcsMapEntry Copy = *Entry;\n\t\t\tHeightLoads.Add(Entry->Key, Async(EAsyncExecution::ThreadPool, [Path, Copy]()\n\t\t\t{\n\t\t\t\treturn ReadHeightTile(Path, Copy);\n\t\t\t}));\n\t\t}\n\t\treturn false;\n\t}\n\treturn true;\n}"
+    ]
+  }
+}

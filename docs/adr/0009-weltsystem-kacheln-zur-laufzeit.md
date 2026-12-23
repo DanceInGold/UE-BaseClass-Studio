@@ -18,7 +18,7 @@ Die ganze Erde soll in einem Level befahrbar sein, im Maßstab 1:1, ohne Ladebil
 ## Folgen
 
 - **Eine Quelle für alles.** Karte, Echo und Küste können nicht auseinanderlaufen.
-- **Klein im Repo.** Nur die Grundkarte (3,9 MB) liegt bei, genaue Pakete baut jeder selbst.
+- **Klein im Repo.** Nur die Grundkarte (10 MB mit Höhen, siehe [ADR 0010](0010-gelaende-aus-groben-hoehen.md)) liegt bei, genaue Pakete baut jeder selbst.
 - **Neue Pflicht für Klassen mit gemerkten Orten.** Ohne `IBcsWorldShift` zeigen sie nach dem Versatz auf die andere Seite der Welt.
 - **Verlass auf große Koordinaten** (Large World Coordinates) bis 20.000 km. Das ist erst nach dem Test in Unreal sicher.
 - **OpenStreetMap verpflichtet** zur Nennung im Spiel.
