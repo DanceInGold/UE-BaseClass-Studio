@@ -22,6 +22,9 @@ struct FVector
 	double X, Y, Z;
 	FVector() : X(0.0), Y(0.0), Z(0.0) {}
 	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
+	FVector operator+(const FVector& V) const { return FVector(X + V.X, Y + V.Y, Z + V.Z); }
+	FVector operator-(const FVector& V) const { return FVector(X - V.X, Y - V.Y, Z - V.Z); }
+	FVector operator*(double Scale) const { return FVector(X * Scale, Y * Scale, Z * Scale); }
 };
 struct FVector2D
 {
