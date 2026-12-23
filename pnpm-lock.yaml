@@ -6,7 +6,17 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      clipper2-ts:
+        specifier: 2.0.1-20
+        version: 2.0.1-20
+      hyparquet:
+        specifier: 1.35.3
+        version: 1.35.3
+      hyparquet-compressors:
+        specifier: 1.1.5
+        version: 1.1.5
 
   app:
     dependencies:
@@ -53,6 +63,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      clipper2-ts:
+        specifier: 2.0.1-20
+        version: 2.0.1-20
       earcut:
         specifier: ^3.3.0
         version: 3.3.0
@@ -376,6 +389,10 @@ packages:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
 
+  clipper2-ts@2.0.1-20:
+    resolution: {integrity: sha512-2NKvWYXEd8Gt1OXw2iEKkjQERhmAhfGwPhLIPFAoEE/wKsEOtG/dxwAE/l5SiwtpsRIvGSNMctly5n3vkSfHiw==}
+    engines: {node: '>=14.0.0'}
+
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
@@ -415,6 +432,18 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  fzstd@0.1.1:
+    resolution: {integrity: sha512-dkuVSOKKwh3eas5VkJy1AW1vFpet8TA/fGmVA5krThl8YcOVE/8ZIoEA1+U1vEn5ckxxhLirSdY837azmbaNHA==}
+
+  hyparquet-compressors@1.1.5:
+    resolution: {integrity: sha512-l34Dsd9rRxt99WBhZxPagGi54TQgURA2VrMqqOmEByPAlEE1PciAUUZ1QiaSAS/PNDBJ50rcOfrHXGrTaq7MKw==}
+
+  hyparquet@1.35.3:
+    resolution: {integrity: sha512-iBBq9l7g5oVRDO7y9x0/Sst8/hcH3NSNuJ2lsIiDDasi3eRFsKK89pjv6gDjZSShWsHjdH7MW0HjtqvXZyRWRQ==}
+
+  hysnappy@1.1.1:
+    resolution: {integrity: sha512-/V9XcN2NtRyWjR4LYMfvnvasVVF8jbT/ej0eofBQjZel91E3D813FQ3mQC6gDSMMTCq/FJh28XHeyqr3I/oBRw==}
 
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
@@ -837,6 +866,8 @@ snapshots:
 
   chai@6.3.0: {}
 
+  clipper2-ts@2.0.1-20: {}
+
   csstype@3.2.4: {}
 
   detect-libc@2.1.2: {}
@@ -861,6 +892,17 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  fzstd@0.1.1: {}
+
+  hyparquet-compressors@1.1.5:
+    dependencies:
+      fzstd: 0.1.1
+      hysnappy: 1.1.1
+
+  hyparquet@1.35.3: {}
+
+  hysnappy@1.1.1: {}
 
   json-schema-traverse@1.0.0: {}
 

@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "ws_map",
   "label": "Weltsystem: Testkarte zum Teleportieren",
-  "beschreibung": "Weltkarte über dem ganzen Bild zum Testen: verschieben, zoomen, einen Ort auf See anklicken, und das Schiff steht mit allen an Bord dort. Dazu benannte Orte wie Cuxhaven oder Gibraltar, die du im Blueprint ergänzen kannst. Öffnen mit bcs.<Kurzname>.Map oder ToggleWorldMap. Nicht in Shipping-Builds.",
+  "beschreibung": "Weltkarte über dem ganzen Bild zum Testen: verschieben, zoomen, einen Ort auf See anklicken, und das Schiff steht mit allen an Bord dort. Dazu benannte Orte wie Cuxhaven, Hamburg oder Gibraltar, die du im Blueprint ergänzen kannst. Öffnen mit bcs.<Kurzname>.Map oder ToggleWorldMap. Nicht in Shipping-Builds.",
   "gruppe": "thema",
   "grundtypen": [
     "Actor"
@@ -62,7 +62,7 @@
       "void OpenWorldMap();\nvoid CloseWorldMap();\n/** Moves the ship to the place that was clicked. */\nvoid JumpToMapPlace();"
     ],
     "ctor": [
-      "MapPlaces.Add(TEXT(\"Cuxhaven\"), FVector2D(53.885, 8.7));\nMapPlaces.Add(TEXT(\"Helgoland\"), FVector2D(54.165, 7.89));\nMapPlaces.Add(TEXT(\"Gibraltar\"), FVector2D(36.0, -5.6));\nMapPlaces.Add(TEXT(\"180 degrees\"), FVector2D(-17.0, 179.9));\nMapPlaces.Add(TEXT(\"Pack ice\"), FVector2D(79.5, 0.0));\nMapPlaces.Add(TEXT(\"World origin\"), FVector2D(0.02, 0.02));"
+      "MapPlaces.Add(TEXT(\"Cuxhaven\"), FVector2D(53.885, 8.7));\nMapPlaces.Add(TEXT(\"Hamburg\"), FVector2D(53.5437, 9.955));\nMapPlaces.Add(TEXT(\"Helgoland\"), FVector2D(54.165, 7.89));\nMapPlaces.Add(TEXT(\"Gibraltar\"), FVector2D(36.0, -5.6));\nMapPlaces.Add(TEXT(\"180 degrees\"), FVector2D(-17.0, 179.9));\nMapPlaces.Add(TEXT(\"Pack ice\"), FVector2D(79.5, 0.0));\nMapPlaces.Add(TEXT(\"World origin\"), FVector2D(0.02, 0.02));"
     ],
     "endPlay": [
       "CloseWorldMap();"

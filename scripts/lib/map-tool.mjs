@@ -8,7 +8,7 @@ import { TOOL_FILE } from './map-setup.mjs';
 
 export const MAP_TOOL_DIR = join('Resources', 'WorldMap');
 
-/** Relativ zum Repo. earcut ist die einzige Abhängigkeit von packages/core/src/world. */
+/** Relativ zum Repo. earcut und clipper2-ts sind die einzigen Abhängigkeiten von packages/core/src/world. */
 const PARTS = [
   ['scripts', 'world-map.mjs'],
   ['scripts', 'lib', 'map-download.mjs'],
@@ -18,9 +18,11 @@ const PARTS = [
   ['scripts', 'lib', 'map-worker.mjs'],
   ['packages', 'core', 'package.json'],
   ['packages', 'core', 'dist', 'world'],
+  ['packages', 'core', 'node_modules', 'clipper2-ts'],
   ['packages', 'core', 'node_modules', 'earcut'],
   ['world', 'world-base.bcsmap'],
   ['world', 'map-packages.json'],
+  ['world', 'waterways'],
 ];
 
 export function copyMapTool(root, pluginDir) {

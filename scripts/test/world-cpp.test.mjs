@@ -51,7 +51,7 @@ function build() {
 }
 const exe = build();
 const skip = exe ? false : 'kein C++-Compiler';
-const ask = (lines) => execFileSync(exe, [mapFile], { input: `${lines.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split(/\r?\n/);
+const ask = (lines, map = mapFile) => execFileSync(exe, [map], { input: `${lines.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split(/\r?\n/);
 
 /** Feste Zufallsfolge, damit ein Fehlschlag wiederholbar ist. */
 function random(seed) {
@@ -304,6 +304,48 @@ test('Gelände ohne Höhendaten und offenes Meer', { skip }, () => {
   assert.ok(flat.maxHeight > 500 && flat.maxHeight < 6000, `ohne Höhen etwa so hoch wie LandHeight: ${flat.maxHeight}`);
   const [sea] = terrain([tileOf(40, -40, 14)]);
   assert.equal(sea.vertices, 0);
+});
+
+test('Hafen: tief bis an die Kaimauer, dahinter flach, Nachbarn passen zusammen', { skip }, () => {
+  // Ringsum nur Land, alles Wasser kommt aus world/waterways
+  const [w, s, e, n] = [9.84, 53.5, 10.05, 53.56];
+  const land = [[nodeCore.prepareRing([5, 50, 5, 57, 15, 57, 15, 50, 5, 50])]];
+  const [west, north] = core.geoToUnit(w, n);
+  const [east, south] = core.geoToUnit(e, s);
+  const water = nodeCore.prepareWaterways([JSON.parse(readFileSync(join(root, 'world', 'waterways', 'hamburg.json'), 'utf8'))]);
+  const blobs = [];
+  let at = core.MAP_HEADER_SIZE;
+  const write = (b) => {
+    blobs.push(b);
+    at += b.length;
+    return at - b.length;
+  };
+  const entries = nodeCore.buildPyramid({ coarse: land, fine: land, coarseStage: 7, worldStage: 7, detail: [{ west, east, north, south, stage: 15 }], water, write });
+  const { header, tail } = core.encodeIndex(entries, { name: 'Hamburg', sources: [], worldStage: 7, regions: [] }, at);
+  const file = join(work, 'hamburg.bcsmap');
+  writeFileSync(file, Buffer.concat([header, ...blobs, tail]));
+
+  // Waltershofer Hafen, Köhlbrand, Landungsbrücken, Norderelbe
+  for (const [lat, lon] of [[53.535, 9.905], [53.52, 9.939], [53.5445, 9.967], [53.535, 10.02]]) {
+    const t = tileOf(lat, lon, 16);
+    const [m, right, below] = ask([t, { ...t, column: t.column + 1 }, { ...t, row: t.row + 1 }].map((x) => `terrain ${W} 16 ${x.column} ${x.row} 0 - 0 0 0`), file).map((a) => JSON.parse(a));
+    assert.deepEqual([m.wrongWay, m.badIndex, m.badNormals, m.badBlocks], [0, 0, 0, 0]);
+    let deep = 0;
+    for (const p of [m, right, below]) {
+      p.shore?.forEach((d, i) => {
+        if (d < -1500) {
+          deep++;
+          assert.ok(p.height[i] < -1000, `15 m vor dem Kai nur ${p.height[i]} cm tief`);
+        }
+        if (d > 200 && d < 5000) assert.ok(p.height[i] > 100 && p.height[i] <= 401, `Kai ${p.height[i]} cm hoch`);
+      });
+    }
+    assert.ok(deep > 200, `bei ${lat} ${lon} kaum Wasser`);
+    for (let i = 0; i < SIDE; i++) {
+      if (right.vertices && m.vertices) near(m.height[i * SIDE + SIDE - 1], right.height[i * SIDE], 0.5, `Naht nach Osten bei ${lat} ${lon}`);
+      if (below.vertices && m.vertices) near(m.height[(SIDE - 1) * SIDE + i], below.height[i], 0.5, `Naht nach Süden bei ${lat} ${lon}`);
+    }
+  }
 });
 
 test('Start der Drohne ist am anderen Ende der Welt so ruhig wie am Ursprung', { skip }, () => {

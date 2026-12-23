@@ -55,7 +55,10 @@ export interface LandTile {
   points: Uint16Array;
   /** Drei Punkte je Dreieck, von oben gesehen gegen den Uhrzeigersinn (Norden oben). */
   triangles: Uint16Array;
-  /** Zwei Punkte je Stück Küste, Land liegt in Laufrichtung links. Kachelränder sind keine Küste. */
+  /**
+   * Zwei Punkte je Stück Küste, Land liegt in Laufrichtung links. Kachelränder sind keine Küste. Mit Flüssen oder Häfen steht erst die
+   * Meeresküste, dann das Flussufer, dann der Kai. Dazwischen je ein Stück mit zweimal demselben Punkt als Trenner, siehe `coastBanks`.
+   */
   coast: Uint16Array;
 }
 
@@ -85,6 +88,24 @@ export interface MapInfo {
 /** Sortierschlüssel wie im Verzeichnis. Passt in eine genaue Zahl, weil die Stufe höchstens 16 ist. */
 export function tileKey(stage: number, column: number, row: number): number {
   return stage * 2 ** 32 + row * 65536 + column;
+}
+
+/** Reiht Küstenstücke nach Ufern auf, mit Trennern nur, wenn es welche gibt. */
+export function joinBanks(sea: number[], river: number[], quay: number[]): number[] {
+  return river.length || quay.length ? [...sea, 0, 0, ...river, 0, 0, ...quay] : sea;
+}
+
+/** Ufer je Stück Küste: 0 Meer, 1 Fluss, 2 Kai. Trenner bekommen 255. */
+export function coastBanks(t: LandTile): Uint8Array {
+  const out = new Uint8Array(t.coast.length / 2);
+  let bank = 0;
+  for (let i = 0; i < out.length; i++) {
+    if (t.coast[i * 2] === t.coast[i * 2 + 1]) {
+      bank++;
+      out[i] = 255;
+    } else out[i] = bank;
+  }
+  return out;
 }
 
 export function encodeLandTile(t: LandTile): Uint8Array {
