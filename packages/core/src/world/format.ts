@@ -68,6 +68,10 @@ export interface MapInfo {
   worldStage: number;
   /** Gebiete mit feineren Stufen: Name, Westen, Süden, Osten, Norden in Grad, Stufe. */
   regions: { name: string; bounds: [number, number, number, number]; stage: number }[];
+  /** Auswahl aus world/map-packages.json, wenn `world-map setup` das Paket gebaut hat. */
+  selection?: string[];
+  /** Woraus das Paket gebaut wurde. Gleich: `setup` nimmt es noch einmal, statt neu zu bauen. */
+  setupKey?: string;
 }
 
 /** Sortierschlüssel wie im Verzeichnis. Passt in eine genaue Zahl, weil die Stufe höchstens 16 ist. */

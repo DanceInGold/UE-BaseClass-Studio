@@ -15,7 +15,7 @@
 | **Eigene Klasse** | Die Unterklasse der Base, die dem Nutzer gehört und nie überschrieben wird. |
 | **Grundtyp** | Unreal-Basisklasse: Actor, Actor Component, Scene Component, User Widget. |
 | **Kachel** | Quadratischer Ausschnitt der Weltkarte. Jede Stufe halbiert die Kante, Stufe 0 ist die ganze Welt. |
-| **Kartenpaket** | Datei `*.bcsmap` mit allen Kacheln, gebaut mit `pnpm world:map`. |
+| **Kartenpaket** | Datei `*.bcsmap` mit allen Kacheln, installiert über *Tools › Weltkarte installieren* oder gebaut mit `pnpm world:map`. |
 | **Kontakt** | Actor, den ein Erfassungssystem in Reichweite erfasst hat. Erscheint im Terminal auf der Kontaktkarte. |
 | **Leser** | Klasse, die per „Werte lesen von …“ Daten eines Anbieters oder vorhandener C++-Klassen nutzt. |
 | **Live Coding** | Unreal-Funktion zum Neukompilieren im laufenden Editor. Reicht nicht für neue reflektierte Typen. |

@@ -5,6 +5,7 @@
 
 class FBcsBridgeServer;
 class FBcsCameraVisualizer;
+class FBcsWorldMapSetup;
 class FSpawnTabArgs;
 class SDockTab;
 
@@ -17,9 +18,11 @@ public:
 
 private:
 	TSharedRef<SDockTab> SpawnStatusTab(const FSpawnTabArgs& Args);
+	TSharedRef<SDockTab> SpawnWorldMapTab(const FSpawnTabArgs& Args);
 	void RegisterVisualizers();
 
 	TSharedPtr<FBcsBridgeServer> Server;
 	TSharedPtr<FBcsCameraVisualizer> CameraVisualizer;
+	TSharedPtr<FBcsWorldMapSetup> WorldMapSetup;
 	FDelegateHandle PostEngineInitHandle;
 };

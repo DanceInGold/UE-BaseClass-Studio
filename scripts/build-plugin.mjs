@@ -10,6 +10,7 @@
  * Ablauf:
  *   1. Baut plugin/BaseClassStudio mit Unreal (RunUAT BuildPlugin) nach out/plugin/BaseClassStudio.
  *      Das ist der Weg, auf dem Unreal Plugins auch für die Weitergabe baut: ohne Projekt, nur gegen die Engine.
+ *      Dazu legt es das Kartenskript nach Resources/WorldMap, für das Fenster "Weltkarte installieren".
  *   2. Mit --install: kopiert das gebaute Plugin nach <Projekt>/Plugins/BaseClassStudio.
  *      Der Editor muss dafür geschlossen sein.
  *   3. Mit --test: startet den Editor ohne Fenster im Projekt und lässt die Tests des Plugins laufen.
@@ -28,6 +29,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { findEngine, readProject, runLogged, UnrealSetupError } from './lib/unreal.mjs';
+import { copyMapTool } from './lib/map-tool.mjs';
 import { askRetry, isLockError, isOwnPluginDir, replaceDir, runningEditorPid } from './lib/plugin-install.mjs';
 
 const PLUGIN = 'BaseClassStudio';
@@ -107,6 +109,9 @@ if (installDir) await waitForEditorClosed();
   if (check.status !== 0) fail('Die Quellen des Plugins sind nicht unity-sicher (siehe oben). Erst beheben, dann bauen.');
 }
 
+// Das Fenster "Weltkarte installieren" braucht das Kartenskript im Plugin.
+if (!existsSync(join(root, 'packages', 'core', 'dist', 'world', 'index.js'))) fail('packages/core ist nicht gebaut. Erst: pnpm build:packages', 2);
+
 let engine;
 if (!values['skip-build']) {
   try {
@@ -130,6 +135,7 @@ if (engine) {
     buildLog,
   );
   if (code !== 0) fail(`Der Build des Plugins ist fehlgeschlagen (Exit ${code}). Log: ${buildLog}`);
+  copyMapTool(root, packageDir);
   console.log(`\nPlugin gebaut: ${packageDir}`);
 }
 
@@ -155,6 +161,7 @@ if (installDir) {
       if (!(await askRetry('Nochmal versuchen?'))) fail('Abgebrochen. Den alten Stand des Plugins hat das Skript nicht angefasst.');
     }
   }
+  if (!engine) copyMapTool(root, installDir);
   console.log(
     engine
       ? 'Fertig. Beim nächsten Start des Editors ist das Plugin geladen: Menü Tools, Eintrag BaseClass Studio.'
