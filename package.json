@@ -11,7 +11,7 @@
     "build": "pnpm -r run build",
     "build:packages": "pnpm --filter @bcs/core --filter @bcs/protocol --filter @bcs/mock-plugin run build",
     "typecheck": "pnpm build:packages && pnpm -r run typecheck",
-    "test": "pnpm build:packages && pnpm -r run test && node --test scripts/test/unity-check.test.mjs scripts/test/engine-names.test.mjs scripts/test/bridge-lifetime.test.mjs scripts/test/plugin-install.test.mjs scripts/test/preset-docs.test.mjs scripts/test/terminal-texts.test.mjs scripts/test/terminal-exchange.test.mjs scripts/test/effects.test.mjs scripts/test/unreal.test.mjs scripts/test/world-cpp.test.mjs",
+    "test": "pnpm build:packages && pnpm -r run test && node --test scripts/test/unity-check.test.mjs scripts/test/engine-names.test.mjs scripts/test/bridge-lifetime.test.mjs scripts/test/plugin-install.test.mjs scripts/test/preset-docs.test.mjs scripts/test/terminal-texts.test.mjs scripts/test/terminal-exchange.test.mjs scripts/test/effects.test.mjs scripts/test/unreal.test.mjs scripts/test/world-cpp.test.mjs scripts/test/map-setup.test.mjs",
     "validate:presets": "node packages/core/dist/cli.js validate",
     "bcs": "node packages/core/dist/cli.js",
     "dev": "pnpm --filter @bcs/app run dev",
@@ -21,7 +21,7 @@
     "check:cpp": "node scripts/check-unity.mjs && node scripts/check-cpp-syntax.mjs",
     "check:unity": "node scripts/check-unity.mjs",
     "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs",
-    "build:plugin": "node scripts/build-plugin.mjs",
+    "build:plugin": "pnpm --silent --filter @bcs/core build && node scripts/build-plugin.mjs",
     "unreal": "node scripts/unreal.mjs",
     "world:map": "pnpm --silent --filter @bcs/core build && node scripts/world-map.mjs"
   }

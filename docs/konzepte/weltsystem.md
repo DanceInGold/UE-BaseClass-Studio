@@ -105,7 +105,7 @@ Getroffen ohne Rückfrage, alle an einer Stelle änderbar.
 | Seemeile (E-2) | 1852 m der Ebene | `bTrueNauticalMiles` |
 | Umlauf (E-4) | alles im selben Bild versetzen, 50 km hinter 180° | `WrapMargin`, Baustein `ws_wrap` |
 | Grenze im Norden und Süden (E-5) | Packeis bei 80° | `IceLatitude` |
-| Feinheit (E-6) | im Repo grob bis Stufe 6, Reviere bis 15, weltweit 12. Das Weltpaket (930 MB) liegt nicht im Repo | `pnpm world:map build` |
+| Feinheit (E-6) | im Repo grob bis Stufe 6, Reviere bis 15, weltweit 12. Das Weltpaket (930 MB) liegt nicht im Repo | *Tools › Weltkarte installieren* oder `pnpm world:map build` |
 | Spieler (E-7) | Einzelspieler | – |
 | Wassertiefen und Seezeichen (E-8) | später, im Format vorbereitet | neue Ebene in `format.ts` |
 | Land (E-9) | flach, 15 m hoch, mit Steilkante | `LandHeight` |
