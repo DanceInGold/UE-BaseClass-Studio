@@ -62,13 +62,26 @@ Zahlen in Little Endian. Lesen und schreiben: `packages/core/src/world/format.ts
 | Teil | Inhalt |
 |---|---|
 | Kopf, 64 Byte | `BCSMAP01`, Version, Anzahl der Einträge, Lage von Verzeichnis und Beschreibung |
-| Kacheln | je Kachel Ebenen mit Kennung (1 Land, 2 Tiefe und 3 Seezeichen reserviert) |
+| Kacheln | je Kachel Ebenen mit Kennung (1 Land, 4 Höhen, 2 Tiefe und 3 Seezeichen reserviert) |
 | Beschreibung, JSON | Name, Quellen mit Lizenz, weltweite Stufe, Reviere |
 | Verzeichnis, 24 Byte je Eintrag | sortiert nach Stufe, Zeile, Spalte. Zustand der vier Kinder: Wasser, Land, eigener Eintrag, gröbere gilt |
+| Höhen, 24 Byte je Eintrag | zweites Verzeichnis, Ort und Anzahl im Kopf ab Byte 40. Steht dort 0, hat das Paket keine Höhen |
 
 Ganz Wasser und ganz Land stehen nur im Verzeichnis. Darum braucht der größte Teil der Erde keinen Platz.
 
 Landflächen sind fertig in Dreiecke zerlegt, Punkte mit 16 Bit je Achse (Stufe 15: 2 cm). Das Spiel muss nichts mehr triangulieren.
+
+### Höhenkachel
+
+69 × 69 Punkte: 64 Zellen und zwei Punkte Rand, damit jede Kachel ohne Nachbarn auskommt. Je Punkt drei Werte, als Unterschied zum Nachbarn gespeichert und mit zlib gepackt.
+
+| Wert | Bits | Bedeutung |
+|---|:-:|---|
+| Höhe | 16 | Wurzel der Höhe, also am Meer genau und im Gebirge gröber. Nur Land gemittelt |
+| Rauheit | 8 | mittlere Abweichung zwischen den Punkten, daraus wird im Spiel Rauschen |
+| Steilheit | 8 | 0 Strand, 1 Klippe |
+
+Weltweit gibt es nur Stufe 6 (alle 9,8 km ein Punkt), in Revieren zusätzlich Stufe 8 bis 12 (alle 150 m). Warum so: [ADR 0010](../adr/0010-gelaende-aus-groben-hoehen.md).
 
 ## Laden im Spiel
 
@@ -108,7 +121,11 @@ Getroffen ohne Rückfrage, alle an einer Stelle änderbar.
 | Feinheit (E-6) | im Repo grob bis Stufe 6, Reviere bis 15, weltweit 12. Das Weltpaket (930 MB) liegt nicht im Repo | *Tools › Weltkarte installieren* oder `pnpm world:map build` |
 | Spieler (E-7) | Einzelspieler | – |
 | Wassertiefen und Seezeichen (E-8) | später, im Format vorbereitet | neue Ebene in `format.ts` |
-| Land (E-9) | flach, 15 m hoch, mit Steilkante | `LandHeight` |
+| Land (E-9) | echte Höhen, Details erzeugt. Weltweit grob, fein nur in Revieren | `bUseMapHeights`, `--heights` |
+| Höhen auf der gedehnten Karte | wachsen mit, damit Hänge so steil sind wie in echt, höchstens 2,5-fach | `bKeepSlopes` |
+| Umkreis und Feinheit des Landes | 60 km, am Schiff 9,5 m je Zelle | `CoastRadius`, `FinestCoastStage` |
+| Küste der groben Karte | bekommt bis 200 m Buchten, die die Seekarte nicht zeigt | `CoastWiggle` |
+| Größe der Grundkarte | 10 MB, weil Höhen für die ganze Erde drin sind | `BASE_HEIGHT_STAGE` in `scripts/world-map.mjs` |
 | „Im Plugin“ interaktiv betrachten | in der App, mit Knopf im Editor-Plugin ([ADR 0001](../adr/0001-plugin-plus-app.md)) | – |
 | Echte Seekarten-Zonen | Seegebiete aus Natural Earth | andere Quelle in `scripts/world-map.mjs` |
 | Karte an oder aus | an, liegt immer unter den Echos | `bShowChart` |
@@ -119,7 +136,7 @@ Getroffen ohne Rückfrage, alle an einer Stelle änderbar.
 |---|---|---|
 | W Welt und Naht | `ws_core`, `ws_wrap`, `ws_ice` | Wellen springen am Versatz einmal in der Phase |
 | K Koordinaten | `ws_core`, `packages/core/src/world/geo.ts` | – |
-| D Kartendaten | `scripts/world-map.mjs`, `ws_tiles` | Tiefen und Seezeichen nur vorbereitet |
+| D Kartendaten | `scripts/world-map.mjs`, `ws_tiles`, `ws_heights` | Tiefen und Seezeichen nur vorbereitet |
 | R Anzeige | `tc_chart` | Dauer des Bereichswechsels in Unreal messen |
 | U World Partition | `ws_coast`, `ws_ocean` | **Rechengenauigkeit bei 20.000 km und Ozean nur in Unreal prüfbar**, siehe [Prüfliste](../presets/world/details/einrichten.md#4-prüfliste) |
 | N Leistung, Debug, Lizenzen | Budgets, `bcs.WorldSystem.Debug`, [Lizenzen](../presets/world/details/kartendaten.md#lizenzen) | Bildzeiten in Unreal messen |

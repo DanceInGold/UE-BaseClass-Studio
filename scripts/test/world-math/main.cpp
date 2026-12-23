@@ -1,6 +1,7 @@
 // Rechnet mit BcsWorldMath aus dem Baustein ws_core, was scripts/test/world-cpp.test.mjs auf der Standardeingabe fragt.
 #include "unreal-mini.h"
 #include "BcsWorldMath.h"
+#include "BcsTerrain.h"
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -26,6 +27,72 @@ static double AreaOf(const FBcsLandTile& Land)
 		Area -= ((static_cast<double>(B.X) - A.X) * (static_cast<double>(C.Y) - A.Y) - (static_cast<double>(B.Y) - A.Y) * (static_cast<double>(C.X) - A.X)) / 2.0;
 	}
 	return Area;
+}
+
+/** Ein Stück Gelände wie im Spiel, mit den Kacheln ringsum. PlanesFile: entpackte Höhen, vom Test abgelegt. */
+static FBcsTerrainMesh BuildTerrain(std::ifstream& File, const FBcsMapIndex& Index, const FBcsMapTile& Tile, double Width, double CliffBias, const std::string& PlanesFile, const FBcsMapTile& HeightTile)
+{
+	FBcsTerrainJob Job;
+	Job.Tile = Tile;
+	Job.Style.WorldWidth = Width;
+	Job.Style.CliffBias = CliffBias;
+	Job.bCollision = true;
+	std::vector<uint64> Used;
+	for (int32 Number = 0; Number < 9; ++Number)
+	{
+		const int32 Column = Tile.Column + Number % 3 - 1;
+		FBcsMapTile Neighbor;
+		Neighbor.Stage = Tile.Stage;
+		Neighbor.Column = BcsWorldMath::WrapColumn(Column, Tile.Stage);
+		Neighbor.Row = Tile.Row + Number / 3 - 1;
+		const FBcsMapLookup Known = Index.Lookup(Neighbor);
+		FBcsTerrainLand Part;
+		Part.Source = Neighbor;
+		Part.Shift = Column - Neighbor.Column;
+		auto Land = std::make_shared<FBcsLandTile>();
+		if (Known.bPlain)
+		{
+			if (!Known.bLand)
+			{
+				continue;
+			}
+			BcsWorldMath::FillTile(*Land);
+		}
+		else
+		{
+			const FBcsMapEntry* Entry = Known.Path[Known.PathNum - 1];
+			const uint64 Same = Entry->Key ^ (static_cast<uint64>(Part.Shift + (1 << 20)) << 40);
+			bool bKnown = false;
+			for (const uint64 Other : Used)
+			{
+				bKnown = bKnown || Other == Same;
+			}
+			if (bKnown)
+			{
+				continue;
+			}
+			Used.push_back(Same);
+			Part.Source.Stage = static_cast<int32>(Entry->Key >> 32);
+			Part.Source.Row = static_cast<int32>((Entry->Key >> 16) & 0xFFFF);
+			Part.Source.Column = static_cast<int32>(Entry->Key & 0xFFFF);
+			BcsWorldMath::ReadLand(ReadBytes(File, Entry->Offset, Entry->Size), *Land);
+			Job.CoastStage = FMath::Min(Job.CoastStage, Part.Source.Stage);
+		}
+		Part.Land = TSharedPtr<const FBcsLandTile>(Land);
+		Job.Lands.Add(Part);
+	}
+	if (PlanesFile != "-")
+	{
+		std::ifstream Planes(PlanesFile, std::ios::binary);
+		const TArray<uint8> Precision = ReadBytes(Planes, 0, 3);
+		auto Heights = std::make_shared<FBcsHeightTile>();
+		Heights->Tile = HeightTile;
+		BcsTerrain::ReadHeights(ReadBytes(Planes, 3, FBcsHeightTile::Samples * FBcsHeightTile::Samples * 4), Precision.GetData(), *Heights);
+		Job.Heights = TSharedPtr<const FBcsHeightTile>(Heights);
+	}
+	FBcsTerrainMesh Mesh;
+	BcsTerrain::Build(Job, Mesh);
+	return Mesh;
 }
 
 int main(int Count, char** Values)
@@ -128,6 +195,76 @@ int main(int Count, char** Values)
 				Far = FMath::Max(Far, FMath::Sqrt(A.X * A.X + A.Y * A.Y));
 			}
 			std::printf("%d %.9g %.9g\n", Polygon.Num(), Area, Far);
+		}
+		else if (Command == "heights")
+		{
+			// Entpackte Höhen wie im Spiel, dazu ein Wert zwischen den Punkten
+			std::string Name;
+			std::cin >> Name;
+			std::ifstream Planes(Name, std::ios::binary);
+			const TArray<uint8> Precision = ReadBytes(Planes, 0, 3);
+			FBcsHeightTile Heights;
+			const bool bRead = BcsTerrain::ReadHeights(ReadBytes(Planes, 3, FBcsHeightTile::Samples * FBcsHeightTile::Samples * 4), Precision.GetData(), Heights);
+			std::printf("%d", bRead ? 1 : 0);
+			for (int32 Sample = 0; bRead && Sample < Heights.Height.Num(); Sample += 7)
+			{
+				std::printf(" %.9g %.9g %.9g", Heights.Height[Sample], Heights.Relief[Sample], Heights.Cliff[Sample]);
+			}
+			std::printf(" %.9g\n", bRead ? BcsTerrain::SampleHeights(Heights, 10.0, 20.0).Height : 0.0);
+		}
+		else if (Command == "terrain")
+		{
+			// Alles, was der Test über ein Stück Gelände wissen will, als JSON
+			FBcsMapTile Tile;
+			FBcsMapTile HeightTile;
+			double CliffBias = 0.0;
+			std::string Planes;
+			std::cin >> Tile.Stage >> Tile.Column >> Tile.Row >> CliffBias >> Planes >> HeightTile.Stage >> HeightTile.Column >> HeightTile.Row;
+			const FBcsTerrainMesh Mesh = BuildTerrain(File, Index, Tile, Width, CliffBias, Planes, HeightTile);
+			int32 WrongWay = 0;
+			int32 BadIndex = 0;
+			for (int32 Corner = 0; Corner + 2 < Mesh.Triangles.Num(); Corner += 3)
+			{
+				if (Mesh.Triangles[Corner] >= Mesh.Vertices.Num() || Mesh.Triangles[Corner + 1] >= Mesh.Vertices.Num() || Mesh.Triangles[Corner + 2] >= Mesh.Vertices.Num())
+				{
+					++BadIndex;
+					continue;
+				}
+				const FVector& A = Mesh.Vertices[Mesh.Triangles[Corner]];
+				const FVector& B = Mesh.Vertices[Mesh.Triangles[Corner + 1]];
+				const FVector& C = Mesh.Vertices[Mesh.Triangles[Corner + 2]];
+				// Von oben gegen den Uhrzeigersinn, Norden (X) oben, Osten (Y) rechts. Schürzen stehen senkrecht und haben 0
+				WrongWay += (B.Y - A.Y) * (C.X - A.X) - (B.X - A.X) * (C.Y - A.Y) < -1.0 ? 1 : 0;
+			}
+			int32 BadNormals = 0;
+			for (const FVector& Normal : Mesh.Normals)
+			{
+				BadNormals += Normal.Z > 0.0 && FMath::Abs(Normal.X * Normal.X + Normal.Y * Normal.Y + Normal.Z * Normal.Z - 1.0) < 1.0e-9 ? 0 : 1;
+			}
+			int32 BadBlocks = 0;
+			for (const TArray<FVector>& Block : Mesh.Blocks)
+			{
+				bool bGood = Block.Num() == 8;
+				for (int32 Corner = 0; bGood && Corner < 8; Corner += 2)
+				{
+					bGood = Block[Corner].Z >= Block[Corner + 1].Z + 50.0;
+				}
+				BadBlocks += bGood ? 0 : 1;
+			}
+			std::printf("{\"vertices\":%d,\"triangles\":%d,\"wrongWay\":%d,\"badIndex\":%d,\"badNormals\":%d,\"blocks\":%d,\"badBlocks\":%d,\"maxHeight\":%.9g,\"coast\":%d", Mesh.Vertices.Num(), Mesh.Triangles.Num() / 3, WrongWay, BadIndex, BadNormals, Mesh.Blocks.Num(), BadBlocks, Mesh.MaxHeight, Mesh.Coast.Num() / 2);
+			const auto PrintList = [](const char* Name, const TArray<float>& Points)
+			{
+				std::printf(",\"%s\":[", Name);
+				for (int32 Entry = 0; Entry < Points.Num(); ++Entry)
+				{
+					std::printf(Entry > 0 ? ",%.6g" : "%.6g", Points[Entry]);
+				}
+				std::printf("]");
+			};
+			PrintList("height", Mesh.GroundHeight);
+			PrintList("shore", Mesh.GroundShore);
+			PrintList("cliff", Mesh.GroundCliff);
+			std::printf("}\n");
 		}
 		else if (Command == "ice")
 		{

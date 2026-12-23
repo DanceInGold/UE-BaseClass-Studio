@@ -13,5 +13,6 @@ Jede größere Entscheidung bekommt ein kurzes Dokument: Kontext, Entscheidung, 
 | [0007](0007-websocket-server-des-plugins.md) | WebSocket-Server des Plugins aus Unreals eigenem Plugin | angenommen |
 | [0008](0008-effekte-als-blueprint-actors.md) | Effekte als Blueprint-Actors | angenommen |
 | [0009](0009-weltsystem-kacheln-zur-laufzeit.md) | Weltsystem mit Kacheln zur Laufzeit | vorgeschlagen |
+| [0010](0010-gelaende-aus-groben-hoehen.md) | Gelände aus groben Höhen und Rauschen | vorgeschlagen |
 
 Vorlage für neue ADRs: [0000-vorlage.md](0000-vorlage.md)

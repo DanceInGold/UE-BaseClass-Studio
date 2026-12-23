@@ -36,6 +36,7 @@ test('Katalog: ids eindeutig, Befehle gibt es, Quellen sind bekannt', () => {
     assert.ok(o.name && o.description && o.sizeMb > 0, o.id);
     assert.ok(o.args.length || existsSync(join(root, o.ready)), `${o.id}: weder args noch fertiges Paket`);
     for (const n of o.needs) assert.ok(catalog.sources[n], `${o.id}: Quelle ${n} fehlt`);
+    if (o.requires) assert.ok(catalog.groups.some((g) => g.id === o.requires), `${o.id}: Gruppe ${o.requires} fehlt`);
     const at = o.args.indexOf('--region');
     if (at >= 0) assert.match(script, new RegExp(`^  '?${o.args[at + 1]}'?: \\[`, 'm'), `Revier ${o.args[at + 1]} kennt world-map.mjs nicht`);
   }
@@ -52,6 +53,9 @@ test('Auswahl: ohne Angabe die erste Karte, Welt und Revier zusammen, zwei Weltk
   assert.equal(both.ready, undefined);
   assert.equal(resolveSelection(catalog, ['nordsee']).ready, undefined);
   assert.throws(() => resolveSelection(catalog, ['grob', 'osm-world']), /nur eine/);
+  // Feine Höhen gibt es nur in Revieren, das muss vor dem großen Download auffallen
+  assert.throws(() => resolveSelection(catalog, ['feine-hoehen']), /Reviere/);
+  assert.deepEqual(resolveSelection(catalog, ['feine-hoehen', 'nordsee']).args, ['--region', 'nordsee', '--heights', '12']);
   assert.throws(() => resolveSelection(catalog, ['mond']), /mond/);
 });
 
@@ -92,7 +96,11 @@ test('Laufende Installation sperrt den Zwischenspeicher, eine abgebrochene nicht
 
   const dead = spawnSync(process.execPath, ['-e', '']).pid;
   writeFileSync(lock, String(dead));
+  const tile = join(cache, 'raw', 'heights', '11', '3', '4.png');
+  mkdirSync(dirname(tile), { recursive: true });
+  writeFileSync(tile, 'x');
   assert.equal(run('clean').status, 0);
+  assert.equal(existsSync(tile), false, 'clean nimmt auch die Höhenkacheln mit');
   assert.equal(existsSync(lock), false);
 });
 
