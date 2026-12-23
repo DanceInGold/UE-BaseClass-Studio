@@ -252,12 +252,12 @@ int main(int Count, char** Values)
 				BadBlocks += bGood ? 0 : 1;
 			}
 			std::printf("{\"vertices\":%d,\"triangles\":%d,\"wrongWay\":%d,\"badIndex\":%d,\"badNormals\":%d,\"blocks\":%d,\"badBlocks\":%d,\"maxHeight\":%.9g,\"coast\":%d", Mesh.Vertices.Num(), Mesh.Triangles.Num() / 3, WrongWay, BadIndex, BadNormals, Mesh.Blocks.Num(), BadBlocks, Mesh.MaxHeight, Mesh.Coast.Num() / 2);
-			const auto PrintList = [](const char* Name, const TArray<float>& Values)
+			const auto PrintList = [](const char* Name, const TArray<float>& Points)
 			{
 				std::printf(",\"%s\":[", Name);
-				for (int32 Entry = 0; Entry < Values.Num(); ++Entry)
+				for (int32 Entry = 0; Entry < Points.Num(); ++Entry)
 				{
-					std::printf(Entry > 0 ? ",%.6g" : "%.6g", Values[Entry]);
+					std::printf(Entry > 0 ? ",%.6g" : "%.6g", Points[Entry]);
 				}
 				std::printf("]");
 			};
