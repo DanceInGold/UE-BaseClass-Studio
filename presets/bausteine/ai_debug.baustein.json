@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ai_debug",
+  "label": "Schiffs-KI: Debug und Konsolenbefehle",
+  "beschreibung": "Zeichnet Zustand, Ziel, geplanten Weg und gesteuerten Kurs, auf Wunsch auch die Seekarte der KI. Log<Kurzname> für Blueprints, Konsole bcs.<Kurzname>.List, .State, .Profile, .Health, .GoTo und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "ai_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Anzeige und Log laufen auf dem eigenen Rechner, die Befehle wirken nur mit Authority."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Draws state, target, planned way and steered course. Also for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes state, target, behavior and course to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid Log{{Short}}() const;",
+      "bool IsDebugOn() const;",
+      "/** For the console. False without a world system. */\nbool MoveToLatLon(double Latitude, double Longitude);"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "void DrawAIDebug();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawAIDebug, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw state, target, planned way and steered course of every {{Short}}. 2 = also the shore and the land it knows.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World || !Item->GetOwner())\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tif (!Filter.IsEmpty() && !Item->GetOwner()->GetName().Contains(Filter))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log state, target, behavior and course of every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.Log{{Short}}();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StateCommand(\n\tTEXT(\"bcs.{{Short}}.State\"),\n\tTEXT(\"bcs.{{Short}}.State <Auto|Idle|Patrol|Approach|Engage|Flee> [ActorFilter]: keep a state, Auto lets the AI decide again.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.State <Auto|Idle|Patrol|Approach|Engage|Flee> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst int64 Value = StaticEnum<EBcsShipAIState>()->GetValueByNameString(Args[0]);\n\tconst bool bAuto = Args[0] == TEXT(\"Auto\");\n\tif (!bAuto && Value == INDEX_NONE)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"bcs.{{Short}}.State does not know %s\"), *Args[0]);\n\t\treturn;\n\t}\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [bAuto, Value, &Args]({{Class}}& Item)\n\t{\n\t\tif (bAuto)\n\t\t{\n\t\t\tItem.ReleaseState();\n\t\t}\n\t\telse\n\t\t{\n\t\t\tItem.ForceState(static_cast<EBcsShipAIState>(Value));\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: state %s\"), *Item.GetOwner()->GetName(), *Args[0]);\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}HealthCommand(\n\tTEXT(\"bcs.{{Short}}.Health\"),\n\tTEXT(\"bcs.{{Short}}.Health <0..1|Auto> [ActorFilter]: let the AI believe in this health, to test when it flees. Auto takes the real one.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Health <0..1|Auto> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float Value = Args[0].IsNumeric() ? FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 1.f) : -1.f;\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [Value]({{Class}}& Item)\n\t{\n\t\tItem.SetTestHealth(Value);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s\"), *Item.GetOwner()->GetName(), Value < 0.f ? TEXT(\"real health\") : *FString::Printf(TEXT(\"believes in %.0f percent health\"), Value * 100.f));\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}GoToCommand(\n\tTEXT(\"bcs.{{Short}}.GoTo\"),\n\tTEXT(\"bcs.{{Short}}.GoTo <Latitude> <Longitude> [ActorFilter]: sail there, around land. Needs the world system.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 2)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.GoTo <Latitude> <Longitude> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst double Latitude = FCString::Atod(*Args[0]);\n\tconst double Longitude = FCString::Atod(*Args[1]);\n\tForEach{{Short}}(World, Args.Num() > 2 ? Args[2] : FString(), [Latitude, Longitude]({{Class}}& Item)\n\t{\n\t\tconst bool bOk = Item.MoveToLatLon(Latitude, Longitude);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s\"), *Item.GetOwner()->GetName(), bOk ? TEXT(\"on the way\") : TEXT(\"no world system, no latitude and longitude\"));\n\t});\n}));\n{{#if has.ai_fight}}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ProfileCommand(\n\tTEXT(\"bcs.{{Short}}.Profile\"),\n\tTEXT(\"bcs.{{Short}}.Profile <Attacker|Cautious|Timid|Patrol> [ActorFilter]: change the behavior while playing.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Profile <Attacker|Cautious|Timid|Patrol> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst int64 Value = StaticEnum<EBcsShipAIProfile>()->GetValueByNameString(Args[0]);\n\tif (Value == INDEX_NONE)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"bcs.{{Short}}.Profile does not know %s\"), *Args[0]);\n\t\treturn;\n\t}\n\tForEach{{Short}}(World, Args.Num() > 1 ? Args[1] : FString(), [Value, &Args]({{Class}}& Item)\n\t{\n\t\tItem.SetProfile(static_cast<EBcsShipAIProfile>(Value));\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: profile %s\"), *Item.GetOwner()->GetName(), *Args[0]);\n\t});\n}));\n{{/if}}\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "bool {{Class}}::MoveToLatLon(double Latitude, double Longitude)\n{\n\tconst IBcsWorldService* Service = FindWorldService();\n\tif (Service)\n\t{\n\t\tMoveTo(BcsWorldMath::ToWorld(FMath::Clamp(Latitude, -80.0, 80.0), Longitude, Service->GetBcsWorldWidth()));\n\t}\n\treturn Service != nullptr;\n}",
+      "void {{Class}}::Log{{Short}}() const\n{\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s%s, %s, health %.0f percent%s\"), *GetNameSafe(GetOwner()), *GetStateName(AIState), bStateForced ? TEXT(\" (forced)\") : TEXT(\"\"), IsBcsEnabled() ? TEXT(\"enabled\") : TEXT(\"DISABLED\"), CurrentHealth * 100.f, TestHealth >= 0.f ? TEXT(\" (test)\") : (HealthSource.IsValid() ? TEXT(\"\") : TEXT(\" (no health component)\")));\n\tconst IBcsShipControl* Ship = Cast<IBcsShipControl>(ShipControl.Get());\n\tif (!Ship)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  NO SHIP MOVEMENT on this actor, it cannot sail\"));\n\t}\n\telse\n\t{\n\t\tconst FBcsShipMotion Motion = Ship->GetBcsShipMotion();\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  %.1f of %.1f kn, needs %.0f m to stop, turning radius %.0f m, %s\"), Motion.Speed / 51.4444, Motion.MaxSpeed / 51.4444, Motion.StopDistance / 100.0, Motion.TurnRadius / 100.0, Ship->IsBcsShipSteeredByPlayer() ? TEXT(\"STEERED BY A PLAYER\") : TEXT(\"steered by the AI\"));\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"  course %.0f, %.0f degrees off the wanted one, free water %.0f m%s%s%s\"), FRotator::ClampAxis(Pilot.Course), Pilot.Deviation, Pilot.Room / 100.0, Pilot.bAvoidsLand ? TEXT(\", around land\") : TEXT(\"\"), Pilot.bGivesWay ? TEXT(\", gives way\") : TEXT(\"\"), Pilot.bAstern ? TEXT(\", ASTERN\") : TEXT(\"\"));\n\tUE_LOG(LogTemp, Display, TEXT(\"  world system %s, chart %s%s, %d turning points%s, %d ships near\"), WorldSystem.IsValid() ? TEXT(\"found\") : TEXT(\"NONE: no check for land\"), Pilot.Chart.Cells.Num() > 0 ? TEXT(\"with land\") : TEXT(\"open sea\"), Pilot.Chart.bLoading ? TEXT(\", map still loads\") : TEXT(\"\"), Pilot.Way.Num(), Pilot.bReachable ? TEXT(\"\") : TEXT(\", GOAL NOT REACHABLE\"), Traffic.Num());\n{{#if has.ai_fight}}\n\tconst UEnum* Profiles = StaticEnum<EBcsShipAIProfile>();\n\tUE_LOG(LogTemp, Display, TEXT(\"  profile %s: notices at %.1f km, comes to %.1f km, flees below %.0f percent to %.1f km\"), *Profiles->GetNameStringByValue(static_cast<int64>(Profile)), Behavior.NoticeDistance / 100000.0, Behavior.CombatDistance / 100000.0, Behavior.FleeBelowHealth * 100.f, Behavior.FleeDistance / 100000.0);\n\tUE_LOG(LogTemp, Display, TEXT(\"  target %s, %.1f km%s, from %s\"), *GetNameSafe(CurrentTarget.Get()), GetTargetDistance() / 100000.0, bTargetInSight ? TEXT(\"\") : TEXT(\", behind land\"), OrderedTarget.IsValid() ? TEXT(\"SetTarget\") : (DetectionSystem.IsValid() ? *DetectionSystem->GetName() : TEXT(\"the ship of the player\")));\n{{/if}}\n{{#if has.ai_patrol}}\n\tUE_LOG(LogTemp, Display, TEXT(\"  patrol %s, %.1f km from home\"), bHasPatrolPlace ? TEXT(\"has a place\") : TEXT(\"without a place\"), GetWay(GetOwner()->GetActorLocation(), HomeLocation).Size() / 100000.0);\n{{/if}}\n#endif\n}",
+      "void {{Class}}::DrawAIDebug()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tconst AActor* Owner = GetOwner();\n\tUWorld* World = GetWorld();\n\tif (!Owner || !World || !IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tconst FVector Place = Owner->GetActorLocation();\n\tconst FVector Up(0.0, 0.0, 2000.0);\n\tFString Text = FString::Printf(TEXT(\"%s\\n%s%s  health %.0f%%\"), *Owner->GetName(), *GetStateName(AIState), bStateForced ? TEXT(\" (forced)\") : TEXT(\"\"), CurrentHealth * 100.f);\n{{#if has.ai_fight}}\n\tif (const AActor* Target = CurrentTarget.Get())\n\t{\n\t\tconst FVector Way = GetWay(Place, Target->GetActorLocation());\n\t\tText += FString::Printf(TEXT(\"\\n%s  %.1f km\"), *Target->GetName(), Way.Size() / 100000.0);\n\t\tDrawDebugLine(World, Place + Up, Place + Way + Up, FColor::Red, false, 0.11f, 0, 100.f);\n\t}\n{{/if}}\n\tText += Pilot.bAstern ? TEXT(\"\\nastern\") : (Pilot.bGivesWay ? TEXT(\"\\ngives way\") : (Pilot.bAvoidsLand ? TEXT(\"\\naround land\") : TEXT(\"\")));\n\tDrawDebugString(World, Place + FVector(0.0, 0.0, 6000.0), Text, nullptr, FColor::White, 0.11f, true);\n\tDrawDebugDirectionalArrow(World, Place + Up, Place + Up + FBcsShipPilot::Direction(Pilot.Course) * FMath::Max(Pilot.Room, 10000.0), 5000.f, Pilot.bAstern ? FColor::Orange : FColor::Green, false, 0.11f, 0, 150.f);\n\tFVector From = Place + Up;\n\tfor (const FVector& Point : Pilot.Way)\n\t{\n\t\tconst FVector To(Point.X, Point.Y, From.Z);\n\t\tDrawDebugLine(World, From, To, FColor::Yellow, false, 0.11f, 0, 150.f);\n\t\tFrom = To;\n\t}\n\tconst FBcsSeaChart& Chart = Pilot.Chart;\n\tif (CVar{{Short}}Debug.GetValueOnGameThread() > 1 && Chart.Cells.Num() > 0)\n\t{\n\t\tfor (int32 Index = 0; Index < Chart.Cells.Num(); ++Index)\n\t\t{\n\t\t\tif (Chart.Cells[Index] != FBcsSeaChart::Free)\n\t\t\t{\n\t\t\t\tFVector Point = Chart.GetPlace(Index / FBcsSeaChart::Size, Index % FBcsSeaChart::Size);\n\t\t\t\tPoint.Z = Place.Z + 1000.0;\n\t\t\t\tDrawDebugPoint(World, Point, 8.f, Chart.Cells[Index] >= FBcsSeaChart::Land ? FColor::Red : FColor::Orange, false, 0.11f);\n\t\t\t}\n\t\t}\n\t}\n#endif\n}"
+    ]
+  }
+}

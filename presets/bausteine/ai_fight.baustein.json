@@ -1,0 +1,126 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ai_fight",
+  "label": "Schiffs-KI: Ziel und Verhalten",
+  "beschreibung": "Sucht ein Ziel über das Erfassungssystem am selben Schiff oder nimmt das Schiff des Spielers. Wie nah das Schiff herankommt, ob es kreist oder den Bug zeigt und ab wie vielen Lebenspunkten es flieht, ist pro Klasse einstellbar. Vier fertige Profile: Angreifer, Vorsichtig, Ängstlich, Patrouille.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "ai_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Läuft auf dem Server. Ohne Erfassungssystem ist das Ziel das Schiff des ersten Spielers."
+  },
+  "parameter": [
+    {
+      "key": "profile",
+      "label": "Verhalten",
+      "typ": "enum",
+      "standard": "Attacker",
+      "optionen": [
+        {
+          "wert": "Attacker",
+          "label": "Angreifer: kommt nah, flieht fast nie"
+        },
+        {
+          "wert": "Cautious",
+          "label": "Vorsichtig: hält Abstand, flieht bei halben Lebenspunkten"
+        },
+        {
+          "wert": "Timid",
+          "label": "Ängstlich: bleibt fern, flieht nach den ersten Treffern"
+        },
+        {
+          "wert": "Patrol",
+          "label": "Patrouille: reagiert erst, wenn man nah kommt"
+        }
+      ]
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bHasTarget",
+      "label": "Hat ein Ziel",
+      "ausdruck": "CurrentTarget.IsValid()"
+    },
+    {
+      "typ": "TObjectPtr<AActor>",
+      "name": "TargetActor",
+      "label": "Ziel",
+      "ausdruck": "CurrentTarget.Get()"
+    },
+    {
+      "typ": "float",
+      "name": "TargetDistance",
+      "label": "Entfernung zum Ziel",
+      "einheit": "cm",
+      "ausdruck": "static_cast<float>(GetTargetDistance())"
+    },
+    {
+      "typ": "bool",
+      "name": "bFleeing",
+      "label": "Flieht",
+      "ausdruck": "AIState == EBcsShipAIState::Flee"
+    }
+  ],
+  "slots": {
+    "includesCpp": [
+      "GameFramework/PlayerController.h",
+      "GameFramework/Pawn.h",
+      "Engine/World.h"
+    ],
+    "publicProperties": [
+      "/** Ready made behavior. Choosing one fills the values below, changing a value makes it Custom. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Behavior\")\nEBcsShipAIProfile Profile = EBcsShipAIProfile::{{param.profile}};",
+      "/** How this class behaves. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Behavior\")\nFBcsShipBehavior Behavior;",
+      "/** Where the target comes from. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Target\")\nEBcsShipAITarget TargetSource = EBcsShipAITarget::Automatic;",
+      "/** Value of the detection system with its selection. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Target\", AdvancedDisplay)\nFName SelectedField = TEXT(\"SelectedTarget\");",
+      "UPROPERTY(BlueprintAssignable, Category=\"AI|Target\")\nFBcsShipAITargetChanged OnAITargetChanged;"
+    ],
+    "publicFunctions": [
+      "/** Takes over the values of a profile, also while playing. */\nUFUNCTION(BlueprintCallable, Category=\"AI|Behavior\")\nvoid SetProfile(EBcsShipAIProfile NewProfile);",
+      "/** Goes for this actor at any distance, until it is lost, dead or ClearTarget is called. */\nUFUNCTION(BlueprintCallable, Category=\"AI|Target\")\nvoid SetTarget(AActor* NewTarget);",
+      "/** Forgets the target from SetTarget and looks for one by itself again. */\nUFUNCTION(BlueprintCallable, Category=\"AI|Target\")\nvoid ClearTarget();",
+      "UFUNCTION(BlueprintPure, Category=\"AI|Target\")\nAActor* GetTarget() const { return CurrentTarget.Get(); }",
+      "/** In the plane, also across 180 degrees. -1 without a target. */\nUFUNCTION(BlueprintPure, Category=\"AI|Target\")\ndouble GetTargetDistance() const;"
+    ],
+    "protectedProperties": [
+      "TWeakObjectPtr<AActor> CurrentTarget;",
+      "TWeakObjectPtr<AActor> OrderedTarget;",
+      "TWeakObjectPtr<const UObject> DetectionSystem;",
+      "TWeakObjectPtr<const UObject> TargetHealth;",
+      "double NextTargetCheck = 0.0;",
+      "double NextDetectionSearch = 0.0;",
+      "/** No land between the ship and its target. */\nbool bTargetInSight = true;",
+      "/** 1: the target stays to port, -1: to starboard. */\ndouble CircleSide = 1.0;",
+      "double NextSideChange = 0.0;"
+    ],
+    "protectedFunctions": [
+      "void UpdateTarget(double Now);",
+      "AActor* FindTarget(double Now);",
+      "AActor* ReadSelection(const UObject* Source, bool& bOutKnown) const;",
+      "void FightOrder(const FVector& Place, double Now, FBcsPilotOrder& OutOrder);",
+      "#if WITH_EDITOR\nvirtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;\n#endif"
+    ],
+    "ctor": [
+      "Behavior = FBcsShipBehavior::FromProfile(Profile);"
+    ],
+    "definitions": [
+      "#if WITH_EDITOR\nvoid {{Class}}::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)\n{\n\tSuper::PostEditChangeProperty(PropertyChangedEvent);\n\tconst FName Changed = PropertyChangedEvent.GetMemberPropertyName();\n\tif (Changed == GET_MEMBER_NAME_CHECKED(ThisClass, Profile))\n\t{\n\t\tSetProfile(Profile);\n\t}\n\telse if (Changed == GET_MEMBER_NAME_CHECKED(ThisClass, Behavior))\n\t{\n\t\tProfile = EBcsShipAIProfile::Custom;\n\t}\n}\n#endif",
+      "void {{Class}}::SetProfile(EBcsShipAIProfile NewProfile)\n{\n\tProfile = NewProfile;\n\tif (NewProfile != EBcsShipAIProfile::Custom)\n\t{\n\t\tBehavior = FBcsShipBehavior::FromProfile(NewProfile);\n\t}\n}",
+      "void {{Class}}::SetTarget(AActor* NewTarget)\n{\n\tOrderedTarget = NewTarget;\n\tNextTargetCheck = 0.0;\n}",
+      "void {{Class}}::ClearTarget()\n{\n\tSetTarget(nullptr);\n}",
+      "double {{Class}}::GetTargetDistance() const\n{\n\tconst AActor* Target = CurrentTarget.Get();\n\treturn Target && GetOwner() ? GetWay(GetOwner()->GetActorLocation(), Target->GetActorLocation()).Size() : -1.0;\n}",
+      "AActor* {{Class}}::ReadSelection(const UObject* Source, bool& bOutKnown) const\n{\n\tconst void* Value = nullptr;\n\tconst FObjectPropertyBase* Selection = CastField<FObjectPropertyBase>(BcsTerminal::FindField(Source, SelectedField, Value));\n\tbOutKnown = Selection && Value;\n\treturn bOutKnown ? Cast<AActor>(Selection->GetObjectPropertyValue(Value)) : nullptr;\n}",
+      "AActor* {{Class}}::FindTarget(double Now)\n{\n\tif (TargetSource == EBcsShipAITarget::None)\n\t{\n\t\treturn nullptr;\n\t}\n\tif (TargetSource != EBcsShipAITarget::PlayerShip)\n\t{\n\t\tbool bKnown = false;\n\t\tif (!DetectionSystem.IsValid() && Now >= NextDetectionSearch)\n\t\t{\n\t\t\tNextDetectionSearch = Now + 5.0;\n\t\t\tfor (const UObject* Source : BcsTerminal::GetSources(GetOwner()))\n\t\t\t{\n\t\t\t\tReadSelection(Source, bKnown);\n\t\t\t\tif (bKnown && Source != this)\n\t\t\t\t{\n\t\t\t\t\tDetectionSystem = Source;\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tif (DetectionSystem.IsValid())\n\t\t{\n\t\t\tAActor* Selected = ReadSelection(DetectionSystem.Get(), bKnown);\n\t\t\t// Without a useful selection Automatic goes on with the ship of the player. Ships of the AI do not fight each other by accident\n\t\t\tif (TargetSource == EBcsShipAITarget::Detection || (Selected && !Selected->FindComponentByClass<{{Class}}>()))\n\t\t\t{\n\t\t\t\treturn Selected;\n\t\t\t}\n\t\t}\n\t\tif (TargetSource == EBcsShipAITarget::Detection)\n\t\t{\n\t\t\treturn nullptr;\n\t\t}\n\t}\n\tconst IBcsWorldService* Service = FindWorldService();\n\tAActor* Ship = Service ? Service->GetBcsShip() : nullptr;\n\tif (!Ship)\n\t{\n\t\tconst APlayerController* Player = GetWorld()->GetFirstPlayerController();\n\t\tShip = Player ? Player->GetPawn() : nullptr;\n\t\twhile (Ship && Ship->GetAttachParentActor())\n\t\t{\n\t\t\tShip = Ship->GetAttachParentActor();\n\t\t}\n\t}\n\treturn Ship;\n}",
+      "void {{Class}}::UpdateTarget(double Now)\n{\n\tif (Now < NextTargetCheck)\n\t{\n\t\treturn;\n\t}\n\tNextTargetCheck = Now + 0.5;\n\tconst FVector Place = GetOwner()->GetActorLocation();\n\tAActor* Known = CurrentTarget.Get();\n\tAActor* Found = OrderedTarget.Get();\n\tif (!Found)\n\t{\n\t\tFound = FindTarget(Now);\n\t\t// Keeps a known target a little longer, and is alert for a minute after a hit\n\t\tconst double Notice = Behavior.NoticeDistance * (Found == Known ? 1.33 : 1.0) * (Now - LastHitTime < 60.0 ? 3.0 : 1.0);\n\t\tif (Found && GetWay(Place, Found->GetActorLocation()).Size() > Notice)\n\t\t{\n\t\t\tFound = nullptr;\n\t\t}\n\t}\n\tif (Found == GetOwner())\n\t{\n\t\tFound = nullptr;\n\t}\n\tif (Found && Found != Known)\n\t{\n\t\tTargetHealth = FindValueSource(Found, DeadField);\n\t}\n\tdouble Dead = 0.0;\n\tif (Found && TargetHealth.IsValid() && BcsTerminal::ReadNumber(TargetHealth.Get(), DeadField, Dead) && Dead != 0.0)\n\t{\n\t\tFound = nullptr;\n\t}\n\tif (Found)\n\t{\n\t\tconst FVector Way = GetWay(Place, Found->GetActorLocation());\n\t\t// A target close to the shore still counts as in sight\n\t\tbTargetInSight = Pilot.Chart.GetWorst(Place, Place + Way) < FBcsSeaChart::Land || Pilot.Chart.Get(Place + Way) >= FBcsSeaChart::Land;\n\t\tif (Found != Known)\n\t\t{\n\t\t\t// Turns to the side that is closer to its course\n\t\t\tconst double Off = FBcsShipPilot::WrapAngle(GetOwner()->GetActorRotation().Yaw - FBcsShipPilot::CourseTo(Place, Place + Way));\n\t\t\tCircleSide = Off < 0.0 ? -1.0 : 1.0;\n\t\t}\n\t}\n\tif (Found != Known)\n\t{\n\t\tCurrentTarget = Found;\n\t\tOnAITargetChanged.Broadcast(Found);\n\t}\n}",
+      "void {{Class}}::FightOrder(const FVector& Place, double Now, FBcsPilotOrder& OutOrder)\n{\n\tconst AActor* Target = CurrentTarget.Get();\n\tif (!Target || (AIState != EBcsShipAIState::Approach && AIState != EBcsShipAIState::Engage && AIState != EBcsShipAIState::Flee))\n\t{\n\t\treturn;\n\t}\n\tconst FVector Way = GetWay(Place, Target->GetActorLocation());\n\tconst FVector There = Place + Way;\n\tconst double Distance = Way.Size();\n\tOutOrder.Speed = Behavior.ApproachSpeed;\n\tif (AIState == EBcsShipAIState::Approach)\n\t{\n\t\tOutOrder.bGoal = true;\n\t\tOutOrder.Goal = There;\n\t\treturn;\n\t}\n\tif (AIState == EBcsShipAIState::Flee)\n\t{\n\t\t// Far away on the other side, around land but not past the target\n\t\tconst double Away = FBcsShipPilot::CourseTo(There, Place);\n\t\tOutOrder.bGoal = true;\n\t\tOutOrder.Goal = Place + FBcsShipPilot::Direction(Away) * FMath::Max(Behavior.FleeDistance, 1000000.0);\n\t\tOutOrder.Threat = There;\n\t\tOutOrder.ThreatRadius = Distance * 0.7;\n\t\tOutOrder.Speed = 1.0;\n\t\treturn;\n\t}\n\tOutOrder.Speed = Behavior.CombatSpeed;\n\tif (Behavior.Tactic == EBcsShipAITactic::BowOn && Distance > Behavior.CombatDistance * 0.6)\n\t{\n\t\tOutOrder.Course = FBcsShipPilot::CourseTo(Place, There);\n\t\tif (Distance < Behavior.CombatDistance)\n\t\t{\n\t\t\tOutOrder.Speed = 0.0;\n\t\t}\n\t\treturn;\n\t}\n\tif (Pilot.bAvoidsLand && FMath::Abs(Pilot.Deviation) > 50.0 && Now >= NextSideChange)\n\t{\n\t\t// The coast is in the way: around the other side\n\t\tCircleSide = -CircleSide;\n\t\tNextSideChange = Now + 30.0;\n\t}\n\tOutOrder.Course = FBcsShipPilot::CircleCourse(Place, There, Behavior.CombatDistance, CircleSide);\n}"
+    ]
+  }
+}

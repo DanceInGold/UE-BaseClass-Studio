@@ -1,6 +1,6 @@
 /**
  * Übersetzt die Rechnung des Weltsystems (BcsWorldMath im Baustein ws_core, BcsTerrain in ws_coast) wirklich und vergleicht sie mit
- * packages/core/src/world. Beide müssen gleich rechnen, sonst stehen Zonen und Küsten im Spiel woanders als in der App.
+ * packages/core/src/world. Dazu fährt der Steuermann der Schiffs-KI (BcsShipPilot in ai_core) über echte Küsten. Weltsystem und App müssen gleich rechnen, sonst stehen Zonen und Küsten im Spiel woanders als in der App.
  * Braucht g++ oder clang++. Ohne Compiler wird der Test übersprungen, die CI hat einen.
  */
 import { test, after } from 'node:test';
@@ -20,7 +20,7 @@ const work = mkdtempSync(join(tmpdir(), 'bcs-world-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
 function build() {
-  for (const [id, key] of [['ws_core', 'BcsWorldMath'], ['ws_coast', 'BcsTerrain']]) {
+  for (const [id, key] of [['ws_core', 'BcsWorldMath'], ['ws_coast', 'BcsTerrain'], ['ai_core', 'BcsShipMotion'], ['ai_core', 'BcsShipPilot']]) {
     const feature = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', `${id}.baustein.json`), 'utf8'));
     const shared = feature.slots.sharedTypes.find((s) => s.key === key);
     writeFileSync(join(work, `${key}.h`), `#pragma once\n${shared.code}\n`);
@@ -29,7 +29,7 @@ function build() {
   writeFileSync(join(work, 'DroneLaunch.h'), `#pragma once\nstatic ${launch.replace('{{Class}}::', '')}\n`);
   const amount = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'sp_core.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::UpdateAmount('));
   writeFileSync(join(work, 'SpawnerAmount.h'), `#pragma once\n${amount.replace('{{Class}}::', 'FSpawnerAmount::')}\n`);
-  for (const f of ['unreal-mini.h', 'main.cpp']) copyFileSync(join(here, 'world-math', f), join(work, f));
+  for (const f of ['unreal-mini.h', 'ship-pilot.h', 'main.cpp']) copyFileSync(join(here, 'world-math', f), join(work, f));
   const exe = join(work, process.platform === 'win32' ? 'world.exe' : 'world');
   const errors = [];
   for (const cxx of [process.env.CXX, 'g++', 'clang++'].filter(Boolean)) {
@@ -332,6 +332,46 @@ test('Spawner: Anzahl bleibt in den Grenzen, Pause, Neustart und Obergrenze', { 
   // Zone verlassen: kein Nachschub. Wieder hinein: aufgefüllt
   const again = run('3 3 0 1 5', '0 on', '10 off', '12 lose', '40 on');
   assert.deepEqual([again[30], again[42]], [2, 3]);
+});
+
+test('Schiffs-KI: läuft an echten Küsten nie auf Grund und kommt um Inseln herum', { skip }, () => {
+  const r = random(5);
+  const voyages = [];
+  for (const [lat, lon] of [...COASTS, [37.6, 24.8], [59.8, 24.0], [44.0, 15.0]]) {
+    for (let i = 0; i < 12; i++) voyages.push([lat + (r() - 0.5) * 0.5, lon + (r() - 0.5) * 0.5, r() * 360, r(), lat + (r() - 0.5) * 0.5, lon + (r() - 0.5) * 0.5, 0.5 + r() * 0.5, 1200]);
+  }
+  // Starts an Land zählen nicht, auch keine so dicht davor, dass das Schiff bei seiner Fahrt nicht mehr drehen kann
+  const runs = ask(voyages.map((v) => `voyage ${W} ${v.join(' ')}`)).map((a) => a.split(' ').map(Number)).map((n, i) => ({ n, v: voyages[i] })).filter(({ n }) => n[0] >= 90000);
+  assert.ok(runs.length > 40, `${runs.length} Fahrten`);
+  for (const { n, v } of runs) assert.ok(n[1] > 10000, `nur ${n[1]} cm bis zur Küste: ${v.join(' ')}`);
+  // Einmal um Gibraltar und um die Spitze von Menorca: der gerade Weg führt über Land
+  for (const a of ask([`voyage ${W} 36.16 -5.32 180 0 36.12 -5.40 0.7 3000`, `voyage ${W} 40.15 3.7 90 0 39.75 4.3 1 9000`])) {
+    const [, shore, left] = a.split(' ').map(Number);
+    assert.ok(shore > 10000 && left <= 50000, a);
+  }
+});
+
+test('Schiffs-KI: dreht dicht vor Land noch ab und kommt aus dem Stand frei', { skip }, () => {
+  // Abstand zum Land voraus in cm und Fahrt: volle Fahrt braucht 600 m, halbe 550 m, aus dem Stand reichen 300 m
+  const r = random(9);
+  const tries = [[80000, 1], [60000, 1], [55000, 0.5], [30000, 0]].flatMap(([ahead, speed]) => [...COASTS, [39.45, 2.65], [36.1, -5.2], [59.8, 24.0], [44.0, 15.0]]
+    .flatMap(([lat, lon]) => [0, 1, 2].map(() => `${lat + (r() - 0.5) * 0.3} ${lon + (r() - 0.5) * 0.3} ${ahead} ${speed}`)));
+  const runs = ask(tries.map((t) => `ashore ${W} ${t}`)).map((a, i) => ({ a, t: tries[i] })).filter(({ a }) => a !== 'none');
+  assert.ok(runs.length > 30, `${runs.length} Versuche`);
+  for (const { a, t } of runs) assert.ok(Number(a.split(' ')[0]) > 3000, `${t}: nur ${a} cm bis zur Küste`);
+  assert.ok(runs.some(({ a }) => a.endsWith(' 1')), 'nie zurück gefahren');
+});
+
+test('Schiffs-KI: mehrere Schiffe halten Abstand zum Ziel und zueinander', { skip }, () => {
+  // Offene See mit stehendem und fahrendem Ziel, mit wenigen und vielen Schiffen, und einmal vor Mallorca
+  const setups = [['40 -40 0 5 80000 1500', 80000], ['40 -40 700 5 80000 1500', 80000], ['40 -40 700 8 80000 1500', 80000], ['40 -40 0 4 250000 1500', 250000], ['39.95 2.75 0 4 120000 1500', 120000]];
+  const answers = ask(setups.map(([setup]) => `fleet ${W} ${setup}`));
+  setups.forEach(([setup, distance], i) => {
+    const [together, mean, shore] = answers[i].split(' ').map(Number);
+    assert.ok(together > 30000, `${setup}: zwei Schiffe nur ${together} cm auseinander`);
+    assert.ok(mean > distance * 0.7 && mean < distance * 1.6, `${setup}: im Mittel ${mean} cm vom Ziel`);
+    assert.ok(shore > 10000, `${setup}: ${shore} cm bis zur Küste`);
+  });
 });
 
 test('Umlauf: der Ozean wandert nur mit UpdateOcean, sonst wird das Wasser nicht neu gebaut', () => {

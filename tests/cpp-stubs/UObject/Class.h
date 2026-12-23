@@ -40,6 +40,7 @@ class UEnum : public UObject
 {
 public:
 	FString GetNameStringByValue(int64) const { return FString(); }
+	int64 GetValueByNameString(const FString&) const { return -1; }
 };
 
 /** In Unreal aus UObject/ReflectedTypeAccessors.h, das Class.h mitbringt. */

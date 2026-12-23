@@ -63,6 +63,7 @@ flowchart LR
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | HELM-Zeile `SYS`, Live-Status, Werteliste lesen `HealthRatio`, `bDead` | `DamagedBelow` am Live-Status |
 | [📟 Anzeige](../display/README.md) | Werte in Textfelder | Quelle in der App |
 | [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | `FallbackZone` für Treffer ohne Zone |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | flieht je nach `HealthRatio`, steht bei `bDead` | `FleeBelowHealth` an der KI |
 | [Systembasis](../_gemeinsam/bausteine.md#systembasis) | verträgt sich nicht mit *Schaden* `sys_health`, die Zonen ersetzen ihn | – |
 
 ## Bausteine

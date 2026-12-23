@@ -28,6 +28,8 @@ class UClass;
 #define GENERATED_BODY(...)
 #define ENABLE_DRAW_DEBUG 1
 #define WITH_EDITOR 1
+/** Wie in Unreal: übersetzt nur, wenn es den Member gibt. */
+#define GET_MEMBER_NAME_CHECKED(ClassName, MemberName) (static_cast<void>(sizeof(&static_cast<ClassName*>(nullptr)->MemberName)), FName(TEXT(#MemberName)))
 #define WITH_EDITORONLY_DATA 1
 #define UE_BUILD_SHIPPING 0
 enum { INDEX_NONE = -1 };
@@ -420,6 +422,8 @@ public:
 	template <typename Predicate> void Sort(Predicate&&) {}
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	void RemoveAt(int32 Index, int32 Count = 1) {}
+	int32 HeapPush(const T&) { return 0; }
+	void HeapPop(T&) {}
 	bool IsValidIndex(int32) const { return true; }
 	T& Last() { return *Data; }
 	const T& Last() const { return *Data; }

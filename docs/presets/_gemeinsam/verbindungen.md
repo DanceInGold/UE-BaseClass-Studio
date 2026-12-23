@@ -51,6 +51,10 @@ flowchart LR
 | Flugzeug | Flugzeugliste | Phase, Tempo, Höhe, Start, Ziel, Entfernung | nichts nötig, findet jedes Flugzeug im Level ([mehr](../terminal_content/details/flugzeugliste.md)) |
 | Weltsystem | Kontaktkarte | Küsten, Packeis, Zonen | nichts nötig, ein Weltsystem im Level reicht ([Seekarte](../terminal_content/details/seekarte.md)) |
 | Weltsystem | Spawner | Zonen, freies Wasser, Schiff des Spielers | nichts nötig, `ZoneSides` und `ZoneIds` am [Spawner](../spawner/README.md) |
+| Weltsystem | Schiffs-KI | Küsten, Zonen, Schiff des Spielers als Ziel | nichts nötig, `TargetSource` an der [Schiffs-KI](../ship_ai/README.md) |
+| Schiffs-KI | Schiffsbewegung | Maschine und Ruder über `IBcsShipControl` | beide am selben Actor |
+| Lebenspunkte | Schiffs-KI | `HealthRatio`, `bDead`: Flucht und Ende | `HealthField`, `DeadField` |
+| Erfassungssystem | Schiffs-KI | `SelectedTarget` als Ziel | `TargetSource`, `SelectedField` |
 | Lebenspunkte | Spawner | `bDead`: zählt nicht mehr als lebend | `DeadValue` |
 | Weltsystem | dein Blueprint | Zone betreten oder verlassen | Events `OnZoneEntered`, `OnZoneLeft` ([Zonen](../world/details/zonen.md)) |
 | jede Klasse mit Ausgaben | Effekt-Komponente | ein Wert mit Bedingung | `Triggers`, `Type` *Value* ([mehr](../effect/details/ausloeser.md)) |
@@ -83,6 +87,7 @@ Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
 |---|---|---|
 | `IBcsInteractable` | Terminal-Platz | `CanBcsInteract`, `BcsInteract`, `GetBcsInteractText` |
 | `IBcsControllable` | Schiffsbewegung | `BeginBcsControl`, `EndBcsControl`, `IsBcsControlled` |
+| `IBcsShipControl` | Schiffsbewegung | `GetBcsShipMotion`, `OrderBcsShip`, `IsBcsShipSteeredByPlayer`, damit eine KI fahren kann |
 | `IBcsTerminalHost` | Terminal | Auswahl, Quellen, Fensterwechsel für die Inhalte |
 | `IBcsTerminalContent` | Terminal-Inhalt | Auffrischen, sichtbar, Tasten |
 | `IBcsTerminalExchange` | jeder Terminal-Inhalt | Actors pro Kanal geben und nehmen ([Datenaustausch](../terminal_content/details/datenaustausch.md)) |

@@ -26,6 +26,7 @@
 | **Schnappschuss** | Stand der Workspace-Analyse als Daten, den die App nutzt. |
 | **Slot** | Stelle in der generierten Klasse, an die ein Baustein Code liefert (Properties, BeginPlay, Tick …). |
 | **Spawner** | Preset, das Actors erscheinen lässt, z. B. Schiffe in einer Zone, und sie wieder entfernt. |
+| **Schiffs-KI** | Preset, das ein Schiff von selbst fährt: Patrouille, Annähern, Abstand halten, Flucht. |
 | **Subobject Data Subsystem** | Unreal-Editor-API zum Lesen und Ändern des Component-Baums eines Blueprints. |
 | **Systembasis** | Bausteine, die jedes Schiffssystem haben kann: Zustand, Energiebedarf, Schaden. |
 | **Terminal** | Bedienpult-Widget aus Modulen (Lage, Kontaktkarte, Übergabe an das Turmsystem, Live-Status), das Werte per Name aus den Komponenten seines Actors liest. |

@@ -23,6 +23,7 @@ public:
 struct FPropertyChangedEvent
 {
 	FProperty* Property = nullptr;
+	FName GetMemberPropertyName() const { return FName(); }
 };
 
 class FProperty : public FField

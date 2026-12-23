@@ -63,6 +63,7 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | das Schiff ist, worauf der Spieler steht oder sitzt, sonst sein Pawn | nichts, sonst `ShipActor` |
 | [🪟 Terminal-Inhalt](../terminal_content/details/seekarte.md) | Seekarte unter den Kontakten | Baustein *Seekarte in der Kontaktkarte* |
 | [🎯 Spawner](../spawner/README.md) | startet in Zonen, fragt nach freiem Wasser | nichts |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | Küsten, Packeis, Zonen, Schiff des Spielers | nichts |
 | [🛸 Drohnenkamera](../drone_camera/README.md), [🧭 Navigation](../nav/README.md), [✈️ Flugzeug](../aircraft/README.md) | ihre gemerkten Orte wandern am Weltrand mit | nichts |
 
 ## Bausteine

@@ -1731,7 +1731,7 @@ describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfig
     const ship = file(r.files, 'Generated/ShipMovementComponentBase.h');
     const shared = file(r.files, 'Generated/BCS_SharedTypes.h');
     expect(station).toContain('public USceneComponent, public IBcsInteractable');
-    expect(ship).toContain('public UActorComponent, public IBcsControllable');
+    expect(ship).toContain('public UActorComponent, public IBcsShipControl, public IBcsControllable');
     expect(shared.match(/class SHIPTEST_API IBcsControllable/g)).toHaveLength(1);
     expect(station).not.toMatch(/#include "ShipMovement|UShipMovementComponent/);
   });

@@ -237,6 +237,11 @@ flowchart LR
     sp_zone[Spawner: Auslöser Zone] --> sp_core
     sp_remove[Spawner: Aufräumen] --> sp_core
     sp_debug[Spawner: Debug und Konsolenbefehle] --> sp_core
+    ai_land[Schiffs-KI: Nicht auf Grund laufen] --> ai_core[Schiffs-KI: Fahren, Zustände und Befehle]
+    ai_traffic[Schiffs-KI: Anderen Schiffen ausweichen] --> ai_core
+    ai_patrol[Schiffs-KI: Patrouille] --> ai_core
+    ai_fight[Schiffs-KI: Ziel und Verhalten] --> ai_core
+    ai_debug[Schiffs-KI: Debug und Konsolenbefehle] --> ai_core
 ```
 
 Pfeil bedeutet „benötigt“.

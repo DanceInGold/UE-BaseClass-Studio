@@ -1,0 +1,32 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ship_ai",
+  "label": "KI für Schiffe",
+  "beschreibung": "Fährt ein Schiff von selbst, zum Beispiel einen Gegner: patrouilliert, kommt auf das Schiff des Spielers zu, hält den eingestellten Abstand und flieht je nach Lebenspunkten. Läuft nicht auf Grund, fährt um Land herum und weicht anderen Schiffen aus. Gehört an denselben Actor wie die Schiffsbewegung und steuert sie über Maschine und Ruder, also auch mit Buoyancy.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "ShipAIComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "ai_core",
+    "ai_land",
+    "ai_traffic",
+    "ai_patrol",
+    "ai_fight",
+    "ai_debug"
+  ],
+  "standardAktiv": [
+    "ai_core",
+    "ai_land",
+    "ai_traffic",
+    "ai_patrol",
+    "ai_fight",
+    "ai_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Entscheidet auf dem Server. Ohne Erfassungssystem ist das Ziel das Schiff des ersten Spielers, und die Bewegung der Schiffe muss ihr Actor replizieren."
+  }
+}
