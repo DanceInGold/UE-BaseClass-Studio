@@ -33,11 +33,11 @@ flowchart LR
 
     subgraph W["🌍 Welt"]
         direction TB
-        wo[🌍 Weltsystem]
+        wo[🌍 Weltsystem] -- "Zonen, freies Wasser" --> spa[🎯 Spawner]
     end
 
     S -- "Kurs, Fahrt, Drohne" --> B
-    W -- "Küsten, Ozean, Zonen" --> S
+    W -- "Küsten, Ozean, Zonen, Gegner" --> S
     W -- Seekarte --> B
     Y -- "Kontakte, Zustand, Kamerabild" --> B
     B -- "Auswahl, Ziel" --> Y
@@ -47,7 +47,7 @@ flowchart LR
     classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
     classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class S,Y,B,L,W grp
-    class crew,station,ship,drone,det,tur,hp,pow,fx,nav,drv,term,cont,disp,apt,air,wo pre
+    class crew,station,ship,drone,det,tur,hp,pow,fx,nav,drv,term,cont,disp,apt,air,wo,spa pre
 ```
 
 Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
@@ -91,6 +91,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🌍 | [**Weltsystem**](world/README.md) | Die ganze Erde in einem Level: echte Küsten, einmal herum ohne Ladebildschirm, Zonen für Freund und Feind, Karte für die [Seekarte](terminal_content/details/seekarte.md) | Actor | 🟡 |
+| 🎯 | [**Spawner für Actors**](spawner/README.md) | Lässt Schiffe erscheinen, z. B. beim Betreten einer Zone: welche, wie viele, wie weit weg. Nie an Land oder am Strand, räumt selbst auf | Actor | 🟡 |
 
 ### ✈️ Flugverkehr
 

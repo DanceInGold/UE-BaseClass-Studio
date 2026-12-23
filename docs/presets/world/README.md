@@ -26,7 +26,7 @@ flowchart LR
     S[🚢 Schiff] -- Position --> W
     W -- "baut" --> K[Gelände, Küste, Packeis]
     W -- "zieht mit" --> O[Ozean, Himmel]
-    W -- "OnZoneEntered" --> B[dein Blueprint<br/>spawnt Schiffe]
+    W -- "Zonen,<br/>freies Wasser" --> B[🎯 Spawner<br/>oder dein Blueprint]
     W -- "IBcsWorldService" --> T[🗺️ Seekarte]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
@@ -47,13 +47,14 @@ flowchart LR
     me -- "Versatz am Weltrand" --> dc[🛸 Drohnenkamera]
     me -- "Versatz am Weltrand" --> nav[🧭 Navigation]
     me -- "Versatz am Weltrand" --> ac[✈️ Flugzeug]
-    me -. "Zone betreten" .-> own[dein Spawner]
+    me -- "Zonen, freies Wasser" --> spa[🎯 Spawner]
+    me -. "Zone betreten" .-> own[dein Blueprint]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class sm,tc,dc,nav,ac partner
+    class sm,tc,dc,nav,ac,spa partner
     class own optional
 ```
 
@@ -61,6 +62,7 @@ flowchart LR
 |---|---|---|
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | das Schiff ist, worauf der Spieler steht oder sitzt, sonst sein Pawn | nichts, sonst `ShipActor` |
 | [🪟 Terminal-Inhalt](../terminal_content/details/seekarte.md) | Seekarte unter den Kontakten | Baustein *Seekarte in der Kontaktkarte* |
+| [🎯 Spawner](../spawner/README.md) | startet in Zonen, fragt nach freiem Wasser | nichts |
 | [🛸 Drohnenkamera](../drone_camera/README.md), [🧭 Navigation](../nav/README.md), [✈️ Flugzeug](../aircraft/README.md) | ihre gemerkten Orte wandern am Weltrand mit | nichts |
 
 ## Bausteine
@@ -69,7 +71,7 @@ flowchart LR
 |---|:-:|---|
 | **Koordinaten und Schiff** `ws_core` | ✓ | `LatLonToWorld`, `WorldToLatLon`, `GetDistanceNm`, `GetBearing`, `GetPositionText`, `GetShortestOffset`, `GetNearestLocation`, `SetShip`, `MoveShipTo`, Ausgaben `Latitude`, `Longitude` |
 | **Umlauf bei 180 Grad** `ws_wrap` | ✓ | versetzt Schiff und bewegliche Objekte im selben Bild, `ShiftActor`, Event `OnWorldWrapped` ([mehr](details/umlauf.md)) |
-| **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
+| **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, für jedes Schiff `CheckSeaPlace` und `CheckSeaWay` ([mehr](../spawner/details/eigene-logik.md#freies-wasser-prüfen)), Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
 | **Gelände und Küsten bauen** `ws_coast` | ✓ | Berge, Strände, Klippen, Kollision aus einfachen Blöcken, `GetGroundAt`, `RebuildCoast`, `SetCoastVisible`, `FindNearestCoast`, `GetCoastPatchCount` ([mehr](details/gelaende.md)) |
 | **Höhendaten laden** `ws_heights` | ✓ | Höhen aus dem Kartenpaket, `HasMapHeights`. Ohne ihn ist das Land überall etwa gleich hoch |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
@@ -112,6 +114,7 @@ flowchart LR
 | `bcs.WorldSystem.Edge [Meter] [Filter]` | Schiff kurz vor den Weltrand setzen (Standard 2000 m), dann nach Osten fahren |
 | `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
 | `bcs.WorldSystem.Zone reload` | Zonendatei neu lesen, nach dem Speichern in der App |
+| `bcs.WorldSystem.Sea [Meter] [Küstenabstand] [Filter]` | Ist hier und in acht Richtungen (Standard 5000 m) Platz für ein Schiff mit Abstand zur Küste (500 m), und ist der Weg frei? Log und Linien: grün frei, rot nicht, gelb lädt noch |
 | `bcs.WorldSystem.Rebuild [Filter]` | Land neu bauen |
 | `bcs.WorldSystem.Ground [Filter]` | Boden an der Kamera und an der nächsten Küste: Höhe, Neigung, Abstand zum Wasser, Strand oder Klippe |
 | `bcs.WorldSystem.Terrain <0\|1> [Filter]` | Land aus- und einblenden, um mit `stat unit` zu messen, was es kostet |

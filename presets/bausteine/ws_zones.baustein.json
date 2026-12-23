@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "ws_zones",
   "label": "Weltsystem: Zonen (Freund und Feind)",
-  "beschreibung": "Liest die Zonen, die du in der Weltkarte der App angelegt hast, aus Content/WorldMap/WorldZones.json: echte Seegebiete und eigene Zeichnungen, jeweils eigenes, neutrales oder feindliches Gebiet. Meldet, wenn das Schiff eine Zone betritt oder verlässt, und sucht darin Orte auf See, zum Beispiel für gegnerische oder freundliche Schiffe.",
+  "beschreibung": "Liest die Zonen, die du in der Weltkarte der App angelegt hast, aus Content/WorldMap/WorldZones.json: echte Seegebiete und eigene Zeichnungen, jeweils eigenes, neutrales oder feindliches Gebiet. Meldet, wenn das Schiff eine Zone betritt oder verlässt, und sucht darin Orte auf See mit Abstand zur Küste, zum Beispiel für gegnerische oder freundliche Schiffe.",
   "gruppe": "thema",
   "grundtypen": [
     "Actor"
@@ -69,12 +69,13 @@
       "/** The zones at a place, the smallest first: an own zone in the North Sea comes before the North Sea. */\nUFUNCTION(BlueprintPure, Category=\"World|Zones\")\nTArray<FBcsWorldZone> GetZonesAt(FVector Location) const;",
       "/** Whose waters are here. The smallest zone decides, without a zone neutral. */\nUFUNCTION(BlueprintPure, Category=\"World|Zones\")\nEBcsZoneSide GetSideAt(FVector Location) const;",
       "/** Changes the side while playing, e.g. after a conquest. The file stays as it is. */\nUFUNCTION(BlueprintCallable, Category=\"World|Zones\")\nbool SetZoneSide(FName Id, EBcsZoneSide Side);",
-      "/** A random place on the sea inside the zone, between both distances from the ship. False if none was found. */\nUFUNCTION(BlueprintCallable, Category=\"World|Zones\")\nbool FindPlaceInZone(FName Id, double MinDistance, double MaxDistance, FVector& OutLocation) const;",
+      "/** A random place on the sea inside the zone, between both distances from the ship and at least ShoreDistance from the coast. False if none was found. Close to a coast the map may still load, then try again a moment later. */\nUFUNCTION(BlueprintCallable, Category=\"World|Zones\")\nbool FindPlaceInZone(FName Id, double MinDistance, double MaxDistance, FVector& OutLocation, double ShoreDistance = 50000.0);",
       "/** Reports entering and leaving zones for this actor too. The ship is always watched. */\nUFUNCTION(BlueprintCallable, Category=\"World|Zones\")\nvoid WatchActor(AActor* Actor);",
       "UFUNCTION(BlueprintCallable, Category=\"World|Zones\")\nvoid UnwatchActor(AActor* Actor);",
       "/** Reads the file again. Returns the number of zones. */\nUFUNCTION(BlueprintCallable, Category=\"World|Zones\")\nint32 LoadZones();",
       "virtual const TArray<FBcsWorldZone>* GetBcsZones() const override { return &Zones; }",
-      "virtual int32 GetBcsZoneRevision() const override { return ZoneRevision; }"
+      "virtual int32 GetBcsZoneRevision() const override { return ZoneRevision; }",
+      "virtual bool IsInBcsZone(const FBcsWorldZone& Zone, const FVector& Location) const override { return IsInZone(Zone, Location); }"
     ],
     "protectedProperties": [
       "/** The smallest first. */\nUPROPERTY(Transient)\nTArray<FBcsWorldZone> Zones;",
@@ -103,7 +104,7 @@
       "TArray<FBcsWorldZone> {{Class}}::GetZonesAt(FVector Location) const\n{\n\tTArray<FBcsWorldZone> Result;\n\tfor (const FBcsWorldZone& Zone : Zones)\n\t{\n\t\tif (IsInZone(Zone, Location))\n\t\t{\n\t\t\tResult.Add(Zone);\n\t\t}\n\t}\n\treturn Result;\n}",
       "EBcsZoneSide {{Class}}::GetSideAt(FVector Location) const\n{\n\tfor (const FBcsWorldZone& Zone : Zones)\n\t{\n\t\tif (IsInZone(Zone, Location))\n\t\t{\n\t\t\treturn Zone.Side;\n\t\t}\n\t}\n\treturn EBcsZoneSide::Neutral;\n}",
       "bool {{Class}}::SetZoneSide(FName Id, EBcsZoneSide Side)\n{\n\tfor (FBcsWorldZone& Zone : Zones)\n\t{\n\t\tif (Zone.Id == Id)\n\t\t{\n\t\t\tZone.Side = Side;\n\t\t\t++ZoneRevision;\n\t\t\tCurrentSide = GetSideAt(ShipLocation);\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
-      "bool {{Class}}::FindPlaceInZone(FName Id, double MinDistance, double MaxDistance, FVector& OutLocation) const\n{\n\tFBcsWorldZone Zone;\n\tif (!FindZone(Id, Zone))\n\t{\n\t\treturn false;\n\t}\n\tconst double Near = FMath::Max(MinDistance, 0.0);\n\tconst double Far = FMath::Max(MaxDistance, Near);\n\tfor (int32 Attempt = 0; Attempt < 128; ++Attempt)\n\t{\n\t\t// The root spreads the places evenly over the ring\n\t\tconst double Angle = FMath::FRandRange(0.0, 2.0 * BcsWorldMath::Pi);\n\t\tconst double Distance = FMath::Sqrt(FMath::FRandRange(Near * Near, Far * Far));\n\t\tconst FVector Place(ShipLocation.X + FMath::Cos(Angle) * Distance, ShipLocation.Y + FMath::Sin(Angle) * Distance, ShipLocation.Z);\n\t\tif (!IsInZone(Zone, Place))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n{{#if has.ws_tiles}}\n\t\tif (IsLandAt(Place))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n{{/if}}\n\t\tOutLocation = Place;\n\t\treturn true;\n\t}\n\treturn false;\n}",
+      "bool {{Class}}::FindPlaceInZone(FName Id, double MinDistance, double MaxDistance, FVector& OutLocation, double ShoreDistance)\n{\n\tFBcsWorldZone Zone;\n\tif (!FindZone(Id, Zone))\n\t{\n\t\treturn false;\n\t}\n\tconst double Near = FMath::Max(MinDistance, 0.0);\n\tconst double Far = FMath::Max(MaxDistance, Near);\n{{#if has.ws_tiles}}\n\tint32 StillLoading = 0;\n{{/if}}\n\tfor (int32 Attempt = 0; Attempt < 128; ++Attempt)\n\t{\n\t\t// The root spreads the places evenly over the ring\n\t\tconst double Angle = FMath::FRandRange(0.0, 2.0 * BcsWorldMath::Pi);\n\t\tconst double Distance = FMath::Sqrt(FMath::FRandRange(Near * Near, Far * Far));\n\t\tconst FVector Place(ShipLocation.X + FMath::Cos(Angle) * Distance, ShipLocation.Y + FMath::Sin(Angle) * Distance, ShipLocation.Z);\n\t\tif (!IsInZone(Zone, Place))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n{{#if has.ws_tiles}}\n\t\tconst EBcsPlaceCheck Check = CheckSeaPlace(Place, ShoreDistance);\n\t\tif (Check == EBcsPlaceCheck::Loading && ++StillLoading >= 16)\n\t\t{\n\t\t\t// Enough places are on their way, more would only fill the queue\n\t\t\treturn false;\n\t\t}\n\t\tif (Check != EBcsPlaceCheck::Free)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n{{/if}}\n\t\tOutLocation = Place;\n\t\treturn true;\n\t}\n\treturn false;\n}",
       "void {{Class}}::WatchActor(AActor* Actor)\n{\n\tif (Actor)\n\t{\n\t\tWatchedActors.AddUnique(Actor);\n\t}\n}",
       "void {{Class}}::UnwatchActor(AActor* Actor)\n{\n\tWatchedActors.Remove(Actor);\n\tZonesOfActors.Remove(Actor);\n}",
       "void {{Class}}::CheckActorZones(AActor* Actor)\n{\n\tif (!Actor)\n\t{\n\t\treturn;\n\t}\n\tconst TArray<FBcsWorldZone> Now = GetZonesAt(Actor->GetActorLocation());\n\tconst TArray<FName> Before = ZonesOfActors.FindOrAdd(Actor);\n\tTArray<FName> Names;\n\tfor (const FBcsWorldZone& Zone : Now)\n\t{\n\t\tNames.Add(Zone.Id);\n\t}\n\tZonesOfActors.Add(Actor, Names);\n\tif (Actor == CurrentShip.Get())\n\t{\n\t\tCurrentZone = Now.Num() > 0 ? Now[0].Id : FName();\n\t\tCurrentSide = Now.Num() > 0 ? Now[0].Side : EBcsZoneSide::Neutral;\n\t}\n\tfor (const FName Id : Before)\n\t{\n\t\tFBcsWorldZone Zone;\n\t\tif (!Names.Contains(Id) && FindZone(Id, Zone))\n\t\t{\n\t\t\tOnZoneLeft.Broadcast(Actor, Zone);\n\t\t}\n\t}\n\tfor (const FBcsWorldZone& Zone : Now)\n\t{\n\t\tif (!Before.Contains(Zone.Id))\n\t\t{\n\t\t\tOnZoneEntered.Broadcast(Actor, Zone);\n\t\t}\n\t}\n}",

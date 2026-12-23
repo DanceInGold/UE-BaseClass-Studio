@@ -1,0 +1,62 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sp_debug",
+  "label": "Spawner: Debug und Konsolenbefehle",
+  "beschreibung": "Zeichnet Mindest- und Höchstentfernung, jeden gespawnten Actor und Orte, deren Karte noch lädt. Log<Kurzname> für Blueprints, Konsole bcs.<Kurzname>.List, .Start, .Stop, .Spawn, .Clear und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "sp_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Anzeige und Log laufen auf dem eigenen Rechner, die Befehle wirken nur mit Authority."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "EngineUtils.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Draws distances, spawned actors and places in question. Also with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes state, amounts and the reasons for refused places to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid Log{{Short}}() const;",
+      "bool IsDebugOn() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "void DrawSpawnerDebug();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawSpawnerDebug, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw distances and spawned actors of every {{Short}}.\"));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log state, amounts and refused places of every {{Short}}.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TActorIterator<{{Class}}> It(World); It; ++It)\n\t{\n\t\tif (Filter.IsEmpty() || It->GetName().Contains(Filter))\n\t\t{\n\t\t\tIt->Log{{Short}}();\n\t\t}\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StartCommand(\n\tTEXT(\"bcs.{{Short}}.Start\"),\n\tTEXT(\"bcs.{{Short}}.Start [ActorFilter]: spawn and refill from now on, also outside of zones.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TActorIterator<{{Class}}> It(World); It; ++It)\n\t{\n\t\tif (Filter.IsEmpty() || It->GetName().Contains(Filter))\n\t\t{\n\t\t\tIt->StartSpawning();\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: started\"), *It->GetName());\n\t\t}\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StopCommand(\n\tTEXT(\"bcs.{{Short}}.Stop\"),\n\tTEXT(\"bcs.{{Short}}.Stop [ActorFilter]: no new ones. In a zone until the ship enters one again.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TActorIterator<{{Class}}> It(World); It; ++It)\n\t{\n\t\tif (Filter.IsEmpty() || It->GetName().Contains(Filter))\n\t\t{\n\t\t\tIt->StopSpawning();\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: stopped\"), *It->GetName());\n\t\t}\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}SpawnCommand(\n\tTEXT(\"bcs.{{Short}}.Spawn\"),\n\tTEXT(\"bcs.{{Short}}.Spawn [Count] [ActorFilter]: spawn this many (1) right away, also outside of zones.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tfor (TActorIterator<{{Class}}> It(World); It; ++It)\n\t{\n\t\tif (Filter.IsEmpty() || It->GetName().Contains(Filter))\n\t\t{\n\t\t\tconst int32 Count = Args.Num() > 0 ? FMath::Clamp(FCString::Atoi(*Args[0]), 1, 100) : 1;\n\t\t\tIt->SpawnNow(Count);\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %d ordered\"), *It->GetName(), Count);\n\t\t}\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ClearCommand(\n\tTEXT(\"bcs.{{Short}}.Clear\"),\n\tTEXT(\"bcs.{{Short}}.Clear [ActorFilter]: remove everything that was spawned.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TActorIterator<{{Class}}> It(World); It; ++It)\n\t{\n\t\tif (Filter.IsEmpty() || It->GetName().Contains(Filter))\n\t\t{\n\t\t\tIt->ClearSpawned();\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: cleared\"), *It->GetName());\n\t\t}\n\t}\n}));\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::Log{{Short}}() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s, %d alive (%d to %d), %d to come, %d wrecks, %d altogether\"), *GetName(), IsSpawning() ? TEXT(\"on\") : TEXT(\"off\"), SpawnedActors.Num(), MinCount, MaxCount, Waiting, Wrecks.Num(), TotalSpawned);\n\tFVector Ship = FVector::ZeroVector;\n\tconst bool bShip = FindShipPlace(Ship);\n\tconst IBcsWorldService* Service = FindWorldService();\n\tUE_LOG(LogTemp, Display, TEXT(\"  world system %s, ship %s, %d classes%s\"), Service ? *GetNameSafe(WorldSystem.Get()) : TEXT(\"NONE: no check for land, no zones\"), bShip ? TEXT(\"found\") : TEXT(\"NOT FOUND\"), SpawnClasses.Num(), PickClass() == INDEX_NONE ? TEXT(\", NOTHING TO SPAWN\") : TEXT(\"\"));\n{{#if has.sp_zone}}\n\tUE_LOG(LogTemp, Display, TEXT(\"  zone %s%s\"), bInZone ? *SpawnZone.ToString() : TEXT(\"none that matches\"), bZoneMuted ? TEXT(\", stopped by hand until the next zone\") : TEXT(\"\"));\n{{/if}}\n\tif (IsSpawning() && Waiting == 0 && Now < RefillAt)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  next refill in %.0f s at the earliest\"), RefillAt - Now);\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"  refused places since the last one: %d too close to others, %d outside of the zone, %d too close to land or ice, %d without free way%s\"), RefusedSpacing, RefusedZone, RefusedShore, RefusedWay, PendingClass != INDEX_NONE ? TEXT(\", map still loads for one\") : TEXT(\"\"));\n\tfor (int32 Index = 0; Index < SpawnClasses.Num(); ++Index)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  class %s, weight %.1f, radius %.0f m\"), *GetNameSafe(SpawnClasses[Index].ActorClass.Get()), SpawnClasses[Index].Weight, GetClassRadius(Index) / 100.0);\n\t}\n\tfor (const AActor* Actor : GetSpawnedActors())\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s, %.1f km from the ship\"), *Actor->GetName(), GetWay(Ship, Actor->GetActorLocation()).Size() / 100000.0);\n\t}\n#endif\n}",
+      "void {{Class}}::DrawSpawnerDebug()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tUWorld* World = GetWorld();\n\tFVector Center = FVector::ZeroVector;\n\tif (!World || !IsDebugOn() || !FindSpawnCenter(Center))\n\t{\n\t\treturn;\n\t}\n\tconstexpr int32 Sides = 48;\n\tfor (const double Distance : { MinDistance, MaxDistance })\n\t{\n\t\tfor (int32 Side = 0; Side < Sides; ++Side)\n\t\t{\n\t\t\tconst double From = 2.0 * BcsWorldMath::Pi * Side / Sides;\n\t\t\tconst double To = 2.0 * BcsWorldMath::Pi * (Side + 1) / Sides;\n\t\t\tDrawDebugLine(World, Center + FVector(FMath::Cos(From) * Distance, FMath::Sin(From) * Distance, 1000.0), Center + FVector(FMath::Cos(To) * Distance, FMath::Sin(To) * Distance, 1000.0), IsSpawning() ? FColor::Green : FColor::White, false, 0.11f, 0, 100.f);\n\t\t}\n\t}\n\tfor (const AActor* Actor : GetSpawnedActors())\n\t{\n\t\tconst FVector Place = Actor->GetActorLocation();\n\t\tDrawDebugLine(World, Place, Place + FVector(0.0, 0.0, 20000.0), FColor::Red, false, 0.11f, 0, 200.f);\n\t\tDrawDebugString(World, Place + FVector(0.0, 0.0, 20000.0), Actor->GetName(), nullptr, FColor::Red, 0.11f, true);\n\t}\n\tif (PendingClass != INDEX_NONE)\n\t{\n\t\tDrawDebugSphere(World, PendingPlace, static_cast<float>(GetClassRadius(PendingClass)), 12, FColor::Yellow, false, 0.11f, 0, 100.f);\n\t}\n#endif\n}"
+    ]
+  }
+}

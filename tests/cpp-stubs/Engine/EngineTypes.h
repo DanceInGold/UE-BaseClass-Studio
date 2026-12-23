@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/HitResult.h"
-enum ECollisionChannel : int { ECC_Visibility = 0, ECC_Camera = 1, ECC_Pawn = 3 };
+enum ECollisionChannel : int { ECC_Visibility = 0, ECC_Camera = 1, ECC_Pawn = 3, ECC_PhysicsBody = 5, ECC_Vehicle = 6 };
 
 /** Wie in Unreal: Mischart beim Zeichnen, z. B. für UCanvas::K2_DrawTexture. */
 enum EBlendMode : int { BLEND_Opaque, BLEND_Masked, BLEND_Translucent, BLEND_Additive };

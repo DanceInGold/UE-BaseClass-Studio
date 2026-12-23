@@ -1,0 +1,43 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sp_sea",
+  "label": "Spawner: Sichere Orte auf See",
+  "beschreibung": "Lässt nur dort etwas erscheinen, wo ein Schiff Platz hat: nicht an Land, nicht am Strand, nicht im Packeis, mit Abstand zur Küste passend zur Größe des Schiffs und auf Wunsch nur mit freiem Weg zur Mitte. Fragt das Weltsystem und wartet, bis die Karte dort geladen ist. Ohne Weltsystem im Level gilt jeder Ort als frei.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "sp_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Prüft nur auf dem Server."
+  },
+  "parameter": [
+    {
+      "key": "shoreDistance",
+      "label": "Abstand zur Küste",
+      "typ": "float",
+      "standard": 50000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "freeWay",
+      "label": "Weg zur Mitte muss frei von Land sein",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Water between the hull and the next coast. The size of the ship is added. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Sea\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble ShoreDistance = {{param.shoreDistance}};",
+      "/** Only where a ship can go straight to the center without touching land. Off: also behind an island. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Sea\")\nbool bNeedFreeWay = {{param.freeWay}};"
+    ]
+  }
+}

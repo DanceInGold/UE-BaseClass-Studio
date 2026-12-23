@@ -156,7 +156,8 @@
       "/** Pieces of land in the world right now. */\nUFUNCTION(BlueprintPure, Category=\"World|Coast\")\nint32 GetCoastPatchCount() const { return CoastMeshes.Num(); }",
       "/** The nearest point of the coast that is built, seen from the ship. False without coast within CoastRadius. */\nUFUNCTION(BlueprintCallable, Category=\"World|Coast\")\nbool FindNearestCoast(FVector& OutLocation) const;",
       "/** The ground at a place: height, slope, distance to the coast, beach or cliff. False at sea and where no land is built yet. */\nUFUNCTION(BlueprintCallable, Category=\"World|Terrain\")\nbool GetGroundAt(FVector Location, FBcsGroundInfo& OutGround) const;",
-      "/** Shows or hides all land, e.g. to measure what it costs. Collision stays. */\nUFUNCTION(BlueprintCallable, Category=\"World|Coast\")\nvoid SetCoastVisible(bool bVisible);"
+      "/** Shows or hides all land, e.g. to measure what it costs. Collision stays. */\nUFUNCTION(BlueprintCallable, Category=\"World|Coast\")\nvoid SetCoastVisible(bool bVisible);",
+      "virtual double GetBcsSeaLevel() const override { return SeaLevel; }"
     ],
     "protectedProperties": [
       "UPROPERTY(Transient)\nTMap<uint64, TObjectPtr<UProceduralMeshComponent>> CoastMeshes;",
