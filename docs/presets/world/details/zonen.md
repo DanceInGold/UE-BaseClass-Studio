@@ -19,6 +19,29 @@ Baustein `ws_zones`. Eine Zone ist ein Gebiet auf See, das einer Seite gehört: 
 
 Im laufenden Spiel übernimmt `bcs.WorldSystem.Zone reload` den neuen Stand.
 
+## Events im Blueprint anschließen
+
+`OnZoneEntered` und `OnZoneLeft` sind Event Dispatcher des Weltsystems. Direkt findest du sie darum nur in **`BP_WorldSystem`**, und sie melden erst etwas, wenn sie gebunden sind.
+
+```mermaid
+flowchart LR
+    B[Event BeginPlay] --> E["Bind Event to<br/>On Zone Entered"] --> L["Bind Event to<br/>On Zone Left"]
+    C1["Custom Event<br/>Actor, Zone"] -. rot .-> E
+    C1 --> P1["Print String<br/>Zone › Name"]
+    C2["Custom Event<br/>Actor, Zone"] -. rot .-> L
+    C2 --> P2["Print String<br/>Zone › Name"]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class B,E,L,C1,C2,P1,P2 s
+```
+
+1. `BP_WorldSystem` öffnen, im *Event Graph* Rechtsklick auf eine leere Stelle, nach `zone entered` suchen, **Assign On Zone Entered** wählen.
+2. Den neuen Bind-Node mit **Event BeginPlay** verbinden.
+3. Am roten Custom Event weiterbauen. `Zone` mit *Break* öffnen: `Id`, `Name`, `Side`.
+4. Dasselbe mit **Assign On Zone Left**.
+
+Liegt die C++-Klasse selbst im Level: Actor markieren, im *Level Blueprint* Rechtsklick › *Create a Reference to …*, vom Pin ziehen und dort **Assign On Zone Entered** suchen.
+
 ## Schiffe spawnen
 
 ```mermaid
@@ -48,7 +71,8 @@ Die Id steht in der App unter dem Namen der Zone. Sie bleibt gleich, auch wenn d
 
 | Problem | Ursache und Abhilfe |
 |---|---|
-| kein Event | `bcs.WorldSystem.List`: Zahl der Zonen und Zone des Schiffs prüfen. 0 Zonen: Datei fehlt im Projekt |
+| `OnZoneEntered` ist nicht zu finden | falsches Blueprint offen: nur in `BP_WorldSystem`, siehe [oben](#events-im-blueprint-anschließen). Fehlt es auch dort, ist der Baustein *Zonen* aus oder das Projekt nicht neu gebaut |
+| kein Event | Bind-Node hängt nicht an *BeginPlay*, oder `bcs.WorldSystem.List`: Zahl der Zonen und Zone des Schiffs prüfen. 0 Zonen: Datei fehlt im Projekt |
 | Event kommt nach dem Start nicht | es kommt beim ersten Prüfen nach `ZoneCheckInterval`. Binde es in *BeginPlay* |
 | Zone in der App geändert, im Spiel nicht | `bcs.WorldSystem.Zone reload` |
 | „Im Projekt liegen andere Zonen“ | jemand hat die Datei geändert. Einen der beiden Stände wählen |
