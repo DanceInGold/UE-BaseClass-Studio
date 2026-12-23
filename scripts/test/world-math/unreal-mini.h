@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,17 +20,40 @@ typedef char TCHAR;
 struct FVector
 {
 	double X, Y, Z;
+	FVector() : X(0.0), Y(0.0), Z(0.0) {}
 	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
 };
 struct FVector2D
 {
 	double X, Y;
+	FVector2D() : X(0.0), Y(0.0) {}
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
 };
 struct FVector2f
 {
 	float X, Y;
+	FVector2f() : X(0.f), Y(0.f) {}
 	FVector2f(float InX, float InY) : X(InX), Y(InY) {}
+};
+struct FLinearColor
+{
+	float R, G, B, A;
+	FLinearColor() : R(0.f), G(0.f), B(0.f), A(1.f) {}
+	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+};
+
+template <typename T>
+class TSharedPtr
+{
+public:
+	TSharedPtr() = default;
+	explicit TSharedPtr(std::shared_ptr<T> InHeld) : Held(std::move(InHeld)) {}
+	bool IsValid() const { return Held != nullptr; }
+	T* Get() const { return Held.get(); }
+	T& operator*() const { return *Held; }
+	T* operator->() const { return Held.get(); }
+private:
+	std::shared_ptr<T> Held;
 };
 
 template <typename T>
@@ -39,6 +63,7 @@ public:
 	int32 Num() const { return static_cast<int32>(Items.size()); }
 	void Reset(int32 = 0) { Items.clear(); }
 	int32 Add(const T& Item) { Items.push_back(Item); return Num() - 1; }
+	void SetNum(int32 Count) { Items.resize(Count); }
 	void SetNumUninitialized(int32 Count) { Items.resize(Count); }
 	T* GetData() { return Items.data(); }
 	const T* GetData() const { return Items.data(); }
@@ -80,6 +105,7 @@ struct FMath
 	static double Cos(double A) { return std::cos(A); }
 	static double Sin(double A) { return std::sin(A); }
 	static double Abs(double A) { return std::fabs(A); }
+	static double RoundToDouble(double A) { return std::floor(A + 0.5); }
 	static double FloorToDouble(double A) { return std::floor(A); }
 	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
 	template <typename T> static T Max(T A, T B) { return A > B ? A : B; }

@@ -30,6 +30,23 @@ const SEA_AREAS = join(root, 'world', 'sea-areas.json');
 const NE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/';
 const NATURAL_EARTH = { name: 'Natural Earth 5.1.2 (1:10m)', license: 'Public Domain', attribution: 'Made with Natural Earth' };
 const OSM = { name: 'OpenStreetMap, Küstenlinien von osmdata.openstreetmap.de', license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors, openstreetmap.org/copyright' };
+const HEIGHTS = {
+  name: 'Terrain Tiles (Tilezen, AWS Open Data)',
+  license: 'je Quelle frei nutzbar mit Nennung, siehe github.com/tilezen/joerd/blob/master/docs/attribution.md',
+  attribution: 'Terrain: ETOPO1 (NOAA), GMTED2010 and SRTM courtesy of the U.S. Geological Survey, contains information licensed under the Open Government Licence – Canada',
+};
+/** Ab Zoom 9 stecken weitere nationale Quellen in den Kacheln. */
+const HEIGHTS_FINE = {
+  ...HEIGHTS,
+  attribution: `${HEIGHTS.attribution}, 3DEP courtesy of the U.S. Geological Survey, ArcticDEM (DigitalGlobe, Inc., NSF awards 1043681, 1559691, 1542736), produced using Copernicus data and information funded by the European Union – EU-DEM layers, © Kartverket, © Environment Agency 2015, © offene Daten Österreichs – DGM, © Land Information New Zealand 2011, © Commonwealth of Australia (Geoscience Australia) 2017, INEGI Continental relief 2016`,
+};
+const HEIGHTS_URL = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium';
+/** Höhen der Grundkarte, überall in dieser einen Stufe: ein Punkt je 9,8 km. Eine Stufe feiner wären 13 statt 5 MB. */
+const BASE_HEIGHT_STAGE = 6;
+/** Gröber baut das Spiel nie Land (CoastStage ab 8), darunter reicht die Grundkarte. */
+const FIRST_REGION_HEIGHT_STAGE = 8;
+/** Nördlich und südlich davon ist Packeis. */
+const HEIGHT_LATITUDE = 82;
 const OSM_URL = 'https://osmdata.openstreetmap.de/download/land-polygons-complete-4326.zip';
 
 /** Fertige Reviere: Westen, Süden, Osten, Norden in Grad. */
@@ -44,6 +61,7 @@ const REGIONS = {
 const HELP = `Kartendaten der Seekarte (Weltsystem)
 
   pnpm world:map download [natural-earth] [osm]   Rohdaten nach out/world/raw (osm: 930 MB, entpackt 1,3 GB)
+  pnpm world:map download heights --region <...> --heights 12   Höhen der Reviere vorab laden (macht build sonst selbst)
   pnpm world:map build [Optionen]                 Kartenpaket bauen, Standard: out/world/World.bcsmap
   pnpm world:map install <Projekt> [--map Datei]  Paket nach <Projekt>/Content/WorldMap/World.bcsmap legen
   pnpm world:map info [Datei]                     Inhalt eines Pakets
@@ -56,10 +74,12 @@ Optionen für build
   --osm-world             OpenStreetMap weltweit statt nur in den Revieren (braucht etwa 8 GB Speicher)
   --coarse-stage <n>      letzte Stufe aus Natural Earth, Standard 7
   --tolerance <n>         Vereinfachung als Teil der Kachelkante, Standard 1000 (ein Tausendstel)
+  --heights <none|base|10-14>  Geländehöhen. base: die groben der Grundkarte, weltweit (Standard).
+                          Eine Zahl: in den Revieren bis zu dieser Stufe, 12 empfohlen. Lädt fehlende Kacheln selbst
   --osm <Datei.shp>       eigene Küstendaten, WGS84
   --out <Datei>
 
-Beispiel: pnpm world:map build --region nordsee:12 --region deutsche-bucht
+Beispiel: pnpm world:map build --region nordsee:12 --region deutsche-bucht --heights 12
 Messbereich und Stufe: 48 sm = 9, 24 = 10, 12 = 11, 6 = 12, 3 = 13, 1,5 = 14, 0,75 = 15`;
 
 const fail = (text) => {
@@ -75,7 +95,7 @@ function options(args) {
     else if (a === '--osm-world') opts.osmWorld = true;
     else {
       const key = a.slice(2);
-      if (!['region', 'world-stage', 'coarse-stage', 'tolerance', 'osm', 'out', 'map'].includes(key)) fail(`Unbekannte Option ${a}. Hilfe: pnpm world:map --help`);
+      if (!['region', 'world-stage', 'coarse-stage', 'tolerance', 'osm', 'out', 'map', 'heights'].includes(key)) fail(`Unbekannte Option ${a}. Hilfe: pnpm world:map --help`);
       const value = args[++i];
       if (value === undefined) fail(`Nach ${a} fehlt ein Wert.`);
       if (key === 'region') opts.region.push(value);
@@ -180,7 +200,7 @@ async function unzipOne(zip, suffix, target) {
 const naturalEarthFiles = ['ne_10m_land', 'ne_10m_minor_islands'].map((n) => join(RAW, `${n}.geojson`));
 const osmFile = join(RAW, 'land_polygons.shp');
 
-async function runDownload(what) {
+async function runDownload(what, opts = { region: [] }) {
   const all = what.length ? what : ['natural-earth'];
   for (const w of all) {
     if (w === 'natural-earth') {
@@ -194,11 +214,115 @@ async function runDownload(what) {
       await download(OSM_URL, zip);
       await unzipOne(zip, 'land_polygons.shp', osmFile);
       rmSync(zip);
-    } else fail(`Unbekannte Quelle „${w}“. Es gibt natural-earth und osm.`);
+    } else if (w === 'heights') {
+      const regions = opts.region.map(parseRegion);
+      const { stage } = parseHeights(opts.heights ?? '12');
+      if (!regions.length || !stage) fail('Höhen lädt das Skript je Revier: pnpm world:map download heights --region <Name> --heights 12');
+      // Welche Kacheln Land haben, sagt die Grundkarte. build rechnet genauer und lädt den Rest nach
+      const pack = new core.MapPack(readFileSync(BASE_MAP));
+      const jobs = heightJobs((s, c, r) => pack.lookup(s, c, r), regions, stage);
+      await downloadHeights(jobs);
+    } else fail(`Unbekannte Quelle „${w}“. Es gibt natural-earth, osm und heights.`);
   }
 }
 
-function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, tolerance }) {
+function parseHeights(text) {
+  if (text === 'none' || text === 'base') return { mode: text, stage: 0 };
+  const stage = Number(text);
+  if (!Number.isInteger(stage) || stage < 10 || stage > 14) fail('--heights: none, base oder eine Stufe von 10 bis 14.');
+  return { mode: 'regions', stage };
+}
+
+const unitBox = ([west, south, east, north]) => {
+  const [w, n] = core.geoToUnit(west, north);
+  const [e, s] = core.geoToUnit(east, south);
+  return { west: w, east: e, north: n, south: s };
+};
+
+/** Höhenkacheln der Reviere bis zur feinsten Stufe. Zwei Bildpunkte je Punkt, damit Rauheit und Steilheit stimmen. */
+function heightJobs(lookup, regions, finest) {
+  const jobs = new Map();
+  for (const r of regions) {
+    for (let stage = FIRST_REGION_HEIGHT_STAGE; stage <= finest; stage++) {
+      for (const t of nodeCore.heightTilesFor(lookup, stage, unitBox(r.bounds), 10)) jobs.set(core.tileKey(stage, t.column, t.row), { stage, ...t, extra: 1 });
+    }
+  }
+  return [...jobs.values()];
+}
+
+/** Die ganze Welt für die Grundkarte. An der Küste genauer gemessen, damit Strand und Klippe zu unterscheiden sind. */
+function baseHeightJobs(lookup) {
+  const box = unitBox([-180, -HEIGHT_LATITUDE, 180, HEIGHT_LATITUDE]);
+  const coast = new Set(nodeCore.heightTilesFor(lookup, BASE_HEIGHT_STAGE, box, BASE_HEIGHT_STAGE).map((t) => core.tileKey(BASE_HEIGHT_STAGE, t.column, t.row)));
+  return nodeCore.heightTilesFor(lookup, BASE_HEIGHT_STAGE, box).map((t) => ({ stage: BASE_HEIGHT_STAGE, ...t, extra: coast.has(core.tileKey(BASE_HEIGHT_STAGE, t.column, t.row)) ? 4 : 2, smoothInland: true }));
+}
+
+const heightFile = (t) => join(RAW, 'heights', String(t.zoom), String(t.column), `${t.row}.png`);
+
+async function downloadHeights(jobs) {
+  const wanted = new Map();
+  for (const j of jobs) for (const t of nodeCore.heightSourceTiles(j.stage, j.column, j.row, j.extra)) wanted.set(core.tileKey(t.zoom, t.column, t.row), t);
+  const missing = [...wanted.values()].filter((t) => !existsSync(heightFile(t)));
+  console.log(`Höhen: ${wanted.size} Kacheln der Quelle, ${missing.length} fehlen${missing.length ? `, etwa ${mb(missing.length * 80000)}` : ''}`);
+  let next = 0;
+  let done = 0;
+  let bytes = 0;
+  const load = async (t) => {
+    const target = heightFile(t);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetch(`${HEIGHTS_URL}/${t.zoom}/${t.column}/${t.row}.png`);
+        // Gibt es nicht: leere Datei merken, dort ist Meer
+        if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
+        const data = res.ok ? new Uint8Array(await res.arrayBuffer()) : new Uint8Array(0);
+        if (data.length) nodeCore.decodeTerrarium(data);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(`${target}.part`, data);
+        renameSync(`${target}.part`, target);
+        bytes += data.length;
+        return;
+      } catch (e) {
+        if (attempt >= 4) fail(`Höhenkachel ${t.zoom}/${t.column}/${t.row} lässt sich nicht laden: ${e.message}. Noch einmal starten, Geladenes bleibt.`);
+        await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 16 }, async () => {
+    while (next < missing.length) {
+      await load(missing[next++]);
+      if (++done % 500 === 0) console.log(`  ${done} von ${missing.length} (${mb(bytes)})`);
+    }
+  }));
+}
+
+/** Rechnet Höhenkacheln und schreibt sie ins Paket. */
+function writeHeights(jobs, precision, write) {
+  const cache = new Map();
+  const source = (zoom, column, row) => {
+    const key = core.tileKey(zoom, column, row);
+    if (cache.has(key)) return cache.get(key);
+    const file = heightFile({ zoom, column, row });
+    const data = existsSync(file) ? readFileSync(file) : null;
+    const tile = data?.length ? nodeCore.decodeTerrarium(data) : null;
+    if (cache.size > 600) cache.delete(cache.keys().next().value);
+    cache.set(key, tile);
+    return tile;
+  };
+  const stats = new Map();
+  const entries = jobs.map((j) => {
+    const tile = nodeCore.makeHeightTile(source, j.stage, j.column, j.row, j.extra, j.smoothInland);
+    const blob = tile ? nodeCore.encodeHeightTile(tile, precision) : null;
+    const s = stats.get(j.stage) ?? { tiles: 0, bytes: 0 };
+    s.tiles++;
+    s.bytes += blob?.length ?? 0;
+    stats.set(j.stage, s);
+    return { stage: j.stage, column: j.column, row: j.row, own: core.TileState.Water, children: [3, 3, 3, 3], offset: blob ? write(blob) : 0, size: blob?.length ?? 0 };
+  });
+  for (const [stage, s] of [...stats].sort((a, b) => a[0] - b[0])) console.log(`  Höhen Stufe ${String(stage).padStart(2)}: ${s.tiles} Kacheln, ${mb(s.bytes)}`);
+  return entries;
+}
+
+async function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, tolerance, heights }) {
   const started = Date.now();
   for (const f of naturalEarthFiles) if (!existsSync(f)) fail(`Natural Earth fehlt (${f}). Erst: pnpm world:map download`);
   const useOsm = osmWorld || regions.some((r) => r.stage > coarseStage);
@@ -229,14 +353,14 @@ function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, 
   let at = core.MAP_HEADER_SIZE;
   try {
     writeSync(fd, new Uint8Array(core.MAP_HEADER_SIZE), 0, core.MAP_HEADER_SIZE, 0);
+    const write = (blob) => {
+      writeSync(fd, blob, 0, blob.length, at);
+      const offset = at;
+      at += blob.length;
+      return offset;
+    };
     const entries = nodeCore.buildPyramid({
-      coarse, fine, coarseStage: useOsm ? coarseStage : worldStage, worldStage, detail, tolerance: 1 / tolerance,
-      write: (blob) => {
-        writeSync(fd, blob, 0, blob.length, at);
-        const offset = at;
-        at += blob.length;
-        return offset;
-      },
+      coarse, fine, coarseStage: useOsm ? coarseStage : worldStage, worldStage, detail, tolerance: 1 / tolerance, write,
       onTile: (stage, points) => {
         const s = stats.get(stage) ?? { tiles: 0, points: 0, max: 0 };
         s.tiles++;
@@ -245,13 +369,32 @@ function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, 
         stats.set(stage, s);
       },
     });
+    const known = new Map(entries.map((e) => [core.tileKey(e.stage, e.column, e.row), e]));
+    const lookup = (stage, column, row) => core.lookupTile(known, stage, column, row);
+    let heightEntries = [];
+    if (heights.mode === 'world') {
+      const jobs = baseHeightJobs(lookup);
+      await downloadHeights(jobs);
+      heightEntries = writeHeights(jobs, nodeCore.COARSE_HEIGHTS, write);
+    } else if (heights.mode !== 'none') {
+      // Weltweit grob aus der Grundkarte, ohne Download
+      const base = new core.MapPack(readFileSync(BASE_MAP));
+      heightEntries = base.heights.map((e) => ({ ...e, offset: e.size ? write(base.blob(e)) : 0 }));
+      if (!heightEntries.length) console.log('Hinweis: Die Grundkarte hat keine Höhen, das Land wird überall gleich hoch.');
+      if (heights.stage) {
+        const jobs = heightJobs(lookup, regions, heights.stage);
+        await downloadHeights(jobs);
+        heightEntries = heightEntries.concat(writeHeights(jobs, nodeCore.FINE_HEIGHTS, write));
+      }
+    }
     const info = {
       name,
-      sources: useOsm ? [NATURAL_EARTH, { ...OSM, date: statSync(osm).mtime.toISOString().slice(0, 10) }] : [NATURAL_EARTH],
+      sources: [NATURAL_EARTH, ...(useOsm ? [{ ...OSM, date: statSync(osm).mtime.toISOString().slice(0, 10) }] : []), ...(heightEntries.length ? [heights.stage ? HEIGHTS_FINE : HEIGHTS] : [])],
       worldStage,
       regions,
+      ...(heightEntries.length ? { heights: { worldStage: BASE_HEIGHT_STAGE, stage: heights.stage || BASE_HEIGHT_STAGE } } : {}),
     };
-    const { header, tail } = core.encodeIndex(entries, info, at);
+    const { header, tail } = core.encodeIndex(entries, info, at, heightEntries);
     writeSync(fd, tail, 0, tail.length, at);
     writeSync(fd, header, 0, header.length, 0);
   } finally {
@@ -262,15 +405,18 @@ function buildMap({ out, name, coarseStage, worldStage, regions, osm, osmWorld, 
   console.log(`${out}: ${mb(statSync(out).size)} in ${((Date.now() - started) / 1000).toFixed(0)} s`);
 }
 
-function runBuild(opts) {
+async function runBuild(opts) {
   const regions = opts.region.map(parseRegion);
+  const heights = parseHeights(opts.heights ?? 'base');
+  if (heights.stage && !regions.length) fail('--heights mit einer Stufe braucht ein Revier (--region).');
   const worldStage = number(opts['world-stage'], opts.osmWorld ? 12 : 8, 0, 15, '--world-stage');
   const coarseStage = Math.min(number(opts['coarse-stage'], 7, 0, 10, '--coarse-stage'), worldStage);
   if (!opts.osmWorld && regions.length && worldStage > coarseStage) {
     // Ohne OpenStreetMap für die ganze Welt endet sie an der letzten groben Stufe, darüber gibt es nur die Reviere
     console.log(`Weltweit bis Stufe ${coarseStage} aus Natural Earth, feiner nur in den Revieren.`);
   }
-  buildMap({
+  await buildMap({
+    heights,
     out: resolve(opts.out ?? DEFAULT_OUT),
     name: regions.length ? regions.map((r) => r.name).join(', ') : 'Welt',
     coarseStage,
@@ -379,7 +525,7 @@ function runInstall(opts) {
 
 function runInfo(file) {
   const path = resolve(file ?? (existsSync(DEFAULT_OUT) ? DEFAULT_OUT : BASE_MAP));
-  const { info, entries } = openIndex(path);
+  const { info, entries, heights } = openIndex(path);
   const tiles = new Map();
   for (const e of entries) {
     const s = tiles.get(e.stage) ?? { tiles: 0, bytes: 0 };
@@ -391,17 +537,19 @@ function runInfo(file) {
   for (const r of info.regions) console.log(`  Revier ${r.name}: ${r.bounds.join(', ')} bis Stufe ${r.stage}`);
   for (const s of info.sources) console.log(`  Quelle ${s.name}, ${s.license}, Nennung: ${s.attribution}`);
   for (const [stage, s] of [...tiles].sort((a, b) => a[0] - b[0])) console.log(`  Stufe ${String(stage).padStart(2)}: ${s.tiles} Kacheln, ${mb(s.bytes)}`);
+  if (info.heights) console.log(`  Höhen: weltweit bis Stufe ${info.heights.worldStage}, in den Revieren bis ${info.heights.stage}, ${mb(heights.reduce((sum, e) => sum + e.size, 0))}`);
+  else console.log('  keine Höhen, das Land ist überall gleich hoch');
 }
 
 const [command, ...rest] = process.argv.slice(2);
 const opts = options(rest.filter((a) => a !== '--help' && a !== '-h'));
 if (!command || command === '--help' || command === '-h' || rest.includes('--help')) console.log(HELP);
-else if (command === 'download') await runDownload(opts._);
-else if (command === 'build') runBuild(opts);
+else if (command === 'download') await runDownload(opts._, opts);
+else if (command === 'build') await runBuild(opts);
 else if (command === 'install') runInstall(opts);
 else if (command === 'info') runInfo(opts._[0]);
 else if (command === 'base') {
   await runDownload(['natural-earth']);
-  buildMap({ out: BASE_MAP, name: 'Grundkarte', coarseStage: 6, worldStage: 6, regions: [], osm: '', osmWorld: false, tolerance: 300 });
+  await buildMap({ out: BASE_MAP, heights: { mode: 'world', stage: 0 }, name: 'Grundkarte', coarseStage: 6, worldStage: 6, regions: [], osm: '', osmWorld: false, tolerance: 300 });
   buildSeaAreas();
 } else fail(`Unbekannter Befehl „${command}“.\n\n${HELP}`);
