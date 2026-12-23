@@ -21,6 +21,7 @@ public:
 	bool bUseComplexAsSimpleCollision = true;
 	void SetCollisionConvexMeshes(const TArray<TArray<FVector>>& ConvexMeshes) {}
 	void CreateMeshSection_LinearColor(int32 SectionIndex, const TArray<FVector>& Vertices, const TArray<int32>& Triangles, const TArray<FVector>& Normals, const TArray<FVector2D>& UV0, const TArray<FLinearColor>& VertexColors, const TArray<FProcMeshTangent>& Tangents, bool bCreateCollision, bool bSRGBConversion = false) {}
+	void CreateMeshSection_LinearColor(int32 SectionIndex, const TArray<FVector>& Vertices, const TArray<int32>& Triangles, const TArray<FVector>& Normals, const TArray<FVector2D>& UV0, const TArray<FVector2D>& UV1, const TArray<FVector2D>& UV2, const TArray<FVector2D>& UV3, const TArray<FLinearColor>& VertexColors, const TArray<FProcMeshTangent>& Tangents, bool bCreateCollision, bool bSRGBConversion = false) {}
 	void ClearMeshSection(int32 SectionIndex) {}
 	FProcMeshSection* GetProcMeshSection(int32 SectionIndex) { return nullptr; }
 };

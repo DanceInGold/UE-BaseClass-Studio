@@ -6,13 +6,9 @@
 
 ## 1. Karte ins Projekt legen
 
-Im Repo-Ordner des Tools, unter Windows und macOS gleich:
+Im Editor **Tools › Weltkarte installieren** öffnen, eine Karte wählen, **Installieren**. Zum Anfangen reicht *Grobe Weltkarte*, für genaue Küsten *Deutsche Bucht* dazu.
 
-```text
-pnpm world:map install "<Projekt>" --map world/world-base.bcsmap
-```
-
-Das ist die mitgelieferte grobe Weltkarte (3,9 MB). Für genaue Küsten danach ein [Revier bauen](kartendaten.md).
+Alle Karten, Größen und die Fehlersuche: [Kartendaten](kartendaten.md).
 
 ## 2. Klasse erzeugen und bauen
 
@@ -80,7 +76,7 @@ Mehr dazu und Fehlersuche: [Ozean und Buoyancy](ozean-buoyancy.md).
 
 1. Im Content Browser *Blueprint Class* › Elternklasse **WorldSystemActor**, Name `BP_WorldSystem`.
 2. **Ein** Mal ins Level ziehen, Position egal.
-3. `LandMaterial` setzen: ein Material mit *World Aligned Texture*. Das Land hat keine passenden UVs für Kacheln. Ohne Material geht es zum Testen auch.
+3. `LandMaterial` setzen: ein Material mit **Vertex Color** auf *Base Color*, siehe [Rezept](gelaende.md#material). Zum Testen im Editor geht es auch ohne.
 
 ### 3.5 Schiff und Figur
 
@@ -117,10 +113,11 @@ Bei den Hafen-Actors bleibt *Is Spatially Loaded* **an**.
 | Schritt | Erwartung |
 |---|---|
 | Spielen, `bcs.WorldSystem.List` | Position, *map … loaded* und Kacheln im Log. *0 zones* ist richtig, solange du in der App noch keine [Zonen](zonen.md) gespeichert hast |
-| `bcs.WorldSystem.Goto 36.0 -5.6`, **aus Sicht der Figur** (nicht mit `F8` gelöst) | Im Log steht der Name deines Schiffs. Schiff in der Straße von Gibraltar, die Küste Spaniens baut sich 1,5 km nördlich auf. Land entsteht nur im Umkreis von `CoastRadius` (30 km), auf offener See ist nichts zu sehen |
+| `bcs.WorldSystem.Goto 36.0 -5.6`, **aus Sicht der Figur** (nicht mit `F8` gelöst) | Im Log steht der Name deines Schiffs. Schiff in der Straße von Gibraltar, die Küste Spaniens baut sich 1,5 km nördlich auf. dahinter Berge. Land entsteht nur im Umkreis von `CoastRadius` (60 km), auf offener See ist nichts zu sehen |
 | `bcs.WorldSystem.Map` | [Testkarte](testkarte.md): Ort anklicken statt Koordinaten tippen |
 | `bcs.WorldSystem.Goto 53.885 8.7` | vor Cuxhaven, die Küste ist 1,2 km südlich. Mit dem Revier `deutsche-bucht` deutlich feiner als mit der Grundkarte |
 | `bcs.WorldSystem.Goto 54.165 7.89` | Helgoland, 700 m nördlich. Gibt es **nur** mit dem Revier `deutsche-bucht` oder `--osm-world` |
+| `bcs.WorldSystem.Terrain 0`, dann `1`, mit `stat unit` | zeigt, wie viel Bildzeit das Land kostet. Zu viel: [Leistung](gelaende.md#leistung) |
 | `bcs.WorldSystem.Debug 1` | Kacheln und Zellen als Rahmen |
 | mit voller Fahrt an der Küste entlang, `stat unit` | keine sichtbaren Ruckler, wenn neue Küste kommt |
 | `bcs.WorldSystem.Goto -17 179.9`, nach Osten über 180° | kein Sprung im Bild, Fahrt und Wellengang laufen weiter |
@@ -156,12 +153,14 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | Himmel wird weit weg vom Start schwarz | `bFollowWithSky` ist aus, oder die Klasse ist noch der alte Stand: in der App aktualisieren und bauen. `bcs.WorldSystem.List` zeigt *sky 1* |
 | 1 km große Platte am Weltursprung | alte Grundkarte mit der erfundenen *Null Island*. Repo aktualisieren, Schritt 1 wiederholen |
 | *Ensure condition failed* in `CollisionResolution.cpp` oder `ParticlePairMidPhase.cpp` | zwei Dreiecksnetze berühren sich, die Physik kann das nicht. Weltsystem aktualisieren. Kommt es weiter: am Mesh des Rumpfs *Collision Complexity* nicht auf *Use Complex Collision As Simple*, dafür einfache Formen anlegen |
+| Wasser verschwindet beim Umlauf bei 180° | die Klasse ist noch der alte Stand: neu erzeugen und bauen |
 | nach `Goto` weder Wasser noch Küste, das Schiff schwebt am Start | statt des Schiffs wurde die Figur versetzt. Weltsystem in der App aktualisieren und bauen, oder `ShipActor` auf das Schiff setzen |
 | nach `Goto` ist alles leer, auch das Schiff fehlt | die mit `F8` gelöste Kamera bleibt am alten Ort. `F8` drücken, oder das Schiff im Outliner doppelklicken |
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |
-| Küste gebaut, aber nicht zu sehen | `bcs.WorldSystem.List`, Zeile *nearest coast*. *TOO FAR TO SEE*: Das Land ist nur 15 m hoch, ab etwa 4 km bleibt davon ein dünner Strich. `bcs.WorldSystem.Coast` setzt dich davor |
+| Küste gebaut, aber nicht zu sehen | `bcs.WorldSystem.List`, Zeile *nearest coast*. *TOO FAR TO SEE*: Flaches Land ist aus einigen Kilometern nur ein dünner Strich. `bcs.WorldSystem.Coast` setzt dich davor |
 | Küste verschwindet im Dunst | *Fog Density* am Height Fog auf 0.001, Schritt 3.2 |
-| Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier bauen](kartendaten.md) |
+| Land überall 15 m hoch, keine Berge | die Karte im Projekt ist noch die alte ohne Höhen. Schritt 1 wiederholen |
+| Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier installieren](kartendaten.md) |
 | Schiff zittert nur weit weg vom Ursprung | *Project Settings › Physics › Tick Physics Async* ausschalten, das Water-Plugin rechnet die Wellen dort sonst ungenau. Messen mit [`bcs.DroneCamera.Shake`](../../drone_camera/details/setup-shiptest.md#bild-zittert) |
 | Schiff hängt an Land | `bcs.WorldSystem.Goto <Breite> <Länge>` auf See |
 | Land steckt unter Wasser oder schwebt | `SeaLevel` auf die Höhe des Water Body Ocean setzen |

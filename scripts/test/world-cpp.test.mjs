@@ -1,5 +1,5 @@
 /**
- * Übersetzt die Rechnung des Weltsystems (BcsWorldMath im Baustein ws_core) wirklich und vergleicht sie mit
+ * Übersetzt die Rechnung des Weltsystems (BcsWorldMath im Baustein ws_core, BcsTerrain in ws_coast) wirklich und vergleicht sie mit
  * packages/core/src/world. Beide müssen gleich rechnen, sonst stehen Zonen und Küsten im Spiel woanders als in der App.
  * Braucht g++ oder clang++. Ohne Compiler wird der Test übersprungen, die CI hat einen.
  */
@@ -14,14 +14,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const core = await import(pathToFileURL(join(root, 'packages', 'core', 'dist', 'index.js')).href);
+const nodeCore = await import(pathToFileURL(join(root, 'packages', 'core', 'dist', 'node.js')).href);
 const mapFile = join(root, 'world', 'world-base.bcsmap');
 const work = mkdtempSync(join(tmpdir(), 'bcs-world-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
 function build() {
-  const feature = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_core.baustein.json'), 'utf8'));
-  const shared = feature.slots.sharedTypes.find((s) => s.key === 'BcsWorldMath');
-  writeFileSync(join(work, 'BcsWorldMath.h'), `#pragma once\n${shared.code}\n`);
+  for (const [id, key] of [['ws_core', 'BcsWorldMath'], ['ws_coast', 'BcsTerrain']]) {
+    const feature = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', `${id}.baustein.json`), 'utf8'));
+    const shared = feature.slots.sharedTypes.find((s) => s.key === key);
+    writeFileSync(join(work, `${key}.h`), `#pragma once\n${shared.code}\n`);
+  }
+  const launch = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'dc_core.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::LaunchCurve('));
+  writeFileSync(join(work, 'DroneLaunch.h'), `#pragma once\nstatic ${launch.replace('{{Class}}::', '')}\n`);
   for (const f of ['unreal-mini.h', 'main.cpp']) copyFileSync(join(here, 'world-math', f), join(work, f));
   const exe = join(work, process.platform === 'win32' ? 'world.exe' : 'world');
   const errors = [];
@@ -140,4 +145,129 @@ test('Packeiskante ist an der Naht gleich und hat keine Sprünge', { skip }, () 
     near(here, next, 0.01, 'ein Meter weiter');
     assert.ok(here >= 0 && here <= 1);
   }
+});
+
+/** Höhenkachel der Grundkarte, entpackt für das Testprogramm (das Spiel nimmt dafür FCompression). */
+const pack = new core.MapPack(readFileSync(mapFile));
+const heightEntries = new Map(pack.heights.map((e) => [core.tileKey(e.stage, e.column, e.row), e]));
+function planesFor(stage, column, row) {
+  for (let s = stage; s >= 0; s--) {
+    const entry = heightEntries.get(core.tileKey(s, column >> (stage - s), row >> (stage - s)));
+    if (!entry) continue;
+    if (!entry.size) return { args: '- 0 0 0' };
+    const { precision, planes } = nodeCore.unpackHeightTile(pack.blob(entry));
+    const file = join(work, `heights-${entry.stage}-${entry.column}-${entry.row}.bin`);
+    writeFileSync(file, Buffer.concat([Buffer.from([precision.height, precision.relief, precision.cliff]), planes]));
+    return { args: `${file.replaceAll('\\', '/')} ${entry.stage} ${entry.column} ${entry.row}`, file, entry };
+  }
+  return { args: '- 0 0 0' };
+}
+const tileOf = (lat, lon, stage) => core.tileAt(core.geoToWorld({ latitude: lat, longitude: lon }), stage);
+const terrain = (tiles, bias = 0, heights = true) =>
+  ask(tiles.map((t) => `terrain ${W} ${t.stage} ${t.column} ${t.row} ${bias} ${heights ? planesFor(t.stage, t.column, t.row).args : '- 0 0 0'}`)).map((a) => JSON.parse(a));
+const SIDE = 65;
+
+test('Höhen der Grundkarte liest das Spiel wie die App', { skip }, () => {
+  const { file, entry } = planesFor(12, ...Object.values(tileOf(39.8, 2.75, 12)).slice(1));
+  const tile = nodeCore.decodeHeightTile(pack.blob(entry));
+  const n = ask([`heights ${W} ${file.replaceAll('\\', '/')}`])[0].split(' ').map(Number);
+  assert.equal(n[0], 1);
+  let at = 1;
+  for (let i = 0; i < tile.height.length; i += 7) {
+    near(n[at++], tile.height[i], 1e-2, 'Höhe');
+    near(n[at++], tile.relief[i], 1e-2, 'Rauheit');
+    near(n[at++], tile.cliff[i], 1e-5, 'Steilheit');
+  }
+  near(n[at], tile.height[(20 + core.HEIGHT_BORDER) * core.HEIGHT_SAMPLES + 10 + core.HEIGHT_BORDER], 1e-2, 'auf einem Punkt gilt sein Wert');
+  assert.ok(Math.max(...tile.height) > 300, 'die Berge Mallorcas');
+});
+
+// Mallorca, Gibraltar, Norwegen, die Nordseeküste und Fidschi an der Naht bei 180 Grad
+const COASTS = [[39.86, 2.72], [36.12, -5.35], [62.15, 5.15], [53.87, 8.68], [-16.8, 179.99]];
+
+test('Gelände: Netz ist heil, Land über und Meer unter dem Wasser', { skip }, () => {
+  for (const stage of [11, 13, 15]) {
+    for (const [lat, lon] of COASTS) {
+      const t = tileOf(lat, lon, stage);
+      const around = [];
+      for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) around.push({ stage, column: core.wrapColumn(t.column + c, stage), row: t.row + r });
+      for (const m of terrain(around)) {
+        if (!m.vertices) continue;
+        assert.deepEqual([m.wrongWay, m.badIndex, m.badNormals, m.badBlocks], [0, 0, 0, 0]);
+        assert.ok(m.triangles <= 64 * 64 * 2 + 64 * 4 * 2, `${m.triangles} Dreiecke`);
+        assert.ok(m.blocks <= 1024, `${m.blocks} Blöcke`);
+        assert.equal(m.height.length, SIDE * SIDE);
+        m.height.forEach((z, i) => {
+          assert.ok(Number.isFinite(z) && z >= -3000.01 && z < 900000 * 2.5, `Höhe ${z}`);
+          // Die Wasserlinie liegt genau auf der Küste
+          if (m.shore[i] > 100) assert.ok(z > 0, `Land unter Wasser: ${z} bei ${m.shore[i]} cm`);
+          if (m.shore[i] < -100) assert.ok(z < 0, `Meer über Wasser: ${z} bei ${m.shore[i]} cm`);
+        });
+      }
+    }
+  }
+});
+
+test('Gelände: Nachbarn passen ohne Stufe zusammen, auch über 180 Grad', { skip }, () => {
+  for (const stage of [11, 14, 16]) {
+    for (const [lat, lon] of COASTS) {
+      const t = tileOf(lat, lon, stage);
+      for (const [column, row] of [[1, 0], [0, 1]]) {
+        const [a, b] = terrain([t, { stage, column: core.wrapColumn(t.column + column, stage), row: t.row + row }]);
+        if (!a.vertices || !b.vertices) continue;
+        for (let i = 0; i < SIDE; i++) {
+          const here = column ? a.height[i * SIDE + SIDE - 1] : a.height[(SIDE - 1) * SIDE + i];
+          const there = column ? b.height[i * SIDE] : b.height[i];
+          near(here, there, 0.5, `Stufe ${stage} bei ${lat} ${lon}, Punkt ${i}`);
+        }
+      }
+    }
+  }
+});
+
+test('Gelände: Strand läuft flach aus, Klippe steigt steil', { skip }, () => {
+  const spots = COASTS.map(([lat, lon]) => tileOf(lat, lon, 16));
+  const wide = spots.flatMap((t) => [-2, -1, 0, 1, 2].flatMap((c) => [-2, -1, 0, 1, 2].map((r) => ({ stage: 16, column: core.wrapColumn(t.column + c, 16), row: t.row + r }))));
+  const profile = (bias) => {
+    const beach = [], shallow = [];
+    for (const m of terrain(wide, bias)) {
+      m.shore?.forEach((d, i) => {
+        if (d > 2000 && d < 4000) beach.push(m.height[i]);
+        if (d < -9000 && d > -11000) shallow.push(m.height[i]);
+      });
+    }
+    assert.ok(beach.length > 50 && shallow.length > 50, `${beach.length} und ${shallow.length} Punkte an der Küste`);
+    const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+    return [mean(beach), mean(shallow)];
+  };
+  const [beach, shallow] = profile(-1);
+  assert.ok(beach < 400, `Strand 30 m hinter dem Wasser im Mittel ${beach} cm hoch`);
+  assert.ok(shallow > -600, `Strand 100 m davor ${shallow} cm tief`);
+  const [cliff, deep] = profile(1);
+  assert.ok(cliff > 900, `Klippe 30 m hinter dem Wasser im Mittel ${cliff} cm hoch`);
+  assert.ok(deep < -2900, `vor der Klippe ${deep} cm tief`);
+});
+
+test('Gelände ohne Höhendaten und offenes Meer', { skip }, () => {
+  const [flat] = terrain([tileOf(53.8, 8.75, 13)], 0, false);
+  assert.ok(flat.maxHeight > 500 && flat.maxHeight < 6000, `ohne Höhen etwa so hoch wie LandHeight: ${flat.maxHeight}`);
+  const [sea] = terrain([tileOf(40, -40, 14)]);
+  assert.equal(sea.vertices, 0);
+});
+
+test('Start der Drohne ist am anderen Ende der Welt so ruhig wie am Ursprung', { skip }, () => {
+  const steps = Array.from({ length: 241 }, (_, i) => i / 240);
+  const hawaii = core.geoToWorld({ latitude: 21, longitude: -157 });
+  const way = (north, east) => ask(steps.map((e) => `launch ${W} ${north} ${east} ${e}`)).map((a) => a.split(' ').map(Number));
+  const here = way(0, 0);
+  const there = way(hawaii.north, hawaii.east);
+  assert.deepEqual(here[0], [0, 0, 0]);
+  assert.deepEqual(here.at(-1), [-8000, 900, 4000]);
+  here.forEach((p, i) => p.forEach((v, axis) => near(there[i][axis], v, 0.001, `Bild ${i}, Achse ${axis}`)));
+});
+
+test('Umlauf: der Ozean wandert nur mit UpdateOcean, sonst wird das Wasser nicht neu gebaut', () => {
+  const gather = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_wrap.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::GatherActors()'));
+  const skipOcean = gather.indexOf('OceanActors.Contains(Actor)');
+  assert.ok(skipOcean > 0 && skipOcean < gather.indexOf('ShiftActor(Actor'), 'GatherActors muss die Actors des Ozeans auslassen');
 });

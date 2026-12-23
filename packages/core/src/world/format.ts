@@ -6,6 +6,7 @@
  *   Kacheln          je Kachel Ebenen: Kennung, Länge, Inhalt. Unbekannte Ebenen überspringt der Leser (D-12)
  *   Beschreibung     JSON: Name, Quellen, Namensnennung
  *   Verzeichnis      24 Byte je Kachel, sortiert nach Stufe, Zeile, Spalte
+ *   Höhen            zweites Verzeichnis in derselben Form, Ort und Anzahl im Kopf ab Byte 40. Ohne Höhen 0
  *
  * Kacheln ganz aus Wasser oder Land stehen nur im Verzeichnis (D-4): Jeder Eintrag kennt den Zustand seiner vier
  * Kinder. Fehlt eine Kachel, gilt der Zustand, den der nächste vorhandene Vorfahr für diesen Zweig nennt.
@@ -29,7 +30,12 @@ export const TileState = {
 } as const;
 
 /** Ebenen einer Kachel. Weitere kommen später dazu, etwa Wassertiefen (GEBCO) und Seezeichen (OpenSeaMap). */
-export const MapLayer = { Land: 1, Depth: 2, SeaMarks: 3 } as const;
+export const MapLayer = { Land: 1, Depth: 2, SeaMarks: 3, Heights: 4 } as const;
+
+/** Höhenkachel: 64 Zellen je Kante, dazu zwei Punkte Rand auf jeder Seite. Jede Kachel reicht damit für sich allein. */
+export const HEIGHT_CELLS = 64;
+export const HEIGHT_BORDER = 2;
+export const HEIGHT_SAMPLES = HEIGHT_CELLS + 1 + 2 * HEIGHT_BORDER;
 
 export interface MapEntry {
   stage: number;
@@ -68,6 +74,12 @@ export interface MapInfo {
   worldStage: number;
   /** Gebiete mit feineren Stufen: Name, Westen, Süden, Osten, Norden in Grad, Stufe. */
   regions: { name: string; bounds: [number, number, number, number]; stage: number }[];
+  /** Feinste Stufe der Höhen, weltweit und je Revier. Fehlt, wenn das Paket keine Höhen hat. */
+  heights?: { worldStage: number; stage: number };
+  /** Auswahl aus world/map-packages.json, wenn `world-map setup` das Paket gebaut hat. */
+  selection?: string[];
+  /** Woraus das Paket gebaut wurde. Gleich: `setup` nimmt es noch einmal, statt neu zu bauen. */
+  setupKey?: string;
 }
 
 /** Sortierschlüssel wie im Verzeichnis. Passt in eine genaue Zahl, weil die Stufe höchstens 16 ist. */
@@ -116,9 +128,11 @@ export function decodeLandTile(blob: Uint8Array): LandTile | null {
   return null;
 }
 
-/** Kopf mit Verzeichnis und Beschreibung. `entries` muss schon Offsets und Größen haben. */
-export function encodeIndex(entries: MapEntry[], info: MapInfo, dataEnd: number): { header: Uint8Array; tail: Uint8Array } {
-  const sorted = [...entries].sort((a, b) => tileKey(a.stage, a.column, a.row) - tileKey(b.stage, b.column, b.row));
+/** Kopf mit Verzeichnissen und Beschreibung. `entries` und `heights` müssen schon Offsets und Größen haben. */
+export function encodeIndex(entries: MapEntry[], info: MapInfo, dataEnd: number, heights: MapEntry[] = []): { header: Uint8Array; tail: Uint8Array } {
+  const byKey = (a: MapEntry, b: MapEntry) => tileKey(a.stage, a.column, a.row) - tileKey(b.stage, b.column, b.row);
+  const sorted = [...entries].sort(byKey);
+  const all = [...sorted, ...[...heights].sort(byKey)];
   const meta = new TextEncoder().encode(JSON.stringify(info));
   const header = new Uint8Array(MAP_HEADER_SIZE);
   const h = new DataView(header.buffer);
@@ -129,10 +143,14 @@ export function encodeIndex(entries: MapEntry[], info: MapInfo, dataEnd: number)
   h.setUint32(20, meta.length, true);
   h.setBigUint64(24, BigInt(dataEnd), true);
   h.setBigUint64(32, BigInt(dataEnd + meta.length), true);
-  const tail = new Uint8Array(meta.length + sorted.length * MAP_ENTRY_SIZE);
+  if (heights.length) {
+    h.setBigUint64(40, BigInt(dataEnd + meta.length + sorted.length * MAP_ENTRY_SIZE), true);
+    h.setUint32(48, heights.length, true);
+  }
+  const tail = new Uint8Array(meta.length + all.length * MAP_ENTRY_SIZE);
   tail.set(meta, 0);
   const t = new DataView(tail.buffer);
-  sorted.forEach((e, i) => {
+  all.forEach((e, i) => {
     const at = meta.length + i * MAP_ENTRY_SIZE;
     t.setUint8(at, e.stage);
     t.setUint8(at + 1, e.children[0] | (e.children[1] << 2) | (e.children[2] << 4) | (e.children[3] << 6));
@@ -149,6 +167,8 @@ export interface MapIndex {
   info: MapInfo;
   maxStage: number;
   entries: MapEntry[];
+  /** Höhenkacheln. Größe 0: hier ist alles Meer. Ohne eigenen Eintrag gilt der nächste Vorfahr. */
+  heights: MapEntry[];
 }
 
 /** Liest Kopf, Beschreibung und Verzeichnis. `read` holt einen Ausschnitt der Datei. */
@@ -166,7 +186,15 @@ export function readMapIndex(read: (at: number, length: number) => Uint8Array, f
   const indexAt = Number(h.getBigUint64(32, true));
   if (metaAt + metaSize > fileSize || indexAt + count * MAP_ENTRY_SIZE > fileSize) throw new Error('Kartendatei ist unvollständig.');
   const info = JSON.parse(new TextDecoder().decode(read(metaAt, metaSize))) as MapInfo;
-  const view = viewOf(read(indexAt, count * MAP_ENTRY_SIZE));
+  const heightsAt = Number(h.getBigUint64(40, true));
+  const heightCount = heightsAt ? h.getUint32(48, true) : 0;
+  if (heightsAt + heightCount * MAP_ENTRY_SIZE > fileSize) throw new Error('Kartendatei ist unvollständig.');
+  const entries = readEntries(viewOf(read(indexAt, count * MAP_ENTRY_SIZE)), count);
+  const heights = heightCount ? readEntries(viewOf(read(heightsAt, heightCount * MAP_ENTRY_SIZE)), heightCount) : [];
+  return { info, maxStage: h.getUint32(12, true), entries, heights };
+}
+
+function readEntries(view: DataView, count: number): MapEntry[] {
   const entries: MapEntry[] = [];
   for (let i = 0; i < count; i++) {
     const at = i * MAP_ENTRY_SIZE;
@@ -181,7 +209,7 @@ export function readMapIndex(read: (at: number, length: number) => Uint8Array, f
       offset: Number(view.getBigUint64(at + 16, true)),
     });
   }
-  return { info, maxStage: h.getUint32(12, true), entries };
+  return entries;
 }
 
 export interface TileLookup {
@@ -190,10 +218,33 @@ export interface TileLookup {
   land: boolean;
 }
 
+/** Was für eine Kachel gilt. `entries` nach `tileKey`. */
+export function lookupTile(entries: ReadonlyMap<number, MapEntry>, stage: number, column: number, row: number): TileLookup {
+  let best: MapEntry | null = null;
+  let land = false;
+  for (let s = 0; s <= stage; s++) {
+    const shift = stage - s;
+    const entry = entries.get(tileKey(s, column >> shift, row >> shift));
+    if (!entry) break;
+    if (entry.size > 0) best = entry;
+    else {
+      best = null;
+      land = entry.own === TileState.Land;
+    }
+    if (s === stage) break;
+    const child = ((column >> (shift - 1)) & 1) | (((row >> (shift - 1)) & 1) << 1);
+    const state = entry.children[child]!;
+    if (state === TileState.Water || state === TileState.Land) return { entry: null, land: state === TileState.Land };
+    if (state === TileState.Coarser) break;
+  }
+  return { entry: best, land };
+}
+
 /** Liest ein Kartenpaket, das ganz im Speicher liegt (App, Tests, Pipeline). */
 export class MapPack {
   readonly info: MapInfo;
   readonly maxStage: number;
+  readonly heights: MapEntry[];
   private readonly entries = new Map<number, MapEntry>();
   private readonly decoded = new Map<MapEntry, LandTile | null>();
 
@@ -201,6 +252,7 @@ export class MapPack {
     const index = readMapIndex((at, length) => data.subarray(at, at + length), data.byteLength);
     this.info = index.info;
     this.maxStage = index.maxStage;
+    this.heights = index.heights;
     for (const entry of index.entries) this.entries.set(tileKey(entry.stage, entry.column, entry.row), entry);
   }
 
@@ -214,30 +266,18 @@ export class MapPack {
 
   /** Was für eine Kachel gilt, auch wenn das Paket sie nicht selbst hat. */
   lookup(stage: number, column: number, row: number): TileLookup {
-    let best: MapEntry | null = null;
-    let land = false;
-    for (let s = 0; s <= stage; s++) {
-      const shift = stage - s;
-      const entry = this.entries.get(tileKey(s, column >> shift, row >> shift));
-      if (!entry) break;
-      if (entry.size > 0) best = entry;
-      else {
-        best = null;
-        land = entry.own === TileState.Land;
-      }
-      if (s === stage) break;
-      const child = ((column >> (shift - 1)) & 1) | (((row >> (shift - 1)) & 1) << 1);
-      const state = entry.children[child]!;
-      if (state === TileState.Water || state === TileState.Land) return { entry: null, land: state === TileState.Land };
-      if (state === TileState.Coarser) break;
-    }
-    return { entry: best, land };
+    return lookupTile(this.entries, stage, column, row);
+  }
+
+  /** Rohdaten eines Eintrags, z. B. einer Höhenkachel für `decodeHeightTile`. */
+  blob(entry: MapEntry): Uint8Array {
+    return this.data.subarray(entry.offset, entry.offset + entry.size);
   }
 
   tile(entry: MapEntry): LandTile | null {
     let t = this.decoded.get(entry);
     if (t === undefined) {
-      t = decodeLandTile(this.data.subarray(entry.offset, entry.offset + entry.size));
+      t = decodeLandTile(this.blob(entry));
       this.decoded.set(entry, t);
     }
     return t;

@@ -8,8 +8,8 @@ export type GeoBounds = [number, number, number, number];
 const outside = (b: GeoBounds, areas: GeoBounds[] | null) => areas !== null && !areas.some((a) => b[0] <= a[2] && b[2] >= a[0] && b[1] <= a[3] && b[3] >= a[1]);
 
 /** Liest Landflächen. `areas` beschränkt auf Flächen, die eines der Gebiete berühren (N-5). */
-export function readLand(path: string, areas: GeoBounds[] | null = null): Polygon[] {
-  return /\.shp$/i.test(path) ? readShapefile(path, areas) : readGeoJsonLand(path, areas);
+export function readLand(path: string, areas: GeoBounds[] | null = null, onProgress?: (at: number, size: number) => void): Polygon[] {
+  return /\.shp$/i.test(path) ? readShapefile(path, areas, onProgress) : readGeoJsonLand(path, areas);
 }
 
 export function readGeoJsonLand(path: string, areas: GeoBounds[] | null = null): Polygon[] {
@@ -66,7 +66,7 @@ function contains(ring: Float64Array, x: number, y: number): boolean {
 }
 
 /** Liest die Flächen eines Shapefiles satzweise, damit auch die 1,3 GB von OpenStreetMap gehen. */
-export function readShapefile(path: string, areas: GeoBounds[] | null = null): Polygon[] {
+export function readShapefile(path: string, areas: GeoBounds[] | null = null, onProgress?: (at: number, size: number) => void): Polygon[] {
   const fd = openSync(path, 'r');
   try {
     const size = fstatSync(fd).size;
@@ -83,6 +83,7 @@ export function readShapefile(path: string, areas: GeoBounds[] | null = null): P
     if (Math.max(...world.map(Math.abs)) > 360) throw new Error(`${path}: Koordinaten sind nicht in Grad. Bitte die Fassung WGS84 (4326) nehmen.`);
     const out: Polygon[] = [];
     for (let at = 100; at + 8 <= size;) {
+      onProgress?.(at, size);
       const recordHead = read(at, Math.min(52, size - at));
       const length = recordHead.readInt32BE(4) * 2;
       const next = at + 8 + length;

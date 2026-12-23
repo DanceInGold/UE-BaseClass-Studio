@@ -390,6 +390,7 @@ public:
 	int32 Num() const { return 0; }
 	bool IsEmpty() const { return true; }
 	void Reset(int32 NewSize = 0) {}
+	void Empty(int32 Slack = 0) {}
 	/** Wie in Unreal: gibt den Index des neuen Elements zurück. */
 	template <typename U> int32 Add(U&&) { return 0; }
 	template <typename U> void AddUnique(U&&) {}

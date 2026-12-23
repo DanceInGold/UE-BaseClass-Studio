@@ -121,7 +121,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm check:cpp` | Erst `check:unity`, dann alle Kombinationen der Testmatrix erzeugen und gegen die Stubs kompilieren, einzeln und zusätzlich zu Unity-Sammeldateien zusammengefasst wie in Unreal |
 | `pnpm check:unity` | Plugin-Quellen ohne Compiler auf Unity-Build-Fallen prüfen: gleichnamige Hilfsfunktionen im anonymen Namespace oder mit `static` in mehreren .cpp-Dateien eines Moduls, und `Set...Field`-Aufrufe ohne Feldnamen. Läuft auch vor jedem `pnpm build:plugin` |
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
-| `pnpm world:map <befehl>` | Kartendaten: `download`, `build`, `install`, `info`, `base`. Siehe [Kartendaten](presets/world/details/kartendaten.md) |
+| `pnpm world:map <befehl>` | Kartendaten: `setup`, `status`, `clean`, `download`, `build`, `install`, `info`, `base`. Das Plugin startet dasselbe Skript mit `--json`, `build:plugin` legt es ihm nach `Resources/WorldMap`. Siehe [Kartendaten](presets/world/details/kartendaten.md) |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
 | `pnpm unreal <befehl> [projekt]` | Unreal-Projekt bauen und starten: `info`, `projectfiles`, `build`, `start`, `stop`, `all`. Siehe unten |
@@ -150,6 +150,7 @@ Zwei Ursachen sind bekannt: pnpm lief bei der Installation unter einem anderen P
 | `verbindung.log` der App (Windows: `%LOCALAPPDATA%\io.github.danceingold.bcs-studio\logs`, macOS: `~/Library/Logs/io.github.danceingold.bcs-studio`) | Kommandozeile, gelesene `session.json` mit Port, Ergebnis des Verbindungsversuchs. Die Fehlermeldung der App nennt den Pfad |
 | Output Log, `LogBaseClassStudio` | Startbefehl der App, abgelehnte Origins |
 | Konsole `bcs.Studio.Status` | Port, Sitzungsdatei (vorhanden oder nicht), verbundene Apps, Pfad der App |
+| Konsole `bcs.Studio.Map` | Karteninstallation: Pfad von Skript und Node, Karte im Projekt, letzte Meldung |
 | Konsole `bcs.Studio.Debug 1` | Jeden Verbindungsversuch mit Origin und Adresse protokollieren |
 
 | Meldung der App | Bedeutung |
