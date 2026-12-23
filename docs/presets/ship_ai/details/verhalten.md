@@ -30,6 +30,18 @@ Pro Gegnerart ein Blueprint, jeder mit eigenen Werten. Ein [Spawner](../../spawn
 | Aufklärer | Timid | `NoticeDistance` 1.200.000 |
 | Handelsschiff | Patrol | `TargetSource` *None* |
 
+## Mit Turm
+
+Hat das Schiff einen Turm mit `bUsedByAI`, kommt es bis auf drei Viertel von dessen Reichweite heran, wenn `CombatDistance` weiter draußen liegt.
+
+| Reichweite des Turms | Attacker | Cautious | Patrol | Timid |
+|---|--:|--:|--:|--:|
+| 800 m (`AIMinRange`) | 600 m | 600 m | 600 m | 4,5 km |
+| 2 km | 800 m | 1,5 km | 1 km | 4,5 km |
+| unbegrenzt | 800 m | 2,5 km | 1 km | 4,5 km |
+
+*Timid* bleibt immer fern und löst nur aus, wenn du ihm nahe kommst. Mit `bCloseInToTurretRange` aus gilt für alle nur `CombatDistance`.
+
 ## Im Einzelnen
 
 | Lage | Was die KI tut |

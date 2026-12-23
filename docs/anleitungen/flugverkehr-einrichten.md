@@ -122,6 +122,8 @@ Unter **Aircraft › Switches** in `BP_Aircraft`:
 | `bNeedsStartAirport` | startet von einer Bahn | spawnt in der Luft (Warenimport) |
 | `bNeedsDestination` | landet auf dem Zielflughafen | fliegt weg, ohne zu landen (Warenexport) |
 
+Von selbst fliegen Helikopter oder Flugzeuge von einer Nebenbasis zur Hauptbasis, wenn dort `FlightClass` gesetzt ist: [Zufällige Flüge](../presets/airport/details/zufaellige-fluege.md).
+
 Am Flughafen unter **Airport › Auto Detection**: `bAutoRescan` an liest Flughäfen und Bahnen laufend neu ein, wenn der Spieler ausbaut. Aus: einmal beim Start.
 
 ## 10. Effekte an den Landebahnen (optional)

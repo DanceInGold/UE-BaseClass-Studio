@@ -12,7 +12,9 @@ flowchart TD
     K -- ja --> Z[Zone]
     K -- nein --> F{FallbackZone gesetzt?}
     F -- ja --> Z
-    F -- nein --> X([ignoriert])
+    F -- nein --> C{bClosestZone?}
+    C -- "ja: nächste, noch nicht zerstörte" --> Z
+    C -- nein --> X([ignoriert])
     Z --> P[Panzerung nimmt ArmorAbsorption<br/>des Treffers, solange sie reicht]
     P --> H[Rest geht auf die Lebenspunkte]
     H --> S[Stufe neu bestimmen<br/>Mesh tauschen, Effekte an]

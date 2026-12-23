@@ -43,12 +43,13 @@ flowchart LR
     hp[❤️ Lebenspunkte] -- "HealthRatio, bDead" --> me
     det[📡 Erfassungssystem] -. "SelectedTarget" .-> me
     spa[🎯 Spawner] -. "erzeugt die Schiffe" .-> me
+    me -- "TargetActor" --> tur[🗼 Turmsystem]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class sm,wo,hp partner
+    class sm,wo,hp,tur partner
     class det,spa optional
 ```
 
@@ -57,7 +58,8 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | **Pflicht** am selben Actor, fährt die Befehle der KI | nichts. Klasse neu schreiben, die KI braucht ihren neuen Stand |
 | [🌍 Weltsystem](../world/README.md) | Küsten, Packeis, Zonen und das Schiff des Spielers als Ziel | nichts, eines im Level reicht. **Ohne** Weltsystem kennt die KI kein Land |
 | [❤️ Lebenspunkte](../health/README.md) | entscheidet über die Flucht, ein zerstörtes Schiff bleibt stehen | nichts, sonst `HealthField`, `DeadField`. Ohne Lebenspunkte flieht es nie |
-| [📡 Erfassungssystem](../detection/README.md) | seine Auswahl ist das Ziel | `TargetSource`, [Tag und Reichweite](details/einrichten.md#5-gegner-sollen-auslösen) |
+| [🗼 Turmsystem](../turret/README.md) | nimmt sein Ziel von der KI und löst selbst aus | Häkchen `bUsedByAI` am [Turm des Gegners](../turret/details/ki.md) |
+| [📡 Erfassungssystem](../detection/README.md) | seine Auswahl ist das Ziel | `TargetSource`, meist gar nicht nötig |
 | [🎯 Spawner](../spawner/README.md) | lässt die Schiffe erscheinen | `SpawnClasses` am Spawner |
 
 ## Bausteine
@@ -68,7 +70,7 @@ flowchart LR
 | **Nicht auf Grund laufen** `ai_land` | ✓ | Seekarte rund um das Schiff, Weg um Land herum |
 | **Anderen Schiffen ausweichen** `ai_traffic` | ✓ | Abstand zu jeder Schiffsbewegung im Level, auch zum Spieler |
 | **Patrouille** `ai_patrol` | ✓ | wechselnde Orte rund um den Startort, bleibt in seiner Zone |
-| **Ziel und Verhalten** `ai_fight` | ✓ | Profile, `SetProfile`, `SetTarget`, `ClearTarget`, `GetTarget`, `GetTargetDistance`, Event `OnAITargetChanged`, Ausgaben `bHasTarget`, `TargetActor`, `TargetDistance`, `bFleeing` |
+| **Ziel und Verhalten** `ai_fight` | ✓ | Profile, `SetProfile`, `SetTarget`, `ClearTarget`, `GetTarget`, `GetTargetDistance`, `GetFightDistance`, Event `OnAITargetChanged`, Ausgaben `bHasTarget`, `TargetActor`, `TargetDistance`, `bTargetInSight`, `bFleeing` |
 | **Debug und Konsolenbefehle** `ai_debug` | ✓ | `LogShipAI()`, Befehle unten, CVar `bcs.ShipAI.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -79,6 +81,7 @@ flowchart LR
 |---|---|---|
 | ein fertiges Verhalten | `Profile` (*Attacker*) | *AI › Behavior* |
 | festlegen, wie nah es kommt | `CombatDistance` (80.000 cm = 800 m) | *AI › Behavior › Behavior* |
+| dass es nicht näher kommt, nur weil sein Turm nicht so weit reicht | `bCloseInToTurretRange` (an) aus | *AI › Behavior* |
 | früher oder später fliehen | `FleeBelowHealth` (0,15), 0 = nie | *AI › Behavior › Behavior* |
 | früher oder später bemerken | `NoticeDistance` (800.000 cm = 8 km) | *AI › Behavior › Behavior* |
 | Bug zum Ziel statt umkreisen | `Tactic` (*Circle*) auf *Bow on* | *AI › Behavior › Behavior* |

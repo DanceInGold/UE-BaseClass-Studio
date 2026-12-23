@@ -406,13 +406,16 @@ test('Schiffs-KI: dreht dicht vor Land noch ab und kommt aus dem Stand frei', { 
 
 test('Schiffs-KI: mehrere Schiffe halten Abstand zum Ziel und zueinander', { skip }, () => {
   // Offene See mit stehendem und fahrendem Ziel, mit wenigen und vielen Schiffen, und einmal vor Mallorca
-  const setups = [['40 -40 0 5 80000 1500', 80000], ['40 -40 700 5 80000 1500', 80000], ['40 -40 700 8 80000 1500', 80000], ['40 -40 0 4 250000 1500', 250000], ['39.95 2.75 0 4 120000 1500', 120000]];
+  const setups = [['40 -40 0 5 80000 1500', 80000], ['40 -40 700 5 80000 1500', 80000], ['40 -40 700 8 80000 1500', 80000], ['40 -40 0 4 250000 1500', 250000], ['39.95 2.75 0 4 120000 1500', 120000],
+    // Turm mit kurzer Reichweite: AIMinRange 800 m, Kampfabstand davon drei Viertel
+    ['40 -40 300 3 60000 1500', 60000, 0.8], ['40 -40 700 3 60000 1500', 60000, 0.6]];
   const answers = ask(setups.map(([setup]) => `fleet ${W} ${setup}`));
-  setups.forEach(([setup, distance], i) => {
-    const [together, mean, shore] = answers[i].split(' ').map(Number);
+  setups.forEach(([setup, distance, share = 0], i) => {
+    const [together, mean, shore, inside] = answers[i].split(' ').map(Number);
     assert.ok(together > 30000, `${setup}: zwei Schiffe nur ${together} cm auseinander`);
     assert.ok(mean > distance * 0.7 && mean < distance * 1.6, `${setup}: im Mittel ${mean} cm vom Ziel`);
     assert.ok(shore > 10000, `${setup}: ${shore} cm bis zur Küste`);
+    assert.ok(inside >= share, `${setup}: Ziel nur ${inside * 100} % der Zeit in Reichweite`);
   });
 });
 

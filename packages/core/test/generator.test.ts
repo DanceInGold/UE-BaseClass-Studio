@@ -1879,7 +1879,7 @@ describe('Maximale Reichweite (tu_range)', () => {
   it('ist per Konsole und im Viewport testbar', () => {
     const { cpp, h } = build([]);
     expect(cpp).toContain('TEXT("bcs.Turret.Range")');
-    expect(cpp).toContain('DrawDebugCircle(World, Center, MaxRange, 96');
+    expect(cpp).toContain('DrawDebugCircle(World, Center, GetReach(), 96');
     expect(h).toContain('void LogRange() const;');
   });
 
@@ -1950,5 +1950,60 @@ describe('Projektil und Trefferchance (tu_shot)', () => {
     expect(cpp).toContain('FindFProperty<FMulticastDelegateProperty>(Turret->GetClass(), ShotReportEvent)');
     expect(cpp).toContain('Event->SignatureFunction->IsSignatureCompatibleWith(Handler)');
     expect(cpp).toContain('TEXT("bcs.Terminal.Shots")');
+  });
+});
+
+describe('Turmsystem für die Gegner-KI (bUsedByAI)', () => {
+  const build = (preset: string, name: string, off: string[] = []) => {
+    let spec = createClass(catalog, preset, name);
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { cpp: file(r.files, `Generated/${name}Base.cpp`), h: file(r.files, `Generated/${name}Base.h`) };
+  };
+
+  it('ist ein Häkchen, das ohne die KI nichts ändert', () => {
+    const { h, cpp } = build('turret', 'TurretComponent');
+    expect(h).toContain('bool bUsedByAI = false;');
+    expect(h).toContain('return bUsedByAI && MaxRange > 0.f ? FMath::Max(MaxRange, AIMinRange) : MaxRange;');
+    expect(cpp).toContain('return HitDamage <= 0.f && bUsedByAI && !ProjectileClass ? AIHitDamage : HitDamage;');
+    expect(cpp).toContain('if ((bAutoFire || bUsedByAI) && CurrentTarget.IsValid() && CanFire())');
+    expect(cpp).toContain('TEXT("bcs.Turret.AI")');
+  });
+
+  it('liest genau die Werte, die die Schiffs-KI ausgibt, und umgekehrt', () => {
+    const turret = build('turret', 'TurretComponent');
+    const ai = build('ship_ai', 'ShipAIComponent');
+    const fields = [...turret.h.matchAll(/FName AI\w+Field = TEXT\("(\w+)"\)/g)].map((m) => m[1]);
+    expect(fields).toEqual(['TargetActor', 'bTargetInSight']);
+    for (const field of fields) expect(ai.cpp).toContain(`Data.${field} = `);
+    expect(ai.cpp).toContain('BcsTerminal::ReadNumber(Source, TEXT("bUsedByAI"), Used)');
+    expect(turret.cpp).toContain('Data.MaxRange = GetReach();');
+  });
+
+  it('geht auch ohne Reichweite und Projektil', () => {
+    const { h, cpp } = build('turret', 'TurretComponent', ['tu_range', 'tu_shot']);
+    expect(h).toContain('bool bUsedByAI = false;');
+    expect(h).not.toContain('AIMinRange');
+    expect(cpp).not.toContain('AIHitDamage');
+  });
+
+  it('Treffer ohne eigene Zone zählen für die nächste', () => {
+    const { h, cpp } = build('health', 'HealthComponent');
+    expect(h).toContain('bool bClosestZone = true;');
+    expect(cpp).toContain('Index = FallbackZone.IsNone() && bClosestZone ? FindClosestZone(Place) : FindZone(FallbackZone);');
+  });
+});
+
+describe('Zufällige Flüge von Nebenbasen (ap_flights)', () => {
+  it('starten nur an Nebenbasen, nur mit dem Schiff in Reichweite, und sind per Konsole testbar', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'airport', 'AirportComponent')));
+    expect(errors(r)).toEqual([]);
+    const cpp = file(r.files, 'Generated/AirportComponentBase.cpp');
+    expect(cpp).toContain('bRandomFlights && !bMainBase && FlightClass && IsBcsEnabled()');
+    expect(cpp).toContain('Distance >= FlightShipDistanceMin && Distance <= FlightShipDistanceMax');
+    expect(cpp).toContain('!AirportInterface->IsMainBaseAirport()');
+    expect(cpp).toContain('TEXT("bcs.Airport.Flights")');
+    expect(cpp).toContain('TEXT("bcs.Airport.Fly")');
   });
 });

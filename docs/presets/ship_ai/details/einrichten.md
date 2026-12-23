@@ -50,13 +50,10 @@ An der `ShipAIComponent` unter *AI › Behavior* ein `Profile` wählen. Für wei
 
 ## 5. Gegner sollen auslösen
 
-Der Gegner bekommt dafür ein eigenes [Erfassungssystem](../../detection/README.md) und [Turmsystem](../../turret/README.md). Beide Standardwerte sind für das eigene Schiff gedacht, hier umstellen:
+1. Das [Turmsystem](../../turret/README.md) mit seinen Meshes aus dem eigenen Schiff in den Blueprint des Gegners kopieren.
+2. Dort `bUsedByAI` unter *Turret › AI* **an**. Alle anderen Einstellungen bleiben.
 
-| Einstellung am Gegner | Standard | Wert | Warum |
-|---|---|---|---|
-| Erfassungssystem `TargetTag` | `Enemy` | z. B. `Player`, denselben Tag am Actor des eigenen Schiffs eintragen | sonst erfasst sein Turm andere Gegner |
-| Erfassungssystem `ScanRadius` | 8.000 cm | so weit wie `NoticeDistance` | sonst löst der Turm erst ab 80 m aus |
-| Turmsystem `MaxRange` | 10.000 cm | größer als `CombatDistance` | sonst ist das Ziel nie in Reichweite |
+Ein Erfassungssystem, Tags oder Reichweiten sind nicht mehr nötig. Treffer kosten dein Schiff [Lebenspunkte](../../health/README.md), Einzelheiten in [Turm für die KI](../../turret/details/ki.md).
 
 ## Wenn etwas nicht klappt
 
@@ -69,6 +66,7 @@ Der Gegner bekommt dafür ein eigenes [Erfassungssystem](../../detection/README.
 | bleibt auf *Patrol* | Ziel weiter weg als `NoticeDistance`, `TargetSource` auf *None*, oder auf *Detection* ohne passenden Tag und Reichweite |
 | flieht nie | keine Lebenspunkte am Actor oder `FleeBelowHealth` ist 0. Mit `bcs.ShipAI.Health 0.1` prüfen |
 | flieht sofort | `FleeBelowHealth` ist 1 |
+| löst nicht aus | `bcs.Turret.List` nennt den Grund, siehe [Turm für die KI](../../turret/details/ki.md#wenn-etwas-nicht-klappt) |
 | fährt große Umwege | enges Gewässer: `ShoreDistance` kleiner. `bcs.ShipAI.Debug 2` zeigt, was die KI für Land hält |
 | pendelt oder schlingert | Schiff dreht viel träger als `TurningCircleDiameter` sagt, siehe [Fahrmodell](../../ship_movement/details/fahrmodell.md) |
 | verschwindet auf der Flucht | der Spawner räumt ab `RemoveDistance` (30 km) oder nach dem Verlassen der Zone auf |

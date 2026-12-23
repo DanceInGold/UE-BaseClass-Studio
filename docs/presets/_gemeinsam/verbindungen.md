@@ -53,6 +53,9 @@ flowchart LR
 | Weltsystem | Spawner | Zonen, freies Wasser, Schiff des Spielers | nichts nötig, `ZoneSides` und `ZoneIds` am [Spawner](../spawner/README.md) |
 | Weltsystem | Schiffs-KI | Küsten, Zonen, Schiff des Spielers als Ziel | nichts nötig, `TargetSource` an der [Schiffs-KI](../ship_ai/README.md) |
 | Schiffs-KI | Schiffsbewegung | Maschine und Ruder über `IBcsShipControl` | beide am selben Actor |
+| Schiffs-KI | Turmsystem | `TargetActor`, `bTargetInSight`: Ziel eines Gegners | `bUsedByAI` am Turm ([mehr](../turret/details/ki.md)) |
+| Turmsystem | Lebenspunkte | Schaden pro Treffer als Unreal-Punktschaden | `HitDamage`, bei Gegnern sonst `AIHitDamage` |
+| Weltsystem | Flughafen | Schiff des Spielers für zufällige Flüge | nichts nötig, `FlightClass` an der [Nebenbasis](../airport/details/zufaellige-fluege.md) |
 | Lebenspunkte | Schiffs-KI | `HealthRatio`, `bDead`: Flucht und Ende | `HealthField`, `DeadField` |
 | Erfassungssystem | Schiffs-KI | `SelectedTarget` als Ziel | `TargetSource`, `SelectedField` |
 | Lebenspunkte | Spawner | `bDead`: zählt nicht mehr als lebend | `DeadValue` |

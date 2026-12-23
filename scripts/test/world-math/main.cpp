@@ -320,7 +320,8 @@ int main(int Count, char** Values)
 		else if (Command == "fleet")
 		{
 			// Schiffe rund um ein Ziel, das nach Osten fährt: Ort, Fahrt des Ziels in cm/s, Anzahl, Kampfabstand, Sekunden.
-			// Gibt den kleinsten Abstand zweier Schiffe, die mittlere Entfernung zum Ziel in der zweiten Hälfte und den kleinsten zur Küste aus
+			// Gibt den kleinsten Abstand zweier Schiffe, die mittlere Entfernung zum Ziel in der zweiten Hälfte den kleinsten zur Küste
+			// und den Anteil der Zeit aus, in dem das Ziel in Reichweite eines Turms ist, für den der Kampfabstand gilt
 			double Lat = 0.0, Lon = 0.0, TargetSpeed = 0.0, Distance = 0.0, Seconds = 0.0;
 			int32 Number = 0;
 			std::cin >> Lat >> Lon >> TargetSpeed >> Number >> Distance >> Seconds;
@@ -336,6 +337,7 @@ int main(int Count, char** Values)
 			double Shore = 1.0e12;
 			double Sum = 0.0;
 			int32 Samples = 0;
+			int32 Inside = 0;
 			for (int32 Step = 0; Step < static_cast<int32>(Seconds * 10.0); ++Step)
 			{
 				const FVector TargetWay(0.0, TargetSpeed, 0.0);
@@ -376,6 +378,8 @@ int main(int Count, char** Values)
 						{
 							Sum += Away;
 							++Samples;
+							// GetFightDistance liegt bei drei Vierteln der Reichweite des Turms
+							Inside += Away * 0.75 < Distance ? 1 : 0;
 						}
 					}
 					if (Step % 100 == 0)
@@ -385,7 +389,7 @@ int main(int Count, char** Values)
 				}
 				Target = Target + TargetWay * 0.1;
 			}
-			std::printf("%.0f %.0f %.0f\n", Together, Sum / Samples, Shore);
+			std::printf("%.0f %.0f %.0f %.2f\n", Together, Sum / Samples, Shore, static_cast<double>(Inside) / Samples);
 		}
 		else if (Command == "sea")
 		{
