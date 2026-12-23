@@ -233,6 +233,10 @@ flowchart LR
     ws_ocean[Weltsystem: Ozean und Himmel mitnehmen] --> ws_core
     ws_zones[Weltsystem: Zonen] --> ws_core
     ws_debug[Weltsystem: Debug und Konsolenbefehle] --> ws_core
+    sp_sea[Spawner: Sichere Orte auf See] --> sp_core[Spawner: Klassen, Anzahl und Entfernung]
+    sp_zone[Spawner: Auslöser Zone] --> sp_core
+    sp_remove[Spawner: Aufräumen] --> sp_core
+    sp_debug[Spawner: Debug und Konsolenbefehle] --> sp_core
 ```
 
 Pfeil bedeutet „benötigt“.

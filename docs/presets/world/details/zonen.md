@@ -44,18 +44,21 @@ Liegt die C++-Klasse selbst im Level: Actor markieren, im *Level Blueprint* Rech
 
 ## Schiffe spawnen
 
+Am einfachsten mit dem Preset [Spawner für Actors](../../spawner/README.md): ins Level setzen, Klasse eintragen, fertig. Er startet in feindlichen Zonen, hält Abstand zur Küste und räumt beim Verlassen auf.
+
 ```mermaid
 flowchart LR
-    E["Event<br/>OnZoneEntered"] --> Q{Side}
-    Q -- Enemy --> F["FindPlaceInZone<br/>(Id, Min, Max)"] --> S[Spawn Actor<br/>gegnerisches Schiff]
-    Q -- Friendly --> G[FindPlaceInZone] --> H[Spawn Actor<br/>eigenes Schiff]
-    L["Event<br/>OnZoneLeft"] --> D[Schiffe entfernen]
+    Z[🌍 Zone betreten] --> S[🎯 Spawner] --> G[Schiffe erscheinen<br/>in der Zone, auf See]
+    L[Zone verlassen] --> S
+    S --> D[Schiffe entfernen]
 
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
-    class E,Q,F,S,G,H,L,D s
+    class Z,S,G,L,D s
 ```
 
-`FindPlaceInZone` sucht einen zufälligen Ort **auf See** in der Zone, zwischen Mindest- und Höchstabstand zum Schiff in cm. Findet es keinen, gibt es `false` zurück.
+Selbst bauen geht mit `FindPlaceInZone(Id, Min, Max, ShoreDistance)`: ein zufälliger Ort **auf See** in der Zone, zwischen Mindest- und Höchstabstand zum Schiff und mindestens `ShoreDistance` (50.000 cm = 500 m) von der Küste.
+
+Findet es keinen, gibt es `false` zurück. Dicht an der Küste kann auch die Karte noch laden, dann kurz darauf noch einmal aufrufen.
 
 | Funktion | Wofür |
 |---|---|

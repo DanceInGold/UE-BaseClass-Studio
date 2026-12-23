@@ -141,4 +141,4 @@ Getroffen ohne Rückfrage, alle an einer Stelle änderbar.
 | R Anzeige | `tc_chart` | Dauer des Bereichswechsels in Unreal messen |
 | U World Partition | `ws_coast`, `ws_ocean` | **Rechengenauigkeit bei 20.000 km und Ozean nur in Unreal prüfbar**, siehe [Prüfliste](../presets/world/details/einrichten.md#4-prüfliste) |
 | N Leistung, Debug, Lizenzen | Budgets, `bcs.WorldSystem.Debug`, [Lizenzen](../presets/world/details/kartendaten.md#lizenzen) | Bildzeiten in Unreal messen |
-| Zonen | App › Weltkarte, `ws_zones` | – |
+| Zonen | App › Weltkarte, `ws_zones`, Preset [Spawner](../presets/spawner/README.md) | – |

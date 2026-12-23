@@ -6,6 +6,7 @@ class APawn : public AActor, protected BcsEngineNames::APawnNames
 {
 public:
 	AController* GetController() const { return Controller; }
+	virtual void SpawnDefaultController() {}
 	bool IsLocallyControlled() const { return true; }
 	bool IsPlayerControlled() const { return true; }
 	void AddMovementInput(FVector WorldDirection, float ScaleValue = 1.f, bool bForce = false) {}

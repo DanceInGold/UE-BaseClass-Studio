@@ -27,6 +27,8 @@ function build() {
   }
   const launch = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'dc_core.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::LaunchCurve('));
   writeFileSync(join(work, 'DroneLaunch.h'), `#pragma once\nstatic ${launch.replace('{{Class}}::', '')}\n`);
+  const amount = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'sp_core.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::UpdateAmount('));
+  writeFileSync(join(work, 'SpawnerAmount.h'), `#pragma once\n${amount.replace('{{Class}}::', 'FSpawnerAmount::')}\n`);
   for (const f of ['unreal-mini.h', 'main.cpp']) copyFileSync(join(here, 'world-math', f), join(work, f));
   const exe = join(work, process.platform === 'win32' ? 'world.exe' : 'world');
   const errors = [];
@@ -57,6 +59,9 @@ function random(seed) {
   return () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
 }
 const W = core.DEFAULT_WORLD_WIDTH;
+const pack = new core.MapPack(readFileSync(mapFile));
+// Mallorca, Gibraltar, Norwegen, die Nordseeküste und Fidschi an der Naht bei 180 Grad
+const COASTS = [[39.86, 2.72], [36.12, -5.35], [62.15, 5.15], [53.87, 8.68], [-16.8, 179.99]];
 const near = (a, b, tolerance, what) => assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} statt ${b}`);
 
 test('Koordinaten, Entfernung, Peilung und Kachel wie in der App', { skip }, () => {
@@ -98,7 +103,6 @@ test('Stufe und Kacheln eines Kreises wie in der App, auch über die Naht', { sk
 });
 
 test('Kartenpaket: Land und Wasser wie in der App, Ersatz aus gröberen Kacheln passt', { skip }, () => {
-  const pack = new core.MapPack(readFileSync(mapFile));
   const r = random(23);
   const places = [];
   for (let i = 0; i < 1500; i++) places.push([r() * 160 - 78, r() * 360 - 180, Math.floor(r() * 12)]);
@@ -121,6 +125,57 @@ test('Kartenpaket: Land und Wasser wie in der App, Ersatz aus gröberen Kacheln 
   });
   assert.ok(land > 200 && land < 900, `${land} Orte an Land`);
   assert.ok(cut > 50, `${cut} ausgeschnittene Kacheln`);
+});
+
+/** Sucht Land rund um einen Weg, Punkt für Punkt mit der Rechnung der App. Findet nur, was größer als der Punktabstand ist. */
+function landNear(a, b, clearance) {
+  const way = { north: b.north - a.north, east: core.wrapEast(b.east - a.east) };
+  const length = Math.hypot(way.north, way.east);
+  const along = length > 0 ? 60 : 0;
+  for (let i = 0; i <= along; i++) {
+    const t = along ? i / along : 0;
+    for (let ring = 0; ring <= 6; ring++) {
+      for (let k = 0; k < (ring ? 36 : 1); k++) {
+        const angle = (k / 36) * 2 * Math.PI;
+        const { latitude, longitude } = core.worldToGeo({
+          north: a.north + way.north * t + Math.cos(angle) * clearance * (ring / 6),
+          east: a.east + way.east * t + Math.sin(angle) * clearance * (ring / 6),
+        });
+        if (pack.isLand(...core.geoToUnit(longitude, latitude), 16)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+test('Sichere Orte und freie Wege: nie Land im Abstand, freies Wasser bleibt frei', { skip }, () => {
+  const r = random(31);
+  // Rund um echte Küsten, auch an der Naht bei 180 Grad. Orte mit 0,3 bis 5 km Abstand, Wege bis 30 km
+  const cases = [];
+  for (const [lat, lon] of COASTS) {
+    for (let i = 0; i < 60; i++) {
+      const a = core.geoToWorld({ latitude: lat + (r() - 0.5) * 0.5, longitude: lon + (r() - 0.5) * 0.5 });
+      const angle = r() * 2 * Math.PI;
+      const length = i % 2 ? r() * 3e6 : 0;
+      cases.push({ a, b: { north: a.north + Math.cos(angle) * length, east: a.east + Math.sin(angle) * length }, clearance: 3e4 + r() * (i % 2 ? 5e4 : 47e4) });
+    }
+  }
+  const geo = (p) => { const g = core.worldToGeo(p); return `${g.latitude} ${g.longitude}`; };
+  const answers = ask(cases.map((c) => `sea ${W} ${geo(c.a)} ${geo(c.b)} ${c.clearance}`)).map((a) => a.split(' ').map(Number));
+  let free = 0;
+  let missed = 0;
+  cases.forEach((c, i) => {
+    const [isFree, tiles] = answers[i];
+    assert.ok(tiles >= 1 && tiles <= 80, `${tiles} Kacheln`);
+    // Etwas weniger Abstand, weil grobe Kacheln die Küste um ein Tausendstel ihrer Kante vereinfachen
+    if (isFree) assert.ok(!landNear(c.a, c.b, c.clearance * 0.9), `Land im Weg: ${geo(c.a)} nach ${geo(c.b)}, ${c.clearance}`);
+    else if (!landNear(c.a, c.b, c.clearance * 1.1)) missed++;
+    free += isFree;
+  });
+  assert.ok(free > 40 && free < 260, `${free} von ${cases.length} frei`);
+  assert.ok(missed <= cases.length * 0.03, `${missed} abgelehnt, obwohl kein Land in der Nähe ist`);
+  // Mitten in Spanien, mitten im Atlantik und quer durch Mallorca
+  assert.deepEqual(ask([`sea ${W} 40 -4 40 -4 1000`, `sea ${W} 40 -40 40 -40 5000000`, `sea ${W} 39.6 2.0 39.6 3.8 0`]).map((a) => a[0]), ['0', '1', '0']);
 });
 
 test('Zuschnitt auf den Kreis der Karte', { skip }, () => {
@@ -148,7 +203,6 @@ test('Packeiskante ist an der Naht gleich und hat keine Sprünge', { skip }, () 
 });
 
 /** Höhenkachel der Grundkarte, entpackt für das Testprogramm (das Spiel nimmt dafür FCompression). */
-const pack = new core.MapPack(readFileSync(mapFile));
 const heightEntries = new Map(pack.heights.map((e) => [core.tileKey(e.stage, e.column, e.row), e]));
 function planesFor(stage, column, row) {
   for (let s = stage; s >= 0; s--) {
@@ -181,9 +235,6 @@ test('Höhen der Grundkarte liest das Spiel wie die App', { skip }, () => {
   near(n[at], tile.height[(20 + core.HEIGHT_BORDER) * core.HEIGHT_SAMPLES + 10 + core.HEIGHT_BORDER], 1e-2, 'auf einem Punkt gilt sein Wert');
   assert.ok(Math.max(...tile.height) > 300, 'die Berge Mallorcas');
 });
-
-// Mallorca, Gibraltar, Norwegen, die Nordseeküste und Fidschi an der Naht bei 180 Grad
-const COASTS = [[39.86, 2.72], [36.12, -5.35], [62.15, 5.15], [53.87, 8.68], [-16.8, 179.99]];
 
 test('Gelände: Netz ist heil, Land über und Meer unter dem Wasser', { skip }, () => {
   for (const stage of [11, 13, 15]) {
@@ -264,6 +315,23 @@ test('Start der Drohne ist am anderen Ende der Welt so ruhig wie am Ursprung', {
   assert.deepEqual(here[0], [0, 0, 0]);
   assert.deepEqual(here.at(-1), [-8000, 900, 4000]);
   here.forEach((p, i) => p.forEach((v, axis) => near(there[i][axis], v, 0.001, `Bild ${i}, Achse ${axis}`)));
+});
+
+test('Spawner: Anzahl bleibt in den Grenzen, Pause, Neustart und Obergrenze', { skip }, () => {
+  // Min Max Gesamt Auffüllen Pause, Ereignisse. Antwort: Lebende nach jeder von 60 Sekunden
+  const run = (setup, ...events) => ask([`spawner ${W} ${setup} ${events.join(' ')} 0 end`])[0].trim().split(' ').map(Number);
+  const plain = run('2 4 0 1 10', '5 on');
+  assert.equal(plain[4], 0, 'vor dem Start nichts');
+  assert.ok(plain[6] >= 2 && plain.every((n) => n <= 4), `${plain}`);
+  assert.equal(new Set(plain.slice(6)).size, 1, 'ohne Verluste kommt nichts dazu');
+  // Genau 3: nach einem Verlust bei Sekunde 20 fehlt einer bis zum Ende der Pause
+  const lost = run('3 3 0 1 10', '0 on', '20 lose');
+  assert.deepEqual([lost[19], lost[20], lost[28], lost[31]], [3, 2, 2, 3]);
+  assert.equal(run('3 3 0 0 10', '0 on', '20 lose').at(-1), 2, 'ohne Auffüllen bleibt die Lücke');
+  assert.equal(run('3 3 4 1 1', '0 on', '20 lose', '30 lose', '40 lose').at(-1), 1, 'höchstens vier insgesamt');
+  // Zone verlassen: kein Nachschub. Wieder hinein: aufgefüllt
+  const again = run('3 3 0 1 5', '0 on', '10 off', '12 lose', '40 on');
+  assert.deepEqual([again[30], again[42]], [2, 3]);
 });
 
 test('Umlauf: der Ozean wandert nur mit UpdateOcean, sonst wird das Wasser nicht neu gebaut', () => {

@@ -343,6 +343,7 @@ struct FMath
 	static double CeilToDouble(double A) { return std::ceil(A); }
 	static double RoundToDouble(double A) { return std::floor(A + 0.5); }
 	static double FRandRange(double Lo, double Hi) { return Lo; }
+	static int32 RandRange(int32 Min, int32 Max) { return Min; }
 	static double Tan(double A) { return std::tan(A); }
 	static float DegreesToRadians(float A) { return A; }
 	static double DegreesToRadians(double A) { return A; }

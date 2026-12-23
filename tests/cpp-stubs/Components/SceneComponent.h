@@ -3,6 +3,14 @@
 #include "EngineNames.h"
 #include "Components/ActorComponent.h"
 
+/** In Unreal aus Math/BoxSphereBounds.h, über CoreMinimal.h dabei. */
+struct FBoxSphereBounds
+{
+	FVector Origin;
+	FVector BoxExtent;
+	double SphereRadius = 0.0;
+};
+
 enum ERelativeTransformSpace : int { RTS_World, RTS_Actor, RTS_Component, RTS_ParentBoneSpace };
 
 class USceneComponent : public UActorComponent, protected BcsEngineNames::USceneComponentNames
@@ -16,6 +24,7 @@ public:
 	void SetRelativeLocation(const FVector&) {}
 	virtual FVector GetComponentVelocity() const { return ComponentVelocity; }
 	FVector ComponentVelocity;
+	FBoxSphereBounds Bounds;
 	FVector GetForwardVector() const { return FVector(); }
 	FRotator GetRelativeRotation() const { return FRotator(); }
 	void SetRelativeRotation(const FRotator&) {}

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -108,6 +109,7 @@ struct FMath
 	static double Cos(double A) { return std::cos(A); }
 	static double Sin(double A) { return std::sin(A); }
 	static double Abs(double A) { return std::fabs(A); }
+	static int32 RandRange(int32 Low, int32 High) { return Low + std::rand() % (High - Low + 1); }
 	static double RoundToDouble(double A) { return std::floor(A + 0.5); }
 	static double FloorToDouble(double A) { return std::floor(A); }
 	template <typename T> static T Min(T A, T B) { return A < B ? A : B; }
