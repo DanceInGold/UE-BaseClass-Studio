@@ -120,7 +120,7 @@ describe('Höhen des Geländes', () => {
   });
 
   it('nimmt nur Kacheln mit Land in der Nähe, tief im Land keine feinen', () => {
-    const land = (_: number, c: number, r: number) => ({ land: c >= 4 && c <= 12 && r >= 2 && r <= 12 });
+    const land = (_: number, c: number, r: number) => ({ entry: null, land: c >= 4 && c <= 12 && r >= 2 && r <= 12 });
     const box = { west: 0, east: 1, north: 0, south: 1 };
     const all = heightTilesFor((s, c, r) => land(s, c, r), 4, box);
     expect(all).toContainEqual({ column: 3, row: 5 });
@@ -133,8 +133,8 @@ describe('Höhen des Geländes', () => {
 
   it('Verzeichnis: mit und ohne Höhen lesbar', () => {
     const info = { worldWidth: 4e9, land: 'l', sources: [{ id: 'l', name: 'Land', license: 'frei', attribution: '', url: '' }], regions: [] } as unknown as Parameters<typeof encodeIndex>[1];
-    const root: MapEntry = { stage: 0, column: 0, row: 0, offset: 0, size: 0, children: [2, 2, 2, 2] };
-    const height: MapEntry = { stage: 3, column: 5, row: 2, offset: MAP_HEADER_SIZE, size: 32, children: [0, 0, 0, 0] };
+    const root: MapEntry = { stage: 0, column: 0, row: 0, offset: 0, size: 0, children: [2, 2, 2, 2], own: 2 };
+    const height: MapEntry = { stage: 3, column: 5, row: 2, offset: MAP_HEADER_SIZE, size: 32, children: [0, 0, 0, 0], own: 0 };
     const pack = (heights?: MapEntry[]) => {
       const { header, tail } = encodeIndex([root], info, MAP_HEADER_SIZE + 32, heights);
       return new MapPack(new Uint8Array(Buffer.concat([header, Buffer.alloc(32, 7), tail])));

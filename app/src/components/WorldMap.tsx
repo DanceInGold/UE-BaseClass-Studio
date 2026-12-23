@@ -200,8 +200,7 @@ export function WorldMapView() {
         )}
         {store.available && store.mapMissing && (
           <div className="issue warning">
-            Im Projekt fehlt das Kartenpaket, das Spiel hat dann keine Küsten. Im Repo-Ordner des Tools ausführen:
-            <div className="cmd-copy">pnpm world:map install "Pfad zum Unreal-Projekt"</div>
+            Im Projekt fehlt das Kartenpaket, das Spiel hat dann keine Küsten. Im Unreal-Editor <strong>Tools › Weltkarte installieren</strong> öffnen und eine Karte wählen.
           </div>
         )}
 

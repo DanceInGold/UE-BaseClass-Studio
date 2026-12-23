@@ -76,6 +76,10 @@ export interface MapInfo {
   regions: { name: string; bounds: [number, number, number, number]; stage: number }[];
   /** Feinste Stufe der Höhen, weltweit und je Revier. Fehlt, wenn das Paket keine Höhen hat. */
   heights?: { worldStage: number; stage: number };
+  /** Auswahl aus world/map-packages.json, wenn `world-map setup` das Paket gebaut hat. */
+  selection?: string[];
+  /** Woraus das Paket gebaut wurde. Gleich: `setup` nimmt es noch einmal, statt neu zu bauen. */
+  setupKey?: string;
 }
 
 /** Sortierschlüssel wie im Verzeichnis. Passt in eine genaue Zahl, weil die Stufe höchstens 16 ist. */

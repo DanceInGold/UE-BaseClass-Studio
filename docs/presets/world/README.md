@@ -21,7 +21,7 @@
 
 ```mermaid
 flowchart LR
-    P[("World.bcsmap<br/>pnpm world:map")] -- "Kacheln im<br/>Hintergrund" --> W[🌍 Weltsystem<br/>ws_core]
+    P[("World.bcsmap<br/>Tools › Weltkarte installieren")] -- "Kacheln im<br/>Hintergrund" --> W[🌍 Weltsystem<br/>ws_core]
     Z[("WorldZones.json<br/>App › Weltkarte")] --> W
     S[🚢 Schiff] -- Position --> W
     W -- "baut" --> K[Küste, Packeis]

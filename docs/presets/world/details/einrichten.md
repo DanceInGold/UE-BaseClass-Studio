@@ -6,13 +6,9 @@
 
 ## 1. Karte ins Projekt legen
 
-Im Repo-Ordner des Tools, unter Windows und macOS gleich:
+Im Editor **Tools › Weltkarte installieren** öffnen, eine Karte wählen, **Installieren**. Zum Anfangen reicht *Grobe Weltkarte*, für genaue Küsten *Deutsche Bucht* dazu.
 
-```text
-pnpm world:map install "<Projekt>" --map world/world-base.bcsmap
-```
-
-Das ist die mitgelieferte grobe Weltkarte (3,9 MB). Für genaue Küsten danach ein [Revier bauen](kartendaten.md).
+Alle Karten, Größen und die Fehlersuche: [Kartendaten](kartendaten.md).
 
 ## 2. Klasse erzeugen und bauen
 
@@ -161,7 +157,7 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | keine Küste | `bcs.WorldSystem.List`: steht dort *NOT LOADED*, fehlt `Content/WorldMap/World.bcsmap` (Schritt 1) |
 | Küste gebaut, aber nicht zu sehen | `bcs.WorldSystem.List`, Zeile *nearest coast*. *TOO FAR TO SEE*: Das Land ist nur 15 m hoch, ab etwa 4 km bleibt davon ein dünner Strich. `bcs.WorldSystem.Coast` setzt dich davor |
 | Küste verschwindet im Dunst | *Fog Density* am Height Fog auf 0.001, Schritt 3.2 |
-| Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier bauen](kartendaten.md) |
+| Küste sehr eckig | die Grundkarte reicht nur bis Stufe 6. [Revier installieren](kartendaten.md) |
 | Schiff zittert nur weit weg vom Ursprung | *Project Settings › Physics › Tick Physics Async* ausschalten, das Water-Plugin rechnet die Wellen dort sonst ungenau. Messen mit [`bcs.DroneCamera.Shake`](../../drone_camera/details/setup-shiptest.md#bild-zittert) |
 | Schiff hängt an Land | `bcs.WorldSystem.Goto <Breite> <Länge>` auf See |
 | Land steckt unter Wasser oder schwebt | `SeaLevel` auf die Höhe des Water Body Ocean setzen |
