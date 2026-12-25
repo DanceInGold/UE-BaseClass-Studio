@@ -383,6 +383,9 @@ struct FMath
 	static bool IsNearlyEqual(float A, float B, float Tolerance = 1.e-4f) { return std::fabs(A - B) <= Tolerance; }
 	static bool IsNearlyEqual(double A, double B, double Tolerance = 1.e-4) { return std::fabs(A - B) <= Tolerance; }
 	static double Fmod(double A, double B) { return std::fmod(A, B); }
+	/** In Unreal per RESOLVE_FLOAT_AMBIGUITY_2_ARGS: double und float gemischt rechnet mit double. */
+	template <typename TypeA, typename TypeB, std::enable_if_t<!std::is_same_v<TypeA, TypeB>, int> = 0>
+	static double Fmod(TypeA A, TypeB B) { return std::fmod(static_cast<double>(A), static_cast<double>(B)); }
 	static double Pow(double A, double B) { return std::pow(A, B); }
 	static double Frac(double A) { return A - std::floor(A); }
 	static FRotator RInterpTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float Speed) { return Target; }
