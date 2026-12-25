@@ -78,7 +78,7 @@ Mit `bEffectFallsBack` löst sich ein Effekt beim Auslösen sofort vom Turm. Er 
 
 ```mermaid
 flowchart LR
-    S["Auslösen"] --> H["löst sich vom Turm,<br/>volles Schiffstempo<br/>EffectHoldTime"]
+    S["Auslösen"] --> H["löst sich vom Turm,<br/>hängt am Schiff<br/>EffectHoldTime"]
     H --> L["behält<br/>Tempo × EffectInheritSpeed"]
     L --> B["verliert Tempo<br/>× e^(−EffectSpeedLoss · t)"]
     B --> Z["bleibt hinter<br/>dem Schiff zurück"]
@@ -92,7 +92,7 @@ flowchart LR
 | Einstellung (Eintrag › *Effect*) | Standard | Wirkung |
 |---|---|---|
 | `bEffectFallsBack` | aus | an: löst sich vom Turm und fällt zurück. Aus: bleibt am Socket und dreht mit |
-| `EffectHoldTime` | 0,1 s | so lange volles Schiffstempo, bleibt also an der Mündung |
+| `EffectHoldTime` | 0,1 s | so lange hängt er fest am Schiff, bleibt also an der Mündung |
 | `EffectInheritSpeed` | 1 | Anteil des Schiffstempos danach, 0 = bleibt sofort stehen |
 | `EffectSpeedLoss` | 3 /s | wie schnell das Tempo exponentiell sinkt |
 
@@ -123,5 +123,7 @@ Bewegt wird der Effekt-Actor. Partikel im *Local Space* gehen mit, Partikel im *
 | Effekt bleibt für immer | `EffectActorLifeSpan` 0 und der Blueprint entfernt sich nicht selbst |
 | Bildrate bricht bei hoher Feuerrate ein | Laufzeit kürzen, `MaxEffectActors` setzen |
 | Schiff ruckelt beim Auslösen | Kollision im Effekt-Actor auf *NoCollision* |
+| Effekt zittert beim Zurückfallen gegen das fahrende Schiff | behoben ab `tu_core` v17, Klasse neu erzeugen |
+| Volumen (VDB) sieht nur weit weg vom Ursprung falsch aus | dort mit `bcs.Turret.FallBack off` und in Fahrt testen. Weiter falsch: Es liegt nicht am Zurückfallen, sondern vermutlich an der Rechengenauigkeit, mit der Unreal das Volumen zeichnet |
 | Effekt dreht mit Gier und Nick | `bEffectFallsBack` an, testen mit `bcs.Turret.FallBack on` |
 | Effekt nur bei jedem 2. oder 3. Auslösen | Klasse neu erzeugen, siehe [Mehrere Effekte an einer Mündung](ziele-und-ausloesen.md#mehrere-effekte-an-einer-mündung) |

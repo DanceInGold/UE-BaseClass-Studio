@@ -1862,8 +1862,17 @@ describe('Weiche Bewegungen und zurückfallende Effekte (tu_core)', () => {
     for (const f of ['bool bEffectFallsBack = false;', 'float EffectHoldTime = 0.1f;', 'float EffectInheritSpeed = 1.f;', 'float EffectSpeedLoss = 3.f;', 'struct FTurretTrailingEffect']) expect(shared).toContain(f);
     expect(cpp).toContain('AddTrailingEffect(Index, Spawned->GetRootComponent());');
     expect(cpp).toContain('Effect->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);');
-    expect(cpp).toContain('Entry.Velocity = Entry.Velocity * FMath::Exp(-Entry.SpeedLoss * DeltaTime);');
+    expect(cpp).toContain('Entry.Velocity = Entry.Velocity * FMath::Exp(-Entry.SpeedLoss * MoveTime);');
     expect(cpp).toContain('UpdateTrailingEffects(DeltaTime);');
+  });
+
+  it('hält sie am Schiff selbst und bewegt sie danach mit der Zeit des Schiffs, damit sie nicht zittern', () => {
+    const { cpp } = gen();
+    const update = cpp.slice(cpp.indexOf('::UpdateTrailingEffects(float'), cpp.indexOf('::GetActorMoveTime(float'));
+    expect(cpp).toContain('Effect->AttachToComponent(Owner->GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);');
+    expect(update.indexOf('Effect->DetachFromComponent(')).toBeLessThan(update.indexOf('Entry.bReleased = true;'));
+    expect(update).toContain('Effect->GetComponentLocation() + Entry.Velocity * MoveTime');
+    expect(update).not.toContain('Velocity * DeltaTime');
   });
 
   it('löst zurückfallende Effekte sofort vom Turm, damit sie nicht mit Gier und Nick drehen', () => {
