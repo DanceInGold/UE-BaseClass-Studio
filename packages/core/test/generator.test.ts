@@ -2034,6 +2034,20 @@ describe('Projektil und Trefferchance (tu_shot)', () => {
     for (const c of ['bcs.Turret.Shots', 'bcs.Turret.Chance', 'bcs.Turret.Impact']) expect(cpp).toContain(`TEXT("${c}")`);
   });
 
+  it('zeigt Mesh und Effekt auf Wunsch nur bei jedem n-ten Schuss, der Effekt braucht kein Mesh', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'turret', 'TurretComponent')));
+    const h = file(r.files, 'Generated/TurretComponentBase.h');
+    const cpp = file(r.files, 'Generated/TurretComponentBase.cpp');
+    for (const f of ['int32 ProjectileMeshEvery = 1;', 'int32 ProjectileTrailEvery = 1;']) expect(h).toContain(f);
+    const start = cpp.indexOf('void UTurretComponentBase::LaunchShot(');
+    const launch = cpp.slice(start, cpp.indexOf('\n}\n', start));
+    expect(launch).toContain('ShotsPerPoint.FindOrAdd(EffectPoint)++');
+    // Der Effekt steht außerhalb des Mesh-Blocks, der Schuss selbst zählt immer
+    expect(launch).toContain('\n\tif (PointShot % FMath::Max(ProjectileTrailEvery, 1) == 0)');
+    expect(launch).toContain('\n\tShots.Add(Shot);');
+    expect(cpp).toContain('TEXT("bcs.Turret.ShotEvery")');
+  });
+
   it('ist abwählbar, dann fliegt nichts', () => {
     const spec = disableFeature(catalog, createClass(catalog, 'turret', 'TurretComponent'), 'tu_shot').spec;
     const r = generateProject(catalog, project(spec));

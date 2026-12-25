@@ -2,7 +2,7 @@
 
 ← [Turmsystem](../README.md)
 
-Baustein `tu_shot`, braucht `tu_fire`. Pro Schuss fliegt ein Mesh vom Austrittspunkt zum Kontakt. Ob es trifft, entscheidet **nur eine Wahrscheinlichkeit**, es gibt keine Flugbahn und keine Ballistik.
+Baustein `tu_shot`, braucht `tu_fire`. Pro Schuss fliegt ein Mesh, ein Effekt oder beides vom Austrittspunkt zum Kontakt. Ob es trifft, entscheidet **nur eine Wahrscheinlichkeit**, es gibt keine Flugbahn und keine Ballistik.
 
 ```mermaid
 flowchart LR
@@ -27,13 +27,33 @@ flowchart LR
 | # | Schritt | Wo |
 |:-:|---|---|
 | 1 | Baustein **Projektil und Trefferchance** an (Standard), Klasse neu erzeugen | App |
-| 2 | `ProjectileMesh` wählen, bei Bedarf `ProjectileScale`, `ProjectileRotation` (Spitze zeigt nach X) | *Turret › Projectile* |
+| 2 | `ProjectileMesh` wählen (leer lassen, wenn nur ein Effekt fliegen soll), bei Bedarf `ProjectileScale`, `ProjectileRotation` (Spitze zeigt nach X) | *Turret › Projectile* |
 | 3 | optional `ProjectileTrailEffect`: Blueprint-Actor, folgt dem Projektil und klingt nach der Ankunft `EffectLingerTime` (2 s) aus | *Turret › Projectile* |
 | 4 | `HitEffect` und `MissEffect`: `EffectActor` mit Blueprint, siehe [Effekt-Actor anlegen](../../_gemeinsam/effekte.md#effekt-actor-anlegen) | *Turret › Impact* |
 | 5 | Kontakt braucht Kollision auf *Visibility*, sonst explodiert der Treffer in der Mitte statt an der Hülle | Kontakt-Actor |
 | 6 | `ProjectileClass` von `tu_fire` leer lassen, sonst fliegt zusätzlich ein eigener Actor | *Turret › Fire* |
 
-Ohne `ProjectileMesh` ist der Schuss unsichtbar, Treffer, Effekte und Meldung gibt es trotzdem.
+Ohne `ProjectileMesh` und `ProjectileTrailEffect` ist der Schuss unsichtbar, Treffer, Einschlag und Meldung gibt es trotzdem.
+
+## Leuchtspur: nur ein Effekt
+
+Der Effekt braucht kein Mesh. Er startet am Austrittspunkt, fliegt mit `ProjectileSpeed` zum Kontakt und klingt dort aus.
+
+| Schritt | |
+|---|---|
+| Blueprint-Actor | nur eine Niagara-Komponente mit Ribbon, *Auto Activate* an, Partikel im **World Space**, sonst zieht das Band nicht nach |
+| `ProjectileMesh` | leer |
+| `ProjectileTrailEffect` | der Blueprint, `EffectActorLifeSpan` 0 (fliegt bis zur Ankunft), `EffectLingerTime` = Lebenszeit des Bands |
+| `ProjectileTrailEvery` | bei jedem wievielten Schuss er erscheint |
+
+| Einstellung (*Turret › Projectile*) | Standard | Wirkung |
+|---|---|---|
+| `ProjectileTrailEvery` | 1 | Effekt bei jedem Schuss, 2 = jedem zweiten, 5 = jedem fünften |
+| `ProjectileMeshEvery` | 1 | dasselbe für das Mesh |
+
+Gezählt wird pro Austrittspunkt, der erste Schuss zeigt ihn. So bekommen bei *abwechselnd* alle Mündungen ihre Spur. **Treffer, Schaden und Meldung zählen bei jedem Schuss**, auch ohne sichtbares Projektil.
+
+Sichtbare Spuren pro Sekunde = `FireRate` ÷ `ProjectileTrailEvery`, z. B. 10/s ÷ 2 = 5/s.
 
 ## Trefferchance
 
@@ -143,6 +163,7 @@ Werte für Werteliste und Live-Status: `HitChance` (%), `ShotsAtContact`, `Shots
 
 ```text
 bcs.Turret.Shots                Chance, Tempo des Ziels, Schüsse, Treffer, Fehlschüsse
+bcs.Turret.ShotEvery effect 2   Effekt nur bei jedem zweiten Schuss (mesh, all)
 bcs.Turret.Chance 1             jeder Schuss trifft (0 = keiner, off = Regel)
 bcs.Turret.Fire                 einmal auslösen
 bcs.Turret.Impact hit|miss      HitEffect / MissEffect ohne Schuss
