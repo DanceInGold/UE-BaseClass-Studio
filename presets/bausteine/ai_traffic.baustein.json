@@ -1,0 +1,42 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ai_traffic",
+  "label": "Schiffs-KI: Anderen Schiffen ausweichen",
+  "beschreibung": "Schaut zwei Minuten voraus, ob ein anderes Schiff mit Schiffsbewegung zu nahe kommt, und weicht dann aus, am liebsten nach Steuerbord. Gilt für das Schiff des Spielers und für alle anderen KI-Schiffe.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "ai_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server."
+  },
+  "parameter": [
+    {
+      "key": "distance",
+      "label": "Abstand zu anderen Schiffen",
+      "typ": "float",
+      "standard": 15000,
+      "min": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Water between two hulls when they pass each other. The length of both ships is added. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Sea\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble ShipDistance = {{param.distance}};"
+    ],
+    "protectedFunctions": [
+      "void FindTraffic(const FVector& Place, double Length);"
+    ],
+    "definitions": [
+      "void {{Class}}::FindTraffic(const FVector& Place, double Length)\n{\n\tconstexpr double Sight = 300000.0;\n\tfor (const TWeakObjectPtr<UActorComponent>& Entry : BcsShips::GetAll())\n\t{\n\t\tUActorComponent* Component = Entry.Get();\n\t\tconst AActor* Other = Component ? Component->GetOwner() : nullptr;\n\t\tif (!Other || Other == GetOwner() || Component->GetWorld() != GetWorld())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FVector Way = GetWay(Place, Other->GetActorLocation());\n\t\tconst IBcsShipControl* Control = Cast<IBcsShipControl>(Component);\n\t\tif (!Control || Way.Size() > Sight)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tFBcsShipTraffic Ship;\n\t\tShip.Location = Place + Way;\n\t\tShip.Velocity = Other->GetVelocity();\n\t\tShip.Room = (Length + Control->GetBcsShipMotion().Length) * 0.5 + ShipDistance;\n\t\tTraffic.Add(Ship);\n\t}\n}"
+    ]
+  }
+}

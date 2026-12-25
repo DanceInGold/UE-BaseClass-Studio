@@ -1,0 +1,60 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ai_patrol",
+  "label": "Schiffs-KI: Patrouille",
+  "beschreibung": "Ohne Ziel fährt das Schiff zu zufälligen Orten rund um den Platz, an dem es erschienen ist. Liegt der in einer Zone, bleibt es darin.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "ai_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server."
+  },
+  "parameter": [
+    {
+      "key": "radius",
+      "label": "Umkreis der Patrouille",
+      "typ": "float",
+      "standard": 400000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "stay",
+      "label": "In der eigenen Zone bleiben",
+      "typ": "bool",
+      "standard": true
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** How far from its home the ship patrols. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Patrol\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble PatrolRadius = {{param.radius}};",
+      "/** If the home lies in a zone of the world map, places outside of it do not count. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Patrol\")\nbool bStayInZone = {{param.stay}};"
+    ],
+    "protectedProperties": [
+      "FVector PatrolPlace = FVector::ZeroVector;",
+      "bool bHasPatrolPlace = false;",
+      "/** The map at the place still loads. */\nbool bPatrolPlacePending = false;",
+      "double PatrolUntil = 0.0;",
+      "double NextPatrolSearch = 0.0;"
+    ],
+    "protectedFunctions": [
+      "void PatrolOrder(const FVector& Place, const FBcsShipMotion& Motion, double Now, FBcsPilotOrder& OutOrder);",
+      "bool FindPatrolPlace(const FVector& Place, const FBcsShipMotion& Motion, double Now);",
+      "/** Smallest zone around a place, null outside. */\nconst FBcsWorldZone* FindZone(const FVector& Place) const;"
+    ],
+    "definitions": [
+      "const FBcsWorldZone* {{Class}}::FindZone(const FVector& Place) const\n{\n\tconst IBcsWorldService* Service = FindWorldService();\n\tconst TArray<FBcsWorldZone>* Zones = Service ? Service->GetBcsZones() : nullptr;\n\tif (Zones)\n\t{\n\t\tfor (const FBcsWorldZone& Zone : *Zones)\n\t\t{\n\t\t\tif (Service->IsInBcsZone(Zone, Place))\n\t\t\t{\n\t\t\t\treturn &Zone;\n\t\t\t}\n\t\t}\n\t}\n\treturn nullptr;\n}",
+      "bool {{Class}}::FindPatrolPlace(const FVector& Place, const FBcsShipMotion& Motion, double Now)\n{\n\tIBcsWorldService* Service = FindWorldService();\n\tconst FVector Home = Place + GetWay(Place, HomeLocation);\n\tconst FBcsWorldZone* Zone = bStayInZone ? FindZone(Home) : nullptr;\n\tfor (int32 Attempt = 0; Attempt < 4; ++Attempt)\n\t{\n\t\tif (!bPatrolPlacePending)\n\t\t{\n\t\t\tconst double Angle = FMath::FRandRange(0.0, 360.0);\n\t\t\t// The root spreads the places evenly over the circle\n\t\t\tPatrolPlace = Home + FBcsShipPilot::Direction(Angle) * (PatrolRadius * FMath::Sqrt(FMath::FRandRange(0.0, 1.0)));\n\t\t\tconst bool bTooClose = GetWay(Place, PatrolPlace).Size() < FMath::Min(Motion.TurnRadius * 3.0, PatrolRadius * 0.5);\n\t\t\tif (bTooClose || (Zone && !Service->IsInBcsZone(*Zone, PatrolPlace)))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n{{#if has.ai_fight}}\n\t\t\tif (CurrentTarget.IsValid() && GetWay(PatrolPlace, CurrentTarget->GetActorLocation()).Size() < Behavior.FleeDistance)\n\t\t\t{\n\t\t\t\t// Fled from there\n\t\t\t\tcontinue;\n\t\t\t}\n{{/if}}\n\t\t\tPatrolUntil = Now + 10.0;\n\t\t}\n\t\tbPatrolPlacePending = false;\n{{#if has.ai_land}}\n\t\tconst EBcsPlaceCheck Check = Service ? Service->CheckBcsSeaPlace(PatrolPlace, ShoreDistance + Motion.Length) : EBcsPlaceCheck::Free;\n\t\tif (Check == EBcsPlaceCheck::Loading && Now < PatrolUntil)\n\t\t{\n\t\t\tbPatrolPlacePending = true;\n\t\t\treturn false;\n\t\t}\n\t\tif (Check != EBcsPlaceCheck::Free)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n{{/if}}\n\t\treturn true;\n\t}\n\treturn false;\n}",
+      "void {{Class}}::PatrolOrder(const FVector& Place, const FBcsShipMotion& Motion, double Now, FBcsPilotOrder& OutOrder)\n{\n\tconst double Near = FMath::Max(Motion.TurnRadius * 1.5, 20000.0);\n\tif (bHasPatrolPlace && (GetWay(Place, PatrolPlace).Size() < Near || Now > PatrolUntil || !Pilot.bReachable))\n\t{\n\t\tbHasPatrolPlace = false;\n\t\tPilot.bReachable = true;\n\t}\n\tif (!bHasPatrolPlace && Now >= NextPatrolSearch)\n\t{\n\t\tNextPatrolSearch = Now + 1.0;\n\t\tbHasPatrolPlace = FindPatrolPlace(Place, Motion, Now);\n\t\tif (bHasPatrolPlace)\n\t\t{\n\t\t\t// Generous, so that only a ship that cannot get there gives up\n{{#if has.ai_fight}}\n\t\t\tconst double Speed = FMath::Max(Behavior.PatrolSpeed * Motion.MaxSpeed, 50.0);\n{{else}}\n\t\t\tconst double Speed = FMath::Max(Motion.MaxSpeed * 0.5, 50.0);\n{{/if}}\n\t\t\tPatrolUntil = Now + 300.0 + GetWay(Place, PatrolPlace).Size() / Speed * 3.0;\n\t\t}\n\t}\n\tif (bHasPatrolPlace)\n\t{\n\t\tOutOrder.bGoal = true;\n\t\tOutOrder.Goal = Place + GetWay(Place, PatrolPlace);\n{{#if has.ai_fight}}\n\t\tOutOrder.Speed = Behavior.PatrolSpeed;\n{{else}}\n\t\tOutOrder.Speed = 0.5;\n{{/if}}\n\t}\n}"
+    ]
+  }
+}

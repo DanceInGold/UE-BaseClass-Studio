@@ -9,7 +9,7 @@ describe('Mitgelieferter Katalog', () => {
   });
 
   it('enthält die Presets in Katalog-Reihenfolge', () => {
-    expect(catalog.presets.map((p) => p.id)).toEqual(['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'ship_movement', 'sinking', 'terminal_station', 'drone_camera', 'camera', 'crew_character', 'airport', 'aircraft', 'effect', 'world', 'spawner', 'none']);
+    expect(catalog.presets.map((p) => p.id)).toEqual(['detection', 'turret', 'nav', 'drive', 'power', 'display', 'terminal', 'terminal_content', 'health', 'ship_movement', 'sinking', 'terminal_station', 'drone_camera', 'camera', 'crew_character', 'airport', 'aircraft', 'effect', 'world', 'spawner', 'ship_ai', 'none']);
   });
 
   it('kennzeichnet jedes Preset und jeden Baustein für Multiplayer (FR-P15)', () => {

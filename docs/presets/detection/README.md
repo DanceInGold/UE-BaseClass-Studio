@@ -63,6 +63,7 @@ flowchart LR
 | Preset | Verbindung | Einstellen |
 |---|---|---|
 | [🗼 Turmsystem](../turret/README.md) | nimmt nur Ziele aus dieser Liste, folgt der Auswahl | `DetectionSource`, `bFollowDetectionSelection` am Turm |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | nimmt die Auswahl als Ziel | `TargetTag`, `ScanRadius` am Gegner ([mehr](../ship_ai/details/einrichten.md#5-gegner-sollen-auslösen)) |
 | [🖥️ Terminal](../terminal/README.md) | zeigt die Liste, setzt die Auswahl zurück | `bSyncDetection`, `ContactListField` |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kontaktkarte zeichnet die Liste, Werteliste zeigt Zahlen | – |
 | [📟 Anzeige](../display/README.md) | Werte in Textfelder | Quelle in der App |

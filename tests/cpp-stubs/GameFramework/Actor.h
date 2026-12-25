@@ -14,6 +14,7 @@ class UDamageType;
 class AActor : public UObject, protected BcsEngineNames::AActorNames
 {
 public:
+	static UClass* StaticClass() { return nullptr; }
 	FVector GetActorLocation() const { return FVector(); }
 	FRotator GetActorRotation() const { return FRotator(); }
 	FVector GetActorForwardVector() const { return FVector(); }

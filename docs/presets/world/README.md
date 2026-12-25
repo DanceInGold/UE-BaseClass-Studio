@@ -63,6 +63,7 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | das Schiff ist, worauf der Spieler steht oder sitzt, sonst sein Pawn | nichts, sonst `ShipActor` |
 | [🪟 Terminal-Inhalt](../terminal_content/details/seekarte.md) | Seekarte unter den Kontakten | Baustein *Seekarte in der Kontaktkarte* |
 | [🎯 Spawner](../spawner/README.md) | startet in Zonen, fragt nach freiem Wasser | nichts |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | Küsten, Packeis, Zonen, Schiff des Spielers | nichts |
 | [🛸 Drohnenkamera](../drone_camera/README.md), [🧭 Navigation](../nav/README.md), [✈️ Flugzeug](../aircraft/README.md) | ihre gemerkten Orte wandern am Weltrand mit | nichts |
 
 ## Bausteine
@@ -75,7 +76,7 @@ flowchart LR
 | **Gelände und Küsten bauen** `ws_coast` | ✓ | Berge, Strände, Klippen, Kollision aus einfachen Blöcken, `GetGroundAt`, `RebuildCoast`, `SetCoastVisible`, `FindNearestCoast`, `GetCoastPatchCount` ([mehr](details/gelaende.md)) |
 | **Höhendaten laden** `ws_heights` | ✓ | Höhen aus dem Kartenpaket, `HasMapHeights`. Ohne ihn ist das Land überall etwa gleich hoch |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
-| **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone und Sky Atmosphere unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
+| **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone, Sky Atmosphere und Sky Light unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
 | **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |
 | **Testkarte zum Teleportieren** `ws_map` | ✓ | Weltkarte über dem Bild, Klick versetzt das Schiff. `ToggleWorldMap`, `IsWorldMapOpen` ([mehr](details/testkarte.md)) |
 | **Debug und Konsolenbefehle** `ws_debug` | ✓ | `LogWorldSystem()`, Befehle unten, CVar `bcs.WorldSystem.Debug` |

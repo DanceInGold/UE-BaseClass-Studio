@@ -15,6 +15,7 @@
 - **Krängung:** legt sich in die Kurve oder aus ihr heraus.
 - **Zwei Modi:** mit Physik als Beschleunigung auf den simulierten Rumpf (verträgt sich mit Water-Plugin und Buoyancy), sonst kinematisch.
 - **Steuerbar:** erfüllt `IBcsControllable`, ein [Terminal-Platz](../terminal_station/README.md) gibt ihm die Tasten.
+- **Auch ohne Spieler:** erfüllt `IBcsShipControl`, die [Schiffs-KI](../ship_ai/README.md) gibt Maschine und Ruder vor.
 
 ## So funktioniert es
 
@@ -45,6 +46,7 @@ flowchart LR
     me((🚢 Schiffsbewegung))
     st[🪑 Terminal-Platz] -- Tasten --> me
     me -- "Kurs, Fahrt, Ruder, Krängung" --> helm[🪟 Terminal-Inhalt<br/>HELM, Lage, Werteliste]
+    ai[🧠 Schiffs-KI] -- "Maschine, Ruder" --> me
     crew[🧍 Spielfigur] -. steht auf dem Deck .-> me
     dc[🛸 Drohnenkamera] -. am selben Schiff .-> me
     sink[🌊 Sinken] -. schaltet ab .-> me
@@ -53,7 +55,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class st,helm partner
+    class st,helm,ai partner
     class crew,dc,sink optional
 ```
 
@@ -61,6 +63,7 @@ flowchart LR
 |---|---|---|
 | [🪑 Terminal-Platz](../terminal_station/README.md) | gibt die Tasten weiter, solange jemand am Platz sitzt | `ControlFilter` am Platz |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | HELM und Lageanzeige lesen Kurs, Fahrt, Ruder, Krängung | nichts, Feldnamen unter *Helm › Erweitert* |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | fährt das Schiff ohne Spieler. Übernimmt ein Spieler, pausiert sie | beide am selben Actor |
 | [🧍 Spielfigur](../crew_character/README.md) | läuft ruhig auf dem fahrenden Deck | `bCameraFollowsDeckTilt` an der Figur |
 | [🌊 Sinken](../sinking/README.md) | schaltet die Schiffsbewegung ab, wenn das Schiff untergeht | nichts nötig |
 | [🚀 Antrieb](../drive/README.md) | Alternative ohne Wasserphysik, nicht zusammen nutzen | – |
@@ -69,7 +72,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Fahrphysik** `sm_core` | ✓ | Maschine, Ruder, Widerstand, Krängung, beide Modi. `SetThrottleOrder`, `SetRudderOrder`, `CenterRudder`, `AllStop`, `SetSpeedKnots` |
+| **Fahrphysik** `sm_core` | ✓ | Maschine, Ruder, Widerstand, Krängung, beide Modi, `IBcsShipControl` für die KI. `SetThrottleOrder`, `SetRudderOrder`, `CenterRudder`, `AllStop`, `SetSpeedKnots` |
 | **Wasserlage beruhigen** `sm_stabilize` | ✓ | Nur mit Physik: dämpft Auf und Ab, Rollen, Stampfen, ohne die Fahrt zu bremsen |
 | **Steuerung** `sm_input` | ✓ | Gruppe *Ship* (Priorität 1): W/S Fahrhebel, A/D Ruder, R mittschiffs, X Alle Maschinen stopp. `IBcsControllable` |
 | **Debug und Konsolenbefehle** `sm_debug` | ✓ | Anzeige über dem Schiff, Fahrtpfeil, Ruderlinie, Drehkreis. `LogShipMovement` |

@@ -43,7 +43,7 @@ flowchart LR
     me((🎯 Spawner))
     wo[🌍 Weltsystem] -- "Zonen, freies Wasser, Schiff" --> me
     hp[❤️ Lebenspunkte] -- "bDead: zählt als verloren" --> me
-    me -- "erzeugt" --> own[🚢 dein Schiff<br/>mit eigener Logik]
+    me -- "erzeugt" --> own[🚢 dein Schiff<br/>mit 🧠 Schiffs-KI]
     me -. "Lebende, aktiv" .-> val[🪟 Terminal-Inhalt<br/>Werteliste]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
@@ -58,6 +58,7 @@ flowchart LR
 |---|---|---|
 | [🌍 Weltsystem](../world/README.md) | Zonen, Land, Packeis, Weltrand, Schiff des Spielers | nichts, eines im Level reicht. **Ohne** Weltsystem keine Zonen und keine Prüfung auf Land |
 | [❤️ Lebenspunkte](../health/README.md) | ein zerstörtes Schiff zählt nicht mehr, auch wenn das Wrack noch da ist | nichts, sonst `DeadValue` |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | fährt die gespawnten Schiffe: patrouillieren, annähern, fliehen | am Schiff selbst, der Startort ist die Mitte seiner Patrouille |
 
 ## Bausteine
 
@@ -116,7 +117,6 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogSpawner()`. Alles nicht in Shipping
 <details>
 <summary>💡 Ideen für später</summary>
 
-- KI für gegnerische Schiffe mit unterschiedlichem Verhalten
 - Zonen nur zum Spawnen, die die Seekarte nicht zeigt, z. B. für Schiffe mit Beute
 
 </details>

@@ -32,6 +32,7 @@ class UFunction : public UStruct
 {
 public:
 	bool HasAnyFunctionFlags(EFunctionFlags) const { return false; }
+	UClass* GetOwnerClass() const { return nullptr; }
 	uint16_t ParmsSize = 0;
 	bool IsSignatureCompatibleWith(const UFunction* OtherFunction) const { return true; }
 };
@@ -40,6 +41,7 @@ class UEnum : public UObject
 {
 public:
 	FString GetNameStringByValue(int64) const { return FString(); }
+	int64 GetValueByNameString(const FString&) const { return -1; }
 };
 
 /** In Unreal aus UObject/ReflectedTypeAccessors.h, das Class.h mitbringt. */

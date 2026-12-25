@@ -1,21 +1,25 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "airport",
   "label": "Flughafen",
-  "beschreibung": "Component für den Manager-Actor einer Basis oder einen Flughafen-Actor. Erkennt die Flughäfen unter den Static Meshes per Namensmuster und liest ihre Landebahnen aus Sockets (Bahn entlang der Socket-X-Achse, umstellbar). Die Hauptbasis kann mehrere Flughäfen mit mehreren Bahnen haben, andere Basen einen Flughafen mit einer Bahn. Optional laufende Auto-Erkennung, wenn der Spieler ausbaut.",
+  "beschreibung": "Component für den Manager-Actor einer Basis oder einen Flughafen-Actor. Erkennt die Flughäfen unter den Static Meshes per Namensmuster und liest ihre Landebahnen aus Sockets (Bahn entlang der Socket-X-Achse, umstellbar). Die Hauptbasis kann mehrere Flughäfen mit mehreren Bahnen haben, andere Basen einen Flughafen mit einer Bahn. Optional laufende Auto-Erkennung, wenn der Spieler ausbaut. Von Nebenbasen starten auf Wunsch zufällige Flüge zur Hauptbasis, solange das Schiff des Spielers in der Nähe ist. Landet ein Flugzeug, ruft der Flughafen einstellbare Funktionen anderer Klassen auf.",
   "standardGrundtyp": "ActorComponent",
   "beispielName": "AirportComponent",
   "klassenGruppe": "AirTraffic",
   "funktionen": [
     "ap_core",
     "ap_auto",
+    "ap_flights",
+    "ap_landing",
     "ap_debug"
   ],
   "standardAktiv": [
     "ap_core",
     "ap_auto",
+    "ap_flights",
+    "ap_landing",
     "ap_debug"
   ],
   "empfohleneModule": [],

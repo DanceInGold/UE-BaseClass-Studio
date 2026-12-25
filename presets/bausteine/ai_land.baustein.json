@@ -1,0 +1,55 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ai_land",
+  "label": "Schiffs-KI: Nicht auf Grund laufen",
+  "beschreibung": "Zeichnet sich aus der Karte des Weltsystems eine kleine Seekarte rund um das Schiff, hält Abstand zu Küste, Packeis und Weltrand und sucht einen Weg um Land herum. Auf offener See kostet das fast nichts. Ohne Weltsystem gibt es kein Land.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "ai_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Läuft auf dem Server."
+  },
+  "parameter": [
+    {
+      "key": "shore",
+      "label": "Abstand zur Küste",
+      "typ": "float",
+      "standard": 40000,
+      "min": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "range",
+      "label": "Reichweite der Seekarte",
+      "typ": "float",
+      "standard": 480000,
+      "min": 100000,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "publicProperties": [
+      "/** Stays this far away from the coast where there is room. In narrow waters it comes closer, but never touches the shore. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Sea\", meta=(ClampMin=\"0\", Units=\"cm\"))\ndouble ShoreDistance = {{param.shore}};",
+      "/** Half the edge of the chart around the ship. Larger finds a way around larger islands, smaller sees narrower passages: gaps below a sixteenth of this are closed. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"AI|Sea\", meta=(ClampMin=\"100000\", Units=\"cm\"), AdvancedDisplay)\ndouble ChartRange = {{param.range}};"
+    ],
+    "protectedProperties": [
+      "double NextChart = 0.0;",
+      "int32 ChartRetries = 0;"
+    ],
+    "protectedFunctions": [
+      "/** True if it took some time. */\nbool UpdateChart(const FVector& Place, double Now, bool bMayWork);"
+    ],
+    "definitions": [
+      "bool {{Class}}::UpdateChart(const FVector& Place, double Now, bool bMayWork)\n{\n\tIBcsWorldService* Service = FindWorldService();\n\tFBcsSeaChart& Chart = Pilot.Chart;\n\tif (!Service)\n\t{\n\t\tChart.Cells.Reset();\n\t\treturn false;\n\t}\n\tconst bool bMoved = !Chart.IsReady() || FBcsShipPilot::FlatLength(Place, Chart.Center) > Chart.GetRange() * 0.3;\n\tconst bool bIncomplete = Chart.bLoading && Now >= NextChart;\n\tif (!bMayWork || (!bMoved && !bIncomplete))\n\t{\n\t\treturn false;\n\t}\n\tChartRetries = bMoved ? 0 : ChartRetries + 1;\n\t// Without a map file nothing ever arrives, then asking rarely is enough\n\tNextChart = Now + (ChartRetries < 30 ? 1.0 : 10.0);\n\tconst double Width = Service->GetBcsWorldWidth();\n\tChart.Begin(Place, ChartRange);\n\tTArray<FBcsTileView> Tiles;\n\tService->GetBcsTiles(Place, Chart.GetRange() * 1.42 + ShoreDistance, BcsWorldMath::StageForRange(Chart.GetRange(), Width), Tiles);\n\tfor (const FBcsTileView& Tile : Tiles)\n\t{\n\t\tChart.AddTile(Tile, ShoreDistance);\n\t}\n\tfor (const bool bNorth : { true, false })\n\t{\n\t\tconst double Side = bNorth ? 1.0 : -1.0;\n\t\tconst double Ice = FMath::Abs(Service->GetBcsIceEdge(bNorth));\n\t\tconst double Edge = Ice > 0.0 ? FMath::Min(Ice - Service->GetBcsIceRoughness(), Width * 0.5) : Width * 0.5;\n\t\tChart.AddEdge(Side * Edge, ShoreDistance);\n\t}\n\treturn true;\n}"
+    ]
+  }
+}

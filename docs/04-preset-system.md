@@ -220,6 +220,8 @@ flowchart LR
     tc_atc[Terminal-Inhalt: Tower] --> tc_core
     tc_aircraft[Terminal-Inhalt: Flugzeugliste] --> tc_core
     ap_auto[Flughafen: Auto-Erkennung] --> ap_core[Flughafen: Landebahnen aus Sockets]
+    ap_flights[Flughafen: Zufällige Flüge zur Hauptbasis] --> ap_core
+    ap_landing[Flughafen: Auslöser bei Landung] --> ap_core
     ap_debug[Flughafen: Debug und Konsolenbefehle] --> ap_core
     fx_value[Effekte: Auslöser aus Werten] --> fx_core[Effekte: Gruppen, Sockets und Verzögerung]
     fx_runway[Effekte: Auslöser Landebahnen] --> fx_core
@@ -237,6 +239,11 @@ flowchart LR
     sp_zone[Spawner: Auslöser Zone] --> sp_core
     sp_remove[Spawner: Aufräumen] --> sp_core
     sp_debug[Spawner: Debug und Konsolenbefehle] --> sp_core
+    ai_land[Schiffs-KI: Nicht auf Grund laufen] --> ai_core[Schiffs-KI: Fahren, Zustände und Befehle]
+    ai_traffic[Schiffs-KI: Anderen Schiffen ausweichen] --> ai_core
+    ai_patrol[Schiffs-KI: Patrouille] --> ai_core
+    ai_fight[Schiffs-KI: Ziel und Verhalten] --> ai_core
+    ai_debug[Schiffs-KI: Debug und Konsolenbefehle] --> ai_core
     si_debug[Sinken: Debug und Konsolenbefehle] --> si_core[Sinken: Auslöser, Varianten und Dauer]
 ```
 
