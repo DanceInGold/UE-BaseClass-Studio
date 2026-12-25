@@ -323,7 +323,7 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	// Churned up water is brighter and greener
 	const double Churned = BcsLiving::Smooth(8.0, 24.0, SeaWind);
 	SeaMaterial->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(Color.Absorption));
-	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(Color.Scattering * (1.0 + 1.1 * Churned)));
+	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(Color.Scattering * (0.75 + 0.4 * Churned)));
 
 	const FVector Local = ShipLocation - Origin;
 	const FRotator Facing = Ship.IsValid() ? Ship->GetActorRotation() : FRotator::ZeroRotator;

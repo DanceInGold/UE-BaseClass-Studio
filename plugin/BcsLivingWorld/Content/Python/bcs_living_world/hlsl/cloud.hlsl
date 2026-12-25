@@ -8,8 +8,10 @@ Dark = 1.0;
 if (Many < 0.01 || High <= 0.0 || High >= 1.0) return 0.0;
 // Where are clouds at all, and which: flat sheets, heaps or towers
 float Here = saturate(M.r + (M.a - 0.5) * 0.35);
-float Cover = Lw.Soft(1.02 - Many * 1.08, 1.32 - Many * 0.98, Here);
-Cover = max(Cover, Lw.Soft(0.72, 1.0, Many) * 0.86);
+// Limit chosen so that the share of the covered sky is about the number of the weather
+float Edge = lerp(0.96, 0.36, Many);
+float Cover = Lw.Soft(Edge - 0.15, Edge + 0.15, Here);
+Cover = max(Cover, Lw.Soft(0.74, 1.0, Many) * lerp(0.62, 0.95, M.r));
 if (Cover < 0.01) return 0.0;
 float Local = saturate(Kind + (M.g - 0.5) * 0.55 * (1.0 - abs(Kind - 0.5)));
 float Top = lerp(0.20, 1.0, Local * lerp(0.55, 1.0, Cover));
@@ -32,6 +34,8 @@ Density = saturate((Density - Fray * 0.34 * (1.0 - Density)) / (1.0 - Fray * 0.3
 Density *= lerp(0.55, 1.0, saturate(High * 3.0));
 White = lerp(0.985, 0.90, Heavy * 0.8 + State.w * 0.2);
 Dark = lerp(1.0, saturate(0.25 + High * 1.3), 0.35 + 0.5 * Heavy);
+// Thick places of a closed cover are darker from below, that gives a grey sky its shape
+Dark *= lerp(1.0, 1.35 - 0.95 * Lw.Soft(0.42, 0.78, S.r * 0.55 + M.a * 0.3 + S.b * 0.15), Lw.Soft(0.55, 0.95, Many));
 if (Flash.w > 0.0)
 {
 	float Far = length(float3(P.xy, P.z) - Flash.xyz) * 0.00001;

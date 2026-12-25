@@ -66,7 +66,7 @@ if (RainNear > 0.01)
 // White caps where the crests pinch together, the more the harder it blows
 float Pinched = Pinch / max(sqrt(PinchAll), 0.02);
 float Limit = clamp(3.75 - 0.125 * Wind, 0.75, 4.0);
-float Cap = Lw.Soft(Limit - 0.55, Limit + 0.75, Pinched + (Froth - 0.5) * 0.9 + (Patch - 0.5) * 0.7) * Lw.Soft(4.0, 8.5, Wind);
+float Cap = 0.85 * Lw.Soft(Limit - 0.55, Limit + 1.0, Pinched + (Froth - 0.5) * 1.6 + (Patch - 0.5) * 0.9) * Lw.Soft(4.0, 8.5, Wind);
 // Old foam stays behind as thin threads
 float Old = Lw.Soft(9.0, 26.0, Wind) * saturate(0.35 + 0.35 * Pinched) * lerp(0.4, 1.2, Patch);
 float FoamLevel = clamp(log2(max(sqrt(Pixel * PixelLong) * FoamPlace.z * 512.0, 0.001)), 0.0, 8.0);
@@ -105,9 +105,13 @@ float Surf = Under < 90000.0 ? Lw.Soft(150.0 + 110.0 * Shelter, 15.0, Deep) * le
 
 float Amount = saturate(Cap + Surf * 0.95 + Wake * 0.9);
 float Cloth = Web.r * 0.65 + Web2.r * 0.35;
-float White = Lw.Soft(1.0 - Amount, 1.35 - Amount * 0.75, Cloth + Amount * 0.25);
+// Little foam is torn into threads, much foam closes, but the pattern always stays visible
+float Low = lerp(0.80, 0.08, pow(Amount, 0.55));
+float White = Lw.Soft(Low, Low + 0.38, Cloth + (Web.g - 0.43) * 0.35) * Lw.Soft(0.02, 0.25, Amount);
 White = max(White, Old * Web.g * 0.42);
 White = max(White, Wake * Web.g * 0.5);
+// Far away one pixel covers the whole pattern, there only the share counts
+White = lerp(White, Amount * 0.55 + Old * 0.12, saturate((FoamLevel - 3.0) / 4.0));
 Coverage = saturate(White) * 0.93;
 
 // Under a grazing look only the sides of the waves that face the camera can be seen
@@ -115,11 +119,12 @@ float3 N = normalize(float3(Slope, max(1.0 - Pinch * 0.6, 0.35)));
 N = normalize(N + Eyeward * max(0.0, 0.04 - dot(N, Eyeward)));
 N = normalize(lerp(N, float3(0, 0, 1), saturate(Depth / 9000000.0)));
 WorldNormal = normalize(lerp(N, float3(0, 0, 1), Coverage * 0.35));
-float Spread = sqrt(2.0 * max(Lost, 0.0));
+float Spread = sqrt(2.0 * max(Lost, 0.0) + 0.0016);
 Rough = lerp(clamp(sqrt(Spread) * 0.62, 0.045, 0.40), 0.75, Coverage);
 // Thin crests let more light through and look greener
 float Crest = saturate(Height / max(sqrt(HeightAll) * 2.6, 20.0));
-Lift = 1.0 + 1.5 * Crest * Crest + 2.6 * saturate(Cap + Wake * 0.7) + 0.5 * Froth;
+float Trough = saturate(-Height / max(sqrt(HeightAll) * 2.6, 20.0));
+Lift = lerp(1.0, 0.55, Trough) + 1.9 * Crest * Crest + 2.6 * saturate(Cap + Wake * 0.7) + 0.5 * Froth;
 float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4, 0).b * Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 4.3 - Slope * 0.4 + Time * 0.013, 0).b;
 Behind = lerp(1.0, 0.72 + 2.2 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
 return lerp(float3(0.02, 0.05, 0.06), float3(0.82, 0.86, 0.88), Coverage);

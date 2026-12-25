@@ -41,7 +41,7 @@ if (Night > 0.001 && D.z > -0.02)
 	float Dust = Lw.Fbm(G * 2.4 + 3.0);
 	float Way = exp(-Lat * Lat * lerp(60.0, 26.0, Mid * Mid)) * (0.35 + 0.9 * Mid * Mid) * lerp(0.4, 1.25, Lw.Fbm(G * 5.0));
 	Way *= 1.0 - 0.75 * exp(-Lat * Lat * 420.0) * Lw.Soft(0.35, 0.65, Dust);
-	float3 Light = float3(0.62, 0.70, 0.95) * Way * 0.00042;
+	float3 Light = float3(0.62, 0.70, 0.95) * Way * 0.0011;
 	// One cell of the map holds one star. Its neighbors are read too, so none is cut off
 	float3 A = abs(E);
 	int Axis = A.x > A.y && A.x > A.z ? 0 : (A.y > A.z ? 1 : 2);
@@ -60,11 +60,11 @@ if (Night > 0.001 && D.z > -0.02)
 		float Dist = length(C - Cell - Star.rg);
 		float Magnitude = (1.0 - Star.b) * 8.0 - 1.5;
 		float Power = pow(10.0, -0.4 * Magnitude);
-		float Size = 0.045 + 0.045 * saturate(Power);
+		float Size = 0.062 + 0.055 * saturate(Power);
 		float Twinkle = 1.0 + 0.45 * (1.0 - D.z) * sin(Time * (5.0 + 7.0 * Lw.Hash(Cell + Face)) + 40.0 * Lw.Hash(Cell * 1.7 + 3.0));
 		float Bv = Star.a * 2.4 - 0.4;
 		float3 Tint = Bv < 0.4 ? lerp(float3(0.62, 0.74, 1.0), float3(1, 1, 1), saturate((Bv + 0.3) / 0.7)) : lerp(float3(1, 1, 1), float3(1.0, 0.62, 0.32), saturate((Bv - 0.4) / 1.3));
-		Light += Tint * exp(-Dist * Dist / (Size * Size)) * min(pow(Power, 0.72) * 0.030, 0.045) * Twinkle;
+		Light += Tint * exp(-Dist * Dist / (Size * Size)) * min(pow(Power, 0.72) * 0.045, 0.07) * Twinkle;
 	}
 	Color += Light * Air * Night * Clear * Clear * Above * (1.0 - Hidden) * SunLight * lerp(1.0, 0.45, Moon.w * saturate(Me.z * 3.0));
 }
@@ -75,7 +75,7 @@ if (D.z > 0.02)
 	float2 Q = D.xy / (D.z + 0.10);
 	float4 A = Texture2DSampleLevel(Map, MapSampler, Q * 0.10 + Time * 0.00006, 0);
 	float4 B = Texture2DSampleLevel(Map, MapSampler, Q.yx * 0.31 + 0.4 + Time * 0.0001, 0);
-	float Veil = Lw.Soft(0.42, 0.95, A.b * 0.7 + B.b * 0.45) * Lw.Soft(0.35, 0.7, A.a) * Lw.Soft(0.02, 0.22, D.z) * Clear;
+	float Veil = 0.55 * Lw.Soft(0.55, 1.05, A.b * 0.7 + B.b * 0.45) * Lw.Soft(0.35, 0.7, A.a) * Lw.Soft(0.02, 0.22, D.z) * Clear;
 	float Toward = saturate(dot(D, normalize(Sun.xyz)));
 	Color += (Sky * 0.9 + dot(Sky, float3(0.3, 0.5, 0.2)) * float3(0.55, 0.5, 0.48)) * Veil * (0.55 + 1.7 * pow(Toward, 6.0));
 }
