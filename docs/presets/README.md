@@ -100,7 +100,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | | Preset | Was es macht | Grundtyp | MP |
 |---|---|---|---|:-:|
 | 🛬 | [**Flughafen**](airport/README.md) | Erkennt die Flughäfen einer Basis per Namensmuster und liest die Landebahnen aus Sockets | Actor Component | 🟢 |
-| ✈️ | [**Flugzeug**](aircraft/README.md) | Fliegt sichtbar von Bahn zu Bahn: Start, Steigflug, Reiseflug, Anflug, Landung. Auch Warenimport und -export | Actor | 🟡 |
+| ✈️ | [**Flugzeug**](aircraft/README.md) | Fliegt sichtbar von Bahn zu Bahn: Start, Steigflug, Reiseflug, Anflug, Landung. Stürzt nach kritischem Treffer ab. Auch Warenimport und -export | Actor | 🟡 |
 
 Gestartet werden Flüge vom Terminal-Inhalt [Tower](terminal_content/details/tower.md), die [Flugzeugliste](terminal_content/details/flugzeugliste.md) zeigt alle aktiven mit Status. Einrichtung Schritt für Schritt: [Flugverkehr einrichten](../anleitungen/flugverkehr-einrichten.md).
 

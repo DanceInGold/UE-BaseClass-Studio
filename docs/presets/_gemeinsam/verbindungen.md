@@ -55,6 +55,7 @@ flowchart LR
 | Schiffs-KI | Schiffsbewegung | Maschine und Ruder über `IBcsShipControl` | beide am selben Actor |
 | Schiffs-KI | Turmsystem | `TargetActor`, `bTargetInSight`: Ziel eines Gegners | `bUsedByAI` am Turm ([mehr](../turret/details/ki.md)) |
 | Turmsystem | Lebenspunkte | Schaden pro Treffer als Unreal-Punktschaden | `HitDamage`, sonst `AIHitDamage` am Turm. Am Gegner `bUsedByAI` am Turm, `bBelongsToAI` an den Lebenspunkten |
+| Lebenspunkte | Flugzeug | `bDead`: [Absturz](../aircraft/details/absturz.md) | `bCritical` an der Zone, beide am selben Actor |
 | Flugzeug | Flughafen | Landung über `IBcsAirport` | nichts nötig |
 | Flughafen | jede erzeugte Klasse | Funktion bei einer Landung, z. B. `RepairAll` | `LandingActions` am Flughafen ([mehr](../airport/details/landung.md)) |
 | Weltsystem | Flughafen | Schiff des Spielers für zufällige Flüge | nichts nötig, `FlightClass` an der [Nebenbasis](../airport/details/zufaellige-fluege.md) |

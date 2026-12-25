@@ -47,6 +47,7 @@ flowchart LR
     me((❤️ Lebenspunkte))
     me -- "HealthRatio, bDead" --> cont[🪟 Terminal-Inhalt<br/>HELM, Live-Status, Werteliste]
     me -- "HealthRatio, bDead" --> disp[📟 Anzeige]
+    me -- "bDead: Absturz" --> air[✈️ Flugzeug]
     tur[🗼 Turmsystem] -. "Projektil mit<br/>Unreal-Schaden" .-> me
     cd[💥 Schaden bei<br/>Berührung] -- "Teil, Basisschaden" --> me
     me -. "ersetzt den Baustein<br/>Schaden sys_health" .-x sys[Systembasis]
@@ -55,7 +56,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class cont,disp,cd partner
+    class cont,disp,cd,air partner
     class tur,sys optional
 ```
 
@@ -66,6 +67,7 @@ flowchart LR
 | [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | `bBelongsToAI` am Gegner. Treffer ohne eigene Zone zählen für die nächste (`bClosestZone`) |
 | [💥 Schaden bei Berührung](../contact_damage/README.md) | wer dieses Schiff berührt, macht Schaden. Die Zone wird hier bestimmt, mit *Unreal-Schaden empfangen* auch für Teile ohne Zone | `FallbackZone`, `bClosestZone` |
 | [🧠 KI für Schiffe](../ship_ai/README.md) | flieht je nach `HealthRatio`, steht bei `bDead` | `FleeBelowHealth` an der KI |
+| [✈️ Flugzeug](../aircraft/README.md) | kritische Zone zerstört: es [stürzt ab](../aircraft/details/absturz.md) | `bCritical` an der Zone |
 | [Systembasis](../_gemeinsam/bausteine.md#systembasis) | verträgt sich nicht mit *Schaden* `sys_health`, die Zonen ersetzen ihn | – |
 
 ## Bausteine

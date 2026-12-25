@@ -9,6 +9,7 @@ struct FCollisionQueryParams
 	FCollisionQueryParams() {}
 	FCollisionQueryParams(FBcsStatId, bool bTraceComplex, const AActor* IgnoreActor) {}
 	void AddIgnoredActor(const AActor*) {}
+	void AddIgnoredActors(const TArray<AActor*>&) {}
 };
 struct FComponentQueryParams : public FCollisionQueryParams
 {

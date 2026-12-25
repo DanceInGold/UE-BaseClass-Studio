@@ -75,6 +75,7 @@ Alte Felder spielen nicht mehr, vorhandene `EffectActor`-Einträge laufen weiter
 |---|---|---|
 | [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Dauereffekt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
 | [❤️ Lebenspunkte](../health/details/treffer-und-stufen.md#effekte) | Schadensstufe, zerstörte Zone, Ausfall | `bcs.Health.Effects`, `.StopEffects` |
+| [✈️ Flugzeug](../aircraft/details/absturz.md) | Einschlag am Boden, Einschlag im Wasser | `bcs.Aircraft.Crash` |
 | [✨ Effekt-Komponente](../effect/README.md) | beliebige Sockets eines Meshes, ausgelöst von Werten oder Landebahnen | `bcs.Effect.Trigger`, `.Hold`, `.List`, `.StopEffects` |
 
 ## Regel für neue Presets

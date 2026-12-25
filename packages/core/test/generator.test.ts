@@ -1316,6 +1316,47 @@ describe('Terminal-Inhalt Werteliste', () => {
   });
 });
 
+describe('Flugzeug: Absturz', () => {
+  const gen = (off: string[] = []) => {
+    let spec = createClass(catalog, 'aircraft', 'Aircraft');
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { h: file(r.files, 'Generated/AircraftBase.h'), cpp: file(r.files, 'Generated/AircraftBase.cpp'), shared: file(r.files, 'Generated/BCS_SharedTypes.h') };
+  };
+
+  it('stürzt ab, sobald die Lebenspunkte bDead melden', () => {
+    const { h, cpp } = gen();
+    expect(h).toContain('bool bCrashOnDeath = true;');
+    expect(h).toContain('FName DeadField = TEXT("bDead");');
+    expect(cpp).toMatch(/::WatchHealth\(\)[\s\S]*if \(bJustDied && bCrashOnDeath\)\n\t\{\n\t\tStartCrash\(\);/);
+    // Der Name muss zu dem passen, was der Baustein Lebenspunkte veröffentlicht
+    const health = generateProject(catalog, project(createClass(catalog, 'health', 'HealthComponent')));
+    expect(file(health.files, 'Generated/HealthComponentBase.h')).toMatch(/UPROPERTY\([^\n]*\)\n\tbool bDead = false;/);
+  });
+
+  it('schaltet die Flugbahn beim Absturz ab', () => {
+    const { cpp } = gen();
+    // StepFlight läuft nur, solange IsFlying wahr ist
+    expect(cpp).toMatch(/::IsFlying\(\) const\n\{\n[^\n]*EBcsFlightPhase::Crashing && FlightPhase != EBcsFlightPhase::Crashed;/);
+    expect(cpp).toMatch(/::StartCrash\(\)[\s\S]*CurrentStage = INDEX_NONE;[\s\S]*SetFlightPhase\(EBcsFlightPhase::Crashing\);/);
+  });
+
+  it('gibt Tower und zufällige Flüge nach dem Einschlag frei', () => {
+    const tower = generateProject(catalog, project(createTerminalContent(catalog, 'tc_atc', 'TerminalTowerContent')));
+    expect(file(tower.files, 'Generated/TerminalTowerContentBase.cpp')).toContain('Flight.Phase == EBcsFlightPhase::Crashed');
+    const flights = catalog.features.find((f) => f.id === 'ap_flights')!.slots.definitions!.join('\n');
+    expect(flights).toContain('!= EBcsFlightPhase::Crashed');
+  });
+
+  it('ist per Konsole testbar und lässt sich abwählen', () => {
+    expect(gen().cpp).toContain('TEXT("bcs.Aircraft.Crash")');
+    expect(gen(['ac_debug']).cpp).not.toContain('TEXT("bcs.Aircraft.Crash")');
+    const without = gen(['ac_crash']);
+    expect(without.h + without.cpp).not.toMatch(/bCrashing|StartCrash|ReadDead|FBcsEffect/);
+  });
+});
+
 describe('Terminal-Inhalt Flugzeugliste', () => {
   const gen = (extra: string[] = []) => {
     let spec = createTerminalContent(catalog, 'tc_aircraft', 'TerminalAircraftContent');
