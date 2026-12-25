@@ -125,8 +125,20 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 		{
 			SetWavesOfWater(OldWaves);
 		}
+		// Taken again when the sea comes back
+		WaterBody.Reset();
 		return;
 	}
+	TakeWater();
+	NextWater = GetWorld()->GetTimeSeconds() + 2.0;
+	if (!WaterBody.IsValid())
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("No ocean of the Water plugin in this level yet. Until one arrives the sea is drawn, but nothing floats on its waves."));
+	}
+}
+
+void ABcsLivingWorldActor::TakeWater()
+{
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		TArray<UPrimitiveComponent*> Parts;
@@ -141,6 +153,10 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 			}
 		}
 	}
+	if (WaterBody.IsValid())
+	{
+		return;
+	}
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (!IsOcean(*It))
@@ -154,10 +170,6 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 		UpdateWaves(true);
 		SetWavesOfWater(SeaWaveAsset);
 		break;
-	}
-	if (!WaterBody.IsValid())
-	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("No ocean of the Water plugin in this level. The sea is drawn, but nothing floats on its waves."));
 	}
 }
 
@@ -274,6 +286,12 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	{
 		UpdateWaves(false);
 		NextWaves = Now + 0.5;
+	}
+	if (bSeaVisible && Now >= NextWater)
+	{
+		// Parts of a large world arrive later, the water of the level among them
+		TakeWater();
+		NextWater = Now + (Now < 60.0 ? 2.0 : 10.0);
 	}
 	const double Ease = 1.0 - FMath::Exp(-DeltaSeconds * 5.0);
 	for (FSeaWave& Wave : SeaWaves)

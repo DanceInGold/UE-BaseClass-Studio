@@ -514,6 +514,7 @@ private:
 	double SeaWindDirection = 0.0;
 	double Fetch = 200.0;
 	double NextFetch = 0.0;
+	double NextWater = 0.0;
 	double NextWaves = 0.0;
 	double SeaTime = 0.0;
 	double WaveHeight = 0.0;
@@ -538,6 +539,8 @@ private:
 	void UpdateSea(float DeltaSeconds);
 	void UpdateFetch();
 	void UpdateWaves(bool bNow);
+	/** Hides the water surface of the level and gives its ocean our waves. */
+	void TakeWater();
 	void SetWavesOfWater(UWaterWavesBase* Waves);
 	void UpdateTrail();
 	void ShowSea(bool bShow);
