@@ -4,6 +4,9 @@
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/StaticMesh.h"
+#if __has_include("Engine/StaticMeshSourceData.h")
+#include "Engine/StaticMeshSourceData.h"
+#endif
 #include "Engine/Texture2D.h"
 #include "Engine/VolumeTexture.h"
 #include "Interfaces/IPluginManager.h"
@@ -62,7 +65,7 @@ namespace BcsLivingEditor
 			}
 			const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Bytes.GetData() + 12), static_cast<int32>(TextLength));
 			TSharedPtr<FJsonObject> Root;
-			const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(FString(Text.Length(), Text.Get()));
+			const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(FString(FStringView(Text.Get(), Text.Length())));
 			const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
 			if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid() || !Root->TryGetArrayField(FString(ListName), List))
 			{
@@ -256,7 +259,8 @@ TArray<FString> UBcsLivingWorldEditorLibrary::BuildModels(const TArray<FString>&
 		Settings.bUseMikkTSpace = false;
 		Settings.bGenerateLightmapUVs = false;
 		Settings.bRemoveDegenerates = true;
-		Settings.bUseFullPrecisionUVs = false;
+		// Walls count their coordinates in metres along the whole side
+		Settings.bUseFullPrecisionUVs = Kind == TEXT("Building");
 		// Lumen and distant shadows only need the houses as distance fields, leaves and water would only cost memory
 		Settings.DistanceFieldResolutionScale = Kind == TEXT("Building") ? 1.f : 0.f;
 		const bool bNanite = Entry->GetBoolField(TEXT("nanite"));

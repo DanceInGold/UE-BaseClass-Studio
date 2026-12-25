@@ -11,6 +11,15 @@ namespace BcsLivingAnimals
 	constexpr int32 MaxSplashes = 24;
 	/** Seconds in which birds arrive and leave. */
 	constexpr double Arrival = 14.0;
+
+	/** The graphics card counts from the place of the component, far away from it the animals would tremble. */
+	void KeepNear(UInstancedStaticMeshComponent* Mesh, const FVector& Location)
+	{
+		if (FVector::DistSquared(Mesh->GetComponentLocation(), Location) > FMath::Square(100000.0))
+		{
+			Mesh->SetWorldLocation(Location);
+		}
+	}
 }
 
 void ABcsLivingWorldActor::StartAnimals()
@@ -53,7 +62,7 @@ void ABcsLivingWorldActor::ClearAnimals()
 void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double WingTime, double Glide, double Low, double High, double Wide)
 {
 	TArray<FTransform> Places;
-	Places.Init(FTransform(ShipLocation), Count);
+	Places.Init(FTransform::Identity, Count);
 	TArray<float> Data;
 	// Half the span of the model in cm, the material turns the wings around the shoulder
 	const float HalfSpan = MeshName.Contains(TEXT("Albatross")) ? 160.f : MeshName.Contains(TEXT("Frigate")) ? 112.f : MeshName.Contains(TEXT("Tern")) ? 46.f : 67.f;
@@ -72,7 +81,7 @@ void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double
 		Flock.Birds.Add(Bird);
 		Data.Append({ static_cast<float>(FMath::FRand()), static_cast<float>(1.0 / WingTime), static_cast<float>(Glide), HalfSpan });
 	}
-	UInstancedStaticMeshComponent* Mesh = AddInstances(MeshName, AnimalMaterial, FVector::ZeroVector, Places, &Data, 4);
+	UInstancedStaticMeshComponent* Mesh = AddInstances(MeshName, AnimalMaterial, ShipLocation, Places, &Data, 4);
 	if (!Mesh)
 	{
 		return;
@@ -193,6 +202,7 @@ void ABcsLivingWorldActor::UpdateFlocks(float DeltaSeconds)
 			Facing.Pitch = FMath::Clamp(Facing.Pitch, -30.0, 25.0);
 			Places.Emplace(Facing, FVector(ShipLocation.X, ShipLocation.Y, FMath::Max(ShipLocation.Z, SeaLevel)) + Here, FVector(Bird.Scale));
 		}
+		BcsLivingAnimals::KeepNear(Mesh, ShipLocation);
 		Mesh->BatchUpdateInstancesTransforms(0, Places, true, true, true);
 	}
 }
@@ -246,10 +256,10 @@ void ABcsLivingWorldActor::CallDolphins()
 		Animal.Offset = bCalf ? Pod.Animals.Last().Offset + FVector2D(-60.0, 140.0) : FVector2D(FMath::FRandRange(-900.0, 700.0), (Index - Count * 0.5) * 260.0 + FMath::FRandRange(-80.0, 80.0));
 		Animal.Phase = bCalf ? Pod.Animals.Last().Phase - 0.035 : FMath::FRand();
 		Pod.Animals.Add(Animal);
-		Places.Emplace(Place - FVector(0.0, 0.0, 1000.0));
+		Places.Emplace(FVector(0.0, 0.0, -1000.0));
 		Data.Append({ static_cast<float>(FMath::FRand()), 1.5f, 0.f, 260.f });
 	}
-	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Dolphin"), AnimalMaterial, FVector::ZeroVector, Places, &Data, 4);
+	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Dolphin"), AnimalMaterial, Place, Places, &Data, 4);
 	if (Mesh)
 	{
 		Mesh->SetBoundsScale(2.f);
@@ -276,9 +286,9 @@ void ABcsLivingWorldActor::CallWhale(bool bWithBreach)
 	FBcsSeaAnimal Animal;
 	Pod.Animals.Add(Animal);
 	TArray<FTransform> Places;
-	Places.Emplace(Place - FVector(0.0, 0.0, 3000.0));
+	Places.Emplace(FVector(0.0, 0.0, -3000.0));
 	const TArray<float> Data = { 0.f, 0.22f, 0.f, 1400.f };
-	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Whale"), AnimalMaterial, FVector::ZeroVector, Places, &Data, 4);
+	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Whale"), AnimalMaterial, Place, Places, &Data, 4);
 	if (Mesh)
 	{
 		Mesh->SetBoundsScale(2.f);
@@ -436,6 +446,7 @@ void ABcsLivingWorldActor::UpdatePods(float DeltaSeconds)
 			Place.Z = Surface + Height;
 			Places.Emplace(FRotator(Pitch, FMath::RadiansToDegrees(Pod.Yaw), Roll), Place, FVector(Animal.Scale));
 		}
+		BcsLivingAnimals::KeepNear(Mesh, Pod.Location);
 		Mesh->BatchUpdateInstancesTransforms(0, Places, true, true, true);
 	}
 }
@@ -499,5 +510,6 @@ void ABcsLivingWorldActor::UpdateSplashes()
 		SplashMesh->SetCustomDataValue(Index, 0, static_cast<float>(Age), false);
 		SplashMesh->SetCustomDataValue(Index, 1, static_cast<float>(Splash.Kind), false);
 	}
+	BcsLivingAnimals::KeepNear(SplashMesh, ShipLocation);
 	SplashMesh->BatchUpdateInstancesTransforms(0, Places, true, true, true);
 }
