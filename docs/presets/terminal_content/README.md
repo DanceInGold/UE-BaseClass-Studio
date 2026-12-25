@@ -94,7 +94,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, `SourceActors`, `SetSourceActors`, `GetSourceActorList`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
+| **Inhalt-Grundgerüst** `tc_core` | ✓ | `Label`, `Brightness`, `IBcsTerminalContent`, `GetContentActor`, `GetContentSources`, `GetTerminalSelection`, `SetTerminalSelection`, `RequestWindowContent`, `SourceActors`, `SetSourceActors`, `GetSourceActorList`, `OnlyActorClasses`, `OnlyActors`, `SetOnlyActors`, `IsActorAllowed`, `GetOnlyActorList`, Events `OnContentRefreshed`, `OnContentShownChanged`. Datenaustausch: `IBcsTerminalExchange`, Kanäle `Actor`, `Selection`, `HandedOver`, `ExchangeInputs`, `ReceiveActor`, `GetOutputActor`, `ReadActorFrom`, `SendActorTo`, Event `OnActorReceived`, für Blueprint-Bildschirme `BcsScreenExchange` |
 | **Inhalt: Kontaktkarte** `tc_map` | ✓ | Karte, Zoom, Klick wählt. Kanal `Contacts`. Layout optional `ContactMap`, `ContactListText`, `SelectedContactText` |
 | **Seekarte in der Kontaktkarte** `tc_chart` | ✓ | Zusatz zu `tc_map`: Land, Küste, Packeis, Zonen, Echos, Messbereiche in Seemeilen, Ort am Mauszeiger. `SetChartVisible`, `SetEchoesVisible`, `SetChartRange`, `GetChartCursor`, `LocalToChart`, `HasChart`. Layout optional `ChartRangeLabel`, `ChartCursorLabel` |
 | **Inhalt: Lageanzeige** `tc_nav` | | `GetNavState`. Layout optional `PositionText`, `HeadingText`, `AttitudeText`, `SpeedText`, `RudderText`, `ThrottleText` |
@@ -119,6 +119,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | nur dieser Inhalt dunkler | `Brightness` | *Content* |
 | nur eine Komponente zeigen (z. B. vorderer Turm) | `Source` im Fenster-Eintrag des Terminals | Terminal › *Windows* |
 | auch Komponenten anderer Actors lesen, z. B. deren [Kameras](../camera/README.md) | `SourceActors` im Fenster-Eintrag, ohne Terminal am Inhalt: Actor-Namen oder Tags mit Komma | Terminal › *Windows*, *Content* |
+| nur bestimmte Actors zeigen, z. B. einen von zwei Flugzeug-Blueprints | *Only These Actors* im Fenster-Eintrag, ohne Terminal am Inhalt: `OnlyActorClasses`, `OnlyActors` ([mehr](details/nur-diese-actors.md)) | Terminal › *Windows*, *Content* |
 | Kartenmaßstab | `MapRange` (50000 cm), `MinMapRange`, `MaxMapRange`, `ZoomStep` (1,5) | *Map* |
 | Karte Norden oben | `bHeadingUp` aus | *Map* |
 | Seekarte: Messbereiche, Karte, Zonen, Farben | `ChartRanges`, `StartChartRange` (6 sm), `bShowChart`, `bShowZones` | *Map › Chart* |
@@ -159,6 +160,7 @@ Pro Klasse **ein** Typ, die Typ-Bausteine schließen sich gegenseitig aus. Jeder
 | `bcs.<Inhalt>.Refresh [Filter]` | sofort neu lesen, auch unsichtbar |
 | `bcs.<Inhalt>.Brightness <Wert>` | Helligkeit dieses Typs |
 | `bcs.<Inhalt>.SourceActors [Namen\|clear] [Filter]` | welche anderen Actors gelesen werden, oder setzen |
+| `bcs.<Inhalt>.OnlyActors [Namen\|clear] [Filter]` | auf welche Actors der Inhalt begrenzt ist, oder setzen |
 | `bcs.<Inhalt>.Exchange [Filter]` | Kanäle mit ihren Actors, Zeilen von `ExchangeInputs` mit *found* oder *NOT found* |
 | `bcs.<Inhalt>.Send <Kanal> <ActorName\|clear> [Filter]` | Actor auf einem Kanal geben, wie ein anderer Bildschirm |
 | `bcs.TerminalMap.Zoom <in\|out\|Meter>` | Karten zoomen |
@@ -199,6 +201,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `Log<Kurzname>()`. Nicht in Shipping-Bu
 | [Tower: Startbahn-Raster und Warteschlange](details/tower-startbahnen.md) | Flughäfen als Raster ihrer Bahnen, Klick gibt die Bahn an die Warteschlange im anderen Fenster |
 | [Tower: Zielflughafen übergeben](details/tower-zielflughafen.md) | Ziel als beliebiger Actor, auch von einem anderen Bildschirm |
 | [Flugzeugliste](details/flugzeugliste.md) | aktive Flugzeuge, Statusdaten, Einrichtung, Kamera des gewählten Flugzeugs |
+| [Nur bestimmte Actors](details/nur-diese-actors.md) | *Only These Actors*: Wirkung je Inhalt, Klassen oder Namen, Fehlersuche |
 | [Datenaustausch](details/datenaustausch.md) | Actors zwischen Bildschirmen geben und nehmen: Kanäle jedes Inhalts, `ExchangeInputs`, eigene Blueprint-Bildschirme |
 | [Eigene Bilder](details/eigene-bilder.md) | Symbole durch eigene Texturen ersetzen |
 | [Setup im ShipTest](../terminal/details/setup-shiptest.md) | HELM und Live-Status am Bildschirm der Brücke |

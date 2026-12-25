@@ -794,9 +794,9 @@ describe('Preset Terminal', () => {
     for (const field of ['FName Slot;', 'TArray<FBcsTerminalWindowContent> Contents;', 'FKey SwitchKey;', 'bool bShowTabs = true;']) expect(shared).toContain(field);
     expect(shared).toContain('meta=(GetOptions="GetWindowSlotOptions")');
     expect(shared).toContain('meta=(MustImplement="/Script/SpaceGame.BcsTerminalContent")');
-    // Pro Inhalt nur Klasse, Quellfilter und andere Actors, keine weitere Verschachtelung
+    // Pro Inhalt nur Klasse, Quellfilter, andere Actors und Only These Actors (Klassen, Namen), keine weitere Verschachtelung
     const content = shared.slice(shared.indexOf('struct SPACEGAME_API FBcsTerminalWindowContent'), shared.indexOf('struct SPACEGAME_API FBcsTerminalWindow\n'));
-    expect(content.match(/UPROPERTY\(/g)?.length).toBe(3);
+    expect(content.match(/UPROPERTY\(/g)?.length).toBe(5);
   });
 
   it('hat eine Helligkeit für alle Fenster und Inhalte, einstellbar im Editor, Blueprint und per Konsole', () => {
@@ -872,7 +872,7 @@ describe('Preset Terminal', () => {
 });
 
 describe('Preset Terminal-Inhalt', () => {
-  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' | 'tc_queue' = 'tc_map', name = 'TerminalMapContent') => {
+  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' | 'tc_queue' | 'tc_aircraft' = 'tc_map', name = 'TerminalMapContent') => {
     let spec = createClass(catalog, 'terminal_content', name);
     if (type !== 'tc_map') spec = enableFeature(catalog, disableFeature(catalog, spec, 'tc_map').spec, type).spec;
     const r = generateProject(catalog, project(spec));
@@ -893,7 +893,7 @@ describe('Preset Terminal-Inhalt', () => {
     expect(map.cpp).toContain('AddMapChannels(OutOutputs, OutInputs);');
     expect(map.cpp).not.toContain('AddQueueChannels');
     // Inhalte lesen ihre Exchange Inputs bei jedem Auffrischen, ein genommener Actor wird gezeigt
-    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
+    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateOnlyActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
     expect(map.cpp).toContain('if (ReceivedActor.IsValid())');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Exchange")');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Send")');
@@ -902,6 +902,24 @@ describe('Preset Terminal-Inhalt', () => {
     expect(nav.cpp).not.toMatch(/Add\w+Channels\(/);
     const tasks = gen('tc_queue', 'TerminalTasksContent');
     expect(tasks.cpp).toContain('bUsed = ReceiveQueueExchange(Channel, Actor);');
+  });
+
+  it('begrenzt Inhalte auf bestimmte Actors (Only These Actors)', () => {
+    const terminal = generateProject(catalog, project(createClass(catalog, 'terminal', 'TerminalWidget')));
+    expect(errors(terminal)).toEqual([]);
+    expect(file(terminal.files, 'Generated/BCS_SharedTypes.h')).toContain('TArray<TSubclassOf<AActor>> OnlyActorClasses;');
+    expect(file(terminal.files, 'Generated/TerminalWidgetBase.cpp')).toContain('Contract->SetContentOnlyActors(Entry.OnlyActorClasses, Entry.OnlyActors);');
+    const status = gen('tc_status', 'TerminalStatusContent');
+    expect(status.h).toContain('TArray<TSubclassOf<AActor>> OnlyActorClasses;');
+    expect(status.cpp).toContain('TEXT("bcs.TerminalStatus.OnlyActors")');
+    expect(status.cpp).toContain('for (UObject* Source : GetContentSources())');
+    // Die Karte liest weiter das eigene Erfassungssystem und lässt nur Kontakte weg
+    const map = gen();
+    expect(map.cpp).toContain('for (UObject* Source : GetUnfilteredSources())');
+    expect(map.cpp).toContain('!IsActorAllowed(ContactActor)');
+    const list = gen('tc_aircraft', 'TerminalAircraftContent');
+    expect(list.cpp).toContain('if (!Aircraft || !IsActorAllowed(Aircraft))');
+    expect(list.cpp).toContain('!Cast<IBcsAircraft>(Aircraft) || !IsActorAllowed(Aircraft)');
   });
 
   it('erfüllt die Inhalt-Schnittstelle und frischt nur den eigenen Typ auf', () => {
