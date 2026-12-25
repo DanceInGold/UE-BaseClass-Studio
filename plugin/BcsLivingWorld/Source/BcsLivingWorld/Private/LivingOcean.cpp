@@ -126,7 +126,7 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 			SetWavesOfWater(OldWaves);
 		}
 		// Taken again when the sea comes back
-		WaterBody.Reset();
+		WaterBody = nullptr;
 		return;
 	}
 	TakeWater();
