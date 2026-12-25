@@ -50,6 +50,7 @@ flowchart LR
 
 | Thema | |
 |---|---|
+| Effekt über viele Auslösungen | Turmsystem: Socket-Typ *Continuous effect point*, siehe [Dauereffekt](../turret/details/effekte.md#dauereffekt) |
 | Hohe Feuerrate | jedes Auslösen spawnt einen Actor, das kostet mehr als eine reine Niagara-Komponente. Laufzeit kurz halten, teure Effekte mit `MaxEffectActors` begrenzen, mit `stat unit` messen |
 | Laufende Werte (z. B. Hitze) | im Blueprint über *Get Owner* lesen, das ist der Actor mit der Komponente |
 | *BeginPlay* | läuft vor dem Anhängen, *Get Attach Parent Actor* ist dort noch leer. *Get Owner* geht |
@@ -72,7 +73,7 @@ Alte Felder spielen nicht mehr, vorhandene `EffectActor`-Einträge laufen weiter
 
 | Preset | Stellen | Konsole |
 |---|---|---|
-| [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
+| [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Dauereffekt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
 | [❤️ Lebenspunkte](../health/details/treffer-und-stufen.md#effekte) | Schadensstufe, zerstörte Zone, Ausfall | `bcs.Health.Effects`, `.StopEffects` |
 | [✨ Effekt-Komponente](../effect/README.md) | beliebige Sockets eines Meshes, ausgelöst von Werten oder Landebahnen | `bcs.Effect.Trigger`, `.Hold`, `.List`, `.StopEffects` |
 

@@ -6,7 +6,7 @@ Jeder Effekt ist ein Blueprint-Actor. Anlegen, VDB, Ausblenden und Umstieg: [Eff
 
 | Stelle | Einstellung | Wo |
 |---|---|---|
-| Austrittspunkt, Auswurf | `EffectActor` am Socket | *Turret › Sockets* › *Effect* |
+| Austrittspunkt, Dauereffekt, Auswurf | `EffectActor` am Socket | *Turret › Sockets* › *Effect* |
 | Einschlag, Fehlschuss | `HitEffect`, `MissEffect` | *Turret › Impact* |
 | Spur am Projektil | `ProjectileTrailEffect` | *Turret › Projectile* |
 | Überhitzung, an allen Austrittspunkten | `OverheatedEffect` | *Turret › Heat* |
@@ -16,11 +16,11 @@ Jeder Effekt ist ein Blueprint-Actor. Anlegen, VDB, Ausblenden und Umstieg: [Eff
 | Feld | Standard | Wirkung |
 |---|---|---|
 | `EffectActor` | leer | Blueprint-Actor, X zeigt nach vorn. Leer: nur `Sound` |
-| `EffectActorLifeSpan` | 3 s | so lange läuft er. 0 = bis er sich selbst entfernt oder der Turm aus oder weg ist |
+| `EffectActorLifeSpan` | 3 s | so lange läuft er, am [Dauereffekt](#dauereffekt) ab dem letzten Auslösen. 0 = bis er sich selbst entfernt oder der Turm aus oder weg ist |
 | `EffectLingerTime` | 2 s | klingt danach aus, auch ohne Turm |
 | `MaxEffectActors` | 0 | höchstens so viele zugleich, der älteste geht zuerst. 0 = unbegrenzt |
 | `bAttachEffectActor` | an | dreht mit dem Socket |
-| `Sound` | leer | spielt bei jedem Auslösen |
+| `Sound` | leer | spielt bei jedem Auslösen, am Dauereffekt nur beim Start |
 
 ## Jedes Auslösen zeigt den Effekt
 
@@ -40,6 +40,37 @@ flowchart LR
 ```
 
 Zugleich in der Welt: (`EffectActorLifeSpan` + `EffectLingerTime`) × `FireRate`, z. B. (1 s + 1 s) × 2/s = 4.
+
+## Dauereffekt
+
+Der Socket-Typ *Continuous effect point* hält **einen** Effekt über viele Auslösungen am Laufen, z. B. einen Niagara-Strahl. Jedes Auslösen setzt nur die Laufzeit zurück, ohne Neustart.
+
+```mermaid
+flowchart LR
+    S["Auslösen"] --> Q{"läuft der<br/>Effekt schon?"}
+    Q -- nein --> N["Effekt startet"] --> L["läuft<br/>EffectActorLifeSpan"]
+    Q -- "ja, Laufzeit neu" --> L
+    L -- "kein Auslösen mehr" --> A["klingt aus<br/>EffectLingerTime"] --> X([entfernt])
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef go fill:#2563eb,stroke:#1e40af,color:#ffffff
+    class Q,N,L,A s
+    class S go
+```
+
+| Einstellen | |
+|---|---|
+| `EffectActorLifeSpan` | etwas länger als der Abstand zweier Auslösungen, sonst reißt der Effekt ab. `FireRate` 10/s: 0,2 s reichen |
+| `EffectLingerTime` | mindestens die Lebenszeit der Partikel, dann geht er weich aus |
+| Niagara-System im Blueprint | *Loop Behavior* = **Infinite**. Ein einmaliger Burst endet sonst von selbst, obwohl der Actor weiterläuft |
+
+| Socket des Dauereffekts | läuft bei |
+|---|---|
+| derselbe wie ein Austrittspunkt | jedem Auslösen dieses Punkts. *Abwechselnd* mit 2 Mündungen: Abstand verdoppelt sich |
+| ein eigener | jedem Auslösen des Turms, ohne eigenes Projektil |
+| kein Austrittspunkt vorhanden | er ist selbst die Mündung: Projektil, Rückstoß und `OnFired` kommen von dort |
+
+Löst der Turm während des Ausklingens wieder aus, startet ein neuer Effekt und der alte klingt zu Ende. Wird der Turm abgeschaltet oder zerstört, läuft die Laufzeit ab und der Effekt klingt aus, mit Laufzeit 0 sofort. `MaxEffectActors` und `bEffectFallsBack` gelten hier nicht.
 
 ## Effekt fällt zurück
 
@@ -85,6 +116,8 @@ Bewegt wird der Effekt-Actor. Partikel im *Local Space* gehen mit, Partikel im *
 | kein Effekt, Log `no longer plays` | altes Niagara-System oder Volumen am Socket: in einen Blueprint-Actor legen, [Umstieg](../../_gemeinsam/effekte.md#umstieg-von-niagara--und-volumen-feldern) |
 | kein Effekt, `started` zählt hoch | im Blueprint *Auto Activate* aus, oder Volumen ohne `Play` bei *BeginPlay* |
 | Effekt zeigt in die falsche Richtung | im Blueprint zeigt der Effekt nicht nach X, oder [Socket-Achsen](../../_gemeinsam/socket-achsen.md) |
+| Dauereffekt flackert oder startet neu | `EffectActorLifeSpan` länger als der Abstand zweier Auslösungen |
+| Dauereffekt endet, obwohl `playing 1` | Niagara-System auf *Loop Behavior* Infinite |
 | Effekt reißt am Ende ab | `EffectLingerTime` länger als die Lebenszeit der Partikel |
 | Licht oder Volumen geht hart aus | Event `OnEffectStop` im Blueprint, dort ausblenden |
 | Effekt bleibt für immer | `EffectActorLifeSpan` 0 und der Blueprint entfernt sich nicht selbst |

@@ -1466,7 +1466,7 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('bietet pro Socket einen Typ und die passenden Einstellungen an', () => {
     const { shared, h } = build([]);
-    for (const t of ['YawAxis', 'PitchAxis', 'Hinge', 'Recoil', 'EffectPoint', 'EjectionPoint']) expect(shared).toContain(`\t${t} UMETA(`);
+    for (const t of ['YawAxis', 'PitchAxis', 'Hinge', 'Recoil', 'EffectPoint', 'EjectionPoint', 'SpinAxis', 'ContinuousEffect']) expect(shared).toContain(`\t${t} UMETA(`);
     expect(shared).toContain('meta=(GetOptions="GetSocketOptions")');
     expect(shared).toContain('EditCondition="Type == ETurretSocketType::Recoil", EditConditionHides');
     for (const field of ['RecoilDistance', 'RecoilTime', 'RecoilHoldTime', 'RecoilReturnTime', 'MinAngle', 'MaxAngle', 'Speed', 'Acceleration', 'OpenAngle', 'EffectActorLifeSpan', 'EffectLingerTime', 'Sound']) {
@@ -1570,7 +1570,7 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
     const { cpp, h } = build([]);
     expect(h).toContain('TArray<TArray<int32>> CollectPoints(ETurretSocketType Type) const;');
     const fire = cpp.slice(cpp.indexOf('bool UTurretComponentBase::Fire()'), cpp.indexOf('void UTurretComponentBase::PlayRecoilFor'));
-    expect(fire).toContain('CollectPoints(ETurretSocketType::EffectPoint)');
+    expect(fire).toContain('CollectPoints(GetFirePointType())');
     expect(fire).toContain('for (const int32 Entry : Points[Slot])');
     expect(fire).toContain('Slot != ShotCounter % Points.Num()');
     const same = cpp.slice(cpp.indexOf('bool UTurretComponentBase::IsSameSocket'));
@@ -1833,6 +1833,46 @@ describe('Weiche Bewegungen und zurückfallende Effekte (tu_core)', () => {
     expect(add).toContain('Entry.Velocity = Owner ? Owner->GetVelocity() : FVector::ZeroVector;');
     expect(cpp).toContain('int32 UTurretComponentBase::SetEffectFallsBack(FName Socket, bool bFallsBack)');
     expect(cpp).toContain('TEXT("bcs.Turret.FallBack")');
+  });
+});
+
+describe('Drehender Lauf und Dauereffekt (tu_core, tu_fire)', () => {
+  const gen = (change = (s: ReturnType<typeof createClass>) => s) => {
+    const r = generateProject(catalog, project(change(createClass(catalog, 'turret', 'TurretComponent'))));
+    expect(errors(r)).toEqual([]);
+    return { shared: file(r.files, 'Generated/BCS_SharedTypes.h'), cpp: file(r.files, 'Generated/TurretComponentBase.cpp') };
+  };
+  const body = (cpp: string, name: string) => {
+    const start = cpp.indexOf(`UTurretComponentBase::${name}(`);
+    expect(start).toBeGreaterThan(-1);
+    return cpp.slice(start, cpp.indexOf('\n}\n', start));
+  };
+
+  it('dreht den Lauf bei jedem Auslösen, mit Achse, Tempo und Beschleunigung pro Socket', () => {
+    const { shared, cpp } = gen();
+    for (const f of ['float SpinSpeed = 1800.f;', 'float SpinAcceleration = 3600.f;', 'float SpinDeceleration = 900.f;', 'float SpinHoldTime = 1.f;']) expect(shared).toContain(f);
+    expect(body(cpp, 'Fire')).toContain('SpinBarrels(NAME_None);');
+    expect(body(cpp, 'ResolveSocketAxes')).toContain('Runtime.AxisVector = ResolveAxis(Config.Axis, Forward);');
+    expect(body(cpp, 'ResolveSocketAxes')).toContain('Runtime.Sign = 1.f;');
+    expect(body(cpp, 'ResolveSockets')).toContain('FindSharedPivot(Index)');
+    expect(cpp).toContain('TEXT("bcs.Turret.Spin")');
+  });
+
+  it('hält einen Effekt über viele Auslösungen und setzt nur seine Laufzeit zurück', () => {
+    const { shared, cpp } = gen();
+    expect(shared).toContain('\tContinuousEffect UMETA(');
+    const play = body(cpp, 'SpawnSocketEffect');
+    expect(play.indexOf('ExtendContinuousEffect(Index);')).toBeLessThan(play.indexOf('SpawnEffectActor(Index);'));
+    expect(body(cpp, 'ExtendContinuousEffect')).toContain('BcsEffects::Stop(Effect, LingerTime);');
+    expect(body(cpp, 'SpawnEffectActor')).toContain('Endless.EffectActorLifeSpan = 0.f;');
+    expect(body(cpp, 'StopEffects')).toContain('ClearTimer(Runtime.ContinuousTimer);');
+    expect(body(cpp, 'Fire')).toContain('PlayContinuousEffects(INDEX_NONE);');
+  });
+
+  it('bleibt ohne Auslösen per Konsole und Blueprint nutzbar', () => {
+    const { cpp } = gen((s) => disableFeature(catalog, s, 'tu_fire').spec);
+    expect(cpp).toContain('int32 UTurretComponentBase::SpinBarrels(');
+    expect(cpp).not.toContain('PlayContinuousEffects');
   });
 });
 
