@@ -155,13 +155,16 @@ mod tests {
 
     #[test]
     fn meldet_freien_port_als_abgelehnt() {
-        // Einen Port belegen und wieder freigeben: dort lauscht dann sicher niemand.
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        // Der Port bleibt belegt, aber niemand lauscht. Freigegeben könnte ihn sich sofort ein anderes Programm nehmen.
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let port = socket.local_addr().unwrap().port();
         let err = rt
             .block_on(tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}", port)))
             .err()
             .expect("auf einem freien Port darf keine Verbindung zustande kommen");
-        assert!(describe_connect_error(port, &err).contains("lehnt ab"));
+        let text = describe_connect_error(port, &err);
+        assert!(text.contains("lehnt ab"), "{}", text);
     }
 }
