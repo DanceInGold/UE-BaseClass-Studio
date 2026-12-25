@@ -8,9 +8,7 @@
 #include "UObject/ObjectKey.h"
 #include "BcsLivingWorldActor.generated.h"
 
-class AWaterBody;
 class SWidget;
-class UBcsLivingWaves;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
@@ -532,18 +530,17 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> SeaMaterial;
 	UPROPERTY(Transient)
-	TObjectPtr<UBcsLivingWaves> WaveSource;
-	UPROPERTY(Transient)
 	TObjectPtr<UWaterWavesBase> SeaWaveAsset;
 	UPROPERTY(Transient)
 	TObjectPtr<UWaterWavesBase> OldWaves;
-	TWeakObjectPtr<AWaterBody> WaterBody;
+	TWeakObjectPtr<AActor> WaterBody;
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> HiddenWater;
 
 	void StartSea();
 	void UpdateSea(float DeltaSeconds);
 	void UpdateFetch();
 	void UpdateWaves(bool bNow);
+	void SetWavesOfWater(UWaterWavesBase* Waves);
 	void UpdateTrail();
 	void ShowSea(bool bShow);
 

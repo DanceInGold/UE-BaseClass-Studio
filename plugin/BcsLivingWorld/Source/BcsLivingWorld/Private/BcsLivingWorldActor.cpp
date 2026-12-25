@@ -9,12 +9,12 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "UObject/UObjectGlobals.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "UObject/UObjectGlobals.h"
 #include "UObject/UnrealType.h"
 
 namespace BcsLivingLink
@@ -283,7 +283,7 @@ void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 	const bool bSame = Found && Found == Ship.Get();
 	Ship = Found;
 	ShipLocation = Found ? Found->GetActorLocation() : CameraLocation;
-	if (bSame && DeltaSeconds > KINDA_SMALL_NUMBER)
+	if (bSame && DeltaSeconds > 0.0001f)
 	{
 		const FVector Velocity = (ShipLocation - Before) / DeltaSeconds;
 		// A jump over the map is no speed

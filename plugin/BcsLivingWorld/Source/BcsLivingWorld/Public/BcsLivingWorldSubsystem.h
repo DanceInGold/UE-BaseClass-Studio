@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/EngineTypes.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "BcsLivingWorldSubsystem.generated.h"
 
@@ -22,6 +23,12 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	/** Parts of a large world may arrive a little later than the start, so it looks again for a while. */
+	void TryStart();
+
+	int32 TriesLeft = 30;
+	FTimerHandle StartTimer;
+
 	UPROPERTY(Transient)
 	TObjectPtr<ABcsLivingWorldActor> LivingWorld;
 };

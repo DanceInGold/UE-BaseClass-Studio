@@ -1,7 +1,6 @@
 // The sea: waves by wind and open water, the drawn surface and the coupling to the Water plugin
 #include "BcsLivingWorldActor.h"
 
-#include "BcsLivingWaves.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,8 +8,7 @@
 #include "EngineUtils.h"
 #include "GerstnerWaterWaves.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "UObject/Class.h"
-#include "WaterBodyActor.h"
+#include "UObject/UnrealType.h"
 #include "WaterBodyComponent.h"
 #include "WaterWaves.h"
 
@@ -43,6 +41,37 @@ namespace BcsLivingSea
 		case BcsLiving::EBiome::Polar: return { FVector(0.38, 0.07, 0.045), FVector(0.005, 0.018, 0.024) };
 		case BcsLiving::EBiome::Tundra: return { FVector(0.40, 0.09, 0.08), FVector(0.005, 0.016, 0.019) };
 		default: return { FVector(0.40, 0.09, 0.08), FVector(0.007, 0.021, 0.022) };
+		}
+	}
+
+	/**
+	 * Hands the waves to the Water plugin, so ships float on exactly the sea that is drawn. Written straight into the list: a generator of
+	 * its own would need functions that not every engine version exports.
+	 */
+	void Fill(UGerstnerWaterWaves& Asset, const std::vector<BcsLiving::FWave>& Shapes)
+	{
+		TArray<FGerstnerWave>& List = const_cast<TArray<FGerstnerWave>&>(Asset.GetGerstnerWaves());
+		List.SetNum(static_cast<int32>(Shapes.size()));
+		float Highest = 0.f;
+		for (int32 Index = 0; Index < List.Num(); ++Index)
+		{
+			const BcsLiving::FWave& Shape = Shapes[static_cast<size_t>(Index)];
+			FGerstnerWave& Wave = List[Index];
+			const double Number = BcsLiving::TwoPi / Shape.Length;
+			Wave.Direction = FVector(Shape.DirectionX, Shape.DirectionY, 0.0);
+			Wave.WaveLength = static_cast<float>(Shape.Length);
+			Wave.Amplitude = static_cast<float>(FMath::Max(Shape.Amplitude, 0.01));
+			Wave.Steepness = 0.f;
+			Wave.WaveVector = FVector2D(Shape.DirectionX, Shape.DirectionY) * Number;
+			Wave.WaveSpeed = static_cast<float>(FMath::Sqrt(Number * 980.0));
+			Wave.WKA = static_cast<float>(Number * Shape.Amplitude);
+			Wave.Q = 0.f;
+			Wave.PhaseOffset = 0.f;
+			Highest += Wave.Amplitude;
+		}
+		if (const FFloatProperty* Property = FindFProperty<FFloatProperty>(UGerstnerWaterWaves::StaticClass(), TEXT("MaxWaveHeight")))
+		{
+			Property->SetPropertyValue_InContainer(&Asset, Highest);
 		}
 	}
 }
@@ -94,7 +123,7 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 		HiddenWater.Reset();
 		if (WaterBody.IsValid() && SeaWaveAsset && OldWaves)
 		{
-			WaterBody->SetWaterWaves(OldWaves);
+			SetWavesOfWater(OldWaves);
 		}
 		return;
 	}
@@ -112,26 +141,40 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 			}
 		}
 	}
-	for (TActorIterator<AWaterBody> It(GetWorld()); It; ++It)
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (!IsOcean(*It))
 		{
 			continue;
 		}
 		WaterBody = *It;
-		OldWaves = It->GetWaterWaves();
-		WaveSource = NewObject<UBcsLivingWaves>(this);
-		UGerstnerWaterWaves* Asset = NewObject<UGerstnerWaterWaves>(this);
-		Asset->GerstnerWaveGenerator = WaveSource;
-		SeaWaveAsset = Asset;
+		const FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(It->GetClass(), TEXT("WaterWaves"));
+		OldWaves = Property ? Cast<UWaterWavesBase>(Property->GetObjectPropertyValue_InContainer(*It)) : nullptr;
+		SeaWaveAsset = NewObject<UGerstnerWaterWaves>(this);
 		UpdateWaves(true);
-		It->SetWaterWaves(Asset);
+		SetWavesOfWater(SeaWaveAsset);
 		break;
 	}
 	if (!WaterBody.IsValid())
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("No ocean of the Water plugin in this level. The sea is drawn, but nothing floats on its waves."));
 	}
+}
+
+void ABcsLivingWorldActor::SetWavesOfWater(UWaterWavesBase* Waves)
+{
+	AActor* Body = WaterBody.Get();
+	UFunction* Function = Body ? Body->FindFunction(FName(TEXT("SetWaterWaves"))) : nullptr;
+	struct
+	{
+		UWaterWavesBase* InWaterWaves;
+	} Parameters = { Waves };
+	if (!Function || Function->ParmsSize != sizeof(Parameters))
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("The ocean does not take waves in this engine version. Ships float on the old waves."));
+		return;
+	}
+	Body->ProcessEvent(Function, &Parameters);
 }
 
 void ABcsLivingWorldActor::UpdateFetch()
@@ -177,23 +220,10 @@ void ABcsLivingWorldActor::UpdateWaves(bool bNow)
 	// The swell comes from far away and hardly follows the wind here
 	const double SwellDirection = BcsLiving::Wrap(1.2 + 2.0 * BcsLiving::Noise(ShipLatitude * 0.05, ShipLongitude * 0.05, UnixTime / 400000.0, 9), BcsLiving::TwoPi);
 	WaveShapes = BcsLiving::ComputeWaves(SeaWind, SeaWindDirection, Fetch, Swell, SwellDirection, WaveScale);
-	if (WaveSource)
-	{
-		WaveSource->Waves.Reset();
-		for (const BcsLiving::FWave& Shape : WaveShapes)
-		{
-			FGerstnerWave Wave;
-			Wave.Direction = FVector(Shape.DirectionX, Shape.DirectionY, 0.0);
-			Wave.WaveLength = static_cast<float>(Shape.Length);
-			Wave.Amplitude = static_cast<float>(FMath::Max(Shape.Amplitude, 0.01));
-			Wave.Steepness = 0.f;
-			WaveSource->Waves.Add(Wave);
-		}
-	}
 	const TArray<FGerstnerWave>* Computed = nullptr;
 	if (UGerstnerWaterWaves* Asset = Cast<UGerstnerWaterWaves>(SeaWaveAsset))
 	{
-		Asset->RecomputeWaves(true);
+		BcsLivingSea::Fill(*Asset, WaveShapes);
 		Computed = &Asset->GetGerstnerWaves();
 	}
 	const TArray<FSeaWave> Before = MoveTemp(SeaWaves);
@@ -201,7 +231,7 @@ void ABcsLivingWorldActor::UpdateWaves(bool bNow)
 	double Energy = 0.0;
 	for (int32 Index = 0; Index < static_cast<int32>(WaveShapes.size()); ++Index)
 	{
-		const BcsLiving::FWave& Shape = WaveShapes[Index];
+		const BcsLiving::FWave& Shape = WaveShapes[static_cast<size_t>(Index)];
 		FSeaWave Wave;
 		const double Number = BcsLiving::TwoPi / Shape.Length;
 		Wave.Vector = FVector2D(Shape.DirectionX, Shape.DirectionY) * Number;
@@ -251,9 +281,9 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 		Wave.Amplitude = FMath::Lerp(Wave.Amplitude, Wave.Wanted, Ease);
 	}
 	SeaTime = Now;
-	if (WaterBody.IsValid() && WaterBody->GetWaterBodyComponent())
+	if (const UWaterBodyComponent* Water = WaterBody.IsValid() ? WaterBody->FindComponentByClass<UWaterBodyComponent>() : nullptr)
 	{
-		SeaTime = WaterBody->GetWaterBodyComponent()->GetWaveReferenceTime();
+		SeaTime = Water->GetWaveReferenceTime();
 	}
 	UpdateTrail();
 	if (!bSeaVisible || !SeaMaterial)

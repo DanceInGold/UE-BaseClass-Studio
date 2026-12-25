@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
 
 static TAutoConsoleVariable<int32> CVarLivingWorldAutoSpawn(
 	TEXT("bcs.LivingWorld.AutoSpawn"),
@@ -24,26 +25,44 @@ void UBcsLivingWorldSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		return;
 	}
-	for (TActorIterator<ABcsLivingWorldActor> It(&InWorld); It; ++It)
+	InWorld.GetTimerManager().SetTimer(StartTimer, this, &UBcsLivingWorldSubsystem::TryStart, 0.5f, true, 0.05f);
+}
+
+void UBcsLivingWorldSubsystem::TryStart()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const auto Stop = [this, World]() { World->GetTimerManager().ClearTimer(StartTimer); };
+	for (TActorIterator<ABcsLivingWorldActor> It(World); It; ++It)
 	{
 		LivingWorld = *It;
+		Stop();
 		return;
 	}
 	if (CVarLivingWorldAutoSpawn.GetValueOnGameThread() == 0)
 	{
+		Stop();
 		return;
 	}
 	bool bFits = false;
-	for (TActorIterator<AActor> It(&InWorld); It && !bFits; ++It)
+	for (TActorIterator<AActor> It(World); It && !bFits; ++It)
 	{
 		bFits = ABcsLivingWorldActor::IsWorldSystem(*It) || ABcsLivingWorldActor::IsOcean(*It);
 	}
 	if (!bFits)
 	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("No world system and no ocean in this level, the living world stays off."));
+		if (--TriesLeft <= 0)
+		{
+			Stop();
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("No world system and no ocean in this level, the living world stays off."));
+		}
 		return;
 	}
+	Stop();
 	FActorSpawnParameters Parameters;
 	Parameters.ObjectFlags |= RF_Transient;
-	LivingWorld = InWorld.SpawnActor<ABcsLivingWorldActor>(Parameters);
+	LivingWorld = World->SpawnActor<ABcsLivingWorldActor>(Parameters);
 }

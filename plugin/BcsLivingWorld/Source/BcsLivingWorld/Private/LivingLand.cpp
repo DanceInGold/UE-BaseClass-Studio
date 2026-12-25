@@ -16,6 +16,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "UObject/UnrealType.h"
 
 namespace BcsLivingLand
 {
@@ -54,6 +55,15 @@ namespace BcsLivingLand
 	FString ToString(const std::string& Text)
 	{
 		return FString(ANSI_TO_TCHAR(Text.c_str()));
+	}
+
+	/** Shadows of trees are only drawn again when something moves, not for every breath of wind. By name, because older versions do not know it. */
+	void KeepShadows(UPrimitiveComponent* Component)
+	{
+		if (const FProperty* Property = Component->GetClass()->FindPropertyByName(FName(TEXT("ShadowCacheInvalidationBehavior"))))
+		{
+			Property->ImportText_Direct(TEXT("Rigid"), Property->ContainerPtrToValuePtr<void>(Component), Component, PPF_None);
+		}
 	}
 
 	template <typename MeshType>
@@ -348,6 +358,7 @@ bool ABcsLivingWorldActor::FinishForest(FBcsForestPatch& Patch)
 		const bool bSmall = Name.Contains(TEXT("Grass")) || Name.Contains(TEXT("Reed"));
 		Mesh->SetCastShadow(Patch.Tier < 2 && !bSmall);
 		Mesh->bAffectDistanceFieldLighting = Patch.Tier < 2 && !bSmall;
+		BcsLivingLand::KeepShadows(Mesh);
 		// Wind only where it is seen
 		Mesh->WorldPositionOffsetDisableDistance = Patch.Tier == 0 ? 60000 : 1;
 		if (bSmall)

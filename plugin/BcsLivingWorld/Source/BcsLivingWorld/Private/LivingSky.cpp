@@ -432,6 +432,24 @@ void ABcsLivingWorldActor::UpdateClouds(float DeltaSeconds)
 
 void ABcsLivingWorldActor::UpdateFog()
 {
+	// The planet of the atmosphere and the eye of the sky light have to be where the ship is. Usually the world system moves them
+	const FVector Below(CameraLocation.X, CameraLocation.Y, SeaLevel);
+	if (Atmosphere && Atmosphere->TransformMode != ESkyAtmosphereTransformMode::PlanetCenterAtComponentTransform)
+	{
+		const bool bFixed = Atmosphere->TransformMode == ESkyAtmosphereTransformMode::PlanetTopAtAbsoluteWorldOrigin;
+		if (FVector::DistSquared2D(bFixed ? FVector::ZeroVector : Atmosphere->GetComponentLocation(), Below) > FMath::Square(5000000.0))
+		{
+			Atmosphere->SetMobility(EComponentMobility::Movable);
+			Atmosphere->TransformMode = ESkyAtmosphereTransformMode::PlanetTopAtComponentTransform;
+			Atmosphere->SetWorldLocation(Below);
+			Atmosphere->MarkRenderStateDirty();
+		}
+	}
+	if (SkyLight && FVector::DistSquared2D(SkyLight->GetComponentLocation(), Below) > FMath::Square(5000000.0))
+	{
+		SkyLight->SetWorldLocation(Below + FVector(0.0, 0.0, 5000.0));
+		SkyLight->MarkRenderStateDirty();
+	}
 	if (Atmosphere)
 	{
 		const float Dust = static_cast<float>(BcsLiving::Mix(0.003, 0.03, Weather.Haze * Weather.Haze));
