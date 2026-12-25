@@ -4,14 +4,24 @@
 
 ## Ein Fenster-Eintrag
 
-Liste `Windows` im Details-Panel (*Terminal › Windows*). Pro Eintrag vier Felder, pro Inhalt zwei.
+Liste `Windows` im Details-Panel (*Terminal › Windows*). Pro Eintrag vier Felder, pro Inhalt fünf.
 
 | Feld | Bedeutung |
 |---|---|
 | `Slot` | Dropdown: **Standardposition** (`Full`, `Left`, `Right`, `Top`, `Bottom`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `Center`), oder der Name eines **Bereichs im eigenen Layout** (Border, Overlay, Canvas Panel, Size Box …) |
-| `Contents` | Inhalte, zwischen denen das Fenster wechselt. **Der erste ist der Standard.** Pro Eintrag `Content` (Widget-Klasse) und `Source` (nur Komponenten, deren Name den Text enthält, z. B. `Front`) |
+| `Contents` | Inhalte, zwischen denen das Fenster wechselt. **Der erste ist der Standard** |
 | `SwitchKey` | optional, z. B. `F1`: nächster Inhalt |
 | `bShowTabs` | Reiterleiste über dem Fenster |
+
+Felder pro Inhalt in `Contents`, nur das erste ist Pflicht:
+
+| Feld | Bedeutung |
+|---|---|
+| `Content` | Widget-Klasse des Inhalts |
+| `Source` | nur Komponenten, deren Name den Text enthält, z. B. `Front` |
+| `SourceActors` | liest **zusätzlich** andere Actors: Namen oder Tags mit Komma |
+| *Only These Actors (Classes)* `OnlyActorClasses` | zeigt **nur** Actors dieser Klassen, z. B. `BP_CargoPlane` ([mehr](../../terminal_content/details/nur-diese-actors.md)) |
+| *Only These Actors (Names or Tags)* `OnlyActors` | dasselbe per Name oder Tag |
 
 Für alle Fenster: `WindowGap`, `FrameColor`, `ActiveTabColor`.
 
