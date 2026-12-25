@@ -67,7 +67,7 @@ namespace BcsLivingEditor
 			TSharedPtr<FJsonObject> Root;
 			const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(FString(FStringView(Text.Get(), Text.Length())));
 			const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
-			if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid() || !Root->TryGetArrayField(FString(ListName), List))
+			if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid() || !Root->TryGetArrayField(ListName, List))
 			{
 				UE_LOG(LogBcsLivingWorldEditor, Error, TEXT("The list in %s can not be read."), *Path);
 				return;

@@ -4,3 +4,171 @@
 
 Tag und Nacht, Wetter, Meer, Häfen, Wälder und Tiere rund um das Schiff, passend zu dem Ort auf der Erde, an dem es gerade fährt.
 
+## Ausprobieren
+
+```text
+pnpm install
+pnpm living-world "<Projekt>"
+```
+
+| Schritt | Was passiert |
+|---|---|
+| 1. Befehl | Rechnet Modelle und Texturen aus, schließt den Editor, kopiert das Plugin, baut das Projekt und startet den Editor |
+| 2. Warten | Beim ersten Start baut der Editor Texturen, Materialien und Modelle, ein Fortschrittsbalken zeigt es an |
+| 3. Play | Die lebendige Welt startet von selbst in jedem Level mit Weltsystem oder Ozean |
+| 4. **F10** | Testfenster für Uhrzeit, Wetter, Orte, Tiere und Qualität. Fängt der Editor die Taste ab: `bcs.LivingWorld.Menu` in der Konsole |
+
+- **Projekt:** Hat `update-tool.mjs` oder `pnpm living-world` es schon einmal benutzt, reicht `pnpm living-world`.
+- **Vergleichen:** *Alles aus / an* im Testfenster oder `bcs.LivingWorld.Enable 0`.
+- **Entfernen:** `pnpm living-world --remove`. Das Projekt ist danach wie vorher.
+- **Neu aufbauen:** Im Editor *Tools › Lebendige Welt neu aufbauen*.
+
+## Was hängt wovon ab
+
+```mermaid
+flowchart LR
+    ORT[Breite und Länge<br/>des Schiffs] --> SONNE[Sonne, Mond, Sterne]
+    ZEIT[Datum und Uhrzeit] --> SONNE
+    ORT --> KLIMA[Landschaft<br/>12 Arten]
+    KLIMA --> WETTER[Wetter]
+    ZEIT --> WETTER
+    WETTER --> WOLKEN[Wolken, Regen,<br/>Blitz, Nebel]
+    WETTER --> MEER[Wellen, Schaum,<br/>Farbe]
+    ORT --> KUESTE[Abstand zur Küste<br/>im Wind] --> MEER
+    SONNE --> STIMMUNG[Licht und<br/>Farbstimmung]
+    WETTER --> STIMMUNG
+    KLIMA --> STIMMUNG
+    KLIMA --> WALD[Wälder]
+    ORT --> STADT[Orte, Häfen,<br/>Baustil]
+    ORT --> TIERE[Vögel, Delfine, Wale]
+    WETTER --> TIERE
+    MEER --> SCHIFF[Auftrieb des Schiffs]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class ORT,ZEIT,SONNE,KLIMA,WETTER,WOLKEN,MEER,KUESTE,STIMMUNG,WALD,STADT,TIERE,SCHIFF s
+```
+
+Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste und Boden. Ohne Weltsystem gilt der Ort aus *Default Latitude* und *Default Longitude*, dann ohne Städte und Wälder.
+
+## Teile
+
+| Teil | Wie es entsteht |
+|---|---|
+| Sonne, Mond | Nach Datum, Uhrzeit, Breite und Länge berechnet. Mit Mitternachtssonne, Polarnacht und Mondphasen |
+| Sterne | Echte Positionen aus dem Bright Star Catalogue |
+| Wetter | 11 Arten, zieht als Feld über die Erde und passt zu Klima und Jahreszeit. Regen wird bei Frost zu Schnee |
+| Wolken | Volumetrisch, Menge, Dicke und Höhe nach Wetter, Schatten ziehen über Meer und Land |
+| Meer | Eigene Oberfläche mit Wellen aus Wind und freier Wasserstrecke, Schaum, Kielwasser, Regen und Küste. Dieselben Wellen gehen an das Water-Plugin, damit das Schiff darauf schwimmt |
+| Farbstimmung | Post-Processing nach Wetter, Landschaft und Sonnenstand |
+| Städte | 7.342 echte Orte (Natural Earth), dazwischen kleine Dörfer. Straßen, Häuser, Wahrzeichen und Hafen entstehen auf dem Gelände |
+| Baustile | Nordeuropa, England, Mittelmeer, Skandinavien, Ostasien, Orient, Tropen, Amerika, modern. Jeweils aus Teilen für Erdgeschoss, Stockwerk und Dach |
+| Hafen | Kaimauer, Stege, Kräne, Container, Lagerhäuser, Leuchtturm mit drehendem Strahl, Boote auf den Wellen |
+| Wälder | 32 Pflanzen und Steine, gesetzt nach Landschaft, Hang, Höhe und Abstand zur Küste |
+| Tiere | Möwen, Seeschwalben, Fregattvögel, Albatrosse. Delfinfamilien mit Kälbern, ein Wal mit Blas, Fluke und Sprung |
+
+## Dichte Wälder ohne hohe Last
+
+| Entfernung (Standard) | Was dort steht |
+|---|---|
+| bis 450 m | dazu Gras, Schilf und Strandhafer |
+| bis 1,2 km | einzelne Bäume mit Wind und Schatten |
+| bis 3,6 km | einzelne Bäume ohne Wind, mit Schatten |
+| bis 10 km | Baumgruppen als ein Modell |
+
+Alle Pflanzen sind Nanite-Modelle mit echten Blättern statt durchsichtiger Bilder, als Instanzen gesammelt. Gerechnet wird in Hintergrund-Threads, pro Bild erscheint höchstens ein Waldstück.
+
+**Für später geprüft**
+
+| Technik in UE 5.8 | Stand | Einschätzung |
+|---|---|---|
+| [Nanite Foliage](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-foliage) | experimentell | Der richtige Weg für sehr dichte Wälder mit Wind, sobald er stabil ist |
+| [Quixel Megaplants, Procedural Vegetation Editor](https://www.unrealengine.com/en-US/news/unreal-engine-5-8-is-now-available) | kostenlos auf Fab, Editor experimentell | Könnte die berechneten Bäume 1:1 ersetzen, das Setzen bleibt gleich |
+
+## Einstellungen
+
+Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
+
+| Kategorie | Property | Standard | Wirkung |
+|---|---|---|---|
+| *Living World › Time* | `TimeSpeed` | 40 | Spielsekunden pro Sekunde, ein Tag dauert 36 Minuten |
+| | `StartHour` | 9.5 | Uhrzeit nach der Sonne am Ort |
+| | `StartDay` | 0 | Tag im Jahr, 0 = heute |
+| *Living World › Weather* | `WeatherBlendTime` | 7 s | So schnell wechselt das Wetter |
+| | `GradingStrength` | 1 | Stärke der Farbstimmung |
+| *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
+| | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
+| *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
+| | `TownRadius` | 9 km | Ab hier entstehen Orte |
+| | `PlantDensity` | 1 | Dichte der Pflanzen |
+| *Living World › Animals* | `bAnimalsVisit` | an | Tiere kommen von selbst |
+| | `SplashEffect` | leer | Eigener Blueprint-Actor statt der eingebauten Gischt |
+| | `SplashEffectLifeSpan` | 6 s | Laufzeit dieses Actors |
+
+## Konsolenbefehle
+
+Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreibt denselben Text wie `List` ins Log.
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.LivingWorld.Menu` | Testfenster öffnen oder schließen (auch F10) |
+| `bcs.LivingWorld.Time <0-24>` | Uhrzeit setzen |
+| `bcs.LivingWorld.TimeSpeed <Zahl>` | Tempo der Zeit, 0 hält sie an |
+| `bcs.LivingWorld.Weather <Name>` | `Auto`, `Clear`, `Fair`, `Cloudy`, `Overcast`, `Drizzle`, `Rain`, `Thunder`, `Storm`, `Fog`, `Snow`, `Dust` |
+| `bcs.LivingWorld.Region <Name>` | Schiff an einen von 18 Orten versetzen, ohne Namen kommt die Liste |
+| `bcs.LivingWorld.Birds`, `.Dolphins`, `.Whale [0\|1]` | Tiere rufen, 1 = der Wal springt |
+| `bcs.LivingWorld.Lightning` | Blitz beim Schiff |
+| `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken |
+| `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
+| `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
+| `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
+| `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |
+| `bcs.LivingWorld.List` | Zustand ins Log |
+| `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
+| `bcs.LivingWorld.AutoSpawn 0` | Startet nur noch, wenn der Actor im Level steht |
+
+## Wenn etwas nicht stimmt
+
+| Problem | Lösung |
+|---|---|
+| Nichts zu sehen | `bcs.LivingWorld.List`. Fehlen dort Modelle oder Materialien, im Editor *Tools › Lebendige Welt neu aufbauen* |
+| Meldung über ein Material beim ersten Start | Der Text steht im Output Log unter `BCS Living World`. Der Rest wird trotzdem gebaut |
+| Zu wenig Bilder pro Sekunde | Im Testfenster *Niedrig* oder *Mittel* wählen |
+| Schiff schwimmt neben den Wellen | `bcs.LivingWorld.SeaCheck` und die Ausgabe aufheben |
+| Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |
+
+## Bekannte Grenzen
+
+- **Nicht in Unreal getestet:** Geprüft sind Rechnung, C++ gegen Stubs und die Shader mit dem DirectX-Compiler. Farben und Helligkeit brauchen sicher Feinarbeit.
+- **Wasser im Rumpf:** Das eigene Meer kennt keine Aussparung für offene Schiffsrümpfe.
+- **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel mit in den Cook.
+- **Häuser und Bäume** haben keine Kollision, sie sind für den Blick vom Schiff gemacht.
+- **Effekte:** Regen, Blitz und Gischt sind eingebaut statt eigene [Blueprint-Actors](../presets/_gemeinsam/effekte.md). Das ist nur für den Prototyp so.
+- **Ton** gibt es keinen.
+
+## Wenn es bleiben soll
+
+```mermaid
+flowchart LR
+    P[Prototyp<br/>BcsLivingWorld] --> A[Himmel und Wetter]
+    P --> B[Meer]
+    P --> C[Orte und Häfen]
+    P --> D[Vegetation]
+    P --> E[Tiere]
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class P,A,B,C,D,E s
+```
+
+Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku. Die Dateien im Plugin sind schon so getrennt.
+
+## Aufbau des Plugins
+
+| Ordner | Inhalt |
+|---|---|
+| `scripts/living-world/` | Erzeugt Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingLand`, `LivingAnimals`, `LivingDebug`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
+| `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
+| `scripts/test/living-world.test.mjs` | Prüft Sonne, Mond, Wetter, Wellen, Orte, Modelle und Skript |
+| `scripts/check-living-world-cpp.mjs` | Übersetzt das Laufzeit-Modul gegen Stubs, Teil von `pnpm check:cpp` |
+
+Daten: Orte und Häfen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei), Sterne aus dem Bright Star Catalogue.

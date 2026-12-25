@@ -6,6 +6,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -476,5 +477,12 @@ void ABcsLivingWorldActor::SetLivingQuality(int32 Quality)
 	const double Radius[] = { 350000.0, 600000.0, 1000000.0, 1400000.0 };
 	PlantDensity = Density[LivingQuality];
 	ForestRadius = Radius[LivingQuality];
+	if (Clouds)
+	{
+		// The clouds are the most expensive part of the picture
+		const float Samples[] = { 0.45f, 0.7f, 1.f, 1.6f };
+		Clouds->SetViewSampleCountScale(Samples[LivingQuality]);
+		Clouds->SetShadowViewSampleCountScale(Samples[LivingQuality]);
+	}
 	RebuildLand();
 }

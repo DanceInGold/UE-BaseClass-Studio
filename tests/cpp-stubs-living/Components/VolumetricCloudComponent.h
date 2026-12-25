@@ -10,5 +10,7 @@ public:
 	uint32 bUsePerSampleAtmosphericLightTransmittance : 1 = 0;
 	void SetLayerBottomAltitude(float NewValue) {}
 	void SetLayerHeight(float NewValue) {}
+	void SetViewSampleCountScale(float NewValue) {}
+	void SetShadowViewSampleCountScale(float NewValue) {}
 	void SetMaterial(UMaterialInterface* NewValue) {}
 };

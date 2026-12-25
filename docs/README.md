@@ -35,6 +35,7 @@ flowchart TD
 | [11 Entwicklung](11-entwicklung.md) | Repo, Befehle, CLI, Formate `.bcsproj` und Workspace, Prüfungen |
 | [Konzept: Terminal mit Fenstern und Kamera](konzepte/terminal-fenster-und-kamera.md) | Entwurf: wechselbare Fenster, Inhalte, Kamera-Baustein |
 | [Konzept: Weltsystem, Seekarte und Erfassungssystem](konzepte/weltsystem.md) | Maße der Welt, Naht bei 180°, Kachelpaket, Zonen, vorläufige Entscheidungen, Abgleich mit den Anforderungen |
+| [Konzept: Lebendige Welt](konzepte/lebendige-welt.md) | Prototyp: Tag und Nacht, Wetter, Meer, Häfen, Wälder und Tiere als eigenes Plugin. Ausprobieren, Testfenster, Befehle, Grenzen |
 | [ADRs](adr/README.md) | Architekturentscheidungen |
 | [Glossar](glossar.md) | Begriffe |
 | [Repo-Einrichtung](repo-einrichtung.md) | Ruleset und Einstellungen für GitHub |
