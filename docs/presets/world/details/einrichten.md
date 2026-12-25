@@ -51,7 +51,7 @@ Das neue Level ist schwarz, weil es noch kein Licht hat. Das ist richtig so.
 |---|---|
 | **Atmospheric Light** | Sonne |
 | **Sky Atmosphere** | Himmel. Bei allem anderen Standard lassen, das Weltsystem nimmt ihn beim Spielen mit |
-| **Sky Light** | Licht aus dem Himmel, *Real Time Capture* an |
+| **Sky Light** | Licht aus dem Himmel, *Real Time Capture* an, sonst Standard. Das Weltsystem nimmt es beim Spielen mit |
 | **Volumetric Cloud** | Wolken |
 | **Height Fog** | Dunst am Horizont. *Fog Density* von 0.02 auf **0.001**, sonst verschwindet die Küste schon nach wenigen Kilometern |
 
@@ -150,6 +150,7 @@ Fällt hier etwas auf, ist `CellSize` der schnelle Ausweg: `6115` macht die Erde
 | Level bleibt schwarz | Licht fehlt, Schritt 3.2 |
 | riesiges Landscape im Level | Vorlage *Open World* erwischt. Neues Level mit *Empty Open World* ist am schnellsten. Sonst im Outliner erst alle *LandscapeStreamingProxy* löschen, dann das *Landscape* |
 | Schiff, Wasser oder Licht verschwinden nach `Goto` | *Is Spatially Loaded* ausschalten, Schritt 3.6 |
+| Schatten weit weg vom Start schwarz, Wasser ohne Spiegelung | `bcs.WorldSystem.List` zeigt *sky light 1*? Bei 0 ist *Real Time Capture* am Sky Light aus, oder die Klasse ist noch der alte Stand |
 | Himmel wird weit weg vom Start schwarz | `bFollowWithSky` ist aus, oder die Klasse ist noch der alte Stand: in der App aktualisieren und bauen. `bcs.WorldSystem.List` zeigt *sky 1* |
 | 1 km große Platte am Weltursprung | alte Grundkarte mit der erfundenen *Null Island*. Repo aktualisieren, Schritt 1 wiederholen |
 | *Ensure condition failed* in `CollisionResolution.cpp` oder `ParticlePairMidPhase.cpp` | zwei Dreiecksnetze berühren sich, die Physik kann das nicht. Weltsystem aktualisieren. Kommt es weiter: am Mesh des Rumpfs *Collision Complexity* nicht auf *Use Complex Collision As Simple*, dafür einfache Formen anlegen |

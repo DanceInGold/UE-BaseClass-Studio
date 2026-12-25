@@ -32,12 +32,14 @@ Die *Sky Atmosphere* ist eine Kugel, die in der Standardeinstellung am Welturspr
 
 Das Weltsystem stellt sie darum beim Start auf *Planet Top at Component Transform* und nimmt sie in denselben Schritten wie den Ozean mit. Steht sie auf *Planet Center at Component Transform*, bleibt sie, wo sie ist. Ausschalten: `bFollowWithSky`.
 
+Das *Sky Light* nimmt den Himmel von seinem eigenen Ort auf. Mit *Real Time Capture* wandert es darum mit, sonst fehlt weit weg vom Start das Himmelslicht: schwarze Schatten, Wasser ohne Spiegelung.
+
 ## Testen
 
 | Schritt | Erwartung |
 |---|---|
-| `bcs.WorldSystem.List` | *ocean actors 2, sky 1* |
-| `bcs.WorldSystem.Goto 36.0 -5.6` | Wasser ist sofort da, das Schiff schwimmt auf, der Himmel sieht aus wie am Start |
+| `bcs.WorldSystem.List` | *ocean actors 2, sky 1, sky light 1* |
+| `bcs.WorldSystem.Goto 36.0 -5.6` | Wasser ist sofort da, das Schiff schwimmt auf, Himmel, Schatten und Spiegelung im Wasser sehen aus wie am Start |
 | 10 km geradeaus | beim Versatz des Ozeans kein Ruck und kein Loch im Wasser |
 
 ## Wenn etwas nicht klappt

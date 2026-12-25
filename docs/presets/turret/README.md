@@ -14,6 +14,7 @@
 - **Physikneutral:** die drehenden Teile bewegen das Schiff nie, siehe [Physik](details/physik.md).
 - **Ausrichten:** Gier- und Nickachse mit Grenzen, Tempo und Beschleunigung, ohne Ziel zurück in die Ruhelage.
 - **Nur erfasste Ziele:** nimmt ausschließlich Actors aus der Liste eines [Erfassungssystems](../detection/README.md).
+- **Für Gegner:** ein Häkchen `bUsedByAI`, und die [KI für Schiffe](../ship_ai/README.md) benutzt den Turm. Siehe [Turm für die KI](details/ki.md).
 - **Auslösen:** Feuerrate, Muster, Rückstoß, Klappen, [Hülsen](details/huelsen.md) als Static Mesh am Auswurf, [Effekte](details/effekte.md) als Blueprint-Actors, Munition, Überhitzung.
 - **Projektil und Trefferchance:** ein Mesh fliegt zum Kontakt, Treffer oder Fehlschuss nur per Wahrscheinlichkeit (stehend, bewegt mit exponentiellem Abfall, besser mit jedem Schuss), Einschlag mit Effekt, Meldung ans Terminal. Siehe [Projektil und Trefferchance](details/projektil-und-trefferchance.md).
 - **Reichweite:** einstellbare `MaxRange`, Ziele weiter weg ignoriert es oder verfolgt sie ohne auszulösen. Die Nickachse hebt sich im ballistischen Bogen, siehe [Reichweite](details/reichweite.md).
@@ -58,13 +59,14 @@ flowchart LR
     me -- "Ammo, Heat, HitChance …" --> val[🪟 Werteliste, Live-Status]
     me -. "Projektil, HitDamage" .-> hp[❤️ Lebenspunkte]
     pow[⚡ Energie] -. PowerDraw .-> me
+    ai[🧠 Schiffs-KI] -. "TargetActor<br/>(bUsedByAI)" .-> me
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
     class det,term,cam,val partner
-    class hp,pow optional
+    class hp,pow,ai optional
 ```
 
 | Preset | Verbindung | Einstellen |
@@ -72,20 +74,21 @@ flowchart LR
 | [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst das erste am Actor |
 | [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget`, bekommt jeden Treffer und Fehlschuss zurück (`OnShotReport`). Die [Aufgaben-Warteschlange](../terminal/details/aufgaben-warteschlange.md) löst per `Fire` aus und zählt `Activations` | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent`, `bQueueTriggers` am Terminal |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, [Steuerung](../terminal_content/details/steuerung.md) richtet es mit der Maus aus, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
-| [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass` |
+| [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass`, ohne beides `AIHitDamage`, wenn eine Seite zur [Gegner-KI](details/ki.md) gehört |
 | [⚡ Energie](../power/README.md) | Last über die Systembasis | `PowerDraw` |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | gibt dem Turm eines Gegners das Ziel, er löst selbst aus | `bUsedByAI` am Turm |
 
 ## Bausteine
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, `StopEffects`, `GetRunningEffectCount`, `SetEffectFallsBack`, Event `OnAimTargetChanged` |
+| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `PlaySocketEffect`, `StopEffects`, `GetRunningEffectCount`, `SetEffectFallsBack`, `bUsedByAI`, `SetUsedByAI`, `GetAISystem`, `IsAITargetInSight`, Event `OnAimTargetChanged` |
 | **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `GetActivationCount` (Ausgabe `Activations`), `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
-| **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrailEffect`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
+| **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrailEffect`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitDamage`, `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |
 | **Überhitzung** `tu_heat` | | `HeatPerShot`, `CoolingRate`, `CooledBelow`, `OverheatedEffect`, Sounds |
 | **Sperrzonen** `tu_zones` | ✓ | `BlockZones`, `ZoneMargin`, `IsFireBlocked` |
-| **Reichweite** `tu_range` | ✓ | `MaxRange`, `RangeElevation`, `OutOfRangeMode`, `IsInRange`, `IsTargetInRange`, `GetRangeTo`, `GetElevationLift`, `GetLaunchSpeed`, `LogRange` |
+| **Reichweite** `tu_range` | ✓ | `MaxRange`, `RangeElevation`, `OutOfRangeMode`, `IsInRange`, `IsTargetInRange`, `GetRangeTo`, `GetElevationLift`, `GetLaunchSpeed`, `GetReach`, `LogRange` |
 | **Debug und Konsolenbefehle** `tu_debug` | ✓ | Sockets mit Achsenkreuz, Achsgrenzen, Zonen, Reichweite, Ziellinie im Viewport. `LogTurret`, `LogSockets`, `LogSocketAxes`, `LogPartPhysics`, `LogEffects` |
 | **Kamera für Terminal** `cam` | | allgemeiner Baustein, siehe [Kamera](details/kamera.md) |
 | **Maussteuerung aus der Kamerasicht** `mouse_control` | | allgemeiner Baustein, schaltet `cam` mit ein. `MouseAxes` wählt Gier- und Nickachse, Linksklick löst aus, Rechtsklick zoomt. Siehe [Maussteuerung](../_gemeinsam/maussteuerung.md#mit-turmsystem) |
@@ -110,6 +113,8 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | Mündungseffekt löst sich vom Turm und fällt hinter dem Schiff zurück | `bEffectFallsBack`, `EffectHoldTime` (0,1 s), `EffectInheritSpeed` (1), `EffectSpeedLoss` (3 /s, exponentiell) | *Turret › Sockets* › *Effect* |
 | welches Erfassungssystem | `DetectionSource` | *Turret › Target* |
 | nicht der Auswahl folgen | `bFollowDetectionSelection` aus | *Turret › Target* |
+| den Turm der Gegner-KI geben | `bUsedByAI` an | *Turret › AI* |
+| Reichweite und Schaden für Gegner | `AIMinRange` (80000 cm), `AIHitDamage` (5, gilt nur bei `HitDamage` 0) | *Turret › AI* |
 | schneller zurück in Ruhelage | `ReturnToRestDelay` (2 s) | *Turret › Target* |
 | Hülsen auswerfen | Socket *Ejection point*: `CasingMesh`. `CasingEjectDelay` (0 s), `CasingCollisionDelay` (0,15 s), `MaxCasings` (40) | *Turret › Sockets*, *Turret › Ejection* |
 | Feuerrate und Muster | `FireRate` (2/s), `FirePattern` (abwechselnd pro Socket, alle zugleich). Einträge auf einem Socket lösen zusammen aus | *Turret › Fire* |
@@ -136,6 +141,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.SocketAxes [Blender\|Unreal\|Custom]` | Socket-Achsen loggen oder umschalten, pro Socket vorn und oben auf dem Mesh |
 | `bcs.Turret.Physics [neutral]` | pro Turm-Mesh welded, simuliert, Kollision, Masse des Schiffs / sofort physikneutral |
 | `bcs.Turret.Targets` | welches Erfassungssystem, welche Actors erlaubt |
+| `bcs.Turret.AI <0\|1>` | Turm im Spiel der KI geben oder wieder nehmen |
 | `bcs.Turret.Aim <Name>` / `.AimClear` / `.Rest` | auf erfassten Actor ausrichten / frei, sofort Ruhelage |
 | `bcs.Turret.Fire` / `.Reload` | einmal auslösen (sonst der Grund) / nachladen |
 | `bcs.Turret.Mouse on\|off\|log\|left\|right\|rest` | mit `mouse_control`: von Hand steuern ohne Terminal, `Mouse move 20 5` bewegt den Zeiger um Grad |
@@ -165,6 +171,7 @@ Jeder Befehl nimmt am Ende `[Filter]`. Pro Instanz `bDrawDebug`, aus Blueprints 
 | [Ziele und Auslösen](details/ziele-und-ausloesen.md) | Zielregeln, Sperrzonen, Auslöse-Kette, Rückstoß pro Rohr |
 | [Projektil und Trefferchance](details/projektil-und-trefferchance.md) | Mesh zum Kontakt, Wahrscheinlichkeit, Einschlag, Meldung ans Terminal |
 | [Reichweite](details/reichweite.md) | `MaxRange`, Nickachse im ballistischen Bogen, Ziel außer Reichweite, Mündungsgeschwindigkeit |
+| [Turm für die KI](details/ki.md) | ein Häkchen am Gegner, Schaden, Reichweite, Prüfliste |
 | [Hülsen am Auswurf](details/huelsen.md) | Static Mesh pro Auswurf, erst ohne Kollision, dann aufs Deck |
 | [Effekte](details/effekte.md) | Blueprint-Actor an Mündung und Auswurf, Laufzeit, Zurückfallen |
 | [Kamera](details/kamera.md) | `SOCKET_Camera`, Gizmo im Viewport, Kamerasicht im Terminal |

@@ -1,5 +1,6 @@
 // Kleine, echte Nachbildung der Unreal-Typen, die BcsWorldMath benutzt. Anders als tests/cpp-stubs rechnet sie wirklich.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -20,6 +21,7 @@ typedef char TCHAR;
 
 struct FVector
 {
+	static const FVector ZeroVector;
 	double X, Y, Z;
 	FVector() : X(0.0), Y(0.0), Z(0.0) {}
 	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
@@ -27,6 +29,7 @@ struct FVector
 	FVector operator-(const FVector& V) const { return FVector(X - V.X, Y - V.Y, Z - V.Z); }
 	FVector operator*(double Scale) const { return FVector(X * Scale, Y * Scale, Z * Scale); }
 };
+inline const FVector FVector::ZeroVector;
 struct FVector2D
 {
 	double X, Y;
@@ -68,6 +71,11 @@ public:
 	void Reset(int32 = 0) { Items.clear(); }
 	int32 Add(const T& Item) { Items.push_back(Item); return Num() - 1; }
 	void SetNum(int32 Count) { Items.resize(Count); }
+	void SetNumZeroed(int32 Count) { Items.resize(Count); }
+	void RemoveAt(int32 Index) { Items.erase(Items.begin() + Index); }
+	/** Das Kleinste kommt zuerst heraus, wie in Unreal. */
+	void HeapPush(const T& Item) { Items.push_back(Item); std::push_heap(Items.begin(), Items.end(), Later); }
+	void HeapPop(T& Out) { std::pop_heap(Items.begin(), Items.end(), Later); Out = Items.back(); Items.pop_back(); }
 	void SetNumUninitialized(int32 Count) { Items.resize(Count); }
 	T* GetData() { return Items.data(); }
 	const T* GetData() const { return Items.data(); }
@@ -78,6 +86,7 @@ public:
 	auto begin() const { return Items.begin(); }
 	auto end() const { return Items.end(); }
 private:
+	static bool Later(const T& A, const T& B) requires requires { A < B; } { return B < A; }
 	std::vector<T> Items;
 };
 
