@@ -13,6 +13,7 @@
 - **Basisschaden:** getrennt für Lebenspunkte und Panzerung.
 - **Wen es trifft:** Actors mit einem der eingetragenen Tags, z. B. dein Schiff, gegnerische Schiffe oder beide.
 - **Welche Zone:** bestimmen weiterhin die [Lebenspunkte](../health/README.md) des Getroffenen.
+- **Nur erkennen:** Der Actor schiebt, bremst und stoppt niemanden, andere fahren durch ihn hindurch.
 - **Wofür:** Minen, Hindernisse, Eisberge, Rammen, eigene Projektile.
 
 ## So funktioniert es
@@ -74,13 +75,15 @@ flowchart LR
 | den Schützen verschonen | `bIgnoreLauncher` (an): nie *Owner* oder *Instigator* | *Contact Damage* |
 | Schaden, solange die Berührung dauert | `RepeatInterval` (0 = einmal), z. B. 1 s | *Contact Damage › Touch* |
 | später als neue Berührung zählen | `TouchEndDelay` (1 s ohne Kontakt) | *Contact Damage › Touch* |
+| echte Kollision behalten | `bDetectOnly` aus (an) | App oder *Contact Damage › Touch* |
+| einzelne Teile fest lassen, z. B. das Deck für die Crew | `SolidParts` (leer) | *Contact Damage › Touch* |
 | nur bestimmte Teile, z. B. den Bug | `ContactParts` (leer = alle mit Kollision) | *Contact Damage › Touch* |
 
 ## Konsole und Debug
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.ContactDamage.List [Filter]` | Schaden, Tags, Berührungen und jeder Actor mit Lebenspunkten: trifft es ihn oder nicht |
+| `bcs.ContactDamage.List [Filter]` | Schaden, Tags, Berührungen, Teile, die noch schieben können, und jeder Actor mit Lebenspunkten: trifft es ihn oder nicht |
 | `bcs.ContactDamage.Hit [Filter]` | trifft den nächsten erlaubten Actor, ohne ihn zu berühren |
 | `bcs.ContactDamage.Damage <Leben> <Panzerung> [Filter]` | Basisschaden im Spiel ändern |
 | `bcs.ContactDamage.Enable <0\|1> [Filter]` | aus: Berührungen machen keinen Schaden |
@@ -93,7 +96,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogContactDamage()`. Alles nicht in Sh
 | Seite | Inhalt |
 |---|---|
 | [Einrichten und testen](details/einrichten.md) | Tags, Mine und Rammen als Beispiel, Prüfliste, Fehlersuche |
-| [Schaden und Panzerung](details/schaden-und-panzerung.md) | Rechenbeispiele, was als Berührung zählt |
+| [Schaden und Panzerung](details/schaden-und-panzerung.md) | Rechenbeispiele, was als Berührung zählt, was ohne Kollision noch geht |
 
 <details>
 <summary>💡 Ideen für später</summary>

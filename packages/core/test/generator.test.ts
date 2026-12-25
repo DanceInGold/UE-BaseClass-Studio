@@ -1929,6 +1929,18 @@ describe('Schaden bei Berührung (contact_damage)', () => {
     for (const c of ['List', 'Hit', 'Damage', 'Debug']) expect(cpp).toContain(`TEXT("bcs.ContactDamage.${c}")`);
   });
 
+  it('erkennt Berührungen nur und schiebt niemanden, Traces treffen weiter', () => {
+    const { h, cpp } = build('contact_damage', 'ContactDamageComponent');
+    expect(h).toContain('bool bDetectOnly = true;');
+    // Durchlässig vor der ersten Berührung, und nochmal für Kollision, die andere Komponenten in BeginPlay erzeugen
+    expect(cpp.match(/\tMakePassable\(\);\n\t+FindParts\(\);/g)).toHaveLength(2);
+    // Auch auf Clients: jede Maschine rechnet ihre Physik selbst
+    const check = cpp.slice(cpp.indexOf('::CheckTouches()'));
+    expect(check.indexOf('MakePassable();')).toBeLessThan(check.indexOf('HasAuthority()'));
+    expect(cpp).toContain('UEngineTypes::ConvertToObjectType(Channel) != ObjectTypeQuery_MAX');
+    expect(cpp).toContain('Responses.SetResponse(Channel, ECR_Overlap);');
+  });
+
   it('nennt nur das getroffene Teil, die Zone bestimmen die Lebenspunkte', () => {
     const contact = build('contact_damage', 'ContactDamageComponent');
     const health = build('health', 'HealthComponent');

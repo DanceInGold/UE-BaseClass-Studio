@@ -31,7 +31,7 @@ Ist der Gegner eine Kopie deines Schiffs, trägt er auch `Ship`. Dann `Ship` am 
 | Gegner rammt nur dich | `BP_Enemy` | `Ship` |
 | du rammst nur Gegner | `BP_Ship` | `Enemy` |
 
-Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. Der Actor braucht ein Mesh oder eine Kollisionsform mit Kollision (*Query* oder *Query and Physics*).
+Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. Der Actor braucht ein Mesh oder eine Kollisionsform mit Kollision (*Query* oder *Query and Physics*). Die Kollision nicht selbst ausschalten: Die Komponente macht den Actor beim Start durchlässig (`bDetectOnly`).
 
 **Mine nach dem Treffer entfernen:** im Blueprint Event `OnContactHit` → *Destroy Actor*.
 
@@ -42,6 +42,7 @@ Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. 
 | `bcs.ContactDamage.List` | bei jedem Schiff *takes damage*, bei ausgeschlossenen *NO DAMAGE* |
 | `bcs.ContactDamage.Hit` | das nächste erlaubte Schiff verliert Leben oder Panzerung |
 | `bcs.ContactDamage.Debug 1`, Mine rammen | ein Treffer im Log mit Zone, Leben und Panzerung |
+| dabei Tempo und Kurs ansehen | das Schiff fährt ungebremst durch die Mine |
 | am Hindernis liegen bleiben | kein zweiter Treffer |
 | wegfahren, nach 1 s wieder berühren | neuer Treffer |
 | Tag am Schiff entfernen, erneut rammen | kein Schaden |
@@ -54,6 +55,8 @@ Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. 
 | *NO DAMAGE, no matching actor tag* | Tag fehlt oder steht an der Komponente statt am Actor |
 | *IT CANNOT TOUCH ANYTHING* | kein Teil hat Kollision, oder die Namen in `ContactParts` stimmen nicht |
 | `Hit` wirkt, Berühren nicht | das getroffene Teil hat keine Zone. `FallbackZone` oder `bClosestZone` an den Lebenspunkten |
+| Schiff wird trotzdem geschoben oder gebremst | `bcs.ContactDamage.List` nennt die Teile: `bDetectOnly` an, `SolidParts` leeren. Angehängte Actors haben eigene Kollision |
+| Crew fällt durchs Deck, Actor fällt durch den Boden | [Nur erkennen](schaden-und-panzerung.md#nur-erkennen-nicht-kollidieren): Teil in `SolidParts` eintragen |
 | Schaden schon mit Abstand | der Actor hat eine große Auslöser-Kugel: in `ContactParts` nur das Mesh eintragen |
 | mehrere Treffer beim Entlangschrammen | `TouchEndDelay` größer |
 | Schütze trifft sich selbst | beim Spawnen *Owner* oder *Instigator* setzen |
