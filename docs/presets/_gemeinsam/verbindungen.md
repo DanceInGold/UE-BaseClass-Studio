@@ -61,6 +61,7 @@ flowchart LR
 | Lebenspunkte | Schiffs-KI | `HealthRatio`, `bDead`: Flucht und Ende | `HealthField`, `DeadField` |
 | Erfassungssystem | Schiffs-KI | `SelectedTarget` als Ziel | `TargetSource`, `SelectedField` |
 | Lebenspunkte | Spawner | `bDead`: zählt nicht mehr als lebend | `DeadValue` |
+| Schaden bei Berührung | Lebenspunkte | getroffenes Teil und Basisschaden über `IBcsContactDamageReceiver` | `TargetTags` an der [Komponente](../contact_damage/README.md) |
 | Weltsystem | dein Blueprint | Zone betreten oder verlassen | Events `OnZoneEntered`, `OnZoneLeft` ([Zonen](../world/details/zonen.md)) |
 | jede Klasse mit Ausgaben | Effekt-Komponente | ein Wert mit Bedingung | `Triggers`, `Type` *Value* ([mehr](../effect/details/ausloeser.md)) |
 | Flugzeug, Flughafen | Effekt-Komponente | Flugphase mit Landebahn, Cooldown und Auswahl der Bahn | `Triggers`, `Type` *Runway*, dazu `Runways` je Gruppe |
@@ -100,6 +101,7 @@ Stehen in `BCS_SharedTypes.h`, damit sich Klassen finden, ohne sich zu kennen.
 | `IBcsCameraSource` | jede Klasse mit *Kamera für Terminal* | Kamerabild für die Kamerasicht |
 | `IBcsWorldService` | Weltsystem | Breite und Länge, kürzester Weg, Kacheln, Zonen, Packeis, freies Wasser (`CheckBcsSeaPlace`, `CheckBcsSeaWay`), Schiff |
 | `IBcsWorldShift` | Flugzeug, Drohnenkamera, Navigation | `OnBcsWorldShifted`: gemerkte Orte wandern am [Weltrand](../world/details/umlauf.md) mit |
+| `IBcsContactDamageReceiver` | Lebenspunkte | `FindBcsContactZone`, `ReceiveBcsContactDamage`: [Schaden bei Berührung](../contact_damage/README.md) |
 | `IBcsAirport` | Flughafen | Landebahnen, Hauptbasis, Cooldown pro Bahn (`StartBcsRunwayCooldown`, `GetBcsRunwayCooldownLeft`), Landung (`NotifyBcsLanding`) |
 | `IBcsAircraft` | Flugzeug | `StartBcsFlight`, `GetBcsFlightPhase`, `GetBcsFlightStatus` |
 | `BcsDestinationSource` | beliebiges Widget oder Actor, auch in Blueprint | `GetBcsDestinationAirport`: Zielflughafen für das Tower-Terminal ([mehr](../terminal_content/details/tower-zielflughafen.md)) |

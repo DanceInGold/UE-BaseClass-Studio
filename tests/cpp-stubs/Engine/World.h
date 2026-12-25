@@ -8,6 +8,9 @@ class AActor;
 struct FHitResult;
 struct FCollisionQueryParams;
 struct FCollisionObjectQueryParams;
+struct FComponentQueryParams;
+struct FOverlapResult;
+class UPrimitiveComponent;
 enum ECollisionChannel : int;
 
 class APawn;
@@ -56,5 +59,7 @@ public:
 	class UGameViewportClient* GetGameViewport() const { return nullptr; }
 	bool OverlapBlockingTestByChannel(const FVector& Pos, const FQuat& Rot, ECollisionChannel TraceChannel, const FCollisionShape& CollisionShape, const FCollisionQueryParams& Params) const { return false; }
 	bool OverlapAnyTestByObjectType(const FVector& Pos, const FQuat& Rot, const FCollisionObjectQueryParams& ObjectQueryParams, const FCollisionShape& CollisionShape) const { return false; }
+	bool OverlapMultiByObjectType(TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot, const FCollisionObjectQueryParams& ObjectQueryParams, const FCollisionShape& CollisionShape, const FCollisionQueryParams& Params) const { return false; }
+	bool ComponentOverlapMulti(TArray<FOverlapResult>& OutOverlaps, const UPrimitiveComponent* PrimComp, const FVector& Pos, const FQuat& Rot, const FComponentQueryParams& Params, const FCollisionObjectQueryParams& ObjectQueryParams) const { return false; }
 	bool LineTraceSingleByChannel(FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel Channel, const FCollisionQueryParams& Params) const { return false; }
 };

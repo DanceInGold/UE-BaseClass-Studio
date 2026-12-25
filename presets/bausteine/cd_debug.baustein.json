@@ -1,0 +1,69 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "cd_debug",
+  "label": "Schaden bei Berührung: Debug und Konsolenbefehle",
+  "beschreibung": "Zeigt Schaden, Tags und laufende Berührungen am Actor, jeden Treffer im Log und an seiner Stelle. Log<Kurzname> für Blueprints, Konsole bcs.<Kurzname>.List, .Hit, .Damage und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "cd_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Anzeige und Log laufen auf dem eigenen Rechner, Schaden aus der Konsole wirkt nur mit Authority."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "EngineUtils.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Draws damage, tags and touches at this actor and logs every hit. Also for all with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes the settings, the touches and every actor with a health component to the output log, with the reason why it is not damaged. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid Log{{Short}}() const;",
+      "bool IsDebugOn() const;",
+      "/** For the console: hits the closest actor that can be damaged, at any distance. Null if there is none. */\nAActor* HitClosest(float& OutHealthLost);"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "void DrawContactDebug();",
+      "FString GetTagText() const;",
+      "void ShowHit(const AActor* Target, const FVector& Place, const FBcsContactResult& Result) const;"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawContactDebug, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = draw damage, tags and touches of every {{Short}} and log every hit.\"));\n\nnamespace\n{\n\t/** Calls Body for every {{Short}} of the world whose actor name contains Filter. */\n\ttemplate <typename Func>\n\tvoid ForEach{{Short}}(UWorld* World, const FString& Filter, Func&& Body)\n\t{\n\t\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t\t{\n\t\t\t{{Class}}* Item = *It;\n\t\t\tif (!Item || Item->IsTemplate() || Item->GetWorld() != World || !Item->GetOwner())\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tif (!Filter.IsEmpty() && !Item->GetOwner()->GetName().Contains(Filter))\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tBody(*Item);\n\t\t}\n\t}\n}\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log settings, touches and who can be damaged.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tItem.Log{{Short}}();\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}HitCommand(\n\tTEXT(\"bcs.{{Short}}.Hit\"),\n\tTEXT(\"bcs.{{Short}}.Hit [ActorFilter]: damage the closest allowed actor as if it was touched.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tForEach{{Short}}(World, Args.Num() > 0 ? Args[0] : FString(), []({{Class}}& Item)\n\t{\n\t\tfloat HealthLost = 0.f;\n\t\tconst AActor* Target = Item.HitClosest(HealthLost);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s\"), *Item.GetOwner()->GetName(), Target ? *FString::Printf(TEXT(\"hit %s, it lost %.1f health\"), *Target->GetName(), HealthLost) : TEXT(\"nobody to hit, see bcs.{{Short}}.List\"));\n\t});\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}DamageCommand(\n\tTEXT(\"bcs.{{Short}}.Damage\"),\n\tTEXT(\"bcs.{{Short}}.Damage <Health> <Armor> [ActorFilter]: change the base damage while playing.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 2)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s\"), TEXT(\"bcs.{{Short}}.Damage <Health> <Armor> [ActorFilter]\"));\n\t\treturn;\n\t}\n\tconst float NewHealthDamage = FMath::Max(FCString::Atof(*Args[0]), 0.f);\n\tconst float NewArmorDamage = FMath::Max(FCString::Atof(*Args[1]), 0.f);\n\tForEach{{Short}}(World, Args.Num() > 2 ? Args[2] : FString(), [NewHealthDamage, NewArmorDamage]({{Class}}& Item)\n\t{\n\t\tItem.BaseHealthDamage = NewHealthDamage;\n\t\tItem.BaseArmorDamage = NewArmorDamage;\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: base damage %.1f health, %.1f armor\"), *Item.GetOwner()->GetName(), NewHealthDamage, NewArmorDamage);\n\t});\n}));\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "AActor* {{Class}}::HitClosest(float& OutHealthLost)\n{\n\tOutHealthLost = 0.f;\n#if !UE_BUILD_SHIPPING\n\tconst FVector From = GetOwner()->GetActorLocation();\n\tAActor* Closest = nullptr;\n\tdouble ClosestDistance = 0.0;\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tAActor* Candidate = *It;\n\t\tif (!CanDamageActor(Candidate) || !FindReceiver(Candidate))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst double Distance = (Candidate->GetActorLocation() - From).Size();\n\t\tif (!Closest || Distance < ClosestDistance)\n\t\t{\n\t\t\tClosest = Candidate;\n\t\t\tClosestDistance = Distance;\n\t\t}\n\t}\n\tif (Closest)\n\t{\n\t\tOutHealthLost = HitActor(Closest);\n\t}\n\treturn Closest;\n#else\n\treturn nullptr;\n#endif\n}",
+      "FString {{Class}}::GetTagText() const\n{\n\tFString Text;\n\tfor (const FName& Tag : TargetTags)\n\t{\n\t\tText += (Text.IsEmpty() ? TEXT(\"\") : TEXT(\", \")) + Tag.ToString();\n\t}\n\treturn Text.IsEmpty() ? FString(TEXT(\"everyone\")) : Text;\n}",
+      "void {{Class}}::Log{{Short}}() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || !GetWorld())\n\t{\n\t\treturn;\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s, base damage %.1f health, %.1f armor, damages %s, %d hits so far\"), *Owner->GetName(), IsBcsEnabled() ? TEXT(\"enabled\") : TEXT(\"DISABLED\"), BaseHealthDamage, BaseArmorDamage, *GetTagText(), HitCount);\n\tint32 Solid = 0;\n\tfor (const UPrimitiveComponent* Part : Parts)\n\t{\n\t\tSolid += Part && Part->IsQueryCollisionEnabled() ? 1 : 0;\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"  %d of %d parts with collision%s\"), Solid, Parts.Num(), Solid == 0 ? TEXT(\": IT CANNOT TOUCH ANYTHING\") : TEXT(\"\"));\n\tfor (const FBcsContact& Contact : Contacts)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  touches %s\"), *GetNameSafe(Contact.Target.Get()));\n\t}\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tconst AActor* Target = *It;\n\t\tif (Target != Owner && FindReceiver(Target))\n\t\t{\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s, %.0f m away: %s\"), *Target->GetName(), (Target->GetActorLocation() - Owner->GetActorLocation()).Size() / 100.0, CanDamageActor(Target) ? TEXT(\"takes damage\") : TEXT(\"NO DAMAGE, no matching actor tag or it launched this actor\"));\n\t\t}\n\t}\n#endif\n}",
+      "void {{Class}}::ShowHit(const AActor* Target, const FVector& Place, const FBcsContactResult& Result) const\n{\n#if !UE_BUILD_SHIPPING\n\tif (!IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"%s hit %s at %s: lost %.1f health, %.1f armor\"), *GetNameSafe(GetOwner()), *GetNameSafe(Target), *Result.Zone.ToString(), Result.HealthLost, Result.ArmorLost);\n#if ENABLE_DRAW_DEBUG\n\tDrawDebugString(GetWorld(), Place, FString::Printf(TEXT(\"%s\\n-%.0f HP  -%.0f AR\"), *Result.Zone.ToString(), Result.HealthLost, Result.ArmorLost), nullptr, FColor::Red, 3.f, true);\n#endif\n#endif\n}",
+      "void {{Class}}::DrawContactDebug()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || !GetWorld() || !IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tconst FVector Place = Owner->GetActorLocation();\n\tconst FString Text = FString::Printf(TEXT(\"%s\\nTouch %.0f HP  %.0f AR\\n%s\"), *Owner->GetName(), BaseHealthDamage, BaseArmorDamage, *GetTagText());\n\tDrawDebugString(GetWorld(), Place, Text, nullptr, Contacts.Num() > 0 ? FColor::Red : FColor::Yellow, 0.1f, true);\n\tfor (const FBcsContact& Contact : Contacts)\n\t{\n\t\tif (const AActor* Target = Contact.Target.Get())\n\t\t{\n\t\t\tDrawDebugLine(GetWorld(), Place, Target->GetActorLocation(), FColor::Red, false, 0.11f, 0, 10.f);\n\t\t}\n\t}\n#endif\n}"
+    ]
+  }
+}

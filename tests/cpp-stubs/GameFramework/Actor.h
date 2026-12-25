@@ -31,6 +31,9 @@ public:
 	void GetActorBounds(bool bOnlyCollidingComponents, FVector& Origin, FVector& BoxExtent, bool bIncludeFromChildActors = false) const {}
 	bool ActorLineTraceSingle(FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel TraceChannel, const FCollisionQueryParams& Params) const { return false; }
 	void SetActorScale3D(const FVector&) {}
+	AActor* GetOwner() const { return nullptr; }
+	class APawn* GetInstigator() const { return nullptr; }
+	bool IsAttachedTo(const AActor* Other) const { return false; }
 	AController* GetInstigatorController() const { return nullptr; }
 	bool SetActorRotation(const FRotator&) { return true; }
 	bool SetActorLocation(const FVector&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }

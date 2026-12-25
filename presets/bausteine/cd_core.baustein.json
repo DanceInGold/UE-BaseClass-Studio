@@ -1,0 +1,147 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "cd_core",
+  "label": "Schaden bei Berührung",
+  "beschreibung": "Berührt der Actor einen anderen mit Lebenspunkten, verliert dieser Panzerung und Lebenspunkte. Basisschaden getrennt einstellbar, Actor-Tags legen fest, wen es trifft. Die Zone bestimmt die Lebenspunkte-Komponente des Getroffenen.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Berührungen und Schaden rechnet nur der Server, die Lebenspunkte replizieren selbst."
+  },
+  "parameter": [
+    {
+      "key": "healthDamage",
+      "label": "Basisschaden an Lebenspunkten",
+      "typ": "float",
+      "standard": 50,
+      "min": 0
+    },
+    {
+      "key": "armorDamage",
+      "label": "Basisschaden an Panzerung",
+      "typ": "float",
+      "standard": 50,
+      "min": 0
+    },
+    {
+      "key": "playerTag",
+      "label": "Actor-Tag des Spielerschiffs",
+      "typ": "tag",
+      "standard": "Ship"
+    },
+    {
+      "key": "enemyTag",
+      "label": "Actor-Tag gegnerischer Schiffe",
+      "typ": "tag",
+      "standard": "Enemy"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bTouching",
+      "ausdruck": "Contacts.Num() > 0",
+      "label": "Berührt etwas"
+    },
+    {
+      "typ": "int32",
+      "name": "HitCount",
+      "ausdruck": "HitCount",
+      "label": "Treffer"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "BcsContactDamage",
+        "includes": [
+          "UObject/Interface.h"
+        ],
+        "code": "class UPrimitiveComponent;\n\n/** What a touch did to the touched actor. */\nstruct FBcsContactResult\n{\n\t/** Zone that took the damage. None = nothing was damaged. */\n\tFName Zone;\n\tfloat HealthLost = 0.f;\n\tfloat ArmorLost = 0.f;\n};\n\nUINTERFACE(MinimalAPI, meta=(CannotImplementInterfaceInBlueprint))\nclass UBcsContactDamageReceiver : public UInterface\n{\n\tGENERATED_BODY()\n};\n\n/** Implemented by health components. A contact damage component only says what was touched and how hard, the health decides on the zone. */\nclass {{Api}} IBcsContactDamageReceiver\n{\n\tGENERATED_BODY()\n\npublic:\n\t/** Zone that a touch of this component at Place hits. None = the touch does not count, e.g. a trigger volume. */\n\tvirtual FName FindBcsContactZone(const UPrimitiveComponent* TouchedComponent, const FVector& Place) const = 0;\n\t/** Deals damage to that zone. Armor holds back health damage for as long as it lasts. */\n\tvirtual FBcsContactResult ReceiveBcsContactDamage(const UPrimitiveComponent* TouchedComponent, const FVector& Place, float HealthDamage, float ArmorDamage) = 0;\n};"
+      },
+      {
+        "key": "FBcsContact",
+        "code": "class AActor;\n\n/** An actor that is being touched right now. */\nstruct FBcsContact\n{\n\tTWeakObjectPtr<AActor> Target;\n\tdouble LastTouch = 0.0;\n\tdouble LastDamage = 0.0;\n};"
+      },
+      {
+        "key": "FOn{{Short}}Hit",
+        "code": "class AActor;\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOn{{Short}}Hit, AActor*, Target, FName, Zone, float, HealthLost, float, ArmorLost);"
+      }
+    ],
+    "forward": [
+      "AActor",
+      "UPrimitiveComponent"
+    ],
+    "includesH": [
+      "Engine/HitResult.h"
+    ],
+    "includesCpp": [
+      "CollisionQueryParams.h",
+      "CollisionShape.h",
+      "Components/PrimitiveComponent.h",
+      "Engine/OverlapResult.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h",
+      "GameFramework/Pawn.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Base damage to the health of the touched zone. Armor holds it back for as long as it lasts, see Armor Absorption of the zone. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Contact Damage\", meta=(ClampMin=\"0\"))\nfloat BaseHealthDamage = {{param.healthDamage}};",
+      "/** Base damage to the armor of the touched zone. 0 = goes past the armor straight to the health. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Contact Damage\", meta=(ClampMin=\"0\"))\nfloat BaseArmorDamage = {{param.armorDamage}};",
+      "/** Only actors with at least one of these actor tags are damaged, e.g. Ship for the ship of the player and Enemy for enemy ships. Empty = every actor with a health component. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Contact Damage\")\nTArray<FName> TargetTags;",
+      "/** Never damage the actor that spawned this one (its Owner or Instigator), e.g. the ship that launched a projectile. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Contact Damage\")\nbool bIgnoreLauncher = true;",
+      "/** Seconds between two hits while the touch goes on. 0 = one hit per touch. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Contact Damage|Touch\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat RepeatInterval = 0.f;",
+      "/** Seconds without contact until the next contact counts as a new touch. Keeps ships that scrape along each other from being hit every frame. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Contact Damage|Touch\", meta=(ClampMin=\"0.2\", Units=\"s\"))\nfloat TouchEndDelay = 1.f;",
+      "/** Names of the components of this actor that deal damage, e.g. only the bow. Empty = all with collision. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Contact Damage|Touch\")\nTArray<FName> ContactParts;",
+      "/** A touch dealt damage. Runs where the damage is calculated (server), e.g. to remove a mine or play a sound. */\nUPROPERTY(BlueprintAssignable, Category=\"Contact Damage\")\nFOn{{Short}}Hit OnContactHit;"
+    ],
+    "publicFunctions": [
+      "/** True if the tags allow damage to this actor. Does not check whether it has a health component. */\nUFUNCTION(BlueprintPure, Category=\"Contact Damage\")\nbool CanDamageActor(const AActor* Target) const;",
+      "/** Damages the actor as if it had been touched here and now, on its part closest to this actor. Returns the health it lost. */\nUFUNCTION(BlueprintCallable, Category=\"Contact Damage\")\nfloat HitActor(AActor* Target);",
+      "/** Touches something that can be damaged right now. */\nUFUNCTION(BlueprintPure, Category=\"Contact Damage\")\nbool IsTouching() const { return Contacts.Num() > 0; }"
+    ],
+    "protectedProperties": [
+      "/** Components of this actor that deal damage. */\nUPROPERTY(Transient)\nTArray<TObjectPtr<UPrimitiveComponent>> Parts;",
+      "TArray<FBcsContact> Contacts;",
+      "int32 HitCount = 0;",
+      "bool bPartsComplete = false;",
+      "FTimerHandle TouchTimer;"
+    ],
+    "protectedFunctions": [
+      "UFUNCTION()\nvoid HandleComponentHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);",
+      "UFUNCTION()\nvoid HandleComponentOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);",
+      "/** Collects the components that deal damage and listens to their hits and overlaps. */\nvoid FindParts();",
+      "/** Finds touches without an event: ships that are moved without physics pass into each other silently. Also ends old touches. */\nvoid CheckTouches();",
+      "void HandleTouch(AActor* Target, UPrimitiveComponent* TouchedComponent, const FVector& Place);",
+      "float DealDamage(AActor* Target, UPrimitiveComponent* TouchedComponent, const FVector& Place);",
+      "static IBcsContactDamageReceiver* FindReceiver(const AActor* Target);",
+      "/** Middle of the space both components share, close enough to choose a zone. */\nstatic FVector FindTouchPlace(const UPrimitiveComponent* Part, const UPrimitiveComponent* TouchedComponent);"
+    ],
+    "ctor": [
+      "{{#if param.playerTag}}TargetTags.Add(TEXT(\"{{param.playerTag}}\"));{{/if}}",
+      "{{#if param.enemyTag}}TargetTags.Add(TEXT(\"{{param.enemyTag}}\"));{{/if}}"
+    ],
+    "beginPlay": [
+      "FindParts();\nGetWorld()->GetTimerManager().SetTimer(TouchTimer, this, &ThisClass::CheckTouches, 0.1f, true);"
+    ],
+    "definitions": [
+      "void {{Class}}::FindParts()\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn;\n\t}\n\tTInlineComponentArray<UPrimitiveComponent*> Found(Owner);\n\tfor (UPrimitiveComponent* Part : Found)\n\t{\n\t\tif (!Part || Parts.Contains(Part))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\t// A collision mesh that the health component created hangs below the visible mesh and counts as that mesh\n\t\tconst USceneComponent* Parent = Part->GetAttachParent();\n\t\tif (ContactParts.Num() > 0 && !ContactParts.Contains(Part->GetFName()) && !(Parent && ContactParts.Contains(Parent->GetFName())))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tParts.Add(Part);\n\t\t// Same as \"Simulation Generates Hit Events\" in the details panel\n\t\tPart->SetNotifyRigidBodyCollision(true);\n\t\tPart->OnComponentHit.AddDynamic(this, &ThisClass::HandleComponentHit);\n\t\tPart->OnComponentBeginOverlap.AddDynamic(this, &ThisClass::HandleComponentOverlap);\n\t}\n}",
+      "void {{Class}}::HandleComponentHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)\n{\n\tHandleTouch(OtherActor, OtherComp, FVector(Hit.ImpactPoint));\n}",
+      "void {{Class}}::HandleComponentOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)\n{\n\tHandleTouch(OtherActor, OtherComp, FindTouchPlace(OverlappedComponent, OtherComp));\n}",
+      "void {{Class}}::CheckTouches()\n{\n\tAActor* Owner = GetOwner();\n\tUWorld* World = GetWorld();\n\tif (!Owner || !World || !{{HasAuthority}} || !IsBcsEnabled())\n\t{\n\t\treturn;\n\t}\n\tif (!bPartsComplete)\n\t{\n\t\t// Once more after all components had their BeginPlay, some create collision there\n\t\tbPartsComplete = true;\n\t\tFindParts();\n\t}\n\tFVector Center = FVector::ZeroVector;\n\tFVector Extent = FVector::ZeroVector;\n\tOwner->GetActorBounds(true, Center, Extent);\n\tconst FCollisionObjectQueryParams Objects(FCollisionObjectQueryParams::AllObjects);\n\tFCollisionQueryParams NearParams;\n\tNearParams.AddIgnoredActor(Owner);\n\tTArray<FOverlapResult> Results;\n\tWorld->OverlapMultiByObjectType(Results, Center, FQuat::Identity, Objects, FCollisionShape::MakeBox(Extent), NearParams);\n\tconst bool bTargetNear = Results.ContainsByPredicate([this](const FOverlapResult& Result)\n\t{\n\t\treturn CanDamageActor(Result.GetActor());\n\t});\n\tif (bTargetNear)\n\t{\n\t\tFComponentQueryParams PartParams;\n\t\tPartParams.AddIgnoredActor(Owner);\n\t\t// A hit can change this list, e.g. when an event adds components\n\t\tconst TArray<TObjectPtr<UPrimitiveComponent>> Current = Parts;\n\t\tfor (UPrimitiveComponent* Part : Current)\n\t\t{\n\t\t\tif (!IsValid(Part) || !Part->IsPhysicsStateCreated() || !Part->IsQueryCollisionEnabled())\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tResults.Reset();\n\t\t\tWorld->ComponentOverlapMulti(Results, Part, Part->GetComponentLocation(), Part->GetComponentQuat(), PartParams, Objects);\n\t\t\tfor (const FOverlapResult& Result : Results)\n\t\t\t{\n\t\t\t\tUPrimitiveComponent* Touched = Result.GetComponent();\n\t\t\t\tHandleTouch(Result.GetActor(), Touched, FindTouchPlace(Part, Touched));\n\t\t\t}\n\t\t}\n\t}\n\tconst double Now = World->GetTimeSeconds();\n\tconst double EndDelay = TouchEndDelay;\n\tContacts.RemoveAll([Now, EndDelay](const FBcsContact& Contact)\n\t{\n\t\treturn !Contact.Target.IsValid() || Now - Contact.LastTouch > EndDelay;\n\t});\n}",
+      "void {{Class}}::HandleTouch(AActor* Target, UPrimitiveComponent* TouchedComponent, const FVector& Place)\n{\n\tif (!IsValid(Target) || !TouchedComponent || !IsBcsEnabled() || !{{HasAuthority}} || !CanDamageActor(Target))\n\t{\n\t\treturn;\n\t}\n\tconst IBcsContactDamageReceiver* Receiver = FindReceiver(Target);\n\tif (!Receiver || Receiver->FindBcsContactZone(TouchedComponent, Place).IsNone())\n\t{\n\t\treturn;\n\t}\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tFBcsContact* Contact = Contacts.FindByPredicate([Target](const FBcsContact& Entry)\n\t{\n\t\treturn Entry.Target.Get() == Target;\n\t});\n\tif (Contact)\n\t{\n\t\tContact->LastTouch = Now;\n\t\tif (RepeatInterval <= 0.f || Now - Contact->LastDamage < RepeatInterval)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tContact->LastDamage = Now;\n\t}\n\telse\n\t{\n\t\tFBcsContact Entry;\n\t\tEntry.Target = Target;\n\t\tEntry.LastTouch = Now;\n\t\tEntry.LastDamage = Now;\n\t\tContacts.Add(Entry);\n\t}\n\tDealDamage(Target, TouchedComponent, Place);\n}",
+      "float {{Class}}::DealDamage(AActor* Target, UPrimitiveComponent* TouchedComponent, const FVector& Place)\n{\n\tIBcsContactDamageReceiver* Receiver = FindReceiver(Target);\n\tif (!Receiver)\n\t{\n\t\treturn 0.f;\n\t}\n\tconst FBcsContactResult Result = Receiver->ReceiveBcsContactDamage(TouchedComponent, Place, BaseHealthDamage, BaseArmorDamage);\n\tif (Result.Zone.IsNone())\n\t{\n\t\treturn 0.f;\n\t}\n\t++HitCount;\n{{#if has.cd_debug}}\tShowHit(Target, Place, Result);\n{{/if}}\tOnContactHit.Broadcast(Target, Result.Zone, Result.HealthLost, Result.ArmorLost);\n\treturn Result.HealthLost;\n}",
+      "float {{Class}}::HitActor(AActor* Target)\n{\n\tconst AActor* Owner = GetOwner();\n\tconst IBcsContactDamageReceiver* Receiver = FindReceiver(Target);\n\tif (!Owner || !{{HasAuthority}} || !IsBcsEnabled() || !Receiver || !CanDamageActor(Target))\n\t{\n\t\treturn 0.f;\n\t}\n\tconst FVector From = Owner->GetActorLocation();\n\tUPrimitiveComponent* Closest = nullptr;\n\tdouble ClosestDistance = 0.0;\n\tTInlineComponentArray<UPrimitiveComponent*> Found(Target);\n\tfor (UPrimitiveComponent* Part : Found)\n\t{\n\t\tif (!Part || Receiver->FindBcsContactZone(Part, From).IsNone())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst double Distance = (Part->Bounds.Origin - From).Size();\n\t\tif (!Closest || Distance < ClosestDistance)\n\t\t{\n\t\t\tClosest = Part;\n\t\t\tClosestDistance = Distance;\n\t\t}\n\t}\n\treturn Closest ? DealDamage(Target, Closest, From) : 0.f;\n}",
+      "bool {{Class}}::CanDamageActor(const AActor* Target) const\n{\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || !Target || Target == Owner || Owner->IsAttachedTo(Target))\n\t{\n\t\treturn false;\n\t}\n\tif (bIgnoreLauncher && (Owner->GetOwner() == Target || Owner->GetInstigator() == Target))\n\t{\n\t\treturn false;\n\t}\n\treturn TargetTags.Num() == 0 || TargetTags.ContainsByPredicate([Target](const FName& Tag)\n\t{\n\t\treturn Target->ActorHasTag(Tag);\n\t});\n}",
+      "IBcsContactDamageReceiver* {{Class}}::FindReceiver(const AActor* Target)\n{\n\tif (!Target)\n\t{\n\t\treturn nullptr;\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(Target);\n\tfor (UActorComponent* Component : Components)\n\t{\n\t\tif (IBcsContactDamageReceiver* Receiver = Cast<IBcsContactDamageReceiver>(Component))\n\t\t{\n\t\t\treturn Receiver;\n\t\t}\n\t}\n\treturn nullptr;\n}",
+      "FVector {{Class}}::FindTouchPlace(const UPrimitiveComponent* Part, const UPrimitiveComponent* TouchedComponent)\n{\n\tif (!Part || !TouchedComponent)\n\t{\n\t\treturn FVector::ZeroVector;\n\t}\n\tconst FBoxSphereBounds A = Part->Bounds;\n\tconst FBoxSphereBounds B = TouchedComponent->Bounds;\n\tconst auto Middle = [](double CenterA, double ExtentA, double CenterB, double ExtentB)\n\t{\n\t\treturn (FMath::Max(CenterA - ExtentA, CenterB - ExtentB) + FMath::Min(CenterA + ExtentA, CenterB + ExtentB)) * 0.5;\n\t};\n\treturn FVector(Middle(A.Origin.X, A.BoxExtent.X, B.Origin.X, B.BoxExtent.X), Middle(A.Origin.Y, A.BoxExtent.Y, B.Origin.Y, B.BoxExtent.Y), Middle(A.Origin.Z, A.BoxExtent.Z, B.Origin.Z, B.BoxExtent.Z));\n}"
+    ]
+  }
+}

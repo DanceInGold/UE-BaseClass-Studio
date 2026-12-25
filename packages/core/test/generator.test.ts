@@ -206,8 +206,9 @@ describe('Preset Health', () => {
 
   it('nimmt Panzerung komplett heraus, wenn sie aus ist', () => {
     const { shared, cpp } = gen([], ['h_armor']);
-    expect(shared).not.toContain('Armor');
-    expect(cpp).not.toContain('Armor');
+    // Die Schnittstelle für Schaden bei Berührung nennt Panzerung immer, Einstellungen und Zustand der Zonen nicht
+    expect(shared).not.toMatch(/MaxArmor|ArmorAbsorption|ArmorRatio|float Armor\b/);
+    expect(cpp).not.toMatch(/MaxArmor|ArmorAbsorption|ArmorRatio|\.Armor\b/);
     expect(shared).toContain('float HealthRatioAtOrBelow');
   });
 
@@ -1906,6 +1907,44 @@ describe('Effekte an den Lebenspunkten (h_stages, h_death)', () => {
     expect(cpp).toContain('StopEffectsOf(Index, StageIndex);');
     expect(cpp).toContain('BcsEffects::StopAll(RunningEffects, true);');
     for (const c of ['bcs.Health.Effects', 'bcs.Health.StopEffects']) expect(cpp).toContain(`TEXT("${c}")`);
+  });
+});
+
+describe('Schaden bei Berührung (contact_damage)', () => {
+  const build = (preset: string, name: string, off: string[] = [], on: string[] = []) => {
+    let spec = createClass(catalog, preset, name);
+    for (const id of off) spec = disableFeature(catalog, spec, id).spec;
+    for (const id of on) spec = enableFeature(catalog, spec, id).spec;
+    const r = generateProject(catalog, project(spec));
+    expect(errors(r)).toEqual([]);
+    return { cpp: file(r.files, `Generated/${name}Base.cpp`), h: file(r.files, `Generated/${name}Base.h`), shared: file(r.files, 'Generated/BCS_SharedTypes.h') };
+  };
+
+  it('hat getrennten Basisschaden und Tags für Spieler und Gegner', () => {
+    const { h, cpp } = build('contact_damage', 'ContactDamageComponent');
+    expect(h).toContain('float BaseHealthDamage = 50.f;');
+    expect(h).toContain('float BaseArmorDamage = 50.f;');
+    expect(cpp).toContain('TargetTags.Add(TEXT("Ship"));');
+    expect(cpp).toContain('TargetTags.Add(TEXT("Enemy"));');
+    for (const c of ['List', 'Hit', 'Damage', 'Debug']) expect(cpp).toContain(`TEXT("bcs.ContactDamage.${c}")`);
+  });
+
+  it('nennt nur das getroffene Teil, die Zone bestimmen die Lebenspunkte', () => {
+    const contact = build('contact_damage', 'ContactDamageComponent');
+    const health = build('health', 'HealthComponent');
+    expect(contact.cpp).toContain('Receiver->ReceiveBcsContactDamage(TouchedComponent, Place, BaseHealthDamage, BaseArmorDamage)');
+    expect(health.h).toContain('public IBcsContactDamageReceiver');
+    expect(health.cpp).toContain('FBcsContactResult UHealthComponentBase::ReceiveBcsContactDamage(');
+    const type = (text: string) => text.slice(text.indexOf('struct FBcsContactResult'), text.indexOf('float ArmorDamage) = 0;'));
+    expect(type(contact.shared)).toBe(type(health.shared));
+  });
+
+  it('geht an Lebenspunkten ohne Panzerung und ohne Unreal-Schaden, mit Replikation nur auf dem Server', () => {
+    const plain = build('health', 'HealthComponent', ['h_armor', 'h_ue_damage']).cpp;
+    expect(plain).not.toContain('ArmorAbsorption');
+    expect(plain).not.toContain('FallbackZone');
+    const replicated = build('health', 'HealthComponent', [], ['rep']).cpp;
+    expect(replicated).toMatch(/CanDamageZone\(int32 Index\) const\n\{\n\tif \(!GetOwner\(\)->HasAuthority\(\)\)/);
   });
 });
 

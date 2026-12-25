@@ -6,10 +6,18 @@ struct FBcsStatId {};
 #define SCENE_QUERY_STAT(Name) FBcsStatId()
 struct FCollisionQueryParams
 {
+	FCollisionQueryParams() {}
 	FCollisionQueryParams(FBcsStatId, bool bTraceComplex, const AActor* IgnoreActor) {}
 	void AddIgnoredActor(const AActor*) {}
 };
+struct FComponentQueryParams : public FCollisionQueryParams
+{
+	FComponentQueryParams() {}
+};
 struct FCollisionObjectQueryParams
 {
+	enum InitType { AllObjects, AllStaticObjects, AllDynamicObjects };
+	FCollisionObjectQueryParams() {}
+	FCollisionObjectQueryParams(InitType QueryType) {}
 	void AddObjectTypesToQuery(ECollisionChannel QueryChannel) {}
 };

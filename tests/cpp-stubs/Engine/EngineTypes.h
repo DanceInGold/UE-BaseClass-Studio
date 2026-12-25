@@ -20,6 +20,7 @@ enum EMovementMode : int { MOVE_None, MOVE_Walking, MOVE_NavWalking, MOVE_Fallin
 struct FCollisionShape
 {
 	static FCollisionShape MakeCapsule(float Radius, float HalfHeight) { return FCollisionShape(); }
+	static FCollisionShape MakeBox(const FVector& BoxHalfExtent) { return FCollisionShape(); }
 	static FCollisionShape MakeSphere(float Radius) { return FCollisionShape(); }
 };
 
