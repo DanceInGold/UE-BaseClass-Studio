@@ -825,6 +825,7 @@ void ABcsLivingWorldActor::UpdateLandMaterials()
 			Material->SetScalarParameterValue(TEXT("Wetness"), static_cast<float>(Wetness));
 			Material->SetScalarParameterValue(TEXT("SnowCover"), static_cast<float>(SnowCover));
 			Material->SetScalarParameterValue(TEXT("Night"), Night);
+			Material->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SunIntensity));
 			Material->SetScalarParameterValue(TEXT("Awake"), static_cast<float>(BcsLiving::Mix(0.62, 0.1, Late)));
 		}
 	}

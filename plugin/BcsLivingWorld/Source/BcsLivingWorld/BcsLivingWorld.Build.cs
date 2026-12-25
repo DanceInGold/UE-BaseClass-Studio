@@ -6,7 +6,7 @@ public class BcsLivingWorld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "Water" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "InputCore", "Json", "ProceduralMeshComponent", "Projects", "RHI", "RenderCore", "Slate", "SlateCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "ProceduralMeshComponent", "Water" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "InputCore", "Json", "Projects", "RHI", "RenderCore", "Slate", "SlateCore" });
 	}
 }

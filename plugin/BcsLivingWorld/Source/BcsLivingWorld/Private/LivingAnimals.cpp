@@ -55,6 +55,8 @@ void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double
 	TArray<FTransform> Places;
 	Places.Init(FTransform(ShipLocation), Count);
 	TArray<float> Data;
+	// Half the span of the model in cm, the material turns the wings around the shoulder
+	const float HalfSpan = MeshName.Contains(TEXT("Albatross")) ? 160.f : MeshName.Contains(TEXT("Frigate")) ? 112.f : MeshName.Contains(TEXT("Tern")) ? 46.f : 67.f;
 	FBcsFlock Flock;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -68,7 +70,7 @@ void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double
 		Bird.Scale = FMath::FRandRange(0.88, 1.12);
 		Bird.Side = FMath::FRand() < 0.75 ? 1 : -1;
 		Flock.Birds.Add(Bird);
-		Data.Append({ static_cast<float>(FMath::FRand()), static_cast<float>(1.0 / WingTime), static_cast<float>(Glide), 0.f });
+		Data.Append({ static_cast<float>(FMath::FRand()), static_cast<float>(1.0 / WingTime), static_cast<float>(Glide), HalfSpan });
 	}
 	UInstancedStaticMeshComponent* Mesh = AddInstances(MeshName, AnimalMaterial, FVector::ZeroVector, Places, &Data, 4);
 	if (!Mesh)
@@ -245,7 +247,7 @@ void ABcsLivingWorldActor::CallDolphins()
 		Animal.Phase = bCalf ? Pod.Animals.Last().Phase - 0.035 : FMath::FRand();
 		Pod.Animals.Add(Animal);
 		Places.Emplace(Place - FVector(0.0, 0.0, 1000.0));
-		Data.Append({ static_cast<float>(FMath::FRand()), 1.5f, 0.f, 0.f });
+		Data.Append({ static_cast<float>(FMath::FRand()), 1.5f, 0.f, 260.f });
 	}
 	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Dolphin"), AnimalMaterial, FVector::ZeroVector, Places, &Data, 4);
 	if (Mesh)
@@ -275,7 +277,7 @@ void ABcsLivingWorldActor::CallWhale(bool bWithBreach)
 	Pod.Animals.Add(Animal);
 	TArray<FTransform> Places;
 	Places.Emplace(Place - FVector(0.0, 0.0, 3000.0));
-	const TArray<float> Data = { 0.f, 0.22f, 0.f, 0.f };
+	const TArray<float> Data = { 0.f, 0.22f, 0.f, 1400.f };
 	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Whale"), AnimalMaterial, FVector::ZeroVector, Places, &Data, 4);
 	if (Mesh)
 	{

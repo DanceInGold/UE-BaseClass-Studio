@@ -388,6 +388,7 @@ void ABcsLivingWorldActor::UpdateLights()
 		Set(TEXT("SunDirection"), Sky.Sun, 0.0);
 		Set(TEXT("MoonDirection"), Sky.Moon, Sky.MoonLight);
 		SkyMaterial->SetScalarParameterValue(TEXT("Night"), static_cast<float>(1.0 - BcsLiving::Smooth(-15.0, -5.0, Sky.SunHeight)));
+		SkyMaterial->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SunIntensity));
 		SkyMaterial->SetScalarParameterValue(TEXT("Clear"), static_cast<float>(1.0 - FMath::Max(Weather.Fog, 0.6 * Weather.Haze)));
 	}
 }
@@ -534,8 +535,10 @@ void ABcsLivingWorldActor::UpdateRain(float DeltaSeconds)
 	static FVector Way = FVector::ZeroVector;
 	Way += Velocity * DeltaSeconds;
 	Way = FVector(BcsLiving::Wrap(Way.X, 2000.0), BcsLiving::Wrap(Way.Y, 2000.0), BcsLiving::Wrap(Way.Z, 2000.0));
-	RainMaterial->SetVectorParameterValue(TEXT("Origin"), FLinearColor(Origin));
-	RainMaterial->SetVectorParameterValue(TEXT("RainWay"), FLinearColor(Way));
+	// The drops hang around the camera, but every single one stays where it is in the world
+	const FVector Shift(BcsLiving::Wrap(Way.X - CameraLocation.X, 2000.0), BcsLiving::Wrap(Way.Y - CameraLocation.Y, 2000.0), BcsLiving::Wrap(Way.Z - CameraLocation.Z, 2000.0));
+	RainMaterial->SetVectorParameterValue(TEXT("RainWay"), FLinearColor(Shift));
+	RainMaterial->SetVectorParameterValue(TEXT("RainCamera"), FLinearColor(CameraLocation - Origin));
 	RainMaterial->SetVectorParameterValue(TEXT("RainVelocity"), FLinearColor(Velocity));
 	RainMaterial->SetVectorParameterValue(TEXT("RainState"), FLinearColor(static_cast<float>(Amount), static_cast<float>(SnowPart), static_cast<float>(BcsLiving::Smooth(-10.0, 4.0, Sky.SunHeight)), static_cast<float>(GetWorld()->GetTimeSeconds())));
 }
