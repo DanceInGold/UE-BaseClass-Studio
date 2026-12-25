@@ -6,6 +6,7 @@
 /** In Unreal aus Math/BoxSphereBounds.h, über CoreMinimal.h dabei. */
 struct FBoxSphereBounds
 {
+	FBox GetBox() const { return FBox(); }
 	FVector Origin;
 	FVector BoxExtent;
 	double SphereRadius = 0.0;
@@ -16,6 +17,7 @@ enum ERelativeTransformSpace : int { RTS_World, RTS_Actor, RTS_Component, RTS_Pa
 class USceneComponent : public UActorComponent, protected BcsEngineNames::USceneComponentNames
 {
 public:
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const { return FBoxSphereBounds(); }
 	static UClass* StaticClass() { return nullptr; }
 	FVector GetComponentLocation() const { return FVector(); }
 	FRotator GetComponentRotation() const { return FRotator(); }

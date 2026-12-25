@@ -44,7 +44,7 @@ BP_Schiff
 |:-:|---|
 | 1 | `TurretComponent` dort ins Schiff hängen, wo der Turm sitzt |
 | 2 | Meshes **unter** die Komponente ziehen und verschachteln, alle *Movable* |
-| 3 | **Create Sockets From Meshes**: ein Eintrag pro Socket, Typ aus dem Namen geraten (`Yaw`, `Pitch`, `Hinge`/`Hatch`, `Recoil`, `Muzzle`, `Eject`). `Camera…` geht an die [Kamera](kamera.md) |
+| 3 | **Create Sockets From Meshes**: ein Eintrag pro Socket, Typ aus dem Namen geraten (`Yaw`, `Pitch`, `Hinge`/`Hatch`, `Recoil`, `Spin`, `Muzzle`, `Continuous`, `Eject`). `Camera…` geht an die [Kamera](kamera.md) |
 | 4 | pro Eintrag **Typ** prüfen und **Moving Part** wählen, das Mesh, das sich dort bewegt |
 
 Zur Laufzeit legt das Turmsystem an jedem beweglichen Socket einen unsichtbaren Drehpunkt an und hängt das Teil darunter. So dreht es sich genau um den Socket aus Blender, egal wo der Ursprung des Meshes liegt.
@@ -59,7 +59,9 @@ Die Meshes werden dabei [physikneutral](physik.md): kein Welding an den Rumpf, k
 | **Nickachse** | Wiege oder Rohr | wie Gierachse, positive Winkel = nach oben |
 | **Scharnier** | Klappe, Luke | `ClosedAngle`, `OpenAngle`, `HingeSpeed`, `HingeEase`, `bStartOpen`, `bOpenWhileReloading`, beim Schuss öffnen: `bOpenOnFire` ([Ziele und Auslösen](ziele-und-ausloesen.md#klappe-beim-auslösen)) |
 | **Rückstoß** | Rohr | `RecoilDistance` (cm), `RecoilTime`, `RecoilHoldTime`, `RecoilReturnTime`, `RecoilEaseOut`, `RecoilReturnEase`, `Axis` (Auto = nach hinten) |
+| **Drehender Lauf** | Laufbündel | `SpinSpeed`, `SpinAcceleration`, `SpinDeceleration`, `SpinHoldTime`, `MotorSound`, `Axis` (Auto = nach vorn). Siehe [Drehender Lauf](drehender-lauf.md) |
 | **Austrittspunkt** | – | `EffectActor` ([Effekte](effekte.md)), `Sound` |
+| **Dauereffekt** | – | wie Austrittspunkt, aber ein Effekt über viele Auslösungen ([Dauereffekt](effekte.md#dauereffekt)) |
 | **Auswurf** | – | `CasingMesh`: [Hülse](huelsen.md) pro Schuss, dazu optional Effekt und `Sound` |
 
 > **Umstieg auf Version 5 von `tu_core`:** Standard für `SocketAxes` ist jetzt *Blender export*. Wer die Sockets in Unreal von Hand auf X vorn gedreht hat, stellt *Unreal* ein.

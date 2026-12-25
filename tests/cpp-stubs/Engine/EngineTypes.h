@@ -20,6 +20,7 @@ enum EMovementMode : int { MOVE_None, MOVE_Walking, MOVE_NavWalking, MOVE_Fallin
 struct FCollisionShape
 {
 	static FCollisionShape MakeCapsule(float Radius, float HalfHeight) { return FCollisionShape(); }
+	static FCollisionShape MakeBox(const FVector& BoxHalfExtent) { return FCollisionShape(); }
 	static FCollisionShape MakeSphere(float Radius) { return FCollisionShape(); }
 };
 
@@ -33,8 +34,19 @@ namespace EComponentMobility
 	enum Type : int { Static, Stationary, Movable };
 }
 
-struct FCollisionResponseContainer {};
 enum ECollisionResponse : int { ECR_Ignore, ECR_Overlap, ECR_Block };
+struct FCollisionResponseContainer
+{
+	bool SetResponse(ECollisionChannel Channel, ECollisionResponse NewResponse) { return true; }
+	ECollisionResponse GetResponse(ECollisionChannel Channel) const { return ECR_Block; }
+};
+enum EObjectTypeQuery : int { ObjectTypeQuery1, ObjectTypeQuery_MAX = 32 };
+/** Wie in Unreal: ObjectTypeQuery_MAX, wenn der Kanal ein Trace-Kanal ist. */
+class UEngineTypes : public UObject
+{
+public:
+	static EObjectTypeQuery ConvertToObjectType(ECollisionChannel CollisionChannel) { return ObjectTypeQuery1; }
+};
 
 struct FDetachmentTransformRules
 {

@@ -92,6 +92,10 @@ flowchart LR
 | `RecoilReturnEase` (Eintrag › *Recoil*) | 2 | gleichmäßig nach vorn | weicher anfahren und ankommen |
 | `HingeEase` (Eintrag › *Hinge*) | 2 | gleichmäßig | langsam, schnell, langsam, stärker ausgeprägt |
 
+## Drehender Lauf und Dauereffekt
+
+Beide reagieren auf jedes Auslösen und laufen zwischen zwei Auslösungen weiter: [Drehender Lauf](drehender-lauf.md), [Dauereffekt](effekte.md#dauereffekt).
+
 ## Klappe beim Auslösen
 
 Ein Socket *Scharnier* mit `bOpenOnFire` öffnet sich bei jedem Schuss und schließt danach wieder, z. B. eine Mündungsklappe oder ein Lüftungsschlitz. Ein Schuss, während sie offen ist, hält sie länger offen.

@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "tu_heat",
   "label": "Überhitzung",
   "beschreibung": "Hitze pro Auslösung, Abkühlung über Zeit, Sperre bei 100 % bis unter die Freigabeschwelle. Solange überhitzt, läuft ein Effekt (Blueprint-Actor) an allen Austrittspunkten und klingt danach aus, dazu Sounds für überhitzt und abgekühlt.",
@@ -87,7 +87,7 @@
     "definitions": [
       "void {{Class}}::AddHeat(float Amount)\n{\n\tHeat = FMath::Clamp(Heat + Amount, 0.f, 1.f);\n\tif (!bOverheated && Heat >= 1.f)\n\t{\n\t\tbOverheated = true;\n\t\tSetOverheatEffects(true);\n\t\tif (OverheatSound)\n\t\t{\n\t\t\tUGameplayStatics::SpawnSoundAttached(OverheatSound, this);\n\t\t}\n\t}\n}",
       "void {{Class}}::UpdateHeat(float DeltaTime)\n{\n\tHeat = FMath::Max(0.f, Heat - CoolingRate * DeltaTime);\n\tif (bOverheated && Heat > CooledBelow && OverheatEffects.Num() == 0)\n\t{\n\t\t// Switched on again while still overheated\n\t\tSetOverheatEffects(true);\n\t}\n\tif (bOverheated && Heat <= CooledBelow)\n\t{\n\t\tbOverheated = false;\n\t\tSetOverheatEffects(false);\n\t\tif (CooledSound)\n\t\t{\n\t\t\tUGameplayStatics::SpawnSoundAttached(CooledSound, this);\n\t\t}\n\t}\n}",
-      "void {{Class}}::SetOverheatEffects(bool bActive)\n{\n\tBcsEffects::StopAll(OverheatEffects);\n\tif (!bActive || !OverheatedEffect.EffectActor)\n\t{\n\t\treturn;\n\t}\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::EffectPoint && SocketStates[Index].SocketMesh)\n\t\t{\n\t\t\tAActor* Spawned = BcsEffects::Spawn(GetWorld(), OverheatedEffect, GetAlignedSocketTransform(Index), GetOwner(), SocketStates[Index].SocketMesh, SocketStates[Index].SocketName);\n\t\t\tBcsEffects::Track(OverheatEffects, Spawned, OverheatedEffect);\n\t\t}\n\t}\n}"
+      "void {{Class}}::SetOverheatEffects(bool bActive)\n{\n\tBcsEffects::StopAll(OverheatEffects);\n\tif (!bActive || !OverheatedEffect.EffectActor)\n\t{\n\t\treturn;\n\t}\n\tconst E{{Short}}SocketType FirePointType = GetFirePointType();\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type == FirePointType && SocketStates[Index].SocketMesh)\n\t\t{\n\t\t\tAActor* Spawned = BcsEffects::Spawn(GetWorld(), OverheatedEffect, GetAlignedSocketTransform(Index), GetOwner(), SocketStates[Index].SocketMesh, SocketStates[Index].SocketName);\n\t\t\tBcsEffects::Track(OverheatEffects, Spawned, OverheatedEffect);\n\t\t}\n\t}\n}"
     ],
     "endPlay": [
       "if (EndPlayReason == EEndPlayReason::Destroyed)\n{\n\tBcsEffects::StopAll(OverheatEffects);\n}"
