@@ -19,13 +19,14 @@ flowchart LR
     dc[🛸 Drohnenkamera] -- DroneState --> cont
     hp[❤️ Lebenspunkte] -- HealthRatio, bDead --> cont
     tur -- "Kamerabild (cam)" --> cont
+    hp -- bDead --> sink[🌊 Sinken] -- schaltet ab --> sm
     wo[🌍 Weltsystem] -- "Karte, Zonen" --> cont
     any[beliebige Klasse] -. Data .-> disp[📟 Anzeige]
     sys[Systeme] -. RegisterLoad .-> pow[⚡ Energie]
 
     classDef p fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef o fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
-    class crew,st,sm,det,tur,term,cont,dc,hp,disp,pow,wo p
+    class crew,st,sm,det,tur,term,cont,dc,hp,sink,disp,pow,wo p
     class any,sys o
 ```
 
@@ -52,6 +53,8 @@ flowchart LR
 | Weltsystem | Kontaktkarte | Küsten, Packeis, Zonen | nichts nötig, ein Weltsystem im Level reicht ([Seekarte](../terminal_content/details/seekarte.md)) |
 | Weltsystem | Spawner | Zonen, freies Wasser, Schiff des Spielers | nichts nötig, `ZoneSides` und `ZoneIds` am [Spawner](../spawner/README.md) |
 | Lebenspunkte | Spawner | `bDead`: zählt nicht mehr als lebend | `DeadValue` |
+| Lebenspunkte | Sinken | `bDead`: startet das Sinken, Reparatur beendet es | nichts nötig, `bCritical` an der Zone |
+| Sinken | Schiffsbewegung, Buoyancy | schaltet sie beim Sinken ab | nichts nötig, weitere in `SwitchOff` am [Sinken](../sinking/README.md) |
 | Weltsystem | dein Blueprint | Zone betreten oder verlassen | Events `OnZoneEntered`, `OnZoneLeft` ([Zonen](../world/details/zonen.md)) |
 | jede Klasse mit Ausgaben | Effekt-Komponente | ein Wert mit Bedingung | `Triggers`, `Type` *Value* ([mehr](../effect/details/ausloeser.md)) |
 | Flugzeug, Flughafen | Effekt-Komponente | Flugphase mit Landebahn, Cooldown und Auswahl der Bahn | `Triggers`, `Type` *Runway*, dazu `Runways` je Gruppe |
@@ -70,7 +73,8 @@ BP_Ship                     Actor-Tag "Ship"
  ├─ FrontTurret             Turmsystem (Teile als Kinder, SOCKET_Camera an der Wiege)
  ├─ DroneStart              Drohnenkamera
  ├─ ShipMovementComponent   Schiffsbewegung
- └─ ShipHealthComponent     Lebenspunkte
+ ├─ ShipHealthComponent     Lebenspunkte
+ └─ SinkingComponent        Sinken
 ```
 
 `WBP_Terminal` hat zum Beispiel zwei Fenster: links `WBP_Helm`, rechts `WBP_Status`, `WBP_Map` und `WBP_Camera` zum Umschalten. Die Spielfigur ist der Default Pawn im GameMode.

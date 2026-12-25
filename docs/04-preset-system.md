@@ -237,6 +237,7 @@ flowchart LR
     sp_zone[Spawner: Auslöser Zone] --> sp_core
     sp_remove[Spawner: Aufräumen] --> sp_core
     sp_debug[Spawner: Debug und Konsolenbefehle] --> sp_core
+    si_debug[Sinken: Debug und Konsolenbefehle] --> si_core[Sinken: Auslöser, Varianten und Dauer]
 ```
 
 Pfeil bedeutet „benötigt“.

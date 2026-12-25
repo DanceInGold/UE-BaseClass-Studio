@@ -38,6 +38,7 @@ public:
 	void SetVisibility(bool bNewVisibility, bool bPropagateToChildren = false) {}
 	bool GetVisibleFlag() const { return true; }
 	virtual void UpdateBounds() {}
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const { return FBoxSphereBounds(); }
 	void SetHiddenInGame(bool bNewHidden, bool bPropagateToChildren = false) {}
 	bool AttachToComponent(USceneComponent* Parent, const FAttachmentTransformRules& AttachmentRules, FName SocketName = NAME_None) { return true; }
 	void SetWorldLocationAndRotation(const FVector& NewLocation, const FQuat& NewRotation) {}

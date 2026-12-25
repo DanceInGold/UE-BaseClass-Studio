@@ -47,13 +47,14 @@ flowchart LR
     me -- "Kurs, Fahrt, Ruder, Krängung" --> helm[🪟 Terminal-Inhalt<br/>HELM, Lage, Werteliste]
     crew[🧍 Spielfigur] -. steht auf dem Deck .-> me
     dc[🛸 Drohnenkamera] -. am selben Schiff .-> me
+    sink[🌊 Sinken] -. schaltet ab .-> me
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
     class st,helm partner
-    class crew,dc optional
+    class crew,dc,sink optional
 ```
 
 | Preset | Verbindung | Einstellen |
@@ -61,6 +62,7 @@ flowchart LR
 | [🪑 Terminal-Platz](../terminal_station/README.md) | gibt die Tasten weiter, solange jemand am Platz sitzt | `ControlFilter` am Platz |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | HELM und Lageanzeige lesen Kurs, Fahrt, Ruder, Krängung | nichts, Feldnamen unter *Helm › Erweitert* |
 | [🧍 Spielfigur](../crew_character/README.md) | läuft ruhig auf dem fahrenden Deck | `bCameraFollowsDeckTilt` an der Figur |
+| [🌊 Sinken](../sinking/README.md) | schaltet die Schiffsbewegung ab, wenn das Schiff untergeht | nichts nötig |
 | [🚀 Antrieb](../drive/README.md) | Alternative ohne Wasserphysik, nicht zusammen nutzen | – |
 
 ## Bausteine

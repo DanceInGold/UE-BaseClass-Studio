@@ -47,6 +47,7 @@ flowchart LR
     me((❤️ Lebenspunkte))
     me -- "HealthRatio, bDead" --> cont[🪟 Terminal-Inhalt<br/>HELM, Live-Status, Werteliste]
     me -- "HealthRatio, bDead" --> disp[📟 Anzeige]
+    me -- bDead --> sink[🌊 Sinken]
     tur[🗼 Turmsystem] -. "Projektil mit<br/>Unreal-Schaden" .-> me
     me -. "ersetzt den Baustein<br/>Schaden sys_health" .-x sys[Systembasis]
 
@@ -54,7 +55,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class cont,disp partner
+    class cont,disp,sink partner
     class tur,sys optional
 ```
 
@@ -62,6 +63,7 @@ flowchart LR
 |---|---|---|
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | HELM-Zeile `SYS`, Live-Status, Werteliste lesen `HealthRatio`, `bDead` | `DamagedBelow` am Live-Status |
 | [📟 Anzeige](../display/README.md) | Werte in Textfelder | Quelle in der App |
+| [🌊 Sinken](../sinking/README.md) | kritische Zone zerstört: das Schiff geht unter | `bCritical` an der Zone, `DestroyOwnerAfter` auf −1 |
 | [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | `FallbackZone` für Treffer ohne Zone |
 | [Systembasis](../_gemeinsam/bausteine.md#systembasis) | verträgt sich nicht mit *Schaden* `sys_health`, die Zonen ersetzen ihn | – |
 

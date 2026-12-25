@@ -16,7 +16,7 @@ flowchart LR
     subgraph Y["⚙️ Systeme"]
         direction TB
         det[📡 Erfassungssystem] -- Kontakte --> tur[🗼 Turmsystem]
-        hp[❤️ Lebenspunkte]
+        hp[❤️ Lebenspunkte] -- bDead --> sink[🌊 Sinken]
         nav[🧭 Navigation] -. Kurs .-> drv[🚀 Antrieb]
         pow[⚡ Energie]
         fx[✨ Effekt-Komponente]
@@ -47,7 +47,7 @@ flowchart LR
     classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
     classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class S,Y,B,L,W grp
-    class crew,station,ship,drone,det,tur,hp,pow,fx,nav,drv,term,cont,disp,apt,air,wo,spa pre
+    class crew,station,ship,drone,det,tur,hp,sink,pow,fx,nav,drv,term,cont,disp,apt,air,wo,spa pre
 ```
 
 Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
@@ -73,6 +73,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | 📡 | [**Erfassungssystem**](detection/README.md) | Findet Actors in Reichweite, sortiert nach Entfernung, hält eine Auswahl | Scene Component | 🟢 |
 | 🗼 | [**Turmsystem**](turret/README.md) | Richtet bewegliche Teile auf ein erfasstes Ziel aus, löst aus, mit Reichweite, Munition, Hitze, Sperrzonen, Projektil mit Trefferchance | Scene Component | 🟡 |
 | ❤️ | [**Lebenspunkte und Schaden**](health/README.md) | Trefferzonen pro Mesh mit Panzerung, Schadensstufen und Zerstörung | Actor Component | 🟢 |
+| 🌊 | [**Sinken**](sinking/README.md) | Schiff geht nach zerstörter kritischer Zone unter: kentern, über Bug oder Heck, auf der Seite, aufrecht. Dauer einstellbar | Actor Component | 🟡 |
 | ⚡ | [**Energie**](power/README.md) | Energiekern mit Leistung, Last und Überlast-Abschaltung | Actor Component | 🟢 |
 | 🧭 | [**Navigation**](nav/README.md) | Wegpunkte, Kurs, Autopilot-Schalter, Kollisionswarnung. Bewegt selbst nichts | Actor Component | 🟢 |
 | 🚀 | [**Antrieb**](drive/README.md) | Einfacher Schub mit Treibstoff und Boost für Fahrzeuge ohne Wasserphysik | Actor Component | 🟡 |
