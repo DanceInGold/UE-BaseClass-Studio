@@ -46,6 +46,19 @@ flowchart LR
 
 **Eigenes Ausblenden:** Niagara und Sound stoppt die Klasse selbst. Für Licht oder Volumen im Blueprint ein *Custom Event* namens **`OnEffectStop`** ohne Eingänge anlegen und dort ausblenden.
 
+## Volumen weit weg vom Ursprung
+
+Unreal zeichnet *Heterogeneous Volumes* mit einfacher Genauigkeit. Je weiter weg vom Weltursprung, desto gröber wird das Raster, auf das jeder Punkt des Volumens rutscht.
+
+| Entfernung vom Ursprung | Raster | Kleiner Effekt, z. B. Mündung |
+|---|---|---|
+| 100 km | 1 cm | sieht sauber aus |
+| 1.000 km | 8 cm | wird kantig |
+| 5.000 km | 32 cm | besteht aus Blöcken |
+| 20.000 km (Rand der Welt) | 128 cm | nicht brauchbar |
+
+Dagegen hilft keine Einstellung am Volumen und keine Konsolenvariable. Effekte, die mit dem Schiff um die Welt fahren, deshalb als **Niagara** bauen, z. B. mit einem aus der VDB gerenderten Flipbook. Volumen nur an Orten nahe am Ursprung verwenden.
+
 ## Worauf achten
 
 | Thema | |
