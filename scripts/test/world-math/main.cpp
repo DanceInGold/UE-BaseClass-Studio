@@ -19,6 +19,7 @@ struct FSpawnerAmount
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include "ship-pilot.h"
 
 static TArray<uint8> ReadBytes(std::ifstream& File, uint64 Offset, uint64 Size)
 {
@@ -227,6 +228,168 @@ int main(int Count, char** Values)
 				}
 			}
 			std::printf("\n");
+		}
+		else if (Command == "voyage")
+		{
+			// Start, Kurs, Fahrt in Anteilen, Ziel, Fahrtstufe, Sekunden. Gibt Abstand zur Küste am Start, den kleinsten unterwegs und am Ende die Entfernung zum Ziel aus, dazu ob rückwärts gefahren wurde
+			double Lat = 0.0, Lon = 0.0, Heading = 0.0, Speed = 0.0, OtherLat = 0.0, OtherLon = 0.0, Wanted = 0.0, Seconds = 0.0;
+			std::cin >> Lat >> Lon >> Heading >> Speed >> OtherLat >> OtherLon >> Wanted >> Seconds;
+			FTestSea Sea(File, Index, Width);
+			FTestShip Ship;
+			Ship.Place = BcsWorldMath::ToWorld(Lat, Lon, Width);
+			Ship.Heading = Heading;
+			Ship.Speed = Speed * FTestShip::MaxSpeed;
+			Ship.Engine = Speed;
+			FBcsPilotOrder Order;
+			Order.bGoal = true;
+			Order.Goal = Ship.Place + BcsWorldMath::ShortestOffset(Ship.Place, BcsWorldMath::ToWorld(OtherLat, OtherLon, Width), Width);
+			Order.Speed = Wanted;
+			const TArray<FBcsShipTraffic> Nobody;
+			const double Start = Sea.GetShore(Ship.Place);
+			double Closest = Start;
+			bool bAstern = false;
+			for (int32 Step = 0; Step < static_cast<int32>(Seconds * 10.0) && FBcsShipPilot::FlatLength(Ship.Place, Order.Goal) > 50000.0; ++Step)
+			{
+				if (Step % 5 == 0)
+				{
+					Ship.Think(Sea, Order, Nobody, Step * 0.1, Width);
+					bAstern = bAstern || Ship.Pilot.bAstern;
+				}
+				if (Step % 50 == 0)
+				{
+					Closest = FMath::Min(Closest, Sea.GetShore(Ship.Place));
+				}
+				Ship.Step(0.1);
+			}
+			std::printf("%.0f %.0f %.0f %d\n", Start, Closest, FBcsShipPilot::FlatLength(Ship.Place, Order.Goal), bAstern ? 1 : 0);
+		}
+		else if (Command == "ashore")
+		{
+			// Ort auf See, Abstand zum Land voraus in cm, Fahrt in Anteilen: fährt genau auf das nächste Land zu, Ziel dahinter.
+			// Gibt den kleinsten Abstand zur Küste aus und ob rückwärts gefahren wurde, "none" ohne Land in 20 km
+			double Lat = 0.0, Lon = 0.0, Ahead = 0.0, Speed = 0.0;
+			std::cin >> Lat >> Lon >> Ahead >> Speed;
+			FTestSea Sea(File, Index, Width);
+			const FVector From = BcsWorldMath::ToWorld(Lat, Lon, Width);
+			double Heading = -1.0;
+			FVector Beach = From;
+			for (double Way = 0.0; Way < 2000000.0 && Heading < 0.0; Way += 5000.0)
+			{
+				for (double Side = 0.0; Side < 360.0 && Heading < 0.0; Side += 15.0)
+				{
+					const FVector Place = From + FBcsShipPilot::Direction(Side) * Way;
+					if (Sea.GetShore(Place) < 0.0)
+					{
+						Heading = Side;
+						Beach = Place;
+					}
+				}
+			}
+			FTestShip Ship;
+			Ship.Place = Beach - FBcsShipPilot::Direction(Heading) * Ahead;
+			Ship.Heading = Heading;
+			Ship.Speed = Speed * FTestShip::MaxSpeed;
+			Ship.Engine = Speed;
+			double Closest = Sea.GetShore(Ship.Place);
+			if (Heading < 0.0 || Closest < Ahead * 0.5)
+			{
+				std::printf("none\n");
+				continue;
+			}
+			FBcsPilotOrder Order;
+			Order.bGoal = true;
+			Order.Goal = Beach + FBcsShipPilot::Direction(Heading) * 200000.0;
+			Order.Speed = 1.0;
+			const TArray<FBcsShipTraffic> Nobody;
+			bool bAstern = false;
+			for (int32 Step = 0; Step < 6000; ++Step)
+			{
+				if (Step % 5 == 0)
+				{
+					Ship.Think(Sea, Order, Nobody, Step * 0.1, Width);
+					bAstern = bAstern || Ship.Pilot.bAstern;
+				}
+				if (Step % 10 == 0)
+				{
+					Closest = FMath::Min(Closest, Sea.GetShore(Ship.Place));
+				}
+				Ship.Step(0.1);
+			}
+			std::printf("%.0f %d\n", Closest, bAstern ? 1 : 0);
+		}
+		else if (Command == "fleet")
+		{
+			// Schiffe rund um ein Ziel, das nach Osten fährt: Ort, Fahrt des Ziels in cm/s, Anzahl, Kampfabstand, Sekunden.
+			// Gibt den kleinsten Abstand zweier Schiffe, die mittlere Entfernung zum Ziel in der zweiten Hälfte den kleinsten zur Küste
+			// und den Anteil der Zeit aus, in dem das Ziel in Reichweite eines Turms ist, für den der Kampfabstand gilt
+			double Lat = 0.0, Lon = 0.0, TargetSpeed = 0.0, Distance = 0.0, Seconds = 0.0;
+			int32 Number = 0;
+			std::cin >> Lat >> Lon >> TargetSpeed >> Number >> Distance >> Seconds;
+			FTestSea Sea(File, Index, Width);
+			FVector Target = BcsWorldMath::ToWorld(Lat, Lon, Width);
+			std::vector<FTestShip> Ships(Number);
+			for (int32 Which = 0; Which < Number; ++Which)
+			{
+				Ships[Which].Place = Target + FBcsShipPilot::Direction(360.0 * Which / Number + 20.0) * 400000.0;
+				Ships[Which].Heading = 97.0 * Which;
+			}
+			double Together = 1.0e12;
+			double Shore = 1.0e12;
+			double Sum = 0.0;
+			int32 Samples = 0;
+			int32 Inside = 0;
+			for (int32 Step = 0; Step < static_cast<int32>(Seconds * 10.0); ++Step)
+			{
+				const FVector TargetWay(0.0, TargetSpeed, 0.0);
+				for (int32 Which = 0; Which < Number; ++Which)
+				{
+					FTestShip& Ship = Ships[Which];
+					const double Away = FBcsShipPilot::FlatLength(Ship.Place, Target);
+					if (Step % 5 == Which % 5)
+					{
+						TArray<FBcsShipTraffic> Others;
+						for (int32 Other = 0; Other <= Number; ++Other)
+						{
+							if (Other != Which)
+							{
+								FBcsShipTraffic Traffic;
+								Traffic.Location = Other < Number ? Ships[Other].Place : Target;
+								Traffic.Velocity = Other < Number ? Ships[Other].GetVelocity() : TargetWay;
+								Traffic.Room = 30000.0;
+								Others.Add(Traffic);
+							}
+						}
+						FBcsPilotOrder Order;
+						Order.bGoal = Away > Distance * 1.5;
+						Order.Goal = Target;
+						Order.Course = FBcsShipPilot::CircleCourse(Ship.Place, Target, Distance, 1.0);
+						Order.Speed = Order.bGoal ? 1.0 : 0.7;
+						Ship.Think(Sea, Order, Others, Step * 0.1, Width);
+					}
+					Ship.Step(0.1);
+					if (Step % 10 == 0)
+					{
+						Together = FMath::Min(Together, Away);
+						for (int32 Other = 0; Other < Which; ++Other)
+						{
+							Together = FMath::Min(Together, FBcsShipPilot::FlatLength(Ship.Place, Ships[Other].Place));
+						}
+						if (Step > Seconds * 5.0)
+						{
+							Sum += Away;
+							++Samples;
+							// GetFightDistance liegt bei drei Vierteln der Reichweite des Turms
+							Inside += Away * 0.75 < Distance ? 1 : 0;
+						}
+					}
+					if (Step % 100 == 0)
+					{
+						Shore = FMath::Min(Shore, Sea.GetShore(Ship.Place));
+					}
+				}
+				Target = Target + TargetWay * 0.1;
+			}
+			std::printf("%.0f %.0f %.0f %.2f\n", Together, Sum / Samples, Shore, static_cast<double>(Inside) / Samples);
 		}
 		else if (Command == "sea")
 		{

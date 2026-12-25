@@ -2,7 +2,7 @@
 
 ← [Spawner für Actors](../README.md) · [Alle Presets](../../README.md)
 
-Der Spawner kümmert sich nur um das Erscheinen und Aufräumen. Was ein Schiff danach tut, steckt in seiner eigenen Klasse oder seinem AI Controller.
+Der Spawner kümmert sich nur um das Erscheinen und Aufräumen. Was ein Schiff danach tut, steckt in seiner eigenen Klasse oder seinem AI Controller. Für Schiffe gibt es das fertig: [KI für Schiffe](../../ship_ai/README.md).
 
 ```mermaid
 flowchart LR

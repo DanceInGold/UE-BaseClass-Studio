@@ -69,7 +69,7 @@ describe('Maussteuerung aus der Kamerasicht (mouse_control)', () => {
     expect(aim.indexOf('FMath::Clamp(Wanted, Config.MinAngle, Config.MaxAngle)')).toBeGreaterThan(aim.indexOf('GetMouseGoal'));
     expect(aim).toContain('ApplyBlockZones();');
     expect(body(cpp, 'UpdateTarget')).toContain('if (IsMouseControlled())');
-    expect(body(cpp, 'CheckFire')).toContain('bRequireAim && !IsAimedAtTarget() && !bMouseFiring');
+    expect(body(cpp, 'CheckFire')).toContain('(bRequireAim || bUsedByAI) && !IsAimedAtTarget() && !bMouseFiring');
   });
 
   it('lässt das Turmsystem ohne Maussteuerung unverändert', () => {

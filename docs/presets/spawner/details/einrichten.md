@@ -14,7 +14,7 @@
 
 ## 2. Ein Schiff zum Testen
 
-Jede Actor-Klasse geht. Für den Anfang reicht ein Blueprint `BP_TestEnemy` (Elternklasse *Actor*) mit einem Static Mesh als Root, der Bug zeigt nach +X. Soll es schwimmen, wie beim eigenen Schiff [Buoyancy](../../world/details/ozean-buoyancy.md) einrichten.
+Jede Actor-Klasse geht. Für den Anfang reicht ein Blueprint `BP_TestEnemy` (Elternklasse *Actor*) mit einem Static Mesh als Root, der Bug zeigt nach +X. Soll es schwimmen, wie beim eigenen Schiff [Buoyancy](../../world/details/ozean-buoyancy.md) einrichten. Soll es von selbst fahren: [KI für Schiffe](../../ship_ai/details/einrichten.md).
 
 ## 3. Spawner ins Level setzen
 

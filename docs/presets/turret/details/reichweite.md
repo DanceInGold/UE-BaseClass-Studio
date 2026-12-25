@@ -34,6 +34,8 @@ Gemessen wird vom Turm-Component zum Actor-Ursprung des Ziels. Ein von `SetAimTa
 | `RangeElevation` | Ballistic | *Ballistic*: Nickachse hebt sich mit der Entfernung. *Direct*: zielt geradlinig wie bisher |
 | `OutOfRangeMode` | Ignore | *Ignore*: Ziel zählt nicht, Ruhelage. *Track*: dreht mit, `Fire` meldet `out of range` |
 
+Benutzt die KI den Turm (`bUsedByAI`), reicht er mindestens `AIMinRange` weit, siehe [Turm für die KI](ki.md).
+
 ## Nickachse im Bogen
 
 Der Bogen ist der eines Schusses, der auf ebener Fläche bei 45° genau `MaxRange` weit fliegt. Näher heißt flacher, Höhe des Ziels zählt mit.

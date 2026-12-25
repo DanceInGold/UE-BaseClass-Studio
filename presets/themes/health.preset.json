@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "health",
   "label": "Lebenspunkte und Schaden",
   "beschreibung": "Health-Component mit Trefferzonen pro Mesh, Panzerung, Schadensstufen mit Mesh-Tausch und Reaktionen bei Zerstörung.",

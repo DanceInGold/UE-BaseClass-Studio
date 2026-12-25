@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "h_ue_damage",
   "label": "Unreal-Schaden empfangen",
-  "beschreibung": "Bindet ApplyPointDamage und ApplyRadialDamage des Besitzers an. Der Treffer landet in der Zone der getroffenen Komponente, sonst in einer Ersatz-Zone.",
+  "beschreibung": "Bindet ApplyPointDamage und ApplyRadialDamage des Besitzers an. Der Treffer landet in der Zone der getroffenen Komponente, sonst in der Ersatz-Zone oder in der nächsten Zone am Einschlag.",
   "gruppe": "thema",
   "multiplayer": {
     "status": "ja",
@@ -20,21 +20,27 @@
     "includesH": [
       "Engine/HitResult.h"
     ],
+    "includesCpp": [
+      "Components/StaticMeshComponent.h",
+      "GameFramework/Actor.h"
+    ],
     "publicProperties": [
-      "/** Zone that receives Unreal damage on a component without a zone. None = such damage is ignored. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health\", meta=(GetOptions=\"GetMeshComponentNames\"))\nFName FallbackZone;"
+      "/** Zone that receives Unreal damage on a component without a zone. None = the closest zone (bClosestZone), else such damage is ignored. */\nUPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Health\", meta=(GetOptions=\"GetMeshComponentNames\"))\nFName FallbackZone;",
+      "/** Unreal damage on a component without a zone goes to the zone closest to the hit that is not destroyed yet, e.g. a hit on the railing counts for the hull. Only without FallbackZone. Off: it is ignored. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Health\")\nbool bClosestZone = true;"
     ],
     "protectedFunctions": [
       "UFUNCTION()\nvoid HandlePointDamage(AActor* DamagedActor, float Damage, AController* InstigatedBy, FVector HitLocation, UPrimitiveComponent* HitComponent, FName BoneName, FVector ShotFromDirection, const UDamageType* DamageType, AActor* DamageCauser);",
       "UFUNCTION()\nvoid HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser);",
-      "float ApplyUnrealDamage(UPrimitiveComponent* HitComponent, float Damage);"
+      "float ApplyUnrealDamage(UPrimitiveComponent* HitComponent, float Damage, const FVector& Place);\n/** Zone with the bounds closest to Place, the smaller one if several contain it. Destroyed zones do not count. */\nint32 FindClosestZone(const FVector& Place) const;"
     ],
     "beginPlay": [
       "if (AActor* DamagedOwner = GetOwner())\n{\n\tDamagedOwner->OnTakePointDamage.AddDynamic(this, &ThisClass::HandlePointDamage);\n\tDamagedOwner->OnTakeRadialDamage.AddDynamic(this, &ThisClass::HandleRadialDamage);\n}"
     ],
     "definitions": [
-      "void {{Class}}::HandlePointDamage(AActor* DamagedActor, float Damage, AController* InstigatedBy, FVector HitLocation, UPrimitiveComponent* HitComponent, FName BoneName, FVector ShotFromDirection, const UDamageType* DamageType, AActor* DamageCauser)\n{\n\tApplyUnrealDamage(HitComponent, Damage);\n}",
-      "void {{Class}}::HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser)\n{\n\tApplyUnrealDamage(HitInfo.GetComponent(), Damage);\n}",
-      "float {{Class}}::ApplyUnrealDamage(UPrimitiveComponent* HitComponent, float Damage)\n{\n\tint32 Index = FindZoneByComponent(HitComponent);\n\tif (Index == INDEX_NONE)\n\t{\n\t\tIndex = FindZone(FallbackZone);\n\t}\n\treturn DamageZoneAt(Index, Damage);\n}"
+      "void {{Class}}::HandlePointDamage(AActor* DamagedActor, float Damage, AController* InstigatedBy, FVector HitLocation, UPrimitiveComponent* HitComponent, FName BoneName, FVector ShotFromDirection, const UDamageType* DamageType, AActor* DamageCauser)\n{\n\tApplyUnrealDamage(HitComponent, Damage, HitLocation);\n}",
+      "void {{Class}}::HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser)\n{\n\tApplyUnrealDamage(HitInfo.GetComponent(), Damage, HitInfo.GetComponent() ? FVector(HitInfo.ImpactPoint) : Origin);\n}",
+      "float {{Class}}::ApplyUnrealDamage(UPrimitiveComponent* HitComponent, float Damage, const FVector& Place)\n{\n\tint32 Index = FindZoneByComponent(HitComponent);\n\tif (Index == INDEX_NONE)\n\t{\n\t\tIndex = FallbackZone.IsNone() && bClosestZone ? FindClosestZone(Place) : FindZone(FallbackZone);\n\t}\n\treturn DamageZoneAt(Index, Damage);\n}",
+      "int32 {{Class}}::FindClosestZone(const FVector& Place) const\n{\n\tint32 Best = INDEX_NONE;\n\tdouble BestGap = 0.0;\n\tdouble BestSize = 0.0;\n\tfor (int32 Index = 0; Index < ZoneMeshes.Num() && Index < ZoneStates.Num(); ++Index)\n\t{\n\t\tconst UStaticMeshComponent* Mesh = ZoneMeshes[Index];\n\t\tif (!Mesh || ZoneStates[Index].bDestroyed)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FBoxSphereBounds Box = Mesh->Bounds;\n\t\tconst FVector Offset = Place - Box.Origin;\n\t\tconst FVector Outside(FMath::Max(FMath::Abs(Offset.X) - Box.BoxExtent.X, 0.0), FMath::Max(FMath::Abs(Offset.Y) - Box.BoxExtent.Y, 0.0), FMath::Max(FMath::Abs(Offset.Z) - Box.BoxExtent.Z, 0.0));\n\t\tconst double Gap = Outside.Size();\n\t\tconst double Size = Box.BoxExtent.Size();\n\t\tif (Best == INDEX_NONE || Gap < BestGap || (Gap == BestGap && Size < BestSize))\n\t\t{\n\t\t\tBest = Index;\n\t\t\tBestGap = Gap;\n\t\t\tBestSize = Size;\n\t\t}\n\t}\n\treturn Best;\n}"
     ]
   },
   "grundtypen": [

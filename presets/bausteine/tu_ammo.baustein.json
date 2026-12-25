@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "tu_ammo",
   "label": "Munition und Nachladen",
   "beschreibung": "Vorrat pro Magazin, Nachladen mit Dauer, von Hand oder automatisch, wenn leer. Sounds für Nachladen, fertig und leer. Scharniere mit „Öffnen beim Nachladen“ gehen dabei auf und wieder zu.",
@@ -90,7 +90,7 @@
       "void PlayEmptySound() const;"
     ],
     "definitions": [
-      "void {{Class}}::ConsumeAmmo(int32 Count)\n{\n\tAmmo = FMath::Max(0, Ammo - Count);\n\tif (Ammo == 0 && bAutoReload)\n\t{\n\t\tReload();\n\t}\n}",
+      "void {{Class}}::ConsumeAmmo(int32 Count)\n{\n\tAmmo = FMath::Max(0, Ammo - Count);\n\tif (Ammo == 0 && (bAutoReload || bUsedByAI))\n\t{\n\t\tReload();\n\t}\n}",
       "bool {{Class}}::Reload()\n{\n\tUWorld* World = GetWorld();\n\tif (bReloading || Ammo >= MaxAmmo || !World)\n\t{\n\t\treturn false;\n\t}\n\tbReloading = true;\n\tSetReloadHinges(true);\n\tif (ReloadSound)\n\t{\n\t\tUGameplayStatics::SpawnSoundAttached(ReloadSound, this);\n\t}\n\tWorld->GetTimerManager().SetTimer(ReloadTimer, this, &ThisClass::FinishReload, FMath::Max(ReloadTime, 0.01f), false);\n\treturn true;\n}",
       "void {{Class}}::FinishReload()\n{\n\tAmmo = MaxAmmo;\n\tbReloading = false;\n\tSetReloadHinges(false);\n\tif (ReloadedSound)\n\t{\n\t\tUGameplayStatics::SpawnSoundAttached(ReloadedSound, this);\n\t}\n}",
       "void {{Class}}::SetReloadHinges(bool bOpen)\n{\n\tfor (int32 Index = 0; Index < Sockets.Num() && Index < SocketStates.Num(); ++Index)\n\t{\n\t\tif (Sockets[Index].Type == E{{Short}}SocketType::Hinge && Sockets[Index].bOpenWhileReloading)\n\t\t{\n\t\t\tSocketStates[Index].HingeTarget = bOpen ? Sockets[Index].OpenAngle : Sockets[Index].ClosedAngle;\n\t\t}\n\t}\n}",

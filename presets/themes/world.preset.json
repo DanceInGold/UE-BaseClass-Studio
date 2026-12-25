@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "world",
   "label": "Weltsystem",
   "beschreibung": "Die ganze Erde als Spielwelt in einem Level: Koordinaten mit Breite und Länge, Gelände mit Bergen, Stränden und Klippen aus echten Karten rund um das Schiff, nahtlos einmal um die Erde, Packeis im Norden und Süden, Ozean der mitkommt und Zonen aus der Weltkarte der App, zum Beispiel als feindliches oder eigenes Gebiet. Ein Actor je Level. Liefert die Karte für die Seekarte im Terminal.",
