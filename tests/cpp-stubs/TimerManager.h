@@ -30,6 +30,7 @@ public:
 	}
 	void ClearTimer(FTimerHandle& Handle) {}
 	bool IsTimerActive(FTimerHandle Handle) const { return false; }
+	float GetTimerRemaining(FTimerHandle Handle) const { return -1.f; }
 };
 
 inline FTimerManager& UWorld::GetTimerManager() const { static FTimerManager M; return M; }

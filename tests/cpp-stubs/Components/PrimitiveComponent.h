@@ -27,6 +27,11 @@ public:
 	void SetCollisionProfileName(FName InCollisionProfileName, bool bUpdateOverlaps = true) {}
 	void SetCollisionResponseToAllChannels(ECollisionResponse NewResponse) {}
 	void SetPhysicsAngularVelocityInDegrees(const FVector& NewAngVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
+	void SetNotifyRigidBodyCollision(bool bNewNotifyRigidBodyCollision) {}
+	bool IsQueryCollisionEnabled() const { return true; }
+	bool IsPhysicsCollisionEnabled() const { return true; }
+	TBcsDynamicMulticastN<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, FVector, const FHitResult&> OnComponentHit;
+	TBcsDynamicMulticastN<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, int32, bool, const FHitResult&> OnComponentBeginOverlap;
 	bool GetGenerateOverlapEvents() const { return false; }
 	bool IsSimulatingPhysics(FName BoneName = FName()) const { return false; }
 	void SetSimulatePhysics(bool) {}

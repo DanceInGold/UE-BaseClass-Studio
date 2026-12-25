@@ -228,6 +228,7 @@ flowchart LR
     fx_motion[Effekte: Klappen und bewegte Teile] --> fx_core
     fx_debug[Effekte: Debug und Konsolenbefehle] --> fx_core
     ac_debug[Flugzeug: Debug und Konsolenbefehle] --> ac_core[Flugzeug: Flugphasen]
+    ac_crash[Flugzeug: Absturz] --> ac_core
     ws_coast[Weltsystem: Küsten bauen] --> ws_tiles[Weltsystem: Kartendaten laden]
     ws_tiles --> ws_core[Weltsystem: Koordinaten und Schiff]
     ws_wrap[Weltsystem: Umlauf bei 180 Grad] --> ws_core
@@ -244,6 +245,7 @@ flowchart LR
     ai_patrol[Schiffs-KI: Patrouille] --> ai_core
     ai_fight[Schiffs-KI: Ziel und Verhalten] --> ai_core
     ai_debug[Schiffs-KI: Debug und Konsolenbefehle] --> ai_core
+    cd_debug[Schaden bei Berührung: Debug und Konsolenbefehle] --> cd_core[Schaden bei Berührung]
     si_debug[Sinken: Debug und Konsolenbefehle] --> si_core[Sinken: Auslöser, Varianten und Dauer]
 ```
 

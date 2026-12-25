@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "contact_damage",
+  "label": "Schaden bei Berührung",
+  "beschreibung": "Komponente für jeden Actor: Berührt er einen anderen, verliert dieser Panzerung und Lebenspunkte. Basisschaden getrennt einstellbar, Actor-Tags legen fest, wen es trifft, zum Beispiel das Spielerschiff oder gegnerische Schiffe. Welche Zone den Schaden bekommt, bestimmen die Lebenspunkte des Getroffenen. Berührungen werden nur erkannt, der Actor schiebt oder bremst niemanden.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "ContactDamageComponent",
+  "klassenGruppe": "Health",
+  "funktionen": [
+    "cd_core",
+    "cd_debug"
+  ],
+  "standardAktiv": [
+    "cd_core",
+    "cd_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Berührungen und Schaden rechnet nur der Server, die Lebenspunkte replizieren selbst."
+  }
+}
