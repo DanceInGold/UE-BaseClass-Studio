@@ -35,6 +35,18 @@ Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. 
 
 **Mine nach dem Treffer entfernen:** im Blueprint Event `OnContactHit` → *Destroy Actor*.
 
+## Das Startschiff wird verschont
+
+Mit `bIgnoreLauncher` (an) macht der Actor an seinem Startschiff nie Schaden, auch nicht bei der Rückkehr.
+
+| Als Startschiff zählt | Wann erkannt |
+|---|---|
+| das Schiff, auf oder in dem der Actor steht | in dem Moment, in dem er erscheint |
+| der Actor, an dem er hängt oder hing | solange er hängt, gilt auch nach dem Abkoppeln |
+| sein *Owner* und sein *Instigator* | immer |
+
+Verschiebst du den Actor erst nach dem Spawnen auf das Schiff, rufe `IgnoreActor(Schiff)` auf. Mit `bIgnore` aus nimmt dieselbe Funktion ein Schiff wieder heraus.
+
 ## 4. Prüfliste
 
 | Schritt | Erwartung |
@@ -45,6 +57,7 @@ Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. 
 | dabei Tempo und Kurs ansehen | das Schiff fährt ungebremst durch die Mine |
 | am Hindernis liegen bleiben | kein zweiter Treffer |
 | wegfahren, nach 1 s wieder berühren | neuer Treffer |
+| Actor mit `Ship` und `Enemy` vom eigenen Schiff starten | kein Schaden am eigenen Schiff, `bcs.ContactDamage.List` zeigt *started from* |
 | Tag am Schiff entfernen, erneut rammen | kein Schaden |
 
 ## Wenn etwas nicht klappt
@@ -59,4 +72,5 @@ Sollen beim Rammen beide Schaden nehmen, bekommen beide Schiffe die Komponente. 
 | Crew fällt durchs Deck, Actor fällt durch den Boden | [Nur erkennen](schaden-und-panzerung.md#nur-erkennen-nicht-kollidieren): Teil in `SolidParts` eintragen |
 | Schaden schon mit Abstand | der Actor hat eine große Auslöser-Kugel: in `ContactParts` nur das Mesh eintragen |
 | mehrere Treffer beim Entlangschrammen | `TouchEndDelay` größer |
-| Schütze trifft sich selbst | beim Spawnen *Owner* oder *Instigator* setzen |
+| eigenes Schiff nimmt beim Start Schaden | `bcs.ContactDamage.List` nennt kein *started from*: `IgnoreActor` aufrufen oder beim Spawnen *Owner* setzen |
+| ein Gegner nimmt nie Schaden | steht er bei *started from*, stand der Actor beim Erscheinen auf oder in ihm: woanders spawnen oder `IgnoreActor` mit `bIgnore` aus |

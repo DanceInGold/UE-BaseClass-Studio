@@ -13,6 +13,7 @@
 - **Basisschaden:** getrennt für Lebenspunkte und Panzerung.
 - **Wen es trifft:** Actors mit einem der eingetragenen Tags, z. B. dein Schiff, gegnerische Schiffe oder beide.
 - **Welche Zone:** bestimmen weiterhin die [Lebenspunkte](../health/README.md) des Getroffenen.
+- **Startschiff verschont:** Das Schiff, von dem der Actor startet, nimmt nie Schaden. `Ship` und `Enemy` können beide in den Tags bleiben.
 - **Nur erkennen:** Der Actor schiebt, bremst und stoppt niemanden, andere fahren durch ihn hindurch.
 - **Wofür:** Minen, Hindernisse, Eisberge, Rammen, eigene Projektile.
 
@@ -60,7 +61,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Schaden bei Berührung** `cd_core` | ✓ | `HitActor`, `CanDamageActor`, `IsTouching`, Event `OnContactHit`, Ausgaben `bTouching`, `HitCount` |
+| **Schaden bei Berührung** `cd_core` | ✓ | `HitActor`, `IgnoreActor`, `CanDamageActor`, `IsTouching`, Event `OnContactHit`, Ausgaben `bTouching`, `HitCount` |
 | **Debug und Konsolenbefehle** `cd_debug` | ✓ | `LogContactDamage()`, Befehle unten, CVar `bcs.ContactDamage.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -72,7 +73,7 @@ flowchart LR
 | Schaden an Lebenspunkten | `BaseHealthDamage` (50) | *Contact Damage* |
 | Schaden an der Panzerung | `BaseArmorDamage` (50, 0 = an der Panzerung vorbei) | *Contact Damage* |
 | festlegen, wen es trifft | `TargetTags` (`Ship`, `Enemy`), leer = jeder mit Lebenspunkten | *Contact Damage* |
-| den Schützen verschonen | `bIgnoreLauncher` (an): nie *Owner* oder *Instigator* | *Contact Damage* |
+| das eigene Startschiff verschonen | `bIgnoreLauncher` (an), [was als Startschiff zählt](details/einrichten.md#das-startschiff-wird-verschont) | *Contact Damage* |
 | Schaden, solange die Berührung dauert | `RepeatInterval` (0 = einmal), z. B. 1 s | *Contact Damage › Touch* |
 | später als neue Berührung zählen | `TouchEndDelay` (1 s ohne Kontakt) | *Contact Damage › Touch* |
 | echte Kollision behalten | `bDetectOnly` aus (an) | App oder *Contact Damage › Touch* |
@@ -83,7 +84,7 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.ContactDamage.List [Filter]` | Schaden, Tags, Berührungen, Teile, die noch schieben können, und jeder Actor mit Lebenspunkten: trifft es ihn oder nicht |
+| `bcs.ContactDamage.List [Filter]` | Schaden, Tags, Startschiff, Berührungen, Teile, die noch schieben können, und jeder Actor mit Lebenspunkten: trifft es ihn oder nicht |
 | `bcs.ContactDamage.Hit [Filter]` | trifft den nächsten erlaubten Actor, ohne ihn zu berühren |
 | `bcs.ContactDamage.Damage <Leben> <Panzerung> [Filter]` | Basisschaden im Spiel ändern |
 | `bcs.ContactDamage.Enable <0\|1> [Filter]` | aus: Berührungen machen keinen Schaden |

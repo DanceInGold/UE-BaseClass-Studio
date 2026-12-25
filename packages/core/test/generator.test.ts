@@ -1941,6 +1941,17 @@ describe('Schaden bei Berührung (contact_damage)', () => {
     expect(cpp).toContain('Responses.SetResponse(Channel, ECR_Overlap);');
   });
 
+  it('verschont das Schiff, von dem der Actor startet', () => {
+    const { h, cpp } = build('contact_damage', 'ContactDamageComponent');
+    expect(h).toContain('bool bIgnoreLauncher = true;');
+    expect(h).toContain('void IgnoreActor(AActor* Target, bool bIgnore = true);');
+    // Vor dem ersten Hören auf Berührungen
+    const begin = cpp.slice(cpp.indexOf('::BeginPlay()'), cpp.indexOf('::FindParts()'));
+    expect(begin.indexOf('FindLaunchers();')).toBeGreaterThan(0);
+    expect(begin.indexOf('FindLaunchers();')).toBeLessThan(begin.indexOf('FindParts();'));
+    expect(cpp).toContain('if (bIgnoreLauncher && Launchers.ContainsByPredicate(');
+  });
+
   it('nennt nur das getroffene Teil, die Zone bestimmen die Lebenspunkte', () => {
     const contact = build('contact_damage', 'ContactDamageComponent');
     const health = build('health', 'HealthComponent');

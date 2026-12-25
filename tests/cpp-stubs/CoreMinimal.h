@@ -257,6 +257,19 @@ struct FTransform
 };
 inline const FTransform FTransform::Identity;
 
+enum EForceInit { ForceInit, ForceInitToZero };
+struct FBox
+{
+	FVector Min;
+	FVector Max;
+	uint8 IsValid = 0;
+	FBox() {}
+	explicit FBox(EForceInit) {}
+	FBox& operator+=(const FBox&) { return *this; }
+	FVector GetCenter() const { return FVector(); }
+	bool IsInsideOrOn(const FVector& In) const { return false; }
+};
+
 struct FRotationMatrix
 {
 	explicit FRotationMatrix(const FRotator&) {}
