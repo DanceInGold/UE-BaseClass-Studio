@@ -57,7 +57,24 @@ Unreal zeichnet *Heterogeneous Volumes* mit einfacher Genauigkeit. Je weiter weg
 | 5.000 km | 32 cm | besteht aus Blöcken |
 | 20.000 km (Rand der Welt) | 128 cm | nicht brauchbar |
 
-Dagegen hilft keine Einstellung am Volumen und keine Konsolenvariable. Effekte, die mit dem Schiff um die Welt fahren, deshalb als **Niagara** bauen, z. B. mit einem aus der VDB gerenderten Flipbook. Volumen nur an Orten nahe am Ursprung verwenden.
+Dagegen hilft keine Einstellung und keine Konsolenvariable. Der Befehl `pnpm unreal:volumes` passt deshalb vier Shader-Dateien der Unreal-Installation an: Die Strahlen laufen dann relativ zur Kamera statt zum Weltursprung.
+
+| # | Schritt |
+|:-:|---|
+| 1 | Editor schließen |
+| 2 | `pnpm unreal:volumes apply`. Liegt die Engine unter `C:\Program Files`, das Terminal *als Administrator* öffnen. Andere Engine: `--engine "<Ordner>"` |
+| 3 | Editor starten. Der erste Start übersetzt die Volumen-Shader neu und dauert länger |
+
+| Gut zu wissen | |
+|---|---|
+| Zurück zum Original | `pnpm unreal:volumes restore`, Stand ansehen mit `status` |
+| Gilt für | alle Projekte dieser Engine auf diesem Rechner, auch für gepackte Spiele, die dort gebaut werden |
+| Andere Rechner, Update der Engine | `apply` dort bzw. danach noch einmal |
+| Engine | 5.8.0 bis 5.8.4. Passen die Shader nicht, ändert der Befehl nichts und sagt es |
+| Nicht angepasst | Path Tracer, Hardware-Raytracing der Volumen, Umgebungsverdeckung, *Preshading* |
+| Geprüft | mit den Shadern von 5.8 auf einem Software-Renderer bis 20.000 km, noch nicht in Unreal |
+
+Ohne Anpassung: Effekte, die mit dem Schiff um die Welt fahren, als **Niagara** bauen, z. B. mit einem aus der VDB gerenderten Flipbook.
 
 ## Worauf achten
 

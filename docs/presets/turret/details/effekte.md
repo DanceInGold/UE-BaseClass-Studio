@@ -124,6 +124,6 @@ Bewegt wird der Effekt-Actor. Partikel im *Local Space* gehen mit, Partikel im *
 | Bildrate bricht bei hoher Feuerrate ein | Laufzeit kürzen, `MaxEffectActors` setzen |
 | Schiff ruckelt beim Auslösen | Kollision im Effekt-Actor auf *NoCollision* |
 | Effekt zittert beim Zurückfallen gegen das fahrende Schiff | behoben ab `tu_core` v17, Klasse neu erzeugen |
-| Volumen (VDB) sieht nur weit weg vom Ursprung nach groben Blöcken aus | Grenze von Unreal, nicht vom Turm. Dort Niagara statt VDB nehmen, siehe [Volumen weit weg vom Ursprung](../../_gemeinsam/effekte.md#volumen-weit-weg-vom-ursprung) |
+| Volumen (VDB) sieht nur weit weg vom Ursprung nach groben Blöcken aus | Grenze von Unreal, nicht vom Turm. `pnpm unreal:volumes apply` passt die Shader der Engine an, siehe [Volumen weit weg vom Ursprung](../../_gemeinsam/effekte.md#volumen-weit-weg-vom-ursprung) |
 | Effekt dreht mit Gier und Nick | `bEffectFallsBack` an, testen mit `bcs.Turret.FallBack on` |
 | Effekt nur bei jedem 2. oder 3. Auslösen | Klasse neu erzeugen, siehe [Mehrere Effekte an einer Mündung](ziele-und-ausloesen.md#mehrere-effekte-an-einer-mündung) |
