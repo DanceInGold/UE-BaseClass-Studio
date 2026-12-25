@@ -399,10 +399,10 @@ MAKERS = [
 ]
 
 
-def make(name, maker, folder, textures):
+def make(name, maker, folder, textures, variants=(0, 1)):
     """Builds one material. If the usual way does not compile, it tries the other one. Returns the problems."""
     problems = []
-    for variant in (0, 1):
+    for variant in variants:
         try:
             graph = Graph(name, folder, textures, variant)
             maker(graph)

@@ -49,6 +49,21 @@ def _write_stamp(stamp):
         json.dump(stamp, file, indent=1)
 
 
+def tell(text):
+    """A window with something that only Claude can repair."""
+    unreal.log_error('BCS Living World: not everything could be built:\n' + text)
+    unreal.EditorDialog.show_message('Lebendige Welt', 'Nicht alles konnte gebaut werden. Bitte diesen Text an Claude schicken:\n\n' + text[:3000], unreal.AppMsgType.OK)
+
+
+def once_more(names):
+    """Builds materials the other way after the log said that they do not compile."""
+    unreal.log_warning('BCS Living World: builds again in another way: ' + ', '.join(names))
+    for name, maker in materials.MAKERS:
+        if name in names:
+            materials.make(name, maker, FOLDERS['materials'], FOLDERS['textures'], (1,))
+    unreal.EditorAssetLibrary.save_directory(FOLDERS['materials'], only_if_is_dirty=True, recursive=True)
+
+
 def _chunks(items, size):
     items = list(items)
     return [items[i:i + size] for i in range(0, len(items), size)]
@@ -91,9 +106,7 @@ def run(force=False):
         task.enter_progress_frame(2, 'Lebendige Welt: Speichern')
         unreal.EditorAssetLibrary.save_directory(ROOT, only_if_is_dirty=True, recursive=True)
     if problems:
-        text = '\n'.join(problems)
-        unreal.log_error('BCS Living World: not everything could be built:\n' + text)
-        unreal.EditorDialog.show_message('Lebendige Welt', 'Nicht alles konnte gebaut werden. Bitte diesen Text an Claude schicken:\n\n' + text[:3000], unreal.AppMsgType.OK)
+        tell('\n'.join(problems))
     # Also after a problem: the next start shall not try the same again. The menu entry does.
     stamp = _read_stamp()
     stamp.update({part: wanted[part] for part in todo})

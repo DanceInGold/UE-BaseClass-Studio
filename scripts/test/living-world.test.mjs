@@ -84,3 +84,18 @@ test('Sonne, Wetter, Wellen und Städte rechnen richtig (C++ ohne Unreal)', { sk
   const result = spawnSync(binary, { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
+
+test('Fehler beim Übersetzen der Materialien werden im Log des Editors gefunden', (t) => {
+  const python3 = ['python3', 'python'].find((c) => spawnSync(c, ['--version']).status === 0);
+  if (!python3) return t.skip('kein Python');
+  const log = [
+    '[2026.12.25-23.20.01:123][  0]LogMaterial: Warning: [AssetLog] C:\\Spiel\\M_LW_Ocean.uasset: Failed to compile Material for platform PCD3D_SM6, Default Material will be used in game.',
+    "\t/Engine/Generated/Material.ush(3120,5-22):  error X3004: undeclared identifier 'Foo'",
+    '[2026.12.25-23.20.02:123][  1]LogTemp: something else',
+    '[2026.12.25-23.20.03:123][  2]LogMaterial: Warning: Failed to compile Material /Game/M_Other.M_Other for platform PCD3D_SM6',
+  ].join('\n');
+  const folder = join(root, 'plugin', 'BcsLivingWorld', 'Content', 'Python', 'bcs_living_world');
+  const code = 'import sys, json; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import watch; print(json.dumps(watch.failures(sys.argv[2])))';
+  const { stdout, stderr } = spawnSync(python3, ['-c', code, folder, log], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(stdout || 'null'), { M_LW_Ocean: ["/Engine/Generated/Material.ush(3120,5-22):  error X3004: undeclared identifier 'Foo'"] }, stderr);
+});

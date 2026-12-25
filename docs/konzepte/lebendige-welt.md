@@ -131,7 +131,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | Problem | Lösung |
 |---|---|
 | Nichts zu sehen | `bcs.LivingWorld.List`. Fehlen dort Modelle oder Materialien, im Editor *Tools › Lebendige Welt neu aufbauen* |
-| Meldung über ein Material beim ersten Start | Der Text steht im Output Log unter `BCS Living World`. Der Rest wird trotzdem gebaut |
+| Fenster *Nicht alles konnte gebaut werden* | Text kopieren und an Claude schicken. Er steht auch im Output Log unter `BCS Living World`, der Rest wird trotzdem gebaut |
 | Zu wenig Bilder pro Sekunde | Im Testfenster *Niedrig* oder *Mittel* wählen |
 | Schiff schwimmt neben den Wellen | `bcs.LivingWorld.SeaCheck` und die Ausgabe aufheben |
 | Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |
