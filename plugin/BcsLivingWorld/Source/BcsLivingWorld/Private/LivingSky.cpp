@@ -201,7 +201,7 @@ void ABcsLivingWorldActor::StartSky()
 	}
 	if (Clouds)
 	{
-		OldCloudMaterial = Clouds->Material;
+		OldCloudMaterial = Clouds->Material.LoadSynchronous();
 		Clouds->bUsePerSampleAtmosphericLightTransmittance = true;
 		if (CloudMaterial)
 		{
