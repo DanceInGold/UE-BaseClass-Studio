@@ -6,6 +6,9 @@ import { buildMatrixProject } from '../src/matrix.js';
 import { createClass } from '../src/rules.js';
 import { checkUhtRules, VERIFIED_UNITS } from '../src/uht.js';
 
+// Einmal für beide Prüfungen: Das Erzeugen aller Kombinationen dauert auf langsamen Runnern rund eine Minute
+const matrix = generateProject(catalog, buildMatrixProject(catalog));
+
 describe('UHT-Regeln: Einheiten', () => {
   it('lässt die mit UE 5.8 geprüften Einheiten durch', () => {
     for (const u of VERIFIED_UNITS) expect(checkUhtRules(`UPROPERTY(meta=(Units="${u}"))`)).toEqual([]);
@@ -48,9 +51,8 @@ describe('UHT-Regeln: Einheiten', () => {
   });
 
   it('findet in keiner Kombination der Testmatrix eine ungeprüfte Einheit', () => {
-    const r = generateProject(catalog, buildMatrixProject(catalog));
-    expect(r.issues.filter((i) => i.code === 'uht')).toEqual([]);
-    const used = new Set(r.files.flatMap((f) => [...f.content.matchAll(/Units="([^"]*)"/g)].map((m) => m[1])));
+    expect(matrix.issues.filter((i) => i.code === 'uht')).toEqual([]);
+    const used = new Set(matrix.files.flatMap((f) => [...f.content.matchAll(/Units="([^"]*)"/g)].map((m) => m[1])));
     expect([...used].sort()).toEqual([...VERIFIED_UNITS].sort());
   });
 });
@@ -64,7 +66,6 @@ describe('UHT-Regeln: Engine-Funktionen, die es in UE 5.8 nicht gibt', () => {
   });
 
   it('kommt in keiner Kombination der Testmatrix vor', () => {
-    const r = generateProject(catalog, buildMatrixProject(catalog));
-    expect(r.files.filter((f) => f.content.includes('IsMovable(')).map((f) => f.path)).toEqual([]);
+    expect(matrix.files.filter((f) => f.content.includes('IsMovable(')).map((f) => f.path)).toEqual([]);
   });
 });
