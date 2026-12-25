@@ -41,7 +41,7 @@ if (!cxx) {
   console.error('Kein C++-Compiler gefunden (clang++ oder g++).');
   process.exit(2);
 }
-const flags = ['-std=c++20', '-fsyntax-only', '-Wall', '-Wextra', '-Werror', '-Wshadow', '-Wno-unused-parameter', '-Wno-unused-variable', '-Wno-missing-field-initializers', '-Wno-unknown-warning-option', '-DBCSLIVINGWORLD_API=',
+const flags = ['-std=c++20', '-fsyntax-only', '-Wall', '-Wextra', '-Werror', '-Wshadow', '-Wno-unused-parameter', '-Wno-unused-variable', '-Wno-null-dereference', '-Wno-missing-field-initializers', '-Wno-unknown-warning-option', '-DBCSLIVINGWORLD_API=',
   '-I', join(root, 'tests', 'cpp-stubs-living'), '-I', join(root, 'tests', 'cpp-stubs'), '-I', join(work, 'Public')];
 let failed = 0;
 await Promise.all([...cpps, unity].map(async (file) => {

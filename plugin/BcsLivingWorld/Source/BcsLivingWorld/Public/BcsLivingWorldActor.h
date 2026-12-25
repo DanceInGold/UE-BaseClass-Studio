@@ -449,11 +449,9 @@ private:
 	double SunIntensity = 10.0;
 	double LastFog = -1.0;
 	double LastHaze = -1.0;
-	double NextCover = 0.0;
 	int32 CoverRow = 0;
 	TArray<float> CoverHeights;
 	FVector CoverCenter = FVector::ZeroVector;
-	double CoverYaw = 0.0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDirectionalLightComponent> Sun;
