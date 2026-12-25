@@ -55,3 +55,7 @@ Thumbs.db
 out/
 tests/matrix/Source/BcsMatrix/Matrix/
 tests/matrix/build.log
+
+# ---------- Lebendige Welt: rechnet pnpm living-world aus ----------
+plugin/BcsLivingWorld/Resources/models.bin
+plugin/BcsLivingWorld/Resources/textures.bin

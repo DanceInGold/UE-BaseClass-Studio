@@ -27,6 +27,7 @@ public:
 	void RegisterComponent() {}
 	bool IsRegistered() const { return false; }
 	void MarkRenderStateDirty() {}
+	void SetCanEverAffectNavigation(bool bRelevant) {}
 	virtual void ApplyWorldOffset(const FVector& InOffset, bool bWorldShift) {}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}
 	FActorComponentTickFunction PrimaryComponentTick;

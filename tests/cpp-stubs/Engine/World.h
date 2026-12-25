@@ -53,6 +53,9 @@ public:
 	float GetGravityZ() const { return -980.f; }
 	template <typename T>
 	T* SpawnActor(UClass* Class, const FTransform& Transform, const FActorSpawnParameters& Params = FActorSpawnParameters()) { return nullptr; }
+	float GetDeltaSeconds() const { return 0.f; }
+	template <typename T>
+	T* SpawnActor(const FActorSpawnParameters& Params = FActorSpawnParameters()) { return nullptr; }
 	template <typename T>
 	T* SpawnActor(const FVector& Location, const FRotator& Rotation, const FActorSpawnParameters& Params = FActorSpawnParameters()) { return nullptr; }
 	class APlayerController* GetFirstPlayerController() const { return nullptr; }

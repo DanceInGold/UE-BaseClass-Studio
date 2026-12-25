@@ -1,0 +1,44 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "BCS Living World",
+	"Description": "Prototype: day and night by the real position of the sun, weather with volumetric clouds, sea, forests, towns, harbours and animals around the ship.",
+	"Category": "Environment",
+	"CreatedBy": "UE BaseClass Studio",
+	"CreatedByURL": "https://github.com/DanceInGold/UE-BaseClass-Studio",
+	"DocsURL": "https://github.com/DanceInGold/UE-BaseClass-Studio/blob/main/docs/konzepte/lebendige-welt.md",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "BcsLivingWorld",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "BcsLivingWorldEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "Water",
+			"Enabled": true
+		},
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		},
+		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "EditorScriptingUtilities",
+			"Enabled": true
+		}
+	]
+}

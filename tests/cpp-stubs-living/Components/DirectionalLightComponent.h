@@ -1,0 +1,11 @@
+#pragma once
+#include "Components/LightComponent.h"
+class UDirectionalLightComponent : public ULightComponent
+{
+public:
+	uint32 bAtmosphereSunLight : 1 = 0;
+	int32 AtmosphereSunLightIndex = 0;
+	FLinearColor AtmosphereSunDiskColorScale;
+	uint32 bCastCloudShadows : 1 = 0;
+	uint32 bCastShadowsOnClouds : 1 = 0;
+};

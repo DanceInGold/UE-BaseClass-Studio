@@ -1,0 +1,613 @@
+#pragma once
+
+#include "Async/Future.h"
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Templates/SharedPointer.h"
+#include "TownPlanner.h"
+#include "UObject/ObjectKey.h"
+#include "BcsLivingWorldActor.generated.h"
+
+class AWaterBody;
+class SWidget;
+class UBcsLivingWaves;
+class UDirectionalLightComponent;
+class UExponentialHeightFogComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UPointLightComponent;
+class UPostProcessComponent;
+class UPrimitiveComponent;
+class UProceduralMeshComponent;
+class USkyAtmosphereComponent;
+class USkyLightComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UTexture2D;
+class UVolumetricCloudComponent;
+class UWaterWavesBase;
+
+UENUM(BlueprintType)
+enum class EBcsLivingWeather : uint8
+{
+	/** Follows place, season and time. */
+	Auto,
+	Clear,
+	Fair,
+	Cloudy,
+	Overcast,
+	Drizzle,
+	Rain,
+	Thunder,
+	Storm,
+	Fog,
+	Snow,
+	Dust
+};
+
+/** The weather around the ship right now, e.g. for gameplay and sounds. */
+USTRUCT(BlueprintType)
+struct BCSLIVINGWORLD_API FBcsLivingWeatherState
+{
+	GENERATED_BODY()
+
+	/** 0 blue sky, 1 closed. */
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float Clouds = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float Rain = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float Snow = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float Fog = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float Thunder = 0.f;
+
+	/** m/s */
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float WindSpeed = 0.f;
+
+	/** Where the wind blows to, length 1. */
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	FVector WindDirection = FVector(1.0, 0.0, 0.0);
+
+	/** Degrees Celsius. */
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float Temperature = 0.f;
+
+	/** Mean height of the highest third of all waves in m. */
+	UPROPERTY(BlueprintReadOnly, Category="Weather")
+	float WaveHeight = 0.f;
+};
+
+/** Functions of the world system of the project. Found by name, so the plugin works without its class. */
+struct FBcsWorldLink
+{
+	TWeakObjectPtr<AActor> Actor;
+	TWeakObjectPtr<UFunction> ToLatLon;
+	TWeakObjectPtr<UFunction> ToWorld;
+	TWeakObjectPtr<UFunction> Nearest;
+	TWeakObjectPtr<UFunction> Ground;
+	TWeakObjectPtr<UFunction> Land;
+	TWeakObjectPtr<UFunction> Ship;
+	TWeakObjectPtr<UFunction> Move;
+	TWeakObjectPtr<UFunction> Coast;
+};
+
+/** Plants on one piece of land of the world system. */
+struct FBcsForestPatch
+{
+	TWeakObjectPtr<UProceduralMeshComponent> Source;
+	FVector Corner = FVector::ZeroVector;
+	/** -1 as long as nothing stands there. */
+	int32 Tier = -1;
+	int32 WantedTier = -1;
+	int32 Revision = 0;
+	bool bGrass = false;
+	/** When the land disappeared. */
+	double GoneSince = -1.0;
+	int32 PlantCount = 0;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
+	TFuture<TSharedPtr<BcsLiving::FScatterResult>> Work;
+	bool bWorking = false;
+};
+
+/** A place of the settlement list. */
+struct FBcsSettlement
+{
+	FString Name;
+	double Latitude = 0.0;
+	double Longitude = 0.0;
+	double Population = 0.0;
+	int32 Style = 0;
+	bool bPort = false;
+};
+
+/** A town while it is being built and afterwards. */
+struct FBcsTown
+{
+	enum class EStage : uint8
+	{
+		FindShore,
+		Sample,
+		Plan,
+		Spawn,
+		Done,
+		Failed
+	};
+	FString Name;
+	uint64 Key = 0;
+	FVector Center = FVector::ZeroVector;
+	BcsLiving::FTownInput Input;
+	EStage Stage = EStage::FindShore;
+	int32 Cursor = 0;
+	double RetryAt = 0.0;
+	TSharedPtr<BcsLiving::FGroundGrid> Grid;
+	TFuture<TSharedPtr<BcsLiving::FTownPlan>> Work;
+	TSharedPtr<BcsLiving::FTownPlan> Result;
+	/** Transforms and custom data by mesh, on their way into the level. */
+	TArray<TArray<FTransform>> Transforms;
+	TArray<TArray<float>> Data;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> OldMeshes;
+	/** Ground heights at some places, to notice when finer land arrives. */
+	TArray<FVector> Checks;
+	double NextCheck = 0.0;
+};
+
+/** A boat that rides the waves. */
+struct FBcsBoat
+{
+	TWeakObjectPtr<UStaticMeshComponent> Mesh;
+	uint64 Town = 0;
+	FVector Location = FVector::ZeroVector;
+	double Yaw = 0.0;
+	double HalfLength = 500.0;
+	double HalfWidth = 180.0;
+	bool bSails = false;
+};
+
+struct FBcsBird
+{
+	double Radius = 3000.0;
+	double Height = 2000.0;
+	double Speed = 0.3;
+	double Phase = 0.0;
+	double Wobble = 0.0;
+	double Scale = 1.0;
+	int32 Side = 1;
+};
+
+struct FBcsFlock
+{
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Mesh;
+	TArray<FBcsBird> Birds;
+	double Age = 0.0;
+	double Until = 0.0;
+	double WingTime = 1.0;
+	double Glide = 0.5;
+};
+
+struct FBcsSeaAnimal
+{
+	/** Relative to the group: along its course and across. */
+	FVector2D Offset = FVector2D::ZeroVector;
+	double Phase = 0.0;
+	double Scale = 1.0;
+	double LastHeight = 0.0;
+};
+
+/** A family of dolphins or a whale. */
+struct FBcsPod
+{
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Mesh;
+	TArray<FBcsSeaAnimal> Animals;
+	bool bWhale = false;
+	bool bBreach = false;
+	FVector Location = FVector::ZeroVector;
+	double Yaw = 0.0;
+	double Speed = 400.0;
+	double Age = 0.0;
+	double Duration = 90.0;
+	int32 Blows = 0;
+};
+
+struct FBcsSplash
+{
+	FVector Location = FVector::ZeroVector;
+	double Start = 0.0;
+	double Duration = 1.0;
+	double Size = 1.0;
+	double Height = 1.0;
+	double Kind = 0.0;
+};
+
+/**
+ * Day and night, weather, sea, forests, towns and animals around the ship. A prototype in one actor: every part has its own .cpp and
+ * can move into a preset of its own later. Starts by itself, see UBcsLivingWorldSubsystem.
+ */
+UCLASS()
+class BCSLIVINGWORLD_API ABcsLivingWorldActor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ABcsLivingWorldActor();
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	static bool IsWorldSystem(const AActor* Actor);
+	static bool IsOcean(const AActor* Actor);
+
+	// Time
+
+	/** Game seconds per real second. 60: a day takes 24 minutes. 1: as long as in reality. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time", meta=(ClampMin="0"))
+	double TimeSpeed = 40.0;
+
+	/** Hour by the sun at the place of the ship when the game starts. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time", meta=(ClampMin="0", ClampMax="24"))
+	double StartHour = 9.5;
+
+	/** Day of the year when the game starts. 0: today. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time", meta=(ClampMin="0", ClampMax="366"))
+	int32 StartDay = 0;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Time")
+	void SetHour(double Hour);
+
+	UFUNCTION(BlueprintPure, Category="Living World|Time")
+	double GetHour() const { return Sky.SolarHour; }
+
+	/** Height of the sun above the horizon in degrees. */
+	UFUNCTION(BlueprintPure, Category="Living World|Time")
+	double GetSunHeight() const { return Sky.SunHeight; }
+
+	/** Where it is used without a world system. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time")
+	double DefaultLatitude = 53.9;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time")
+	double DefaultLongitude = 8.7;
+
+	// Weather
+
+	/** Seconds until new weather has arrived. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Weather", meta=(ClampMin="0.1", Units="s"))
+	double WeatherBlendTime = 7.0;
+
+	/** Strength of the color grading by weather, region and time of day. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Weather", meta=(ClampMin="0", ClampMax="1"))
+	float GradingStrength = 1.f;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Weather")
+	void SetWeather(EBcsLivingWeather NewWeather);
+
+	UFUNCTION(BlueprintPure, Category="Living World|Weather")
+	EBcsLivingWeather GetWeatherMode() const { return WeatherMode; }
+
+	UFUNCTION(BlueprintPure, Category="Living World|Weather")
+	FBcsLivingWeatherState GetWeatherState() const;
+
+	/** Lightning with thunder-light near the ship. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Weather")
+	void Strike();
+
+	// Sea
+
+	/** Draws the sea with its own surface and hands the same waves to the Water plugin. Off: the water of the level stays as it is. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea")
+	bool bReplaceOcean = true;
+
+	/** All waves larger or smaller. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
+	double WaveScale = 1.0;
+
+	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
+	UFUNCTION(BlueprintPure, Category="Living World|Sea")
+	double GetSeaHeight(FVector Location) const;
+
+	// Land
+
+	/** Trees stand this far around the ship. Beyond about a third of it, one model stands for a whole grove. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Land", meta=(ClampMin="50000", Units="cm"))
+	double ForestRadius = 1000000.0;
+
+	/** Towns are built when they are this near. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Land", meta=(ClampMin="50000", Units="cm"))
+	double TownRadius = 900000.0;
+
+	/** 0.25 thin to 2 very dense. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Land", meta=(ClampMin="0.25", ClampMax="2"))
+	double PlantDensity = 1.0;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Land")
+	void RebuildLand();
+
+	// Animals
+
+	/** Off: animals come only by command. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Animals")
+	bool bAnimalsVisit = true;
+
+	/** Optional blueprint actor for the blow and the splashes, instead of the built-in ones. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Animals")
+	TSubclassOf<AActor> SplashEffect;
+
+	/** Seconds until the splash actor is removed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Animals", meta=(ClampMin="0.1", Units="s"))
+	float SplashEffectLifeSpan = 6.f;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Animals")
+	void CallBirds();
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Animals")
+	void CallDolphins();
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Animals")
+	void CallWhale(bool bWithBreach = false);
+
+	// Tests
+
+	/** Switches everything on or off, e.g. to compare frame times. */
+	UFUNCTION(BlueprintCallable, Category="Living World")
+	void SetLivingWorldEnabled(bool bEnable);
+
+	UFUNCTION(BlueprintPure, Category="Living World")
+	bool IsLivingWorldEnabled() const { return bLivingEnabled; }
+
+	/** 0 low, 1 medium, 2 high, 3 very high: plants, clouds and rain. */
+	UFUNCTION(BlueprintCallable, Category="Living World")
+	void SetLivingQuality(int32 Quality);
+
+	/** Moves the ship to a place from the list of the test panel. */
+	UFUNCTION(BlueprintCallable, Category="Living World")
+	bool GoToRegion(const FString& Name);
+
+	/** Writes time, weather, sea, forests, towns and animals to the log. */
+	UFUNCTION(BlueprintCallable, Category="Living World")
+	void LogLivingWorld() const;
+
+	struct FRegion
+	{
+		const TCHAR* Name;
+		const TCHAR* Label;
+		double Latitude;
+		double Longitude;
+	};
+	static TConstArrayView<FRegion> GetRegions();
+	static ABcsLivingWorldActor* Find(const UWorld* World);
+	/** The lines of the test panel. */
+	TArray<FString> GetStatusLines() const;
+	void ToggleMenu();
+	/** Compares the drawn waves with what ships float on. */
+	void LogSeaCheck() const;
+
+private:
+	UPROPERTY(VisibleAnywhere, Category="Living World")
+	TObjectPtr<USceneComponent> SceneRoot;
+
+	// Shared, BcsLivingWorldActor.cpp
+	FBcsWorldLink Link;
+	FVector ShipLocation = FVector::ZeroVector;
+	FVector ShipVelocity = FVector::ZeroVector;
+	FVector CameraLocation = FVector::ZeroVector;
+	FRotator CameraRotation = FRotator::ZeroRotator;
+	TWeakObjectPtr<AActor> Ship;
+	double SeaLevel = 0.0;
+	double WorldWidth = 0.0;
+	double ShipLatitude = 0.0;
+	double ShipLongitude = 0.0;
+	bool bLivingEnabled = true;
+	int32 LivingQuality = 2;
+	double NextLinkSearch = 0.0;
+	BcsLiving::EBiome Biome = BcsLiving::EBiome::Atlantic;
+
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UObject>> LoadedAssets;
+
+	/** Where the materials count from: near the camera, on a grid that floats hold exactly. */
+	FVector GetMaterialOrigin() const;
+
+	/** Assets that are not there, reported once. */
+	TSet<FString> MissingAssets;
+
+	void FindWorldSystem();
+	void UpdateView(float DeltaSeconds);
+	bool ToLatLon(const FVector& Location, double& OutLatitude, double& OutLongitude) const;
+	bool ToWorld(double Latitude, double Longitude, FVector& OutLocation) const;
+	FVector ToNearest(const FVector& Location) const;
+	bool IsLand(const FVector& Location) const;
+	/** Height above the sea in cm and distance to the shore in cm. */
+	bool ReadGround(const FVector& Location, double& OutHeight, double& OutShore) const;
+	bool FindCoast(FVector& OutLocation) const;
+	AActor* AskForShip() const;
+	UStaticMesh* LoadMesh(const FString& Name);
+	UMaterialInterface* LoadMaterial(const FString& Name);
+	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
+	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material);
+	UInstancedStaticMeshComponent* AddInstances(const FString& MeshName, UMaterialInterface* Material, const FVector& Location, const TArray<FTransform>& Transforms, const TArray<float>* Data, int32 DataCount);
+
+	// Sky and weather, LivingSky.cpp
+	double UnixTime = 0.0;
+	BcsLiving::FSky Sky;
+	BcsLiving::FWeather Weather;
+	BcsLiving::FWeather WeatherTarget;
+	EBcsLivingWeather WeatherMode = EBcsLivingWeather::Auto;
+	double NextWeather = 0.0;
+	double Wetness = 0.0;
+	double SnowCover = 0.0;
+	FVector2D CloudShift = FVector2D::ZeroVector;
+	double FlashStart = -100.0;
+	double NextFlash = 0.0;
+	FVector FlashLocation = FVector::ZeroVector;
+	double SunIntensity = 10.0;
+	double LastFog = -1.0;
+	double LastHaze = -1.0;
+	double NextCover = 0.0;
+	int32 CoverRow = 0;
+	TArray<float> CoverHeights;
+	FVector CoverCenter = FVector::ZeroVector;
+	double CoverYaw = 0.0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDirectionalLightComponent> Sun;
+	UPROPERTY(Transient)
+	TObjectPtr<UDirectionalLightComponent> Moon;
+	UPROPERTY(Transient)
+	TObjectPtr<USkyLightComponent> SkyLight;
+	UPROPERTY(Transient)
+	TObjectPtr<USkyAtmosphereComponent> Atmosphere;
+	UPROPERTY(Transient)
+	TObjectPtr<UExponentialHeightFogComponent> HeightFog;
+	UPROPERTY(Transient)
+	TObjectPtr<UVolumetricCloudComponent> Clouds;
+	UPROPERTY(Transient)
+	TObjectPtr<UPostProcessComponent> Grading;
+	UPROPERTY(Transient)
+	TObjectPtr<UPointLightComponent> FlashLight;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> SkyDome;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> RainMesh;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Bolts;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> RainMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> BoltMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CoverTexture;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> OldCloudMaterial;
+
+	void StartSky();
+	void UpdateTime(float DeltaSeconds);
+	void UpdateWeather(float DeltaSeconds);
+	void UpdateLights();
+	void UpdateClouds(float DeltaSeconds);
+	void UpdateFog();
+	void UpdateGrading();
+	void UpdateRain(float DeltaSeconds);
+	void UpdateCover();
+	void UpdateLightning();
+	void ShowSky(bool bShow);
+
+	// Sea, LivingOcean.cpp
+	struct FSeaWave
+	{
+		FVector2D Vector = FVector2D::ZeroVector;
+		double Speed = 0.0;
+		double Amplitude = 0.0;
+		double Wanted = 0.0;
+	};
+	std::vector<BcsLiving::FWave> WaveShapes;
+	TArray<FSeaWave> SeaWaves;
+	double SeaWind = 6.0;
+	double SeaWindDirection = 0.0;
+	double Fetch = 200.0;
+	double NextFetch = 0.0;
+	double NextWaves = 0.0;
+	double SeaTime = 0.0;
+	double WaveHeight = 0.0;
+	FVector GridCenter = FVector::ZeroVector;
+	TArray<FVector4> Trail;
+	double ShipHalfLength = 1500.0;
+	double ShipHalfWidth = 400.0;
+	bool bSeaVisible = false;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> SeaMeshes;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SeaMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UBcsLivingWaves> WaveSource;
+	UPROPERTY(Transient)
+	TObjectPtr<UWaterWavesBase> SeaWaveAsset;
+	UPROPERTY(Transient)
+	TObjectPtr<UWaterWavesBase> OldWaves;
+	TWeakObjectPtr<AWaterBody> WaterBody;
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> HiddenWater;
+
+	void StartSea();
+	void UpdateSea(float DeltaSeconds);
+	void UpdateFetch();
+	void UpdateWaves(bool bNow);
+	void UpdateTrail();
+	void ShowSea(bool bShow);
+
+	// Forests and towns, LivingLand.cpp
+	TMap<TObjectKey<UProceduralMeshComponent>, FBcsForestPatch> Forests;
+	TArray<FBcsSettlement> Settlements;
+	TArray<TSharedPtr<FBcsTown>> Towns;
+	TArray<FBcsBoat> Boats;
+	double NextForest = 0.0;
+	double NextTowns = 0.0;
+	FVector BeamLocation = FVector::ZeroVector;
+	bool bBeam = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PlantMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> BuildingMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Beam;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> BeamMaterial;
+
+	void StartLand();
+	void LoadSettlements();
+	void UpdateForests();
+	void StartForest(FBcsForestPatch& Patch, UProceduralMeshComponent* Source, int32 Tier, bool bGrass);
+	bool FinishForest(FBcsForestPatch& Patch);
+	void UpdateTowns();
+	void CollectTowns();
+	void StepTown(FBcsTown& Town);
+	bool FindTownShore(const FVector& Start, FVector& OutShore) const;
+	void SpawnTown(FBcsTown& Town);
+	void RemoveTown(FBcsTown& Town);
+	void UpdateBoats(float DeltaSeconds);
+	void UpdateLandMaterials();
+	void ClearLand();
+
+	// Animals, LivingAnimals.cpp
+	TArray<FBcsFlock> Flocks;
+	TArray<FBcsPod> Pods;
+	TArray<FBcsSplash> Splashes;
+	double NextBirds = 12.0;
+	double NextPod = 45.0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> AnimalMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SplashMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> SplashMesh;
+
+	void StartAnimals();
+	void UpdateAnimals(float DeltaSeconds);
+	void UpdateFlocks(float DeltaSeconds);
+	void UpdatePods(float DeltaSeconds);
+	void UpdateSplashes();
+	void AddFlock(const FString& MeshName, int32 Count, double WingTime, double Glide, double Low, double High, double Wide);
+	void AddSplash(const FVector& Location, double Size, double Height, double Duration, double Kind);
+	bool FindOpenWater(double Distance, FVector& OutLocation) const;
+	void ClearAnimals();
+
+	// Test panel, LivingDebug.cpp
+	TSharedPtr<SWidget> Menu;
+	bool bMenuKeyBound = false;
+	void BindMenuKey();
+	void DrawLivingDebug() const;
+};

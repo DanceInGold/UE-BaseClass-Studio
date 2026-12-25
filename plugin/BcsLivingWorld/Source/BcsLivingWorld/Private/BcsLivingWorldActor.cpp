@@ -1,0 +1,480 @@
+#include "BcsLivingWorldActor.h"
+
+#include "BcsLivingWorldLog.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InputComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "UObject/UObjectGlobals.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/UnrealType.h"
+
+namespace BcsLivingLink
+{
+	// Parameters of the functions of the world system, in the order in which they are declared there
+	struct FToLatLon
+	{
+		FVector Location = FVector::ZeroVector;
+		double Latitude = 0.0;
+		double Longitude = 0.0;
+	};
+	struct FToWorld
+	{
+		double Latitude = 0.0;
+		double Longitude = 0.0;
+		FVector ReturnValue = FVector::ZeroVector;
+	};
+	struct FNearest
+	{
+		FVector Location = FVector::ZeroVector;
+		FVector ReturnValue = FVector::ZeroVector;
+	};
+	struct FGroundInfo
+	{
+		FVector Location = FVector::ZeroVector;
+		FVector Normal = FVector::ZeroVector;
+		float Slope = 0.f;
+		float ShoreDistance = 0.f;
+		float CliffShare = 0.f;
+	};
+	struct FGround
+	{
+		FVector Location = FVector::ZeroVector;
+		FGroundInfo OutGround;
+		bool bReturnValue = false;
+	};
+	struct FLand
+	{
+		FVector Location = FVector::ZeroVector;
+		bool bReturnValue = false;
+	};
+	struct FShip
+	{
+		AActor* ReturnValue = nullptr;
+	};
+	struct FMove
+	{
+		double Latitude = 0.0;
+		double Longitude = 0.0;
+		bool bReturnValue = false;
+	};
+	struct FCoast
+	{
+		FVector OutLocation = FVector::ZeroVector;
+		bool bReturnValue = false;
+	};
+
+	/** The function with this name, if its parameters look as expected. */
+	template <typename ParametersType>
+	UFunction* FindMatching(const AActor* Actor, const TCHAR* Name)
+	{
+		UFunction* Function = Actor ? Actor->FindFunction(FName(Name)) : nullptr;
+		if (!Function)
+		{
+			return nullptr;
+		}
+		const int32 Size = static_cast<int32>(sizeof(ParametersType));
+		if (Function->ParmsSize > Size || Function->ParmsSize + 8 <= Size)
+		{
+			UE_LOG(LogBcsLivingWorld, Warning, TEXT("%s of %s has other parameters than expected (%d instead of %d bytes) and is not used."), Name, *GetNameSafe(Actor), static_cast<int32>(Function->ParmsSize), Size);
+			return nullptr;
+		}
+		return Function;
+	}
+
+	template <typename ParametersType>
+	bool Call(const FBcsWorldLink& Link, const TWeakObjectPtr<UFunction>& Function, ParametersType& Parameters)
+	{
+		AActor* Actor = Link.Actor.Get();
+		UFunction* Target = Function.Get();
+		if (!Actor || !Target)
+		{
+			return false;
+		}
+		Actor->ProcessEvent(Target, &Parameters);
+		return true;
+	}
+}
+
+ABcsLivingWorldActor::ABcsLivingWorldActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	// After ship and world system have moved
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	SetRootComponent(SceneRoot);
+	SceneRoot->SetMobility(EComponentMobility::Movable);
+}
+
+bool ABcsLivingWorldActor::IsWorldSystem(const AActor* Actor)
+{
+	return Actor && Actor->FindFunction(FName(TEXT("WorldToLatLon"))) && Actor->FindFunction(FName(TEXT("GetGroundAt")));
+}
+
+bool ABcsLivingWorldActor::IsOcean(const AActor* Actor)
+{
+	for (const UClass* Class = Actor ? Actor->GetClass() : nullptr; Class; Class = Class->GetSuperClass())
+	{
+		if (Class->GetFName() == FName(TEXT("WaterBodyOcean")))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+ABcsLivingWorldActor* ABcsLivingWorldActor::Find(const UWorld* World)
+{
+	if (World)
+	{
+		for (TActorIterator<ABcsLivingWorldActor> It(const_cast<UWorld*>(World)); It; ++It)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+void ABcsLivingWorldActor::BeginPlay()
+{
+	Super::BeginPlay();
+	SetActorTransform(FTransform::Identity);
+	FindWorldSystem();
+	UpdateView(0.f);
+	if (!LoadMaterial(TEXT("M_LW_Foliage")))
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Models and materials are missing. Restart the editor or use Tools > Lebendige Welt neu aufbauen."));
+	}
+	StartSky();
+	StartSea();
+	StartLand();
+	StartAnimals();
+	LogLivingWorld();
+}
+
+void ABcsLivingWorldActor::BindMenuKey()
+{
+#if !UE_BUILD_SHIPPING
+	// Late, because the player may not be there yet when the level starts
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (bMenuKeyBound || !Player)
+	{
+		return;
+	}
+	bMenuKeyBound = true;
+	EnableInput(Player);
+	if (InputComponent)
+	{
+		InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &ABcsLivingWorldActor::ToggleMenu).bConsumeInput = false;
+	}
+#endif
+}
+
+void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (Menu.IsValid())
+	{
+		ToggleMenu();
+	}
+	ShowSea(false);
+	ClearLand();
+	ClearAnimals();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABcsLivingWorldActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Link.Actor.IsValid() && GetWorld()->GetTimeSeconds() > NextLinkSearch)
+	{
+		NextLinkSearch = GetWorld()->GetTimeSeconds() + 2.0;
+		FindWorldSystem();
+	}
+	UpdateView(DeltaSeconds);
+	BindMenuKey();
+	if (!bLivingEnabled)
+	{
+		return;
+	}
+	UpdateTime(DeltaSeconds);
+	UpdateWeather(DeltaSeconds);
+	UpdateLights();
+	UpdateClouds(DeltaSeconds);
+	UpdateFog();
+	UpdateGrading();
+	UpdateLightning();
+	UpdateRain(DeltaSeconds);
+	UpdateSea(DeltaSeconds);
+	UpdateForests();
+	UpdateTowns();
+	UpdateBoats(DeltaSeconds);
+	UpdateLandMaterials();
+	UpdateAnimals(DeltaSeconds);
+	DrawLivingDebug();
+}
+
+void ABcsLivingWorldActor::FindWorldSystem()
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* Actor = *It;
+		if (!IsWorldSystem(Actor))
+		{
+			continue;
+		}
+		Link.Actor = Actor;
+		Link.ToLatLon = BcsLivingLink::FindMatching<BcsLivingLink::FToLatLon>(Actor, TEXT("WorldToLatLon"));
+		Link.ToWorld = BcsLivingLink::FindMatching<BcsLivingLink::FToWorld>(Actor, TEXT("LatLonToWorld"));
+		Link.Nearest = BcsLivingLink::FindMatching<BcsLivingLink::FNearest>(Actor, TEXT("GetNearestLocation"));
+		Link.Ground = BcsLivingLink::FindMatching<BcsLivingLink::FGround>(Actor, TEXT("GetGroundAt"));
+		Link.Land = BcsLivingLink::FindMatching<BcsLivingLink::FLand>(Actor, TEXT("IsLandAt"));
+		Link.Ship = BcsLivingLink::FindMatching<BcsLivingLink::FShip>(Actor, TEXT("GetShip"));
+		Link.Move = BcsLivingLink::FindMatching<BcsLivingLink::FMove>(Actor, TEXT("MoveShipTo"));
+		Link.Coast = BcsLivingLink::FindMatching<BcsLivingLink::FCoast>(Actor, TEXT("FindNearestCoast"));
+		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
+		{
+			SeaLevel = Level->GetPropertyValue_InContainer(Actor);
+		}
+		else if (const FFloatProperty* LevelFloat = FindFProperty<FFloatProperty>(Actor->GetClass(), TEXT("SeaLevel")))
+		{
+			SeaLevel = LevelFloat->GetPropertyValue_InContainer(Actor);
+		}
+		FVector East = FVector::ZeroVector;
+		FVector West = FVector::ZeroVector;
+		if (ToWorld(0.0, 90.0, East) && ToWorld(0.0, -90.0, West))
+		{
+			WorldWidth = (East.Y - West.Y) * 2.0;
+		}
+		return;
+	}
+	// Without a world system the level is one place, the sea lies where the water body is
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (IsOcean(*It))
+		{
+			SeaLevel = It->GetActorLocation().Z;
+			return;
+		}
+	}
+}
+
+void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
+{
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (Player && Player->PlayerCameraManager)
+	{
+		CameraLocation = Player->PlayerCameraManager->GetCameraLocation();
+		CameraRotation = Player->PlayerCameraManager->GetCameraRotation();
+	}
+	AActor* Found = AskForShip();
+	if (!Found && Player)
+	{
+		Found = Player->GetPawn();
+	}
+	const FVector Before = ShipLocation;
+	const bool bSame = Found && Found == Ship.Get();
+	Ship = Found;
+	ShipLocation = Found ? Found->GetActorLocation() : CameraLocation;
+	if (bSame && DeltaSeconds > KINDA_SMALL_NUMBER)
+	{
+		const FVector Velocity = (ShipLocation - Before) / DeltaSeconds;
+		// A jump over the map is no speed
+		ShipVelocity = Velocity.SizeSquared() < FMath::Square(20000.0) ? FMath::Lerp(ShipVelocity, Velocity, FMath::Min(1.0, DeltaSeconds * 3.0)) : FVector::ZeroVector;
+	}
+	if (!ToLatLon(ShipLocation, ShipLatitude, ShipLongitude))
+	{
+		ShipLatitude = DefaultLatitude;
+		ShipLongitude = DefaultLongitude;
+	}
+	Biome = BcsLiving::BiomeAt(ShipLatitude, ShipLongitude);
+}
+
+bool ABcsLivingWorldActor::ToLatLon(const FVector& Location, double& OutLatitude, double& OutLongitude) const
+{
+	BcsLivingLink::FToLatLon Parameters;
+	Parameters.Location = Location;
+	if (!BcsLivingLink::Call(Link, Link.ToLatLon, Parameters))
+	{
+		return false;
+	}
+	OutLatitude = Parameters.Latitude;
+	OutLongitude = Parameters.Longitude;
+	return true;
+}
+
+bool ABcsLivingWorldActor::ToWorld(double Latitude, double Longitude, FVector& OutLocation) const
+{
+	BcsLivingLink::FToWorld Parameters;
+	Parameters.Latitude = Latitude;
+	Parameters.Longitude = Longitude;
+	if (!BcsLivingLink::Call(Link, Link.ToWorld, Parameters))
+	{
+		return false;
+	}
+	OutLocation = Parameters.ReturnValue;
+	return true;
+}
+
+FVector ABcsLivingWorldActor::ToNearest(const FVector& Location) const
+{
+	BcsLivingLink::FNearest Parameters;
+	Parameters.Location = Location;
+	return BcsLivingLink::Call(Link, Link.Nearest, Parameters) ? Parameters.ReturnValue : Location;
+}
+
+bool ABcsLivingWorldActor::IsLand(const FVector& Location) const
+{
+	BcsLivingLink::FLand Parameters;
+	Parameters.Location = Location;
+	return BcsLivingLink::Call(Link, Link.Land, Parameters) && Parameters.bReturnValue;
+}
+
+bool ABcsLivingWorldActor::ReadGround(const FVector& Location, double& OutHeight, double& OutShore) const
+{
+	BcsLivingLink::FGround Parameters;
+	Parameters.Location = Location;
+	if (!BcsLivingLink::Call(Link, Link.Ground, Parameters) || !Parameters.bReturnValue)
+	{
+		return false;
+	}
+	OutHeight = Parameters.OutGround.Location.Z - SeaLevel;
+	OutShore = Parameters.OutGround.ShoreDistance;
+	return true;
+}
+
+bool ABcsLivingWorldActor::FindCoast(FVector& OutLocation) const
+{
+	BcsLivingLink::FCoast Parameters;
+	if (!BcsLivingLink::Call(Link, Link.Coast, Parameters) || !Parameters.bReturnValue)
+	{
+		return false;
+	}
+	OutLocation = Parameters.OutLocation;
+	return true;
+}
+
+AActor* ABcsLivingWorldActor::AskForShip() const
+{
+	BcsLivingLink::FShip Parameters;
+	return BcsLivingLink::Call(Link, Link.Ship, Parameters) ? Parameters.ReturnValue : nullptr;
+}
+
+UStaticMesh* ABcsLivingWorldActor::LoadMesh(const FString& Name)
+{
+	if (const TObjectPtr<UObject>* Known = LoadedAssets.Find(Name))
+	{
+		return Cast<UStaticMesh>(Known->Get());
+	}
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/BcsLivingWorld/Generated/Meshes/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Mesh && !MissingAssets.Contains(Name))
+	{
+		MissingAssets.Add(Name);
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Model %s is missing."), *Name);
+	}
+	LoadedAssets.Add(Name, Mesh);
+	return Mesh;
+}
+
+UMaterialInterface* ABcsLivingWorldActor::LoadMaterial(const FString& Name)
+{
+	if (const TObjectPtr<UObject>* Known = LoadedAssets.Find(Name))
+	{
+		return Cast<UMaterialInterface>(Known->Get());
+	}
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/BcsLivingWorld/Generated/Materials/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Material && !MissingAssets.Contains(Name))
+	{
+		MissingAssets.Add(Name);
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Material %s is missing."), *Name);
+	}
+	LoadedAssets.Add(Name, Material);
+	return Material;
+}
+
+UMaterialInstanceDynamic* ABcsLivingWorldActor::MakeMaterial(const FString& Name)
+{
+	UMaterialInterface* Material = LoadMaterial(Name);
+	return Material ? UMaterialInstanceDynamic::Create(Material, this) : nullptr;
+}
+
+UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material)
+{
+	UStaticMesh* Mesh = LoadMesh(MeshName);
+	if (!Mesh || !Material)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	Component->SetMobility(EComponentMobility::Movable);
+	Component->SetupAttachment(SceneRoot);
+	Component->SetStaticMesh(Mesh);
+	Component->SetMaterial(0, Material);
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->SetGenerateOverlapEvents(false);
+	Component->SetCanEverAffectNavigation(false);
+	Component->SetCastShadow(false);
+	Component->bReceivesDecals = false;
+	Component->RegisterComponent();
+	return Component;
+}
+
+UInstancedStaticMeshComponent* ABcsLivingWorldActor::AddInstances(const FString& MeshName, UMaterialInterface* Material, const FVector& Location, const TArray<FTransform>& Transforms, const TArray<float>* Data, int32 DataCount)
+{
+	UStaticMesh* Mesh = LoadMesh(MeshName);
+	if (!Mesh || !Material || Transforms.Num() == 0)
+	{
+		return nullptr;
+	}
+	UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(this, NAME_None, RF_Transient);
+	Component->SetMobility(EComponentMobility::Movable);
+	Component->SetupAttachment(SceneRoot);
+	Component->SetWorldLocation(Location);
+	Component->SetStaticMesh(Mesh);
+	Component->SetMaterial(0, Material);
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->SetGenerateOverlapEvents(false);
+	Component->SetCanEverAffectNavigation(false);
+	Component->bReceivesDecals = false;
+	Component->NumCustomDataFloats = DataCount;
+	Component->AddInstances(Transforms, false);
+	if (Data && DataCount > 0 && Data->Num() == Transforms.Num() * DataCount)
+	{
+		Component->PerInstanceSMCustomData = *Data;
+	}
+	return Component;
+}
+
+void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
+{
+	if (bLivingEnabled == bEnable)
+	{
+		return;
+	}
+	bLivingEnabled = bEnable;
+	ShowSky(bEnable);
+	ShowSea(bEnable && bReplaceOcean);
+	if (!bEnable)
+	{
+		ClearLand();
+		ClearAnimals();
+	}
+	NextForest = NextTowns = 0.0;
+}
+
+void ABcsLivingWorldActor::SetLivingQuality(int32 Quality)
+{
+	LivingQuality = FMath::Clamp(Quality, 0, 3);
+	const double Density[] = { 0.4, 0.7, 1.0, 1.5 };
+	const double Radius[] = { 350000.0, 600000.0, 1000000.0, 1400000.0 };
+	PlantDensity = Density[LivingQuality];
+	ForestRadius = Radius[LivingQuality];
+	RebuildLand();
+}
