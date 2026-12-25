@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "detection",
   "label": "Erfassungssystem",
   "beschreibung": "Führt eine Liste der Actors in Reichweite, gefiltert nach Tag oder Klasse und nach Entfernung sortiert, wählt einen davon aus und gibt Liste, Auswahl und Status aus. Anzeigen, Terminals oder das Turmsystem lesen die Ausgabe.",

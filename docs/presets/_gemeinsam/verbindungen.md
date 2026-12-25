@@ -61,6 +61,7 @@ flowchart LR
 | Weltsystem | Flughafen | Schiff des Spielers für zufällige Flüge | nichts nötig, `FlightClass` an der [Nebenbasis](../airport/details/zufaellige-fluege.md) |
 | Lebenspunkte | Schiffs-KI | `HealthRatio`, `bDead`: Flucht und Ende | `HealthField`, `DeadField` |
 | Erfassungssystem | Schiffs-KI | `SelectedTarget` als Ziel | `TargetSource`, `SelectedField` |
+| Lebenspunkte | Erfassungssystem | `bDead`: wird [nicht mehr erfasst](../detection/details/ausgabe-und-auswahl.md#zerstörte-actors) | `bIgnoreDestroyed`, `DestroyedField` |
 | Lebenspunkte | Spawner | `bDead`: zählt nicht mehr als lebend | `DeadValue` |
 | Schaden bei Berührung | Lebenspunkte | getroffenes Teil und Basisschaden über `IBcsContactDamageReceiver` | `TargetTags` an der [Komponente](../contact_damage/README.md) |
 | Weltsystem | dein Blueprint | Zone betreten oder verlassen | Events `OnZoneEntered`, `OnZoneLeft` ([Zonen](../world/details/zonen.md)) |

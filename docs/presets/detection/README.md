@@ -11,6 +11,7 @@
 ## Was es macht
 
 - **Erfassen:** Actors im `ScanRadius`, gefiltert nach Tag, Klasse oder beidem, ohne den eigenen Besitzer.
+- **Zerstörte fallen weg:** Meldet die Lebenspunkte-Component eines Actors `bDead`, wird er nicht mehr erfasst, auch wenn er gewählt war ([mehr](details/ausgabe-und-auswahl.md#zerstörte-actors)).
 - **Liste:** nächster zuerst, höchstens `MaxEntries`, fertig zum Anzeigen.
 - **Auswahl:** automatisch der nächste oder von Hand gewählt, bis er die Reichweite verlässt.
 - **Extras:** Freund-Feind-Kennung, Abtastwinkel, Störbarkeit.
@@ -22,6 +23,7 @@
 flowchart LR
     W((Welt)) --> F["Ziele finden<br/>Tag / Klasse, Radius"]
     F --> L["Liste und Auswahl<br/>nächster zuerst"]
+    X[Zerstört, bDead] -. fällt weg .-> F
     F --> C[Kontakte zählen]
     F --> I[Freund-Feind]
     J[Störung] -. leer .-> L
@@ -34,7 +36,7 @@ flowchart LR
     classDef warn fill:#fef3c7,stroke:#f59e0b,color:#78350f
     class F,L,C,I s
     class D,E out
-    class J,S warn
+    class J,S,X warn
 ```
 
 `DetectionStatus` ist `Offline`, `Jammed`, `Searching`, `Detected` oder `Tracking`. Felder, Auswahlregeln und Zustände: [Ausgabe und Auswahl](details/ausgabe-und-auswahl.md).
@@ -51,12 +53,13 @@ flowchart LR
     me -. "ContactCount …" .-> disp[📟 Anzeige]
     me -. Werte .-> val[🪟 Werteliste]
     pow[⚡ Energie] -. PowerDraw .-> me
+    hp[❤️ Lebenspunkte] -- "bDead: fällt weg" --> me
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class tur,term,map partner
+    class tur,term,map,hp partner
     class disp,val,pow optional
 ```
 
@@ -66,6 +69,7 @@ flowchart LR
 | [🧠 KI für Schiffe](../ship_ai/README.md) | nimmt die Auswahl als Ziel | `TargetTag`, `ScanRadius` am Gegner ([mehr](../ship_ai/details/einrichten.md#5-gegner-sollen-auslösen)) |
 | [🖥️ Terminal](../terminal/README.md) | zeigt die Liste, setzt die Auswahl zurück | `bSyncDetection`, `ContactListField` |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kontaktkarte zeichnet die Liste, Werteliste zeigt Zahlen | – |
+| [❤️ Lebenspunkte](../health/README.md) | Component am Ziel. Meldet es `bDead`, wird der Actor nicht mehr erfasst | `bCritical` an der Zone, `bIgnoreDestroyed` hier |
 | [📟 Anzeige](../display/README.md) | Werte in Textfelder | Quelle in der App |
 | [⚡ Energie](../power/README.md) | Last über `PowerDraw` der Systembasis | `PowerDraw` |
 
@@ -73,7 +77,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Ziele finden** `finder` | ✓ | allgemeiner Baustein: `TargetTag` und/oder `TargetClass`, `ScanRadius`, `ScanInterval` |
+| **Ziele finden** `finder` | ✓ | allgemeiner Baustein: `TargetTag` und/oder `TargetClass`, `ScanRadius`, `ScanInterval`, `bIgnoreDestroyed`, `IsTargetDestroyed` |
 | **Kontakte erfassen** `e_contacts` | ✓ | `ContactCount`, `NearestDistance` |
 | **Erfassungsliste und Auswahl** `e_list` | ✓ | `DetectedActors`, `SelectedTarget`, `DetectionStatus`, `SelectTarget`, `SelectNext`, `ClearSelection`, Event `OnSelectedTargetChanged` |
 | **Freund-Feind-Kennung** `e_iff` | | `FriendlyTag`, `HostileCount` |
@@ -90,6 +94,7 @@ Dazu in der Standardauswahl die Systembasis *Zustand* und *Energiebedarf* ([Baus
 | Reichweite | `ScanRadius` (8000 cm) | *Targeting* |
 | was erfasst wird | `TargetTag` („Enemy“) am Ziel, oder `TargetClass` (Haken *Nach Klasse filtern* in der App) | *Targeting* |
 | wie oft gesucht wird | `ScanInterval` (0,5 s) | *Targeting* |
+| Zerstörte Actors trotzdem erfassen | `bIgnoreDestroyed` aus (Standard: an) | *Targeting* |
 | Länge der Liste | `MaxEntries` (16) | *Detection* |
 | nicht automatisch den nächsten wählen | `bAutoSelect` aus | *Detection* |
 | eigene Actors als freundlich | `FriendlyTag` („Friendly“) | *Detection* |
@@ -100,7 +105,7 @@ Dazu in der Standardauswahl die Systembasis *Zustand* und *Energiebedarf* ([Baus
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Detection.List [Filter]` | Status, Auswahl, Liste mit Abständen |
+| `bcs.Detection.List [Filter]` | Status, Auswahl, Liste mit Abständen, Zahl der weggelassenen zerstörten Actors |
 | `bcs.Detection.Select <Name> [Filter]` | Kontakt wählen, dessen Name den Text enthält |
 | `bcs.Detection.Next [Filter]` | nächster Eintrag |
 | `bcs.Detection.Clear [Filter]` | Handauswahl frei |

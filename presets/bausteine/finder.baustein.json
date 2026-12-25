@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "finder",
   "label": "Ziele finden",
-  "beschreibung": "Sucht in festem Abstand Actors im Radius, gefiltert nach Tag und/oder Klasse, und sortiert sie nach Entfernung. Tags kommen aus der Workspace-Analyse, die Klasse stellt man im Details-Panel ein.",
+  "beschreibung": "Sucht in festem Abstand Actors im Radius, gefiltert nach Tag und/oder Klasse, und sortiert sie nach Entfernung. Tags kommen aus der Workspace-Analyse, die Klasse stellt man im Details-Panel ein. Zerstörte Actors (Lebenspunkte melden bDead) werden nicht mehr gefunden.",
   "gruppe": "allgemein",
   "reihenfolge": 10,
   "multiplayer": {
@@ -52,21 +52,26 @@
       "Engine/World.h",
       "EngineUtils.h",
       "Kismet/GameplayStatics.h",
-      "TimerManager.h"
+      "TimerManager.h",
+      "UObject/UnrealType.h"
     ],
     "publicProperties": [
       "{{#if flag.finder.useTag}}UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\")\nFName TargetTag = TEXT(\"{{param.tag}}\");{{/if}}",
       "{{#if flag.finder.useClass}}/** Only actors of this class (and subclasses). Nothing is found while it is empty. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\")\nTSubclassOf<AActor> TargetClass;{{/if}}",
       "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat ScanRadius = {{param.radius}};",
-      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Targeting\", meta=(ClampMin=\"0.05\", Units=\"s\"))\nfloat ScanInterval = {{param.interval}};"
+      "UPROPERTY(EditAnywhere, BlueprintReadOnly, Category=\"Targeting\", meta=(ClampMin=\"0.05\", Units=\"s\"))\nfloat ScanInterval = {{param.interval}};",
+      "/** Actors whose health component reports destroyed are not found any more, and a found one is dropped with the next scan. Repaired, they are found again. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\")\nbool bIgnoreDestroyed = true;",
+      "/** Bool of the actor or one of its components that means destroyed. bDead is the one of the health component. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Targeting\", AdvancedDisplay)\nFName DestroyedField = TEXT(\"bDead\");"
     ],
     "publicFunctions": [
       "/** The selected target. Without a detection list this is the nearest one. */\nUFUNCTION(BlueprintPure, Category=\"Targeting\")\nAActor* GetBestTarget() const;",
-      "/** The nearest target found, regardless of any selection. */\nUFUNCTION(BlueprintPure, Category=\"Targeting\")\nAActor* GetNearestTarget() const;"
+      "/** The nearest target found, regardless of any selection. */\nUFUNCTION(BlueprintPure, Category=\"Targeting\")\nAActor* GetNearestTarget() const;",
+      "/** True if the actor or one of its components reports destroyed (DestroyedField). False without a health component. */\nUFUNCTION(BlueprintPure, Category=\"Targeting\")\nbool IsTargetDestroyed(const AActor* Actor) const;"
     ],
     "protectedProperties": [
       "TArray<TWeakObjectPtr<AActor>> Targets;",
-      "FTimerHandle ScanTimer;"
+      "FTimerHandle ScanTimer;",
+      "/** Actors in range the last scan left out because they are destroyed. */\nint32 IgnoredDestroyed = 0;"
     ],
     "protectedFunctions": [
       "void ScanForTargets();"
@@ -75,7 +80,8 @@
       "GetWorld()->GetTimerManager().SetTimer(ScanTimer, this, &ThisClass::ScanForTargets, ScanInterval, true, 0.f);"
     ],
     "definitions": [
-      "void {{Class}}::ScanForTargets()\n{\n\tif (!IsBcsEnabled())\n\t{\n\t\treturn;\n\t}\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn; // only the server searches\n\t}\n{{/if}}\t// For very large scenes replace this with an overlap query or a registry subsystem\n\tconst AActor* Self = {{Owner}};\n\tTArray<AActor*> Found;\n{{#if flag.finder.useClass}}\tif (TargetClass.Get())\n\t{\n\t\tfor (TActorIterator<AActor> It(GetWorld(), TargetClass); It; ++It)\n\t\t{\n{{#if flag.finder.useTag}}\t\t\tif (It->ActorHasTag(TargetTag))\n\t\t\t{\n\t\t\t\tFound.Add(*It);\n\t\t\t}\n{{else}}\t\t\tFound.Add(*It);\n{{/if}}\t\t}\n\t}\n{{else}}{{#if flag.finder.useTag}}\tUGameplayStatics::GetAllActorsWithTag(this, TargetTag, Found);\n{{else}}\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tFound.Add(*It);\n\t}\n{{/if}}{{/if}}\n\tconst FVector Origin = {{Location}};\n\tTargets.Reset();\n\tfor (AActor* Actor : Found)\n\t{\n\t\tif (Actor && Actor != Self && FVector::DistSquared(Origin, Actor->GetActorLocation()) <= FMath::Square(ScanRadius))\n\t\t{\n\t\t\tTargets.Add(Actor);\n\t\t}\n\t}\n\n\t// Nearest first\n\tTargets.Sort([Origin](const TWeakObjectPtr<AActor>& A, const TWeakObjectPtr<AActor>& B)\n\t{\n\t\treturn FVector::DistSquared(Origin, A->GetActorLocation()) < FVector::DistSquared(Origin, B->GetActorLocation());\n\t});\n{{#if has.e_list}}\tRefreshDetection();\n{{/if}}}",
+      "void {{Class}}::ScanForTargets()\n{\n\tif (!IsBcsEnabled())\n\t{\n\t\treturn;\n\t}\n{{#if has.rep}}\tif (!{{HasAuthority}})\n\t{\n\t\treturn; // only the server searches\n\t}\n{{/if}}\t// For very large scenes replace this with an overlap query or a registry subsystem\n\tconst AActor* Self = {{Owner}};\n\tTArray<AActor*> Found;\n{{#if flag.finder.useClass}}\tif (TargetClass.Get())\n\t{\n\t\tfor (TActorIterator<AActor> It(GetWorld(), TargetClass); It; ++It)\n\t\t{\n{{#if flag.finder.useTag}}\t\t\tif (It->ActorHasTag(TargetTag))\n\t\t\t{\n\t\t\t\tFound.Add(*It);\n\t\t\t}\n{{else}}\t\t\tFound.Add(*It);\n{{/if}}\t\t}\n\t}\n{{else}}{{#if flag.finder.useTag}}\tUGameplayStatics::GetAllActorsWithTag(this, TargetTag, Found);\n{{else}}\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tFound.Add(*It);\n\t}\n{{/if}}{{/if}}\n\tconst FVector Origin = {{Location}};\n\tTargets.Reset();\n\tIgnoredDestroyed = 0;\n\tfor (AActor* Actor : Found)\n\t{\n\t\tif (Actor && Actor != Self && FVector::DistSquared(Origin, Actor->GetActorLocation()) <= FMath::Square(ScanRadius))\n\t\t{\n\t\t\tif (bIgnoreDestroyed && IsTargetDestroyed(Actor))\n\t\t\t{\n\t\t\t\t++IgnoredDestroyed;\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tTargets.Add(Actor);\n\t\t}\n\t}\n\n\t// Nearest first\n\tTargets.Sort([Origin](const TWeakObjectPtr<AActor>& A, const TWeakObjectPtr<AActor>& B)\n\t{\n\t\treturn FVector::DistSquared(Origin, A->GetActorLocation()) < FVector::DistSquared(Origin, B->GetActorLocation());\n\t});\n{{#if has.e_list}}\tRefreshDetection();\n{{/if}}}",
+      "bool {{Class}}::IsTargetDestroyed(const AActor* Actor) const\n{\n\tif (!Actor || DestroyedField.IsNone())\n\t{\n\t\treturn false;\n\t}\n\tconst FBoolProperty* ActorField = FindFProperty<FBoolProperty>(Actor->GetClass(), DestroyedField);\n\tif (ActorField && ActorField->GetPropertyValue_InContainer(Actor))\n\t{\n\t\treturn true;\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(Actor);\n\tfor (const UActorComponent* Component : Components)\n\t{\n\t\tconst FBoolProperty* Field = Component ? FindFProperty<FBoolProperty>(Component->GetClass(), DestroyedField) : nullptr;\n\t\tif (Field && Field->GetPropertyValue_InContainer(Component))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
       "AActor* {{Class}}::GetBestTarget() const\n{\n{{#if has.e_list}}\treturn GetSelectedTarget();{{else}}\treturn GetNearestTarget();{{/if}}\n}",
       "AActor* {{Class}}::GetNearestTarget() const\n{\n\t// Targets are sorted by distance, so the first valid entry is the nearest\n\tfor (const TWeakObjectPtr<AActor>& Target : Targets)\n\t{\n\t\tif (AActor* Actor = Target.Get())\n\t\t{\n\t\t\treturn Actor;\n\t\t}\n\t}\n\treturn nullptr;\n}"
     ]
