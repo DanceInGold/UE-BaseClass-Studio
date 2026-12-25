@@ -14,6 +14,7 @@ Die Phase ergibt sich aus der Etappe, in der das Flugzeug gerade ist (`GetCurren
 | `Approach` | Etappen nach dem Reiseflug bis zur ersten mit *Bahnachse* |
 | `Landing` | ab der ersten Etappe mit *Bahnachse* bis zum Aufsetzen |
 | `Rollout` | Boden-Etappen am Ende |
+| `Crashing` / `Crashed` | [Absturz](absturz.md): fällt / Wrack. Keine Etappe mehr, `OnFlightFinished` kommt nicht |
 | `Landed` / `Departed` | fertig, `OnFlightFinished`, nach `DestroyDelay` weg, wenn `bDestroyWhenDone` |
 
 Höhe und Tempo kommen in jeder Phase aus den glatten Kurven des [Flugprofils](flugprofil.md#wie-das-flugzeug-fliegt), es gibt keine Grenzwerte dafür.

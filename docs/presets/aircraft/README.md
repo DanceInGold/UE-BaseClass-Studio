@@ -18,6 +18,7 @@
 - **Gerade aufsetzen:** liest vor dem Anflug die Ziellandebahn neu ein und lenkt auf die verlängerte Bahnachse ein. Zu weit daneben: Durchstarten.
 - **Ziel generisch:** Der Zielflughafen ist ein beliebiger Actor. Mit [Flughafen](../airport/README.md)-Component landet es auf einer Bahn, sonst am Actor.
 - **Warenimport und -export:** startet auf Wunsch in der Luft oder fliegt weg, ohne zu landen.
+- **Abstürzen:** Ist eine kritische Zone der [Lebenspunkte](../health/README.md) zerstört, geht die Flugbahn aus und es fällt mit seinem Schwung herunter ([mehr](details/absturz.md)).
 - **Drei Wege zu starten:** [Tower-Terminal](../terminal_content/details/tower.md), Blueprint (`FlyFromTo`, `StartFlight`) oder *Route* im Details-Panel mit `bStartOnBeginPlay`.
 
 ## So funktioniert es
@@ -45,13 +46,14 @@ flowchart LR
     tw[🪟 Terminal-Inhalt<br/>Tower] -- "spawnt,<br/>Flugplan" --> me
     me -- Statusdaten --> li[🪟 Terminal-Inhalt<br/>Flugzeugliste]
     me -- "Phase, Landebahn" --> fx[✨ Effekt-Komponente]
+    hp[❤️ Lebenspunkte] -- "bDead: Absturz" --> me
     me -. "Speed, Altitude, Phase" .-> any[Werteliste, Anzeigen]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class ap,tw,li,fx partner
+    class ap,tw,li,fx,hp partner
     class any optional
 ```
 
@@ -61,12 +63,14 @@ flowchart LR
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) *Tower* | spawnt das Flugzeug auf der Startbahn und übergibt den Flugplan über `IBcsAircraft` | `AircraftClass` im Tower |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) [*Flugzeugliste*](../terminal_content/details/flugzeugliste.md) | listet jedes aktive Flugzeug und liest seine Statusdaten über `IBcsAircraft` | `AircraftName` |
 | [✨ Effekt-Komponente](../effect/README.md) | Flugphase und Bahn lösen Effekte und Klappen am Flughafen aus | nichts am Flugzeug, `Triggers` an der Komponente |
+| [❤️ Lebenspunkte](../health/README.md) | Component am Flugzeug. Meldet es `bDead`, stürzt das Flugzeug ab | `bCritical` an der Zone, `DestroyOwnerAfter` auf −1 lassen |
 
 ## Bausteine
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Flugzeug: Flugphasen** `ac_core` | ✓ | Graph *Flugprofil* in der App, `FlightRoot`, Schalter, `FlightStages`, `FlightSpeeds`, *Turn*, *Vertical*, *Landing*, *Route*, `GetCurrentStageName`, Event `OnFlightStageChanged`, `StartFlight`, `FlyFromTo`, `StartConfiguredFlight`, `AbortFlight`, `GetFlightPhase`, `GetFlightStatus`, `AircraftName`, `FlightNumber`, `PickRunway`, Events `OnFlightPhaseChanged`, `OnFlightFinished`, Ausgaben `Speed`, `Altitude`, `Phase`. Mit einem [Weltsystem](../world/README.md) wandern gemerkte Orte am Weltrand mit (`IBcsWorldShift`) |
+| **Flugzeug: Absturz** `ac_crash` | ✓ | `bCrashOnDeath`, Kategorie *Crash*, `ImpactEffects`, `WaterImpactEffects`, `StartCrash`, Events `OnCrashStarted`, `OnCrashImpact`, Ausgabe `bCrashing`, Phasen `Crashing` und `Crashed` |
 | **Flugzeug: Debug und Konsolenbefehle** `ac_debug` | ✓ | Phase, Steuerpunkt und Anflug im Viewport, Zustand oben links im Viewport (`bPrintStateOnScreen`), `LogAircraft()`, `GetFlightStateText()`, Befehle unten, CVar `bcs.Aircraft.Debug` |
 
 ✓ = in der Standardauswahl.
@@ -94,6 +98,8 @@ flowchart LR
 | senkrecht landen (Helikopterplatz als Ziel) | `VerticalHeight` (3000 cm), `VerticalRate` (500 cm/s), `VerticalAcceleration` (200 cm/s²) | *Aircraft › Vertical* |
 | Flugzeug steht zu tief auf der Bahn | `GroundOffset` (0 cm) | *Aircraft › Landing* |
 | Durchstarten | `TouchdownTolerance` (3000 cm), `MaxGoArounds` (2) | *Aircraft › Landing* |
+| nach kritischem Treffer weiterfliegen | `bCrashOnDeath` aus (an) | App oder *Aircraft › Crash* |
+| Absturz: Fall, Drehung, Wasser, Wrack, Effekte | siehe [Absturz](details/absturz.md#einstellungen) | *Aircraft › Crash* |
 | ohne Tower testen | `StartAirport`, `DestinationAirport`, `bStartOnBeginPlay` an | *Aircraft › Route* |
 | nach der Landung stehen lassen | `bDestroyWhenDone` aus | *Aircraft › Route* |
 | Zustand (*Aircraft › State*) live im Viewport sehen | `bPrintStateOnScreen` an (aus) oder `bcs.Aircraft.Screen 1` | App oder *Debug* |
@@ -105,6 +111,7 @@ flowchart LR
 | `bcs.Aircraft.List [Filter]` | Flugnummer, Phase, Geschwindigkeit, Höhe, Profilposition, Länge des Reiseflugs, Schalter, Start, Ziel, Steuerpunkt |
 | `bcs.Aircraft.Fly <Ziel\|none> [Filter]` | startet von `StartAirport` zum ersten Actor mit dem Text im Namen, `none` = ohne Ziel |
 | `bcs.Aircraft.Abort [Filter]` | hält das Flugzeug an |
+| `bcs.Aircraft.Crash [Filter]` | lässt es sofort abstürzen, auch ohne Schaden |
 | `bcs.Aircraft.Debug 1` | Etappe, Phase und Werte über dem Flugzeug, gelbe Linie zum Steuerpunkt, oranger Beginn des Endanflugs, Bahnachse cyan |
 | `bcs.Aircraft.Screen <0\|1> [Filter]` | schreibt die Werte aus *Aircraft › State* laufend oben links in den Viewport: Etappe (*Stage*, Nummer und Name aus dem Profil), Phase (*Phase*, grober Flugzustand), Tempo, Steigrate, Höhe, Flugplan, Landebahn, Durchstarts |
 
@@ -116,6 +123,7 @@ Pro Instanz `bDrawDebug` und `bPrintStateOnScreen`, aus Blueprints `LogAircraft(
 |---|---|
 | [Flugprofil im Graphen](details/flugprofil.md) | Etappen, Tempo-Punkte, wie das Flugzeug den Kurven folgt, Standardwerte übernehmen |
 | [Flugphasen im Detail](details/flugphasen.md) | wann welche Phase beginnt, Durchstarten, Flugplan aus Blueprints, Fehlersuche |
+| [Absturz](details/absturz.md) | mit Lebenspunkten verbinden, Einstellungen, Fehlersuche |
 | [Basen und Landebahnen einrichten](../airport/details/einrichtung.md) | Sockets, Namen, Achse |
 | [Tower-Terminal](../terminal_content/details/tower.md) | Flüge planen und nacheinander starten |
 | [Flugzeugliste](../terminal_content/details/flugzeugliste.md) | aktive Flugzeuge und ihre Statusdaten am Terminal |

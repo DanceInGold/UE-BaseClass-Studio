@@ -37,6 +37,7 @@ Was für 🟡 fehlt, ist überall dasselbe Muster: Der Client ruft eine Funktion
 | [Antrieb](../drive/README.md) | 🟡 eingeschränkt |
 | [Energie](../power/README.md) | 🟢 ja |
 | [Lebenspunkte und Schaden](../health/README.md) | 🟢 ja |
+| [Schaden bei Berührung](../contact_damage/README.md) | 🟢 ja |
 | [Schiffsbewegung](../ship_movement/README.md) | 🟡 eingeschränkt |
 | [Terminal-Platz](../terminal_station/README.md) | 🔴 nein |
 | [Drohnenkamera](../drone_camera/README.md) | ⚪ lokal |

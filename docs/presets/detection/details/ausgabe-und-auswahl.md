@@ -26,7 +26,7 @@ Ein Eintrag `FDetectedActor` hat `Actor`, `Name`, `Distance` (cm) und `bSelected
 | Fall | Verhalten |
 |---|---|
 | `bAutoSelect` an (Standard) | immer der nächste gewählt |
-| `SelectTarget(Actor)`, `SelectNext()` | Handauswahl, bleibt bis der Actor die Reichweite verlässt |
+| `SelectTarget(Actor)`, `SelectNext()` | Handauswahl, bleibt bis der Actor die Reichweite verlässt oder zerstört ist |
 | `ClearSelection()` | Handauswahl frei, danach wieder automatisch |
 | `bAutoSelect` aus | nur gewählt, was von Hand gewählt wurde |
 | jeder Wechsel | Event `OnSelectedTargetChanged` |
@@ -38,7 +38,7 @@ stateDiagram-v2
     Searching --> Detected: Actor da, Auto aus
     Searching --> Tracking: Actor da, Auto an
     Detected --> Tracking: SelectTarget / SelectNext
-    Tracking --> Searching: Ziel verlässt Reichweite
+    Tracking --> Searching: Ziel verlässt Reichweite oder ist zerstört
     Searching --> Jammed: gestört
     Detected --> Jammed: gestört
     Tracking --> Jammed: gestört
@@ -50,6 +50,26 @@ stateDiagram-v2
 ## Filter der Zielsuche
 
 Der allgemeine Baustein *Ziele finden* filtert nach Tag (`TargetTag`), Klasse (`TargetClass`, mit Unterklassen), beidem (Tag **und** Klasse) oder gar nicht. Welche Filter gelten, wählst du in der App mit *Nach Tag filtern* und *Nach Klasse filtern*. Ohne Klasse im Details-Panel findet der Klassenfilter nichts.
+
+## Zerstörte Actors
+
+```mermaid
+flowchart LR
+    Z["Kritische Zone oder<br/>alle Zonen zerstört"] -- bDead --> S["nächste Suche<br/>(ScanInterval)"]
+    S --> W["Actor fällt aus Liste<br/>und Auswahl"]
+    W --> T["Turmsystem, Terminal und<br/>Kontaktkarte verlieren ihn"]
+```
+
+| Fall | Verhalten |
+|---|---|
+| Ziel wird zerstört | weg mit der nächsten Suche, also nach höchstens `ScanInterval` (0,5 s) |
+| Handauswahl wird zerstört | Auswahl frei, mit `bAutoSelect` wird der nächste gewählt |
+| nur eine nicht kritische Zone zerstört | bleibt erfasst |
+| repariert (`bDead` wieder falsch) | wird wieder erfasst |
+| Actor ohne Lebenspunkte | bleibt erfasst |
+| `bIgnoreDestroyed` aus | Zerstörte bleiben in der Liste |
+
+Testen: am Ziel `bcs.Health.Kill`, dann `bcs.Detection.List`. Eigene Actors ohne das Preset fallen auch weg, wenn sie eine Bool-Variable `bDead` haben (`DestroyedField`).
 
 ## Einrichten
 

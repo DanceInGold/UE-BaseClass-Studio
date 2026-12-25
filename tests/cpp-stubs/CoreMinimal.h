@@ -257,6 +257,19 @@ struct FTransform
 };
 inline const FTransform FTransform::Identity;
 
+enum EForceInit { ForceInit, ForceInitToZero };
+struct FBox
+{
+	FVector Min;
+	FVector Max;
+	uint8 IsValid = 0;
+	FBox() {}
+	explicit FBox(EForceInit) {}
+	FBox& operator+=(const FBox&) { return *this; }
+	FVector GetCenter() const { return FVector(); }
+	bool IsInsideOrOn(const FVector& In) const { return false; }
+};
+
 struct FRotationMatrix
 {
 	explicit FRotationMatrix(const FRotator&) {}
@@ -696,6 +709,8 @@ public:
 	class Name : public TBcsDynamicMulticastN<> {};
 #define DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(Name, Type1, Name1, Type2, Name2) \
 	class Name : public TBcsDynamicMulticastN<Type1, Type2> {};
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(Name, Type1, Name1, Type2, Name2, Type3, Name3, Type4, Name4) \
+	class Name : public TBcsDynamicMulticastN<Type1, Type2, Type3, Type4> {};
 #define DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(Name, Type1, Name1, Type2, Name2, Type3, Name3) \
 	class Name : public TBcsDynamicMulticastN<Type1, Type2, Type3> {};
 

@@ -1,0 +1,63 @@
+// UE BaseClass Studio: heterogeneous volumes far away from the world origin.
+// Copied into the engine by "pnpm unreal:volumes apply", removed again by "pnpm unreal:volumes restore".
+//
+// The engine marches its rays through heterogeneous volumes in absolute world space with 32 bit floats. Far away
+// from the origin every sample then snaps to a coarse grid. With this file the rays run in translated world space,
+// so close to the camera, and only the material still sees the absolute position, in double float precision.
+//
+// Included right after the object parameters (LocalToWorld, WorldToLocal, LocalBoundsOrigin, PrimitiveId).
+
+#pragma once
+
+static float4x4 BcsLocalToTranslatedWorld;
+static float4x4 BcsTranslatedWorldToLocal;
+
+/** Has to run first in every entry point. */
+void BcsInitVolumeTransforms()
+{
+	// Rotation and scale of the engine matrices are exact, only the position lost its fine digits
+	const float3 RoundedCenter = mul(float4(LocalBoundsOrigin, 1.0), LocalToWorld).xyz;
+	float3 Center = DFFastToTranslatedWorld(RoundedCenter, PrimaryView.PreViewTranslation);
+
+#if VF_USE_PRIMITIVE_SCENE_DATA
+	// The GPU scene knows the center of the volume in full precision. Take it only if both mean the same place
+	const float3 ExactCenter = DFFastToTranslatedWorld(GetPrimitiveData((uint)PrimitiveId).ObjectWorldPosition, PrimaryView.PreViewTranslation);
+	const float Tolerance = 1.0 + 4.0e-7 * max(abs(RoundedCenter.x), max(abs(RoundedCenter.y), abs(RoundedCenter.z)));
+	if (all(abs(ExactCenter - Center) <= Tolerance))
+	{
+		Center = ExactCenter;
+	}
+#endif
+
+	BcsLocalToTranslatedWorld = LocalToWorld;
+	BcsLocalToTranslatedWorld[3] = float4(Center - mul(LocalBoundsOrigin, (float3x3)LocalToWorld), 1.0);
+	BcsTranslatedWorldToLocal = WorldToLocal;
+	BcsTranslatedWorldToLocal[3] = float4(LocalBoundsOrigin - mul(Center, (float3x3)WorldToLocal), 1.0);
+}
+
+/** The high part is the same for all positions and for the matrices below, so transforming back to local space cancels it out exactly. */
+FDFVector3 BcsToAbsoluteWorld(float3 TranslatedWorldPosition)
+{
+	return MakeDFVector3(-PrimaryView.PreViewTranslation.High, TranslatedWorldPosition - PrimaryView.PreViewTranslation.Low);
+}
+
+FDFMatrix BcsGetLocalToWorld()
+{
+	float4x4 M = BcsLocalToTranslatedWorld;
+	M[3] = float4(M[3].xyz - PrimaryView.PreViewTranslation.Low, 1.0);
+	return MakeDFMatrix4x3(-PrimaryView.PreViewTranslation.High, M);
+}
+
+FDFInverseMatrix BcsGetWorldToLocal()
+{
+	float4x4 M = BcsTranslatedWorldToLocal;
+	M[3] = float4(M[3].xyz + mul(PrimaryView.PreViewTranslation.Low, (float3x3)M), 1.0);
+	return MakeDFInverseMatrix4x3(-PrimaryView.PreViewTranslation.High, M);
+}
+
+FPrimitiveSceneData BcsWithExactTransforms(FPrimitiveSceneData PrimitiveData)
+{
+	PrimitiveData.LocalToWorld = BcsGetLocalToWorld();
+	PrimitiveData.WorldToLocal = BcsGetWorldToLocal();
+	return PrimitiveData;
+}

@@ -46,10 +46,41 @@ flowchart LR
 
 **Eigenes Ausblenden:** Niagara und Sound stoppt die Klasse selbst. Für Licht oder Volumen im Blueprint ein *Custom Event* namens **`OnEffectStop`** ohne Eingänge anlegen und dort ausblenden.
 
+## Volumen weit weg vom Ursprung
+
+Unreal zeichnet *Heterogeneous Volumes* mit einfacher Genauigkeit. Je weiter weg vom Weltursprung, desto gröber wird das Raster, auf das jeder Punkt des Volumens rutscht.
+
+| Entfernung vom Ursprung | Raster | Kleiner Effekt, z. B. Mündung |
+|---|---|---|
+| 100 km | 1 cm | sieht sauber aus |
+| 1.000 km | 8 cm | wird kantig |
+| 5.000 km | 32 cm | besteht aus Blöcken |
+| 20.000 km (Rand der Welt) | 128 cm | nicht brauchbar |
+
+Dagegen hilft keine Einstellung und keine Konsolenvariable. Der Befehl `pnpm unreal:volumes` passt deshalb vier Shader-Dateien der Unreal-Installation an: Die Strahlen laufen dann relativ zur Kamera statt zum Weltursprung.
+
+| # | Schritt |
+|:-:|---|
+| 1 | Editor schließen |
+| 2 | `pnpm unreal:volumes apply`. Liegt die Engine unter `C:\Program Files`, das Terminal *als Administrator* öffnen. Andere Engine: `--engine "<Ordner>"` |
+| 3 | Editor starten. Der erste Start übersetzt die Volumen-Shader neu und dauert länger |
+
+| Gut zu wissen | |
+|---|---|
+| Zurück zum Original | `pnpm unreal:volumes restore`, Stand ansehen mit `status` |
+| Gilt für | alle Projekte dieser Engine auf diesem Rechner, auch für gepackte Spiele, die dort gebaut werden |
+| Andere Rechner, Update der Engine | `apply` dort bzw. danach noch einmal |
+| Engine | 5.8.0 bis 5.8.4. Passen die Shader nicht, ändert der Befehl nichts und sagt es |
+| Nicht angepasst | Path Tracer, Hardware-Raytracing der Volumen, Umgebungsverdeckung, *Preshading* |
+| Geprüft | mit den Shadern von 5.8 auf einem Software-Renderer bis 20.000 km, noch nicht in Unreal |
+
+Ohne Anpassung: Effekte, die mit dem Schiff um die Welt fahren, als **Niagara** bauen, z. B. mit einem aus der VDB gerenderten Flipbook.
+
 ## Worauf achten
 
 | Thema | |
 |---|---|
+| Effekt über viele Auslösungen | Turmsystem: Socket-Typ *Continuous effect point*, siehe [Dauereffekt](../turret/details/effekte.md#dauereffekt) |
 | Hohe Feuerrate | jedes Auslösen spawnt einen Actor, das kostet mehr als eine reine Niagara-Komponente. Laufzeit kurz halten, teure Effekte mit `MaxEffectActors` begrenzen, mit `stat unit` messen |
 | Laufende Werte (z. B. Hitze) | im Blueprint über *Get Owner* lesen, das ist der Actor mit der Komponente |
 | *BeginPlay* | läuft vor dem Anhängen, *Get Attach Parent Actor* ist dort noch leer. *Get Owner* geht |
@@ -72,8 +103,9 @@ Alte Felder spielen nicht mehr, vorhandene `EffectActor`-Einträge laufen weiter
 
 | Preset | Stellen | Konsole |
 |---|---|---|
-| [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
+| [🗼 Turmsystem](../turret/details/effekte.md) | Austrittspunkt, Dauereffekt, Auswurf, Einschlag, Projektil-Spur, Überhitzung | `bcs.Turret.Effect`, `.Effects`, `.StopEffects`, `.Impact` |
 | [❤️ Lebenspunkte](../health/details/treffer-und-stufen.md#effekte) | Schadensstufe, zerstörte Zone, Ausfall | `bcs.Health.Effects`, `.StopEffects` |
+| [✈️ Flugzeug](../aircraft/details/absturz.md) | Einschlag am Boden, Einschlag im Wasser | `bcs.Aircraft.Crash` |
 | [✨ Effekt-Komponente](../effect/README.md) | beliebige Sockets eines Meshes, ausgelöst von Werten oder Landebahnen | `bcs.Effect.Trigger`, `.Hold`, `.List`, `.StopEffects` |
 
 ## Regel für neue Presets

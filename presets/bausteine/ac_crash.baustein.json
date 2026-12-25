@@ -1,0 +1,128 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "ac_crash",
+  "label": "Flugzeug: Absturz",
+  "beschreibung": "Ist eine kritische Zone der Lebenspunkte zerstört (bDead), schaltet das Flugzeug seine Flugbahn ab und fällt mit dem Schwung, den es hatte, nach unten: Nase voran, rollend. Am Boden oder im Wasser spielt es Effekte, das Wrack bleibt liegen oder versinkt und verschwindet nach einer Zeit. Geht auch von Hand mit StartCrash.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "ac_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Der Absturz läuft auf dem Server, Clients sehen die replizierte Position. Einschlag-Effekte sehen Clients nur, wenn der Effekt-Actor repliziert."
+  },
+  "parameter": [
+    {
+      "key": "crashOnDeath",
+      "label": "Abstürzen, wenn eine kritische Zone zerstört ist",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "waterHeight",
+      "label": "Höhe der Wasseroberfläche",
+      "typ": "float",
+      "standard": 0,
+      "einheit": "cm"
+    },
+    {
+      "key": "wreckLifeSpan",
+      "label": "Wrack entfernen nach (0 = nie)",
+      "typ": "float",
+      "standard": 30,
+      "min": 0,
+      "einheit": "s"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bCrashing",
+      "label": "Stürzt ab",
+      "ausdruck": "bCrashing"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "FBcsEffect",
+        "code": "class AActor;\nclass USceneComponent;\n\n/** One effect: a Blueprint actor that holds everything it shows and plays (Niagara, volumes, lights, sounds). The class that plays it only knows how long. */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsEffect\n{\n\tGENERATED_BODY()\n\n\t/** Blueprint actor with the whole effect. It starts by itself when it is spawned (Auto Activate, BeginPlay). */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Effect\")\n\tTSubclassOf<AActor> EffectActor;\n\n\t/** Seconds the effect plays. 0 = until it is stopped or removes itself. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Effect\", meta=(ClampMin=\"0\", Units=\"s\"))\n\tfloat EffectActorLifeSpan = 0.f;\n\n\t/** Seconds the effect stays after it stopped, also when its carrier is off or gone: Niagara spawns no more particles, the living ones fade out, sounds fade out, the event OnEffectStop of the Blueprint runs. 0 = gone at once. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Effect\", meta=(ClampMin=\"0\", Units=\"s\"))\n\tfloat EffectLingerTime = 2.f;\n\n\t/** The effect moves with its carrier. Off: it stays where it was spawned. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Effect\")\n\tbool bAttachEffectActor = true;\n\n\t/** Offset, rotation and size relative to the place where the effect plays. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Effect\")\n\tFTransform EffectTransform;\n};\n\n/** An effect actor in the world and how it ends. */\nstruct FBcsRunningEffect\n{\n\tTWeakObjectPtr<AActor> Actor;\n\tfloat LingerTime = 0.f;\n\t/** Plays until it is stopped (EffectActorLifeSpan 0). */\n\tbool bEndless = false;\n\t/** What started it, chosen by the class that plays it, e.g. the damage stage of a zone. */\n\tint32 Owner = 0;\n\tint32 Slot = 0;\n};\n\n/** Shared by all classes with effects: starts effect actors and lets them fade out. Lifetimes run on the effect actor itself, so they go on without the carrier. */\nnamespace BcsEffects\n{\n\t/** Stops an effect: no new particles, sounds fade out, event OnEffectStop (custom event without inputs) of the Blueprint, then it is removed after LingerTime. */\n\tinline void Stop(AActor* Effect, float LingerTime)\n\t{\n\t\tif (!IsValid(Effect) || Effect->IsActorBeingDestroyed())\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tif (LingerTime <= 0.f)\n\t\t{\n\t\t\tEffect->Destroy();\n\t\t\treturn;\n\t\t}\n\t\t// Base class of Niagara components. Found by name, so the module needs no dependency on Niagara.\n\t\tconst UClass* ParticleClass = FindObject<UClass>(nullptr, TEXT(\"/Script/Engine.FXSystemComponent\"));\n\t\tTInlineComponentArray<UActorComponent*> Components(Effect);\n\t\tfor (UActorComponent* Component : Components)\n\t\t{\n\t\t\tif (UAudioComponent* Audio = Cast<UAudioComponent>(Component))\n\t\t\t{\n\t\t\t\tAudio->FadeOut(LingerTime, 0.f);\n\t\t\t}\n\t\t\telse if (Component && ParticleClass && Component->IsA(ParticleClass))\n\t\t\t{\n\t\t\t\tComponent->Deactivate();\n\t\t\t}\n\t\t}\n\t\tEffect->SetLifeSpan(LingerTime);\n\t\tUFunction* StopEvent = Effect->FindFunction(TEXT(\"OnEffectStop\"));\n\t\tif (StopEvent && StopEvent->ParmsSize == 0)\n\t\t{\n\t\t\tEffect->ProcessEvent(StopEvent, nullptr);\n\t\t}\n\t}\n\n\t/** Spawns the effect actor at a world transform. Null without a class, and on a dedicated server unless the Blueprint replicates. */\n\tinline AActor* Spawn(UWorld* World, const FBcsEffect& Effect, const FTransform& At, AActor* Owner, USceneComponent* AttachTo = nullptr, FName SocketName = NAME_None)\n\t{\n\t\tif (!World || !Effect.EffectActor)\n\t\t{\n\t\t\treturn nullptr;\n\t\t}\n\t\tif (World->GetNetMode() == NM_DedicatedServer && !GetDefault<AActor>(Effect.EffectActor)->GetIsReplicated())\n\t\t{\n\t\t\treturn nullptr;\n\t\t}\n\t\tFActorSpawnParameters Params;\n\t\tParams.Owner = Owner;\n\t\tParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;\n\t\tAActor* Spawned = World->SpawnActor<AActor>(Effect.EffectActor, Effect.EffectTransform * At, Params);\n\t\tif (!Spawned)\n\t\t{\n\t\t\treturn nullptr;\n\t\t}\n\t\tif (AttachTo && Effect.bAttachEffectActor)\n\t\t{\n\t\t\tSpawned->AttachToComponent(AttachTo, FAttachmentTransformRules::KeepWorldTransform, SocketName);\n\t\t}\n\t\tif (Effect.EffectActorLifeSpan > 0.f)\n\t\t{\n\t\t\t// Timer and life span belong to the world and the effect, not to the carrier\n\t\t\tSpawned->SetLifeSpan(Effect.EffectActorLifeSpan + FMath::Max(Effect.EffectLingerTime, 0.f));\n\t\t\tif (Effect.EffectLingerTime > 0.f)\n\t\t\t{\n\t\t\t\tconst float LingerTime = Effect.EffectLingerTime;\n\t\t\t\tFTimerHandle StopTimer;\n\t\t\t\tWorld->GetTimerManager().SetTimer(StopTimer, FTimerDelegate::CreateWeakLambda(Spawned, [Spawned, LingerTime]()\n\t\t\t\t{\n\t\t\t\t\tStop(Spawned, LingerTime);\n\t\t\t\t}), Effect.EffectActorLifeSpan, false);\n\t\t\t}\n\t\t}\n\t\treturn Spawned;\n\t}\n\n\t/** Remembers a spawned effect, so it can be stopped later. */\n\tinline void Track(TArray<FBcsRunningEffect>& Running, AActor* Spawned, const FBcsEffect& Effect, int32 Owner = 0, int32 Slot = 0)\n\t{\n\t\tRunning.RemoveAll([](const FBcsRunningEffect& Entry)\n\t\t{\n\t\t\treturn !Entry.Actor.IsValid();\n\t\t});\n\t\tif (!Spawned)\n\t\t{\n\t\t\treturn;\n\t\t}\n\t\tFBcsRunningEffect Entry;\n\t\tEntry.Actor = Spawned;\n\t\tEntry.LingerTime = Effect.EffectLingerTime;\n\t\tEntry.bEndless = Effect.EffectActorLifeSpan <= 0.f;\n\t\tEntry.Owner = Owner;\n\t\tEntry.Slot = Slot;\n\t\tRunning.Add(Entry);\n\t}\n\n\t/** Stops all remembered effects, or only the endless ones: when the carrier goes, an effect with a life span plays to its end. */\n\tinline void StopAll(TArray<FBcsRunningEffect>& Running, bool bEndlessOnly = false)\n\t{\n\t\tfor (const FBcsRunningEffect& Entry : Running)\n\t\t{\n\t\t\tif (Entry.bEndless || !bEndlessOnly)\n\t\t\t{\n\t\t\t\tStop(Entry.Actor.Get(), Entry.LingerTime);\n\t\t\t}\n\t\t}\n\t\tRunning.Reset();\n\t}\n\n\t/** Effect actors still in the world. */\n\tinline int32 Count(const TArray<FBcsRunningEffect>& Running)\n\t{\n\t\tint32 Result = 0;\n\t\tfor (const FBcsRunningEffect& Entry : Running)\n\t\t{\n\t\t\tResult += Entry.Actor.IsValid() ? 1 : 0;\n\t\t}\n\t\treturn Result;\n\t}\n}",
+        "includes": [
+          "Components/ActorComponent.h",
+          "Components/AudioComponent.h",
+          "Components/SceneComponent.h",
+          "Engine/World.h",
+          "GameFramework/Actor.h",
+          "Templates/SubclassOf.h",
+          "TimerManager.h",
+          "UObject/UObjectGlobals.h"
+        ]
+      }
+    ],
+    "forward": [
+      "UPrimitiveComponent"
+    ],
+    "includesCpp": [
+      "CollisionQueryParams.h",
+      "Components/PrimitiveComponent.h",
+      "Engine/HitResult.h",
+      "Engine/World.h",
+      "UObject/UnrealType.h"
+    ],
+    "publicProperties": [
+      "/** Crashes as soon as the health component of this actor reports death: a critical zone or all zones destroyed. Off: only StartCrash does. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\")\nbool bCrashOnDeath = {{param.crashOnDeath}};",
+      "/** Bool of this actor or one of its components that means dead. bDead is the one of the health component. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", AdvancedDisplay)\nFName DeadField = TEXT(\"bDead\");",
+      "/** How fast the fall speeds up, in cm/s per second. 980 = like on earth. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"1\"))\nfloat CrashGravity = 980.f;",
+      "/** Highest speed downwards. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"1\", Units=\"cm/s\"))\nfloat MaxFallSpeed = 8000.f;",
+      "/** Share of the forward speed lost per second. 0: keeps flying forward until the impact, 1: falls almost straight down. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"0\"))\nfloat CrashDrag = 0.1f;",
+      "/** How fast the aircraft rolls while it falls, to a side by chance. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"0\", Units=\"deg/s\"))\nfloat CrashRollRate = 40.f;",
+      "/** How fast the aircraft turns around its vertical axis while it falls, to the same side. High for a helicopter that spins. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"0\", Units=\"deg/s\"))\nfloat CrashYawRate = 10.f;",
+      "/** How fast the nose drops towards the direction of the fall. Only with Pitch With Flight Path, otherwise the aircraft stays level. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"0\", Units=\"deg/s\"))\nfloat CrashNoseRate = 25.f;",
+      "/** On: hits the water at Water Height and sinks. Off: falls until it hits something solid, e.g. in a level without water. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\")\nbool bCrashIntoWater = true;",
+      "/** World height of the water surface. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(Units=\"cm\", EditCondition=\"bCrashIntoWater\"))\nfloat WaterHeight = {{param.waterHeight}};",
+      "/** How fast the wreck sinks after it hit the water. 0: stays at the surface. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"0\", Units=\"cm/s\", EditCondition=\"bCrashIntoWater\"))\nfloat WreckSinkSpeed = 200.f;",
+      "/** Effects where it hits the ground or something else solid: Blueprint actors. They stay when the wreck is removed. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\")\nTArray<FBcsEffect> ImpactEffects;",
+      "/** Effects where it hits the water. Empty: Impact Effects. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\")\nTArray<FBcsEffect> WaterImpactEffects;",
+      "/** Seconds after the impact until the wreck is removed. 0: it stays. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Aircraft|Crash\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat WreckLifeSpan = {{param.wreckLifeSpan}};",
+      "/** Falls right now. */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Aircraft|State\")\nbool bCrashing = false;",
+      "/** Has hit the ground or the water. */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Aircraft|State\")\nbool bCrashed = false;"
+    ],
+    "publicFunctions": [
+      "/** Leaves the flight path and falls down from here, with the speed it has. Also without damage. False if it already crashed, or on a client. */\nUFUNCTION(BlueprintCallable, Category=\"Aircraft\")\nbool StartCrash();",
+      "/** When it gets out of control. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Aircraft\")\nvoid OnCrashStarted();",
+      "/** When it hits the ground or the water. HitActor is null in the water. */\nUFUNCTION(BlueprintImplementableEvent, Category=\"Aircraft\")\nvoid OnCrashImpact(FVector Location, bool bInWater, AActor* HitActor);"
+    ],
+    "protectedProperties": [
+      "FVector CrashVelocity = FVector::ZeroVector;\n/** Side it rolls and turns to: 1 or -1. */\nfloat CrashSide = 1.f;\nfloat CrashTime = 0.f;\nbool bWreckSinks = false;\nbool bWasDead = false;\ndouble NextHealthCheck = 0.0;\n/** Effects of the impact, attached ones stop with the wreck. */\nTArray<FBcsRunningEffect> CrashEffects;"
+    ],
+    "protectedFunctions": [
+      "/** Looks a few times per second whether the health component reports death. */\nvoid WatchHealth();",
+      "/** Dead Field of this actor or one of its components is true. */\nbool ReadDead() const;",
+      "/** There is a Dead Field at all, e.g. a health component. */\nbool HasDeadField() const;",
+      "void StepCrash(float DeltaTime);",
+      "void HitGround(const FVector& Location, bool bInWater, UPrimitiveComponent* HitComponent);",
+      "/** Back to a whole aircraft, e.g. for a new flight after a repair. */\nvoid ClearCrash();"
+    ],
+    "tick": [
+      "if (HasAuthority())\n{\n\tWatchHealth();\n\tStepCrash(DeltaTime);\n}"
+    ],
+    "endPlay": [
+      "if (EndPlayReason == EEndPlayReason::Destroyed)\n{\n\t// Effects outlive the wreck: those with a life span play to their end, endless ones fade out\n\tBcsEffects::StopAll(CrashEffects, true);\n}"
+    ],
+    "definitions": [
+      "bool {{Class}}::HasDeadField() const\n{\n\tif (DeadField.IsNone())\n\t{\n\t\treturn false;\n\t}\n\tif (FindFProperty<FBoolProperty>(GetClass(), DeadField))\n\t{\n\t\treturn true;\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(this);\n\tfor (const UActorComponent* Component : Components)\n\t{\n\t\tif (Component && FindFProperty<FBoolProperty>(Component->GetClass(), DeadField))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
+      "bool {{Class}}::ReadDead() const\n{\n\tif (DeadField.IsNone())\n\t{\n\t\treturn false;\n\t}\n\tconst FBoolProperty* OwnField = FindFProperty<FBoolProperty>(GetClass(), DeadField);\n\tif (OwnField && OwnField->GetPropertyValue_InContainer(this))\n\t{\n\t\treturn true;\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(this);\n\tfor (const UActorComponent* Component : Components)\n\t{\n\t\tconst FBoolProperty* Field = Component ? FindFProperty<FBoolProperty>(Component->GetClass(), DeadField) : nullptr;\n\t\tif (Field && Field->GetPropertyValue_InContainer(Component))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
+      "void {{Class}}::WatchHealth()\n{\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tif (Now < NextHealthCheck)\n\t{\n\t\treturn;\n\t}\n\tNextHealthCheck = Now + 0.1;\n\tconst bool bDeadNow = ReadDead();\n\t// Only the change counts, so a flight stopped by hand while falling stays stopped\n\tconst bool bJustDied = bDeadNow && !bWasDead;\n\tbWasDead = bDeadNow;\n\tif (bJustDied && bCrashOnDeath)\n\t{\n\t\tStartCrash();\n\t}\n}",
+      "bool {{Class}}::StartCrash()\n{\n\tif (!HasAuthority() || bCrashing || bCrashed)\n\t{\n\t\treturn false;\n\t}\n\t// Goes on with the speed of the flight. A parked aircraft has none, whatever its root still says\n\tconst USceneComponent* Root = GetRootComponent();\n\tCrashVelocity = IsFlying() && Root ? FVector(Root->ComponentVelocity) : FVector::ZeroVector;\n\tCrashSide = FMath::FRand() < 0.5f ? -1.f : 1.f;\n\tCrashTime = 0.f;\n\tbWreckSinks = false;\n\tbCrashing = true;\n\t// The flight is over: no stage, no landing, the runway is free for others\n\tbVerticalDescent = false;\n\tbReturnToFix = false;\n\tbWillLand = false;\n\tLandingRunway = FBcsRunway();\n\tCurrentStage = INDEX_NONE;\n\tSetFlightPhase(EBcsFlightPhase::Crashing);\n\tOnCrashStarted();\n\treturn true;\n}",
+      "void {{Class}}::ClearCrash()\n{\n\tif (GetAttachParentActor() && bCrashed)\n\t{\n\t\tDetachFromActor(FDetachmentTransformRules::KeepWorldTransform);\n\t}\n\tif (bCrashed)\n\t{\n\t\tSetLifeSpan(0.f);\n\t}\n\tBcsEffects::StopAll(CrashEffects);\n\tbCrashing = false;\n\tbCrashed = false;\n\tbWreckSinks = false;\n}",
+      "void {{Class}}::StepCrash(float DeltaTime)\n{\n\tif (DeltaTime <= 0.f || (!bCrashing && !bWreckSinks))\n\t{\n\t\treturn;\n\t}\n\tconst float Dt = FMath::Min(DeltaTime, 0.1f);\n\tconst FVector Location = GetActorLocation();\n\tif (bWreckSinks)\n\t{\n\t\tSetActorLocation(Location - FVector(0.0, 0.0, WreckSinkSpeed * Dt));\n\t\treturn;\n\t}\n\tCrashTime += Dt;\n\tconst double Keep = FMath::Exp(-static_cast<double>(CrashDrag) * Dt);\n\tCrashVelocity.X *= Keep;\n\tCrashVelocity.Y *= Keep;\n\tCrashVelocity.Z = FMath::Max(CrashVelocity.Z - static_cast<double>(CrashGravity) * Dt, -static_cast<double>(MaxFallSpeed));\n\tconst double Horizontal = FMath::Sqrt(FMath::Square(CrashVelocity.X) + FMath::Square(CrashVelocity.Y));\n\tFlightSpeed = static_cast<float>(FMath::Sqrt(FMath::Square(Horizontal) + FMath::Square(CrashVelocity.Z)));\n\tVerticalSpeed = static_cast<float>(CrashVelocity.Z);\n\n\t// Roll and turn build up over two seconds, the nose drops towards the fall\n\tconst float Spin = FMath::Min(CrashTime * 0.5f, 1.f) * CrashSide * Dt;\n\tFlightRoll += CrashRollRate * Spin;\n\tFlightYaw = static_cast<float>(FRotator::NormalizeAxis(static_cast<double>(FlightYaw + CrashYawRate * Spin)));\n\tconst float Fall = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(CrashVelocity.Z, FMath::Max(Horizontal, 1.0))));\n\tFlightPitch = FMath::FInterpConstantTo(FlightPitch, bPitchWithFlightPath ? FMath::Max(Fall, -80.f) : 0.f, Dt, CrashNoseRate);\n\n\tFVector Next = Location + CrashVelocity * Dt;\n\tconst FVector Feet(0.0, 0.0, GroundOffset);\n\t// From a little above, so an aircraft standing on a runway finds the ground below it\n\tFCollisionQueryParams Params(SCENE_QUERY_STAT(BcsAircraftCrash), false, this);\n\tTArray<AActor*> Carried;\n\tGetAttachedActors(Carried, true, true);\n\tParams.AddIgnoredActors(Carried);\n\tFHitResult Hit;\n\tconst bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Location + FVector(0.0, 0.0, 50.0), Next - Feet, ECC_Visibility, Params);\n\t// Ground right at the water height counts as ground, e.g. the floor of a test level at 0\n\tconst bool bWater = bCrashIntoWater && Location.Z >= WaterHeight && Next.Z <= WaterHeight && (!bHit || Hit.ImpactPoint.Z < WaterHeight - 1.0);\n\tif (bWater)\n\t{\n\t\tNext.Z = WaterHeight;\n\t}\n\telse if (bHit)\n\t{\n\t\tNext = FVector(Hit.ImpactPoint) + Feet;\n\t}\n\tSetActorLocationAndRotation(Next, FRotator(FlightPitch, FlightYaw, FlightRoll));\n\tif (USceneComponent* Root = GetRootComponent())\n\t{\n\t\tRoot->ComponentVelocity = CrashVelocity;\n\t}\n\tif (bWater || bHit)\n\t{\n\t\tHitGround(bWater ? Next : FVector(Hit.ImpactPoint), bWater, bWater ? nullptr : Hit.GetComponent());\n\t}\n\telse if (CrashTime > 180.f)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: fell for 3 minutes without hitting ground or water, removed. Check Water Height and the collision of the ground.\"), *GetName());\n\t\tDestroy();\n\t}\n}",
+      "void {{Class}}::HitGround(const FVector& Location, bool bInWater, UPrimitiveComponent* HitComponent)\n{\n\tbCrashing = false;\n\tbCrashed = true;\n\tbWreckSinks = bInWater && WreckSinkSpeed > 0.f;\n\tFlightSpeed = 0.f;\n\tVerticalSpeed = 0.f;\n\tCrashVelocity = FVector::ZeroVector;\n\tif (USceneComponent* Root = GetRootComponent())\n\t{\n\t\tRoot->ComponentVelocity = FVector::ZeroVector;\n\t}\n\tif (HitComponent)\n\t{\n\t\t// The wreck moves along, e.g. on the deck of a ship\n\t\tAttachToComponent(HitComponent, FAttachmentTransformRules::KeepWorldTransform);\n\t}\n\tconst FTransform Place(FRotator(0.0, FlightYaw, 0.0).Quaternion(), Location);\n\tconst TArray<FBcsEffect>& Effects = bInWater && WaterImpactEffects.Num() > 0 ? WaterImpactEffects : ImpactEffects;\n\tfor (const FBcsEffect& Effect : Effects)\n\t{\n\t\t// In the water the effect stays at the surface while the wreck sinks\n\t\tBcsEffects::Track(CrashEffects, BcsEffects::Spawn(GetWorld(), Effect, Place, this, bInWater ? nullptr : GetRootComponent()), Effect);\n\t}\n\tSetFlightPhase(EBcsFlightPhase::Crashed);\n\t// Also replaces the time of an earlier landing. 0 = stays\n\tSetLifeSpan(WreckLifeSpan);\n\tAActor* Struck = HitComponent ? HitComponent->GetOwner() : nullptr;\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: crashed %s at %s\"), *GetName(), bInWater ? TEXT(\"into the water\") : *FString::Printf(TEXT(\"on %s\"), *GetNameSafe(Struck)), *Location.ToCompactString());\n\tOnCrashImpact(Location, bInWater, Struck);\n}"
+    ]
+  }
+}
