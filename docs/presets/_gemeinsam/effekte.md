@@ -72,7 +72,7 @@ Dagegen hilft keine Einstellung und keine Konsolenvariable. Der Befehl `pnpm unr
 | Andere Rechner, Update der Engine | `apply` dort bzw. danach noch einmal |
 | Engine | 5.8.0 bis 5.8.4. Passen die Shader nicht, ändert der Befehl nichts und sagt es |
 | Nicht angepasst | Path Tracer, Hardware-Raytracing der Volumen, Umgebungsverdeckung, *Preshading* |
-| Geprüft | mit den Shadern von 5.8 auf einem Software-Renderer bis 20.000 km, noch nicht in Unreal |
+| Geprüft | in Unreal bestätigt (25.12.2026), dazu mit den Shadern von 5.8 auf einem Software-Renderer bis 20.000 km |
 
 Ohne Anpassung: Effekte, die mit dem Schiff um die Welt fahren, als **Niagara** bauen, z. B. mit einem aus der VDB gerenderten Flipbook.
 
