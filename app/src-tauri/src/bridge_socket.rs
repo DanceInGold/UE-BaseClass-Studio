@@ -155,16 +155,22 @@ mod tests {
 
     #[test]
     fn meldet_freien_port_als_abgelehnt() {
-        // Der Port bleibt belegt, aber niemand lauscht. Freigegeben könnte ihn sich sofort ein anderes Programm nehmen.
+        // Einen Port belegen und wieder freigeben: dort lauscht dann niemand. Hat ihn sich dazwischen ein anderes
+        // Programm genommen, ist der nächste dran. Belegt halten geht nicht, macOS antwortet darauf gar nicht.
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let socket = tokio::net::TcpSocket::new_v4().unwrap();
-        socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-        let port = socket.local_addr().unwrap().port();
-        let err = rt
-            .block_on(tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}", port)))
-            .err()
-            .expect("auf einem freien Port darf keine Verbindung zustande kommen");
-        let text = describe_connect_error(port, &err);
-        assert!(text.contains("lehnt ab"), "{}", text);
+        let mut texts = Vec::new();
+        let refused = (0..5).any(|_| {
+            let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            let connect = tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{}", port));
+            let text = match rt.block_on(async { tokio::time::timeout(std::time::Duration::from_secs(10), connect).await }) {
+                Ok(Err(err)) => describe_connect_error(port, &err),
+                Ok(Ok(_)) => format!("Auf Port {} kam eine Verbindung zustande", port),
+                Err(_) => format!("Port {} antwortet nicht", port),
+            };
+            let refused = text.contains("lehnt ab");
+            texts.push(text);
+            refused
+        });
+        assert!(refused, "{:?}", texts);
     }
 }
