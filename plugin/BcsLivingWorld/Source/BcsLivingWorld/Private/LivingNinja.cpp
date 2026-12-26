@@ -4,11 +4,13 @@
 
 #include "BcsLivingWorldLog.h"
 #include "CollisionQueryParams.h"
+#include "Components/MeshComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
+#include "NiagaraDataInterfaceRigidMeshCollisionQuery.h"
 #include "NiagaraSystem.h"
 #include "TextureResource.h"
 #include "UObject/UObjectGlobals.h"
@@ -77,6 +79,21 @@ namespace BcsLivingNinja
 	};
 	/** Ships carry this tag so that the simulation knows their shape. */
 	const FName HullTag(TEXT("SDFSource"));
+
+	/** The simulation takes every mesh of a ship, also hidden ones, and one large hidden mesh would make a rectangle of foam. So only what one sees gets the tag. */
+	void TagHull(AActor& Body, bool bTag)
+	{
+		TArray<UMeshComponent*> Meshes;
+		Body.GetComponents<UMeshComponent>(Meshes);
+		for (UMeshComponent* Mesh : Meshes)
+		{
+			Mesh->ComponentTags.Remove(HullTag);
+			if (bTag && Mesh->IsVisible())
+			{
+				Mesh->ComponentTags.Add(HullTag);
+			}
+		}
+	}
 }
 
 void ABcsLivingWorldActor::LoadNinja()
@@ -144,6 +161,7 @@ void ABcsLivingWorldActor::StartNinja()
 
 	// The simulation reads the hull itself, no brush has to be set up
 	Ship->Tags.AddUnique(BcsLivingNinja::HullTag);
+	BcsLivingNinja::TagHull(*Ship, true);
 	NinjaShip = Ship;
 
 	UNiagaraComponent* Made = NewObject<UNiagaraComponent>(this, NinjaKind, NAME_None, RF_Transient);
@@ -164,6 +182,13 @@ void ABcsLivingWorldActor::StartNinja()
 	Made->SetupAttachment(SceneRoot);
 	Made->SetWorldLocation(FVector(ShipLocation.X, ShipLocation.Y, SeaLevel));
 	Made->RegisterComponent();
+	for (UNiagaraDataInterface* Interface : Made->GetOverrideParameters().GetDataInterfaces())
+	{
+		if (UNiagaraDataInterfaceRigidMeshCollisionQuery* Query = Cast<UNiagaraDataInterfaceRigidMeshCollisionQuery>(Interface))
+		{
+			Query->ComponentTags = { HullTag };
+		}
+	}
 	NinjaSim = Made;
 	NinjaStart = GetWorld()->GetTimeSeconds();
 	NinjaCenter = FVector(ShipLocation.X, ShipLocation.Y, SeaLevel);
@@ -195,6 +220,7 @@ void ABcsLivingWorldActor::StopNinja()
 		if (NinjaShip.IsValid())
 		{
 			NinjaShip->Tags.Remove(BcsLivingNinja::HullTag);
+			BcsLivingNinja::TagHull(*NinjaShip, false);
 		}
 	}
 	if (NinjaRain)

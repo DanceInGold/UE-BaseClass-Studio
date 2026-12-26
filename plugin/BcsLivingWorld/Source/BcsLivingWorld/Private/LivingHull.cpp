@@ -178,25 +178,42 @@ void ABcsLivingWorldActor::UpdateHull()
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	const double Water = SeaLevel - Body->GetActorLocation().Z;
+	// A ship that sinks into the water at the start of the level first has to float, or there is no hull at the water to be found.
+	// In high waves a small boat never rests, it does not wait longer than half a minute
+	if (HullSeen.Get() != Body)
+	{
+		HullSeen = Body;
+		HullSince = Now;
+		HullRest = Now;
+	}
+	if (FMath::Abs(ShipVelocity.Z) > 60.0)
+	{
+		HullRest = Now;
+	}
+	const bool bFloats = Now - HullRest > 1.0 || Now - HullSince > 30.0;
 	if (HullColumn < 0)
 	{
 		if (HullShip.Get() != Body || !HullScale.Equals(Body->GetActorScale3D(), 0.01))
 		{
 			bHullReady = false;
 			HullWater = Water;
-			// A ship that falls into the water at the start of the level first has to float
-			if (FMath::Abs(ShipVelocity.Z) < 100.0)
+			HullTries = 0;
+			NextHull = Now + 3.0;
+			if (bFloats)
 			{
 				MeasureHull(0);
 			}
 			return;
 		}
 		HullWater = FMath::Lerp(HullWater, Water, FMath::Min(1.0, GetWorld()->GetDeltaSeconds() * 0.5));
-		if (Now > NextHull && FMath::Abs(HullWater - HullLow - BcsLivingHull::Below) > BcsLivingHull::Below * 0.5)
+		const bool bDeeper = FMath::Abs(HullWater - HullLow - BcsLivingHull::Below) > BcsLivingHull::Below * 0.5;
+		// A ship that was just put somewhere else is not in the water yet, then the picture shows no hull. It gets a few more chances
+		const bool bAgain = HullWay > 0 && HullTries < 3;
+		if (bFloats && Now > NextHull && (bDeeper || bAgain))
 		{
-			// Deeper or lighter than before
-			NextHull = Now + 20.0;
-			MeasureHull(HullWay);
+			HullTries += bAgain ? 1 : 0;
+			NextHull = Now + (bAgain ? 5.0 : 20.0);
+			MeasureHull(0);
 		}
 		return;
 	}

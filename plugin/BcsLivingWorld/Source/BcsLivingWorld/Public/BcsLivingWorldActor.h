@@ -640,6 +640,13 @@ private:
 	double HullBow = 0.0;
 	double HullWater = 0.0;
 	double NextHull = 0.0;
+	/** How often the picture got another chance after a worse way. */
+	int32 HullTries = 0;
+	/** The ship HullSince and HullRest are about. */
+	TWeakObjectPtr<AActor> HullSeen;
+	double HullSince = 0.0;
+	/** Until then the ship still went up or down fast. */
+	double HullRest = 0.0;
 	/** Next place to measure, -1 when nothing is to do. */
 	int32 HullColumn = -1;
 	/** 0 picture of a camera, 1 collision, 2 only the size of the ship. */

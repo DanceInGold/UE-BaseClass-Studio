@@ -143,8 +143,8 @@ White = lerp(White, Amount * 0.55 + Old * 0.12 * FoamAmount, saturate((FoamLevel
 // Foam of the ship, made the way FluidNinja does it: the simulation only says how dense the foam is. A texture of threads, dragged along by the flow, shows
 // where that is enough, so that foam tears into threads instead of fading. The cells of the simulation are too large for the edge of the hull, there its
 // measured shape counts. Behind the propellers the track of the ship does the same
-float2 L = Body.Local(Spot, Hull);
-float Side = Body.Outside(HullShape, HullShapeSampler, L, Height + Swell - HullLean.x - dot(L, HullLean.yz), HullSpan);
+float2 Beside = Body.Local(Spot, Hull);
+float Side = Body.Outside(HullShape, HullShapeSampler, Beside, Height + Swell - HullLean.x - dot(Beside, HullLean.yz), HullSpan);
 float Reach = LaceLook.w * (1.0 + 1.5 * saturate(Arm));
 float Dense = 0.0, Shine = 0.0;
 if (LaceShare.x > 0.0 && (SimFoam + Track > 0.15 || Side < Reach * 3.0))
@@ -152,6 +152,8 @@ if (LaceShare.x > 0.0 && (SimFoam + Track > 0.15 || Side < Reach * 3.0))
 	float Fleck = Texture2DSampleLevel(Foam, FoamSampler, Place * 1.75 + 0.21, max(FoamLevel, 1.0)).a * 0.65 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 0.4375, FoamLevel).a * 0.35;
 	Dense = max(saturate(SimFoam), Track * Track * 0.95) * lerp(0.5, 1.4, Fleck);
 	Dense = saturate(max(Dense, 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))));
+	// None inside of the ship, one could see it from its lower rooms
+	Dense *= Lw.Soft(-90.0, -30.0, Side);
 	float Much = LaceLook.x * pow(Dense, LaceLook.y) * LaceShare.x;
 	if (Much > 0.02)
 	{

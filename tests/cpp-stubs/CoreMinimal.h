@@ -657,6 +657,7 @@ public:
 	TWeakObjectPtr(T* In) : Ptr(In) {}
 	bool IsValid() const { return Ptr != nullptr; }
 	T* Get() const { return Ptr; }
+	T& operator*() const { return *Get(); }
 	T* operator->() const { return Ptr; }
 	bool operator==(const TWeakObjectPtr& Other) const { return Ptr == Other.Ptr; }
 private:
