@@ -147,10 +147,12 @@ float2 Beside = Body.Local(Spot, Hull);
 float Side = Body.Outside(HullShape, HullShapeSampler, Beside, Height + Swell - HullLean.x - dot(Beside, HullLean.yz), HullSpan);
 float Reach = LaceLook.w * (1.0 + 1.5 * saturate(Arm));
 float Dense = 0.0, Shine = 0.0;
-if (LaceShare.x > 0.0 && (SimFoam + Track > 0.15 || Side < Reach * 3.0))
+// A high wave of the ship breaks on its crest
+float Break = Lw.Soft(60.0, 170.0, Swell);
+if (LaceShare.x > 0.0 && (SimFoam + Track > 0.15 || Break > 0.05 || Side < Reach * 3.0))
 {
 	float Fleck = Texture2DSampleLevel(Foam, FoamSampler, Place * 1.75 + 0.21, max(FoamLevel, 1.0)).a * 0.65 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 0.4375, FoamLevel).a * 0.35;
-	Dense = max(saturate(SimFoam), Track * Track * 0.95) * lerp(0.5, 1.4, Fleck);
+	Dense = max(max(saturate(SimFoam), Track * Track * 0.95), Break * 0.85) * lerp(0.5, 1.4, Fleck);
 	Dense = saturate(max(Dense, 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))));
 	// None inside of the ship, one could see it from its lower rooms
 	Dense *= Lw.Soft(-90.0, -30.0, Side);
@@ -161,13 +163,23 @@ if (LaceShare.x > 0.0 && (SimFoam + Track > 0.15 || Side < Reach * 3.0))
 		Pull *= min(1.0, 0.35 / max(length(Pull), 0.001));
 		float Step = max(3.0, sqrt(Pixel * PixelLong)) * LacePlace.z;
 		float Level = clamp(log2(Step * LaceShare.y), 0.0, 9.0);
+		// Smooth, or it would smear the threads
+		float Late = Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 0.4375, 6.0).a * 3.0;
 		float3 Threads = float3(0, 0, 0);
 		for (int K = 0; K < 2; ++K)
 		{
-			// Two pictures take turns, each one starts over while it can not be seen
-			float Turn = frac(Time * 0.12 + 0.5 * K);
-			float2 Q = P.xy * LacePlace.z + LacePlace.xy - Pull * (Turn - 0.5) + float2(0.37, 0.61) * K;
-			Threads += (1.0 - abs(2.0 * Turn - 1.0)) * float3(Texture2DSampleLevel(Lace, LaceSampler, Q, Level).r, Texture2DSampleLevel(Lace, LaceSampler, Q + float2(Step, 0), Level).r, Texture2DSampleLevel(Lace, LaceSampler, Q + float2(0, Step), Level).r);
+			// Two pictures take turns, each one starts over while it can not be seen. Not everywhere at once, or one saw the whole foam pulse
+			float Turn = frac(Time * 0.12 + 0.5 * K + Late);
+			float2 Q = P.xy * LacePlace.z + LacePlace.xy - Pull * (Turn - 0.5);
+			float2 Right = float2(Step, 0), Up = float2(0, Step);
+			// Turned against each other, the pattern does not show its tiles
+			if (K == 1)
+			{
+				Q = float2(0.6 * Q.x + 0.8 * Q.y, 0.6 * Q.y - 0.8 * Q.x) + float2(0.37, 0.61);
+				Right = float2(0.6, -0.8) * Step;
+				Up = float2(0.8, 0.6) * Step;
+			}
+			Threads += (1.0 - abs(2.0 * Turn - 1.0)) * float3(Texture2DSampleLevel(Lace, LaceSampler, Q, Level).r, Texture2DSampleLevel(Lace, LaceSampler, Q + Right, Level).r, Texture2DSampleLevel(Lace, LaceSampler, Q + Up, Level).r);
 		}
 		// Close to the eye the threads have bubbles
 		float Bubbles = Texture2DSampleLevel(Foam, FoamSampler, (P.xy * LacePlace.z + LacePlace.xy - Pull * 0.2) * 4.0, clamp(log2(max(sqrt(Pixel * PixelLong) * LacePlace.z * 2048.0, 0.001)), 0.0, 9.0)).g;

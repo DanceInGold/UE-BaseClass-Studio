@@ -114,7 +114,7 @@ void ABcsLivingWorldActor::LoadNinja()
 	NinjaLace = LoadObject<UTexture2D>(nullptr, *BcsLivingNinja::FullPath(TEXT("Textures/T_foam5")), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (NinjaLace)
 	{
-		LaceContrast = 1.25;
+		LaceContrast = 0.7;
 	}
 #if WITH_EDITORONLY_DATA
 	// The editor would compile them when they start, in the middle of the game
@@ -341,7 +341,9 @@ void ABcsLivingWorldActor::UpdateShipFoam()
 	const FVector Origin = GetMaterialOrigin();
 	// At rest the waves only leave a thin rim at the hull, under way the bow throws the water aside
 	const double Reach = BcsLiving::Mix(FMath::Min(15.0 + SeaWind * 3.0, 70.0), FoamReach, BcsLiving::Smooth(80.0, 900.0, ShipVelocity.Size2D()));
-	SeaMaterial->SetVectorParameterValue(TEXT("LacePlace"), FLinearColor(static_cast<float>(BcsLiving::Wrap(Origin.X, LaceTile) / LaceTile), static_cast<float>(BcsLiving::Wrap(Origin.Y, LaceTile) / LaceTile), static_cast<float>(1.0 / LaceTile), static_cast<float>(LaceContrast)));
+	// One of the two pictures of the threads is turned by 3-4-5, so both fit together again after 5 patterns
+	const double Again = LaceTile * 5.0;
+	SeaMaterial->SetVectorParameterValue(TEXT("LacePlace"), FLinearColor(static_cast<float>(BcsLiving::Wrap(Origin.X, Again) / LaceTile), static_cast<float>(BcsLiving::Wrap(Origin.Y, Again) / LaceTile), static_cast<float>(1.0 / LaceTile), static_cast<float>(LaceContrast)));
 	SeaMaterial->SetVectorParameterValue(TEXT("LaceLook"), FLinearColor(static_cast<float>(LaceStrength), static_cast<float>(LaceDensity), static_cast<float>(LaceFlow), static_cast<float>(Reach)));
 	SeaMaterial->SetVectorParameterValue(TEXT("LaceShare"), FLinearColor(bHullReady ? ShipFoam : 0.f, NinjaLace ? static_cast<float>(NinjaLace->GetSizeX()) : 512.f, 0.f, 0.f));
 	if (NinjaLace)

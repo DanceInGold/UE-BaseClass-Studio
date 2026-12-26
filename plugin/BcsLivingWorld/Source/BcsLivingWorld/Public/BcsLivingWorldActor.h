@@ -693,11 +693,11 @@ private:
 	double SimulationRise = 3.0;
 	double SimulationDrag = 30.0;
 	/** Look of the foam at the ship, see SetShipFoam. The width at the hull is the one at full speed. */
-	double FoamReach = 170.0;
-	double LaceTile = 1000.0;
-	double LaceStrength = 9.0;
-	double LaceDensity = 4.0;
-	double LaceContrast = 2.0;
+	double FoamReach = 300.0;
+	double LaceTile = 1200.0;
+	double LaceStrength = 12.0;
+	double LaceDensity = 3.0;
+	double LaceContrast = 3.0;
 	double LaceFlow = 0.5;
 	double NinjaSize = 0.0;
 	double NinjaStart = 0.0;
