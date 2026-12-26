@@ -1,0 +1,200 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "si_core",
+  "label": "Sinken: Auslöser, Varianten und Dauer",
+  "beschreibung": "Lässt ein Schiff sinken, sobald die Lebenspunkte am selben Actor bDead melden, also eine kritische Zone zerstört ist. Schaltet Buoyancy und Schiffsbewegung ab und führt den Rumpf danach selbst: kentern, über Bug oder Heck, auf der Seite oder aufrecht, zufällig gewählt und leicht verändert. Die Dauer bis ganz unter Wasser ist fest einstellbar. Reparatur oder Refloat holt das Schiff zurück.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Rechnet auf jedem Rechner selbst, wie die Schiffsbewegung. Die zufällige Variante kann dort verschieden ausfallen, mit FixedVariant ist sie gleich. Entfernt wird das Schiff nur vom Server."
+  },
+  "parameter": [
+    {
+      "key": "duration",
+      "label": "Dauer bis ganz gesunken",
+      "typ": "float",
+      "standard": 90,
+      "min": 1,
+      "einheit": "s"
+    },
+    {
+      "key": "delay",
+      "label": "Pause vor dem Sinken",
+      "typ": "float",
+      "standard": 0,
+      "min": 0,
+      "einheit": "s"
+    },
+    {
+      "key": "variation",
+      "label": "Zufällige Abweichung der Winkel (Anteil)",
+      "typ": "float",
+      "standard": 0.15,
+      "min": 0,
+      "max": 1
+    },
+    {
+      "key": "onDeath",
+      "label": "Bei zerstörter kritischer Zone sinken",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "whenSunk",
+      "label": "Wenn gesunken",
+      "typ": "enum",
+      "standard": "Stay",
+      "optionen": [
+        {
+          "wert": "Stay",
+          "label": "unter Wasser liegen lassen"
+        },
+        {
+          "wert": "Hide",
+          "label": "ausblenden"
+        },
+        {
+          "wert": "Destroy",
+          "label": "entfernen"
+        }
+      ]
+    },
+    {
+      "key": "waterHeight",
+      "label": "Höhe der Wasseroberfläche",
+      "typ": "float",
+      "standard": 0,
+      "einheit": "cm"
+    }
+  ],
+  "ausgaben": [
+    {
+      "typ": "bool",
+      "name": "bSinking",
+      "label": "Sinkt",
+      "ausdruck": "bSinking"
+    },
+    {
+      "typ": "bool",
+      "name": "bSunk",
+      "label": "Gesunken",
+      "ausdruck": "bSunk"
+    },
+    {
+      "typ": "float",
+      "name": "SinkProgress",
+      "label": "Sinkfortschritt",
+      "ausdruck": "GetSinkProgress()"
+    },
+    {
+      "typ": "float",
+      "name": "SinkTimeLeft",
+      "label": "Zeit bis gesunken",
+      "ausdruck": "GetSinkTimeLeft()",
+      "einheit": "s"
+    }
+  ],
+  "slots": {
+    "sharedTypes": [
+      {
+        "key": "BcsSinkVariant",
+        "code": "/** One way to sink. Angles are the end pose, shares run from 0 (hit) to 1 (completely under water). */\nUSTRUCT(BlueprintType)\nstruct {{Api}} FBcsSinkVariant\n{\n\tGENERATED_BODY()\n\n\t/** Name for FixedVariant, StartSinking and the console. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\")\n\tFName Name;\n\n\t/** How often it is chosen compared to the others. 0 = never by chance. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\"))\n\tfloat Weight = 1.f;\n\n\t/** Roll at the end. 90 = on its side, 180 = keel up. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\", ClampMax=\"180\", Units=\"deg\"))\n\tfloat Roll = 0.f;\n\n\t/** Share of the time when the roll begins. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat RollFrom = 0.f;\n\n\t/** Share of the time when the roll is complete. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat RollTo = 1.f;\n\n\t/** Pitch at the end. Below 0 = bow down, above 0 = stern down. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"-85\", ClampMax=\"85\", Units=\"deg\"))\n\tfloat Pitch = 0.f;\n\n\t/** Share of the time when the pitch begins. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat PitchFrom = 0.f;\n\n\t/** Share of the time when the pitch is complete. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\n\tfloat PitchTo = 1.f;\n\n\t/** Until this share of the time the ship only settles a little, then it goes down faster and faster. */\n\tUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Variant\", meta=(ClampMin=\"0\", ClampMax=\"0.95\"))\n\tfloat SinkFrom = 0.5f;\n\n\tFBcsSinkVariant() = default;\n\tFBcsSinkVariant(const TCHAR* InName, float InWeight, float InRoll, float InRollFrom, float InRollTo, float InPitch, float InPitchFrom, float InPitchTo, float InSinkFrom)\n\t\t: Name(InName), Weight(InWeight), Roll(InRoll), RollFrom(InRollFrom), RollTo(InRollTo), Pitch(InPitch), PitchFrom(InPitchFrom), PitchTo(InPitchTo), SinkFrom(InSinkFrom)\n\t{\n\t}\n};\n\n/** What happens with the ship when it is completely under water. */\nUENUM(BlueprintType)\nenum class EBcsWhenSunk : uint8\n{\n\t/** Stays where it is, below the surface. */\n\tStay,\n\t/** Invisible and without collision, but still there. */\n\tHide,\n\t/** Removed from the world. Not for a ship with players on board. */\n\tDestroy\n};\n\nDECLARE_DYNAMIC_MULTICAST_DELEGATE(FBcsSinkEvent);"
+      },
+      {
+        "key": "BcsSinkMath",
+        "code": "/** Curves of sinking, without any engine objects. */\nnamespace BcsSinkMath\n{\n\tconstexpr double DegToRad = 3.141592653589793 / 180.0;\n\t/** Part of the way down that is already gone when the ship stops floating. */\n\tconstexpr double SettleShare = 0.08;\n\n\t/** 0 before From, 1 after To, soft in between. */\n\tinline double Blend(double Share, double From, double To)\n\t{\n\t\tif (To <= From)\n\t\t{\n\t\t\treturn Share >= To ? 1.0 : 0.0;\n\t\t}\n\t\tconst double X = FMath::Clamp((Share - From) / (To - From), 0.0, 1.0);\n\t\treturn X * X * (3.0 - 2.0 * X);\n\t}\n\n\t/** Way down from 0 to 1: buoyancy goes slowly, then the ship sinks faster and faster. Never goes up again. */\n\tinline double Depth(double Share, double SinkFrom)\n\t{\n\t\tconst double From = FMath::Clamp(SinkFrom, 0.0, 0.95);\n\t\tconst double X = FMath::Clamp((Share - From) / (1.0 - From), 0.0, 1.0);\n\t\treturn SettleShare * Blend(Share, 0.0, FMath::Max(From, 0.05)) + (1.0 - SettleShare) * X * X;\n\t}\n\n\t/** Height of the highest corner of a box above its origin, for a roll and pitch in degrees as in FRotator. */\n\tinline double HighestPoint(const FVector& Min, const FVector& Max, double Roll, double Pitch)\n\t{\n\t\tconst double X = FMath::Sin(Pitch * DegToRad);\n\t\tconst double Y = -FMath::Sin(Roll * DegToRad) * FMath::Cos(Pitch * DegToRad);\n\t\tconst double Z = FMath::Cos(Roll * DegToRad) * FMath::Cos(Pitch * DegToRad);\n\t\treturn FMath::Max(Min.X * X, Max.X * X) + FMath::Max(Min.Y * Y, Max.Y * Y) + FMath::Max(Min.Z * Z, Max.Z * Z);\n\t}\n}"
+      }
+    ],
+    "forward": [
+      "UPrimitiveComponent"
+    ],
+    "includesCpp": [
+      "Components/MeshComponent.h",
+      "Components/PrimitiveComponent.h",
+      "Engine/World.h",
+      "GameFramework/Actor.h",
+      "UObject/UnrealType.h",
+      "UObject/UObjectGlobals.h"
+    ],
+    "ctor": [
+      "Variants = {\n\t// Name, weight, roll with begin and end, pitch with begin and end, begin of going down\n\tFBcsSinkVariant(TEXT(\"Capsize\"), 2.f, 180.f, 0.03f, 0.6f, -6.f, 0.4f, 1.f, 0.55f),\n\tFBcsSinkVariant(TEXT(\"BowFirst\"), 1.f, 14.f, 0.f, 0.6f, -50.f, 0.05f, 0.85f, 0.45f),\n\tFBcsSinkVariant(TEXT(\"SternFirst\"), 1.f, 10.f, 0.f, 0.6f, 60.f, 0.05f, 0.85f, 0.45f),\n\tFBcsSinkVariant(TEXT(\"OnSide\"), 1.f, 88.f, 0.f, 0.5f, 12.f, 0.4f, 1.f, 0.5f),\n\tFBcsSinkVariant(TEXT(\"Upright\"), 1.f, 7.f, 0.f, 0.5f, -4.f, 0.2f, 1.f, 0.25f)\n};"
+    ],
+    "publicProperties": [
+      "/** Seconds from the start of sinking until the whole ship is under water. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\", meta=(ClampMin=\"1\", Units=\"s\"))\nfloat SinkDuration = {{param.duration}};",
+      "/** Seconds between the destroyed critical zone and the start of sinking, e.g. for an explosion. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\", meta=(ClampMin=\"0\", Units=\"s\"))\nfloat StartDelay = {{param.delay}};",
+      "/** Sinks as soon as the health of this actor reports it as dead: a critical zone or all zones are destroyed. Off: only with StartSinking. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\")\nbool bSinkOnDeath = {{param.onDeath}};",
+      "/** Comes up again when the health is no longer dead, e.g. after a repair. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\")\nbool bRefloatOnRepair = true;",
+      "UPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\")\nEBcsWhenSunk WhenSunk = EBcsWhenSunk::{{param.whenSunk}};",
+      "/** Ways to sink. One is chosen by weight each time. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Variants\", meta=(TitleProperty=\"Name\"))\nTArray<FBcsSinkVariant> Variants;",
+      "/** Always this variant. None = by chance. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Variants\", meta=(GetOptions=\"GetVariantNames\"))\nFName FixedVariant;",
+      "/** Angles differ by chance up to this share, so no two ships sink the same way. The side of the roll is always chance. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Variants\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat AngleVariation = {{param.variation}};",
+      "/** Height of the calm water in the world. If the hull does not touch it, a quarter of its height counts as waterline. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Water\", meta=(Units=\"cm\"))\nfloat WaterHeight = {{param.waterHeight}};",
+      "/** Distance between the surface and the highest point of the ship at the end. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Water\", meta=(ClampMin=\"0\", Units=\"cm\"))\nfloat SunkDepth = 500.f;",
+      "/** Seconds in which the ship loses about two thirds of its speed while it sinks. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Water\", meta=(ClampMin=\"0.1\", Units=\"s\"))\nfloat CoastTime = 15.f;",
+      "/** Rocking in the waves, fades out while the ship goes down. 0 = off. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking|Water\", meta=(ClampMin=\"0\", ClampMax=\"20\", Units=\"deg\"))\nfloat SwayAngle = 1.5f;",
+      "/** More components of the owner (by name) that are switched off while it sinks, e.g. turrets. Buoyancy and ship movement always are. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\")\nTArray<FName> SwitchOff;",
+      "/** Value that is true when the ship is lost, read by name from the components of the owner. It comes from the health preset. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Sinking\", AdvancedDisplay)\nFName DeadField = TEXT(\"bDead\");",
+      "/** The ship starts to sink. */\nUPROPERTY(BlueprintAssignable, Category=\"Sinking\")\nFBcsSinkEvent OnSinkingStarted;",
+      "/** The whole ship is under water. Comes before Hide or Destroy. */\nUPROPERTY(BlueprintAssignable, Category=\"Sinking\")\nFBcsSinkEvent OnSunk;"
+    ],
+    "publicFunctions": [
+      "/** Lets the ship sink now. Variant None: FixedVariant, else by chance. Seconds 0: SinkDuration. False if it already sinks or cannot move. */\nUFUNCTION(BlueprintCallable, Category=\"Sinking\")\nbool StartSinking(FName Variant = NAME_None, float Seconds = 0.f);",
+      "/** Puts the ship back on the water, upright and at its old height, and switches everything on again. False if it does not sink. */\nUFUNCTION(BlueprintCallable, Category=\"Sinking\")\nbool Refloat();",
+      "/** Jumps to a moment of sinking, from 0 to 1. */\nUFUNCTION(BlueprintCallable, Category=\"Sinking\")\nvoid SetSinkProgress(float Progress);",
+      "/** 0 = floats, 1 = completely under water. */\nUFUNCTION(BlueprintPure, Category=\"Sinking\")\nfloat GetSinkProgress() const;",
+      "UFUNCTION(BlueprintPure, Category=\"Sinking\")\nfloat GetSinkTimeLeft() const;",
+      "UFUNCTION(BlueprintPure, Category=\"Sinking\")\nbool IsSinking() const { return bSinking; }",
+      "/** Name of the variant this ship sinks with, None while it floats. */\nUFUNCTION(BlueprintPure, Category=\"Sinking\")\nFName GetSinkVariant() const { return bSinking || bSunk ? Current.Name : FName(); }",
+      "/** Names of all variants, for the dropdown. */\nUFUNCTION()\nTArray<FString> GetVariantNames() const;"
+    ],
+    "protectedProperties": [
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Sinking\")\nbool bSinking = false;",
+      "UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Sinking\")\nbool bSunk = false;",
+      "/** The variant of this time, with side and variation. */\nUPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category=\"Sinking\")\nFBcsSinkVariant Current;",
+      "float Elapsed = 0.f;\nfloat Duration = 1.f;\n/** Seconds until sinking starts, below 0 = nothing planned. */\nfloat DelayLeft = -1.f;\nfloat NextHealthCheck = 0.f;\nbool bWasDead = false;\nbool bWasSimulating = false;\nbool bWasColliding = false;\nbool bHiddenBySinking = false;",
+      "/** Pose when sinking began. */\nFRotator StartRotation = FRotator::ZeroRotator;\ndouble StartHeight = 0.0;\nFVector StartVelocity = FVector::ZeroVector;\nfloat StartYawRate = 0.f;",
+      "/** Point of the hull at the waterline amidships, without scale. The ship turns around it. */\nFVector FloatPoint = FVector::ZeroVector;\ndouble FloatHeight = 0.0;\n/** How far FloatPoint goes down altogether. */\ndouble WayDown = 0.0;",
+      "/** Components that were switched off and come back with Refloat. */\nTArray<TWeakObjectPtr<UActorComponent>> SwitchedOff;\n/** Buoyancy coefficient of each of them before, below 0 = it has none. */\nTArray<float> SavedBuoyancy;"
+    ],
+    "protectedFunctions": [
+      "void StepSinking(float DeltaTime);",
+      "void WatchHealth();",
+      "/** True if any component of the owner, or the owner itself, has a true DeadField. */\nbool ReadDead() const;",
+      "int32 PickVariant(FName Wanted) const;",
+      "/** Box around all meshes of the owner in its own space, without scale. */\nvoid MeasureHull(FVector& OutMin, FVector& OutMax) const;",
+      "void SwitchOffFloating();",
+      "/** Sets the coefficient of a BuoyancyComponent and returns the one before, below 0 if the component has none. */\nfloat SetBuoyancyCoefficient(UActorComponent* Component, float Value) const;",
+      "bool KeepsAfloat(const UActorComponent* Component) const;",
+      "void ApplySinkPose(float DeltaTime);",
+      "void FinishSinking();"
+    ],
+    "tick": [
+      "StepSinking(DeltaTime);"
+    ],
+    "definitions": [
+      "void {{Class}}::StepSinking(float DeltaTime)\n{\n\tWatchHealth();\n\tif (DelayLeft >= 0.f)\n\t{\n\t\tDelayLeft -= DeltaTime;\n\t\tif (DelayLeft < 0.f)\n\t\t{\n\t\t\tStartSinking();\n\t\t}\n\t\treturn;\n\t}\n\tif (!bSinking || DeltaTime <= 0.f)\n\t{\n\t\treturn;\n\t}\n\tElapsed = FMath::Min(Elapsed + DeltaTime, Duration);\n\tApplySinkPose(DeltaTime);\n\tif (Elapsed >= Duration)\n\t{\n\t\tFinishSinking();\n\t}\n}",
+      "void {{Class}}::WatchHealth()\n{\n\tconst float Now = static_cast<float>(GetWorld()->GetTimeSeconds());\n\tif (Now < NextHealthCheck)\n\t{\n\t\treturn;\n\t}\n\tNextHealthCheck = Now + 0.2f;\n\tconst bool bDeadNow = ReadDead();\n\tif (bDeadNow == bWasDead)\n\t{\n\t\t// Only a change counts, so StartSinking and Refloat by hand stay as they are\n\t\treturn;\n\t}\n\tbWasDead = bDeadNow;\n\tif (bDeadNow && bSinkOnDeath && !bSinking && !bSunk)\n\t{\n\t\tDelayLeft = FMath::Max(StartDelay, 0.f);\n\t}\n\telse if (!bDeadNow && bRefloatOnRepair)\n\t{\n\t\tDelayLeft = -1.f;\n\t\tRefloat();\n\t}\n}",
+      "bool {{Class}}::ReadDead() const\n{\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || DeadField.IsNone())\n\t{\n\t\treturn false;\n\t}\n\tconst FBoolProperty* OwnField = FindFProperty<FBoolProperty>(Owner->GetClass(), DeadField);\n\tif (OwnField && OwnField->GetPropertyValue_InContainer(Owner))\n\t{\n\t\treturn true;\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(Owner);\n\tfor (const UActorComponent* Component : Components)\n\t{\n\t\tif (!Component || Component == this)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FBoolProperty* Field = FindFProperty<FBoolProperty>(Component->GetClass(), DeadField);\n\t\tif (Field && Field->GetPropertyValue_InContainer(Component))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
+      "TArray<FString> {{Class}}::GetVariantNames() const\n{\n\tTArray<FString> Names;\n\tNames.Add(TEXT(\"None\"));\n\tfor (const FBcsSinkVariant& Variant : Variants)\n\t{\n\t\tNames.Add(Variant.Name.ToString());\n\t}\n\treturn Names;\n}",
+      "int32 {{Class}}::PickVariant(FName Wanted) const\n{\n\tfloat Sum = 0.f;\n\tfor (int32 Index = 0; Index < Variants.Num(); ++Index)\n\t{\n\t\tif (!Wanted.IsNone() && Variants[Index].Name == Wanted)\n\t\t{\n\t\t\treturn Index;\n\t\t}\n\t\tSum += FMath::Max(Variants[Index].Weight, 0.f);\n\t}\n\tif (!Wanted.IsNone())\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no variant named %s, chosen by chance.\"), *GetName(), *Wanted.ToString());\n\t}\n\tfloat Rest = FMath::FRandRange(0.f, Sum);\n\tint32 Last = INDEX_NONE;\n\tfor (int32 Index = 0; Index < Variants.Num(); ++Index)\n\t{\n\t\tif (Variants[Index].Weight <= 0.f)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tLast = Index;\n\t\tRest -= Variants[Index].Weight;\n\t\tif (Rest <= 0.f)\n\t\t{\n\t\t\tbreak;\n\t\t}\n\t}\n\treturn Last;\n}",
+      "void {{Class}}::MeasureHull(FVector& OutMin, FVector& OutMax) const\n{\n\tconst AActor* Owner = GetOwner();\n\tconst FTransform Frame(Owner->GetActorRotation(), Owner->GetActorLocation());\n\tbool bAny = false;\n\tTInlineComponentArray<UMeshComponent*> Meshes(Owner);\n\tfor (const UMeshComponent* Mesh : Meshes)\n\t{\n\t\t// Meshes that fell off no longer belong to the hull\n\t\tif (!Mesh || (Mesh != Owner->GetRootComponent() && !Mesh->IsAttachedTo(Owner->GetRootComponent())))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FBoxSphereBounds Box = Mesh->CalcBounds(Mesh->GetComponentTransform().GetRelativeTransform(Frame));\n\t\tif (Box.SphereRadius <= 1.0)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst FVector Low = Box.Origin - Box.BoxExtent;\n\t\tconst FVector High = Box.Origin + Box.BoxExtent;\n\t\tOutMin = bAny ? FVector(FMath::Min(OutMin.X, Low.X), FMath::Min(OutMin.Y, Low.Y), FMath::Min(OutMin.Z, Low.Z)) : Low;\n\t\tOutMax = bAny ? FVector(FMath::Max(OutMax.X, High.X), FMath::Max(OutMax.Y, High.Y), FMath::Max(OutMax.Z, High.Z)) : High;\n\t\tbAny = true;\n\t}\n\tif (!bAny)\n\t{\n\t\tOutMin = FVector(-500.0, -200.0, -200.0);\n\t\tOutMax = FVector(500.0, 200.0, 200.0);\n\t}\n}",
+      "bool {{Class}}::KeepsAfloat(const UActorComponent* Component) const\n{\n\t// Found by name, so the module needs no dependency on the Water plugin\n\tconst UClass* BuoyancyClass = FindObject<UClass>(nullptr, TEXT(\"/Script/Water.BuoyancyComponent\"));\n\tif (BuoyancyClass && Component->IsA(BuoyancyClass))\n\t{\n\t\treturn true;\n\t}\n\t// The ship movement, whatever its class is called\n\treturn Component->FindFunction(TEXT(\"SetRudderOrder\")) && Component->FindFunction(TEXT(\"AllStop\"));\n}",
+      "float {{Class}}::SetBuoyancyCoefficient(UActorComponent* Component, float Value) const\n{\n\tconst FStructProperty* DataField = FindFProperty<FStructProperty>(Component->GetClass(), TEXT(\"BuoyancyData\"));\n\tconst FFloatProperty* Coefficient = DataField ? FindFProperty<FFloatProperty>(DataField->Struct, TEXT(\"BuoyancyCoefficient\")) : nullptr;\n\tif (!Coefficient)\n\t{\n\t\treturn -1.f;\n\t}\n\tvoid* BuoyancyValues = DataField->ContainerPtrToValuePtr<void>(Component);\n\tconst float Before = Coefficient->GetPropertyValue_InContainer(BuoyancyValues);\n\tCoefficient->SetPropertyValue_InContainer(BuoyancyValues, Value);\n\treturn Before;\n}",
+      "void {{Class}}::SwitchOffFloating()\n{\n\tSwitchedOff.Reset();\n\tSavedBuoyancy.Reset();\n\tTInlineComponentArray<UActorComponent*> Components(GetOwner());\n\tfor (UActorComponent* Component : Components)\n\t{\n\t\tif (Component && Component != this && Component->IsActive() && (KeepsAfloat(Component) || SwitchOff.Contains(Component->GetFName())))\n\t\t{\n\t\t\tComponent->Deactivate();\n\t\t\tSwitchedOff.Add(Component);\n\t\t\t// Deactivate alone does not stop the BuoyancyComponent of the Water plugin\n\t\t\tSavedBuoyancy.Add(SetBuoyancyCoefficient(Component, 0.f));\n\t\t}\n\t}\n}",
+      "bool {{Class}}::StartSinking(FName Variant, float Seconds)\n{\n\tAActor* Owner = GetOwner();\n\tUSceneComponent* Root = Owner ? Owner->GetRootComponent() : nullptr;\n\tif (!Root || !IsBcsEnabled() || bSinking || bSunk)\n\t{\n\t\treturn false;\n\t}\n\tconst int32 Index = PickVariant(Variant.IsNone() ? FixedVariant : Variant);\n\tif (Index == INDEX_NONE)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"%s: no variant to sink, check Variants and their Weight.\"), *GetName());\n\t\treturn false;\n\t}\n\tDelayLeft = -1.f;\n\tCurrent = Variants[Index];\n\tconst float Low = 1.f - AngleVariation;\n\tconst float High = 1.f + AngleVariation;\n\tCurrent.Roll = FMath::Clamp(Current.Roll * FMath::FRandRange(Low, High), 0.f, 180.f) * (FMath::FRand() < 0.5f ? -1.f : 1.f);\n\tCurrent.Pitch = FMath::Clamp(Current.Pitch * FMath::FRandRange(Low, High), -85.f, 85.f);\n\tDuration = FMath::Max(Seconds > 0.f ? Seconds : SinkDuration, 1.f);\n\tElapsed = 0.f;\n\n\tUPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Root);\n\tbWasSimulating = Body && Body->IsSimulatingPhysics();\n\tStartVelocity = bWasSimulating ? Body->GetPhysicsLinearVelocity() : Root->ComponentVelocity;\n\tStartYawRate = bWasSimulating ? static_cast<float>(FMath::RadiansToDegrees(Body->GetPhysicsAngularVelocityInRadians().Z)) : 0.f;\n\tSwitchOffFloating();\n\tif (bWasSimulating)\n\t{\n\t\t// From here on the hull is moved, so left over buoyancy cannot push it and the time is exact\n\t\tBody->SetSimulatePhysics(false);\n\t}\n\n\tStartRotation = Owner->GetActorRotation();\n\tconst FVector Place = Owner->GetActorLocation();\n\tStartHeight = Place.Z;\n\tFVector Min;\n\tFVector Max;\n\tMeasureHull(Min, Max);\n\tconst double UpShare = FMath::Max(FMath::Cos(StartRotation.Roll * BcsSinkMath::DegToRad) * FMath::Cos(StartRotation.Pitch * BcsSinkMath::DegToRad), 0.2);\n\tdouble Waterline = (WaterHeight - Place.Z) / UpShare;\n\tif (Waterline <= Min.Z || Waterline >= Max.Z)\n\t{\n\t\tWaterline = Min.Z + (Max.Z - Min.Z) * 0.25;\n\t}\n\tFloatPoint = FVector((Min.X + Max.X) * 0.5, (Min.Y + Max.Y) * 0.5, Waterline);\n\tFloatHeight = Place.Z + StartRotation.Quaternion().RotateVector(FloatPoint).Z;\n\tWayDown = FMath::Max(BcsSinkMath::HighestPoint(Min - FloatPoint, Max - FloatPoint, Current.Roll, Current.Pitch), 0.0) + SunkDepth;\n\n\tbSinking = true;\n{{#if has.si_debug}}\n\tif (IsDebugOn())\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: sinks as %s in %.0f s, roll %.0f, pitch %.0f, %.0f m down, %d components switched off\"), *Owner->GetName(), *Current.Name.ToString(), Duration, Current.Roll, Current.Pitch, WayDown / 100.0, SwitchedOff.Num());\n\t}\n{{/if}}\n\tOnSinkingStarted.Broadcast();\n\treturn true;\n}",
+      "void {{Class}}::ApplySinkPose(float DeltaTime)\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner)\n\t{\n\t\treturn;\n\t}\n\tconst double Share = GetSinkProgress();\n\tconst double Coast = FMath::Exp(-static_cast<double>(Elapsed) / FMath::Max(CoastTime, 0.1f));\n\t// Two waves with different periods, soft at the start and gone at the end\n\tconst double Sway = SwayAngle * FMath::Min(Elapsed / 4.0, 1.0) * (1.0 - Share) * (1.0 - Share);\n\tconst double SwayRoll = Sway * FMath::Sin(Elapsed * 0.8);\n\tconst double SwayPitch = Sway * 0.4 * FMath::Sin(Elapsed * 0.55);\n\tconst double RollShare = BcsSinkMath::Blend(Share, Current.RollFrom, Current.RollTo);\n\tconst double PitchShare = BcsSinkMath::Blend(Share, Current.PitchFrom, Current.PitchTo);\n\n\tconst FRotator Before = Owner->GetActorRotation();\n\tconst FRotator After(\n\t\tStartRotation.Pitch + (Current.Pitch - StartRotation.Pitch) * PitchShare + SwayPitch,\n\t\tStartRotation.Yaw + StartYawRate * CoastTime * (1.0 - Coast),\n\t\tStartRotation.Roll + (Current.Roll - StartRotation.Roll) * RollShare + SwayRoll);\n\n\t// The place comes from where the ship is now, so a move of the world does not throw it back\n\tFVector Float = Owner->GetActorLocation() + Before.Quaternion().RotateVector(FloatPoint);\n\tFloat.X += StartVelocity.X * Coast * DeltaTime;\n\tFloat.Y += StartVelocity.Y * Coast * DeltaTime;\n\tFloat.Z = FloatHeight - WayDown * BcsSinkMath::Depth(Share, Current.SinkFrom);\n\tconst FVector Place = Float - After.Quaternion().RotateVector(FloatPoint);\n\tOwner->SetActorLocationAndRotation(Place, After, false, nullptr, ETeleportType::None);\n\tif (USceneComponent* Root = Owner->GetRootComponent())\n\t{\n\t\tRoot->ComponentVelocity = FVector(StartVelocity.X * Coast, StartVelocity.Y * Coast, 0.0);\n\t}\n}",
+      "void {{Class}}::FinishSinking()\n{\n\tbSinking = false;\n\tbSunk = true;\n\tAActor* Owner = GetOwner();\n\tif (USceneComponent* Root = Owner->GetRootComponent())\n\t{\n\t\tRoot->ComponentVelocity = FVector::ZeroVector;\n\t}\n\tOnSunk.Broadcast();\n\tif (WhenSunk == EBcsWhenSunk::Hide)\n\t{\n\t\tbHiddenBySinking = true;\n\t\tbWasColliding = Owner->GetActorEnableCollision();\n\t\tOwner->SetActorHiddenInGame(true);\n\t\tOwner->SetActorEnableCollision(false);\n\t}\n\telse if (WhenSunk == EBcsWhenSunk::Destroy && {{HasAuthority}})\n\t{\n\t\tOwner->Destroy();\n\t}\n}",
+      "bool {{Class}}::Refloat()\n{\n\tAActor* Owner = GetOwner();\n\tif (!Owner || (!bSinking && !bSunk))\n\t{\n\t\treturn false;\n\t}\n\tbSinking = false;\n\tbSunk = false;\n\tElapsed = 0.f;\n\tFVector Place = Owner->GetActorLocation();\n\tPlace.Z = StartHeight;\n\tOwner->SetActorLocationAndRotation(Place, FRotator(0.0, StartRotation.Yaw, 0.0), false, nullptr, ETeleportType::TeleportPhysics);\n\tif (bHiddenBySinking)\n\t{\n\t\tbHiddenBySinking = false;\n\t\tOwner->SetActorHiddenInGame(false);\n\t\tOwner->SetActorEnableCollision(bWasColliding);\n\t}\n\tUPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Owner->GetRootComponent());\n\tif (Body && bWasSimulating)\n\t{\n\t\tBody->SetSimulatePhysics(true);\n\t\tBody->SetPhysicsLinearVelocity(FVector::ZeroVector);\n\t\tBody->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);\n\t}\n\tfor (int32 Index = 0; Index < SwitchedOff.Num(); ++Index)\n\t{\n\t\tif (UActorComponent* Component = SwitchedOff[Index].Get())\n\t\t{\n\t\t\tif (SavedBuoyancy[Index] >= 0.f)\n\t\t\t{\n\t\t\t\tSetBuoyancyCoefficient(Component, SavedBuoyancy[Index]);\n\t\t\t}\n\t\t\tComponent->Activate(false);\n\t\t}\n\t}\n\tSwitchedOff.Reset();\n\treturn true;\n}",
+      "void {{Class}}::SetSinkProgress(float Progress)\n{\n\tif (bSinking)\n\t{\n\t\tElapsed = FMath::Clamp(Progress, 0.f, 1.f) * Duration;\n\t}\n}",
+      "float {{Class}}::GetSinkProgress() const\n{\n\treturn bSunk ? 1.f : (bSinking ? Elapsed / Duration : 0.f);\n}",
+      "float {{Class}}::GetSinkTimeLeft() const\n{\n\treturn bSinking ? Duration - Elapsed : 0.f;\n}"
+    ]
+  }
+}

@@ -246,6 +246,7 @@ flowchart LR
     ai_fight[Schiffs-KI: Ziel und Verhalten] --> ai_core
     ai_debug[Schiffs-KI: Debug und Konsolenbefehle] --> ai_core
     cd_debug[Schaden bei Berührung: Debug und Konsolenbefehle] --> cd_core[Schaden bei Berührung]
+    si_debug[Sinken: Debug und Konsolenbefehle] --> si_core[Sinken: Auslöser, Varianten und Dauer]
 ```
 
 Pfeil bedeutet „benötigt“.
