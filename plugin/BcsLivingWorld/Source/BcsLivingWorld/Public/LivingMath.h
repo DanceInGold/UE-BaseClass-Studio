@@ -383,7 +383,7 @@ inline FWeather PresetWeather(EWeatherPreset Preset, const FWeather& Now)
 	case EWeatherPreset::Drizzle: Set(0.95, 0.12, 0.4, 7.0); R.Rain = 0.22; R.Fog = 0.12; break;
 	case EWeatherPreset::Rain: Set(0.98, 0.25, 0.4, 11.0); R.Rain = 0.7; break;
 	case EWeatherPreset::Thunder: Set(0.86, 1.0, 0.3, 14.0); R.Rain = 0.9; R.Thunder = 1.0; break;
-	case EWeatherPreset::Storm: Set(1.0, 0.45, 0.45, 25.0); R.Rain = 1.0; R.Thunder = 0.35; break;
+	case EWeatherPreset::Storm: Set(1.0, 0.7, 0.35, 25.0); R.Rain = 1.0; R.Thunder = 0.35; break;
 	case EWeatherPreset::Fog: Set(0.5, 0.1, 0.4, 1.8); R.Fog = 1.0; break;
 	case EWeatherPreset::Snow: Set(0.97, 0.15, 0.35, 6.0); R.Snow = 0.8; R.Temperature = std::min(R.Temperature, -3.0); break;
 	case EWeatherPreset::Dust: Set(0.15, 0.3, 1.0, 13.0); break;

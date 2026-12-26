@@ -341,6 +341,12 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	SeaMaterial->SetVectorParameterValue(TEXT("GridShift"), FLinearColor(Center - GridCenter));
 	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(static_cast<float>(Sky.Sun.X), static_cast<float>(Sky.Sun.Y), static_cast<float>(Sky.Sun.Z)));
 	SeaMaterial->SetScalarParameterValue(TEXT("FoamAmount"), FoamAmount);
+	if (Ship.IsValid() && ShipHalfLength > 600.0)
+	{
+		const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
+		SeaMaterial->SetVectorParameterValue(TEXT("Hull"), FLinearColor(static_cast<float>(ShipLocation.X - Origin.X), static_cast<float>(ShipLocation.Y - Origin.Y), static_cast<float>(FMath::Cos(Course)), static_cast<float>(FMath::Sin(Course))));
+		SeaMaterial->SetVectorParameterValue(TEXT("HullSize"), FLinearColor(static_cast<float>(ShipHalfLength), static_cast<float>(ShipHalfWidth), 0.f, 0.f));
+	}
 	double Slope = 0.0;
 	for (int32 Index = 0; Index < BcsLiving::WaveSlots; ++Index)
 	{
@@ -382,7 +388,12 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	SeaMaterial->SetVectorParameterValue(TEXT("WindDirection"), FLinearColor(static_cast<float>(Wind.X), static_cast<float>(Wind.Y), static_cast<float>(SeaTime), 0.f));
 
 	static BcsLivingSea::FWaterColor Color = BcsLivingSea::ColorOf(Biome);
-	const BcsLivingSea::FWaterColor Wanted = BcsLivingSea::ColorOf(Biome);
+	BcsLivingSea::FWaterColor Wanted = BcsLivingSea::ColorOf(Biome);
+	// The regions have the color of their coasts. Far out nothing floats in the water any more, there it is deep blue
+	const bool bWarm = Biome != BcsLiving::EBiome::Boreal && Biome != BcsLiving::EBiome::Polar && Biome != BcsLiving::EBiome::Tundra && Biome != BcsLiving::EBiome::Temperate;
+	const double Offshore = 0.85 * BcsLiving::Smooth(25.0, 220.0, Fetch);
+	Wanted.Deep = FMath::Lerp(Wanted.Deep, bWarm ? FVector(0.008, 0.042, 0.105) : FVector(0.009, 0.046, 0.076), Offshore);
+	Wanted.Absorption = FMath::Lerp(Wanted.Absorption, FVector(0.36, 0.06, 0.03), Offshore);
 	const double T = FMath::Min(1.0, DeltaSeconds * 0.3);
 	Color.Absorption = FMath::Lerp(Color.Absorption, Wanted.Absorption, T);
 	Color.Deep = FMath::Lerp(Color.Deep, Wanted.Deep, T);

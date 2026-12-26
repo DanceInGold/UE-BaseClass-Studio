@@ -2,7 +2,8 @@
 // In: P (cm from Origin, before the waves), Camera (cm from Origin), Eyeward (to the camera), Depth (cm), Under (water between surface and ground along the view, cm),
 //     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
 //     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, foam, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
-//     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade)
+//     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade),
+//     Hull (center x, y, direction of the ship), HullSize (half length, half width)
 // Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Thick (all of the water denser), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
@@ -129,6 +130,10 @@ float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4,
 Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
 // The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before
 Thick = 1.0 + 11.0 * Lw.Soft(900.0, 2700.0, Deep);
+// The hull below the water gets the full sun from the engine and would shine as a green stripe
+float2 Off = P.xy - Hull.xy;
+Off = max(abs(float2(dot(Off, Hull.zw), dot(Off, float2(-Hull.w, Hull.z)))) - HullSize.xy, 0.0);
+Thick += 5.0 * Lw.Soft(1800.0, 200.0, length(Off)) * step(0.0, HullSize.x);
 // The engine lights the water inside with the full sun, no matter how low it stands. A flat sun would make the sea glow. The only way to turn
 // the sun down, but not the sky, is the phase function: this looks for the g whose value is that of an even glow times Share.
 float Up = saturate(SunWay.z);

@@ -1,4 +1,4 @@
-// Density of the clouds. In: P (cm from Origin), High (0 bottom, 1 top of the layer), ShapePlace, DetailPlace, MapPlace, State (clouds, kind, rain, thunder), Flash, Shape, Detail (volumes), Map
+// Density of the clouds. In: P (cm from Origin), High (0 bottom, 1 top of the layer), ShapePlace, DetailPlace, MapPlace, State (clouds, kind, rain, thunder), Flash, Air (mean light of the sky), Shape, Detail (volumes), Map
 // Out: extinction (1/m), White (albedo), Glow, Dark
 float4 M = Texture2DSampleLevel(Map, MapSampler, P.xy * MapPlace.w + MapPlace.xy, 0);
 float Many = State.x, Kind = State.y, Heavy = State.z;
@@ -44,4 +44,10 @@ if (Flash.w > 0.0)
 	float Far = length(float3(P.xy, P.z) - Flash.xyz) * 0.00001;
 	Glow = float3(0.72, 0.82, 1.0) * Flash.w * exp(-Far * Far / 3.0) * 0.012;
 }
-return pow(Density, 0.85) * lerp(0.032, 0.10, saturate(Heavy + State.w * 0.5));
+float Extinction = pow(Density, 0.85) * lerp(0.032, 0.10, saturate(Heavy + State.w * 0.5));
+// The engine lights clouds from all sides with the blue of a clear sky. Below a closed cover the thick places would look like blue holes,
+// but there the light has been thrown around in the clouds so often that it is grey
+float Gray = Lw.Soft(0.65, 0.95, Many);
+Glow += Extinction * White * Dark * Gray * dot(Air, float3(0.3, 0.5, 0.2)) * float3(0.97, 1.0, 1.05) * lerp(1.0, 0.7, Heavy);
+Dark *= 1.0 - Gray;
+return Extinction;

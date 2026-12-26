@@ -406,7 +406,7 @@ void ABcsLivingWorldActor::UpdateLights()
 	{
 		// The light that a cloud cover, the air and the sea throw back and forth is missing in the engine. Without it every side that the sun does
 		// not reach is nearly black
-		const double Fill = OldSkyLight * BcsLiving::Mix(1.2, 1.6, BcsLiving::Smooth(0.5, 0.95, Weather.Clouds));
+		const double Fill = OldSkyLight * BcsLiving::Mix(1.35, 1.6, BcsLiving::Smooth(0.5, 0.95, Weather.Clouds));
 		if (FMath::Abs(SkyLight->Intensity - Fill) > 0.03 * OldSkyLight)
 		{
 			SkyLight->SetIntensity(static_cast<float>(Fill));
@@ -447,6 +447,8 @@ void ABcsLivingWorldActor::UpdateLights()
 		Set(TEXT("MoonDirection"), Sky.Moon, Sky.MoonLight);
 		SkyMaterial->SetScalarParameterValue(TEXT("Night"), static_cast<float>(1.0 - BcsLiving::Smooth(-15.0, -5.0, Sky.SunHeight)));
 		SkyMaterial->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SunIntensity));
+		// The trace of light in a night without a moon is for the ship, not for the sky
+		SkyMaterial->SetScalarParameterValue(TEXT("SkyDim"), static_cast<float>(1.0 - 0.7 * (1.0 - BcsLiving::Smooth(-15.0, -7.0, Sky.SunHeight)) * (1.0 - BcsLiving::Smooth(-2.0, 6.0, Sky.MoonHeight))));
 		SkyMaterial->SetScalarParameterValue(TEXT("Clear"), static_cast<float>(1.0 - FMath::Max(Weather.Fog, 0.6 * Weather.Haze)));
 	}
 }
@@ -528,7 +530,7 @@ void ABcsLivingWorldActor::UpdateFog()
 		return;
 	}
 	// How far one can see in km, first through the wide haze, then through fog that lies on the water
-	const double HazeSight = FMath::Min3(BcsLiving::Mix(75.0, 14.0, Weather.Haze), 60.0 / (1.0 + 11.0 * Weather.Rain), 60.0 / (1.0 + 30.0 * Weather.Snow));
+	const double HazeSight = FMath::Min3(BcsLiving::Mix(75.0, 14.0, Weather.Haze), 60.0 / (1.0 + 7.0 * Weather.Rain), 60.0 / (1.0 + 30.0 * Weather.Snow));
 	const double Morning = Sky.SunHeight > -4.0 && Sky.SunHeight < 12.0 ? 0.03 : 0.0;
 	const double FogAmount = FMath::Max(Weather.Fog, Morning * (1.0 - BcsLiving::Smooth(4.0, 9.0, Weather.Wind)));
 	const double FogSight = 0.17 / FMath::Max(FogAmount * FogAmount, 0.0001);
@@ -537,7 +539,7 @@ void ABcsLivingWorldActor::UpdateFog()
 	const double Fog = FogAmount > 0.01 ? ToDensity(FogSight) : 0.0;
 	// The engine lights the fog with the air of a clear sky. Below a closed cover it would glow blue and hide the clouds
 	const double Gray = BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
-	const double Dim = BcsLiving::Mix(0.85, 0.32, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
+	const double Dim = BcsLiving::Mix(0.85, 0.25, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
 	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.36f, 1.0f, 0.72f) * static_cast<float>(Dim), static_cast<float>(Gray));
 	if (FMath::Abs(Haze - LastHaze) > LastHaze * 0.02 || FMath::Abs(Fog - LastFog) > FMath::Max(LastFog * 0.02, 0.00001) || !Tint.Equals(HeightFog->SkyAtmosphereAmbientContributionColorScale, 0.015f))
 	{
@@ -632,7 +634,7 @@ void ABcsLivingWorldActor::UpdateGrading()
 	// there the camera would let the decks burn out
 	const double Down = BcsLiving::Smooth(18.0, 60.0, -CameraRotation.Pitch) * BcsLiving::Smooth(1500.0, 6000.0, CameraLocation.Z - SeaLevel);
 	S.bOverride_AutoExposureBias = true;
-	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.25 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night));
+	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.4 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night));
 	// Bright decks and the dark side of the ship keep their shapes
 	S.bOverride_LocalExposureHighlightContrastScale = true;
 	S.LocalExposureHighlightContrastScale = 0.7f;

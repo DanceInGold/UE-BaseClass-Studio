@@ -299,6 +299,7 @@ def ocean(g):
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
         ('SimPlace', sim), ('SimLook', g.vector('SimLook', (0.0, 0.0, 0.0, 0.002))), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPress', press),
         ('SimRise', g.vector('SimRise', (2.0, 40.0, 0.0, 0.0), 3)), ('Map', g.texture('T_LW_WeatherMap')), ('MapPlace', g.vector('MapOffset')), ('CloudSky', g.vector('CloudSky', size=3)),
+        ('Hull', g.vector('Hull', (0.0, 0.0, 1.0, 0.0))), ('HullSize', g.vector('HullSize', (-10000.0, -10000.0, 0.0, 0.0), 3)),
     ] + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Coverage'], 'MP_OPACITY')
@@ -332,7 +333,7 @@ def cloud(g):
         high = Pin(g.node('Constant', r=0.4), '', 1)
     made = g.custom(['cloud'], [
         ('P', g.near_origin()), ('High', high), ('ShapePlace', g.vector('ShapeOffset')), ('DetailPlace', g.vector('DetailOffset')), ('MapPlace', g.vector('MapOffset')),
-        ('State', g.vector('CloudState', (0.4, 0.5, 0.0, 0.0))), ('Flash', g.vector('Flash')),
+        ('State', g.vector('CloudState', (0.4, 0.5, 0.0, 0.0))), ('Flash', g.vector('Flash')), ('Air', _air(g)),
         ('Shape', g.texture('T_LW_CloudShape', True)), ('Detail', g.texture('T_LW_CloudDetail', True)), ('Map', g.texture('T_LW_WeatherMap')),
     ], 1, [('White', 1), ('Glow', 3), ('Dark', 1)])
     g.out(made[''], 'MP_SUBSURFACE_COLOR')
@@ -364,7 +365,7 @@ def sky(g):
         ('Ray', Pin(away, '', 3)), ('Sky', g.simple('SkyAtmosphereViewLuminance', 3)), ('Disk', g.simple('SkyAtmosphereLightDiskLuminance', 3)),
         ('North', g.vector('StarNorth', (1.0, 0.0, 0.0, 0.0), 3)), ('East', g.vector('StarEast', (0.0, 1.0, 0.0, 0.0), 3)), ('Up', g.vector('StarUp', (0.0, 0.0, 1.0, 0.0), 3)),
         ('Sun', g.vector('SunDirection', (0.0, 0.7, 0.7, 0.0), 3)), ('Moon', g.vector('MoonDirection', (0.0, 0.0, -1.0, 0.5))),
-        ('Night', g.scalar('Night')), ('Clear', g.scalar('Clear', 1.0)), ('SunLight', g.scalar('SunLight', 10.0)), ('Time', g.simple('Time', 1)),
+        ('Night', g.scalar('Night')), ('Clear', g.scalar('Clear', 1.0)), ('SunLight', g.scalar('SunLight', 10.0)), ('Dim', g.scalar('SkyDim', 1.0)), ('Time', g.simple('Time', 1)),
         ('Stars', g.texture('T_LW_Stars')), ('Map', g.texture('T_LW_WeatherMap')),
     ])
     g.out(made[''], 'MP_EMISSIVE_COLOR')
