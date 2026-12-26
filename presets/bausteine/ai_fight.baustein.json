@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "ai_fight",
   "label": "Schiffs-KI: Ziel und Verhalten",
   "beschreibung": "Sucht ein Ziel über das Erfassungssystem am selben Schiff oder nimmt das Schiff des Spielers. Wie nah das Schiff herankommt, ob es kreist oder den Bug zeigt und ab wie vielen Lebenspunkten es flieht, ist pro Klasse einstellbar. Vier fertige Profile: Angreifer, Vorsichtig, Ängstlich, Patrouille.",
@@ -111,7 +111,7 @@
       "/** Farthest reach of the turrets the AI uses. Below 0: none, 0: no limit. */\ndouble TurretReach = -1.0;\ndouble NextTurretSearch = 0.0;"
     ],
     "protectedFunctions": [
-      "void UpdateTarget(double Now);\n/** A destroyed ship has no target, nothing on it may go on using the last one. After a repair it looks for one again. */\nvoid LoseTarget();",
+      "void UpdateTarget(double Now);\n/** While the AI is off, a player steers or the ship is destroyed there is no target, nothing on the ship may go on using the last one. Afterwards it looks for one again. */\nvoid LoseTarget();",
       "AActor* FindTarget(double Now);",
       "AActor* ReadSelection(const UObject* Source, bool& bOutKnown) const;",
       "void FightOrder(const FVector& Place, double Now, FBcsPilotOrder& OutOrder);",

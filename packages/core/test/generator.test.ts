@@ -2229,7 +2229,14 @@ describe('Turmsystem für die Gegner-KI (bUsedByAI)', () => {
     // Der Name kommt aus den Lebenspunkten
     const field = h.match(/FName DeadField = TEXT\("(\w+)"\)/)?.[1];
     expect(build('health', 'HealthComponent').cpp).toContain(`Data.${field} = `);
-    expect(build('ship_ai', 'ShipAIComponent').cpp).toMatch(/if \(bShipDead\)\s*\{\s*LoseTarget\(\);/);
+  });
+
+  it('hat kein Ziel, solange die Schiffs-KI aus ist, ein Spieler steuert oder das Schiff zerstört ist', () => {
+    const ai = build('ship_ai', 'ShipAIComponent').cpp;
+    expect(ai).toMatch(/if \(!IsBcsEnabled\(\) \|\| bPlayer \|\| bShipDead\)\s*\{(?:(?!return;)[\s\S])*?\n\t\tLoseTarget\(\);/);
+    // Abgeschaltet gibt die KI keine neuen Werte mehr aus, darum fragt der Turm selbst nach
+    const read = build('turret', 'TurretComponent').cpp.split('::ReadAITarget()')[1]?.split('\n}\n')[0] ?? '';
+    expect(read).toMatch(/!AISystem->IsActive\(\)\)\s*\{[^}]*return nullptr;/);
   });
 
   it('geht auch ohne Reichweite und Projektil', () => {
