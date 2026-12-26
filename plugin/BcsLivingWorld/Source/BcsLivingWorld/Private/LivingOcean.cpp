@@ -2,6 +2,7 @@
 #include "BcsLivingWorldActor.h"
 
 #include "BcsLivingWorldLog.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -339,7 +340,9 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	const FVector Origin = GetMaterialOrigin();
 	SetMaterialOrigin(*SeaMaterial, Origin);
 	SeaMaterial->SetVectorParameterValue(TEXT("GridShift"), FLinearColor(Center - GridCenter));
-	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(static_cast<float>(Sky.Sun.X), static_cast<float>(Sky.Sun.Y), static_cast<float>(Sky.Sun.Z)));
+	// At night the moon shines into the water
+	const bool bMoon = Moon && Moon->IsVisible() && Sky.SunHeight < -5.0;
+	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(bMoon ? -Moon->GetForwardVector() : FVector(Sky.Sun.X, Sky.Sun.Y, Sky.Sun.Z)));
 	SeaMaterial->SetScalarParameterValue(TEXT("FoamAmount"), FoamAmount);
 	if (Ship.IsValid() && ShipHalfLength > 600.0)
 	{

@@ -505,6 +505,7 @@ private:
 	double LastFog = -1.0;
 	double LastHaze = -1.0;
 	double LastGlow = 0.0;
+	float OldSkyLightInFog = 1.f;
 	int32 CoverRow = 0;
 	TArray<float> CoverHeights;
 	FVector CoverCenter = FVector::ZeroVector;

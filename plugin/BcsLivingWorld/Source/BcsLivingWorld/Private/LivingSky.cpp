@@ -194,6 +194,7 @@ void ABcsLivingWorldActor::StartSky()
 		SkyLight->MarkRenderStateDirty();
 	}
 	OldSkyLight = SkyLight->Intensity;
+	OldSkyLightInFog = SkyLight->VolumetricScatteringIntensity;
 	HeightFog = BcsLivingSky::FindInLevel<UExponentialHeightFogComponent>(World);
 	if (!HeightFog)
 	{
@@ -300,6 +301,7 @@ void ABcsLivingWorldActor::ShowSky(bool bShow)
 	if (SkyLight && !bShow)
 	{
 		SkyLight->SetIntensity(OldSkyLight);
+		SkyLight->SetVolumetricScatteringIntensity(OldSkyLightInFog);
 	}
 	if (Grading)
 	{
@@ -406,10 +408,14 @@ void ABcsLivingWorldActor::UpdateLights()
 	{
 		// The light that a cloud cover, the air and the sea throw back and forth is missing in the engine. Without it every side that the sun does
 		// not reach is nearly black
-		const double Fill = OldSkyLight * BcsLiving::Mix(1.35, 1.6, BcsLiving::Smooth(0.5, 0.95, Weather.Clouds));
+		// With the sun gone, the sky is all there is, and ship and sea would be black shapes in front of it
+		const double Late = 1.0 + 1.3 * (1.0 - BcsLiving::Smooth(-5.0, 2.0, Sky.SunHeight));
+		const double Fill = OldSkyLight * BcsLiving::Mix(1.35, 1.6, BcsLiving::Smooth(0.5, 0.95, Weather.Clouds)) * Late;
 		if (FMath::Abs(SkyLight->Intensity - Fill) > 0.03 * OldSkyLight)
 		{
 			SkyLight->SetIntensity(static_cast<float>(Fill));
+			// Fog has enough of it already
+			SkyLight->SetVolumetricScatteringIntensity(static_cast<float>(OldSkyLightInFog / Late));
 		}
 	}
 	if (Moon)
@@ -417,8 +423,8 @@ void ABcsLivingWorldActor::UpdateLights()
 		const double Night = 1.0 - BcsLiving::Smooth(-12.0, -5.0, Sky.SunHeight);
 		const double Moonlight = 0.011 * FMath::Pow(Sky.MoonLight, 1.6) * BcsLiving::Smooth(-1.0, 8.0, Sky.MoonHeight);
 		// Nights without a moon are pitch black, so that one could not play. A trace of light from high above keeps shapes visible.
-		// Not before the sky is as dark, or ship and coast would glow in front of a black sea
-		const double Least = 0.006 * (1.0 - BcsLiving::Smooth(-14.0, -9.0, Sky.SunHeight));
+		// Not more than the sky gives, or ship and coast would glow in front of a black sea
+		const double Least = 0.004 * (1.0 - BcsLiving::Smooth(-14.0, -5.0, Sky.SunHeight));
 		const double Strength = SunIntensity * FMath::Max(Moonlight, Least) * Night;
 		const bool bVisible = Strength > SunIntensity * 0.0001;
 		if (Moon->IsVisible() != bVisible)
@@ -429,7 +435,7 @@ void ABcsLivingWorldActor::UpdateLights()
 		{
 			// Without a moon this light is only for the ship. The air and the clouds would glow in it
 			Moon->SetAtmosphereSunLight(Moonlight > Least);
-			const float InFog = Moonlight > Least ? 1.f : 0.2f;
+			const float InFog = Moonlight > Least ? 1.f : 0.15f;
 			if (!FMath::IsNearlyEqual(Moon->VolumetricScatteringIntensity, InFog))
 			{
 				Moon->SetVolumetricScatteringIntensity(InFog);
@@ -550,7 +556,7 @@ void ABcsLivingWorldActor::UpdateFog()
 	// The same faint glow of the air as in the sky, so that the horizon is no black wall in a night without a moon
 	// The blue hour belongs to the sky material, the fog only follows it
 	const double Blue = BcsLiving::Smooth(-15.0, -8.0, Sky.SunHeight) * (1.0 - BcsLiving::Smooth(-6.0, -2.0, Sky.SunHeight));
-	const double Glow = SunIntensity * (0.0002 * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) + 0.001 * Blue) * (1.0 - 0.4 * Gray) * (1.0 - 0.4 * Weather.Fog);
+	const double Glow = SunIntensity * (0.0002 * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) + 0.001 * Blue) * (1.0 - 0.4 * Gray) * (1.0 - 0.6 * Weather.Fog);
 	if (FMath::Abs(Glow - LastGlow) > 0.00001 * SunIntensity)
 	{
 		LastGlow = Glow;
@@ -660,7 +666,7 @@ void ABcsLivingWorldActor::UpdateGrading()
 	// there the camera would let the decks burn out
 	const double Down = BcsLiving::Smooth(18.0, 60.0, -CameraRotation.Pitch) * BcsLiving::Smooth(1500.0, 6000.0, CameraLocation.Z - SeaLevel);
 	S.bOverride_AutoExposureBias = true;
-	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.75 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night));
+	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.75 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night) - 1.2 * Weather.Fog * Night);
 	// Bright decks and the dark side of the ship keep their shapes
 	S.bOverride_LocalExposureHighlightContrastScale = true;
 	S.LocalExposureHighlightContrastScale = 0.7f;
