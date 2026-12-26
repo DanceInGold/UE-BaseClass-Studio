@@ -154,14 +154,14 @@ float Thrown = SidePlace.w > 0.0 && min(SideRim.x, SideRim.y) > 0.0 ? Texture2DS
 float Churned = TrailPlace.w > 0.0 && min(TrailRim.x, TrailRim.y) > 0.0 ? Texture2DSampleLevel(TrailFoam, TrailFoamSampler, TrailUv, 0).r * Lw.Soft(0.0, 0.12, min(TrailRim.x, TrailRim.y)) : 0.0;
 float Dense = 0.0, Shine = 0.0;
 // A high wave of the ship breaks on its crest
-float Break = Lw.Soft(60.0, 170.0, Swell);
+float Break = Lw.Soft(42.0, 118.0, Swell);
 if (max(LaceShare.x, TrailPlace.w) > 0.0 && (max(Thrown, Churned) > 0.05 || Break > 0.05 || Side < Reach * 3.0))
 {
 	float Fleck = Texture2DSampleLevel(Foam, FoamSampler, Place * 1.75 + 0.21, max(FoamLevel, 1.0)).a * 0.65 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 0.4375, FoamLevel).a * 0.35;
 	float Torn = lerp(0.5, 1.4, Fleck);
 	// None inside of the ship, one could see it from its lower rooms
 	float Out = Lw.Soft(-90.0, -30.0, Side);
-	float2 Both = saturate(float2(max(max(Thrown, Break * 0.85) * Torn, 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))), Churned * Torn)) * Out;
+	float2 Both = saturate(float2(max(max(Thrown * Torn, Break * lerp(0.6, 1.2, Fleck)), 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))), Churned * Torn)) * Out;
 	Dense = max(Both.x * min(LaceShare.x, 1.0), Both.y * min(TrailPlace.w, 1.0));
 	float Much = LaceLook.x * max(pow(Both.x, LaceLook.y) * LaceShare.x, pow(Both.y, LaceLook.y) * TrailPlace.w);
 	if (Much > 0.02)

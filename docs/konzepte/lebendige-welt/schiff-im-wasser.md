@@ -88,7 +88,7 @@ FluidNinja rechnet Strömung, keine Wellen. Es liest die Form des Schiffs selbst
 |---|---|
 | Größe | 3,5-mal die Länge des Schiffs, mindestens 60 und höchstens 400 m (`SimulationSize`) |
 | Zellen je Seite | 768, 1024 oder 2048 nach Qualität, bei 0 ist es aus (`SimulationResolution`) |
-| Anstoß durch den Rumpf | sehr schwach (`VeloFromBrushMotion` -0,01), sonst läuft die Strömung schräg |
+| Anstoß durch den Rumpf | -0,01 bei 15 kn und 60 Bildern pro Sekunde, bei mehr Tempo schwächer (`VeloFromBrushMotion`). Stärker angestoßen läuft die Strömung schräg zum Schiff |
 | Ohne FluidNinja | Wellen und Schaum bleiben, nur Strömung und Unruhe fehlen |
 
 ## 4. Schaum
@@ -133,7 +133,7 @@ Im Meer kommen zwei Dinge dazu, die kein Gedächtnis brauchen: ein Rand am Rumpf
 | Dazu im Meer | Wert |
 |---|---|
 | Rand am Rumpf | 15 bis 45 cm im Stand, je nach Wind, bis 1,7 m in Fahrt |
-| Bugwelle bricht | ab 60 cm Höhe, voll ab 1,7 m |
+| Bugwelle bricht | ab 42 cm Höhe, voll ab 1,2 m |
 | Aussehen | Fäden aus einer Schaumtextur. Dünner Schaum reißt auf, statt zu verblassen |
 | Kein Kachelmuster | Zwei Bilder derselben Textur wechseln sich ab, eins davon gedreht |
 | Im Schiff | nie Schaum |

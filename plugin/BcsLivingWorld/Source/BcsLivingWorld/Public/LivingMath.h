@@ -637,8 +637,8 @@ inline FFoamMaker TrailFoam(double Speed, double HalfWidth, double Time)
 	Foam.To = 0.12;
 	Foam.Under = 1.0e6;
 	Foam.Strength = Smooth(120.0, 700.0, Speed);
-	Foam.Share = 0.08;
-	Foam.Loss = 0.35 / std::max(Time, 1.0);
+	Foam.Share = 0.05;
+	Foam.Loss = 0.45 / std::max(Time, 1.0);
 	Foam.Spread = 0.045 * Speed;
 	Foam.Eddies = 0.06 * Speed;
 	return Foam;

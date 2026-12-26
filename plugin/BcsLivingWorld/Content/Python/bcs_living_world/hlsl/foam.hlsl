@@ -5,7 +5,7 @@
 //     HullShape and HullSpan (see hull.hlsl), HullLook (size of a pixel in cm, height of the water, stern and bow in cm),
 //     Wide (cm beside the hull at the stern and at the bow, from and to: part of the ship that makes foam, 0 is the stern),
 //     Under (this far inside of the hull foam is made as well, cm),
-//     Life (strength of new foam, share of the fresh foam that stays, loss of all foam, how far its edge moves in 3 pixels), Eddy (x, y and size of a pixel in the noise, pixels per step), Foam (noise in alpha)
+//     Life (strength of new foam, share of the fresh foam that stays, loss of all foam, how far its edge moves in 3 pixels), Eddy (x, y and size of a pixel in the noise, pixels per step), Foam (noise in alpha), Seed (another number from 0 to 100 every frame)
 // Out: foam
 float Texel = Shift.z;
 float2 At = Uv + Shift.xy;
@@ -18,14 +18,15 @@ if (Shift.w < 0.5 && min(At.x, At.y) > Texel && max(At.x, At.y) < 1.0 - Texel)
 		Texture2DSampleLevel(Before, BeforeSampler, At + Ring.yx, 0).r, Texture2DSampleLevel(Before, BeforeSampler, At - Ring.yx, 0).r);
 	float Around = dot(Four, 0.25);
 	float Most = max(max(Four.x, Four.y), max(Four.z, Four.w));
-	// Small eddies tear its edges. They follow the slopes of a noise, so they only turn the foam and never push all of it to one side
-	float2 E = float2(1.0 / 64.0, 0.0);
-	float2 Turn = float2(Texture2DSampleLevel(Foam, FoamSampler, Q + E.yx, 3.0).a - Texture2DSampleLevel(Foam, FoamSampler, Q - E.yx, 3.0).a,
-		Texture2DSampleLevel(Foam, FoamSampler, Q - E.xy, 3.0).a - Texture2DSampleLevel(Foam, FoamSampler, Q + E.xy, 3.0).a);
-	Old = Texture2DSampleLevel(Before, BeforeSampler, At - Turn * (8.0 * Eddy.w * Texel * saturate(Around * 2.0)), 0).r;
+	// Small eddies tear its edges, only while it is fresh. If they went on, they would wind the old trail into a row of balls. They follow the slopes of a
+	// noise, so they only turn the foam and never push all of it to one side
+	float2 E = float2(1.0 / 64.0, 0.0), Q3 = Q * 2.7;
+	float2 Turn = float2(Texture2DSampleLevel(Foam, FoamSampler, Q3 + E.yx, 3.0).a - Texture2DSampleLevel(Foam, FoamSampler, Q3 - E.yx, 3.0).a,
+		Texture2DSampleLevel(Foam, FoamSampler, Q3 - E.xy, 3.0).a - Texture2DSampleLevel(Foam, FoamSampler, Q3 + E.xy, 3.0).a);
+	Old = Texture2DSampleLevel(Before, BeforeSampler, At - Turn * (8.0 * Eddy.w * Texel * saturate(Around * 2.5 - 0.75)), 0).r;
 	// Its edge moves outward, the fresher the foam the faster. Blurring it instead would only thin it out, the trail would look narrower the older it is
 	Old += max(Most - Old, 0.0) * min(Life.w * Most, 0.5);
-	Old = lerp(Old, Around, 0.5 * Life.w);
+	Old = lerp(Old, Around, 0.15 * Life.w);
 	// Fresh white water calms down soon, the threads that are left stay much longer
 	Old = max(min(Old, lerp(0.55, Old, Life.y)) - Life.z, 0.0);
 }
@@ -36,4 +37,9 @@ float Uneven = Texture2DSampleLevel(Foam, FoamSampler, Q.yx * 1.7 + 0.31, 2.0).a
 float Reach = lerp(Wide.x, Wide.y, saturate(Along)) * lerp(0.3, 1.7, Uneven);
 // Closed at the hull, thin at the outer edge
 float New = saturate(1.6 * (1.0 - Side / max(Reach, 1.0))) * saturate(2.0 + Side / Under) * saturate((Along - Wide.z) * 40.0) * saturate((Wide.w - Along) * 14.0);
-return max(Old, New * Life.x);
+float Result = max(Old, New * Life.x);
+// The picture stores 11 bits of a number. What the foam loses in one frame is less than that, so the graphics card would round it to nothing or to four
+// times as much, depending on the frame rate. A dice decides instead whether a step is lost, on average that is right
+float Bit = exp2(floor(log2(max(Result, 0.00001))) - 10.0);
+float Dice = frac(52.9829189 * frac(dot(floor(Uv / Texel) + Seed * 61.0, float2(0.06711056, 0.00583715))));
+return floor(Result / Bit + Dice) * Bit;

@@ -747,6 +747,10 @@ private:
 	double SimulationRise = 3.0;
 	double SimulationDrag = 30.0;
 	double NinjaSize = 0.0;
+	/** VeloFromBrushMotion as FluidNinja has it now. */
+	double NinjaPush = -0.01;
+	/** Length of a frame in seconds, smoothed. */
+	double NinjaFrame = 1.0 / 60.0;
 	double NinjaStart = 0.0;
 	TWeakObjectPtr<AActor> NinjaShip;
 	FVector NinjaCenter = FVector::ZeroVector;

@@ -103,6 +103,7 @@ void ABcsLivingWorldActor::StepFoam(FBcsFoamPicture& Picture, const BcsLiving::F
 	Picture.Material->SetVectorParameterValue(TEXT("Hull"), Color(Where.X, Where.Y, Forward.X, Forward.Y));
 	Picture.Material->SetVectorParameterValue(TEXT("Shift"), Color(Shift.X, Shift.Y, 1.0 / Size, Picture.bEmpty ? 1.0 : 0.0));
 	Picture.Material->SetVectorParameterValue(TEXT("Wide"), Color(Maker.WideStern, Maker.WideBow, Maker.From, Maker.To));
+	Picture.Material->SetScalarParameterValue(TEXT("Seed"), FMath::FRandRange(0.f, 100.f));
 	Picture.Material->SetScalarParameterValue(TEXT("Under"), static_cast<float>(Maker.Under));
 	Picture.Material->SetVectorParameterValue(TEXT("Life"), Color(Maker.Strength, FMath::Exp(-Maker.Share * Time), Maker.Loss * Time, Maker.Spread * Time / (3.0 * Cell)));
 	Picture.Material->SetVectorParameterValue(TEXT("Eddy"), Color(BcsLiving::Wrap(Center.X - Picture.Side * 0.5, Noise * 100.0) / Noise, BcsLiving::Wrap(Center.Y - Picture.Side * 0.5, Noise * 100.0) / Noise, Cell / Noise, Maker.Eddies * Time / Cell));

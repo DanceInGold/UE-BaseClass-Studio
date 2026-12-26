@@ -191,6 +191,7 @@ void ABcsLivingWorldActor::StartNinja()
 		}
 	}
 	NinjaSim = Made;
+	NinjaPush = -0.01;
 	NinjaStart = GetWorld()->GetTimeSeconds();
 	NinjaCenter = FVector(ShipLocation.X, ShipLocation.Y, SeaLevel);
 	SeaMaterial->SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
@@ -289,6 +290,14 @@ void ABcsLivingWorldActor::UpdateNinja()
 		{
 			NinjaCenter = FVector(Exact.X, Exact.Y, SeaLevel);
 		}
+	}
+	// The further the hull moves in one frame, the less it may push, or the flow reaches the limit of FluidNinja, see VeloFromBrushMotion above
+	NinjaFrame = FMath::Lerp(NinjaFrame, FMath::Clamp(static_cast<double>(GetWorld()->GetDeltaSeconds()), 1.0 / 120.0, 1.0 / 15.0), 0.05);
+	const double HullPush = -0.127 / (FMath::Max(ShipVelocity.Size2D(), 760.0) * NinjaFrame);
+	if (FMath::Abs(HullPush / NinjaPush - 1.0) > 0.1)
+	{
+		NinjaPush = HullPush;
+		BcsLivingNinja::Write(*NinjaSim, TEXT("VeloFromBrushMotion"), FString::Printf(TEXT("%.6f"), HullPush));
 	}
 	const FVector Rest = NinjaCenter - GetMaterialOrigin();
 	const double Side = NinjaSize * 100.0;
