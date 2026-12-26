@@ -257,6 +257,28 @@ void ABcsLivingWorldActor::ToggleMenu()
 	Part(Box, Speeds, 4.f);
 	Part(Box, Heading(TEXT("Wetter")), 10.f);
 	Part(Box, Weathers, 4.f);
+	Part(Box, Heading(TEXT("Meer")), 10.f);
+	struct FAmount
+	{
+		const TCHAR* Label;
+		float ABcsLivingWorldActor::* Value;
+		float Most;
+	};
+	const FAmount Amounts[] = {
+		{ TEXT("Bugwelle und Kielwasser von FluidNinja"), &ABcsLivingWorldActor::SimulationStrength, 3.f },
+		{ TEXT("Nebel auf dem Wasser"), &ABcsLivingWorldActor::SeaMist, 2.f },
+		{ TEXT("Schaum"), &ABcsLivingWorldActor::FoamAmount, 1.f },
+	};
+	for (const FAmount& Amount : Amounts)
+	{
+		Part(Box, SNew(STextBlock).Font(Font).ColorAndOpacity(FLinearColor::White).Text_Lambda([Self, Amount]()
+		{
+			return Self.IsValid() ? FText::FromString(FString::Printf(TEXT("%s: %.1f"), Amount.Label, Self.Get()->*Amount.Value)) : FText::GetEmpty();
+		}), 4.f);
+		Part(Box, SNew(SSlider).IsFocusable(false).MinValue(0.f).MaxValue(Amount.Most)
+			.Value_Lambda([Self, Amount]() { return Self.IsValid() ? Self.Get()->*Amount.Value : 0.f; })
+			.OnValueChanged_Lambda([Self, Amount](float Value) { if (Self.IsValid()) { Self.Get()->*Amount.Value = Value; } }), 2.f);
+	}
 	Part(Box, Heading(TEXT("Schiff versetzen")), 10.f);
 	Part(Box, Places, 4.f);
 	Part(Box, Heading(TEXT("Tiere")), 10.f);

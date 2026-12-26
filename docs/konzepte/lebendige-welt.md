@@ -16,7 +16,7 @@ pnpm living-world "<Projekt>"
 | 1. Befehl | Rechnet Modelle und Texturen aus, schließt den Editor, kopiert das Plugin, baut das Projekt und startet den Editor |
 | 2. Warten | Beim ersten Start baut der Editor Texturen, Materialien und Modelle, ein Fortschrittsbalken zeigt es an |
 | 3. Play | Die lebendige Welt startet von selbst in jedem Level mit Weltsystem oder Ozean |
-| 4. **F10** | Testfenster für Uhrzeit, Wetter, Orte, Tiere und Qualität. Fängt der Editor die Taste ab: `bcs.LivingWorld.Menu` in der Konsole |
+| 4. **F10** | Testfenster für Uhrzeit, Wetter, Meer, Orte, Tiere und Qualität. Fängt der Editor die Taste ab: `bcs.LivingWorld.Menu` in der Konsole |
 
 - **Projekt:** Hat `update-tool.mjs` oder `pnpm living-world` es schon einmal benutzt, reicht `pnpm living-world`.
 - **Ohne FluidNinja:** `pnpm living-world --no-ninja`, siehe [FluidNinja LIVE](#fluidninja-live).
