@@ -796,6 +796,10 @@ describe('Preset Terminal', () => {
     // Solange die Warteschlange läuft, geht eine neue Auswahl nicht ans Turmsystem
     expect(cpp).toContain('if (bAutoHandOver && !bSelectionFromSync && !bQueueRunning)');
     for (const cmd of ['Queue', 'QueueAdd', 'QueueRun', 'QueueStop', 'QueueMove', 'QueueSet', 'QueueRemove', 'QueueClear']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
+    // Ein zweiter Turm, der auf eigene Ziele schießt, darf weder auslösen noch mitzählen
+    expect(cpp).toContain('ReadNewActivations(Entry)');
+    expect(cpp).toMatch(/if \(IsTurretOnEntry\(Turret, Entry\)\)\n\t\t\{\n\t\t\tNew \+=/);
+    expect(cpp.indexOf('if (!IsTurretOnEntry(Turret, Entry))')).toBeLessThan(cpp.indexOf('CallWithoutParameters(Turret, TriggerFunction'));
     const without = gen(['tm_queue']);
     expect(without.cpp).not.toContain('bQueueRunning');
     expect(without.cpp).not.toContain('bcs.Terminal.Queue');
@@ -809,9 +813,9 @@ describe('Preset Terminal', () => {
     for (const field of ['FName Slot;', 'TArray<FBcsTerminalWindowContent> Contents;', 'FKey SwitchKey;', 'bool bShowTabs = true;']) expect(shared).toContain(field);
     expect(shared).toContain('meta=(GetOptions="GetWindowSlotOptions")');
     expect(shared).toContain('meta=(MustImplement="/Script/SpaceGame.BcsTerminalContent")');
-    // Pro Inhalt nur Klasse, Quellfilter und andere Actors, keine weitere Verschachtelung
+    // Pro Inhalt nur Klasse, Quellfilter, andere Actors und Only These Actors (Klassen, Namen), keine weitere Verschachtelung
     const content = shared.slice(shared.indexOf('struct SPACEGAME_API FBcsTerminalWindowContent'), shared.indexOf('struct SPACEGAME_API FBcsTerminalWindow\n'));
-    expect(content.match(/UPROPERTY\(/g)?.length).toBe(3);
+    expect(content.match(/UPROPERTY\(/g)?.length).toBe(5);
   });
 
   it('hat eine Helligkeit für alle Fenster und Inhalte, einstellbar im Editor, Blueprint und per Konsole', () => {
@@ -887,7 +891,7 @@ describe('Preset Terminal', () => {
 });
 
 describe('Preset Terminal-Inhalt', () => {
-  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' | 'tc_queue' = 'tc_map', name = 'TerminalMapContent') => {
+  const gen = (type: 'tc_map' | 'tc_nav' | 'tc_status' | 'tc_helm' | 'tc_queue' | 'tc_aircraft' = 'tc_map', name = 'TerminalMapContent') => {
     let spec = createClass(catalog, 'terminal_content', name);
     if (type !== 'tc_map') spec = enableFeature(catalog, disableFeature(catalog, spec, 'tc_map').spec, type).spec;
     const r = generateProject(catalog, project(spec));
@@ -908,7 +912,7 @@ describe('Preset Terminal-Inhalt', () => {
     expect(map.cpp).toContain('AddMapChannels(OutOutputs, OutInputs);');
     expect(map.cpp).not.toContain('AddQueueChannels');
     // Inhalte lesen ihre Exchange Inputs bei jedem Auffrischen, ein genommener Actor wird gezeigt
-    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
+    expect(map.cpp).toMatch(/::RefreshContent\(\)\s*\{\s*UpdateSourceActors\(\);\s*UpdateOnlyActors\(\);\s*UpdateScreenTags\(\);\s*UpdateExchangeInputs\(\);/);
     expect(map.cpp).toContain('if (ReceivedActor.IsValid())');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Exchange")');
     expect(map.cpp).toContain('TEXT("bcs.TerminalMap.Send")');
@@ -917,6 +921,24 @@ describe('Preset Terminal-Inhalt', () => {
     expect(nav.cpp).not.toMatch(/Add\w+Channels\(/);
     const tasks = gen('tc_queue', 'TerminalTasksContent');
     expect(tasks.cpp).toContain('bUsed = ReceiveQueueExchange(Channel, Actor);');
+  });
+
+  it('begrenzt Inhalte auf bestimmte Actors (Only These Actors)', () => {
+    const terminal = generateProject(catalog, project(createClass(catalog, 'terminal', 'TerminalWidget')));
+    expect(errors(terminal)).toEqual([]);
+    expect(file(terminal.files, 'Generated/BCS_SharedTypes.h')).toContain('TArray<TSubclassOf<AActor>> OnlyActorClasses;');
+    expect(file(terminal.files, 'Generated/TerminalWidgetBase.cpp')).toContain('Contract->SetContentOnlyActors(Entry.OnlyActorClasses, Entry.OnlyActors);');
+    const status = gen('tc_status', 'TerminalStatusContent');
+    expect(status.h).toContain('TArray<TSubclassOf<AActor>> OnlyActorClasses;');
+    expect(status.cpp).toContain('TEXT("bcs.TerminalStatus.OnlyActors")');
+    expect(status.cpp).toContain('for (UObject* Source : GetContentSources())');
+    // Die Karte liest weiter das eigene Erfassungssystem und lässt nur Kontakte weg
+    const map = gen();
+    expect(map.cpp).toContain('for (UObject* Source : GetUnfilteredSources())');
+    expect(map.cpp).toContain('!IsActorAllowed(ContactActor)');
+    const list = gen('tc_aircraft', 'TerminalAircraftContent');
+    expect(list.cpp).toContain('if (!Aircraft || !IsActorAllowed(Aircraft))');
+    expect(list.cpp).toContain('!Cast<IBcsAircraft>(Aircraft) || !IsActorAllowed(Aircraft)');
   });
 
   it('erfüllt die Inhalt-Schnittstelle und frischt nur den eigenen Typ auf', () => {
@@ -1166,6 +1188,22 @@ describe('Socket-Achsen (tu_core und cam)', () => {
     expect(h).toContain('EBcsSocketAxis SocketForwardAxis = EBcsSocketAxis::X;');
     expect(cpp).toContain(`TEXT("bcs.${short}.SocketAxes")`);
     expect(cpp).not.toContain('UpdateSocketAxes();');
+  });
+});
+
+describe('Mehrere Erfassungssysteme am Actor (tu_core)', () => {
+  const r = generateProject(catalog, { ...project(createClass(catalog, 'turret', 'TurretComponent')) });
+  const cpp = r.files.find((f) => f.path.endsWith('TurretComponentBase.cpp'))!.content;
+
+  it('nimmt Ziele aus allen Listen, nicht nur aus der ersten gefundenen', () => {
+    const read = cpp.slice(cpp.indexOf('::ReadAllowedTargets()\n{'), cpp.indexOf('::ReadDetectionSelection() const\n{'));
+    expect(read).toContain('for (const TWeakObjectPtr<UActorComponent>& Detection : DetectionComponents)');
+    expect(read).toContain('AllowedTargets.AddUnique(Actor);');
+  });
+
+  it('bestimmt das erste nach der Reihenfolge im Blueprint, die im gepackten Spiel gleich bleibt', () => {
+    const find = cpp.slice(cpp.indexOf('::FindDetections()\n{'), cpp.indexOf('::ReadAllowedTargets()\n{'));
+    expect(find).toContain('Owner->BlueprintCreatedComponents.IndexOfByKey(Component)');
   });
 });
 
@@ -1550,9 +1588,9 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('bevorzugt ein Erfassungssystem unter dem Turm vor dem des Actors', () => {
     const { cpp } = build([]);
-    const find = cpp.slice(cpp.indexOf('UActorComponent* UTurretComponentBase::FindDetection'), cpp.indexOf('void UTurretComponentBase::ReadAllowedTargets'));
-    expect(find).toContain('Scene->IsAttachedTo(this)');
-    expect(find.indexOf('Scene->IsAttachedTo(this)')).toBeLessThan(find.indexOf('OnOwner = Component;'));
+    const find = cpp.slice(cpp.indexOf('::FindDetections()\n{'), cpp.indexOf('::ReadAllowedTargets()\n{'));
+    // Ein Treffer unter dem Turm verwirft alle anderen und beendet die Suche
+    expect(find).toMatch(/Scene->IsAttachedTo\(this\)[^\n]*\n\t\t\{\n\t\t\tFound\.Reset\(\);\n\t\t\tFound\.Add\(Component\);\n\t\t\tbreak;/);
   });
 
   it('fährt nach ClearAimTarget sofort in die Ruhelage', () => {

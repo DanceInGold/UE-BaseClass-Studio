@@ -47,10 +47,10 @@ sequenceDiagram
 | Regel | |
 |---|---|
 | Reihenfolge | die erste wartende Aufgabe von oben. Verschieben wirkt sofort auf die nächste Wahl |
-| Zählung | über die Ausgabe `Activations` des Turmsystems (`tu_fire` ab v9). Zählt jede Aktivierung, auch aus `bAutoFire` |
+| Zählung | über die Ausgabe `Activations` des Turmsystems (`tu_fire` ab v9). Zählt jede Aktivierung auf den Eintrag der Aufgabe, auch aus `bAutoFire`. Schüsse auf andere Ziele zählen nicht |
 | ohne Zähler | ältere Turmsysteme: das Terminal zählt seine eigenen erfolgreichen `Fire` |
 | Nachladen, Hitze | `Fire` geht nicht, die Zählung bleibt stehen und läuft danach weiter. Der Grund steht in der Statuszeile |
-| mehrere Turmsysteme | alle aus `TurretFilter` lösen aus, ihre Aktivierungen zählen zusammen |
+| mehrere Turmsysteme | alle aus `TurretFilter`, die gerade auf den Eintrag zielen, lösen aus und zählen zusammen. Nur einer soll die Aufgabe übernehmen: `TurretFilter` setzen |
 | Eintrag verloren | nicht mehr in der Liste oder kein Turmsystem nimmt ihn: nach `LostEntryTimeout` übersprungen (*Skipped*) |
 | Stopp | die laufende Aufgabe wartet wieder und behält ihre Zählung, *Run* macht dort weiter |
 | ändern im Lauf | Anzahl ändern, verschieben, entfernen geht jederzeit. Entfernen der laufenden Aufgabe startet die nächste |
@@ -81,7 +81,7 @@ stateDiagram-v2
 | `LostEntryTimeout` | 3 s | Wartezeit, bevor eine Aufgabe ohne Eintrag übersprungen wird |
 | `bRemoveFinishedTasks` | aus | fertige Aufgaben sofort aus der Liste nehmen |
 | `bReleaseAimWhenDone` | an | nach der letzten Aufgabe und bei Stopp `ClearAimTarget` |
-| `TriggerFunction`, `BlockReasonFunction`, `ActivationCountField` | `Fire`, `GetFireBlockReason`, `Activations` | Namen im Turmsystem (Erweitert) |
+| `TriggerFunction`, `BlockReasonFunction`, `ActivationCountField`, `CurrentTargetFunction` | `Fire`, `GetFireBlockReason`, `Activations`, `GetCurrentTarget` | Namen im Turmsystem (Erweitert) |
 
 ## Blueprint
 
@@ -113,4 +113,5 @@ bcs.Terminal.Debug 1                 Statuszeile mit laufender Aufgabe
 | `QueueAdd` failed | Eintrag nicht in der Liste des Erfassungssystems, oder `MaxTasks` erreicht |
 | Aufgabe sofort *Skipped* | `SetAimTarget` lehnt ab: Eintrag nicht in der Liste des Turmsystems, siehe `bcs.Turret.Targets` |
 | zählt nicht | `bcs.Terminal.Queue` zeigt pro Turmsystem den Zähler und den Sperrgrund, z. B. `out of range` |
+| sofort *Done*, obwohl der Turm noch nicht ausgelöst hat | ein zweites Turmsystem, z. B. das Nahbereichssystem, hat auf eigene Ziele geschossen und mitgezählt. Behoben ab `tm_queue` v2, Klasse neu erzeugen. Ältere Klassen: `TurretFilter` setzen |
 | zählt doppelt so schnell | zwei Turmsysteme lösen aus, `TurretFilter` setzen |

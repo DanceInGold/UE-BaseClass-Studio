@@ -23,6 +23,9 @@ public:
 	FRotator GetComponentRotation() const { return FRotator(); }
 	FQuat GetComponentQuat() const { return FQuat(); }
 	void SetWorldRotation(const FQuat&) {}
+	void SetWorldRotation(const FRotator&) {}
+	bool IsVisible() const { return true; }
+	void SetWorldLocationAndRotation(const FVector& NewLocation, const FRotator& NewRotation) {}
 	void SetRelativeLocation(const FVector&) {}
 	virtual FVector GetComponentVelocity() const { return ComponentVelocity; }
 	FVector ComponentVelocity;
