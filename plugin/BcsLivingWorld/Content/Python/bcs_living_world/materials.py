@@ -289,10 +289,10 @@ def ocean(g):
     shift = g.vector('GridShift', size=3)
     place, camera, state = g.plus(g.surface(), shift), g.near_origin('CameraPositionWS'), g.vector('SeaState', (6.0, 1.0, 0.0, 1.0))
     sim, press = g.vector('SimPlace'), g.texture_parameter('SimPress', 'T_LW_Foam')
-    track, wake_map = g.vector('WakePlace'), g.texture_parameter('WakeMap', 'T_LW_Foam')
+    track, wake_rise, wake_map = g.vector('WakePlace'), g.vector('WakeRise', (1.0, 1.0, 0.0, 0.0)), g.texture_parameter('WakeMap', 'T_LW_Foam')
     hull = [('Hull', g.vector('Hull', (0.0, 0.0, 1.0, 0.0))), ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')), ('HullLean', g.vector('HullLean'))]
     moved = g.custom(['hull', 'ocean_wpo'], [('P', place), ('Camera', camera), ('State', state), ('SimPlace', sim), ('SimHeight', g.vector('SimHeight', (0.0, 30.0, 0.0, 0.0), 3)), ('SimPress', press),
-        ('WakePlace', track), ('WakeMap', wake_map)] + hull + waves, replace=words)
+        ('WakePlace', track), ('WakeRise', wake_rise), ('WakeMap', wake_map)] + hull + waves, replace=words)
     g.out(g.plus(moved[''], shift), 'MP_WORLD_POSITION_OFFSET')
     depth = g.simple('PixelDepth', 1)
     ground = g.simple('SceneDepthWithoutWater', 1, fallback_depth=100000.0)
@@ -309,7 +309,7 @@ def ocean(g):
         ('SimRise', g.vector('SimRise', (2.0, 40.0, 0.0, 0.0), 3)), ('Map', g.texture('T_LW_WeatherMap')), ('MapPlace', g.vector('MapOffset')), ('CloudSky', g.vector('CloudSky', size=3)),
         ('Lace', g.texture_parameter('Lace', 'T_LW_Foam')), ('LacePlace', g.vector('LacePlace', (0.0, 0.0, 0.001, 1.0))), ('LaceLook', g.vector('LaceLook')), ('LaceShare', g.vector('LaceShare')),
         ('SideFoam', g.texture_parameter('SideFoam', 'T_LW_Foam')), ('SidePlace', g.vector('SidePlace')), ('TrailFoam', g.texture_parameter('TrailFoam', 'T_LW_Foam')), ('TrailPlace', g.vector('TrailPlace')),
-        ('WakePlace', track), ('WakeLook', g.vector('WakeLook', (0.001, 1.7, 0.014, 0.0), 3)), ('WakeMap', wake_map),
+        ('WakePlace', track), ('WakeRise', wake_rise), ('WakeLook', g.vector('WakeLook', (0.001, 1.7, 0.014, 0.0), 3)), ('WakeMap', wake_map),
     ] + hull + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Coverage'], 'MP_OPACITY')

@@ -120,6 +120,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	}
 	LogHull(false);
 	LogNinja();
+	LogWake();
 	LogShipFoam();
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{
@@ -297,7 +298,8 @@ void ABcsLivingWorldActor::ToggleMenu()
 		float Most;
 	};
 	const FAmount Amounts[] = {
-		{ TEXT("Bug- und Heckwellen"), &ABcsLivingWorldActor::WakeStrength, 3.f },
+		{ TEXT("Schiffswellen nach oben"), &ABcsLivingWorldActor::WakeStrength, 3.f },
+		{ TEXT("Verdr\u00E4ngung nach unten"), &ABcsLivingWorldActor::WakeDepth, 3.f },
 		{ TEXT("Str\u00F6mung von FluidNinja"), &ABcsLivingWorldActor::SimulationStrength, 3.f },
 		{ TEXT("Nebel auf dem Wasser"), &ABcsLivingWorldActor::SeaMist, 2.f },
 		{ TEXT("Schaum am Rumpf"), &ABcsLivingWorldActor::ShipFoam, 2.f },
@@ -536,15 +538,22 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldHullCommand(TEXT("bcs.Livi
 		ForEachLivingWorld(Args, 0, World, [](ABcsLivingWorldActor& Actor) { Actor.LogHull(true); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs LivingWorldWakeCommand(TEXT("bcs.LivingWorld.Wake"), TEXT("Waves of the own ship, 0 is off: <0-3> [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldWakeCommand(TEXT("bcs.LivingWorld.Wake"), TEXT("Waves of the own ship: <0-3> upwards, optional <0-3> how deep the water sinks, 0 is off. One number sets both [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
-		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor)
+		int32 Numbers = 0;
+		while (Args.IsValidIndex(Numbers) && Args[Numbers].IsNumeric())
 		{
-			if (Args.Num() > 0)
+			++Numbers;
+		}
+		ForEachLivingWorld(Args, Numbers, World, [&Args, Numbers](ABcsLivingWorldActor& Actor)
+		{
+			if (Numbers > 0)
 			{
 				Actor.WakeStrength = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 3.f);
+				Actor.WakeDepth = FMath::Clamp(FCString::Atof(*Args[Numbers > 1 ? 1 : 0]), 0.f, 3.f);
 			}
+			Actor.LogWake();
 		});
 	}));
 

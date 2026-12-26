@@ -336,13 +336,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
 	double WaveScale = 1.0;
 
-	/** White caps and surf. Off for now, 1 is what the wind would make. */
+	/** White caps and surf, 1 is what the wind would make. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="1"))
-	float FoamAmount = 0.f;
+	float FoamAmount = 0.1f;
 
-	/** Waves from the bow and stern of the ship and the smooth track behind it, without foam. 0 switches them off. */
+	/** Waves of the ship upwards: how high the water piles up at the bow and in the crests behind the ship. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
 	float WakeStrength = 1.f;
+
+	/** Waves of the ship downwards: how deep the water sinks beside the hull, behind the stern and between the crests. 0 it never sinks below its level. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
+	float WakeDepth = 1.f;
 
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
@@ -374,11 +378,11 @@ public:
 
 	/** Foam beside the hull, thrown aside by the bow and gone after some seconds. 0 switches it off. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
-	float ShipFoam = 1.f;
+	float ShipFoam = 0.1f;
 
 	/** The white trail behind the stern. 0 switches it off. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
-	float TrailFoam = 1.f;
+	float TrailFoam = 2.f;
 
 	/** The trail can be seen for this long on calm water, so its length follows from the speed of the ship. In a storm it is about a third less. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="5", ClampMax="600", Units="s"))
@@ -465,6 +469,8 @@ public:
 	void SetSimulation(double Strength, double Slope = -1.0, double Rise = -1.0, double Drag = -1.0);
 	/** Amount of the foam at the hull, then if not negative the look of all foam of the ship: width of the rim at the hull in cm, size of the pattern in cm, strength of its threads, how dense foam has to be, contrast, flow. */
 	void SetShipFoam(const TArray<double>& Values);
+	/** Writes how high the waves of the ship rise and how deep the water sinks, at the hull and behind the stern. */
+	void LogWake() const;
 	/** Writes how much foam lies to the left and to the right of the ship, and where its trail lies. */
 	void LogShipFoam() const;
 	/** Compares the drawn waves with what ships float on. */
@@ -711,6 +717,7 @@ private:
 	FVector2D WakeShip = FVector2D::ZeroVector;
 	double WakeCourse = 0.0;
 	bool bWakeEmpty = true;
+	bool bNoWakeMaterial = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> WakeMaterial;

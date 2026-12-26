@@ -3,7 +3,7 @@
 //     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
 //     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, unused, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
 //     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade),
-//     Hull (center x, y, direction of the ship), HullShape and HullSpan (see hull.hlsl), HullLean (height of the ship, lean to the front and to the right, 1 in deep water), WakePlace (center x, y, 1/size, strength), WakeLook (texel in uv, exaggeration, 1/height of the waves in cm), WakeMap (height, speed, track),
+//     Hull (center x, y, direction of the ship), HullShape and HullSpan (see hull.hlsl), HullLean (height of the ship, lean to the front and to the right, 1 in deep water), WakePlace (center x, y, 1/size, 0 is off), WakeRise (strength of what is above and of what is below the level of the water), WakeLook (texel in uv, exaggeration, 1/height of the waves in cm), WakeMap (height, speed, track),
 //     Lace (threads of foam), LacePlace (x, y, 1/size of the pattern in cm, contrast), LaceLook (strength, how dense foam has to be, flow, width at the hull in cm), LaceShare (amount, size of the texture),
 //     SideFoam and TrailFoam (foam beside the hull and behind the stern), SidePlace and TrailPlace (center x, y, 1/size, amount)
 // Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Thick (all of the water denser), Behind (light on the ground), Phase (see the end)
@@ -50,6 +50,7 @@ if (SimPlace.w > 0.0)
 			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(T, 0), 0).r, Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(T, 0), 0).r,
 			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(0, T), 0).r, Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(0, T), 0).r);
 		// The same soft limit that moves the surface
+		Press *= lerp(1.0, WakeRise.y, step(Press, 0.0));
 		Press *= SimRise.y / (SimRise.y + abs(Press));
 		float2 Rise = (Press.xz - Press.yw) * SimRise.x * SimPlace.z / (2.0 * T);
 		// Steep places are bent less, a wall of water would look like glass
@@ -72,12 +73,12 @@ if (WakePlace.w > 0.0)
 		float2 Rise = float2(
 			Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv + float2(T, 0), 0).r - Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv - float2(T, 0), 0).r,
 			Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv + float2(0, T), 0).r - Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv - float2(0, T), 0).r);
-		// Looks steeper than it is, the wind waves would swallow it from above
-		Rise *= WakePlace.w * WakePlace.z / (2.0 * T) * WakeLook.y;
-		Slope -= Rise / (1.0 + length(Rise));
 		float4 Own = Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0);
+		// Looks steeper than it is, the wind waves would swallow it from above
+		Rise *= lerp(WakeRise.y, WakeRise.x, Lw.Soft(-12.0, 12.0, Own.r)) * WakePlace.z / (2.0 * T) * WakeLook.y;
+		Slope -= Rise / (1.0 + length(Rise));
 		Track = saturate(Own.b * min(WakePlace.w, 1.0));
-		Swell = Own.r * WakePlace.w;
+		Swell = Lw.Raise(Own.r, WakeRise.xy);
 		Arm = clamp(Swell * WakeLook.z, -1.0, 1.0);
 	}
 }

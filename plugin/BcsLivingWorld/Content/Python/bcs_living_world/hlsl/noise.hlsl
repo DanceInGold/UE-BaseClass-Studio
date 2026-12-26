@@ -12,5 +12,7 @@ struct FLw
 	float Fbm(float2 P) { return Noise(P) * 0.5 + Noise(P * 2.03 + 7.1) * 0.27 + Noise(P * 4.1 + 3.7) * 0.15 + Noise(P * 8.3 + 1.3) * 0.08; }
 	float Pick(float A, float B, float X) { return saturate((X - A) / (B - A)); }
 	float Soft(float A, float B, float X) { float T = saturate((X - A) / (B - A)); return T * T * (3.0 - 2.0 * T); }
+	// Water above and below its level is scaled on its own, with a soft change between both. In cm
+	float Raise(float Height, float2 UpDown) { return Height * lerp(UpDown.y, UpDown.x, Soft(-12.0, 12.0, Height)); }
 };
 FLw Lw;

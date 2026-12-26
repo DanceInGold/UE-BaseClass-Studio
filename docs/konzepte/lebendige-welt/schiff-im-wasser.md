@@ -60,17 +60,19 @@ Ein Feld aus Zellen fährt mit dem Schiff mit, jede Zelle kennt ihre Wasserhöhe
 
 | Schritt | Was passiert |
 |---|---|
-| Verdrängen | Wo der Rumpf neu hinkommt, hebt sich das Wasser. Wo er weggeht, bleibt eine Mulde |
+| Verdrängen | Am Bug drückt der Rumpf das Wasser hoch. Zum Heck hin lässt er es nach und nach zurück, an der Heckkante fehlt nur noch ein Zehntel |
 | Ausbreiten | Jede Zelle gibt ihre Höhe an die Nachbarn weiter, bis zu 45-mal pro Sekunde |
 | Abklingen | Wellen verlieren langsam Kraft und laufen am Rand des Felds aus |
 | Spur | Hinter den Schrauben bleibt das Wasser glatt und voller Blasen |
 
-| Tempo | Höhe am Bug |
-|---|---|
-| 15 kn | 0,75 m |
-| 30 kn | 1,7 m |
-| breite Schiffe | höchstens 2 m |
-| schmale Boote | höchstens ⅛ der Breite |
+| Tempo | Höhe am Bug | Tiefste Stelle |
+|---|---|---|
+| 15 kn | 0,75 m | 0,2 m unter dem Spiegel |
+| 30 kn | 1,7 m | 0,4 m, in einer engen Kurve 0,8 m |
+| breite Schiffe | höchstens 2 m | |
+| schmale Boote | höchstens ⅛ der Breite | |
+
+Hoch und tief lassen sich einzeln einstellen, auch im Testfenster (F10): `WakeStrength` für alles über dem Wasserspiegel, `WakeDepth` für alles darunter.
 
 Das Feld ist gut viermal so lang wie das Schiff, mindestens 220 und höchstens 700 m, mit 512 bis 1536 Zellen je Seite ([Qualitätsstufen](technik.md#qualitätsstufen)). Es rückt in ganzen Zellen weiter, darum bleiben die Wellen im Wasser stehen und kleben nicht am Schiff.
 
@@ -159,11 +161,12 @@ Im Meer kommen zwei Dinge dazu, die kein Gedächtnis brauchen: ein Rand am Rumpf
 |---|---|
 | `bcs.LivingWorld.Hull` | Zeichnet die gemessene Wasserlinie 15 Sekunden lang ein |
 | `bcs.LivingWorld.Wake 0` und `1` | Mit und ohne eigene Wellen |
+| `bcs.LivingWorld.Wake 1 0` und `1 3` | Wasser sinkt gar nicht oder dreimal so tief, die Kämme bleiben gleich |
 | `bcs.LivingWorld.Simulation 0` und `1` | Was FluidNinja beiträgt |
-| `bcs.LivingWorld.ShipFoam 0` und `1` | Nur die Spur, dann wieder beides |
-| `bcs.LivingWorld.TrailFoam 0` und `1` | Nur der Schaum am Rumpf, dann wieder beides |
-| `bcs.LivingWorld.TrailFoam 1 120` | Eine Spur, die bei ruhigem Meer 120 s lang zu sehen ist |
-| `bcs.LivingWorld.TrailFoam 1 80 0` und `1 80 1` | Eine Spur wie bei ruhigem Meer, dann wieder nach Wetter |
+| `bcs.LivingWorld.ShipFoam 0` und `1` | Ohne und mit kräftigem Schaum am Rumpf (Standard 0,1) |
+| `bcs.LivingWorld.TrailFoam 0` und `2` | Ohne Spur, dann wieder wie im Standard |
+| `bcs.LivingWorld.TrailFoam 2 120` | Eine Spur, die bei ruhigem Meer 120 s lang zu sehen ist |
+| `bcs.LivingWorld.TrailFoam 2 80 0` und `2 80 1` | Eine Spur wie bei ruhigem Meer, dann wieder nach Wetter |
 
 Beide Schaumbefehle schreiben ins Log, wie viel Schaum links und rechts liegt und wie weit die Spur seitlich abweicht.
 

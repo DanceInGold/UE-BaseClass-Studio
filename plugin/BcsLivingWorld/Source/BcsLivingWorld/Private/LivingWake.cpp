@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "TextureResource.h"
 #include "UObject/Class.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -24,7 +25,7 @@ void ABcsLivingWorldActor::StartWake()
 	if (!WakeMaterial)
 	{
 		// Not built yet, do not ask again every frame
-		WakeStrength = 0.f;
+		bNoWakeMaterial = true;
 		return;
 	}
 	const int32 Resolutions[] = { 512, 768, 1024, 1536 };
@@ -60,7 +61,8 @@ void ABcsLivingWorldActor::StopWake()
 
 void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 {
-	const bool bWanted = WakeStrength > 0.f && bSeaVisible && SeaMaterial && Ship.IsValid() && bHullReady && ShipHalfLength > 300.0;
+	const float Most = FMath::Max(WakeStrength, WakeDepth);
+	const bool bWanted = Most > 0.f && !bNoWakeMaterial && bSeaVisible && SeaMaterial && Ship.IsValid() && bHullReady && ShipHalfLength > 300.0;
 	if (!bWanted || (WakeNow && FMath::Abs(WakeHalfLength / ShipHalfLength - 1.0) > 0.1))
 	{
 		if (WakeNow)
@@ -138,8 +140,65 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 
 	const FVector Origin = GetMaterialOrigin();
 	SeaMaterial->SetTextureParameterValue(TEXT("WakeMap"), WakeNow);
-	SeaMaterial->SetVectorParameterValue(TEXT("WakePlace"), FLinearColor(static_cast<float>(WakeCenter.X - Origin.X), static_cast<float>(WakeCenter.Y - Origin.Y), static_cast<float>(1.0 / WakeSide), WakeStrength));
+	SeaMaterial->SetVectorParameterValue(TEXT("WakePlace"), FLinearColor(static_cast<float>(WakeCenter.X - Origin.X), static_cast<float>(WakeCenter.Y - Origin.Y), static_cast<float>(1.0 / WakeSide), FMath::Min(Most, 1.f)));
+	SeaMaterial->SetVectorParameterValue(TEXT("WakeRise"), FLinearColor(WakeStrength, WakeDepth, 0.f, 0.f));
 	// The low waves of a slow ship are shown steeper, or the wind waves would swallow them
 	const double Fast = BcsLiving::Smooth(600.0, 1500.0, Speed);
 	SeaMaterial->SetVectorParameterValue(TEXT("WakeLook"), FLinearColor(static_cast<float>(Cell / WakeSide), static_cast<float>(BcsLiving::Mix(3.2, 1.7, Fast)), static_cast<float>(1.0 / BcsLiving::Mix(28.0, 70.0, Fast)), 0.f));
+}
+
+void ABcsLivingWorldActor::LogWake() const
+{
+#if !UE_BUILD_SHIPPING
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Waves of the ship: upwards %.2f, downwards %.2f."), WakeStrength, WakeDepth);
+	FTextureRenderTargetResource* Resource = WakeNow && !bWakeEmpty && Ship.IsValid() ? WakeNow->GameThread_GetRenderTargetResource() : nullptr;
+	TArray<FLinearColor> Pixels;
+	if (!Resource || !Resource->ReadLinearColorPixels(Pixels, FReadSurfaceDataFlags(RCM_MinMax)))
+	{
+		return;
+	}
+	const int32 Size = WakeNow->SizeX;
+	const double Cell = WakeSide / Size;
+	const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
+	const FVector2D Forward(FMath::Cos(Course), FMath::Sin(Course));
+	double High = 0.0;
+	double Deep = 0.0;
+	FVector2D HighAt = FVector2D::ZeroVector;
+	FVector2D DeepAt = FVector2D::ZeroVector;
+	for (int32 Index = 0; Index < Pixels.Num(); ++Index)
+	{
+		const FVector2D Off = WakeCenter + FVector2D((Index % Size + 0.5 - Size * 0.5) * Cell, (Index / Size + 0.5 - Size * 0.5) * Cell) - FVector2D(ShipLocation.X, ShipLocation.Y);
+		const FVector2D At(Off.X * Forward.X + Off.Y * Forward.Y, Off.Y * Forward.X - Off.X * Forward.Y);
+		if (At.X > HullStern && At.X < HullBow && FMath::Abs(At.Y) < ShipHalfWidth)
+		{
+			continue;
+		}
+		const double Height = Pixels[Index].R * (Pixels[Index].R > 0.f ? WakeStrength : WakeDepth);
+		if (Height > High)
+		{
+			High = Height;
+			HighAt = At;
+		}
+		if (Height < Deep)
+		{
+			Deep = Height;
+			DeepAt = At;
+		}
+	}
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("    Highest %.0f cm at %.0f m ahead and %.0f m right of the ship, deepest %.0f cm at %.0f m ahead and %.0f m right."), High, HighAt.X / 100.0, HighAt.Y / 100.0, Deep, DeepAt.X / 100.0, DeepAt.Y / 100.0);
+	const int32 Steps[] = { -10, -3, 1, 3, 6, 10, 20, 40, 80 };
+	FString Line;
+	for (const int32 Step : Steps)
+	{
+		const FVector2D Off = FVector2D(ShipLocation.X, ShipLocation.Y) + Forward * (HullStern - Step * 100.0) - WakeCenter;
+		const int32 X = static_cast<int32>(FMath::FloorToDouble(Off.X / Cell + Size * 0.5));
+		const int32 Y = static_cast<int32>(FMath::FloorToDouble(Off.Y / Cell + Size * 0.5));
+		if (X >= 0 && Y >= 0 && X < Size && Y < Size)
+		{
+			const float Height = Pixels[Y * Size + X].R;
+			Line += FString::Printf(TEXT(" %d m: %.0f"), Step, Height * (Height > 0.f ? WakeStrength : WakeDepth));
+		}
+	}
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("    Height in cm behind the stern (negative numbers lie under the ship):%s"), *Line);
+#endif
 }

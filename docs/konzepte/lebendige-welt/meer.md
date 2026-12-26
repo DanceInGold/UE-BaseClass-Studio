@@ -63,7 +63,7 @@ Länge und Richtung einer Welle ändern sich nie, nur ihre Höhe. Darum kann das
 | Kleine Wellen | Drei Muster von 6, 16 und 53 m | Windstärke, mit rauen und glatten Flecken durch Böen |
 | Ringe von Tropfen | Wenige cm, nah an der Kamera | Regen |
 | Wellen vom Schiff | bis 1,7 m hoch | [Schiff im Wasser](schiff-im-wasser.md) |
-| Schaumkronen, Brandung | auf den Kämmen und am Ufer | `FoamAmount`, zurzeit aus |
+| Schaumkronen, Brandung | auf den Kämmen und am Ufer | `FoamAmount`, im Standard sehr wenig |
 
 ## 4. Die Farbe des Wassers
 

@@ -48,7 +48,7 @@ Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste u
 
 Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-ba81280c6618) in einem Projekt neben dem Spiel, bringt `pnpm living-world` die nötigen Dateien mit. Ohne FluidNinja läuft alles andere genauso.
 
-Es bringt Strömung und Unruhe ins Wasser und lässt Nebel ausweichen: [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md). Bug- und Heckwellen (`WakeStrength`) und den Schaum am Schiff rechnet die lebendige Welt selbst.
+Es bringt Strömung und Unruhe ins Wasser und lässt Nebel ausweichen: [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md). Bug- und Heckwellen (`WakeStrength`, `WakeDepth`) und den Schaum am Schiff rechnet die lebendige Welt selbst.
 
 | Frage | Antwort |
 |---|---|
@@ -73,15 +73,16 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `SeaMist` | 1 | Nebel, der auf dem Wasser liegt: morgens, bei Nebel, starkem Regen und Sturm |
 | *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
 | | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
-| | `FoamAmount` | 0 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
-| | `WakeStrength` | 1 | Bug- und Heckwellen des eigenen Schiffs und die glatte Spur dahinter |
+| | `FoamAmount` | 0,1 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
+| | `WakeStrength` | 1 | Schiffswellen nach oben: wie hoch sich das Wasser am Bug und in den Kämmen aufrichtet |
+| | `WakeDepth` | 1 | Verdrängung nach unten: wie tief das Wasser am Rumpf, am Heck und zwischen den Kämmen absinkt, 0 = gar nicht |
 | *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
 | | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
 | | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
 | | `SimulationResolution` | 0 | Zellen je Kante, 0 = nach Qualität (512 bis 2048) |
 | | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
-| *Living World › Ship Foam* | `ShipFoam` | 1 | Schaum neben dem Rumpf, 0 = aus |
-| | `TrailFoam` | 1 | Schaumspur hinter dem Heck, 0 = aus |
+| *Living World › Ship Foam* | `ShipFoam` | 0,1 | Schaum neben dem Rumpf, 0 = aus |
+| | `TrailFoam` | 2 | Schaumspur hinter dem Heck, 0 = aus |
 | | `TrailTime` | 80 s | So lange ist die Spur bei ruhigem Meer zu sehen, im Sturm etwa ein Drittel kürzer |
 | | `FoamTearing` | 1 | So stark zerreißen Wellen, Wind und Regen den Schaum, 0 = wie bei ruhigem Meer |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
@@ -110,7 +111,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.ShipFoam <0-2>` | Schaum neben dem Rumpf, 0 = aus. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
 | `bcs.LivingWorld.TrailFoam <0-2> [Sekunden] [Zerreißen 0-2]` | Schaumspur hinter dem Heck, 0 = aus. Dazu, wie lange sie zu sehen ist und wie stark das Meer sie zerreißt |
 | `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
-| `bcs.LivingWorld.Wake <0-3>` | Bug- und Heckwellen des Schiffs, 0 = aus |
+| `bcs.LivingWorld.Wake <0-3> [0-3]` | Schiffswellen nach oben und Verdrängung nach unten, eine Zahl setzt beides, 0 = aus. Schreibt die höchste und tiefste Stelle ins Log |
 | `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
 | `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
