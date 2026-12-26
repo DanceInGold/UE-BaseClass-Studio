@@ -1,5 +1,6 @@
 // Moves the grid. The 32 waves are the same numbers the ships float with, so boats and surface always fit together.
-// In: P (cm from Origin), Camera (cm from Origin), Wave0 to Wave31 (kx, ky, amplitude, phase), State (wind, chop, rain, shelter). Out: offset in cm
+// In: P (cm from Origin), Camera (cm from Origin), Wave0 to Wave31 (kx, ky, amplitude, phase), State (wind, chop, rain, shelter),
+//     SimPlace (center x, y, 1/size, strength), SimHeight (cm per pressure, most), SimPress. Out: offset in cm
 float Far = length(P - Camera);
 float Cell = max(32.0, Far * 0.0123);
 float4 Waves[32] = { WAVES };
@@ -14,5 +15,17 @@ for (int I = 0; I < 32; ++I)
 	sincos(dot(W.xy, P.xy) + W.w, S, C);
 	Offset.z += W.z * C * Keep;
 	Offset.xy -= W.xy / K * (W.z * State.y * S * Keep);
+}
+if (SimPlace.w > 0.0)
+{
+	float2 Uv = (P.xy - SimPlace.xy) * SimPlace.z + 0.5;
+	float2 Rim = min(Uv, 1.0 - Uv);
+	float Inside = SimPlace.w * saturate(min(Rim.x, Rim.y) * 6.0);
+	if (Inside > 0.001)
+	{
+		float Rise = Texture2DSampleLevel(SimPress, SimPressSampler, Uv, 0).r * SimHeight.x;
+		// Soft limit, the surface may bulge but never shoot up
+		Offset.z += SimHeight.y * Rise / (SimHeight.y + abs(Rise)) * Inside;
+	}
 }
 return Offset;

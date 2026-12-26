@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { allMeshes } from '../living-world/generate.mjs';
+import { collect, installNinja, removeNinja, WANTED } from '../living-world/ninja.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const plugin = join(root, 'plugin', 'BcsLivingWorld');
@@ -74,6 +75,37 @@ test('Installation kopiert nur das Plugin und behält, was der Editor schon geba
   assert.equal(second.status, 0, second.stderr);
   assert.ok(existsSync(join(target, 'Content', 'Generated', 'built.json')));
   assert.deepEqual(readdirSync(project).sort(), ['Plugins', 'Saved', 'Source', 'Test.uproject']);
+});
+
+test('FluidNinja LIVE: nur die nötigen Dateien kommen mit, und nur die gehen wieder weg', () => {
+  const content = join(work, 'Ninja', 'Content');
+  const put = (file, text) => { mkdirSync(dirname(join(content, file)), { recursive: true }); writeFileSync(join(content, file), text); };
+  put('FluidNinjaLive/NinjaLive.uasset', 'x\0/Game/FluidNinjaLive/Core/NinjaA\0/Game/FluidNinjaLive/Levels/Sea\0/Script/Engine');
+  put('FluidNinjaLive/Core/NinjaA.uasset', '\0/Game/FluidNinjaLive/Core/NinjaB\0/Game/FluidNinjaLive/NinjaLive\0');
+  put('FluidNinjaLive/Core/NinjaB.uasset', 'b');
+  put('FluidNinjaLive/Core/NinjaB.ubulk', 'bulk');
+  put('FluidNinjaLive/Core/Unused.uasset', 'c');
+  put('FluidNinjaLive/Levels/Sea.umap', 'd');
+  const list = collect(content).map((f) => f.split('\\').join('/'));
+  assert.deepEqual(list, ['FluidNinjaLive/Core/NinjaA.uasset', 'FluidNinjaLive/Core/NinjaB.uasset', 'FluidNinjaLive/Core/NinjaB.ubulk', 'FluidNinjaLive/NinjaLive.uasset']);
+
+  const game = join(work, 'Game');
+  mkdirSync(join(game, 'Content', 'Own'), { recursive: true });
+  assert.equal(installNinja(game).state, 'copied');
+  assert.equal(installNinja(game).count, 4);
+  assert.ok(existsSync(join(game, 'Content', 'FluidNinjaLive', 'Core', 'NinjaB.ubulk')));
+  writeFileSync(join(game, 'Content', 'FluidNinjaLive', 'Core', 'Mine.uasset'), 'mine');
+  assert.equal(removeNinja(game), 4);
+  assert.deepEqual(readdirSync(join(game, 'Content', 'FluidNinjaLive', 'Core')), ['Mine.uasset']);
+  // Ein Ordner, den nicht wir angelegt haben, bleibt, wie er ist
+  assert.equal(installNinja(game).state, 'own');
+  assert.equal(removeNinja(game), 0);
+});
+
+test('FluidNinja LIVE: was der C++-Teil lädt, wird auch kopiert, und nichts davon liegt im Repo', () => {
+  for (const [, name] of code.matchAll(/NinjaAsset\(TEXT\("[\w/]*?(\w+)"\)/g)) assert.ok(WANTED.includes(name), name);
+  const tracked = spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n');
+  assert.deepEqual(tracked.filter((f) => /\.(uasset|umap)$/i.test(f) && /ninja/i.test(f)), []);
 });
 
 const cxx = [process.env.CXX, 'g++', 'clang++'].filter(Boolean).find((c) => spawnSync(c, ['--version']).status === 0);

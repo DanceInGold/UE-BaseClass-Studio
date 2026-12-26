@@ -105,10 +105,12 @@ class Graph(object):
         return self.once(name, make)
 
     def texture_parameter(self, name, default):
-        node = self.node('TextureObjectParameter', parameter_name=name)
-        self.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset('{}/{}'.format(self.textures, default)))
-        self.setp(node, 'sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-        return Pin(node, '', 't2')
+        def make():
+            node = self.node('TextureObjectParameter', parameter_name=name)
+            self.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset('{}/{}'.format(self.textures, default)))
+            self.setp(node, 'sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+            return Pin(node, '', 't2')
+        return self.once(name, make)
 
     def data(self, count, pixel):
         """Custom data of the instance. In the pixel shader it comes through the vertex shader."""
@@ -260,7 +262,8 @@ def ocean(g):
     # The grid follows the camera in small steps, the component itself stays where it is for a kilometer or two
     shift = g.vector('GridShift', size=3)
     place, camera, state = g.plus(g.surface(), shift), g.near_origin('CameraPositionWS'), g.vector('SeaState', (6.0, 1.0, 0.0, 1.0))
-    moved = g.custom(['ocean_wpo'], [('P', place), ('Camera', camera), ('State', state)] + waves, replace=words)
+    sim, press = g.vector('SimPlace'), g.texture_parameter('SimPress', 'T_LW_Foam')
+    moved = g.custom(['ocean_wpo'], [('P', place), ('Camera', camera), ('State', state), ('SimPlace', sim), ('SimHeight', g.vector('SimHeight', (0.0, 30.0, 0.0, 0.0), 3)), ('SimPress', press)] + waves, replace=words)
     g.out(g.plus(moved[''], shift), 'MP_WORLD_POSITION_OFFSET')
     depth = g.simple('PixelDepth', 1)
     ground = g.simple('SceneDepthWithoutWater', 1, fallback_depth=100000.0)
@@ -273,6 +276,7 @@ def ocean(g):
         ('TurnA', g.vector('TurnA', (1.0, 0.0, 0.0, 0.0))), ('TurnB', g.vector('TurnB', (1.0, 0.0, 0.0, 0.0))), ('TurnC', g.vector('TurnC', (1.0, 0.0, 0.0, 0.0))),
         ('FoamPlace', g.vector('FoamOffset')), ('FoamAmount', g.scalar('FoamAmount', 0.0)), ('SunWay', g.vector('SunWay', (0.0, 0.7, 0.7, 0.0), 3)),
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
+        ('SimPlace', sim), ('SimLook', g.vector('SimLook', (0.0, 0.0, 0.0, 0.002))), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPress', press),
     ] + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Coverage'], 'MP_OPACITY')

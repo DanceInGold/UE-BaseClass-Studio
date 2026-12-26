@@ -220,6 +220,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	UpdateLandMaterials();
 	UpdateAnimals(DeltaSeconds);
 	DrawLivingDebug();
+	UpdateShots();
 }
 
 void ABcsLivingWorldActor::FindWorldSystem()

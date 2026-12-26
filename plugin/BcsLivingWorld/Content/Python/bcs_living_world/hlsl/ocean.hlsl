@@ -1,6 +1,7 @@
 // Surface of the sea for the shading model Single Layer Water.
 // In: P (cm from Origin, before the waves), Camera (cm from Origin), Eyeward (to the camera), Depth (cm), Under (water between surface and ground along the view, cm),
-//     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam
+//     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
+//     SimPlace (center x, y, 1/size, strength), SimLook (steepness, push, foam, texel in uv), SimFlow (speed x, y, density), SimPress (pressure)
 // Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
@@ -25,6 +26,29 @@ for (int I = 0; I < 32; ++I)
 	HeightAll += W.z * W.z * 0.5;
 	Lost += Steep * Steep * 0.5 * (1.0 - Keep * Keep);
 }
+// Water simulation around the ship, if there is one. Its pressure bends the surface, its flow drags the small waves along
+float2 Push = float2(0, 0);
+float SimFoam = 0.0;
+if (SimPlace.w > 0.0)
+{
+	float2 Uv = (P.xy - SimPlace.xy) * SimPlace.z + 0.5;
+	float2 Rim = min(Uv, 1.0 - Uv);
+	float Inside = SimPlace.w * Lw.Soft(0.0, 0.15, min(Rim.x, Rim.y));
+	if (Inside > 0.001)
+	{
+		// Never finer than a pixel, or the far part would sparkle
+		float T = max(SimLook.w, sqrt(Pixel * PixelLong) * SimPlace.z);
+		float4 Flow = Texture2DSampleLevel(SimFlow, SimFlowSampler, Uv, 0);
+		float2 Rise = float2(
+			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(T, 0), 0).r - Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(T, 0), 0).r,
+			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(0, T), 0).r - Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(0, T), 0).r);
+		Rise *= SimLook.x * SimPlace.z / (2.0 * T);
+		// Steep places are bent less, a wall of water would look like glass
+		Slope -= Rise / (1.0 + length(Rise) * 2.2) * Inside;
+		Push = Flow.xy * SimLook.y * Inside;
+		SimFoam = saturate(Flow.z * SimLook.z) * Inside;
+	}
+}
 // Cat's paws: gusts roughen the water in patches, taken from the slowly drifting foam texture
 float2 Place = P.xy * FoamPlace.z + FoamPlace.xy;
 float Patch = Texture2DSampleLevel(Foam, FoamSampler, Place / 16.0, 0).a * 0.6 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx / 4.0, 0).a * 0.4;
@@ -36,7 +60,7 @@ float Froth = 0.0;
 for (int L = 0; L < 3; ++L)
 {
 	float2 T = Turns[L].xy;
-	float2 Q = float2(P.x * T.x + P.y * T.y, -P.x * T.y + P.y * T.x) * Layers[L].z + Layers[L].xy;
+	float2 Q = float2((P.x - Push.x) * T.x + (P.y - Push.y) * T.y, -(P.x - Push.x) * T.y + (P.y - Push.y) * T.x) * Layers[L].z + Layers[L].xy;
 	float Level = clamp(log2(max(sqrt(Pixel * PixelLong) * Layers[L].z * 128.0, 0.001)) + 0.3, 0.0, 6.0);
 	float4 Data = Texture3DSampleLevel(Ripples, RipplesSampler, float3(Q, Layers[L].w), Level);
 	float2 D = (Data.rg - 0.5) * 8.0 * Sigma;
@@ -77,7 +101,7 @@ float Deep = Under * max(Facing, 0.12);
 float Band = 0.5 + 0.5 * sin(Deep * 0.035 + Time * 0.8 + Patch * 6.0);
 float Surf = Under < 90000.0 ? Lw.Soft(150.0 + 110.0 * Shelter, 15.0, Deep) * lerp(0.35, 1.0, Band * Band) + Lw.Soft(28.0, 4.0, Deep) : 0.0;
 
-float Amount = saturate(Cap + Surf * 0.95) * FoamAmount;
+float Amount = saturate(Cap + Surf * 0.95 + SimFoam) * FoamAmount;
 float Cloth = Web.r * 0.65 + Web2.r * 0.35;
 // Little foam is torn into threads, much foam closes, but the pattern always stays visible
 float Low = lerp(0.80, 0.08, pow(Amount, 0.55));

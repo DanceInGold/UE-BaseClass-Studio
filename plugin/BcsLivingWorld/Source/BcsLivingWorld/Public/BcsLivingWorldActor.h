@@ -422,6 +422,8 @@ private:
 	TSet<FString> MissingAssets;
 
 	void FindWorldSystem();
+	/** Pictures for bcs.LivingWorld.Shots, LivingShots.cpp. */
+	void UpdateShots();
 	void UpdateView(float DeltaSeconds);
 	bool ToLatLon(const FVector& Location, double& OutLatitude, double& OutLongitude) const;
 	bool ToWorld(double Latitude, double Longitude, FVector& OutLocation) const;

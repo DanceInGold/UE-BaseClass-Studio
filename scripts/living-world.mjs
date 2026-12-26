@@ -10,13 +10,16 @@
  * Ablauf:
  *   1. Modelle und Texturen ausrechnen (etwa 10 Sekunden)
  *   2. Editor schließen, falls er offen ist
- *   3. Plugin nach <Projekt>/Plugins/BcsLivingWorld kopieren. Sonst ändert sich nichts am Projekt
+ *   3. Plugin nach <Projekt>/Plugins/BcsLivingWorld kopieren. Liegt FluidNinja LIVE in einem Projekt daneben, kommen
+ *      die nötigen Dateien davon nach <Projekt>/Content/FluidNinjaLive. Sonst ändert sich nichts am Projekt
  *   4. Projekt bauen
  *   5. Editor starten. Beim ersten Mal baut er die Materialien und Modelle, danach Play drücken, F10 öffnet das Testpanel
  *
  * Optionen:
  *   --remove            Plugin aus dem Projekt nehmen, bauen und starten
  *   --copy-only         Nur Schritt 1 bis 3, nicht bauen und nicht starten
+ *   --ninja <projekt>   Projekt mit FluidNinja LIVE, falls es nicht neben dem Spiel liegt
+ *   --no-ninja          Ohne FluidNinja LIVE
  *   --engine <ordner>   Unreal-Installation, wie bei pnpm unreal
  */
 import { spawnSync } from 'node:child_process';
@@ -27,6 +30,7 @@ import { parseArgs } from 'node:util';
 import { isLockError, isOwnPluginDir, replaceDir } from './lib/plugin-install.mjs';
 import { findProjectFile, readProject, UnrealSetupError } from './lib/unreal.mjs';
 import { generate } from './living-world/generate.mjs';
+import { installNinja, removeNinja } from './living-world/ninja.mjs';
 
 const PLUGIN = 'BcsLivingWorld';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,6 +44,8 @@ const { values, positionals } = parseArgs({
     remove: { type: 'boolean', default: false },
     'copy-only': { type: 'boolean', default: false },
     engine: { type: 'string' },
+    ninja: { type: 'string' },
+    'no-ninja': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -122,6 +128,8 @@ if (values.remove) {
   guarded(() => rmSync(target, { recursive: true, force: true }));
   rmSync(join(project.dir, 'Saved', PLUGIN), { recursive: true, force: true });
   console.log(`\nEntfernt: ${target}`);
+  const gone = removeNinja(project.dir);
+  if (gone) console.log(`Entfernt: ${gone} kopierte Dateien von FluidNinja LIVE`);
 } else {
   console.log('\n== Modelle und Texturen ausrechnen');
   const made = generate(join(source, 'Resources'));
@@ -129,6 +137,14 @@ if (values.remove) {
   if (!values['copy-only']) unreal('stop');
   guarded(install);
   console.log(`\nPlugin kopiert: ${target}`);
+  if (!values['no-ninja']) {
+    let ninja;
+    guarded(() => { ninja = installNinja(project.dir, values.ninja); });
+    if (ninja.state === 'missing' && values.ninja) fail(`In ${values.ninja} liegt kein FluidNinja LIVE.`, 2);
+    if (ninja.state === 'missing') console.log('FluidNinja LIVE nicht gefunden. Die lebendige Welt läuft auch ohne.');
+    if (ninja.state === 'own') console.log('FluidNinja LIVE liegt schon im Projekt und wird benutzt.');
+    if (ninja.count) console.log(`FluidNinja LIVE: ${ninja.count} Dateien, ${ninja.megabytes.toFixed(0)} MB aus ${ninja.from}`);
+  }
 }
 
 if (!values['copy-only']) {

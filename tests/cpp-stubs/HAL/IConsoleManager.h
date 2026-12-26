@@ -21,6 +21,23 @@ public:
 	}
 };
 
+class FConsoleCommandWithArgsDelegate
+{
+public:
+	template <typename F>
+	static FConsoleCommandWithArgsDelegate CreateLambda(F&& Func)
+	{
+		static_assert(std::is_invocable_v<F, const TArray<FString>&>, "Signatur passt nicht zu (const TArray<FString>&)");
+		return FConsoleCommandWithArgsDelegate();
+	}
+};
+
+class FAutoConsoleCommand
+{
+public:
+	FAutoConsoleCommand(const TCHAR* Name, const TCHAR* Help, const FConsoleCommandWithArgsDelegate& Command) {}
+};
+
 class FAutoConsoleCommandWithWorldAndArgs
 {
 public:
