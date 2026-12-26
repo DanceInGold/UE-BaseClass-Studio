@@ -33,6 +33,7 @@ flowchart LR
 | Nachladen | `bAutoReload` | immer selbst |
 | Reichweite | `MaxRange` | `MaxRange`, mindestens `AIMinRange` (80000 cm = 800 m). `MaxRange` 0 bleibt unbegrenzt |
 | Schaden pro Treffer | `HitDamage` | `HitDamage`. Ist es 0 und `ProjectileClass` leer, `AIHitDamage` (5) |
+| Schiff zerstört (`bDead`) | der Turm arbeitet weiter | bleibt stehen und löst nicht mehr aus, bis das Schiff repariert ist |
 | alles andere | wie eingestellt | wie eingestellt: Feuerrate, Trefferchance, Munition, Effekte, Sperrzonen |
 
 `AIMinRange` gibt es, weil Schiffe der KI Abstand halten und nie auf 100 m herankommen. Reicht der Turm nicht bis `CombatDistance`, fährt das Schiff näher heran ([Verhalten](../../ship_ai/details/verhalten.md#mit-turm)).
@@ -56,6 +57,7 @@ Ob ein Schuss trifft, entscheidet auf beiden Seiten die Trefferchance. Der Schad
 | `bcs.Health.List` | beim Gegner `belongs to the AI 1`, bei dir `0` |
 | `bcs.Turret.List` mit dem Gegner als Ziel | an deinem Turm `target belongs to the AI 1`, `damage per hit` über 0 |
 | `bcs.ShipAI.List` | *turret reaches … m*, Ziel ist dein Schiff |
+| `bcs.Health.Kill * <Gegner>`, dann `bcs.Turret.List` | Turm des Gegners steht still, `ship destroyed 1`, Grund *ship destroyed*. Nach `bcs.Health.Repair * <Gegner>` arbeitet er wieder |
 | `bcs.Turret.Chance 1` | jeder Schuss trifft, zurück mit `off` |
 | `bcs.Turret.AI 1 <Name>` | Häkchen im Spiel setzen, ohne den Blueprint zu ändern |
 
@@ -65,5 +67,6 @@ Ob ein Schuss trifft, entscheidet auf beiden Seiten die Trefferchance. Der Schad
 |---|---|
 | Log: *has no ship AI* | keine Schiffs-KI am selben Actor, oder ihre Klasse ist noch auf dem alten Stand: neu schreiben und bauen |
 | Turm dreht sich, löst aber nicht aus | `bcs.Turret.List` nennt den Grund: Sperrzone, Drehgrenzen, Land, Reichweite |
+| löst aus, obwohl das Schiff zerstört ist | `bUsedByAI` ist aus, oder die zerstörte Zone ist nicht `bCritical` |
 | Treffer kosten nichts | dein Schiff hat keine Zone. `CreateZonesFromMeshes` an den Lebenspunkten |
 | dein Schiff geht zu schnell kaputt | `AIHitDamage` oder `HitDamage` am Gegner kleiner, `MaxHealth` der Zonen größer |

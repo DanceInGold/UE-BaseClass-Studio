@@ -1,0 +1,62 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "si_debug",
+  "label": "Sinken: Debug und Konsolenbefehle",
+  "beschreibung": "Zeigt Variante, Fortschritt, Restzeit und Wasserlinie am Schiff. Log<Kurzname> für Blueprints, Konsole bcs.<Kurzname>.List, .Start, .Refloat, .Progress und CVar .Debug. Nicht in Shipping-Builds.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "ActorComponent"
+  ],
+  "benoetigt": [
+    "si_core"
+  ],
+  "schliesstAus": [
+    "debug"
+  ],
+  "multiplayer": {
+    "status": "lokal",
+    "hinweis": "Befehle und Anzeige wirken auf dem eigenen Rechner."
+  },
+  "parameter": [
+    {
+      "key": "enabled",
+      "label": "Anzeige beim Start an",
+      "typ": "bool",
+      "standard": false
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "HAL/IConsoleManager.h",
+      "UObject/UObjectIterator.h",
+      "DrawDebugHelpers.h",
+      "Engine/World.h",
+      "TimerManager.h"
+    ],
+    "publicProperties": [
+      "/** Shows variant, progress and waterline at the ship. Also with bcs.{{Short}}.Debug 1. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Debug\")\nbool bDrawDebug = {{param.enabled}};"
+    ],
+    "publicFunctions": [
+      "/** Writes state, variants and settings to the output log. */\nUFUNCTION(BlueprintCallable, Category=\"Debug\")\nvoid Log{{Short}}() const;",
+      "bool IsDebugOn() const;"
+    ],
+    "protectedProperties": [
+      "FTimerHandle DebugTimer;"
+    ],
+    "protectedFunctions": [
+      "void DrawSinkingDebug();"
+    ],
+    "beginPlay": [
+      "#if !UE_BUILD_SHIPPING\nGetWorld()->GetTimerManager().SetTimer(DebugTimer, this, &ThisClass::DrawSinkingDebug, 0.1f, true);\n#endif"
+    ],
+    "definitions": [
+      "#if !UE_BUILD_SHIPPING\nstatic TAutoConsoleVariable<int32> CVar{{Short}}Debug(\n\tTEXT(\"bcs.{{Short}}.Debug\"),\n\t0,\n\tTEXT(\"1 = show variant, progress and waterline of every {{Short}} component.\"));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ListCommand(\n\tTEXT(\"bcs.{{Short}}.List\"),\n\tTEXT(\"bcs.{{Short}}.List [ActorFilter]: log state, variants and settings of all {{Short}} components.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Sinking = *It;\n\t\tif (!Sinking || Sinking->IsTemplate() || Sinking->GetWorld() != World || !Sinking->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Sinking->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tSinking->Log{{Short}}();\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}StartCommand(\n\tTEXT(\"bcs.{{Short}}.Start\"),\n\tTEXT(\"bcs.{{Short}}.Start [Variant|*] [Seconds] [ActorFilter]: sink now, also without damage. * = by chance.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FName Variant = Args.Num() > 0 && Args[0] != TEXT(\"*\") ? FName(*Args[0]) : FName();\n\tconst float Seconds = Args.Num() > 1 ? FCString::Atof(*Args[1]) : 0.f;\n\tconst FString Filter = Args.Num() > 2 ? Args[2] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Sinking = *It;\n\t\tif (!Sinking || Sinking->IsTemplate() || Sinking->GetWorld() != World || !Sinking->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Sinking->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tconst bool bStarted = Sinking->StartSinking(Variant, Seconds);\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s\"), *Sinking->GetOwner()->GetName(), bStarted ? *Sinking->GetSinkVariant().ToString() : TEXT(\"not started, it already sinks or is off\"));\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}RefloatCommand(\n\tTEXT(\"bcs.{{Short}}.Refloat\"),\n\tTEXT(\"bcs.{{Short}}.Refloat [ActorFilter]: put sinking and sunk ships back on the water.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tconst FString Filter = Args.Num() > 0 ? Args[0] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Sinking = *It;\n\t\tif (!Sinking || Sinking->IsTemplate() || Sinking->GetWorld() != World || !Sinking->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Sinking->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s\"), *Sinking->GetOwner()->GetName(), Sinking->Refloat() ? TEXT(\"floats again\") : TEXT(\"does not sink\"));\n\t}\n}));\n\nstatic FAutoConsoleCommandWithWorldAndArgs G{{Short}}ProgressCommand(\n\tTEXT(\"bcs.{{Short}}.Progress\"),\n\tTEXT(\"bcs.{{Short}}.Progress <0..1> [ActorFilter]: jump to a moment of sinking.\"),\n\tFConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)\n{\n\tif (Args.Num() < 1)\n\t{\n\t\tUE_LOG(LogTemp, Warning, TEXT(\"Usage: %s <0..1> [ActorFilter]\"), TEXT(\"bcs.{{Short}}.Progress\"));\n\t\treturn;\n\t}\n\tconst float Progress = FCString::Atof(*Args[0]);\n\tconst FString Filter = Args.Num() > 1 ? Args[1] : FString();\n\tfor (TObjectIterator<{{Class}}> It; It; ++It)\n\t{\n\t\t{{Class}}* Sinking = *It;\n\t\tif (!Sinking || Sinking->IsTemplate() || Sinking->GetWorld() != World || !Sinking->GetOwner())\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tif (!Filter.IsEmpty() && !Sinking->GetOwner()->GetName().Contains(Filter))\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tSinking->SetSinkProgress(Progress);\n\t}\n}));\n#endif",
+      "bool {{Class}}::IsDebugOn() const\n{\n#if !UE_BUILD_SHIPPING\n\treturn bDrawDebug || CVar{{Short}}Debug.GetValueOnGameThread() > 0;\n#else\n\treturn false;\n#endif\n}",
+      "void {{Class}}::Log{{Short}}() const\n{\n#if !UE_BUILD_SHIPPING\n\tconst AActor* Owner = GetOwner();\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: %s, %s, health field %s is %s\"), *GetNameSafe(Owner), IsBcsEnabled() ? TEXT(\"enabled\") : TEXT(\"DISABLED\"), bSunk ? TEXT(\"sunk\") : (bSinking ? TEXT(\"sinking\") : TEXT(\"floats\")), *DeadField.ToString(), ReadDead() ? TEXT(\"true\") : TEXT(\"false or missing\"));\n\tif (bSinking)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  %s, %.0f%%, %.0f s left, roll %.0f, pitch %.0f, %.0f m down\"), *Current.Name.ToString(), GetSinkProgress() * 100.f, GetSinkTimeLeft(), Current.Roll, Current.Pitch, WayDown / 100.0);\n\t}\n\tUE_LOG(LogTemp, Display, TEXT(\"  takes %.0f s after %.0f s, water at %.0f cm, fixed variant %s\"), SinkDuration, StartDelay, WaterHeight, *FixedVariant.ToString());\n\tfor (const FBcsSinkVariant& Variant : Variants)\n\t{\n\t\tUE_LOG(LogTemp, Display, TEXT(\"  variant %s, weight %.1f, roll %.0f, pitch %.0f, goes down from %.0f%%\"), *Variant.Name.ToString(), Variant.Weight, Variant.Roll, Variant.Pitch, Variant.SinkFrom * 100.f);\n\t}\n\tTInlineComponentArray<UActorComponent*> Components(Owner);\n\tfor (const UActorComponent* Component : Components)\n\t{\n\t\tif (Component && Component != this && (KeepsAfloat(Component) || SwitchOff.Contains(Component->GetFName())))\n\t\t{\n\t\t\tUE_LOG(LogTemp, Display, TEXT(\"  switches off %s (%s now)\"), *Component->GetName(), Component->IsActive() ? TEXT(\"on\") : TEXT(\"off\"));\n\t\t}\n\t}\n#endif\n}",
+      "void {{Class}}::DrawSinkingDebug()\n{\n#if !UE_BUILD_SHIPPING && ENABLE_DRAW_DEBUG\n\tconst AActor* Owner = GetOwner();\n\tif (!Owner || !IsDebugOn())\n\t{\n\t\treturn;\n\t}\n\tconst FVector Place = Owner->GetActorLocation();\n\tconst FString Text = bSinking\n\t\t? FString::Printf(TEXT(\"%s\\n%.0f%%, %.0f s left\"), *Current.Name.ToString(), GetSinkProgress() * 100.f, GetSinkTimeLeft())\n\t\t: FString(bSunk ? TEXT(\"sunk\") : (DelayLeft >= 0.f ? TEXT(\"sinks soon\") : TEXT(\"floats\")));\n\tconst FVector Surface(Place.X, Place.Y, bSinking || bSunk ? FloatHeight : static_cast<double>(WaterHeight));\n\tDrawDebugString(GetWorld(), Surface + FVector(0.0, 0.0, 3000.0), Text, nullptr, bSinking || bSunk ? FColor::Red : FColor::Green, 0.1f, true);\n\tif (bSinking)\n\t{\n\t\tconst FVector Float = Place + Owner->GetActorRotation().Quaternion().RotateVector(FloatPoint);\n\t\tDrawDebugLine(GetWorld(), FVector(Float.X, Float.Y, FloatHeight), Float, FColor::Red, false, 0.1f, 0, 30.f);\n\t\tDrawDebugSphere(GetWorld(), Float, 150.f, 8, FColor::Yellow, false, 0.1f, 0, 20.f);\n\t}\n#endif\n}"
+    ]
+  }
+}

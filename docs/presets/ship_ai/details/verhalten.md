@@ -51,7 +51,7 @@ Hat das Schiff einen Turm mit `bUsedByAI`, kommt es bis auf drei Viertel von des
 | Flucht geschafft | der sichere Ort ist das neue Zuhause. Zurück in den Kampf erst mit 10 % mehr Leben |
 | Ziel an Land oder unerreichbar | fährt so nah heran, wie es geht |
 | Spieler übernimmt das Schiff | die KI pausiert, bis er es wieder loslässt |
-| `bDead` ist wahr | Maschine stopp, die KI ist aus |
+| Schiff zerstört (`bDead`) | Maschine stopp, kein Ziel mehr. Türme mit `bUsedByAI` bleiben stehen und lösen nicht mehr aus. Nach einer Reparatur geht alles weiter |
 
 ## Woher das Ziel kommt
 
