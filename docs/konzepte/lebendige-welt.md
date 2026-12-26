@@ -179,6 +179,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | Zu wenig Bilder pro Sekunde | Im Testfenster *Niedrig* oder *Mittel* wählen |
 | Schiff schwimmt neben den Wellen | `bcs.LivingWorld.SeaCheck` und die Ausgabe aufheben |
 | Schiff flackert zwischen hell und dunkel | `r.VolumetricCloud.ShadowMap.SnapToPixelGrid` muss 0 sein. Das Plugin setzt es beim Start, sonst springen die Wolkenschatten weit weg vom Ursprung der Welt |
+| Helle Blöcke im Meer am Horizont bei Dämmerung | `r.Water.SingleLayer.Reflection` muss 3 sein. Das Plugin setzt es beim Start, mit Lumen (1) spiegeln sich die Wolken in groben Blöcken |
 | Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |
 
 ## Bekannte Grenzen

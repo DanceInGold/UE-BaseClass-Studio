@@ -587,6 +587,8 @@ void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 		{ TEXT("r.VolumetricCloud.ShadowMap.SnapToPixelGrid"), 0, false },
 		// From high above every pixel of the sea asks for a shadow. When the pool for them runs over, shadows go missing for a moment
 		{ TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 4096, true },
+		// Lumen shows the reflections of clouds as large blocks on a sea that ends at the horizon. What is on the screen is enough for the water, and costs less
+		{ TEXT("r.Water.SingleLayer.Reflection"), 3, false },
 	};
 	if (!bUse)
 	{

@@ -165,6 +165,8 @@ float4 M = Texture2DSampleLevel(Map, MapSampler, (P.xy + Toward) * MapPlace.w + 
 float Edge = lerp(0.96, 0.36, CloudSky.x);
 float Cover = max(Lw.Soft(Edge - 0.15, Edge + 0.15, saturate(M.r + (M.a - 0.5) * 0.35)), Lw.Soft(0.74, 0.95, CloudSky.x));
 Share = clamp(Share * (1.0 - CloudSky.z * Lw.Soft(0.15, 0.85, Cover) * step(0.01, CloudSky.x)), 0.015, 1.0);
+// Without sun nothing below the surface shines, no ground and no dolphin
+Behind *= lerp(0.6, 1.0, saturate(Share * 2.0));
 float Turn = -dot(SunWay, refract(-Eyeward, WorldNormal, 0.75));
 float Bend = 1.0 + Share * Turn * Turn;
 float K = saturate((sqrt(max(Share * Share * Turn * Turn + Bend * (1.0 - Share), 0.0)) - Share * Turn) / Bend);
