@@ -9,4 +9,5 @@ class UStaticMeshComponent : public UMeshComponent
 public:
 	UStaticMesh* GetStaticMesh() const { return nullptr; }
 	bool SetStaticMesh(UStaticMesh* NewMesh) { return true; }
+	int32 WorldPositionOffsetDisableDistance = 0;
 };

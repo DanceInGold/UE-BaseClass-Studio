@@ -24,7 +24,7 @@ Danke, dass du helfen willst. Generator, Katalog und Offline-App stehen (Meilens
 - **TypeScript:** strikter Modus, Logik gehört nach `@bcs/core`, die Oberfläche ruft sie nur auf.
 - **Windows und macOS:** Alles muss auf beiden laufen: App, Kommandozeile, Skripte, erzeugter Code. Skripte sind Node-Skripte unter `scripts/`, keine `.ps1`, `.bat` oder `.sh`. Pfade mit `node:path` bauen, nichts voraussetzen, was es nur in einer Shell gibt. Die Regeln im Einzelnen: [ADR 0006](docs/adr/0006-windows-und-macos-gleichwertig.md). CI prüft jeden PR auf Windows, macOS und Linux.
 - **Vor jedem PR:** `pnpm validate:presets`, `pnpm typecheck`, `pnpm test`, `pnpm check:cpp`. CI prüft dasselbe.
-- **Diagramme:** Mermaid direkt im Markdown, damit GitHub sie rendert und sie mit dem Code versioniert sind.
+- **Diagramme:** Mermaid direkt im Markdown, damit GitHub sie rendert und sie mit dem Code versioniert sind. Was Mermaid nicht kann (Querschnitte, Karten, Kurven), kommt als SVG in einen Ordner `bilder/` neben der Seite.
 - **Entscheidungen:** Wer eine Architekturentscheidung ändert, legt ein neues ADR unter `docs/adr/` an.
 
 ## Neue Presets

@@ -1,0 +1,959 @@
+// Puts towns, harbours and forests on the coast. Plain C++ without engine types, runs in a background thread and is tested without
+// Unreal (scripts/test/living-world.test.mjs).
+#pragma once
+
+#include "LivingMath.h"
+
+#include <array>
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace BcsLiving
+{
+/** Styles in the order of the settlement list. */
+enum class EStyle : int
+{
+	North,
+	British,
+	Med,
+	Nordic,
+	Asia,
+	Orient,
+	Tropic,
+	America,
+	Modern,
+	Count
+};
+
+inline const char* StyleName(int Style)
+{
+	static const char* const Names[] = { "North", "British", "Med", "Nordic", "Asia", "Orient", "Tropic", "America", "Modern" };
+	return Names[std::max(0, std::min(Style, static_cast<int>(EStyle::Count) - 1))];
+}
+/** Height of a floor in cm, the same numbers as in scripts/living-world/buildings.mjs. */
+inline double StyleHeight(int Style)
+{
+	static const double Heights[] = { 310.0, 300.0, 320.0, 290.0, 300.0, 330.0, 290.0, 300.0, 320.0 };
+	return Heights[std::max(0, std::min(Style, 8))];
+}
+inline bool StyleIsFlat(int Style)
+{
+	return Style == static_cast<int>(EStyle::Orient) || Style == static_cast<int>(EStyle::Modern);
+}
+
+/** The ground around a town, sampled on a grid. */
+struct FGroundGrid
+{
+	double MinX = 0.0;
+	double MinY = 0.0;
+	double Step = 1000.0;
+	int CountX = 0;
+	int CountY = 0;
+	/** Height above the sea in cm. Below -90000: nothing known there. */
+	std::vector<float> Height;
+	/** Distance to the shore in cm, below 0 at sea. */
+	std::vector<float> Shore;
+
+	void Reset(double CenterX, double CenterY, double Radius, double InStep)
+	{
+		Step = InStep;
+		CountX = CountY = static_cast<int>(std::ceil(Radius * 2.0 / Step)) + 1;
+		MinX = CenterX - Radius;
+		MinY = CenterY - Radius;
+		Height.assign(static_cast<size_t>(CountX) * CountY, -99999.f);
+		Shore.assign(static_cast<size_t>(CountX) * CountY, -60000.f);
+	}
+	bool Read(double X, double Y, double& OutHeight, double& OutShore) const
+	{
+		const double GX = (X - MinX) / Step, GY = (Y - MinY) / Step;
+		if (!(GX >= 0.0 && GY >= 0.0 && GX < CountX - 1 && GY < CountY - 1))
+		{
+			return false;
+		}
+		const int IX = static_cast<int>(GX), IY = static_cast<int>(GY);
+		const double TX = GX - IX, TY = GY - IY;
+		const size_t At = static_cast<size_t>(IY) * CountX + IX;
+		const float A = Height[At], B = Height[At + 1], C = Height[At + CountX], D = Height[At + CountX + 1];
+		if (std::min(std::min(A, B), std::min(C, D)) < -90000.f)
+		{
+			return false;
+		}
+		OutHeight = Mix(Mix(A, B, TX), Mix(C, D, TX), TY);
+		OutShore = Mix(Mix(Shore[At], Shore[At + 1], TX), Mix(Shore[At + CountX], Shore[At + CountX + 1], TX), TY);
+		return true;
+	}
+};
+
+/** One part of a building or harbour. */
+struct FPart
+{
+	/** Index into FTownPlan::Names. */
+	int Name = 0;
+	double X = 0.0;
+	double Y = 0.0;
+	double Z = 0.0;
+	/** Radians. */
+	double Yaw = 0.0;
+	double Scale = 1.0;
+	/** Same for the whole house: picks colors. */
+	float House = 0.f;
+	/** Different for every part: which windows are lit. */
+	float Light = 0.f;
+	float Wear = 0.f;
+};
+
+/** A boat on its place. */
+struct FBoatPlace
+{
+	std::string Name;
+	double X = 0.0;
+	double Y = 0.0;
+	double Yaw = 0.0;
+};
+
+struct FTownPlan
+{
+	std::vector<std::string> Names;
+	std::vector<FPart> Parts;
+	std::vector<FBoatPlace> Boats;
+	int Houses = 0;
+	/** Cells of 5 m where nothing may grow. */
+	std::unordered_set<uint64_t> Taken;
+
+	static uint64_t Cell(double X, double Y)
+	{
+		return (static_cast<uint64_t>(static_cast<uint32_t>(static_cast<int32_t>(std::floor(X / 500.0)))) << 32) | static_cast<uint32_t>(static_cast<int32_t>(std::floor(Y / 500.0)));
+	}
+};
+
+struct FTownInput
+{
+	/** On the shore. */
+	double X = 0.0;
+	double Y = 0.0;
+	int Style = 0;
+	double Population = 1000.0;
+	bool bPort = false;
+	uint32_t Seed = 1;
+};
+
+/** Length of the town along the shore to each side, in cm. */
+inline double TownExtent(double Population)
+{
+	return Limit(900.0 * std::pow(std::max(Population, 60.0), 0.38), 7000.0, 210000.0);
+}
+inline double TownDepth(double Population)
+{
+	return Limit(1500.0 * std::pow(std::max(Population, 60.0), 0.27), 4500.0, 58000.0);
+}
+
+class FTownPlanner
+{
+public:
+	FTownPlanner(const FTownInput& InInput, const FGroundGrid& InGround) : Input(InInput), Ground(InGround) {}
+
+	FTownPlan Build()
+	{
+		if (!FindShore(Input.X, Input.Y, 0.0, StartX, StartY))
+		{
+			return std::move(Plan);
+		}
+		const double Extent = TownExtent(Input.Population);
+		BuildHarbour();
+		BuildLandmark();
+		BuildRows(Extent);
+		BuildShoreline(Extent);
+		return std::move(Plan);
+	}
+
+private:
+	const FTownInput& Input;
+	const FGroundGrid& Ground;
+	FTownPlan Plan;
+	std::unordered_map<std::string, int> Known;
+	double StartX = 0.0;
+	double StartY = 0.0;
+	double HarbourHalf = 0.0;
+	int Counter = 0;
+
+	double Random() { return Hash01(++Counter, 17, Input.Seed); }
+	int NameIndex(const std::string& Name)
+	{
+		const auto Found = Known.find(Name);
+		if (Found != Known.end())
+		{
+			return Found->second;
+		}
+		const int Index = static_cast<int>(Plan.Names.size());
+		Plan.Names.push_back(Name);
+		Known.emplace(Name, Index);
+		return Index;
+	}
+
+	/** Points from the sea to the land. Length 1, false on flat ground without a shore nearby. */
+	bool Inland(double X, double Y, double& OutX, double& OutY) const
+	{
+		double H = 0.0, A = 0.0, B = 0.0, C = 0.0, D = 0.0;
+		const double E = std::max(Ground.Step, 900.0);
+		if (!Ground.Read(X + E, Y, H, A) || !Ground.Read(X - E, Y, H, B) || !Ground.Read(X, Y + E, H, C) || !Ground.Read(X, Y - E, H, D))
+		{
+			return false;
+		}
+		const double GX = A - B, GY = C - D, L = std::sqrt(GX * GX + GY * GY);
+		if (L < E * 0.35)
+		{
+			return false;
+		}
+		OutX = GX / L;
+		OutY = GY / L;
+		return true;
+	}
+	/** Moves a point until it stands this far from the shore. */
+	bool FindShore(double X, double Y, double Distance, double& OutX, double& OutY) const
+	{
+		for (int Try = 0; Try < 14; ++Try)
+		{
+			double H = 0.0, S = 0.0, NX = 0.0, NY = 0.0;
+			if (!Ground.Read(X, Y, H, S) || !Inland(X, Y, NX, NY))
+			{
+				return false;
+			}
+			const double Miss = Distance - S;
+			if (std::fabs(Miss) < 60.0)
+			{
+				OutX = X;
+				OutY = Y;
+				return true;
+			}
+			const double Move = Limit(Miss * 0.85, -12000.0, 12000.0);
+			X += NX * Move;
+			Y += NY * Move;
+		}
+		return false;
+	}
+
+	/** Is a rectangle free, dry and level? OutHigh and OutLow are its highest and lowest ground. */
+	bool Fits(double X, double Y, double Yaw, double HalfX, double HalfY, double Steepest, double Driest, double& OutHigh, double& OutLow) const
+	{
+		const double C = std::cos(Yaw), S = std::sin(Yaw);
+		OutHigh = -1e9;
+		OutLow = 1e9;
+		const int NX = std::max(2, static_cast<int>(HalfX / 220.0)), NY = std::max(2, static_cast<int>(HalfY / 220.0));
+		for (int I = 0; I <= NX; ++I)
+		{
+			for (int J = 0; J <= NY; ++J)
+			{
+				const double LX = Mix(-HalfX, HalfX, static_cast<double>(I) / NX), LY = Mix(-HalfY, HalfY, static_cast<double>(J) / NY);
+				const double PX = X + LX * C - LY * S, PY = Y + LX * S + LY * C;
+				double H = 0.0, Shore = 0.0;
+				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
+				{
+					return false;
+				}
+				OutHigh = std::max(OutHigh, H);
+				OutLow = std::min(OutLow, H);
+			}
+		}
+		return OutHigh - OutLow <= Steepest;
+	}
+	void Take(double X, double Y, double Yaw, double HalfX, double HalfY)
+	{
+		const double C = std::cos(Yaw), S = std::sin(Yaw);
+		const int NX = std::max(1, static_cast<int>(HalfX / 200.0)), NY = std::max(1, static_cast<int>(HalfY / 200.0));
+		for (int I = 0; I <= NX; ++I)
+		{
+			for (int J = 0; J <= NY; ++J)
+			{
+				const double LX = Mix(-HalfX, HalfX, static_cast<double>(I) / NX), LY = Mix(-HalfY, HalfY, static_cast<double>(J) / NY);
+				Plan.Taken.insert(FTownPlan::Cell(X + LX * C - LY * S, Y + LX * S + LY * C));
+			}
+		}
+	}
+
+	struct FFrame
+	{
+		double X, Y, Z, Yaw;
+		float House, Wear;
+	};
+	void Put(const FFrame& F, const std::string& Name, double LX, double LY, double LZ, double LocalYaw = 0.0, double Scale = 1.0)
+	{
+		const double C = std::cos(F.Yaw), S = std::sin(F.Yaw);
+		FPart Part;
+		Part.Name = NameIndex(Name);
+		Part.X = F.X + LX * C - LY * S;
+		Part.Y = F.Y + LX * S + LY * C;
+		Part.Z = F.Z + LZ;
+		Part.Yaw = F.Yaw + LocalYaw;
+		Part.Scale = Scale;
+		Part.House = F.House;
+		Part.Wear = F.Wear;
+		Part.Light = static_cast<float>(Random());
+		Plan.Parts.push_back(Part);
+	}
+	FFrame Frame(double X, double Y, double Z, double Yaw)
+	{
+		return { X, Y, Z, Yaw, static_cast<float>(Random()), static_cast<float>(Random()) };
+	}
+
+	/** A house from facade modules of 3 m. Its front looks to +X. */
+	void AddHouse(int Style, const FFrame& F, int Wide, int Deep, int Floors, bool bShop)
+	{
+		const std::string P = std::string("SM_LW_") + StyleName(Style) + "_";
+		const double H = StyleHeight(Style), W = Wide * 300.0, D = Deep * 300.0;
+		const bool bFlat = StyleIsFlat(Style);
+		for (int Floor = 0; Floor < Floors; ++Floor)
+		{
+			const double Z = Floor * H;
+			for (int Side = 0; Side < 4; ++Side)
+			{
+				const int Count = Side % 2 ? Deep : Wide;
+				const double Turn = Side * Pi * 0.5, Out = Side % 2 ? W * 0.5 : D * 0.5;
+				const double C = std::cos(Turn), S = std::sin(Turn);
+				for (int Index = 0; Index < Count; ++Index)
+				{
+					const double Along = (Index - (Count - 1) * 0.5) * 300.0;
+					const double LX = C * Out - S * Along, LY = S * Out + C * Along;
+					const char* Part = "Window";
+					if (Floor == 0 && Side == 0)
+					{
+						Part = Index == Wide / 2 ? "Door" : bShop ? "Shop" : "Window";
+					}
+					else
+					{
+						const double R = Hash01(Index * 5 + Side, Floor + static_cast<int>(F.House * 1000.f), 5);
+						Part = Side % 2 ? (R < 0.45 ? "Wall" : "Window") : (R < 0.28 ? "WindowB" : "Window");
+					}
+					Put(F, P + Part, LX, LY, Z, Turn);
+					if (Floor == 0)
+					{
+						Put(F, P + "Foot", LX, LY, 0.0, Turn);
+					}
+					if (bFlat && Floor == Floors - 1)
+					{
+						Put(F, P + "Edge", LX, LY, Z + H, Turn);
+					}
+				}
+				Put(F, P + "Corner", (Side == 0 || Side == 3 ? 0.5 : -0.5) * D, (Side < 2 ? 0.5 : -0.5) * W, Z, Turn);
+			}
+		}
+		const double Top = Floors * H;
+		if (bFlat)
+		{
+			for (int I = 0; I < Wide; ++I)
+			{
+				for (int J = 0; J < Deep; ++J)
+				{
+					Put(F, P + "Flat", (J - (Deep - 1) * 0.5) * 300.0, (I - (Wide - 1) * 0.5) * 300.0, Top);
+				}
+			}
+		}
+		else
+		{
+			const std::string Size = std::to_string(std::max(2, std::min(Deep, 4)));
+			for (int I = 0; I < Wide; ++I)
+			{
+				Put(F, P + "Roof" + Size, 0.0, (I - (Wide - 1) * 0.5) * 300.0, Top);
+			}
+			Put(F, P + "RoofEnd" + Size, 0.0, W * 0.5, Top);
+			Put(F, P + "RoofEnd" + Size, 0.0, -W * 0.5, Top, Pi);
+		}
+		if (Random() < 0.7)
+		{
+			Put(F, P + "Top", 40.0, (Random() - 0.5) * (W - 260.0), Top);
+		}
+		++Plan.Houses;
+	}
+
+	void AddTower(const FFrame& F, int Kind, int Segments)
+	{
+		static const char* const Names[] = { "SM_LW_TowerGlass", "SM_LW_TowerOffice", "SM_LW_TowerFlats" };
+		for (int Index = 0; Index < Segments; ++Index)
+		{
+			Put(F, Names[Kind], 0.0, 0.0, Index * 1400.0);
+		}
+		Put(F, std::string(Names[Kind]) + "Top", 0.0, 0.0, Segments * 1400.0);
+		++Plan.Houses;
+	}
+
+	/** Rows of houses along the shore, each one at its own distance. */
+	void BuildRows(double Extent)
+	{
+		const double Depth = TownDepth(Input.Population);
+		const double Size = Limit(std::log10(std::max(Input.Population, 100.0)) - 2.0, 0.0, 4.0);
+		// Old towns in the north, in Britain and around the Mediterranean stand wall to wall
+		const bool bClosed = Input.Style <= 2 && Input.Population > 4000.0;
+		double Distance = 2600.0;
+		for (int Row = 0; Distance < Depth && Plan.Parts.size() < 130000; ++Row)
+		{
+			const bool bToSea = Row % 2 == 0;
+			const double RowExtent = Extent * (1.0 - 0.45 * Distance / Depth) * (0.85 + 0.3 * Random());
+			for (int Side = -1; Side <= 1; Side += 2)
+			{
+				double X = 0.0, Y = 0.0;
+				if (!FindShore(StartX, StartY, Distance, X, Y))
+				{
+					continue;
+				}
+				double Along = 0.0;
+				int SinceGap = 0;
+				while (Along < RowExtent)
+				{
+					double NX = 0.0, NY = 0.0;
+					if (!Inland(X, Y, NX, NY))
+					{
+						break;
+					}
+					const double Rank = std::exp(-std::pow(Along / (Extent * 0.55), 2.0));
+					const int Wide = 2 + static_cast<int>(Random() * (bClosed ? 2.6 : 2.2 + 0.4 * Size));
+					const int Deep = 2 + static_cast<int>(Random() * 2.4);
+					const double Half = Wide * 150.0;
+					const double Garden = bClosed && Rank > 0.35 ? 30.0 : 350.0 + 1100.0 * Random() * (1.4 - Rank);
+					const double Step = Half + Garden * 0.5;
+					// Along the shore, then back to the distance of the row
+					const auto Walk = [&](double Length)
+					{
+						double TX = 0.0, TY = 0.0;
+						if (!Inland(X, Y, TX, TY))
+						{
+							return false;
+						}
+						return FindShore(X - TY * Length * Side, Y + TX * Length * Side, Distance, X, Y);
+					};
+					if (!Walk(Step))
+					{
+						break;
+					}
+					Along += Step;
+					if (Inland(X, Y, NX, NY) && !(std::fabs(Along) < HarbourHalf && Distance < 13000.0))
+					{
+						const double Yaw = std::atan2(NY, NX) + (bToSea ? Pi : 0.0) + (bClosed ? 0.0 : (Random() - 0.5) * 0.16);
+						double High = 0.0, Lowest = 0.0;
+						const double Chance = 0.32 + 0.66 * Rank;
+						const bool bTower = Input.Population > 700000.0 && Distance > 8000.0 && Rank > 0.4 && Random() < 0.12 * (Size - 2.0) * Rank;
+						if (bTower && Fits(X, Y, Yaw, 1500.0, 1500.0, 900.0, 3000.0, High, Lowest))
+						{
+							const int Kind = static_cast<int>(Random() * 2.99);
+							AddTower(Frame(X, Y, High - 40.0, Yaw), Kind, 3 + static_cast<int>(Random() * Random() * 15.0 * Rank));
+							Take(X, Y, Yaw, 1700.0, 1700.0);
+						}
+						else if (Random() < Chance && Fits(X, Y, Yaw, Deep * 150.0 + 60.0, Half - 20.0, 620.0, 900.0, High, Lowest))
+						{
+							const double Lift = Input.Style == 4 || Input.Style == 6 || Input.Style == 7 ? 0.5 : 1.0;
+							const int Floors = 1 + static_cast<int>(Random() * (1.15 + Lift * Size * 0.95 * (0.3 + 0.7 * Rank)));
+							const int Style = Input.Population > 300000.0 && Random() < 0.35 ? static_cast<int>(EStyle::Modern) : Input.Style;
+							AddHouse(Style, Frame(X, Y, High + 12.0, Yaw), Wide, Deep, std::min(Floors, 7), Row < 2 && Rank > 0.4 && Random() < 0.5);
+							Take(X, Y, Yaw, Deep * 150.0 + 150.0, Half + 60.0);
+						}
+					}
+					if (!Walk(Step))
+					{
+						break;
+					}
+					Along += Step;
+					// A side street now and then
+					if (++SinceGap >= 5 && Random() < 0.45)
+					{
+						SinceGap = 0;
+						if (!Walk(900.0))
+						{
+							break;
+						}
+						Along += 900.0;
+					}
+				}
+			}
+			// Two rows stand back to back, then comes a street
+			Distance += bToSea ? 2300.0 : 3100.0;
+		}
+	}
+
+	void BuildLandmark()
+	{
+		if (Input.Population < 350.0 && Random() < 0.6)
+		{
+			return;
+		}
+		const int Style = std::min(Input.Style, 7);
+		const int Count = Input.Population > 400000.0 ? 3 : Input.Population > 40000.0 ? 2 : 1;
+		for (int Index = 0; Index < Count; ++Index)
+		{
+			for (int Try = 0; Try < 14; ++Try)
+			{
+				double X = StartX, Y = StartY, NX = 0.0, NY = 0.0;
+				const double Distance = 5200.0 + 900.0 * Try + 9000.0 * Index + (HarbourHalf > 0.0 ? 6000.0 : 0.0);
+				if (!Inland(X, Y, NX, NY))
+				{
+					return;
+				}
+				const double Side = (Index % 2 ? -1.0 : 1.0) * (1200.0 + 1700.0 * (Try % 5)) + Index * 14000.0 * (Index % 2 ? -1.0 : 1.0);
+				if (!FindShore(X - NY * Side, Y + NX * Side, std::min(Distance, 56000.0), X, Y) || !Inland(X, Y, NX, NY))
+				{
+					continue;
+				}
+				const double Yaw = std::atan2(NY, NX) + Pi;
+				double High = 0.0, Lowest = 0.0;
+				if (Fits(X, Y, Yaw, 1900.0, 1000.0, 900.0, 1500.0, High, Lowest))
+				{
+					Put(Frame(X, Y, High - 10.0, Yaw), std::string("SM_LW_Landmark_") + StyleName(Style), 900.0, 0.0, 0.0);
+					Take(X, Y, Yaw, 2300.0, 1300.0);
+					break;
+				}
+			}
+		}
+	}
+
+	/** A straight quay with cranes, containers and sheds. */
+	void BuildHarbour()
+	{
+		if (!Input.bPort && Input.Population < 9000.0)
+		{
+			return;
+		}
+		double NX = 0.0, NY = 0.0;
+		if (!Inland(StartX, StartY, NX, NY))
+		{
+			return;
+		}
+		const bool bLarge = Input.Population > 120000.0;
+		const int Wanted = static_cast<int>(Limit(2.0 * std::pow(Input.Population / 1000.0, 0.42) + (Input.bPort ? 4.0 : 1.0), 4.0, 44.0));
+		// The front looks to the sea and stands far enough out that no beach lies in front of it
+		const double Yaw = std::atan2(-NY, -NX);
+		const double TX = -std::sin(Yaw), TY = std::cos(Yaw);
+		const double SX = std::cos(Yaw), SY = std::sin(Yaw);
+		const auto Usable = [&](int Index, double& OutFront)
+		{
+			const double CX = StartX + TX * Index * 1200.0, CY = StartY + TY * Index * 1200.0;
+			for (double Out = -6000.0; Out <= 9000.0; Out += 300.0)
+			{
+				double H = 0.0, Shore = 0.0;
+				if (Ground.Read(CX + SX * Out, CY + SY * Out, H, Shore) && Shore < -1300.0)
+				{
+					OutFront = Out;
+					double Back = 0.0;
+					return Ground.Read(CX + SX * (Out - 5200.0), CY + SY * (Out - 5200.0), Back, Shore) && Back < 750.0;
+				}
+			}
+			return false;
+		};
+		int First = 0, Last = 0;
+		double Front = -1e9;
+		double Value = 0.0;
+		if (!Usable(0, Value))
+		{
+			return;
+		}
+		Front = Value;
+		for (int Step = 1; Step < Wanted; ++Step)
+		{
+			for (int Side = -1; Side <= 1; Side += 2)
+			{
+				const int Next = Side < 0 ? First - 1 : Last + 1;
+				if (Last - First + 1 < Wanted && Usable(Next, Value) && std::fabs(Value - Front) < 4200.0)
+				{
+					Front = std::max(Front, Value);
+					(Side < 0 ? First : Last) = Next;
+				}
+			}
+		}
+		const int Count = Last - First + 1;
+		if (Count < 3)
+		{
+			return;
+		}
+		HarbourHalf = std::max(std::abs(First), std::abs(Last)) * 1200.0 + 900.0;
+		const double Top = 320.0;
+		const auto Place = [&](double Along, double Out) { return Frame(StartX + TX * Along + SX * (Front + Out), StartY + TY * Along + SY * (Front + Out), Top, Yaw); };
+		for (int Index = First; Index <= Last; ++Index)
+		{
+			for (int Back = 0; Back < 4; ++Back)
+			{
+				const FFrame F = Place(Index * 1200.0, -2600.0 * Back);
+				double H = 0.0, Shore = 0.0;
+				if (Back > 0 && Ground.Read(F.X, F.Y, H, Shore) && H > Top - 30.0)
+				{
+					break;
+				}
+				Put(F, "SM_LW_Quay", 0.0, 0.0, 0.0);
+			}
+		}
+		const FFrame Middle = Place((First + Last) * 600.0, -3000.0);
+		Take(Middle.X, Middle.Y, Yaw, 3600.0, Count * 600.0 + 200.0);
+
+		// What stands on it, from the water to the land
+		for (int Index = First; Index <= Last; ++Index)
+		{
+			const double Along = Index * 1200.0;
+			const int Slot = Index - First;
+			if (bLarge && Slot % 6 == 2)
+			{
+				Put(Place(Along, 0.0), "SM_LW_CraneBig", 0.0, 0.0, 0.0);
+			}
+			else if (!bLarge && Slot % 4 == 1)
+			{
+				Put(Place(Along, -60.0), "SM_LW_CraneSmall", 0.0, 0.0, 0.0, 0.0, 1.0);
+			}
+			if (Slot % 2 == 0)
+			{
+				Put(Place(Along + 560.0, -140.0), "SM_LW_Lamp", 0.0, 0.0, 0.0, Pi);
+			}
+			const FFrame Yard = Place(Along, -2350.0);
+			double H = 0.0, Shore = 0.0;
+			if (Ground.Read(Yard.X, Yard.Y, H, Shore) && H > Top)
+			{
+				continue;
+			}
+			static const char* const Stacks[] = { "SM_LW_Containers_A", "SM_LW_Containers_B", "SM_LW_Containers_C" };
+			if (bLarge || Random() < 0.25)
+			{
+				if (Slot % 5 != 4 && Random() < 0.8)
+				{
+					Put(Yard, Stacks[static_cast<int>(Random() * 2.99)], 0.0, 0.0, 0.0);
+				}
+			}
+			if (Slot % 4 == 1 && Index < Last)
+			{
+				const FFrame Hall = Place(Along + 300.0, -4600.0);
+				if (Ground.Read(Hall.X, Hall.Y, H, Shore) && H < Top + 260.0)
+				{
+					FFrame F = Hall;
+					F.Z = std::max(Top, H);
+					Put(F, Random() < 0.8 ? "SM_LW_Warehouse" : "SM_LW_Silo", 0.0, 0.0, 0.0);
+					Take(F.X, F.Y, Yaw, 1100.0, 1900.0);
+				}
+			}
+			if (bLarge && Slot % 4 == 3 && Random() < 0.5)
+			{
+				FFrame F = Place(Along, -7600.0);
+				if (Ground.Read(F.X, F.Y, H, Shore) && H < Top + 300.0 && Shore > 1500.0)
+				{
+					F.Z = std::max(Top, H);
+					Put(F, "SM_LW_Tank", 0.0, 0.0, 0.0);
+					Take(F.X, F.Y, Yaw, 1100.0, 1100.0);
+				}
+			}
+			if (Slot % 3 == 1)
+			{
+				Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Place(Along, 420.0).X, Place(Along, 420.0).Y, Yaw + Pi * 0.5 });
+			}
+		}
+		const FFrame Mark = Place(Last * 1200.0 + 2600.0, 3500.0);
+		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
+	}
+
+	/** Lamps, piers and boats along the water. */
+	void BuildShoreline(double Extent)
+	{
+		const char* Boat = Input.Style == 4 ? "SM_LW_Junk" : "SM_LW_FishingBoat";
+		int Piers = 0;
+		for (int Side = -1; Side <= 1; Side += 2)
+		{
+			for (double Along = HarbourHalf + 1500.0; Along < Extent * 0.8; Along += 2400.0)
+			{
+				double X = 0.0, Y = 0.0, NX = 0.0, NY = 0.0, H = 0.0, Shore = 0.0;
+				if (!Inland(StartX, StartY, NX, NY))
+				{
+					return;
+				}
+				if (FindShore(StartX - NY * Along * Side, StartY + NX * Along * Side, 1750.0, X, Y) && Inland(X, Y, NX, NY) && Ground.Read(X, Y, H, Shore) && H > 60.0 && H < 1500.0)
+				{
+					Put(Frame(X, Y, H, std::atan2(-NY, -NX)), "SM_LW_Lamp", 0.0, 0.0, 0.0);
+				}
+				if (Piers < 5 && Random() < (Input.Population < 20000.0 ? 0.4 : 0.15) && FindShore(X, Y, 100.0, X, Y) && Inland(X, Y, NX, NY))
+				{
+					double End = 0.0;
+					if (!Ground.Read(X + NX * 900.0, Y + NY * 900.0, End, Shore) || End > 420.0)
+					{
+						continue;
+					}
+					++Piers;
+					const FFrame F = Frame(X, Y, 170.0, std::atan2(-NY, -NX));
+					const int Pieces = 4 + static_cast<int>(Random() * 5.0);
+					for (int Index = -1; Index < Pieces; ++Index)
+					{
+						Put(F, "SM_LW_Pier", Index * 600.0, 0.0, 0.0);
+					}
+					for (int Index = 0; Index < 3; ++Index)
+					{
+						const double Out = (Pieces - 1.2 - Index * 1.7) * 600.0, Across = (Index % 2 ? -1.0 : 1.0) * 430.0;
+						if (Out > 900.0 && Random() < 0.8)
+						{
+							const double C = std::cos(F.Yaw), S = std::sin(F.Yaw);
+							Plan.Boats.push_back({ Random() < 0.5 ? Boat : "SM_LW_Yacht", F.X + Out * C - Across * S, F.Y + Out * S + Across * C, F.Yaw + (Random() < 0.5 ? 0.0 : Pi) });
+						}
+					}
+				}
+			}
+		}
+	}
+};
+
+// Plants
+
+struct FPlantKind
+{
+	const char* Mesh;
+	double Weight;
+	double MinScale;
+	double MaxScale;
+};
+
+/** The plants of a biome in three groups. */
+struct FPlantMix
+{
+	std::vector<FPlantKind> Trees;
+	std::vector<FPlantKind> Bushes;
+	std::vector<FPlantKind> Ground;
+	/** Stands for many trees far away. */
+	const char* Far = "SM_LW_ForestLeaf_A";
+	/** How much forest there is where the land allows it. */
+	double Forest = 0.7;
+	/** Single trees on open land. */
+	double Open = 0.05;
+	/** No trees above this height in m. */
+	double TreeLine = 1800.0;
+};
+
+inline FPlantMix PlantsOf(EBiome Biome)
+{
+	switch (Biome)
+	{
+	case EBiome::Polar:
+		return { {}, {}, { { "SM_LW_Rock_A", 1.0, 0.5, 1.6 } }, "", 0.0, 0.0, 0.0 };
+	case EBiome::Tundra:
+		return { { { "SM_LW_Birch_A", 1.0, 0.35, 0.6 } }, { { "SM_LW_Bush_B", 1.0, 0.3, 0.6 } }, { { "SM_LW_Grass_A", 1.0, 0.6, 1.0 } }, "SM_LW_ForestConifer_A", 0.15, 0.02, 250.0 };
+	case EBiome::Boreal:
+		return { { { "SM_LW_Spruce_A", 5.0, 0.7, 1.25 }, { "SM_LW_Spruce_B", 4.0, 0.7, 1.2 }, { "SM_LW_Pine_A", 2.5, 0.8, 1.2 }, { "SM_LW_Birch_A", 1.6, 0.7, 1.1 } }, { { "SM_LW_Bush_B", 1.0, 0.6, 1.1 } }, { { "SM_LW_Grass_A", 1.0, 0.7, 1.2 } }, "SM_LW_ForestConifer_A", 0.95, 0.12, 900.0 };
+	case EBiome::Atlantic:
+		return { { { "SM_LW_Oak_A", 3.0, 0.65, 1.05 }, { "SM_LW_Oak_B", 2.5, 0.65, 1.05 }, { "SM_LW_Beech_A", 2.0, 0.7, 1.0 }, { "SM_LW_Pine_A", 1.2, 0.8, 1.1 }, { "SM_LW_Birch_A", 1.0, 0.7, 1.0 } }, { { "SM_LW_Gorse_A", 3.0, 0.7, 1.3 }, { "SM_LW_Bush_A", 2.0, 0.6, 1.1 } }, { { "SM_LW_Grass_A", 1.0, 0.8, 1.3 } }, "SM_LW_ForestLeaf_A", 0.5, 0.05, 500.0 };
+	case EBiome::Temperate:
+		return { { { "SM_LW_Beech_A", 4.0, 0.7, 1.1 }, { "SM_LW_Oak_A", 3.0, 0.7, 1.1 }, { "SM_LW_Oak_B", 2.5, 0.7, 1.1 }, { "SM_LW_Birch_A", 1.6, 0.7, 1.1 }, { "SM_LW_Pine_A", 1.6, 0.8, 1.2 }, { "SM_LW_Spruce_A", 1.2, 0.7, 1.1 }, { "SM_LW_Maple_A", 0.7, 0.7, 1.0 } }, { { "SM_LW_Bush_A", 2.0, 0.7, 1.2 }, { "SM_LW_Bush_B", 1.5, 0.7, 1.2 } }, { { "SM_LW_Grass_A", 1.0, 0.8, 1.3 } }, "SM_LW_ForestLeaf_A", 0.8, 0.08, 1600.0 };
+	case EBiome::Mediterranean:
+		return { { { "SM_LW_StonePine_A", 3.0, 0.75, 1.2 }, { "SM_LW_Olive_A", 3.5, 0.8, 1.25 }, { "SM_LW_Cypress_A", 1.8, 0.7, 1.15 }, { "SM_LW_Pine_A", 2.0, 0.7, 1.0 } }, { { "SM_LW_Bush_B", 3.0, 0.7, 1.3 }, { "SM_LW_Gorse_A", 1.2, 0.6, 1.0 } }, { { "SM_LW_Grass_A", 1.0, 0.6, 1.0 } }, "SM_LW_ForestLeaf_A", 0.55, 0.14, 1700.0 };
+	case EBiome::Desert:
+		return { { { "SM_LW_DatePalm_A", 3.0, 0.7, 1.1 }, { "SM_LW_Acacia_A", 1.0, 0.5, 0.8 } }, { { "SM_LW_Bush_B", 1.0, 0.3, 0.6 } }, { { "SM_LW_Rock_B", 1.0, 0.4, 1.1 } }, "", 0.05, 0.006, 900.0 };
+	case EBiome::Savanna:
+		return { { { "SM_LW_Acacia_A", 5.0, 0.7, 1.25 }, { "SM_LW_Jungle_A", 0.8, 0.5, 0.8 }, { "SM_LW_CoconutPalm_A", 0.6, 0.7, 1.0 } }, { { "SM_LW_Bush_B", 2.0, 0.5, 1.0 } }, { { "SM_LW_Grass_A", 1.0, 0.9, 1.5 } }, "SM_LW_ForestLeaf_A", 0.4, 0.09, 1800.0 };
+	case EBiome::Rainforest:
+		return { { { "SM_LW_Jungle_A", 4.0, 0.75, 1.25 }, { "SM_LW_Jungle_B", 4.0, 0.75, 1.25 }, { "SM_LW_CoconutPalm_A", 1.6, 0.8, 1.15 }, { "SM_LW_CoconutPalm_B", 1.4, 0.8, 1.15 }, { "SM_LW_Bamboo_A", 0.9, 0.8, 1.1 } }, { { "SM_LW_Bush_A", 3.0, 0.8, 1.6 } }, { { "SM_LW_Grass_A", 1.0, 0.9, 1.4 } }, "SM_LW_ForestLeaf_A", 1.0, 0.25, 2600.0 };
+	case EBiome::Atoll:
+		return { { { "SM_LW_CoconutPalm_A", 5.0, 0.75, 1.15 }, { "SM_LW_CoconutPalm_B", 5.0, 0.75, 1.15 }, { "SM_LW_Jungle_B", 0.8, 0.45, 0.7 } }, { { "SM_LW_Bush_A", 2.0, 0.6, 1.2 } }, { { "SM_LW_Grass_A", 1.0, 0.7, 1.1 } }, "SM_LW_ForestPalm_A", 0.8, 0.16, 1500.0 };
+	case EBiome::EastAsia:
+		return { { { "SM_LW_PadPine_A", 3.5, 0.8, 1.25 }, { "SM_LW_Maple_A", 2.2, 0.7, 1.1 }, { "SM_LW_Bamboo_A", 1.6, 0.8, 1.15 }, { "SM_LW_Beech_A", 2.0, 0.6, 0.95 }, { "SM_LW_Spruce_B", 1.6, 0.7, 1.1 } }, { { "SM_LW_Bush_A", 2.0, 0.6, 1.1 } }, { { "SM_LW_Grass_A", 1.0, 0.7, 1.1 } }, "SM_LW_ForestLeaf_A", 0.9, 0.1, 2000.0 };
+	default:
+		return { { { "SM_LW_Birch_A", 2.0, 0.6, 0.9 }, { "SM_LW_Oak_B", 1.0, 0.5, 0.8 } }, { { "SM_LW_Bush_B", 2.0, 0.5, 1.0 } }, { { "SM_LW_Grass_A", 1.0, 0.8, 1.4 } }, "SM_LW_ForestLeaf_A", 0.15, 0.02, 1500.0 };
+	}
+}
+
+/** One corner of a piece of land. Lengths in cm, relative to the corner of the piece. */
+struct FLandPoint
+{
+	float X, Y, Z;
+	float NormalZ;
+	/** 0 to 1 */
+	float Snow, Forest, Rock;
+	/** m, below 0 at sea */
+	float Shore;
+};
+
+struct FPlant
+{
+	int Mesh = 0;
+	float X = 0.f, Y = 0.f, Z = 0.f;
+	float Yaw = 0.f, Scale = 1.f;
+};
+
+enum class EPlantTier : int
+{
+	Near,
+	Middle,
+	Far
+};
+
+struct FScatterInput
+{
+	std::vector<FLandPoint> Points;
+	std::vector<int> Triangles;
+	/** World position of the corner, and the shift that brings it back to the first world of a ring, so a forest stands the same after sailing around the earth. */
+	double CornerX = 0.0;
+	double CornerY = 0.0;
+	double WorldWidth = 0.0;
+	EBiome Biome = EBiome::Temperate;
+	EPlantTier Tier = EPlantTier::Near;
+	double Density = 1.0;
+	bool bGrass = false;
+	/** Cells of 5 m that belong to towns. */
+	std::function<bool(double, double)> IsTaken;
+};
+
+struct FScatterResult
+{
+	std::vector<std::string> Meshes;
+	std::vector<FPlant> Plants;
+};
+
+/** Plants on a piece of land. Every place has its fixed random number, so finer land gets the same trees at its own height. */
+inline FScatterResult ScatterPlants(const FScatterInput& In)
+{
+	FScatterResult Out;
+	const FPlantMix Plants = PlantsOf(In.Biome);
+	std::unordered_map<std::string, int> Known;
+	const auto MeshIndex = [&](const char* Name)
+	{
+		const auto Found = Known.find(Name);
+		if (Found != Known.end())
+		{
+			return Found->second;
+		}
+		const int Index = static_cast<int>(Out.Meshes.size());
+		Out.Meshes.emplace_back(Name);
+		Known.emplace(Name, Index);
+		return Index;
+	};
+	const auto Pick = [](const std::vector<FPlantKind>& List, double R) -> const FPlantKind*
+	{
+		double Sum = 0.0;
+		for (const FPlantKind& Kind : List)
+		{
+			Sum += Kind.Weight;
+		}
+		for (const FPlantKind& Kind : List)
+		{
+			R -= Kind.Weight / Sum;
+			if (R <= 0.0)
+			{
+				return &Kind;
+			}
+		}
+		return List.empty() ? nullptr : &List.back();
+	};
+
+	struct FLayer { double Cell; int Kind; uint32_t Seed; };
+	std::vector<FLayer> Layers;
+	const double Root = 1.0 / std::sqrt(Limit(In.Density, 0.1, 4.0));
+	if (In.Tier == EPlantTier::Near)
+	{
+		Layers.push_back({ 720.0 * Root, 0, 11 });
+		Layers.push_back({ 900.0 * Root, 1, 12 });
+		if (In.bGrass)
+		{
+			Layers.push_back({ 330.0 * Root, 2, 13 });
+		}
+	}
+	else if (In.Tier == EPlantTier::Middle)
+	{
+		Layers.push_back({ 1050.0 * Root, 0, 21 });
+	}
+	else
+	{
+		Layers.push_back({ 4200.0 * Root, 3, 31 });
+	}
+
+	// The random numbers belong to the first world of the ring
+	const double RingY = In.WorldWidth > 0.0 ? Wrap(In.CornerY + In.WorldWidth * 0.5, In.WorldWidth) - In.WorldWidth * 0.5 : In.CornerY;
+	for (const FLayer& Layer : Layers)
+	{
+		const std::vector<FPlantKind>& List = Layer.Kind == 1 ? Plants.Bushes : Layer.Kind == 2 ? Plants.Ground : Plants.Trees;
+		if (List.empty() || (Layer.Kind == 3 && !*Plants.Far))
+		{
+			continue;
+		}
+		for (size_t T = 0; T + 2 < In.Triangles.size(); T += 3)
+		{
+			const FLandPoint& A = In.Points[In.Triangles[T]];
+			const FLandPoint& B = In.Points[In.Triangles[T + 1]];
+			const FLandPoint& C = In.Points[In.Triangles[T + 2]];
+			if (std::max(A.Shore, std::max(B.Shore, C.Shore)) < 4.f)
+			{
+				continue;
+			}
+			const double Area = (static_cast<double>(B.X) - A.X) * (C.Y - A.Y) - (static_cast<double>(C.X) - A.X) * (B.Y - A.Y);
+			if (std::fabs(Area) < 1.0)
+			{
+				continue;
+			}
+			const double LowX = std::min(A.X, std::min(B.X, C.X)) + In.CornerX, HighX = std::max(A.X, std::max(B.X, C.X)) + In.CornerX;
+			const double LowY = std::min(A.Y, std::min(B.Y, C.Y)) + RingY, HighY = std::max(A.Y, std::max(B.Y, C.Y)) + RingY;
+			const int64_t X0 = static_cast<int64_t>(std::floor(LowX / Layer.Cell)) - 1, X1 = static_cast<int64_t>(std::floor(HighX / Layer.Cell)) + 1;
+			const int64_t Y0 = static_cast<int64_t>(std::floor(LowY / Layer.Cell)) - 1, Y1 = static_cast<int64_t>(std::floor(HighY / Layer.Cell)) + 1;
+			for (int64_t IX = X0; IX <= X1; ++IX)
+			{
+				for (int64_t IY = Y0; IY <= Y1; ++IY)
+				{
+					const double PX = (IX + 0.08 + 0.84 * Hash01(IX, IY, Layer.Seed)) * Layer.Cell - In.CornerX;
+					const double PY = (IY + 0.08 + 0.84 * Hash01(IX, IY, Layer.Seed + 1)) * Layer.Cell - RingY;
+					const double U = ((PX - A.X) * (C.Y - A.Y) - (static_cast<double>(C.X) - A.X) * (PY - A.Y)) / Area;
+					const double V = ((static_cast<double>(B.X) - A.X) * (PY - A.Y) - (PX - A.X) * (B.Y - A.Y)) / Area;
+					if (U < 0.0 || V < 0.0 || U + V >= 1.0)
+					{
+						continue;
+					}
+					const double W = 1.0 - U - V;
+					const auto Blend = [&](float FLandPoint::* Member) { return A.*Member * W + B.*Member * U + C.*Member * V; };
+					const double Shore = Blend(&FLandPoint::Shore), Up = Blend(&FLandPoint::NormalZ), Snow = Blend(&FLandPoint::Snow);
+					const double Forest = Blend(&FLandPoint::Forest), Rock = Blend(&FLandPoint::Rock), Z = Blend(&FLandPoint::Z);
+					const double Slope = 1.0 - Smooth(0.86, 0.68, Up);
+					const double Dry = Smooth(9.0, 26.0, Shore) * Smooth(110.0, 260.0, Z);
+					// Groves and clearings
+					const double Grove = 0.5 + 0.5 * Noise((PX + In.CornerX) / 21000.0, (PY + RingY) / 21000.0, 0.0, 77);
+					const double R = Hash01(IX, IY, Layer.Seed + 2);
+					double Chance = 0.0;
+					if (Layer.Kind == 0 || Layer.Kind == 3)
+					{
+						const double Closed = Smooth(0.2, 0.55, Forest + (Grove - 0.5) * 0.7) * Plants.Forest;
+						Chance = std::max(Closed, Plants.Open * Smooth(0.35, 0.7, Grove) * (Layer.Kind == 3 ? 0.3 : 1.0));
+						// Palms grow down to the beach
+						if (In.Biome == EBiome::Atoll || In.Biome == EBiome::Rainforest)
+						{
+							Chance = std::max(Chance, 0.4 * Smooth(140.0, 30.0, Shore));
+						}
+						Chance *= (1.0 - Smooth(Plants.TreeLine * 0.75, Plants.TreeLine, Z / 100.0)) * (1.0 - Snow * 0.6);
+					}
+					else if (Layer.Kind == 1)
+					{
+						Chance = 0.12 + 0.4 * Smooth(0.3, 0.75, Grove);
+					}
+					else
+					{
+						Chance = 0.62;
+					}
+					Chance *= Dry * Slope * (1.0 - Rock * (Layer.Kind == 2 && (In.Biome == EBiome::Desert || In.Biome == EBiome::Polar) ? 0.0 : 0.85));
+					if (R >= Chance)
+					{
+						continue;
+					}
+					if (In.IsTaken && In.IsTaken(PX + In.CornerX, PY + In.CornerY))
+					{
+						continue;
+					}
+					FPlant Plant;
+					const double Size = Hash01(IX, IY, Layer.Seed + 3);
+					if (Layer.Kind == 3)
+					{
+						Plant.Mesh = MeshIndex(Plants.Far);
+						Plant.Scale = static_cast<float>(Mix(0.8, 1.25, Size) * Root);
+					}
+					else
+					{
+						const FPlantKind* Kind = Pick(List, Wrap(Hash01(IX, IY, Layer.Seed + 4) * 0.55 + Grove * 0.6, 1.0));
+						if (!Kind)
+						{
+							continue;
+						}
+						Plant.Mesh = MeshIndex(Kind->Mesh);
+						// Lower towards the sea, where the wind blows
+						Plant.Scale = static_cast<float>(Mix(Kind->MinScale, Kind->MaxScale, Size) * Mix(0.72, 1.0, Smooth(20.0, 160.0, Shore)));
+					}
+					Plant.X = static_cast<float>(PX);
+					Plant.Y = static_cast<float>(PY);
+					Plant.Z = static_cast<float>(Z - 12.0);
+					Plant.Yaw = static_cast<float>(Hash01(IX, IY, Layer.Seed + 5) * TwoPi);
+					Out.Plants.push_back(Plant);
+				}
+			}
+		}
+	}
+	return Out;
+}
+}

@@ -14,6 +14,12 @@ class UPrimitiveComponent : public USceneComponent
 {
 public:
 	FBodyInstance BodyInstance;
+	static UClass* StaticClass() { return nullptr; }
+	uint8 bReceivesDecals : 1 = 1;
+	uint8 bAffectDistanceFieldLighting : 1 = 1;
+	uint8 bAffectDynamicIndirectLighting : 1 = 1;
+	uint8 bVisibleInRayTracing : 1 = 1;
+	void SetBoundsScale(float NewBoundsScale = 1.f) {}
 	virtual void UnWeldFromParent() {}
 	bool IsWelded() const { return false; }
 	virtual float GetMass() const { return 0.f; }
@@ -29,6 +35,7 @@ public:
 	void SetPhysicsAngularVelocityInDegrees(const FVector& NewAngVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	void SetNotifyRigidBodyCollision(bool bNewNotifyRigidBodyCollision) {}
 	bool IsQueryCollisionEnabled() const { return true; }
+	bool LineTraceComponent(FHitResult& OutHit, const FVector Start, const FVector End, const FCollisionQueryParams& Params) { return false; }
 	bool IsPhysicsCollisionEnabled() const { return true; }
 	TBcsDynamicMulticastN<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, FVector, const FHitResult&> OnComponentHit;
 	TBcsDynamicMulticastN<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, int32, bool, const FHitResult&> OnComponentBeginOverlap;

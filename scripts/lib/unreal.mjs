@@ -244,6 +244,9 @@ export function runLogged(program, args, logFile) {
   });
 }
 
+/** Hat ein offener Editor den Build verhindert? Live Coding sperrt die Engine für alle Projekte, nicht nur für das eigene. */
+export const blockedByLiveCoding = (output) => /Unable to build while Live Coding is active/i.test(output);
+
 /** Startet den Editor mit dem Projekt, losgelöst vom Skript: Er läuft weiter, wenn das Skript endet. */
 export function startEditor(engine, projectFile) {
   if (!existsSync(engine.editor)) throw new UnrealSetupError(`Editor nicht gefunden: ${engine.editor}`);
