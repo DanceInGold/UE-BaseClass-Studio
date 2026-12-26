@@ -50,7 +50,8 @@ Hat das Schiff einen Turm mit `bUsedByAI`, kommt es bis auf drei Viertel von des
 | Ziel fährt weg | gibt auf, wenn es ein Drittel weiter weg ist als `NoticeDistance` |
 | Flucht geschafft | der sichere Ort ist das neue Zuhause. Zurück in den Kampf erst mit 10 % mehr Leben |
 | Ziel an Land oder unerreichbar | fährt so nah heran, wie es geht |
-| Spieler übernimmt das Schiff | die KI pausiert, bis er es wieder loslässt |
+| Spieler übernimmt das Schiff | die KI pausiert ohne Ziel, bis er es wieder loslässt. Ihre Türme lösen so lange nicht aus und gehen in Ruhelage |
+| KI abgeschaltet (`SetComponentEnabled`, `bcs.ShipAI.Enable 0`) | Maschine stopp, kein Ziel, Türme wie oben |
 | Schiff zerstört (`bDead`) | Maschine stopp, kein Ziel mehr. Türme mit `bUsedByAI` bleiben stehen und lösen nicht mehr aus. Nach einer Reparatur geht alles weiter |
 
 ## Woher das Ziel kommt
