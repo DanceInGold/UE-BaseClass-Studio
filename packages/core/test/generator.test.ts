@@ -796,6 +796,10 @@ describe('Preset Terminal', () => {
     // Solange die Warteschlange läuft, geht eine neue Auswahl nicht ans Turmsystem
     expect(cpp).toContain('if (bAutoHandOver && !bSelectionFromSync && !bQueueRunning)');
     for (const cmd of ['Queue', 'QueueAdd', 'QueueRun', 'QueueStop', 'QueueMove', 'QueueSet', 'QueueRemove', 'QueueClear']) expect(cpp).toContain(`TEXT("bcs.Terminal.${cmd}")`);
+    // Ein zweiter Turm, der auf eigene Ziele schießt, darf weder auslösen noch mitzählen
+    expect(cpp).toContain('ReadNewActivations(Entry)');
+    expect(cpp).toMatch(/if \(IsTurretOnEntry\(Turret, Entry\)\)\n\t\t\{\n\t\t\tNew \+=/);
+    expect(cpp.indexOf('if (!IsTurretOnEntry(Turret, Entry))')).toBeLessThan(cpp.indexOf('CallWithoutParameters(Turret, TriggerFunction'));
     const without = gen(['tm_queue']);
     expect(without.cpp).not.toContain('bQueueRunning');
     expect(without.cpp).not.toContain('bcs.Terminal.Queue');
@@ -1166,6 +1170,22 @@ describe('Socket-Achsen (tu_core und cam)', () => {
     expect(h).toContain('EBcsSocketAxis SocketForwardAxis = EBcsSocketAxis::X;');
     expect(cpp).toContain(`TEXT("bcs.${short}.SocketAxes")`);
     expect(cpp).not.toContain('UpdateSocketAxes();');
+  });
+});
+
+describe('Mehrere Erfassungssysteme am Actor (tu_core)', () => {
+  const r = generateProject(catalog, { ...project(createClass(catalog, 'turret', 'TurretComponent')) });
+  const cpp = r.files.find((f) => f.path.endsWith('TurretComponentBase.cpp'))!.content;
+
+  it('nimmt Ziele aus allen Listen, nicht nur aus der ersten gefundenen', () => {
+    const read = cpp.slice(cpp.indexOf('::ReadAllowedTargets()\n{'), cpp.indexOf('::ReadDetectionSelection() const\n{'));
+    expect(read).toContain('for (const TWeakObjectPtr<UActorComponent>& Detection : DetectionComponents)');
+    expect(read).toContain('AllowedTargets.AddUnique(Actor);');
+  });
+
+  it('bestimmt das erste nach der Reihenfolge im Blueprint, die im gepackten Spiel gleich bleibt', () => {
+    const find = cpp.slice(cpp.indexOf('::FindDetections()\n{'), cpp.indexOf('::ReadAllowedTargets()\n{'));
+    expect(find).toContain('Owner->BlueprintCreatedComponents.IndexOfByKey(Component)');
   });
 });
 
@@ -1550,9 +1570,9 @@ describe('Turmsystem (neu, nur ausrichtbare Teile)', () => {
 
   it('bevorzugt ein Erfassungssystem unter dem Turm vor dem des Actors', () => {
     const { cpp } = build([]);
-    const find = cpp.slice(cpp.indexOf('UActorComponent* UTurretComponentBase::FindDetection'), cpp.indexOf('void UTurretComponentBase::ReadAllowedTargets'));
-    expect(find).toContain('Scene->IsAttachedTo(this)');
-    expect(find.indexOf('Scene->IsAttachedTo(this)')).toBeLessThan(find.indexOf('OnOwner = Component;'));
+    const find = cpp.slice(cpp.indexOf('::FindDetections()\n{'), cpp.indexOf('::ReadAllowedTargets()\n{'));
+    // Ein Treffer unter dem Turm verwirft alle anderen und beendet die Suche
+    expect(find).toMatch(/Scene->IsAttachedTo\(this\)[^\n]*\n\t\t\{\n\t\t\tFound\.Reset\(\);\n\t\t\tFound\.Add\(Component\);\n\t\t\tbreak;/);
   });
 
   it('fährt nach ClearAimTarget sofort in die Ruhelage', () => {

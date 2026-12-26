@@ -33,7 +33,7 @@ flowchart LR
 
 | Von | Nach | Was fließt | Einstellen |
 |---|---|---|---|
-| Erfassungssystem | Turmsystem | Kontaktliste, Auswahl | am Turm `DetectionSource`. Leer: Erfassungssystem unter dem Turm, sonst das erste am Actor. `bFollowDetectionSelection` folgt der Auswahl |
+| Erfassungssystem | Turmsystem | Kontaktliste, Auswahl | am Turm `DetectionSource`. Leer: Erfassungssystem unter dem Turm, sonst alle am Actor. `bFollowDetectionSelection` folgt der Auswahl |
 | Erfassungssystem | Terminal, Kontaktkarte | `DetectedActors` | `ContactListField` (Standard „DetectedActors“) |
 | Terminal | Erfassungssystem | gewählter Kontakt | `bSyncDetection` (an) |
 | Terminal | Turmsystem | Ziel per `SetAimTarget` | `bAutoHandOver` (an), `TurretFilter`. Der Turm nimmt nur Kontakte aus seiner Liste |

@@ -420,6 +420,7 @@ public:
 	T& AddDefaulted_GetRef() { return *Data; }
 	bool Contains(const T&) const { return false; }
 	int32 Find(const T&) const { return -1; }
+	template <typename Key> int32 IndexOfByKey(const Key& Wanted) const { return Data && *Data == Wanted ? 0 : -1; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
 	template <typename Predicate> int32 IndexOfByPredicate(Predicate&& Pred) const { return Data && Pred(*Data) ? 0 : -1; }
 	void Swap(int32 A, int32 B) {}
