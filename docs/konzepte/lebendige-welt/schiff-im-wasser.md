@@ -68,7 +68,7 @@ Ein Feld aus Zellen fährt mit dem Schiff mit, jede Zelle kennt ihre Wasserhöhe
 | Tempo | Höhe am Bug | Tiefste Stelle |
 |---|---|---|
 | 15 kn | 0,75 m | 0,2 m unter dem Spiegel |
-| 30 kn | 1,7 m | 0,4 m, in einer engen Kurve 0,8 m |
+| 30 kn | 1,7 m | 0,4 m, in einer engen Kurve rund 1 m |
 | breite Schiffe | höchstens 2 m | |
 | schmale Boote | höchstens ⅛ der Breite | |
 
