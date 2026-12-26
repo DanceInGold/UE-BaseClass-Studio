@@ -27,9 +27,17 @@ class Graph(object):
         path = folder + '/' + name
         if unreal.EditorAssetLibrary.does_asset_exist(path):
             self.material = unreal.EditorAssetLibrary.load_asset(path)
-            LIB.delete_all_material_expressions(self.material)
+            self.clear()
         else:
             self.material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+
+    def clear(self):
+        # Unreal 5.8 skips every second node while it deletes them all. What is left would break the new graph
+        for _round in range(24):
+            LIB.delete_all_material_expressions(self.material)
+            if not LIB.get_num_material_expressions(self.material):
+                return
+        unreal.log_warning('BCS Living World: {} still has {} old nodes'.format(self.name, LIB.get_num_material_expressions(self.material)))
 
     # ---- basics
 
