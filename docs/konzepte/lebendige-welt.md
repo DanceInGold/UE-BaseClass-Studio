@@ -59,7 +59,7 @@ Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste u
 | Sterne | Echte Positionen aus dem Bright Star Catalogue |
 | Wetter | 11 Arten, zieht als Feld über die Erde und passt zu Klima und Jahreszeit. Regen wird bei Frost zu Schnee |
 | Wolken | Volumetrisch, Menge, Dicke und Höhe nach Wetter, Schatten ziehen über Meer und Land |
-| Meer | Eigene Oberfläche mit Wellen aus Wind und freier Wasserstrecke, Regen und Küste. Schaum ist vorerst aus. Dieselben Wellen gehen an das Water-Plugin, damit das Schiff darauf schwimmt |
+| Meer | Eigene Oberfläche mit Wellen aus Wind und freier Wasserstrecke, Regen und Küste. Schaumkronen sind vorerst aus. Dieselben Wellen gehen an das Water-Plugin, damit das Schiff darauf schwimmt |
 | Farbstimmung | Post-Processing nach Wetter, Landschaft und Sonnenstand |
 | Städte | 7.342 echte Orte (Natural Earth), dazwischen kleine Dörfer. Straßen, Häuser, Wahrzeichen und Hafen entstehen auf dem Gelände |
 | Baustile | Nordeuropa, England, Mittelmeer, Skandinavien, Ostasien, Orient, Tropen, Amerika, modern. Jeweils aus Teilen für Erdgeschoss, Stockwerk und Dach |
@@ -74,6 +74,10 @@ Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-b
 ```mermaid
 flowchart LR
     SCHIFF[Rumpf des Schiffs] --> SIM[Simulation von FluidNinja<br/>fährt mit dem Schiff mit]
+    SCHIFF -->|Form an der Wasserlinie| WELLEN[Bug- und Heckwellen<br/>eigene Rechnung]
+    SCHIFF -->|Form an der Wasserlinie| SCHAUM[Schaum am Schiff]
+    WELLEN -->|Spur hinter dem Heck| SCHAUM
+    SIM -->|Dichte, Strömung| SCHAUM
     SIM -->|Druck| MEER[Unruhe am Rumpf]
     SIM -->|Strömung| KLEIN[Kleine Wellen<br/>werden mitgezogen]
     SIM -->|Strömung, Dichte| NEBEL[Nebel weicht<br/>dem Schiff aus]
@@ -82,11 +86,17 @@ flowchart LR
 
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef n fill:#fef3c7,stroke:#d97706,color:#78350f
-    class SCHIFF,MEER,KLEIN,NEBEL,WETTER s
+    class SCHIFF,MEER,KLEIN,NEBEL,WETTER,WELLEN,SCHAUM s
     class SIM,REGEN n
 ```
 
 Bug- und Heckwellen kommen nicht von FluidNinja: Es rechnet Strömung, keine Wellen. Dafür hat die lebendige Welt eine eigene kleine Wellenrechnung ums Schiff (`WakeStrength`).
+
+| Am Schiff | Wie es entsteht |
+|---|---|
+| Form des Rumpfs | Einmal pro Schiff von unten fotografiert, 128 Stellen und 16 Höhen um die Wasserlinie. Braucht keine Collision, `bcs.LivingWorld.Hull` zeichnet das Ergebnis ein |
+| Schaum | Die Simulation sagt, wie dicht er ist und wohin er treibt. Eine Schaumtextur macht daraus Fäden, die aufreißen. Direkt am Rumpf zählt dessen Form, hinter dem Heck die Spur der Schrauben |
+| Ohne FluidNinja | Schaum am Rumpf und hinter dem Heck bleiben, mit eigener Textur und ohne Strömung |
 
 | Frage | Antwort |
 |---|---|
@@ -130,9 +140,10 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
 | | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
 | | `FoamAmount` | 0 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
-| | `WakeStrength` | 1 | Bug- und Heckwellen des eigenen Schiffs und die glatte Spur dahinter, ohne Schaum |
+| | `WakeStrength` | 1 | Bug- und Heckwellen des eigenen Schiffs und die glatte Spur dahinter |
 | *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
 | | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
+| | `ShipFoam` | 1 | Schaum am Rumpf und hinter dem Heck, 0 = aus |
 | | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
 | | `SimulationResolution` | 0 | Zellen je Kante, 0 = nach Qualität (512 bis 2048) |
 | | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
@@ -159,6 +170,8 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
 | `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
+| `bcs.LivingWorld.ShipFoam <0-2>` | Schaum am Schiff, 0 = aus. Weitere Zahlen ändern sein Aussehen: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
+| `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
 | `bcs.LivingWorld.Wake <0-3>` | Bug- und Heckwellen des Schiffs, 0 = aus |
 | `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
 | `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
@@ -211,7 +224,7 @@ Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku.
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Erzeugt Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingWake`, `LivingNinja`, `LivingLand`, `LivingAnimals`, `LivingDebug`, `LivingShots`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingHull`, `LivingWake`, `LivingNinja`, `LivingLand`, `LivingAnimals`, `LivingDebug`, `LivingShots`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
 | `scripts/test/living-world.test.mjs` | Prüft Sonne, Mond, Wetter, Wellen, Orte, Modelle und Skript |
