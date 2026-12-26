@@ -1,8 +1,9 @@
 // Surface of the sea for the shading model Single Layer Water.
 // In: P (cm from Origin, before the waves), Camera (cm from Origin), Eyeward (to the camera), Depth (cm), Under (water between surface and ground along the view, cm),
 //     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
-//     SimPlace (center x, y, 1/size, strength), SimLook (steepness, push, foam, texel in uv), SimFlow (speed x, y, density), SimPress (pressure)
-// Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Behind (light on the ground), Phase (see the end)
+//     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, foam, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
+//     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade)
+// Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Thick (all of the water denser), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
 float Facing = saturate(Eyeward.z);
@@ -39,12 +40,14 @@ if (SimPlace.w > 0.0)
 		// Never finer than a pixel, or the far part would sparkle
 		float T = max(SimLook.w, sqrt(Pixel * PixelLong) * SimPlace.z);
 		float4 Flow = Texture2DSampleLevel(SimFlow, SimFlowSampler, Uv, 0);
-		float2 Rise = float2(
-			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(T, 0), 0).r - Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(T, 0), 0).r,
-			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(0, T), 0).r - Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(0, T), 0).r);
-		Rise *= SimLook.x * SimPlace.z / (2.0 * T);
+		float4 Press = SimLook.x * float4(
+			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(T, 0), 0).r, Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(T, 0), 0).r,
+			Texture2DSampleLevel(SimPress, SimPressSampler, Uv + float2(0, T), 0).r, Texture2DSampleLevel(SimPress, SimPressSampler, Uv - float2(0, T), 0).r);
+		// The same soft limit that moves the surface
+		Press *= SimRise.y / (SimRise.y + abs(Press));
+		float2 Rise = (Press.xz - Press.yw) * SimRise.x * SimPlace.z / (2.0 * T);
 		// Steep places are bent less, a wall of water would look like glass
-		Slope -= Rise / (1.0 + length(Rise) * 2.2) * Inside;
+		Slope -= Rise / (1.0 + length(Rise) * 1.6) * Inside;
 		Push = Flow.xy * SimLook.y * Inside;
 		SimFoam = saturate(Flow.z * SimLook.z) * Inside;
 	}
@@ -123,11 +126,19 @@ float Crest = saturate(Height / max(sqrt(HeightAll) * 2.6, 20.0));
 float Trough = saturate(-Height / max(sqrt(HeightAll) * 2.6, 20.0));
 Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount;
 float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4, 0).b * Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 4.3 - Slope * 0.4 + Time * 0.013, 0).b;
-Behind = lerp(1.0, 0.72 + 2.2 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
+Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
+// The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before
+Thick = 1.0 + 11.0 * Lw.Soft(900.0, 2700.0, Deep);
 // The engine lights the water inside with the full sun, no matter how low it stands. A flat sun would make the sea glow. The only way to turn
 // the sun down, but not the sky, is the phase function: this looks for the g whose value is that of an even glow times Share.
 float Up = saturate(SunWay.z);
-float Share = clamp(Up * lerp(0.55, 1.0, saturate(Up * 3.0)), 0.015, 1.0);
+float Share = Up * lerp(0.55, 1.0, saturate(Up * 3.0));
+// It also knows no clouds in front of the sun. This is the cover of the cloud material, looked up where the light comes through
+float2 Toward = SunWay.xy / max(SunWay.z, 0.12) * CloudSky.y;
+float4 M = Texture2DSampleLevel(Map, MapSampler, (P.xy + Toward) * MapPlace.w + MapPlace.xy, 0);
+float Edge = lerp(0.96, 0.36, CloudSky.x);
+float Cover = max(Lw.Soft(Edge - 0.15, Edge + 0.15, saturate(M.r + (M.a - 0.5) * 0.35)), Lw.Soft(0.74, 0.95, CloudSky.x));
+Share = clamp(Share * (1.0 - CloudSky.z * Lw.Soft(0.15, 0.85, Cover) * step(0.01, CloudSky.x)), 0.015, 1.0);
 float Turn = -dot(SunWay, refract(-Eyeward, WorldNormal, 0.75));
 float Bend = 1.0 + Share * Turn * Turn;
 float K = saturate((sqrt(max(Share * Share * Turn * Turn + Bend * (1.0 - Share), 0.0)) - Share * Turn) / Bend);

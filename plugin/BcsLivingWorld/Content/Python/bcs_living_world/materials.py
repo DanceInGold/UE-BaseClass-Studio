@@ -180,6 +180,12 @@ class Graph(object):
         self.wire(b, node, 'B')
         return Pin(node, '', a.size)
 
+    def times(self, a, b):
+        node = self.node('Multiply')
+        self.wire(a, node, 'A')
+        self.wire(b, node, 'B')
+        return Pin(node, '', a.size)
+
     # ---- code
 
     def custom(self, files, inputs, size=3, extra=(), replace=None, title=None, helpers=True):
@@ -292,7 +298,8 @@ def ocean(g):
         ('FoamPlace', g.vector('FoamOffset')), ('FoamAmount', g.scalar('FoamAmount', 0.0)), ('SunWay', g.vector('SunWay', (0.0, 0.7, 0.7, 0.0), 3)),
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
         ('SimPlace', sim), ('SimLook', g.vector('SimLook', (0.0, 0.0, 0.0, 0.002))), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPress', press),
-    ] + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Behind', 1), ('Phase', 1)], replace=words)
+        ('SimRise', g.vector('SimRise', (2.0, 40.0, 0.0, 0.0), 3)), ('Map', g.texture('T_LW_WeatherMap')), ('MapPlace', g.vector('MapOffset')), ('CloudSky', g.vector('CloudSky', size=3)),
+    ] + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Coverage'], 'MP_OPACITY')
     g.out(made['Rough'], 'MP_ROUGHNESS')
@@ -300,15 +307,12 @@ def ocean(g):
     g.out(Pin(g.node('Constant', r=0.255), '', 1), 'MP_SPECULAR')
     water = g.node('SingleLayerWaterMaterialOutput')
     # The numbers of the runtime are per meter, the node wants them per centimeter
-    absorb = g.node('Multiply', const_b=0.01)
-    g.wire(g.vector('Absorption', (0.35, 0.07, 0.05, 0.0), 3), absorb, 'A')
-    spread = g.node('Multiply')
-    g.wire(g.vector('Scattering', (0.003, 0.012, 0.013, 0.0), 3), spread, 'A')
-    g.wire(made['Lift'], spread, 'B')
-    scatter = g.node('Multiply', const_b=0.01)
-    g.wire(Pin(spread, '', 3), scatter, 'A')
-    g.wire(Pin(scatter, '', 3), water, ['ScatteringCoefficients', 'Scattering Coefficients'])
-    g.wire(Pin(absorb, '', 3), water, ['AbsorptionCoefficients', 'Absorption Coefficients'])
+    share = g.node('Multiply', const_b=0.01)
+    g.wire(made['Thick'], share, 'A')
+    absorb = g.times(g.vector('Absorption', (0.35, 0.07, 0.05, 0.0), 3), Pin(share, '', 1))
+    spread = g.times(g.vector('Scattering', (0.003, 0.012, 0.013, 0.0), 3), made['Lift'])
+    g.wire(g.times(spread, Pin(share, '', 1)), water, ['ScatteringCoefficients', 'Scattering Coefficients'])
+    g.wire(absorb, water, ['AbsorptionCoefficients', 'Absorption Coefficients'])
     g.wire(made['Phase'], water, ['PhaseG', 'Phase G'])
     g.wire(made['Behind'], water, ['ColorScaleBehindWater', 'Color Scale Behind Water'])
 

@@ -5,6 +5,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Misc/LargeWorldRenderPosition.h"
 #include "EngineUtils.h"
 #include "GerstnerWaterWaves.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -46,6 +47,17 @@ namespace BcsLivingSea
 	}
 
 	/**
+	 * The Water plugin counts places from the middle of a tile of the engine, 21 km wide, and the drawn sea counts from the origin of the world.
+	 * Both only meet when every wave fits into the tile a whole number of times. That changes a wave by less than a percent.
+	 */
+	FVector2D VectorOf(const BcsLiving::FWave& Shape)
+	{
+		const double Step = BcsLiving::TwoPi / FLargeWorldRenderScalar::GetTileSize();
+		const double Number = BcsLiving::TwoPi / Shape.Length;
+		return FVector2D(FMath::RoundToDouble(Shape.DirectionX * Number / Step), FMath::RoundToDouble(Shape.DirectionY * Number / Step)) * Step;
+	}
+
+	/**
 	 * Hands the waves to the Water plugin, so ships float on exactly the sea that is drawn. Written straight into the list: a generator of
 	 * its own would need functions that not every engine version exports.
 	 */
@@ -58,12 +70,13 @@ namespace BcsLivingSea
 		{
 			const BcsLiving::FWave& Shape = Shapes[static_cast<size_t>(Index)];
 			FGerstnerWave& Wave = List[Index];
-			const double Number = BcsLiving::TwoPi / Shape.Length;
-			Wave.Direction = FVector(Shape.DirectionX, Shape.DirectionY, 0.0);
-			Wave.WaveLength = static_cast<float>(Shape.Length);
+			const FVector2D Vector = VectorOf(Shape);
+			const double Number = Vector.Size();
+			Wave.Direction = FVector(Vector.X / Number, Vector.Y / Number, 0.0);
+			Wave.WaveLength = static_cast<float>(BcsLiving::TwoPi / Number);
 			Wave.Amplitude = static_cast<float>(FMath::Max(Shape.Amplitude, 0.01));
 			Wave.Steepness = 0.f;
-			Wave.WaveVector = FVector2D(Shape.DirectionX, Shape.DirectionY) * Number;
+			Wave.WaveVector = Vector;
 			Wave.WaveSpeed = static_cast<float>(FMath::Sqrt(Number * 980.0));
 			Wave.WKA = static_cast<float>(Number * Shape.Amplitude);
 			Wave.Q = 0.f;
@@ -248,9 +261,8 @@ void ABcsLivingWorldActor::UpdateWaves(bool bNow)
 	{
 		const BcsLiving::FWave& Shape = WaveShapes[static_cast<size_t>(Index)];
 		FSeaWave Wave;
-		const double Number = BcsLiving::TwoPi / Shape.Length;
-		Wave.Vector = FVector2D(Shape.DirectionX, Shape.DirectionY) * Number;
-		Wave.Speed = FMath::Sqrt(Number * -GetWorld()->GetGravityZ());
+		Wave.Vector = BcsLivingSea::VectorOf(Shape);
+		Wave.Speed = FMath::Sqrt(Wave.Vector.Size() * -GetWorld()->GetGravityZ());
 		if (Computed && Computed->Num() == static_cast<int32>(WaveShapes.size()))
 		{
 			// Exactly the rounded numbers the ships float with
@@ -375,10 +387,10 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	Color.Absorption = FMath::Lerp(Color.Absorption, Wanted.Absorption, T);
 	Color.Deep = FMath::Lerp(Color.Deep, Wanted.Deep, T);
 	SeaMaterial->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(Color.Absorption));
-	// Under a closed cloud cover the sea turns grey. Churned up water is brighter
-	const double Dull = 0.65 * BcsLiving::Smooth(0.6, 1.0, Weather.Clouds);
-	const FVector Grey = FVector(0.72, 1.06, 1.22) * ((Color.Deep.X + Color.Deep.Y + Color.Deep.Z) / 3.0);
-	const FVector Deep = FMath::Lerp(Color.Deep, Grey, Dull) * (0.9 + 0.35 * BcsLiving::Smooth(8.0, 24.0, SeaWind));
+	// Under a closed cloud cover the sea turns grey, in a storm it is as dark as lead
+	const double Dull = 0.75 * BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
+	const FVector Grey = FVector(0.72, 1.06, 1.22) * ((Color.Deep.X + Color.Deep.Y + Color.Deep.Z) * 0.25);
+	const FVector Deep = FMath::Lerp(Color.Deep, Grey, Dull) * BcsLiving::Mix(1.0, 0.7, BcsLiving::Smooth(0.5, 1.0, Weather.Rain));
 	// Deep water shows scattering / (scattering + absorption), so this is the scattering that gives exactly this color
 	const auto Scatter = [](double Share, double Absorb) { return static_cast<float>(Absorb * Share / (1.0 - Share)); };
 	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(Scatter(Deep.X, Color.Absorption.X), Scatter(Deep.Y, Color.Absorption.Y), Scatter(Deep.Z, Color.Absorption.Z)));

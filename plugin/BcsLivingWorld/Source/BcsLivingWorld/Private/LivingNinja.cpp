@@ -122,6 +122,7 @@ void ABcsLivingWorldActor::StartNinja()
 
 	// The simulation reads the hull itself, no brush has to be set up
 	Ship->Tags.AddUnique(BcsLivingNinja::HullTag);
+	NinjaShip = Ship;
 
 	UNiagaraComponent* Made = NewObject<UNiagaraComponent>(this, Class, NAME_None, RF_Transient);
 	using namespace BcsLivingNinja;
@@ -168,6 +169,11 @@ void ABcsLivingWorldActor::StopNinja()
 	{
 		NinjaSim->DestroyComponent();
 		NinjaSim = nullptr;
+		NinjaStart = GetWorld()->GetTimeSeconds();
+		if (NinjaShip.IsValid())
+		{
+			NinjaShip->Tags.Remove(BcsLivingNinja::HullTag);
+		}
 	}
 	if (NinjaRain)
 	{
@@ -201,11 +207,21 @@ void ABcsLivingWorldActor::UpdateNinja()
 	}
 	if (!NinjaSim)
 	{
-		// The ship has to stand on its place first
-		if (Now > 3.0)
+		// A ship that still falls into the water at the start of the level would send a ring around itself
+		if (FMath::Abs(ShipVelocity.Z) > 60.0 && Now < 40.0)
+		{
+			NinjaStart = Now;
+		}
+		if (Now > NinjaStart + 4.0)
 		{
 			StartNinja();
 		}
+		return;
+	}
+	if (Ship.IsValid() && Ship.Get() != NinjaShip.Get())
+	{
+		// Another ship, another size
+		StopNinja();
 		return;
 	}
 	const FVector Wanted(ShipLocation.X, ShipLocation.Y, SeaLevel);
@@ -227,7 +243,8 @@ void ABcsLivingWorldActor::UpdateNinja()
 	}
 	const FVector Rest = NinjaCenter - GetMaterialOrigin();
 	const double Side = NinjaSize * 100.0;
-	const double Strength = SimulationStrength * BcsLiving::Smooth(1.0, 4.0, Now - NinjaStart);
+	// A ship that lies still only rocks, there is not much to see
+	const double Strength = SimulationStrength * BcsLiving::Smooth(1.0, 4.0, Now - NinjaStart) * BcsLiving::Mix(0.3, 1.0, BcsLiving::Smooth(60.0, 350.0, ShipVelocity.Size2D()));
 	SeaMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
 	const double Push = FMath::Max(1.0, static_cast<double>(SimulationStrength));
 	if (MistMaterial)
@@ -236,8 +253,9 @@ void ABcsLivingWorldActor::UpdateNinja()
 		MistMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
 		MistMaterial->SetScalarParameterValue(TEXT("SimPush"), static_cast<float>(SimulationDrag * Push * 3.0));
 	}
-	SeaMaterial->SetVectorParameterValue(TEXT("SimLook"), FLinearColor(static_cast<float>(SimulationSlope * Push), static_cast<float>(SimulationDrag * Push), 1.f, static_cast<float>(1.5 / FMath::Max(NinjaFlow->SizeX, 1))));
+	SeaMaterial->SetVectorParameterValue(TEXT("SimLook"), FLinearColor(static_cast<float>(SimulationRise * Push), static_cast<float>(SimulationDrag * Push), 1.f, static_cast<float>(1.5 / FMath::Max(NinjaFlow->SizeX, 1))));
 	SeaMaterial->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(static_cast<float>(SimulationRise * Push), 40.f, 0.f, 0.f));
+	SeaMaterial->SetVectorParameterValue(TEXT("SimRise"), FLinearColor(static_cast<float>(SimulationSlope), 40.f, 0.f, 0.f));
 
 	if (NinjaRain)
 	{
@@ -251,9 +269,9 @@ void ABcsLivingWorldActor::UpdateNinja()
 		if (Amount > 0.01)
 		{
 			const double Day = BcsLiving::Mix(0.02, 1.0, BcsLiving::Smooth(-10.0, 8.0, Sky.SunHeight));
-			NinjaRain->SetVariableFloat(TEXT("SpawnRate"), static_cast<float>(35000.0 * Amount));
+			NinjaRain->SetVariableFloat(TEXT("SpawnRate"), static_cast<float>(50000.0 * Amount));
 			NinjaRain->SetVariableVec3(TEXT("ParticleVelocity"), FVector(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection), 0.0) * Weather.Wind * 30.0 + FVector(0.0, 0.0, -120.0));
-			NinjaRain->SetVariableLinearColor(TEXT("ParticleInitColor"), FLinearColor(static_cast<float>(0.60 * Day), static_cast<float>(0.70 * Day), static_cast<float>(0.75 * Day), 0.3f));
+			NinjaRain->SetVariableLinearColor(TEXT("ParticleInitColor"), FLinearColor(static_cast<float>(0.60 * Day), static_cast<float>(0.70 * Day), static_cast<float>(0.75 * Day), 0.45f));
 		}
 	}
 }

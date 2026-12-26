@@ -503,6 +503,7 @@ private:
 	TObjectPtr<UDirectionalLightComponent> Moon;
 	UPROPERTY(Transient)
 	TObjectPtr<USkyLightComponent> SkyLight;
+	float OldSkyLight = 1.f;
 	UPROPERTY(Transient)
 	TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 	UPROPERTY(Transient)
@@ -594,12 +595,13 @@ private:
 	void ShowSea(bool bShow);
 
 	// FluidNinja LIVE, LivingNinja.cpp
-	/** How strong the numbers of the simulation act: slope and rise in cm per pressure, drag in cm per speed. */
-	double SimulationSlope = 60.0;
+	/** How strong the numbers of the simulation act: slope is how much steeper it looks than it is, rise in cm per pressure, drag in cm per speed. */
+	double SimulationSlope = 2.0;
 	double SimulationRise = 12.0;
 	double SimulationDrag = 30.0;
 	double NinjaSize = 0.0;
 	double NinjaStart = 0.0;
+	TWeakObjectPtr<AActor> NinjaShip;
 	FVector NinjaCenter = FVector::ZeroVector;
 
 	UPROPERTY(Transient)

@@ -146,6 +146,10 @@ bool ABcsLivingWorldActor::GoToRegion(const FString& Name)
 			UE_LOG(LogBcsLivingWorld, Warning, TEXT("The world system did not move the ship to %s."), *Name);
 			return false;
 		}
+		// The hour counts by the sun of the new place
+		ShipLatitude = Region.Latitude;
+		ShipLongitude = Region.Longitude;
+		Sky = BcsLiving::ComputeSky(UnixTime, ShipLatitude, ShipLongitude);
 		// Without waiting for the slow sea and weather of the old place
 		ClearAnimals();
 		NextWeather = NextFetch = NextWaves = NextTowns = NextForest = 0.0;
