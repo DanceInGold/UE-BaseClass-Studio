@@ -2,6 +2,7 @@
 #include "BcsLivingWorldActor.h"
 
 #include "BcsLivingWorldLog.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Kismet/KismetRenderingLibrary.h"
@@ -59,7 +60,7 @@ void ABcsLivingWorldActor::StopWake()
 
 void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 {
-	const bool bWanted = WakeStrength > 0.f && bSeaVisible && SeaMaterial && Ship.IsValid() && ShipHalfLength > 300.0;
+	const bool bWanted = WakeStrength > 0.f && bSeaVisible && SeaMaterial && Ship.IsValid() && bHullReady && ShipHalfLength > 300.0;
 	if (!bWanted || (WakeNow && FMath::Abs(WakeHalfLength / ShipHalfLength - 1.0) > 0.1))
 	{
 		if (WakeNow)
@@ -113,6 +114,9 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 		const double Angle = WakeCourse + Turn * Share;
 		return FLinearColor(static_cast<float>(Where.X + Half), static_cast<float>(Where.Y + Half), static_cast<float>(FMath::Cos(Angle)), static_cast<float>(FMath::Sin(Angle)));
 	};
+	WakeMaterial->SetTextureParameterValue(TEXT("HullShape"), HullTexture);
+	WakeMaterial->SetVectorParameterValue(TEXT("HullSpan"), HullSpan());
+	WakeMaterial->SetVectorParameterValue(TEXT("HullLook"), FLinearColor(static_cast<float>(Cell), static_cast<float>(HullWater), static_cast<float>(HullStern), static_cast<float>(HullBow)));
 	for (int32 Index = 0; Index < Steps; ++Index)
 	{
 		// The middle follows slowly, a ship that starts or turns must not tear the picture away
@@ -123,7 +127,6 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 		WakeMaterial->SetVectorParameterValue(TEXT("Shift"), FLinearColor(static_cast<float>(Shift.X), static_cast<float>(Shift.Y), static_cast<float>(Cell / WakeSide), bWakeEmpty ? 1.f : 0.f));
 		WakeMaterial->SetVectorParameterValue(TEXT("HullBefore"), Hull(static_cast<double>(Index) / Steps, Center));
 		WakeMaterial->SetVectorParameterValue(TEXT("Hull"), Hull(static_cast<double>(Index + 1) / Steps, Center));
-		WakeMaterial->SetVectorParameterValue(TEXT("HullSize"), FLinearColor(static_cast<float>(ShipHalfLength * 0.96 / Cell), static_cast<float>(FMath::Max(ShipHalfWidth * 0.9 / Cell, 2.0)), 0.f, 0.f));
 		WakeMaterial->SetVectorParameterValue(TEXT("Step"), FLinearColor(static_cast<float>(Time), static_cast<float>(Waves), static_cast<float>(Push), 0.f));
 		UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, WakeNext, WakeMaterial);
 		Swap(WakeNow, WakeNext);

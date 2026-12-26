@@ -179,6 +179,7 @@ struct FVector
 	FVector operator/(double) const { return *this; }
 	FVector& operator-=(const FVector&) { return *this; }
 	static const FVector ZeroVector;
+	static const FVector OneVector;
 	static const FVector ForwardVector;
 	static const FVector UpVector;
 	static double Dist(const FVector&, const FVector&) { return 0; }
@@ -202,6 +203,7 @@ struct FVector
 	FString ToCompactString() const { return FString(); }
 };
 inline const FVector FVector::ZeroVector;
+inline const FVector FVector::OneVector;
 inline const FVector FVector::ForwardVector;
 inline const FVector FVector::UpVector;
 
@@ -285,6 +287,8 @@ struct FBox
 	uint8 IsValid = 0;
 	FBox() {}
 	explicit FBox(EForceInit) {}
+	FBox(const FVector&, const FVector&) {}
+	FVector GetSize() const { return FVector(); }
 	FBox& operator+=(const FBox&) { return *this; }
 	FVector GetCenter() const { return FVector(); }
 	FVector GetExtent() const { return FVector(); }
@@ -294,6 +298,8 @@ struct FBox
 struct FRotationMatrix
 {
 	explicit FRotationMatrix(const FRotator&) {}
+	static FRotationMatrix MakeFromXZ(const FVector&, const FVector&) { return FRotationMatrix(FRotator()); }
+	FQuat ToQuat() const { return FQuat(); }
 	FVector GetUnitAxis(EAxis::Type) const { return FVector(); }
 };
 
@@ -428,6 +434,8 @@ struct FMath
 	static int32 TruncToInt(float A) { return static_cast<int32>(A); }
 	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
 	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
+	static int32 CeilToInt32(double A) { return static_cast<int32>(std::ceil(A)); }
+	static int32 RoundToInt32(double A) { return static_cast<int32>(std::lround(A)); }
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }

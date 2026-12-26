@@ -3,7 +3,7 @@
 //     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
 //     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, foam, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
 //     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade),
-//     Hull (center x, y, direction of the ship), HullSize (half length, half width, 1 in deep water), WakePlace (center x, y, 1/size, strength), WakeLook (texel in uv, exaggeration, 1/height of the waves in cm), WakeMap (height, speed, track)
+//     Hull (center x, y, direction of the ship), HullShape and HullSpan (see hull.hlsl), HullLean (height of the ship, lean to the front and to the right, 1 in deep water), WakePlace (center x, y, 1/size, strength), WakeLook (texel in uv, exaggeration, 1/height of the waves in cm), WakeMap (height, speed, track)
 // Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Thick (all of the water denser), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
@@ -12,6 +12,8 @@ float Facing = saturate(Eyeward.z);
 float Pixel = Depth * 0.0007;
 float PixelLong = Pixel / max(Facing, 0.03);
 float2 Slope = float2(0, 0);
+// Where the waves push the water sideways, see ocean_wpo.hlsl
+float2 Spot = P.xy;
 float Pinch = 0.0, PinchAll = 0.0, Height = 0.0, HeightAll = 0.0, Lost = 0.0;
 for (int I = 0; I < 32; ++I)
 {
@@ -21,6 +23,7 @@ for (int I = 0; I < 32; ++I)
 	float S, C;
 	sincos(dot(W.xy, P.xy) + W.w, S, C);
 	Slope += W.xy * (W.z * S * Keep);
+	Spot -= W.xy / K * (W.z * Chop * S * Keep);
 	float Steep = W.z * K;
 	Pinch += Steep * Chop * C * Keep;
 	PinchAll += Steep * Steep * Chop * Chop * 0.5;
@@ -33,7 +36,7 @@ float2 Push = float2(0, 0);
 float SimFoam = 0.0;
 if (SimPlace.w > 0.0)
 {
-	float2 Uv = (P.xy - SimPlace.xy) * SimPlace.z + 0.5;
+	float2 Uv = (Spot - SimPlace.xy) * SimPlace.z + 0.5;
 	float2 Rim = min(Uv, 1.0 - Uv);
 	float Inside = SimPlace.w * Lw.Soft(0.0, 0.15, min(Rim.x, Rim.y));
 	if (Inside > 0.001)
@@ -57,7 +60,7 @@ if (SimPlace.w > 0.0)
 float Track = 0.0, Arm = 0.0;
 if (WakePlace.w > 0.0)
 {
-	float2 Uv = (P.xy - WakePlace.xy) * WakePlace.z + 0.5;
+	float2 Uv = (Spot - WakePlace.xy) * WakePlace.z + 0.5;
 	if (min(Uv.x, Uv.y) > 0.0 && max(Uv.x, Uv.y) < 1.0)
 	{
 		float T = max(WakeLook.x, sqrt(Pixel * PixelLong) * WakePlace.z);
@@ -150,9 +153,9 @@ Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000
 // The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before
 Thick = 1.0 + 11.0 * Lw.Soft(900.0, 2700.0, Deep);
 // The hull below the water gets the full sun from the engine and would shine as a green stripe. Not in shallow water, the ground shines there as well
-float2 Off = P.xy - Hull.xy;
-Off = max(abs(float2(dot(Off, Hull.zw), dot(Off, float2(-Hull.w, Hull.z)))) - HullSize.xy, 0.0);
-float Close = Lw.Soft(1800.0, 200.0, length(Off)) * HullSize.z;
+float2 L = Body.Local(Spot, Hull);
+float Side = Body.Outside(HullShape, HullShapeSampler, L, Height - HullLean.x - dot(L, HullLean.yz), HullSpan);
+float Close = Lw.Soft(1800.0, 200.0, Side) * HullLean.w;
 Thick += 5.0 * Close;
 Behind *= 1.0 - 0.88 * Close;
 // The engine lights the water inside with the full sun, no matter how low it stands. A flat sun would make the sea glow. The only way to turn

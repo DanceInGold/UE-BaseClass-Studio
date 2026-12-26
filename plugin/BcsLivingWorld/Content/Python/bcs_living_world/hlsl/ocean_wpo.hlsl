@@ -1,7 +1,7 @@
 // Moves the grid. The 32 waves are the same numbers the ships float with, so boats and surface always fit together.
 // In: P (cm from Origin), Camera (cm from Origin), Wave0 to Wave31 (kx, ky, amplitude, phase), State (wind, chop, rain, shelter),
 //     SimPlace (center x, y, 1/size, strength), SimHeight (cm per pressure, most), SimPress,
-//     WakePlace (center x, y, 1/size, strength), WakeMap (height), Hull (center x, y, direction), HullSize (half length, half width). Out: offset in cm
+//     WakePlace (center x, y, 1/size, strength), WakeMap (height), Hull (center x, y, direction), HullShape and HullSpan (see hull.hlsl), HullLean (height of the ship, lean to the front and to the right). Out: offset in cm
 float Far = length(P - Camera);
 float Cell = max(32.0, Far * 0.0123);
 float4 Waves[32] = { WAVES };
@@ -17,9 +17,11 @@ for (int I = 0; I < 32; ++I)
 	Offset.z += W.z * C * Keep;
 	Offset.xy -= W.xy / K * (W.z * State.y * S * Keep);
 }
+// The waves also push the surface sideways. What belongs to the ship is looked up where the water ends up, or it would sit a meter beside the hull
+float2 Spot = P.xy + Offset.xy;
 if (SimPlace.w > 0.0)
 {
-	float2 Uv = (P.xy - SimPlace.xy) * SimPlace.z + 0.5;
+	float2 Uv = (Spot - SimPlace.xy) * SimPlace.z + 0.5;
 	float2 Rim = min(Uv, 1.0 - Uv);
 	float Inside = SimPlace.w * saturate(min(Rim.x, Rim.y) * 6.0);
 	if (Inside > 0.001)
@@ -31,13 +33,13 @@ if (SimPlace.w > 0.0)
 }
 if (WakePlace.w > 0.0)
 {
-	float2 Uv = (P.xy - WakePlace.xy) * WakePlace.z + 0.5;
+	float2 Uv = (Spot - WakePlace.xy) * WakePlace.z + 0.5;
 	if (min(Uv.x, Uv.y) > 0.0 && max(Uv.x, Uv.y) < 1.0)
 	{
 		// Inside of the hull the water stays flat, or it would rise into the lower decks
-		float2 Off = P.xy - Hull.xy;
-		Off = abs(float2(dot(Off, Hull.zw), dot(Off, float2(-Hull.w, Hull.z)))) - HullSize.xy;
-		Offset.z += Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0).r * WakePlace.w * Lw.Soft(-350.0, -60.0, max(Off.x, Off.y));
+		float2 L = Body.Local(Spot, Hull);
+		float Side = Body.Outside(HullShape, HullShapeSampler, L, Offset.z - HullLean.x - dot(L, HullLean.yz), HullSpan);
+		Offset.z += Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0).r * WakePlace.w * Lw.Soft(-350.0, -60.0, Side);
 	}
 }
 return Offset;

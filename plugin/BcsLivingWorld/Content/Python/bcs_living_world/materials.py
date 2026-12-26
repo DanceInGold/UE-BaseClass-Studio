@@ -290,16 +290,16 @@ def ocean(g):
     place, camera, state = g.plus(g.surface(), shift), g.near_origin('CameraPositionWS'), g.vector('SeaState', (6.0, 1.0, 0.0, 1.0))
     sim, press = g.vector('SimPlace'), g.texture_parameter('SimPress', 'T_LW_Foam')
     track, wake_map = g.vector('WakePlace'), g.texture_parameter('WakeMap', 'T_LW_Foam')
-    hull, beam = g.vector('Hull', (0.0, 0.0, 1.0, 0.0)), g.vector('HullSize', (-10000.0, -10000.0, 0.0, 0.0), 3)
-    moved = g.custom(['ocean_wpo'], [('P', place), ('Camera', camera), ('State', state), ('SimPlace', sim), ('SimHeight', g.vector('SimHeight', (0.0, 30.0, 0.0, 0.0), 3)), ('SimPress', press),
-        ('WakePlace', track), ('WakeMap', wake_map), ('Hull', hull), ('HullSize', beam)] + waves, replace=words)
+    hull = [('Hull', g.vector('Hull', (0.0, 0.0, 1.0, 0.0))), ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')), ('HullLean', g.vector('HullLean'))]
+    moved = g.custom(['hull', 'ocean_wpo'], [('P', place), ('Camera', camera), ('State', state), ('SimPlace', sim), ('SimHeight', g.vector('SimHeight', (0.0, 30.0, 0.0, 0.0), 3)), ('SimPress', press),
+        ('WakePlace', track), ('WakeMap', wake_map)] + hull + waves, replace=words)
     g.out(g.plus(moved[''], shift), 'MP_WORLD_POSITION_OFFSET')
     depth = g.simple('PixelDepth', 1)
     ground = g.simple('SceneDepthWithoutWater', 1, fallback_depth=100000.0)
     under = g.node('Subtract')
     g.wire(ground, under, 'A')
     g.wire(depth, under, 'B')
-    made = g.custom(['ocean'], [
+    made = g.custom(['hull', 'ocean'], [
         ('P', place), ('Camera', camera), ('Eyeward', g.simple('CameraVectorWS', 3)), ('Depth', depth), ('Under', Pin(under, '', 1)), ('State', state),
         ('WindWay', g.vector('WindDirection', (1.0, 0.0, 0.0, 0.0), 3)), ('SmallA', g.vector('SmallA')), ('SmallB', g.vector('SmallB')), ('SmallC', g.vector('SmallC')),
         ('TurnA', g.vector('TurnA', (1.0, 0.0, 0.0, 0.0))), ('TurnB', g.vector('TurnB', (1.0, 0.0, 0.0, 0.0))), ('TurnC', g.vector('TurnC', (1.0, 0.0, 0.0, 0.0))),
@@ -307,8 +307,8 @@ def ocean(g):
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
         ('SimPlace', sim), ('SimLook', g.vector('SimLook', (0.0, 0.0, 0.0, 0.002))), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPress', press),
         ('SimRise', g.vector('SimRise', (2.0, 40.0, 0.0, 0.0), 3)), ('Map', g.texture('T_LW_WeatherMap')), ('MapPlace', g.vector('MapOffset')), ('CloudSky', g.vector('CloudSky', size=3)),
-        ('Hull', hull), ('HullSize', beam), ('WakePlace', track), ('WakeLook', g.vector('WakeLook', (0.001, 1.7, 0.014, 0.0), 3)), ('WakeMap', wake_map),
-    ] + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
+        ('WakePlace', track), ('WakeLook', g.vector('WakeLook', (0.001, 1.7, 0.014, 0.0), 3)), ('WakeMap', wake_map),
+    ] + hull + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Coverage'], 'MP_OPACITY')
     g.out(made['Rough'], 'MP_ROUGHNESS')
@@ -328,9 +328,10 @@ def ocean(g):
 def wake(g):
     """Not on any mesh: the runtime draws it from one picture into the next, see LivingWake.cpp."""
     g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_UNLIT'), allow_negative_emissive_color=True)
-    made = g.custom(['wake'], [
+    made = g.custom(['hull', 'wake'], [
         ('Uv', g.uv(0)), ('Before', g.texture_parameter('Before', 'T_LW_Foam')), ('Shift', g.vector('Shift', (0.0, 0.0, 0.001, 1.0))),
-        ('Hull', g.vector('Hull', (512.0, 512.0, 1.0, 0.0))), ('HullBefore', g.vector('HullBefore', (512.0, 512.0, 1.0, 0.0))), ('HullSize', g.vector('HullSize', (100.0, 12.0, 0.0, 0.0), 3)),
+        ('Hull', g.vector('Hull', (512.0, 512.0, 1.0, 0.0))), ('HullBefore', g.vector('HullBefore', (512.0, 512.0, 1.0, 0.0))),
+        ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')), ('HullLook', g.vector('HullLook', (64.0, 0.0, -1000.0, 1000.0))),
         ('Step', g.vector('Step', (0.0166, 6.0, 0.0, 0.0), 3)),
     ], helpers=False)
     g.out(made[''], 'MP_EMISSIVE_COLOR')

@@ -118,6 +118,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  Open sea below the ship."));
 	}
+	LogHull(false);
 	LogNinja();
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{
@@ -482,6 +483,12 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldFoamCommand(TEXT("bcs.Livi
 				Actor.FoamAmount = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 1.f);
 			}
 		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldHullCommand(TEXT("bcs.LivingWorld.Hull"), TEXT("Shows for 15 seconds where the hull meets the water, and writes its widths to the log. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForEachLivingWorld(Args, 0, World, [](ABcsLivingWorldActor& Actor) { Actor.LogHull(true); });
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldWakeCommand(TEXT("bcs.LivingWorld.Wake"), TEXT("Waves of the own ship, 0 is off: <0-3> [ActorFilter]"),

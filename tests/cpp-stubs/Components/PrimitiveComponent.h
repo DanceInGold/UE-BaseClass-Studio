@@ -35,6 +35,7 @@ public:
 	void SetPhysicsAngularVelocityInDegrees(const FVector& NewAngVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}
 	void SetNotifyRigidBodyCollision(bool bNewNotifyRigidBodyCollision) {}
 	bool IsQueryCollisionEnabled() const { return true; }
+	bool LineTraceComponent(FHitResult& OutHit, const FVector Start, const FVector End, const FCollisionQueryParams& Params) { return false; }
 	bool IsPhysicsCollisionEnabled() const { return true; }
 	TBcsDynamicMulticastN<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, FVector, const FHitResult&> OnComponentHit;
 	TBcsDynamicMulticastN<UPrimitiveComponent*, AActor*, UPrimitiveComponent*, int32, bool, const FHitResult&> OnComponentBeginOverlap;

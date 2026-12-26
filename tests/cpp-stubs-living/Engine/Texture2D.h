@@ -1,6 +1,6 @@
 #pragma once
 #include "Engine/Texture.h"
-enum EPixelFormat { PF_Unknown, PF_R32_FLOAT };
+enum EPixelFormat { PF_Unknown, PF_R32_FLOAT, PF_FloatRGBA };
 enum TextureFilter { TF_Nearest, TF_Bilinear };
 enum TextureAddress { TA_Wrap, TA_Clamp };
 struct FTexturePlatformData;

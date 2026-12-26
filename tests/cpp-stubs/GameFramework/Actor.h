@@ -18,6 +18,9 @@ public:
 	FVector GetActorLocation() const { return FVector(); }
 	FRotator GetActorRotation() const { return FRotator(); }
 	FVector GetActorForwardVector() const { return FVector(); }
+	FVector GetActorUpVector() const { return FVector(); }
+	FQuat GetActorQuat() const { return FQuat(); }
+	FVector GetActorScale3D() const { return FVector(); }
 	FVector GetActorRightVector() const { return FVector(); }
 	FTransform GetActorTransform() const { return FTransform(); }
 	void SetActorEnableCollision(bool) {}

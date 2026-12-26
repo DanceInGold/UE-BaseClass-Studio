@@ -1,7 +1,7 @@
 // One step of the waves a ship makes, drawn from one picture into the next. The hull pushes the water up at the bow and leaves a hollow at the stern,
 // everything else follows from the wave equation: the V behind the ship, its crossing waves and the bend in a curve.
 // In: Uv, Before (height cm, speed cm/s, track), Shift (uv to the same place in the picture before, size of a pixel in uv, 1 = start empty),
-//     Hull and HullBefore (center in pixels, direction), HullSize (half length and width in pixels), Step (s, speed of the waves in pixels/s, height of the push in cm)
+//     Hull and HullBefore (place in pixels, direction), HullShape and HullSpan (see hull.hlsl), HullLook (size of a pixel in cm, height of the water, stern and bow in cm), Step (s, speed of the waves in pixels/s, height of the push in cm)
 // Out: height, speed, track
 float Texel = Shift.z;
 float2 At = Uv + Shift.xy;
@@ -21,13 +21,9 @@ float Along = 0.0;
 for (int K = 0; K < 2; ++K)
 {
 	float4 H = K == 0 ? HullBefore : Hull;
-	float2 Off = Uv / Texel - H.xy;
-	float2 L = float2(dot(Off, H.zw), dot(Off, float2(-H.w, H.z)));
-	Along = L.x / HullSize.x;
-	// Pointed at the bow, blunt at the stern
-	float Bow = saturate((Along - 0.35) / 0.65);
-	float Beam = HullSize.y * sqrt(max(1.0 - Bow * Bow, 0.0)) * sqrt(saturate((1.0 + Along) / 0.12));
-	Taken[K] = saturate((Beam - abs(L.y)) / 2.5 + 0.5) * saturate((HullSize.x - abs(L.x)) / 2.0);
+	float2 L = Body.Local(Uv / Texel, H) * HullLook.x;
+	Along = (L.x - HullLook.z) / (HullLook.w - HullLook.z) * 2.0 - 1.0;
+	Taken[K] = saturate(0.5 - Body.Outside(HullShape, HullShapeSampler, L, HullLook.y, HullSpan) / (HullLook.x * 2.5));
 }
 // Long waves run faster than short ones, that draws several crests behind each other. The wide sample does that
 float Curve = 0.4 * Near.r + 0.6 * Wide / 25.0;

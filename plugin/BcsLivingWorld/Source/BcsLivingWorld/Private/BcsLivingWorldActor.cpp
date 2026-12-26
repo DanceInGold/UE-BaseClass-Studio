@@ -251,6 +251,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Grading"), [&]() { UpdateGrading(); });
 	Part(TEXT("Lightning"), [&]() { UpdateLightning(); });
 	Part(TEXT("Rain"), [&]() { UpdateRain(DeltaSeconds); });
+	Part(TEXT("Hull"), [&]() { UpdateHull(); });
 	Part(TEXT("Sea"), [&]() { UpdateSea(DeltaSeconds); });
 	Part(TEXT("Wake"), [&]() { UpdateWake(DeltaSeconds); });
 	Part(TEXT("Ninja"), [&]() { UpdateNinja(); });

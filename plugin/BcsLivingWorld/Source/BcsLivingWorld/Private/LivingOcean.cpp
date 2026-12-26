@@ -5,6 +5,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Misc/LargeWorldRenderPosition.h"
 #include "EngineUtils.h"
@@ -344,14 +345,18 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	const bool bMoon = Moon && Moon->IsVisible() && Sky.SunHeight < -5.0;
 	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(bMoon ? -Moon->GetForwardVector() : FVector(Sky.Sun.X, Sky.Sun.Y, Sky.Sun.Z)));
 	SeaMaterial->SetScalarParameterValue(TEXT("FoamAmount"), FoamAmount);
-	if (Ship.IsValid() && ShipHalfLength > 600.0)
+	SeaMaterial->SetVectorParameterValue(TEXT("HullSpan"), HullSpan());
+	if (Ship.IsValid() && bHullReady)
 	{
 		const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
 		SeaMaterial->SetVectorParameterValue(TEXT("Hull"), FLinearColor(static_cast<float>(ShipLocation.X - Origin.X), static_cast<float>(ShipLocation.Y - Origin.Y), static_cast<float>(FMath::Cos(Course)), static_cast<float>(FMath::Sin(Course))));
 		double Ground = 0.0;
 		double Shore = 0.0;
 		const double Deep = ReadGround(ShipLocation, Ground, Shore) ? BcsLiving::Smooth(900.0, 2400.0, -Ground) : 1.0;
-		SeaMaterial->SetVectorParameterValue(TEXT("HullSize"), FLinearColor(static_cast<float>(ShipHalfLength), static_cast<float>(ShipHalfWidth), static_cast<float>(Deep), 0.f));
+		// How the ship leans moves the line of the water along the hull
+		const FVector Up = Ship->GetActorUpVector();
+		SeaMaterial->SetVectorParameterValue(TEXT("HullLean"), FLinearColor(static_cast<float>(ShipLocation.Z - SeaLevel), static_cast<float>(-Up.X * FMath::Cos(Course) - Up.Y * FMath::Sin(Course)), static_cast<float>(Up.X * FMath::Sin(Course) - Up.Y * FMath::Cos(Course)), static_cast<float>(Deep)));
+		SeaMaterial->SetTextureParameterValue(TEXT("HullShape"), HullTexture);
 	}
 	double Slope = 0.0;
 	for (int32 Index = 0; Index < BcsLiving::WaveSlots; ++Index)

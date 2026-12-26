@@ -16,6 +16,7 @@ class UNiagaraComponent;
 class UNiagaraSystem;
 class UTextureRenderTarget2D;
 class UMaterialInstanceDynamic;
+class UMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class UPostProcessComponent;
@@ -428,6 +429,8 @@ public:
 	void LogSeaCheck() const;
 	/** Reads the pictures of the simulation back and writes their range to the log. */
 	void LogNinja() const;
+	/** Writes how the hull at the water was found, and draws it for some seconds. */
+	void LogHull(bool bDraw) const;
 	/** Writes what every part of the tick has cost since the last time. */
 	void LogCost();
 
@@ -608,6 +611,47 @@ private:
 	void TakeWater();
 	void SetWavesOfWater(UWaterWavesBase* Waves);
 	void ShowSea(bool bShow);
+
+	// Shape of the hull at the water, LivingHull.cpp
+	struct FHullPart
+	{
+		TWeakObjectPtr<UMeshComponent> Mesh;
+		/** In the space of the ship, cm. */
+		FBox Box;
+	};
+	TArray<FHullPart> HullParts;
+	/** Half widths to the right and to the left in cm, for each place along the ship and each height. */
+	TArray<FVector2D> HullWidths;
+	TWeakObjectPtr<AActor> HullShip;
+	FVector HullScale = FVector::OneVector;
+	FBox HullBox = FBox(ForceInit);
+	/** What the picture covers in the space of the ship, cm. */
+	double HullFrom = 0.0;
+	double HullTo = 0.0;
+	double HullLow = 0.0;
+	/** Ends of the ship at the water and height of the water in the space of the ship, slowly followed. */
+	double HullStern = 0.0;
+	double HullBow = 0.0;
+	double HullWater = 0.0;
+	double NextHull = 0.0;
+	/** Next place to measure, -1 when nothing is to do. */
+	int32 HullColumn = -1;
+	/** 0 picture of a camera, 1 collision, 2 only the size of the ship. */
+	int32 HullWay = 0;
+	bool bHullReady = false;
+	/** When the picture that counts is taken, 0 for the one that only warms up. */
+	double HullPhotoAt = 0.0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> HullTexture;
+
+	void UpdateHull();
+	void MeasureHull(int32 Way);
+	/** Distances from a camera below the ship to its hull. Returns the height of the picture. */
+	int32 PhotographHull(TArray<FLinearColor>& OutDepths, double& OutLow);
+	void ReadHullPhoto();
+	void FinishHull();
+	FLinearColor HullSpan() const;
 
 	// Waves of the own ship, LivingWake.cpp
 	/** Edge of the simulated square in cm and the ship it was made for. */
