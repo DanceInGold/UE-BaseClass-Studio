@@ -468,6 +468,8 @@ private:
 	void FindWorldSystem();
 	/** Console variables of the engine that this world needs. They get their old values back when the level ends. */
 	void UseRenderSettings(bool bUse);
+	bool bDuskReflection = false;
+	void UpdateReflection();
 	/** Pictures for bcs.LivingWorld.Shots, LivingShots.cpp. */
 	void UpdateShots();
 	void UpdateView(float DeltaSeconds);

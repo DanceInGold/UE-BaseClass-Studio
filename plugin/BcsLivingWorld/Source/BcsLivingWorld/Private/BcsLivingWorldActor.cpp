@@ -244,6 +244,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Time"), [&]() { UpdateTime(DeltaSeconds); });
 	Part(TEXT("Weather"), [&]() { UpdateWeather(DeltaSeconds); });
 	Part(TEXT("Lights"), [&]() { UpdateLights(); });
+	UpdateReflection();
 	Part(TEXT("Clouds"), [&]() { UpdateClouds(DeltaSeconds); });
 	Part(TEXT("Fog"), [&]() { UpdateFog(); });
 	Part(TEXT("Mist"), [&]() { UpdateMist(DeltaSeconds); });
@@ -587,8 +588,6 @@ void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 		{ TEXT("r.VolumetricCloud.ShadowMap.SnapToPixelGrid"), 0, false },
 		// From high above every pixel of the sea asks for a shadow. When the pool for them runs over, shadows go missing for a moment
 		{ TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 4096, true },
-		// Lumen shows the reflections of clouds as large blocks on a sea that ends at the horizon. What is on the screen is enough for the water, and costs less
-		{ TEXT("r.Water.SingleLayer.Reflection"), 3, false },
 	};
 	if (!bUse)
 	{
@@ -600,6 +599,7 @@ void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 			}
 		}
 		OldRenderSettings.Reset();
+		bDuskReflection = false;
 		return;
 	}
 	for (const FSetting& Setting : Settings)
@@ -612,6 +612,31 @@ void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 		}
 		OldRenderSettings.Add(Setting.Name, Before);
 		Variable->SetWithCurrentPriority(Setting.Value);
+	}
+}
+
+void ABcsLivingWorldActor::UpdateReflection()
+{
+	// In the dusk Lumen shows the reflections of the clouds as large blocks on the sea at the horizon. Then only what is on the screen is reflected.
+	// By day Lumen is better, it also knows the part of the hull that is outside of the picture
+	const double Play = bDuskReflection ? 0.5 : 0.0;
+	const bool bDusk = Sky.SunHeight < 0.5 + Play && Sky.SunHeight > -13.5 - Play;
+	if (bDusk == bDuskReflection)
+	{
+		return;
+	}
+	bDuskReflection = bDusk;
+	const FString Name(TEXT("r.Water.SingleLayer.Reflection"));
+	IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*Name);
+	if (Variable && bDusk && Variable->GetInt() == 1)
+	{
+		OldRenderSettings.Add(Name, 1);
+		Variable->SetWithCurrentPriority(3);
+	}
+	else if (const int32* Old = OldRenderSettings.Find(Name); Variable && !bDusk && Old)
+	{
+		Variable->SetWithCurrentPriority(*Old);
+		OldRenderSettings.Remove(Name);
 	}
 }
 

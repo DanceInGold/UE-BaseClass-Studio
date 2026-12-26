@@ -647,7 +647,7 @@ void ABcsLivingWorldActor::UpdateGrading()
 
 	FPostProcessSettings& S = Grading->Settings;
 	S.bOverride_WhiteTemp = true;
-	S.WhiteTemp = static_cast<float>(6500.0 + Look.Warmth * (1.0 - 0.6 * Night) - 260.0 * Gray - 200.0 * Rough - 520.0 * Night + 160.0 * Golden + 500.0 * Dust);
+	S.WhiteTemp = static_cast<float>(6500.0 + Look.Warmth * (1.0 - 0.6 * Night) - 260.0 * Gray - 200.0 * Rough - 520.0 * Night + 160.0 * Golden + 500.0 * Dust + 400.0 * Weather.Thunder * (1.0 - Night));
 	S.bOverride_ColorSaturation = true;
 	const double Saturation = Look.Saturation * (1.0 - 0.2 * Gray) * (1.0 - 0.3 * Rough) * (1.0 - 0.15 * Weather.Thunder) * (1.0 - 0.2 * Night) * (1.0 - 0.25 * Dusk) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.03 * Golden);
 	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Saturation);
@@ -668,6 +668,9 @@ void ABcsLivingWorldActor::UpdateGrading()
 	S.bOverride_AutoExposureBias = true;
 	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.75 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night) - 0.6 * Weather.Fog * Night - 0.3 * Weather.Thunder * (1.0 - Night));
 	// Bright decks and the dark side of the ship keep their shapes
+	// The eye gets used to the dark a little faster than in the engine, or a cut to another camera would stay black for seconds
+	S.bOverride_AutoExposureSpeedDown = true;
+	S.AutoExposureSpeedDown = static_cast<float>(1.0 + 1.5 * Night);
 	S.bOverride_LocalExposureHighlightContrastScale = true;
 	S.LocalExposureHighlightContrastScale = 0.7f;
 	S.bOverride_LocalExposureShadowContrastScale = true;
