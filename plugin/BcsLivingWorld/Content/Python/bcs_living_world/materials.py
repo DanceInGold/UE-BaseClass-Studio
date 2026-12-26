@@ -32,6 +32,9 @@ class Graph(object):
             self.material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
 
     def clear(self):
+        if QUIET is not None:
+            # Water without its output would be reported as an error in between
+            self.material.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_DEFAULT_LIT, QUIET)
         # Unreal 5.8 skips every second node while it deletes them all. What is left would break the new graph
         for _round in range(24):
             LIB.delete_all_material_expressions(self.material)
@@ -277,6 +280,8 @@ def foliage(g):
 
 
 def ocean(g):
+    # The output comes first: a material of this kind without it does not compile, and the log would name an error that is none
+    water = g.node('SingleLayerWaterMaterialOutput')
     g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_SINGLE_LAYER_WATER'), tangent_space_normal=False)
     waves = [('Wave%d' % i, g.vector('Wave_%d' % i, (0.001, 0.0, 0.0, 0.0))) for i in range(32)]
     words = {'WAVES': ', '.join(name for name, _pin in waves)}
@@ -309,7 +314,6 @@ def ocean(g):
     g.out(made['Rough'], 'MP_ROUGHNESS')
     g.out(made['WorldNormal'], 'MP_NORMAL')
     g.out(Pin(g.node('Constant', r=0.255), '', 1), 'MP_SPECULAR')
-    water = g.node('SingleLayerWaterMaterialOutput')
     # The numbers of the runtime are per meter, the node wants them per centimeter
     share = g.node('Multiply', const_b=0.01)
     g.wire(made['Thick'], share, 'A')
@@ -379,7 +383,7 @@ def sky(g):
         ('Ray', Pin(away, '', 3)), ('Sky', g.simple('SkyAtmosphereViewLuminance', 3)), ('Disk', g.simple('SkyAtmosphereLightDiskLuminance', 3)),
         ('North', g.vector('StarNorth', (1.0, 0.0, 0.0, 0.0), 3)), ('East', g.vector('StarEast', (0.0, 1.0, 0.0, 0.0), 3)), ('Up', g.vector('StarUp', (0.0, 0.0, 1.0, 0.0), 3)),
         ('Sun', g.vector('SunDirection', (0.0, 0.7, 0.7, 0.0), 3)), ('Moon', g.vector('MoonDirection', (0.0, 0.0, -1.0, 0.5))),
-        ('Night', g.scalar('Night')), ('Clear', g.scalar('Clear', 1.0)), ('SunLight', g.scalar('SunLight', 10.0)), ('Dim', g.scalar('SkyDim', 1.0)), ('Time', g.simple('Time', 1)),
+        ('Night', g.scalar('Night')), ('Clear', g.scalar('Clear', 1.0)), ('SunLight', g.scalar('SunLight', 10.0)), ('Time', g.simple('Time', 1)),
         ('Stars', g.texture('T_LW_Stars')), ('Map', g.texture('T_LW_WeatherMap')),
     ])
     g.out(made[''], 'MP_EMISSIVE_COLOR')

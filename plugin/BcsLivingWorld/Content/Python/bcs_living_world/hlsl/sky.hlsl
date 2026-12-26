@@ -1,6 +1,7 @@
 // Stars from the real catalog, Milky Way, moon with its real phase, sun and thin high clouds.
-// In: Ray (from the camera into the sky), Sky (atmosphere), Disk (sun), North, East, Up (turn of the sky), Sun, Moon (w lit share), Night, Clear, SunLight, Dim (less light of the air), Time, Stars, Map
-float3 Color = Sky * Dim + Disk;
+// In: Ray (from the camera into the sky), Sky (atmosphere), Disk (sun), North, East, Up (turn of the sky), Sun, Moon (w lit share), Night, Clear, SunLight, Time, Stars, Map
+// Without a moon only the faint glow of the air itself is left
+float3 Color = Sky + Disk + float3(0.34, 0.48, 0.72) * (0.00006 * Night * SunLight);
 float3 D = normalize(Ray);
 float Above = Lw.Soft(-0.01, 0.14, D.z);
 float3 Air = lerp(float3(0.55, 0.32, 0.14), float3(1, 1, 1), Lw.Soft(0.0, 0.5, D.z));

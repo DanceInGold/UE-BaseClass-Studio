@@ -99,8 +99,8 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 		WakeCenter = FVector2D(Snap(Wanted.X), Snap(Wanted.Y));
 	}
 
-	// The push of the bow grows with the square of the speed
-	const double Push = FMath::Min3(Speed * Speed / 1962.0 * 0.14, ShipHalfWidth * 0.25, 200.0);
+	// Real bow waves grow with the square of the speed, but then one would see nothing at half speed. 30 knots make 1.7 m, 15 knots 0.75 m
+	const double Push = FMath::Min3(170.0 * FMath::Pow(Speed / 1543.0, 1.2) * BcsLiving::Smooth(60.0, 300.0, Speed), ShipHalfWidth * 0.25, 200.0);
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt(DeltaSeconds * 45.f), 1, 4);
 	const double Time = FMath::Clamp(static_cast<double>(DeltaSeconds) / Steps, 0.0005, 1.0 / 30.0);
 	const double Waves = FMath::Min(FMath::Clamp(Speed * BcsLivingWake::KelvinShare, 150.0, 800.0) / Cell, 0.8 / Time);

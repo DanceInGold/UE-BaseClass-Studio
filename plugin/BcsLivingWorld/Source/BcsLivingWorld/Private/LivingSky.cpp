@@ -372,11 +372,6 @@ void ABcsLivingWorldActor::UpdateWeather(float DeltaSeconds)
 	SnowCover = FMath::Clamp(SnowCover + DeltaSeconds * (Weather.Snow > 0.05 ? 0.03 * Weather.Snow : Weather.Temperature > 1.0 ? -0.02 : 0.0), 0.0, 1.0);
 }
 
-double ABcsLivingWorldActor::MoonlessNight() const
-{
-	return (1.0 - BcsLiving::Smooth(-15.0, -7.0, Sky.SunHeight)) * (1.0 - BcsLiving::Smooth(-2.0, 6.0, Sky.MoonHeight));
-}
-
 void ABcsLivingWorldActor::UpdateLights()
 {
 	// Every step of the sun draws all shadows again. In real time that is once in a while, in fast time every picture: larger steps
@@ -431,13 +426,8 @@ void ABcsLivingWorldActor::UpdateLights()
 		}
 		if (bVisible)
 		{
-			// Without a moon this light is only for the ship. Clouds would glow in it
-			const FLinearColor OnClouds = Moonlight > Least ? FLinearColor::White : FLinearColor(0.12f, 0.12f, 0.12f);
-			if (!Moon->CloudScatteredLuminanceScale.Equals(OnClouds))
-			{
-				Moon->CloudScatteredLuminanceScale = OnClouds;
-				Moon->MarkRenderStateDirty();
-			}
+			// Without a moon this light is only for the ship. The air and the clouds would glow in it
+			Moon->SetAtmosphereSunLight(Moonlight > Least);
 			Aim(Moon, Moonlight > Least ? Sky.Moon : BcsLiving::FVec3{ 0.35, 0.45, 0.82 });
 			if (FMath::Abs(Moon->Intensity - Strength) > Strength * 0.02)
 			{
@@ -459,8 +449,6 @@ void ABcsLivingWorldActor::UpdateLights()
 		Set(TEXT("MoonDirection"), Sky.Moon, Sky.MoonLight);
 		SkyMaterial->SetScalarParameterValue(TEXT("Night"), static_cast<float>(1.0 - BcsLiving::Smooth(-15.0, -5.0, Sky.SunHeight)));
 		SkyMaterial->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SunIntensity));
-		// The trace of light in a night without a moon is for the ship, not for the sky
-		SkyMaterial->SetScalarParameterValue(TEXT("SkyDim"), static_cast<float>(1.0 - 0.7 * MoonlessNight()));
 		SkyMaterial->SetScalarParameterValue(TEXT("Clear"), static_cast<float>(1.0 - FMath::Max(Weather.Fog, 0.6 * Weather.Haze)));
 	}
 }
@@ -552,7 +540,7 @@ void ABcsLivingWorldActor::UpdateFog()
 	// The engine lights the fog with the air of a clear sky. Below a closed cover it would glow blue and hide the clouds
 	const double Gray = BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
 	const double Dim = BcsLiving::Mix(0.85, 0.25, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
-	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.36f, 1.0f, 0.72f) * static_cast<float>(Dim), static_cast<float>(Gray)) * static_cast<float>(1.0 - 0.75 * MoonlessNight());
+	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.5f, 1.0f, 0.6f) * static_cast<float>(Dim), static_cast<float>(Gray));
 	if (FMath::Abs(Haze - LastHaze) > LastHaze * 0.02 || FMath::Abs(Fog - LastFog) > FMath::Max(LastFog * 0.02, 0.00001) || !Tint.Equals(HeightFog->SkyAtmosphereAmbientContributionColorScale, 0.015f))
 	{
 		HeightFog->SkyAtmosphereAmbientContributionColorScale = Tint;
@@ -592,7 +580,7 @@ void ABcsLivingWorldActor::UpdateMist(float DeltaSeconds)
 	const FVector2D Wind(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection));
 	MistShift += Wind * (Weather.Wind * 45.0 + 15.0) * DeltaSeconds;
 	const double Reach = BcsLivingSky::MistReach;
-	const double Rise = BcsLiving::Mix(260.0, 900.0, FMath::Max(Weather.Fog, BcsLiving::Smooth(10.0, 24.0, Weather.Wind)));
+	const double Rise = BcsLiving::Mix(420.0, 900.0, FMath::Max(Weather.Fog, BcsLiving::Smooth(10.0, 24.0, Weather.Wind)));
 	MistMesh->SetWorldLocation(FVector(CameraLocation.X, CameraLocation.Y, SeaLevel - 300.0));
 	MistMesh->SetWorldScale3D(FVector(Reach / 50.0, Reach / 50.0, (Rise * 5.0 + 300.0) / 100.0));
 	const FVector Origin = GetMaterialOrigin();
@@ -637,7 +625,7 @@ void ABcsLivingWorldActor::UpdateGrading()
 	S.bOverride_WhiteTemp = true;
 	S.WhiteTemp = static_cast<float>(6500.0 + Look.Warmth * (1.0 - 0.6 * Night) - 260.0 * Gray - 200.0 * Rough - 520.0 * Night + 320.0 * Golden + 500.0 * Dust);
 	S.bOverride_ColorSaturation = true;
-	const double Saturation = Look.Saturation * (1.0 - 0.12 * Gray) * (1.0 - 0.16 * Rough) * (1.0 - 0.2 * Night) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.07 * Golden);
+	const double Saturation = Look.Saturation * (1.0 - 0.2 * Gray) * (1.0 - 0.3 * Rough) * (1.0 - 0.2 * Night) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.07 * Golden);
 	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Saturation);
 	S.bOverride_ColorContrast = true;
 	S.ColorContrast = FVector4(1.0, 1.0, 1.0, Look.Contrast * (1.0 + 0.05 * Rough) * (1.0 - 0.05 * Weather.Fog));

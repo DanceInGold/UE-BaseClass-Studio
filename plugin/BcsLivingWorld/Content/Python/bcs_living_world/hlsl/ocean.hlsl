@@ -152,7 +152,9 @@ Thick = 1.0 + 11.0 * Lw.Soft(900.0, 2700.0, Deep);
 // The hull below the water gets the full sun from the engine and would shine as a green stripe
 float2 Off = P.xy - Hull.xy;
 Off = max(abs(float2(dot(Off, Hull.zw), dot(Off, float2(-Hull.w, Hull.z)))) - HullSize.xy, 0.0);
-Thick += 5.0 * Lw.Soft(1800.0, 200.0, length(Off)) * step(0.0, HullSize.x);
+float Close = Lw.Soft(1800.0, 200.0, length(Off)) * step(0.0, HullSize.x);
+Thick += 5.0 * Close;
+Behind *= 1.0 - 0.88 * Close;
 // The engine lights the water inside with the full sun, no matter how low it stands. A flat sun would make the sea glow. The only way to turn
 // the sun down, but not the sky, is the phase function: this looks for the g whose value is that of an even glow times Share.
 float Up = saturate(SunWay.z);

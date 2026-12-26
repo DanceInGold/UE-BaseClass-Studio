@@ -515,10 +515,13 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 		return;
 	}
 	bLivingEnabled = bEnable;
+	UseRenderSettings(bEnable);
 	ShowSky(bEnable);
 	ShowSea(bEnable && bReplaceOcean);
 	if (!bEnable)
 	{
+		StopNinja();
+		StopWake();
 		ClearLand();
 		ClearAnimals();
 	}

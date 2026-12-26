@@ -69,6 +69,14 @@ def _chunks(items, size):
     return [items[i:i + size] for i in range(0, len(items), size)]
 
 
+def _clean(folder, names):
+    """Takes away what an older version built and nothing needs any more. The folder only holds what this file has made."""
+    for path in unreal.EditorAssetLibrary.list_assets(folder, recursive=False, include_folder=False):
+        name = path.rsplit('/', 1)[-1].split('.')[0]
+        if name.startswith(('M_LW_', 'SM_LW_', 'T_LW_')) and name not in names and unreal.EditorAssetLibrary.delete_asset(path):
+            unreal.log('BCS Living World: {} is not needed any more'.format(name))
+
+
 def run(force=False):
     """Returns a list of problems, empty if everything worked."""
     library = unreal.BcsLivingWorldEditorLibrary
@@ -103,6 +111,10 @@ def run(force=False):
             if len(built) != len(names):
                 problems.append('{} ...'.format(names[0]))
         library.finish()
+        # Models before the materials they use. An empty list would mean that something went wrong
+        for part, names in (('models', library.get_model_names()), ('materials', [name for name, _maker in materials.MAKERS]), ('textures', library.get_texture_names())):
+            if names and not problems:
+                _clean(FOLDERS[part], {str(name) for name in names})
         task.enter_progress_frame(2, 'Lebendige Welt: Speichern')
         unreal.EditorAssetLibrary.save_directory(ROOT, only_if_is_dirty=True, recursive=True)
     if problems:
