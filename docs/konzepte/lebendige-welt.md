@@ -19,6 +19,7 @@ pnpm living-world "<Projekt>"
 | 4. **F10** | Testfenster für Uhrzeit, Wetter, Orte, Tiere und Qualität. Fängt der Editor die Taste ab: `bcs.LivingWorld.Menu` in der Konsole |
 
 - **Projekt:** Hat `update-tool.mjs` oder `pnpm living-world` es schon einmal benutzt, reicht `pnpm living-world`.
+- **Ohne FluidNinja:** `pnpm living-world --no-ninja`, siehe [FluidNinja LIVE](#fluidninja-live).
 - **Vergleichen:** *Alles aus / an* im Testfenster oder `bcs.LivingWorld.Enable 0`.
 - **Entfernen:** `pnpm living-world --remove`. Das Projekt ist danach wie vorher.
 - **Neu aufbauen:** Im Editor *Tools › Lebendige Welt neu aufbauen*.
@@ -66,6 +67,34 @@ Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste u
 | Wälder | 32 Pflanzen und Steine, gesetzt nach Landschaft, Hang, Höhe und Abstand zur Küste |
 | Tiere | Möwen, Seeschwalben, Fregattvögel, Albatrosse. Delfinfamilien mit Kälbern, ein Wal mit Blas, Fluke und Sprung |
 
+## FluidNinja LIVE
+
+Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-ba81280c6618) in einem Projekt neben dem Spiel, bringt `pnpm living-world` die nötigen Dateien mit. Ohne FluidNinja läuft alles andere genauso.
+
+```mermaid
+flowchart LR
+    SCHIFF[Rumpf des Schiffs] --> SIM[Simulation von FluidNinja<br/>fährt mit dem Schiff mit]
+    SIM -->|Druck| MEER[Höhe und Neigung<br/>der Oberfläche]
+    SIM -->|Strömung| KLEIN[Kleine Wellen<br/>werden mitgezogen]
+    SIM -->|Strömung, Dichte| NEBEL[Nebel weicht<br/>dem Schiff aus]
+    WETTER[Wetter und Wind] --> NEBEL
+    WETTER --> REGEN[Dichter Regen von FluidNinja<br/>nur unter freiem Himmel]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef n fill:#fef3c7,stroke:#d97706,color:#78350f
+    class SCHIFF,MEER,KLEIN,NEBEL,WETTER s
+    class SIM,REGEN n
+```
+
+| Frage | Antwort |
+|---|---|
+| Wo sucht der Befehl? | In den Nachbarordnern des Spielprojekts nach `Content/FluidNinjaLive`, sonst `--ninja "<Projekt>"` |
+| Was kopiert er? | Nur die Dateien, auf die die benutzten Assets verweisen, etwa 90 MB nach `Content/FluidNinjaLive`. `--remove` nimmt genau diese wieder weg |
+| Liegt FluidNinja schon im Spiel? | Dann benutzt die lebendige Welt diese Fassung und ändert nichts daran |
+| Voraussetzung | *Generate Mesh Distance Fields* in den Projekteinstellungen, daraus liest die Simulation die Form des Schiffs |
+
+FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Repo.
+
 ## Dichte Wälder ohne hohe Last
 
 | Entfernung (Standard) | Was dort steht |
@@ -95,9 +124,15 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `StartDay` | 0 | Tag im Jahr, 0 = heute |
 | *Living World › Weather* | `WeatherBlendTime` | 7 s | So schnell wechselt das Wetter |
 | | `GradingStrength` | 1 | Stärke der Farbstimmung |
+| | `SeaMist` | 1 | Nebel, der auf dem Wasser liegt: morgens, bei Nebel, starkem Regen und Sturm |
 | *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
 | | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
 | | `FoamAmount` | 0 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
+| *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
+| | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
+| | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
+| | `SimulationResolution` | 0 | Zellen je Kante, 0 = nach Qualität (512 bis 2048) |
+| | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |
 | | `PlantDensity` | 1 | Dichte der Pflanzen |
@@ -121,6 +156,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken |
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
 | `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
+| `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
 | `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und eine Runde um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
@@ -168,7 +204,7 @@ Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku.
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Erzeugt Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingLand`, `LivingAnimals`, `LivingDebug`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingNinja`, `LivingLand`, `LivingAnimals`, `LivingDebug`, `LivingShots`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
 | `scripts/test/living-world.test.mjs` | Prüft Sonne, Mond, Wetter, Wellen, Orte, Modelle und Skript |
