@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "ship_ai",
   "label": "KI für Schiffe",
   "beschreibung": "Fährt ein Schiff von selbst, zum Beispiel einen Gegner: patrouilliert, kommt auf das Schiff des Spielers zu, hält den eingestellten Abstand und flieht je nach Lebenspunkten. Läuft nicht auf Grund, fährt um Land herum und weicht anderen Schiffen aus. Gehört an denselben Actor wie die Schiffsbewegung und steuert sie über Maschine und Ruder, also auch mit Buoyancy.",
