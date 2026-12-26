@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "sinking",
+  "label": "Sinken",
+  "beschreibung": "Lässt ein Schiff glaubwürdig sinken, sobald eine kritische Zone zerstört ist: kentern, über Bug oder Heck, auf der Seite oder aufrecht, jedes Mal etwas anders. Dauer bis ganz unter Wasser einstellbar. Einfach neben die Lebenspunkte ans Schiff setzen, für Gegner und das eigene Schiff.",
+  "standardGrundtyp": "ActorComponent",
+  "beispielName": "SinkingComponent",
+  "klassenGruppe": "Ship",
+  "funktionen": [
+    "si_core",
+    "si_debug"
+  ],
+  "standardAktiv": [
+    "si_core",
+    "si_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "eingeschraenkt",
+    "hinweis": "Rechnet auf jedem Rechner selbst. Mit FixedVariant sinkt das Schiff überall gleich."
+  }
+}
