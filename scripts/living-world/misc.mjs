@@ -1,4 +1,4 @@
-/** Hilfsmodelle: Meeresgitter, Himmelskuppel, Regen, Gischt, Blitz und Lichtkegel des Leuchtturms. */
+/** Hilfsmodelle: Meeresgitter, Himmelskuppel, Regen, Gischt und Blitz. */
 import { Mesh, random, add, mul, norm } from './mesh.mjs';
 
 const SEGMENTS = 64;
@@ -92,26 +92,6 @@ function bolt(seed) {
   return m;
 }
 
-/** Lichtkegel nach +X, uv0.x läuft von der Lampe nach außen. */
-function beam() {
-  const m = new Mesh();
-  const n = 24, long = 120000;
-  const rows = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) ** 1.6;
-    rows.push(Array.from({ length: 13 }, (_, s) => {
-      const a = (s / 12) * Math.PI * 2, w = 60 + t * 5200;
-      const o = [0, Math.cos(a), Math.sin(a)];
-      return m.vertex([t * long, o[1] * w, o[2] * w * 0.7], norm(o), [t, s / 12]);
-    }));
-  }
-  for (let i = 0; i < n; i++) for (let s = 0; s < 12; s++) {
-    m.triangle(rows[i][s], rows[i][s + 1], rows[i + 1][s + 1]);
-    m.triangle(rows[i][s], rows[i + 1][s + 1], rows[i + 1][s]);
-  }
-  return m;
-}
-
 export function misc() {
   const plain = { nanite: false };
   return [
@@ -121,6 +101,5 @@ export function misc() {
     ['SM_LW_Splash', splash(), 'Splash'],
     ['SM_LW_Bolt_A', bolt(4), 'Bolt'],
     ['SM_LW_Bolt_B', bolt(11), 'Bolt'],
-    ['SM_LW_Beam', beam(), 'Beam'],
   ].map(([name, mesh, material]) => ({ name, mesh, material, ...plain, flags: { nanite: false } }));
 }

@@ -167,7 +167,6 @@ struct FBcsBoat
 	double Yaw = 0.0;
 	double HalfLength = 500.0;
 	double HalfWidth = 180.0;
-	bool bSails = false;
 };
 
 struct FBcsBird
@@ -308,6 +307,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
 	double WaveScale = 1.0;
 
+	/** White caps and surf. Off for now, 1 is what the wind would make. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="1"))
+	float FoamAmount = 0.f;
+
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
 	double GetSeaHeight(FVector Location) const;
@@ -413,6 +416,7 @@ private:
 
 	/** Where the materials count from: near the camera, on a grid that floats hold exactly. */
 	FVector GetMaterialOrigin() const;
+	static void SetMaterialOrigin(UMaterialInstanceDynamic& Material, const FVector& Origin);
 
 	/** Assets that are not there, reported once. */
 	TSet<FString> MissingAssets;
@@ -430,7 +434,8 @@ private:
 	UStaticMesh* LoadMesh(const FString& Name);
 	UMaterialInterface* LoadMaterial(const FString& Name);
 	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
-	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material);
+	/** bSolid: a thing with light and shadow of its own, not a helper that follows the camera. */
+	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false);
 	UInstancedStaticMeshComponent* AddInstances(const FString& MeshName, UMaterialInterface* Material, const FVector& Location, const TArray<FTransform>& Transforms, const TArray<float>* Data, int32 DataCount);
 
 	// Sky and weather, LivingSky.cpp
@@ -519,7 +524,6 @@ private:
 	double SeaTime = 0.0;
 	double WaveHeight = 0.0;
 	FVector GridCenter = FVector::ZeroVector;
-	TArray<FVector4> Trail;
 	double ShipHalfLength = 1500.0;
 	double ShipHalfWidth = 400.0;
 	bool bSeaVisible = false;
@@ -542,7 +546,6 @@ private:
 	/** Hides the water surface of the level and gives its ocean our waves. */
 	void TakeWater();
 	void SetWavesOfWater(UWaterWavesBase* Waves);
-	void UpdateTrail();
 	void ShowSea(bool bShow);
 
 	// Forests and towns, LivingLand.cpp
@@ -552,17 +555,11 @@ private:
 	TArray<FBcsBoat> Boats;
 	double NextForest = 0.0;
 	double NextTowns = 0.0;
-	FVector BeamLocation = FVector::ZeroVector;
-	bool bBeam = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> PlantMaterial;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> BuildingMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> Beam;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> BeamMaterial;
 
 	void StartLand();
 	void LoadSettlements();

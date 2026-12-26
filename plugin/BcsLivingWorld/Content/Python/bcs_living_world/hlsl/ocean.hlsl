@@ -1,9 +1,8 @@
 // Surface of the sea for the shading model Single Layer Water.
 // In: P (cm from Origin, before the waves), Camera (cm from Origin), Eyeward (to the camera), Depth (cm), Under (water between surface and ground along the view, cm),
-//     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, Ship, ShipSize, Trails, Ripples (volume), Foam
-// Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Behind (light on the ground)
+//     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam
+// Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
-float4 Trails[12] = { TRAILS };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
 float Facing = saturate(Eyeward.z);
 // Size of a pixel on the water, much longer in the direction of view than across
@@ -73,45 +72,19 @@ float FoamLevel = clamp(log2(max(sqrt(Pixel * PixelLong) * FoamPlace.z * 512.0, 
 float4 Web = Texture2DSampleLevel(Foam, FoamSampler, Place, FoamLevel);
 float4 Web2 = Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 3.0 + 0.37, FoamLevel + 1.5);
 
-// Wake: every point of the way grows wider and calms down
-float Wake = 0.0;
-for (int J = 0; J < 11; ++J)
-{
-	float4 A = Trails[J], B = Trails[J + 1];
-	if (A.w + B.w > 0.01)
-	{
-		float2 Line = B.xy - A.xy;
-		float H = saturate(dot(P.xy - A.xy, Line) / max(dot(Line, Line), 1.0));
-		float Age = lerp(A.z, B.z, H);
-		float Wide = ShipSize.y * (0.75 + 0.05 * Age) + 40.0;
-		float D = length(P.xy - A.xy - Line * H) / Wide;
-		float Edge = 0.55 * Lw.Soft(0.35, 0.0, abs(D - 0.95)) + Lw.Soft(1.05, 0.25, D);
-		Wake = max(Wake, Edge * lerp(A.w, B.w, H) * exp(-Age * 0.055));
-	}
-}
-// The hull itself pushes water aside, most at the bow
-float2 To = P.xy - Ship.xy;
-float2 Own = float2(To.x * Ship.z + To.y * Ship.w, -To.x * Ship.w + To.y * Ship.z);
-float2 Hull = max(abs(Own) - ShipSize.xy * float2(0.94, 0.86), 0.0);
-float Beside = length(Hull);
-float Going = saturate(ShipSize.z / 700.0);
-float Bow = lerp(0.35, 1.0, saturate(Own.x / max(ShipSize.x, 1.0)));
-Wake = max(Wake, exp(-Beside / (60.0 + 190.0 * Going * Bow)) * (0.18 + 0.95 * Going * Bow));
-
 // Surf: foam comes in bands towards the beach
 float Deep = Under * max(Facing, 0.12);
 float Band = 0.5 + 0.5 * sin(Deep * 0.035 + Time * 0.8 + Patch * 6.0);
 float Surf = Under < 90000.0 ? Lw.Soft(150.0 + 110.0 * Shelter, 15.0, Deep) * lerp(0.35, 1.0, Band * Band) + Lw.Soft(28.0, 4.0, Deep) : 0.0;
 
-float Amount = saturate(Cap + Surf * 0.95 + Wake * 0.9);
+float Amount = saturate(Cap + Surf * 0.95) * FoamAmount;
 float Cloth = Web.r * 0.65 + Web2.r * 0.35;
 // Little foam is torn into threads, much foam closes, but the pattern always stays visible
 float Low = lerp(0.80, 0.08, pow(Amount, 0.55));
 float White = Lw.Soft(Low, Low + 0.38, Cloth + (Web.g - 0.43) * 0.35) * Lw.Soft(0.02, 0.25, Amount);
-White = max(White, Old * Web.g * 0.42);
-White = max(White, Wake * Web.g * 0.5);
+White = max(White, Old * Web.g * 0.42 * FoamAmount);
 // Far away one pixel covers the whole pattern, there only the share counts
-White = lerp(White, Amount * 0.55 + Old * 0.12, saturate((FoamLevel - 3.0) / 4.0));
+White = lerp(White, Amount * 0.55 + Old * 0.12 * FoamAmount, saturate((FoamLevel - 3.0) / 4.0));
 Coverage = saturate(White) * 0.93;
 
 // Under a grazing look only the sides of the waves that face the camera can be seen
@@ -124,7 +97,18 @@ Rough = lerp(clamp(sqrt(Spread) * 0.62, 0.045, 0.40), 0.75, Coverage);
 // Thin crests let more light through and look greener
 float Crest = saturate(Height / max(sqrt(HeightAll) * 2.6, 20.0));
 float Trough = saturate(-Height / max(sqrt(HeightAll) * 2.6, 20.0));
-Lift = lerp(1.0, 0.55, Trough) + 1.9 * Crest * Crest + 2.6 * saturate(Cap + Wake * 0.7) + 0.5 * Froth;
+Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount;
 float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4, 0).b * Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 4.3 - Slope * 0.4 + Time * 0.013, 0).b;
 Behind = lerp(1.0, 0.72 + 2.2 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
-return lerp(float3(0.02, 0.05, 0.06), float3(0.82, 0.86, 0.88), Coverage);
+// The engine lights the water inside with the full sun, no matter how low it stands. A flat sun would make the sea glow. The only way to turn
+// the sun down, but not the sky, is the phase function: this looks for the g whose value is that of an even glow times Share.
+float Up = saturate(SunWay.z);
+float Share = clamp(Up * lerp(0.55, 1.0, saturate(Up * 3.0)), 0.015, 1.0);
+float Turn = -dot(SunWay, refract(-Eyeward, WorldNormal, 0.75));
+float Bend = 1.0 + Share * Turn * Turn;
+float K = saturate((sqrt(max(Share * Share * Turn * Turn + Bend * (1.0 - Share), 0.0)) - Share * Turn) / Bend);
+// k = 1.55 g - 0.55 g^3 in the engine
+Phase = K / 1.55;
+for (int G = 0; G < 4; ++G) Phase -= (Phase * (1.55 - 0.55 * Phase * Phase) - K) / max(1.55 - 1.65 * Phase * Phase, 0.05);
+Phase = clamp(Phase, 0.0, 0.965);
+return float3(0.82, 0.86, 0.88);

@@ -111,7 +111,6 @@ struct FBoatPlace
 	double X = 0.0;
 	double Y = 0.0;
 	double Yaw = 0.0;
-	bool bSails = false;
 };
 
 struct FTownPlan
@@ -119,9 +118,6 @@ struct FTownPlan
 	std::vector<std::string> Names;
 	std::vector<FPart> Parts;
 	std::vector<FBoatPlace> Boats;
-	/** Lamp of the lighthouse, if there is one. */
-	bool bLighthouse = false;
-	FVec3 Lighthouse;
 	int Houses = 0;
 	/** Cells of 5 m where nothing may grow. */
 	std::unordered_set<uint64_t> Taken;
@@ -168,7 +164,6 @@ public:
 		BuildHarbour();
 		BuildLandmark();
 		BuildRows(Extent);
-		BuildLighthouse(Extent);
 		BuildShoreline(Extent);
 		return std::move(Plan);
 	}
@@ -640,38 +635,11 @@ private:
 			}
 			if (Slot % 3 == 1)
 			{
-				Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Place(Along, 420.0).X, Place(Along, 420.0).Y, Yaw + Pi * 0.5, false });
+				Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Place(Along, 420.0).X, Place(Along, 420.0).Y, Yaw + Pi * 0.5 });
 			}
 		}
 		const FFrame Mark = Place(Last * 1200.0 + 2600.0, 3500.0);
-		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0, false });
-	}
-
-	void BuildLighthouse(double Extent)
-	{
-		if (Input.Population < 800.0 && !Input.bPort && Random() < 0.55)
-		{
-			return;
-		}
-		// Where the town ends, on dry ground as near to the water as possible
-		for (int Try = 0; Try < 12; ++Try)
-		{
-			const double Side = (Try % 2 ? -1.0 : 1.0) * (HarbourHalf + Extent * (0.35 + 0.07 * Try));
-			double X = 0.0, Y = 0.0, NX = 0.0, NY = 0.0, High = 0.0, Lowest = 0.0;
-			if (!Inland(StartX, StartY, NX, NY) || !FindShore(StartX - NY * Side, StartY + NX * Side, 1900.0, X, Y))
-			{
-				continue;
-			}
-			if (Fits(X, Y, 0.0, 450.0, 450.0, 700.0, 300.0, High, Lowest))
-			{
-				const bool bTall = Input.Style != 1 && Input.Style != 2;
-				Put(Frame(X, Y, High, 0.0), bTall ? "SM_LW_LighthouseA" : "SM_LW_LighthouseB", 0.0, 0.0, 0.0);
-				Take(X, Y, 0.0, 700.0, 700.0);
-				Plan.bLighthouse = true;
-				Plan.Lighthouse = { X, Y, High + (bTall ? 2850.0 : 1950.0) };
-				return;
-			}
-		}
+		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
 	}
 
 	/** Lamps, piers and boats along the water. */
@@ -712,21 +680,10 @@ private:
 						if (Out > 900.0 && Random() < 0.8)
 						{
 							const double C = std::cos(F.Yaw), S = std::sin(F.Yaw);
-							Plan.Boats.push_back({ Random() < 0.5 ? Boat : "SM_LW_Yacht", F.X + Out * C - Across * S, F.Y + Out * S + Across * C, F.Yaw + (Random() < 0.5 ? 0.0 : Pi), false });
+							Plan.Boats.push_back({ Random() < 0.5 ? Boat : "SM_LW_Yacht", F.X + Out * C - Across * S, F.Y + Out * S + Across * C, F.Yaw + (Random() < 0.5 ? 0.0 : Pi) });
 						}
 					}
 				}
-			}
-		}
-		// Two or three under sail in front of the town
-		double NX = 0.0, NY = 0.0;
-		if (Inland(StartX, StartY, NX, NY))
-		{
-			const int Count = 1 + static_cast<int>(Random() * 2.5);
-			for (int Index = 0; Index < Count; ++Index)
-			{
-				const double Out = 45000.0 + 60000.0 * Random(), Along = (Random() - 0.5) * 120000.0;
-				Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_Sailboat", StartX - NX * Out - NY * Along, StartY - NY * Out + NX * Along, Random() * TwoPi, true });
 			}
 		}
 	}

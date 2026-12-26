@@ -150,7 +150,6 @@ bool ABcsLivingWorldActor::GoToRegion(const FString& Name)
 		NextWeather = NextFetch = NextWaves = NextTowns = NextForest = 0.0;
 		NextBirds = GetWorld()->GetTimeSeconds() + 12.0;
 		NextPod = GetWorld()->GetTimeSeconds() + 40.0;
-		Trail.Reset();
 		return true;
 	}
 	return false;
@@ -415,6 +414,18 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldWavesCommand(TEXT("bcs.Liv
 			if (Args.Num() > 0)
 			{
 				Actor.WaveScale = FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 3.0);
+			}
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldFoamCommand(TEXT("bcs.LivingWorld.Foam"), TEXT("White caps and surf, 0 is off: <0-1> [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor)
+		{
+			if (Args.Num() > 0)
+			{
+				Actor.FoamAmount = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 1.f);
 			}
 		});
 	}));

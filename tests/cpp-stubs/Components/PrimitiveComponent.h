@@ -17,6 +17,8 @@ public:
 	static UClass* StaticClass() { return nullptr; }
 	uint8 bReceivesDecals : 1 = 1;
 	uint8 bAffectDistanceFieldLighting : 1 = 1;
+	uint8 bAffectDynamicIndirectLighting : 1 = 1;
+	uint8 bVisibleInRayTracing : 1 = 1;
 	void SetBoundsScale(float NewBoundsScale = 1.f) {}
 	virtual void UnWeldFromParent() {}
 	bool IsWelded() const { return false; }

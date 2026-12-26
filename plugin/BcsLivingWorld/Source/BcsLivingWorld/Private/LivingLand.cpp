@@ -1,4 +1,4 @@
-// Forests on the land of the world system, towns with harbours, boats and the beam of the lighthouse
+// Forests on the land of the world system, towns with harbours and boats
 #include "BcsLivingWorldActor.h"
 
 #include "Async/Async.h"
@@ -84,12 +84,6 @@ void ABcsLivingWorldActor::StartLand()
 {
 	PlantMaterial = MakeMaterial(TEXT("M_LW_Foliage"));
 	BuildingMaterial = MakeMaterial(TEXT("M_LW_Building"));
-	BeamMaterial = MakeMaterial(TEXT("M_LW_Beam"));
-	Beam = AddMesh(TEXT("SM_LW_Beam"), BeamMaterial);
-	if (Beam)
-	{
-		Beam->SetVisibility(false);
-	}
 	LoadSettlements();
 }
 
@@ -147,11 +141,6 @@ void ABcsLivingWorldActor::ClearLand()
 		RemoveTown(*Town);
 	}
 	Towns.Reset();
-	bBeam = false;
-	if (Beam)
-	{
-		Beam->SetVisibility(false);
-	}
 }
 
 // Forests
@@ -427,24 +416,6 @@ void ABcsLivingWorldActor::UpdateTowns()
 			Town->RetryAt = 0.0;
 		}
 		break;
-	}
-
-	// The beam of the nearest lighthouse
-	bBeam = false;
-	double Best = 1e18;
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		if (Town->Result.IsValid() && Town->Result->bLighthouse && Town->Stage == FBcsTown::EStage::Done)
-		{
-			const FVector Lamp(Town->Result->Lighthouse.X, Town->Result->Lighthouse.Y, SeaLevel + Town->Result->Lighthouse.Z);
-			const double Distance = FVector::DistSquared2D(Lamp, ShipLocation);
-			if (Distance < Best)
-			{
-				Best = Distance;
-				BeamLocation = Lamp;
-				bBeam = true;
-			}
-		}
 	}
 }
 
@@ -745,7 +716,7 @@ void ABcsLivingWorldActor::SpawnTown(FBcsTown& Town)
 		{
 			break;
 		}
-		UStaticMeshComponent* Mesh = AddMesh(BcsLivingLand::ToString(Place.Name), BuildingMaterial);
+		UStaticMeshComponent* Mesh = AddMesh(BcsLivingLand::ToString(Place.Name), BuildingMaterial, true);
 		if (!Mesh)
 		{
 			continue;
@@ -758,7 +729,6 @@ void ABcsLivingWorldActor::SpawnTown(FBcsTown& Town)
 		Boat.Yaw = Place.Yaw;
 		Boat.HalfLength = Mesh->Bounds.BoxExtent.X;
 		Boat.HalfWidth = Mesh->Bounds.BoxExtent.Y;
-		Boat.bSails = Place.bSails;
 		Mesh->SetWorldLocation(Boat.Location);
 		Boats.Add(Boat);
 	}
@@ -802,20 +772,12 @@ void ABcsLivingWorldActor::UpdateBoats(float DeltaSeconds)
 		}
 		const FVector Ahead(FMath::Cos(Boat.Yaw), FMath::Sin(Boat.Yaw), 0.0);
 		const FVector Across(-Ahead.Y, Ahead.X, 0.0);
-		if (Boat.bSails)
-		{
-			// Slowly in a wide circle, away from land
-			const double Speed = 90.0 + 25.0 * FMath::Min(Weather.Wind, 12.0);
-			Boat.Location += Ahead * Speed * DeltaSeconds;
-			Boat.Yaw += DeltaSeconds * Speed / 60000.0;
-		}
 		const double Reach = Boat.HalfLength * 0.7;
 		const double Bow = GetSeaHeight(Boat.Location + Ahead * Reach);
 		const double Stern = GetSeaHeight(Boat.Location - Ahead * Reach);
 		const double Right = GetSeaHeight(Boat.Location + Across * Boat.HalfWidth);
 		const double Left = GetSeaHeight(Boat.Location - Across * Boat.HalfWidth);
-		const double Heel = Boat.bSails ? FMath::Sin(Weather.WindDirection - Boat.Yaw) * FMath::Min(Weather.Wind * 1.3, 17.0) : 0.0;
-		const FRotator Wanted(FMath::RadiansToDegrees(FMath::Atan2(Bow - Stern, Reach * 2.0)) * 0.7, FMath::RadiansToDegrees(Boat.Yaw), FMath::RadiansToDegrees(FMath::Atan2(Left - Right, Boat.HalfWidth * 2.0)) * 0.5 + Heel);
+		const FRotator Wanted(FMath::RadiansToDegrees(FMath::Atan2(Bow - Stern, Reach * 2.0)) * 0.7, FMath::RadiansToDegrees(Boat.Yaw), FMath::RadiansToDegrees(FMath::Atan2(Left - Right, Boat.HalfWidth * 2.0)) * 0.5);
 		const FVector Place(Boat.Location.X, Boat.Location.Y, (Bow + Stern + Left + Right) * 0.25);
 		const double Ease = FMath::Min(1.0, DeltaSeconds * 2.5);
 		Mesh->SetWorldLocationAndRotation(FMath::Lerp(Mesh->GetComponentLocation(), Place, FVector::DistSquared(Mesh->GetComponentLocation(), Place) > 4000000.0 ? 1.0 : Ease), FMath::RInterpTo(Mesh->GetComponentRotation(), Wanted, DeltaSeconds, 1.6f));
@@ -847,18 +809,5 @@ void ABcsLivingWorldActor::UpdateLandMaterials()
 		const double Year = BcsLiving::Wrap(Day, 365.2425);
 		const double Autumn = FMath::Abs(ShipLatitude) > 32.0 ? BcsLiving::Smooth(255.0, 295.0, Year) * (1.0 - BcsLiving::Smooth(335.0, 360.0, Year)) : 0.0;
 		PlantMaterial->SetScalarParameterValue(TEXT("Autumn"), static_cast<float>(Autumn));
-	}
-	if (Beam)
-	{
-		const bool bShow = bBeam && Night > 0.05f && FVector::DistSquared2D(BeamLocation, CameraLocation) < FMath::Square(1500000.0);
-		if (Beam->IsVisible() != bShow)
-		{
-			Beam->SetVisibility(bShow);
-		}
-		if (bShow)
-		{
-			Beam->SetWorldLocationAndRotation(BeamLocation, FRotator(-0.6, FMath::Fmod(GetWorld()->GetTimeSeconds() * 36.0, 360.0), 0.0));
-			BeamMaterial->SetScalarParameterValue(TEXT("Glow"), static_cast<float>(Night * SunIntensity * (0.006 + 0.03 * FMath::Max3(Weather.Fog, Weather.Rain, Weather.Haze * 0.5))));
-		}
 	}
 }

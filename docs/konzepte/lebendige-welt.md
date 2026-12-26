@@ -33,7 +33,7 @@ flowchart LR
     KLIMA --> WETTER[Wetter]
     ZEIT --> WETTER
     WETTER --> WOLKEN[Wolken, Regen,<br/>Blitz, Nebel]
-    WETTER --> MEER[Wellen, Schaum,<br/>Farbe]
+    WETTER --> MEER[Wellen, Farbe]
     ORT --> KUESTE[Abstand zur Küste<br/>im Wind] --> MEER
     SONNE --> STIMMUNG[Licht und<br/>Farbstimmung]
     WETTER --> STIMMUNG
@@ -58,11 +58,11 @@ Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste u
 | Sterne | Echte Positionen aus dem Bright Star Catalogue |
 | Wetter | 11 Arten, zieht als Feld über die Erde und passt zu Klima und Jahreszeit. Regen wird bei Frost zu Schnee |
 | Wolken | Volumetrisch, Menge, Dicke und Höhe nach Wetter, Schatten ziehen über Meer und Land |
-| Meer | Eigene Oberfläche mit Wellen aus Wind und freier Wasserstrecke, Schaum, Kielwasser, Regen und Küste. Dieselben Wellen gehen an das Water-Plugin, damit das Schiff darauf schwimmt |
+| Meer | Eigene Oberfläche mit Wellen aus Wind und freier Wasserstrecke, Regen und Küste. Schaum ist vorerst aus. Dieselben Wellen gehen an das Water-Plugin, damit das Schiff darauf schwimmt |
 | Farbstimmung | Post-Processing nach Wetter, Landschaft und Sonnenstand |
 | Städte | 7.342 echte Orte (Natural Earth), dazwischen kleine Dörfer. Straßen, Häuser, Wahrzeichen und Hafen entstehen auf dem Gelände |
 | Baustile | Nordeuropa, England, Mittelmeer, Skandinavien, Ostasien, Orient, Tropen, Amerika, modern. Jeweils aus Teilen für Erdgeschoss, Stockwerk und Dach |
-| Hafen | Kaimauer, Stege, Kräne, Container, Lagerhäuser, Leuchtturm mit drehendem Strahl, Boote auf den Wellen |
+| Hafen | Kaimauer, Stege, Kräne, Container, Lagerhäuser, liegende Boote auf den Wellen |
 | Wälder | 32 Pflanzen und Steine, gesetzt nach Landschaft, Hang, Höhe und Abstand zur Küste |
 | Tiere | Möwen, Seeschwalben, Fregattvögel, Albatrosse. Delfinfamilien mit Kälbern, ein Wal mit Blas, Fluke und Sprung |
 
@@ -97,6 +97,7 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `GradingStrength` | 1 | Stärke der Farbstimmung |
 | *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
 | | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
+| | `FoamAmount` | 0 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |
 | | `PlantDensity` | 1 | Dichte der Pflanzen |
@@ -119,6 +120,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Lightning` | Blitz beim Schiff |
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken |
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
+| `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
 | `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |

@@ -21,6 +21,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/DateTime.h"
+#include "Misc/LargeWorldRenderPosition.h"
 #include "TextureResource.h"
 #include "UObject/UnrealType.h"
 
@@ -96,6 +97,16 @@ FVector ABcsLivingWorldActor::GetMaterialOrigin() const
 		FMath::FloorToDouble(CameraLocation.X / BcsLivingSky::MaterialGrid) * BcsLivingSky::MaterialGrid,
 		FMath::FloorToDouble(CameraLocation.Y / BcsLivingSky::MaterialGrid) * BcsLivingSky::MaterialGrid,
 		SeaLevel);
+}
+
+void ABcsLivingWorldActor::SetMaterialOrigin(UMaterialInstanceDynamic& Material, const FVector& Origin)
+{
+	// In the tiles of the engine, a plain vector would be off by a meter far away from the origin
+	const double Size = FLargeWorldRenderScalar::GetTileSize();
+	const FVector Tile(FMath::RoundToDouble(Origin.X / Size), FMath::RoundToDouble(Origin.Y / Size), 0.0);
+	Material.SetVectorParameterValue(TEXT("OriginTile"), FLinearColor(Tile));
+	Material.SetVectorParameterValue(TEXT("OriginRest"), FLinearColor(Origin - Tile * Size));
+	Material.SetDoubleVectorParameterValue(TEXT("Origin"), FVector4(Origin.X, Origin.Y, Origin.Z, 0.0));
 }
 
 void ABcsLivingWorldActor::StartSky()
@@ -420,7 +431,7 @@ void ABcsLivingWorldActor::UpdateClouds(float DeltaSeconds)
 			static_cast<float>(BcsLiving::Wrap(Origin.Y - CloudShift.Y * Factor, Tile) / Tile),
 			static_cast<float>(Z), static_cast<float>(1.0 / Tile));
 	};
-	CloudMaterial->SetVectorParameterValue(TEXT("Origin"), FLinearColor(Origin));
+	SetMaterialOrigin(*CloudMaterial, Origin);
 	CloudMaterial->SetVectorParameterValue(TEXT("ShapeOffset"), Offset(820000.0, 1.0, 0.0));
 	CloudMaterial->SetVectorParameterValue(TEXT("DetailOffset"), Offset(118000.0, 1.25, BcsLiving::Wrap(GetWorld()->GetTimeSeconds() * 0.004, 1.0)));
 	CloudMaterial->SetVectorParameterValue(TEXT("MapOffset"), Offset(6400000.0, 0.85, 0.0));

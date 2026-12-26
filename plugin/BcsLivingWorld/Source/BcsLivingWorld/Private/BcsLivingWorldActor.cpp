@@ -406,7 +406,7 @@ UMaterialInstanceDynamic* ABcsLivingWorldActor::MakeMaterial(const FString& Name
 	return Material ? UMaterialInstanceDynamic::Create(Material, this) : nullptr;
 }
 
-UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material)
+UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid)
 {
 	UStaticMesh* Mesh = LoadMesh(MeshName);
 	if (!Mesh || !Material)
@@ -423,6 +423,13 @@ UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMa
 	Component->SetCanEverAffectNavigation(false);
 	Component->SetCastShadow(false);
 	Component->bReceivesDecals = false;
+	if (!bSolid)
+	{
+		// Sea, sky and rain follow the camera. If Lumen or ray tracing knew them, every step would light up the ship again
+		Component->bAffectDynamicIndirectLighting = false;
+		Component->bAffectDistanceFieldLighting = false;
+		Component->bVisibleInRayTracing = false;
+	}
 	Component->RegisterComponent();
 	return Component;
 }

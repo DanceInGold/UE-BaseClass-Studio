@@ -16,31 +16,32 @@ namespace BcsLivingSea
 {
 	/** The grid jumps in steps, in between it stands still under the camera. */
 	constexpr double GridStep = 1600.0;
-	constexpr int32 TrailPoints = 12;
+	/** How far the grid may move away from its component. */
+	constexpr double ComponentStep = 200000.0;
 	/** Seconds until the pattern of the small waves repeats, see WATER in scripts/living-world/textures.mjs. */
 	constexpr double SmallWaveLoop = 8.0;
 
-	/** Color of the water: how fast it swallows red, green and blue (1/m) and how much light it throws back. */
+	/** Color of the water: how fast it swallows red, green and blue (1/m) and which color deep water has, as the share of the light that comes back. */
 	struct FWaterColor
 	{
 		FVector Absorption;
-		FVector Scattering;
+		FVector Deep;
 	};
 	FWaterColor ColorOf(BcsLiving::EBiome Biome)
 	{
 		switch (Biome)
 		{
-		case BcsLiving::EBiome::Atoll: return { FVector(0.34, 0.045, 0.018), FVector(0.004, 0.022, 0.030) };
-		case BcsLiving::EBiome::Rainforest: return { FVector(0.36, 0.065, 0.045), FVector(0.006, 0.024, 0.024) };
-		case BcsLiving::EBiome::Mediterranean: return { FVector(0.36, 0.055, 0.022), FVector(0.003, 0.014, 0.024) };
-		case BcsLiving::EBiome::Desert: return { FVector(0.36, 0.055, 0.035), FVector(0.005, 0.021, 0.025) };
-		case BcsLiving::EBiome::Temperate: return { FVector(0.42, 0.13, 0.17), FVector(0.012, 0.026, 0.020) };
-		case BcsLiving::EBiome::Atlantic: return { FVector(0.40, 0.09, 0.085), FVector(0.006, 0.020, 0.022) };
-		case BcsLiving::EBiome::EastAsia: return { FVector(0.39, 0.09, 0.08), FVector(0.007, 0.021, 0.022) };
-		case BcsLiving::EBiome::Boreal: return { FVector(0.42, 0.12, 0.12), FVector(0.004, 0.013, 0.014) };
-		case BcsLiving::EBiome::Polar: return { FVector(0.38, 0.07, 0.045), FVector(0.005, 0.018, 0.024) };
-		case BcsLiving::EBiome::Tundra: return { FVector(0.40, 0.09, 0.08), FVector(0.005, 0.016, 0.019) };
-		default: return { FVector(0.40, 0.09, 0.08), FVector(0.007, 0.021, 0.022) };
+		case BcsLiving::EBiome::Atoll: return { FVector(0.34, 0.045, 0.018), FVector(0.016, 0.128, 0.264) };
+		case BcsLiving::EBiome::Rainforest: return { FVector(0.36, 0.065, 0.045), FVector(0.021, 0.136, 0.184) };
+		case BcsLiving::EBiome::Mediterranean: return { FVector(0.36, 0.055, 0.022), FVector(0.013, 0.083, 0.208) };
+		case BcsLiving::EBiome::Desert: return { FVector(0.36, 0.055, 0.035), FVector(0.019, 0.120, 0.192) };
+		case BcsLiving::EBiome::Temperate: return { FVector(0.42, 0.13, 0.17), FVector(0.042, 0.118, 0.106) };
+		case BcsLiving::EBiome::Atlantic: return { FVector(0.40, 0.09, 0.085), FVector(0.021, 0.093, 0.131) };
+		case BcsLiving::EBiome::EastAsia: return { FVector(0.39, 0.09, 0.08), FVector(0.024, 0.102, 0.134) };
+		case BcsLiving::EBiome::Boreal: return { FVector(0.42, 0.12, 0.12), FVector(0.018, 0.070, 0.085) };
+		case BcsLiving::EBiome::Polar: return { FVector(0.38, 0.07, 0.045), FVector(0.021, 0.102, 0.157) };
+		case BcsLiving::EBiome::Tundra: return { FVector(0.40, 0.09, 0.08), FVector(0.019, 0.086, 0.115) };
+		default: return { FVector(0.40, 0.09, 0.08), FVector(0.024, 0.099, 0.134) };
 		}
 	}
 
@@ -88,6 +89,8 @@ void ABcsLivingWorldActor::StartSea()
 			if (UStaticMeshComponent* Part = AddMesh(TEXT("SM_LW_Ocean"), SeaMaterial))
 			{
 				Part->SetWorldRotation(FRotator(0.0, Index * 45.0, 0.0));
+				// Room for the way the material moves it
+				Part->SetBoundsScale(1.03f);
 				Part->SetVisibility(false);
 				SeaMeshes.Add(Part);
 			}
@@ -303,14 +306,14 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	{
 		SeaTime = Water->GetWaveReferenceTime();
 	}
-	UpdateTrail();
 	if (!bSeaVisible || !SeaMaterial)
 	{
 		return;
 	}
 
 	const FVector Center(FMath::RoundToDouble(CameraLocation.X / BcsLivingSea::GridStep) * BcsLivingSea::GridStep, FMath::RoundToDouble(CameraLocation.Y / BcsLivingSea::GridStep) * BcsLivingSea::GridStep, SeaLevel);
-	if (!Center.Equals(GridCenter, 1.0))
+	// The material moves the grid. The component only follows when the way gets long: every step of it costs a new entry in the scene
+	if (FVector::DistSquared2D(Center, GridCenter) > FMath::Square(BcsLivingSea::ComponentStep) || !FMath::IsNearlyEqual(Center.Z, GridCenter.Z))
 	{
 		GridCenter = Center;
 		for (UStaticMeshComponent* Part : SeaMeshes)
@@ -322,7 +325,10 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	}
 
 	const FVector Origin = GetMaterialOrigin();
-	SeaMaterial->SetVectorParameterValue(TEXT("Origin"), FLinearColor(Origin));
+	SetMaterialOrigin(*SeaMaterial, Origin);
+	SeaMaterial->SetVectorParameterValue(TEXT("GridShift"), FLinearColor(Center - GridCenter));
+	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(static_cast<float>(Sky.Sun.X), static_cast<float>(Sky.Sun.Y), static_cast<float>(Sky.Sun.Z)));
+	SeaMaterial->SetScalarParameterValue(TEXT("FoamAmount"), FoamAmount);
 	double Slope = 0.0;
 	for (int32 Index = 0; Index < BcsLiving::WaveSlots; ++Index)
 	{
@@ -367,51 +373,15 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	const BcsLivingSea::FWaterColor Wanted = BcsLivingSea::ColorOf(Biome);
 	const double T = FMath::Min(1.0, DeltaSeconds * 0.3);
 	Color.Absorption = FMath::Lerp(Color.Absorption, Wanted.Absorption, T);
-	Color.Scattering = FMath::Lerp(Color.Scattering, Wanted.Scattering, T);
-	// Churned up water is brighter and greener
-	const double Churned = BcsLiving::Smooth(8.0, 24.0, SeaWind);
+	Color.Deep = FMath::Lerp(Color.Deep, Wanted.Deep, T);
 	SeaMaterial->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(Color.Absorption));
-	// Under a closed cloud cover the sea turns grey, the bright green needs the sun
+	// Under a closed cloud cover the sea turns grey. Churned up water is brighter
 	const double Dull = 0.65 * BcsLiving::Smooth(0.6, 1.0, Weather.Clouds);
-	const FVector Grey = FVector(0.36, 0.5, 0.53) * ((Color.Scattering.X + Color.Scattering.Y + Color.Scattering.Z) / 3.0);
-	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(FMath::Lerp(Color.Scattering, Grey, Dull) * (0.75 + 0.4 * Churned)));
-
-	const FVector Local = ShipLocation - Origin;
-	const FRotator Facing = Ship.IsValid() ? Ship->GetActorRotation() : FRotator::ZeroRotator;
-	const double Yaw = FMath::DegreesToRadians(Facing.Yaw);
-	SeaMaterial->SetVectorParameterValue(TEXT("ShipPlace"), FLinearColor(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(FMath::Cos(Yaw)), static_cast<float>(FMath::Sin(Yaw))));
-	SeaMaterial->SetVectorParameterValue(TEXT("ShipSize"), FLinearColor(static_cast<float>(ShipHalfLength), static_cast<float>(ShipHalfWidth), static_cast<float>(ShipVelocity.Size2D()), 0.f));
-	for (int32 Index = 0; Index < BcsLivingSea::TrailPoints; ++Index)
-	{
-		FLinearColor Value(0.f, 0.f, 1000.f, 0.f);
-		if (Trail.IsValidIndex(Index))
-		{
-			const FVector4& Point = Trail[Trail.Num() - 1 - Index];
-			Value = FLinearColor(static_cast<float>(Point.X - Origin.X), static_cast<float>(Point.Y - Origin.Y), static_cast<float>(Now - Point.Z), static_cast<float>(Point.W));
-		}
-		SeaMaterial->SetVectorParameterValue(FName(TEXT("Trail"), Index + 1), Value);
-	}
-}
-
-void ABcsLivingWorldActor::UpdateTrail()
-{
-	const double Now = GetWorld()->GetTimeSeconds();
-	const double Speed = ShipVelocity.Size2D();
-	const FVector Behind = ShipLocation - (Ship.IsValid() ? Ship->GetActorForwardVector() : FVector::ForwardVector) * ShipHalfLength * 0.9;
-	const double Spacing = FMath::Max(900.0, Speed * 3.5);
-	const double Way = Trail.Num() > 0 ? FVector::Dist2D(Behind, FVector(Trail.Last().X, Trail.Last().Y, 0.0)) : 1e9;
-	if (Way > 200000.0)
-	{
-		Trail.Reset();
-	}
-	if (Way > Spacing && Speed > 60.0)
-	{
-		Trail.Add(FVector4(Behind.X, Behind.Y, Now, FMath::Min(Speed / 900.0, 1.5)));
-		if (Trail.Num() > BcsLivingSea::TrailPoints)
-		{
-			Trail.RemoveAt(0);
-		}
-	}
+	const FVector Grey = FVector(0.72, 1.06, 1.22) * ((Color.Deep.X + Color.Deep.Y + Color.Deep.Z) / 3.0);
+	const FVector Deep = FMath::Lerp(Color.Deep, Grey, Dull) * (0.9 + 0.35 * BcsLiving::Smooth(8.0, 24.0, SeaWind));
+	// Deep water shows scattering / (scattering + absorption), so this is the scattering that gives exactly this color
+	const auto Scatter = [](double Share, double Absorb) { return static_cast<float>(Absorb * Share / (1.0 - Share)); };
+	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(Scatter(Deep.X, Color.Absorption.X), Scatter(Deep.Y, Color.Absorption.Y), Scatter(Deep.Z, Color.Absorption.Z)));
 }
 
 double ABcsLivingWorldActor::GetSeaHeight(FVector Location) const

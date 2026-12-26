@@ -134,12 +134,20 @@ class Graph(object):
         return Pin(node, '', pin.size)
 
     def near_origin(self, kind='WorldPosition', **values):
-        """A place in the world as ordinary numbers: relative to Origin, which moves along with the camera."""
+        """
+        A place in the world as ordinary numbers: relative to Origin, which moves along with the camera. Far away from the origin of the world
+        a plain vector parameter is off by a meter, that would draw the sea in blocks. So Origin comes in tiles, the way the engine counts.
+        """
         def make():
             place = Pin(self.node(kind, **values), '', 3)
+            if self.variant == 0:
+                return self.custom(['near'], [('Place', place), ('Tile', self.vector('OriginTile', size=3)), ('Rest', self.vector('OriginRest', size=3))], helpers=False)['']
+            origin = self.node('DoubleVectorParameter', parameter_name='Origin')
+            mask = self.node('ComponentMask', r=True, g=True, b=True, a=False)
+            self.wire(Pin(origin, '', 4), mask, ['', 'Input'])
             minus = self.node('Subtract')
             self.wire(place, minus, 'A')
-            self.wire(self.vector('Origin', size=3), minus, 'B')
+            self.wire(Pin(mask, '', 3), minus, 'B')
             small = self.node('TruncateLWC')
             self.wire(Pin(minus, '', 3), small, ['Input', ''])
             return Pin(small, '', 3)
@@ -149,12 +157,18 @@ class Graph(object):
         """Place on the surface before the waves move it."""
         return self.near_origin(world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 
+    def plus(self, a, b):
+        node = self.node('Add')
+        self.wire(a, node, 'A')
+        self.wire(b, node, 'B')
+        return Pin(node, '', a.size)
+
     # ---- code
 
-    def custom(self, files, inputs, size=3, extra=(), replace=None, title=None):
+    def custom(self, files, inputs, size=3, extra=(), replace=None, title=None, helpers=True):
         """One Custom node from the files. extra: more outputs as (name, size). Returns the pins by name, '' is the result."""
         code = ''
-        for name in ['noise'] + list(files):
+        for name in (['noise'] if helpers else []) + list(files):
             with open(os.path.join(HLSL, name + '.hlsl'), 'r', encoding='utf-8') as file:
                 code += file.read().replace('\r\n', '\n') + '\n'
         for word, text in (replace or {}).items():
@@ -242,11 +256,12 @@ def foliage(g):
 def ocean(g):
     g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_SINGLE_LAYER_WATER'), tangent_space_normal=False)
     waves = [('Wave%d' % i, g.vector('Wave_%d' % i, (0.001, 0.0, 0.0, 0.0))) for i in range(32)]
-    trails = [('Trail%d' % i, g.vector('Trail_%d' % i, (0.0, 0.0, 1000.0, 0.0))) for i in range(12)]
-    words = {'WAVES': ', '.join(name for name, _pin in waves), 'TRAILS': ', '.join(name for name, _pin in trails)}
-    place, camera, state = g.surface(), g.near_origin('CameraPositionWS'), g.vector('SeaState', (6.0, 1.0, 0.0, 1.0))
+    words = {'WAVES': ', '.join(name for name, _pin in waves)}
+    # The grid follows the camera in small steps, the component itself stays where it is for a kilometer or two
+    shift = g.vector('GridShift', size=3)
+    place, camera, state = g.plus(g.surface(), shift), g.near_origin('CameraPositionWS'), g.vector('SeaState', (6.0, 1.0, 0.0, 1.0))
     moved = g.custom(['ocean_wpo'], [('P', place), ('Camera', camera), ('State', state)] + waves, replace=words)
-    g.out(moved[''], 'MP_WORLD_POSITION_OFFSET')
+    g.out(g.plus(moved[''], shift), 'MP_WORLD_POSITION_OFFSET')
     depth = g.simple('PixelDepth', 1)
     ground = g.simple('SceneDepthWithoutWater', 1, fallback_depth=100000.0)
     under = g.node('Subtract')
@@ -256,9 +271,9 @@ def ocean(g):
         ('P', place), ('Camera', camera), ('Eyeward', g.simple('CameraVectorWS', 3)), ('Depth', depth), ('Under', Pin(under, '', 1)), ('State', state),
         ('WindWay', g.vector('WindDirection', (1.0, 0.0, 0.0, 0.0), 3)), ('SmallA', g.vector('SmallA')), ('SmallB', g.vector('SmallB')), ('SmallC', g.vector('SmallC')),
         ('TurnA', g.vector('TurnA', (1.0, 0.0, 0.0, 0.0))), ('TurnB', g.vector('TurnB', (1.0, 0.0, 0.0, 0.0))), ('TurnC', g.vector('TurnC', (1.0, 0.0, 0.0, 0.0))),
-        ('FoamPlace', g.vector('FoamOffset')), ('Ship', g.vector('ShipPlace')), ('ShipSize', g.vector('ShipSize', size=3)),
+        ('FoamPlace', g.vector('FoamOffset')), ('FoamAmount', g.scalar('FoamAmount', 0.0)), ('SunWay', g.vector('SunWay', (0.0, 0.7, 0.7, 0.0), 3)),
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
-    ] + waves + trails, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Behind', 1)], replace=words)
+    ] + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Coverage'], 'MP_OPACITY')
     g.out(made['Rough'], 'MP_ROUGHNESS')
@@ -275,7 +290,7 @@ def ocean(g):
     g.wire(Pin(spread, '', 3), scatter, 'A')
     g.wire(Pin(scatter, '', 3), water, ['ScatteringCoefficients', 'Scattering Coefficients'])
     g.wire(Pin(absorb, '', 3), water, ['AbsorptionCoefficients', 'Absorption Coefficients'])
-    g.wire(Pin(g.node('Constant', r=0.35), '', 1), water, ['PhaseG', 'Phase G'])
+    g.wire(made['Phase'], water, ['PhaseG', 'Phase G'])
     g.wire(made['Behind'], water, ['ColorScaleBehindWater', 'Color Scale Behind Water'])
 
 
@@ -382,20 +397,9 @@ def bolt(g):
     g.out(made[''], 'MP_EMISSIVE_COLOR')
 
 
-def beam(g):
-    g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_UNLIT'), blend_mode=_enum('BlendMode', 'BLEND_ADDITIVE'), two_sided=True)
-    look = g.node('DotProduct')
-    g.wire(g.simple('CameraVectorWS', 3), look, 'A')
-    g.wire(g.simple('VertexNormalWS', 3), look, 'B')
-    positive = g.node('Abs')
-    g.wire(Pin(look, '', 1), positive, ['', 'Input'])
-    made = g.custom(['beam'], [('Uv', g.uv(0)), ('Glow', g.scalar('Glow', 0.1)), ('Look', Pin(positive, '', 1))])
-    g.out(made[''], 'MP_EMISSIVE_COLOR')
-
-
 MAKERS = [
     ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky),
-    ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt), ('M_LW_Beam', beam),
+    ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 
 

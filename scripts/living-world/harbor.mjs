@@ -1,4 +1,4 @@
-/** Hafen und Küste: Kai, Kräne, Container, Lagerhallen, Leuchttürme, Boote, Windräder. Kaikante bei X = 0, Wasser bei +X, Oberkante bei Z = 0. */
+/** Hafen und Küste: Kai, Kräne, Container, Lagerhallen, Boote, Windräder. Kaikante bei X = 0, Wasser bei +X, Oberkante bei Z = 0. */
 import { KIND, Mesh, random, add, sub, mul, norm, cross, lerp, clamp } from './mesh.mjs';
 
 const W = 1200;
@@ -92,20 +92,6 @@ function silo() {
   return m;
 }
 
-const gallery = (m, r, z, kind) => { for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; m.tube([[Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(a) * r, Math.sin(a) * r, z + 100]], [2.5, 2.5], { sides: 4, kind }); } m.revolve([[r - 3, z + 96], [r + 3, z + 96], [r + 3, z + 103], [r - 3, z + 103]], { sides: 24, kind }); };
-function lighthouse(height, r0, r1, kind, capKind) {
-  const m = new Mesh();
-  m.revolve([[r0 + 90, -500], [r0 + 80, 40], [r0 + 10, 70]], { sides: 28, kind: KIND.stone });
-  m.revolve([[r0, 60], [lerp(r0, r1, 0.35), height * 0.35], [lerp(r0, r1, 0.7), height * 0.7], [r1, height], [r1 + 75, height + 40], [r1 + 80, height + 70], [r1 * 0.72, height + 72]], { sides: 28, kind });
-  gallery(m, r1 + 68, height + 72, KIND.white);
-  m.revolve([[r1 * 0.7, height + 72], [r1 * 0.7, height + 140]], { sides: 16, kind: KIND.white });
-  m.revolve([[r1 * 0.7, height + 140], [r1 * 0.7, height + 370]], { sides: 16, kind: KIND.curtain });
-  const lamp = new Mesh(); lamp.revolve([[0, -70], [42, -45], [52, 0], [42, 45], [0, 70]], { sides: 12, kind: KIND.lamp }); m.put(lamp, [0, 0, height + 250]);
-  m.revolve([[r1 * 0.82, height + 368], [r1 * 0.8, height + 385], [r1 * 0.5, height + 480], [20, height + 540], [22, height + 570], [0, height + 600], [0, height + 700]], { sides: 16, kind: capKind });
-  for (let i = 1; i < 5; i++) { const a = i * 1.35, z = (height * i) / 5.4, q = lerp(r0, r1, z / height); m.put((() => { const w = new Mesh(); w.box([q - 14, -22, z], [q + 4, 22, z + 74], { kind: KIND.beam }); return w; })(), [0, 0, 0], a); }
-  return m;
-}
-
 /** Rumpf aus Spanten. keel: Tiefe, sheer: Sprung am Bug. */
 function hull(m, { long, beam, deep, high, sheer = 0.5, stern = 0.75, kind = KIND.hull, deck = KIND.planks, full = 0.55 }) {
   const n = 16, k = 7;
@@ -153,7 +139,6 @@ function boats() {
     if (sails) { sail(m, [92, 0, 230], [-390, 60, 225], [96, 0, 1470], 22); sail(m, [530, 0, 150], [60, 90, 170], [110, 0, 1380], 26); }
   };
   make('SM_LW_Yacht', (m) => yacht(m, false));
-  make('SM_LW_Sailboat', (m) => yacht(m, true));
   make('SM_LW_Junk', (m) => {
     hull(m, { long: 1900, beam: 560, deep: 150, high: 210, sheer: 0.75, stern: 0.9, kind: KIND.planks });
     m.box([-900, -210, 190], [-420, 210, 430], { kind: KIND.planks }); m.box([-930, -230, 430], [-400, 230, 446], { kind: KIND.beam });
@@ -193,7 +178,6 @@ export function harbor() {
     ['SM_LW_Quay', quay()], ['SM_LW_Pier', pier()], ['SM_LW_CraneBig', craneBig()], ['SM_LW_CraneSmall', craneSmall()],
     ['SM_LW_Containers_A', containers(3)], ['SM_LW_Containers_B', containers(8)], ['SM_LW_Containers_C', containers(21)],
     ['SM_LW_Warehouse', warehouse()], ['SM_LW_Tank', tank()], ['SM_LW_Silo', silo()],
-    ['SM_LW_LighthouseA', lighthouse(2600, 330, 205, KIND.redwhite, KIND.shutter)], ['SM_LW_LighthouseB', lighthouse(1700, 300, 210, KIND.stone, KIND.dome)],
     ['SM_LW_Lamp', lamp()], ['SM_LW_TurbineTower', tower], ['SM_LW_TurbineRotor', rotor], ...boats(),
   ].map(([name, mesh]) => ({ name, mesh, material: 'Building' }));
 }
