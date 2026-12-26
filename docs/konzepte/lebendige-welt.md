@@ -24,6 +24,32 @@ pnpm living-world "<Projekt>"
 - **Entfernen:** `pnpm living-world --remove`. Das Projekt ist danach wie vorher.
 - **Neu aufbauen:** Im Editor *Tools › Lebendige Welt neu aufbauen*.
 
+### Als Testbuild packen
+
+> Aus dem Code abgeleitet, in Unreal noch nicht ausprobiert.
+
+Das Spiel lädt Modelle, Materialien und FluidNinja erst zur Laufzeit über ihren Namen. Unreal packt sie deshalb nur mit ein, wenn ihre Ordner in den Einstellungen stehen.
+
+| Schritt | Was zu tun ist |
+|---|---|
+| 1. Bauen lassen | `pnpm living-world`, warten bis der Fortschrittsbalken fertig ist, einmal Play drücken, dann den Editor schließen |
+| 2. Ordner eintragen | Den Block unten ans Ende von `Config/DefaultGame.ini` im Projekt setzen, nur beim ersten Mal |
+| 3. Startkarte | *Project Settings › Maps & Modes › Game Default Map*: die Karte mit Schiff und Weltsystem |
+| 4. Packen | *Platforms › Windows* (oder *Mac*), *Binary Configuration* **Development**, dann *Package Project* und einen leeren Ordner wählen |
+
+```ini
+[/Script/UnrealEd.ProjectPackagingSettings]
++DirectoriesToAlwaysCook=(Path="/BcsLivingWorld/Generated")
++DirectoriesToAlwaysCook=(Path="/Game/FluidNinjaLive")
++DirectoriesToAlwaysStageAsUFS=(Path="WorldMap")
+```
+
+| Gut zu wissen | |
+|---|---|
+| **Development** | Behält F10, die Konsole und alle `bcs.`-Befehle. In *Shipping* fehlen sie |
+| Ohne FluidNinja | Die Zeile mit `FluidNinjaLive` weglassen |
+| Nach `--remove` | Die Zeilen wieder löschen |
+
 ## Die Systeme
 
 [![Die acht Systeme der lebendigen Welt in einem Bild](lebendige-welt/bilder/landkarte.svg)](lebendige-welt/README.md)
@@ -138,7 +164,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 
 - **Stand der Tests:** In Unreal 5.8 unter Windows gebaut und angesehen. Unter macOS geprüft sind Rechnung, C++ gegen Stubs und Installation, nicht das Bild.
 - **Wasser im Rumpf:** Das eigene Meer kennt keine Aussparung für offene Schiffsrümpfe.
-- **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel mit in den Cook.
+- **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel in den Einstellungen stehen, siehe [Als Testbuild packen](#als-testbuild-packen).
 - **Häuser und Bäume** haben keine Kollision, sie sind für den Blick vom Schiff gemacht.
 - **Effekte:** Regen, Blitz und Gischt sind eingebaut statt eigene [Blueprint-Actors](../presets/_gemeinsam/effekte.md). Das ist nur für den Prototyp so.
 - **Ton** gibt es keinen.
