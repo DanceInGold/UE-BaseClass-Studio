@@ -82,7 +82,8 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
 | *Living World › Ship Foam* | `ShipFoam` | 1 | Schaum neben dem Rumpf, 0 = aus |
 | | `TrailFoam` | 1 | Schaumspur hinter dem Heck, 0 = aus |
-| | `TrailTime` | 80 s | So lange ist die Spur zu sehen |
+| | `TrailTime` | 80 s | So lange ist die Spur bei ruhigem Meer zu sehen, im Sturm etwa halb so lange |
+| | `FoamTearing` | 1 | So stark zerreißen Wellen, Wind und Regen den Schaum, 0 = wie bei ruhigem Meer |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |
 | | `PlantDensity` | 1 | Dichte der Pflanzen |
@@ -107,7 +108,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
 | `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
 | `bcs.LivingWorld.ShipFoam <0-2>` | Schaum neben dem Rumpf, 0 = aus. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
-| `bcs.LivingWorld.TrailFoam <0-2> [Sekunden]` | Schaumspur hinter dem Heck, 0 = aus, und wie lange sie zu sehen ist |
+| `bcs.LivingWorld.TrailFoam <0-2> [Sekunden] [Zerreißen 0-2]` | Schaumspur hinter dem Heck, 0 = aus. Dazu, wie lange sie zu sehen ist und wie stark das Meer sie zerreißt |
 | `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
 | `bcs.LivingWorld.Wake <0-3>` | Bug- und Heckwellen des Schiffs, 0 = aus |
 | `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |

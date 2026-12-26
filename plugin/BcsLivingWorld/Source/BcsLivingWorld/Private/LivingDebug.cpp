@@ -302,6 +302,7 @@ void ABcsLivingWorldActor::ToggleMenu()
 		{ TEXT("Nebel auf dem Wasser"), &ABcsLivingWorldActor::SeaMist, 2.f },
 		{ TEXT("Schaum am Rumpf"), &ABcsLivingWorldActor::ShipFoam, 2.f },
 		{ TEXT("Schaumspur hinter dem Heck"), &ABcsLivingWorldActor::TrailFoam, 2.f },
+		{ TEXT("Wellen zerrei\u00DFen den Schaum"), &ABcsLivingWorldActor::FoamTearing, 2.f },
 		{ TEXT("Schaumkronen und Brandung"), &ABcsLivingWorldActor::FoamAmount, 1.f },
 	};
 	for (const FAmount& Amount : Amounts)
@@ -503,7 +504,7 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldShipFoamCommand(TEXT("bcs.
 		});
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs LivingWorldTrailFoamCommand(TEXT("bcs.LivingWorld.TrailFoam"), TEXT("Foam trail behind the stern: <0-2>, 0 is off, optional how long it can be seen in seconds [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldTrailFoamCommand(TEXT("bcs.LivingWorld.TrailFoam"), TEXT("Foam trail behind the stern: <0-2>, 0 is off, optional how long it can be seen on calm water in seconds, and how much the sea tears it apart (0-2) [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		int32 Numbers = 0;
@@ -520,6 +521,10 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldTrailFoamCommand(TEXT("bcs
 			if (Numbers > 1)
 			{
 				Actor.TrailTime = FMath::Clamp(FCString::Atof(*Args[1]), 5.f, 600.f);
+			}
+			if (Numbers > 2)
+			{
+				Actor.FoamTearing = FMath::Clamp(FCString::Atof(*Args[2]), 0.f, 2.f);
 			}
 			Actor.LogShipFoam();
 		});

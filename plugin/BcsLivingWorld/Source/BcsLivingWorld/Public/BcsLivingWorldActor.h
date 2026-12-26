@@ -380,9 +380,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
 	float TrailFoam = 1.f;
 
-	/** The trail can be seen for this long, so its length follows from the speed of the ship. */
+	/** The trail can be seen for this long on calm water, so its length follows from the speed of the ship. In a storm it is about half. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="5", ClampMax="600", Units="s"))
 	float TrailTime = 80.f;
+
+	/** How much waves, wind and rain tear the foam apart. 0 as if the sea was always calm, 1 as the weather is, 2 twice as much. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
+	float FoamTearing = 1.f;
 
 	// Land
 
@@ -738,7 +742,9 @@ private:
 
 	bool StartFoam(FBcsFoamPicture& Picture, double Side);
 	void StopFoam();
-	void StepFoam(FBcsFoamPicture& Picture, const BcsLiving::FFoamMaker& Maker, double Back, double Noise, double Time);
+	void StepFoam(FBcsFoamPicture& Picture, const BcsLiving::FFoamMaker& Maker, double Back, double Noise, double Time, double Rough);
+	/** 0 on calm water to 1 in a storm. */
+	double GetFoamTearing() const;
 	void UpdateShipFoam(float DeltaSeconds);
 
 	// FluidNinja LIVE, LivingNinja.cpp

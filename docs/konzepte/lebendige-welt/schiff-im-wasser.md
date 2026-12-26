@@ -100,7 +100,7 @@ Zwei Systeme, die nichts voneinander wissen. Jedes malt seinen Schaum in ein eig
 | | Rumpfschaum | Spur |
 |---|---|---|
 | Wo er entsteht | neben dem Rumpf, zum Heck hin breiter | direkt hinter dem Heck |
-| Wie lange er bleibt | etwa 10 s | 80 s (`TrailTime`) |
+| Wie lange er bleibt | etwa 10 s | 80 s bei ruhigem Meer (`TrailTime`), im Sturm etwa halb so lange |
 | Größe des Bilds | 2,5-mal die Länge des Schiffs, 60 bis 600 m | 8-mal die Länge des Schiffs, 200 bis 1400 m |
 | Stärke | `ShipFoam` | `TrailFoam` |
 | Im Stand | kein neuer | kein neuer |
@@ -111,7 +111,8 @@ Beide Systeme rechnen in jedem Bild dieselben vier Schritte (`foam.hlsl`).
 flowchart LR
     A[Bild von<br/>eben] --> B[Nachrücken in<br/>ganzen Zellen]
     B --> C[Ränder laufen<br/>nach außen]
-    C --> D[Alter Schaum<br/>wird weniger]
+    C --> D[Alter Schaum<br/>wird weniger,<br/>Löcher gehen auf]
+    X[Wellen, Wind,<br/>Regen] --> D
     D --> E[Neuer Schaum<br/>am Rumpf]
     R[Gemessener Rumpf,<br/>Tempo] --> E
     E --> M[Meer]
@@ -120,13 +121,27 @@ flowchart LR
     classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class A,R e
+    class A,R,X e
     class B,C,D,E s
     class M a
 ```
 
 - **Links wie rechts:** Neuer Schaum hängt nur vom Abstand zum Rumpf ab, nicht von einer Strömung.
 - **Nach einer Kurve:** Was im Wasser liegt, bleibt dort liegen. Neuer Schaum folgt sofort dem neuen Kurs.
+
+### Das Meer zerreißt den Schaum
+
+Manche Stellen im Wasser verlieren ihren Schaum schnell, andere behalten ihn lange. So bekommt die Spur Löcher, je älter sie wird, und zerfällt in Flecken und Fäden.
+
+| Meer | Löcher | Form | Dauer der Spur |
+|---|---|---|---|
+| ruhig | erst im alten Teil | rundlich | 80 s |
+| windig | ab der Mitte | länglich in Windrichtung | dazwischen |
+| Sturm | kurz hinter dem Heck | Streifen in Windrichtung, auf den Wellenkämmen dichter | etwa 45 s |
+
+Wie rau das Meer ist, rechnet `BcsLiving::Tearing` aus Wellenhöhe, Wind und Regen, von 0 bis 1. `FoamTearing` macht es schwächer oder stärker.
+
+### Im Meer dazu
 
 Im Meer kommen zwei Dinge dazu, die kein Gedächtnis brauchen: ein Rand am Rumpf und Schaum auf hohen Bugwellen.
 
@@ -147,7 +162,8 @@ Im Meer kommen zwei Dinge dazu, die kein Gedächtnis brauchen: ein Rand am Rumpf
 | `bcs.LivingWorld.Simulation 0` und `1` | Was FluidNinja beiträgt |
 | `bcs.LivingWorld.ShipFoam 0` und `1` | Nur die Spur, dann wieder beides |
 | `bcs.LivingWorld.TrailFoam 0` und `1` | Nur der Schaum am Rumpf, dann wieder beides |
-| `bcs.LivingWorld.TrailFoam 1 120` | Eine Spur, die 120 s lang zu sehen ist |
+| `bcs.LivingWorld.TrailFoam 1 120` | Eine Spur, die bei ruhigem Meer 120 s lang zu sehen ist |
+| `bcs.LivingWorld.TrailFoam 1 80 0` und `1 80 1` | Eine Spur wie bei ruhigem Meer, dann wieder nach Wetter |
 
 Beide Schaumbefehle schreiben ins Log, wie viel Schaum links und rechts liegt und wie weit die Spur seitlich abweicht.
 

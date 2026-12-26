@@ -346,7 +346,7 @@ def ship_foam(g):
         ('Uv', g.uv(0)), ('Before', g.texture_parameter('Before', 'T_LW_Foam')), ('Shift', g.vector('Shift', (0.0, 0.0, 0.001, 1.0))),
         ('Hull', g.vector('Hull', (512.0, 512.0, 1.0, 0.0))), ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')),
         ('HullLook', g.vector('HullLook', (64.0, 0.0, -1000.0, 1000.0))), ('Wide', g.vector('Wide', (100.0, 100.0, 0.0, 1.0))), ('Under', g.scalar('Under', 100.0)),
-        ('Life', g.vector('Life')), ('Eddy', g.vector('Eddy', (0.0, 0.0, 0.001, 0.0))), ('Foam', g.texture('T_LW_Foam')), ('Seed', g.scalar('Seed', 0.0)),
+        ('Life', g.vector('Life')), ('Eddy', g.vector('Eddy', (0.0, 0.0, 0.001, 0.0))), ('Foam', g.texture('T_LW_Foam')), ('Seed', g.scalar('Seed', 0.0)), ('Tear', g.vector('Tear', (1.0, 0.0, 1.0, 0.0))),
     ], 1, helpers=False)
     g.out(made[''], 'MP_EMISSIVE_COLOR')
 

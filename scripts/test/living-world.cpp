@@ -131,8 +131,8 @@ int main()
 	Check(At(Columns, 0)[0] > At(Columns, 0)[1], "Kein Rumpf unter dem Kiel", At(Columns, 0)[0]);
 
 	// Schaum: im Stand keiner, bei mehr Fahrt breiter. Die Spur hält so lange wie eingestellt und viel länger als der Schaum am Rumpf
-	Check(HullFoam(0.0, 900.0).Strength <= 0.0 && TrailFoam(0.0, 900.0, 80.0).Strength <= 0.0, "Kein Schaum im Stand", HullFoam(0.0, 900.0).Strength);
-	Check(HullFoam(1500.0, 900.0).WideStern > HullFoam(700.0, 900.0).WideStern, "Mehr Fahrt, breiterer Schaum", HullFoam(1500.0, 900.0).WideStern);
+	Check(HullFoam(0.0, 900.0, 0.0).Strength <= 0.0 && TrailFoam(0.0, 900.0, 80.0, 0.0).Strength <= 0.0, "Kein Schaum im Stand", HullFoam(0.0, 900.0, 0.0).Strength);
+	Check(HullFoam(1500.0, 900.0, 0.0).WideStern > HullFoam(700.0, 900.0, 0.0).WideStern, "Mehr Fahrt, breiterer Schaum", HullFoam(1500.0, 900.0, 0.0).WideStern);
 	const auto Lasts = [](const FFoamMaker& Foam)
 	{
 		double Left = 1.0;
@@ -143,9 +143,15 @@ int main()
 		}
 		return Time;
 	};
-	const double Trail = Lasts(TrailFoam(770.0, 900.0, 80.0));
+	const double Trail = Lasts(TrailFoam(770.0, 900.0, 80.0, 0.0));
 	Check(Trail > 60.0 && Trail < 100.0, "Die Spur hält etwa so lange wie eingestellt", Trail);
-	Check(Lasts(HullFoam(770.0, 900.0)) < Trail * 0.2, "Schaum am Rumpf vergeht schnell", Lasts(HullFoam(770.0, 900.0)));
+	Check(Lasts(HullFoam(770.0, 900.0, 0.0)) < Trail * 0.2, "Schaum am Rumpf vergeht schnell", Lasts(HullFoam(770.0, 900.0, 0.0)));
+	// Wellen, Wind und Regen zerreißen ihn, im Sturm deutlich mehr und schneller, aber nicht sofort
+	Check(Tearing(0.3, 4.0, 0.0) < 0.05 && Tearing(5.0, 21.0, 0.8) > 0.95, "Ruhige See lässt Schaum ganz, Sturm zerreißt ihn", Tearing(0.3, 4.0, 0.0));
+	Check(Tearing(1.5, 10.0, 0.0) > 0.15 && Tearing(1.5, 10.0, 0.0) < 0.6, "Dazwischen geht es allmählich", Tearing(1.5, 10.0, 0.0));
+	const double Rough = Lasts(TrailFoam(770.0, 900.0, 80.0, 1.0));
+	Check(Rough > Trail * 0.3 && Rough < Trail * 0.7, "Im Sturm hält die Spur etwa halb so lange", Rough);
+	Check(TrailFoam(770.0, 900.0, 80.0, 1.0).Tear > TrailFoam(770.0, 900.0, 80.0, 0.0).Tear, "Im Sturm mehr Löcher", TrailFoam(770.0, 900.0, 80.0, 1.0).Tear);
 
 	if (Failed == 0)
 	{

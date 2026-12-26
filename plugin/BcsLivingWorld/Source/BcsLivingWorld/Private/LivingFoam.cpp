@@ -73,7 +73,7 @@ void ABcsLivingWorldActor::StopFoam()
 	}
 }
 
-void ABcsLivingWorldActor::StepFoam(FBcsFoamPicture& Picture, const BcsLiving::FFoamMaker& Maker, double Back, double Noise, double Time)
+void ABcsLivingWorldActor::StepFoam(FBcsFoamPicture& Picture, const BcsLiving::FFoamMaker& Maker, double Back, double Noise, double Time, double Rough)
 {
 	const FVector2D Place(ShipLocation.X, ShipLocation.Y);
 	Picture.Left = Maker.Strength > 0.01 ? 1.0 / FMath::Max(Maker.Loss, 0.001) : Picture.Left - Time;
@@ -107,10 +107,17 @@ void ABcsLivingWorldActor::StepFoam(FBcsFoamPicture& Picture, const BcsLiving::F
 	Picture.Material->SetScalarParameterValue(TEXT("Under"), static_cast<float>(Maker.Under));
 	Picture.Material->SetVectorParameterValue(TEXT("Life"), Color(Maker.Strength, FMath::Exp(-Maker.Share * Time), Maker.Loss * Time, Maker.Spread * Time / (3.0 * Cell)));
 	Picture.Material->SetVectorParameterValue(TEXT("Eddy"), Color(BcsLiving::Wrap(Center.X - Picture.Side * 0.5, Noise * 100.0) / Noise, BcsLiving::Wrap(Center.Y - Picture.Side * 0.5, Noise * 100.0) / Noise, Cell / Noise, Maker.Eddies * Time / Cell));
+	// Wind draws the holes out into streaks
+	Picture.Material->SetVectorParameterValue(TEXT("Tear"), Color(FMath::Cos(SeaWindDirection), FMath::Sin(SeaWindDirection), 1.0 / BcsLiving::Mix(1.0, 2.5, Rough), Maker.Tear));
 	UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, Picture.Next, Picture.Material);
 	Swap(Picture.Now, Picture.Next);
 	Picture.Center = Center;
 	Picture.bEmpty = false;
+}
+
+double ABcsLivingWorldActor::GetFoamTearing() const
+{
+	return BcsLiving::Limit(BcsLiving::Tearing(WaveHeight, SeaWind, Weather.Rain) * FoamTearing);
 }
 
 void ABcsLivingWorldActor::UpdateShipFoam(float DeltaSeconds)
@@ -122,6 +129,7 @@ void ABcsLivingWorldActor::UpdateShipFoam(float DeltaSeconds)
 	const FVector Origin = GetMaterialOrigin();
 	const double Speed = ShipVelocity.Size2D();
 	const FVector2D Place(ShipLocation.X, ShipLocation.Y);
+	const double Rough = GetFoamTearing();
 	const bool bShip = bSeaVisible && Ship.IsValid() && bHullReady && ShipHalfLength > 300.0;
 	if (!bShip || (SideFoam.Now && FMath::Abs(FoamHalfLength / ShipHalfLength - 1.0) > 0.1))
 	{
@@ -146,7 +154,7 @@ void ABcsLivingWorldActor::UpdateShipFoam(float DeltaSeconds)
 		{
 			if (Amount > 0.f && (Picture.Now || StartFoam(Picture, Side)))
 			{
-				StepFoam(Picture, Maker, Back, Noise, Time);
+				StepFoam(Picture, Maker, Back, Noise, Time, Rough);
 				SeaMaterial->SetTextureParameterValue(Map, Picture.Now);
 			}
 			else
@@ -155,8 +163,8 @@ void ABcsLivingWorldActor::UpdateShipFoam(float DeltaSeconds)
 			}
 			SeaMaterial->SetVectorParameterValue(Where, Picture.bEmpty ? FLinearColor(0.f, 0.f, 0.f, 0.f) : BcsLivingFoam::Color(Picture.Center.X - Origin.X, Picture.Center.Y - Origin.Y, 1.0 / Picture.Side, Amount));
 		};
-		Draw(SideFoam, TEXT("SideFoam"), TEXT("SidePlace"), ShipFoam, FMath::Clamp(ShipHalfLength * 5.0, 6000.0, 60000.0), BcsLiving::HullFoam(Ahead, ShipHalfWidth), BcsLivingFoam::SideBack, BcsLivingFoam::SideNoise);
-		Draw(TrailPicture, TEXT("TrailFoam"), TEXT("TrailPlace"), TrailFoam, FMath::Clamp(ShipHalfLength * 16.0, 20000.0, 140000.0), BcsLiving::TrailFoam(Ahead, ShipHalfWidth, TrailTime), BcsLivingFoam::TrailBack, BcsLivingFoam::TrailNoise);
+		Draw(SideFoam, TEXT("SideFoam"), TEXT("SidePlace"), ShipFoam, FMath::Clamp(ShipHalfLength * 5.0, 6000.0, 60000.0), BcsLiving::HullFoam(Ahead, ShipHalfWidth, Rough), BcsLivingFoam::SideBack, BcsLivingFoam::SideNoise);
+		Draw(TrailPicture, TEXT("TrailFoam"), TEXT("TrailPlace"), TrailFoam, FMath::Clamp(ShipHalfLength * 16.0, 20000.0, 140000.0), BcsLiving::TrailFoam(Ahead, ShipHalfWidth, TrailTime, Rough), BcsLivingFoam::TrailBack, BcsLivingFoam::TrailNoise);
 		FoamHalfLength = ShipHalfLength;
 	}
 	FoamShip = Place;
@@ -167,7 +175,7 @@ void ABcsLivingWorldActor::UpdateShipFoam(float DeltaSeconds)
 	const double Again = LaceTile * 5.0;
 	SeaMaterial->SetVectorParameterValue(TEXT("LacePlace"), BcsLivingFoam::Color(BcsLiving::Wrap(Origin.X, Again) / LaceTile, BcsLiving::Wrap(Origin.Y, Again) / LaceTile, 1.0 / LaceTile, LaceContrast));
 	SeaMaterial->SetVectorParameterValue(TEXT("LaceLook"), BcsLivingFoam::Color(LaceStrength, LaceDensity, LaceFlow, Reach));
-	SeaMaterial->SetVectorParameterValue(TEXT("LaceShare"), FLinearColor(bHullReady ? ShipFoam : 0.f, NinjaLace ? static_cast<float>(NinjaLace->GetSizeX()) : 512.f, 0.f, 0.f));
+	SeaMaterial->SetVectorParameterValue(TEXT("LaceShare"), FLinearColor(bHullReady ? ShipFoam : 0.f, NinjaLace ? static_cast<float>(NinjaLace->GetSizeX()) : 512.f, static_cast<float>(Rough), 0.f));
 	if (NinjaLace)
 	{
 		SeaMaterial->SetTextureParameterValue(TEXT("Lace"), NinjaLace);
@@ -193,7 +201,7 @@ void ABcsLivingWorldActor::SetShipFoam(const TArray<double>& Values)
 void ABcsLivingWorldActor::LogShipFoam() const
 {
 #if !UE_BUILD_SHIPPING
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Foam at the hull %.2f, trail %.2f for %.0f s. Rim %.0f cm, pattern %.0f cm, strength %.1f, density %.1f, contrast %.2f, flow %.2f. Texture %s."), ShipFoam, TrailFoam, TrailTime, FoamReach, LaceTile, LaceStrength, LaceDensity, LaceContrast, LaceFlow, *GetNameSafe(NinjaLace));
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Foam at the hull %.2f, trail %.2f for %.0f s. The sea tears it %.2f of 1 (waves %.1f m, wind %.0f m/s). Rim %.0f cm, pattern %.0f cm, strength %.1f, density %.1f, contrast %.2f, flow %.2f. Texture %s."), ShipFoam, TrailFoam, TrailTime, GetFoamTearing(), WaveHeight, SeaWind, FoamReach, LaceTile, LaceStrength, LaceDensity, LaceContrast, LaceFlow, *GetNameSafe(NinjaLace));
 	if (!Ship.IsValid())
 	{
 		return;

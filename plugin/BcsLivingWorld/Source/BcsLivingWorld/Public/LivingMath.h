@@ -609,10 +609,18 @@ struct FFoamMaker
 	/** How fast its edge moves outward and how fast its eddies turn, both in cm/s while it is fresh. */
 	double Spread = 0.0;
 	double Eddies = 0.0;
+	/** 0 it goes evenly, 1 the sea tears it into patches. */
+	double Tear = 0.0;
 };
 
+/** How much the sea tears foam apart, 0 on calm water to 1 in a storm. Waves is the significant height in m, Wind in m/s, Rain 0 to 1. */
+inline double Tearing(double Waves, double Wind, double Rain)
+{
+	return Limit(0.65 * Smooth(0.2, 4.5, Waves) + 0.35 * Smooth(4.0, 20.0, Wind) + 0.1 * Limit(Rain));
+}
+
 /** Foam that the bow throws aside. It lies beside the hull, the wider the further the ship has passed, and is gone after some seconds. */
-inline FFoamMaker HullFoam(double Speed, double HalfWidth)
+inline FFoamMaker HullFoam(double Speed, double HalfWidth, double Rough)
 {
 	const double Fast = Smooth(150.0, 1400.0, Speed);
 	FFoamMaker Foam;
@@ -625,11 +633,12 @@ inline FFoamMaker HullFoam(double Speed, double HalfWidth)
 	Foam.Loss = 0.06;
 	Foam.Spread = 0.05 * Speed;
 	Foam.Eddies = 0.05 * Speed;
+	Foam.Tear = Mix(0.1, 0.35, Rough);
 	return Foam;
 }
 
-/** The white water behind the propellers. It stays where it was made and gets wider and thinner until Time has passed. */
-inline FFoamMaker TrailFoam(double Speed, double HalfWidth, double Time)
+/** The white water behind the propellers. It stays where it was made and gets wider, thinner and more torn until Time has passed, in a rough sea sooner. */
+inline FFoamMaker TrailFoam(double Speed, double HalfWidth, double Time, double Rough)
 {
 	FFoamMaker Foam;
 	Foam.WideBow = Foam.WideStern = HalfWidth * 0.3;
@@ -637,10 +646,11 @@ inline FFoamMaker TrailFoam(double Speed, double HalfWidth, double Time)
 	Foam.To = 0.12;
 	Foam.Under = 1.0e6;
 	Foam.Strength = Smooth(120.0, 700.0, Speed);
-	Foam.Share = 0.05;
-	Foam.Loss = 0.45 / std::max(Time, 1.0);
-	Foam.Spread = 0.045 * Speed;
+	Foam.Share = Mix(0.05, 0.09, Rough);
+	Foam.Loss = 0.45 / std::max(Time, 1.0) * Mix(1.0, 1.8, Rough);
+	Foam.Spread = 0.06 * Speed;
 	Foam.Eddies = 0.06 * Speed;
+	Foam.Tear = Mix(0.6, 1.0, Rough);
 	return Foam;
 }
 }
