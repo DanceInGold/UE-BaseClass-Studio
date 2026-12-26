@@ -440,7 +440,7 @@ private:
 	double ShipLongitude = 0.0;
 	bool bLivingEnabled = true;
 	int32 LivingQuality = 2;
-	int32 OldShadowPages = 0;
+	TMap<FString, int32> OldRenderSettings;
 	double NextLinkSearch = 0.0;
 	BcsLiving::EBiome Biome = BcsLiving::EBiome::Atlantic;
 
@@ -455,7 +455,8 @@ private:
 	TSet<FString> MissingAssets;
 
 	void FindWorldSystem();
-	void UseMoreShadowPages(bool bMore);
+	/** Console variables of the engine that this world needs. They get their old values back when the level ends. */
+	void UseRenderSettings(bool bUse);
 	/** Pictures for bcs.LivingWorld.Shots, LivingShots.cpp. */
 	void UpdateShots();
 	void UpdateView(float DeltaSeconds);

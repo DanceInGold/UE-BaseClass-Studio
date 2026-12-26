@@ -153,6 +153,8 @@ void ABcsLivingWorldActor::StartSky()
 	Sun->bCastShadowsOnClouds = false;
 	Sun->CloudShadowOnSurfaceStrength = 0.72f;
 	Sun->CloudShadowOnAtmosphereStrength = 0.6f;
+	// Usually 150 km with dots of 600 m. What lies further away than this disappears in the haze anyway
+	Sun->CloudShadowExtent = 60.f;
 	Sun->bEnableLightShaftBloom = true;
 	Sun->MarkRenderStateDirty();
 

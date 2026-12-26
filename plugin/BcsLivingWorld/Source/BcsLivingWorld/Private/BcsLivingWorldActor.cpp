@@ -157,7 +157,7 @@ void ABcsLivingWorldActor::BeginPlay()
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Models and materials are missing. Restart the editor or use Tools > Lebendige Welt neu aufbauen."));
 	}
-	UseMoreShadowPages(true);
+	UseRenderSettings(true);
 	StartSky();
 	StartSea();
 	StartLand();
@@ -189,7 +189,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ToggleMenu();
 	}
-	UseMoreShadowPages(false);
+	UseRenderSettings(false);
 	StopNinja();
 	ShowSea(false);
 	ClearLand();
@@ -523,25 +523,43 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 	NextForest = NextTowns = 0.0;
 }
 
-void ABcsLivingWorldActor::UseMoreShadowPages(bool bMore)
+void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 {
-	// From high above the sea fills the picture and every pixel of it asks for a shadow. When the pool for them runs over, shadows
-	// go missing and the ship lights up for a moment, above all while the camera turns
-	constexpr int32 Wanted = 4096;
-	IConsoleVariable* Pages = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.MaxPhysicalPages"));
-	if (!Pages)
+	struct FSetting
 	{
+		const TCHAR* Name;
+		int32 Value;
+		bool bAtLeast;
+	};
+	static const FSetting Settings[] = {
+		// The engine lines the shadows of the clouds up with the origin of the world. While the sun moves, they jump by a kilometer in nearly
+		// every picture for a ship thousands of kilometers away from there, and the whole ship flickers between light and shade
+		{ TEXT("r.VolumetricCloud.ShadowMap.SnapToPixelGrid"), 0, false },
+		// From high above every pixel of the sea asks for a shadow. When the pool for them runs over, shadows go missing for a moment
+		{ TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 4096, true },
+	};
+	if (!bUse)
+	{
+		for (const TPair<FString, int32>& Old : OldRenderSettings)
+		{
+			if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*Old.Key))
+			{
+				Variable->SetWithCurrentPriority(Old.Value);
+			}
+		}
+		OldRenderSettings.Reset();
 		return;
 	}
-	if (bMore && Pages->GetInt() < Wanted)
+	for (const FSetting& Setting : Settings)
 	{
-		OldShadowPages = Pages->GetInt();
-		Pages->SetWithCurrentPriority(Wanted);
-	}
-	else if (!bMore && OldShadowPages > 0)
-	{
-		Pages->SetWithCurrentPriority(OldShadowPages);
-		OldShadowPages = 0;
+		IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Setting.Name);
+		const int32 Before = Variable ? Variable->GetInt() : Setting.Value;
+		if (Before == Setting.Value || (Setting.bAtLeast && Before > Setting.Value) || OldRenderSettings.Contains(Setting.Name))
+		{
+			continue;
+		}
+		OldRenderSettings.Add(Setting.Name, Before);
+		Variable->SetWithCurrentPriority(Setting.Value);
 	}
 }
 

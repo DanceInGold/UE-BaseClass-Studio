@@ -10,4 +10,5 @@ public:
 	uint32 bCastShadowsOnClouds : 1 = 0;
 	float CloudShadowOnSurfaceStrength = 1.0f;
 	float CloudShadowOnAtmosphereStrength = 1.0f;
+	float CloudShadowExtent = 150.0f;
 };

@@ -173,11 +173,12 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | Fenster *Nicht alles konnte gebaut werden* | Text kopieren und an Claude schicken. Er steht auch im Output Log unter `BCS Living World`, der Rest wird trotzdem gebaut |
 | Zu wenig Bilder pro Sekunde | Im Testfenster *Niedrig* oder *Mittel* wählen |
 | Schiff schwimmt neben den Wellen | `bcs.LivingWorld.SeaCheck` und die Ausgabe aufheben |
+| Schiff flackert zwischen hell und dunkel | `r.VolumetricCloud.ShadowMap.SnapToPixelGrid` muss 0 sein. Das Plugin setzt es beim Start, sonst springen die Wolkenschatten weit weg vom Ursprung der Welt |
 | Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |
 
 ## Bekannte Grenzen
 
-- **Nicht in Unreal getestet:** Geprüft sind Rechnung, C++ gegen Stubs und die Shader mit dem DirectX-Compiler. Farben und Helligkeit brauchen sicher Feinarbeit.
+- **Stand der Tests:** In Unreal 5.8 unter Windows gebaut und angesehen. Unter macOS geprüft sind Rechnung, C++ gegen Stubs und Installation, nicht das Bild.
 - **Wasser im Rumpf:** Das eigene Meer kennt keine Aussparung für offene Schiffsrümpfe.
 - **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel mit in den Cook.
 - **Häuser und Bäume** haben keine Kollision, sie sind für den Blick vom Schiff gemacht.
