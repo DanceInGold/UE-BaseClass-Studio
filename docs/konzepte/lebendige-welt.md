@@ -24,79 +24,31 @@ pnpm living-world "<Projekt>"
 - **Entfernen:** `pnpm living-world --remove`. Das Projekt ist danach wie vorher.
 - **Neu aufbauen:** Im Editor *Tools › Lebendige Welt neu aufbauen*.
 
-## Was hängt wovon ab
+## Die Systeme
 
-```mermaid
-flowchart LR
-    ORT[Breite und Länge<br/>des Schiffs] --> SONNE[Sonne, Mond, Sterne]
-    ZEIT[Datum und Uhrzeit] --> SONNE
-    ORT --> KLIMA[Landschaft<br/>12 Arten]
-    KLIMA --> WETTER[Wetter]
-    ZEIT --> WETTER
-    WETTER --> WOLKEN[Wolken, Regen,<br/>Blitz, Nebel]
-    WETTER --> MEER[Wellen, Farbe]
-    ORT --> KUESTE[Abstand zur Küste<br/>im Wind] --> MEER
-    SONNE --> STIMMUNG[Licht und<br/>Farbstimmung]
-    WETTER --> STIMMUNG
-    KLIMA --> STIMMUNG
-    KLIMA --> WALD[Wälder]
-    ORT --> STADT[Orte, Häfen,<br/>Baustil]
-    ORT --> TIERE[Vögel, Delfine, Wale]
-    WETTER --> TIERE
-    MEER --> SCHIFF[Auftrieb des Schiffs]
+[![Die acht Systeme der lebendigen Welt in einem Bild](lebendige-welt/bilder/landkarte.svg)](lebendige-welt/README.md)
 
-    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
-    class ORT,ZEIT,SONNE,KLIMA,WETTER,WOLKEN,MEER,KUESTE,STIMMUNG,WALD,STADT,TIERE,SCHIFF s
-```
+Wie jedes davon funktioniert, steht auf einer eigenen Seite mit Diagrammen. Einstieg: **[So funktionieren die Systeme](lebendige-welt/README.md)**.
+
+| System | Was man sieht |
+|---|---|
+| 1 [Himmel](lebendige-welt/himmel.md) | Sonne, Mond und echte Sterne nach Datum, Uhrzeit und Ort, mit Mitternachtssonne und Mondphasen |
+| 2 [Wetter](lebendige-welt/wetter.md) | 11 Arten, zieht über die Erde und passt zu Klima und Jahreszeit |
+| 3 [Wolken und Luft](lebendige-welt/wolken-und-luft.md) | Volumetrische Wolken, Dunst, Nebel, Regen, Schnee, Blitze, Farbstimmung |
+| 4 [Meer](lebendige-welt/meer.md) | Wellen aus Wind und freier Wasserstrecke, das Schiff schwimmt auf denselben |
+| 5 [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md) | Bug- und Heckwellen, Strömung, Schaum am gemessenen Rumpf |
+| 6 [Orte und Häfen](lebendige-welt/orte-und-haefen.md) | 7.342 echte Orte und Dörfer dazwischen, in 9 Baustilen |
+| 7 [Wälder](lebendige-welt/waelder.md) | Pflanzen nach Landschaft, Hang, Höhe und Abstand zur Küste |
+| 8 [Tiere](lebendige-welt/tiere.md) | Vögel, Delfinfamilien, ein Wal |
+| [Technik](lebendige-welt/technik.md) | Erzeugung, Genauigkeit, Qualitätsstufen, Aufbau des Plugins |
 
 Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste und Boden. Ohne Weltsystem gilt der Ort aus *Default Latitude* und *Default Longitude*, dann ohne Städte und Wälder.
-
-## Teile
-
-| Teil | Wie es entsteht |
-|---|---|
-| Sonne, Mond | Nach Datum, Uhrzeit, Breite und Länge berechnet. Mit Mitternachtssonne, Polarnacht und Mondphasen |
-| Sterne | Echte Positionen aus dem Bright Star Catalogue |
-| Wetter | 11 Arten, zieht als Feld über die Erde und passt zu Klima und Jahreszeit. Regen wird bei Frost zu Schnee |
-| Wolken | Volumetrisch, Menge, Dicke und Höhe nach Wetter, Schatten ziehen über Meer und Land |
-| Meer | Eigene Oberfläche mit Wellen aus Wind und freier Wasserstrecke, Regen und Küste. Schaumkronen sind vorerst aus. Dieselben Wellen gehen an das Water-Plugin, damit das Schiff darauf schwimmt |
-| Farbstimmung | Post-Processing nach Wetter, Landschaft und Sonnenstand |
-| Städte | 7.342 echte Orte (Natural Earth), dazwischen kleine Dörfer. Straßen, Häuser, Wahrzeichen und Hafen entstehen auf dem Gelände |
-| Baustile | Nordeuropa, England, Mittelmeer, Skandinavien, Ostasien, Orient, Tropen, Amerika, modern. Jeweils aus Teilen für Erdgeschoss, Stockwerk und Dach |
-| Hafen | Kaimauer, Stege, Kräne, Container, Lagerhäuser, liegende Boote auf den Wellen |
-| Wälder | 32 Pflanzen und Steine, gesetzt nach Landschaft, Hang, Höhe und Abstand zur Küste |
-| Tiere | Möwen, Seeschwalben, Fregattvögel, Albatrosse. Delfinfamilien mit Kälbern, ein Wal mit Blas, Fluke und Sprung |
 
 ## FluidNinja LIVE
 
 Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-ba81280c6618) in einem Projekt neben dem Spiel, bringt `pnpm living-world` die nötigen Dateien mit. Ohne FluidNinja läuft alles andere genauso.
 
-```mermaid
-flowchart LR
-    SCHIFF[Rumpf des Schiffs] --> SIM[Simulation von FluidNinja<br/>fährt mit dem Schiff mit]
-    SCHIFF -->|Form an der Wasserlinie| WELLEN[Bug- und Heckwellen<br/>eigene Rechnung]
-    SCHIFF -->|Form an der Wasserlinie| SCHAUM[Schaum am Schiff]
-    WELLEN -->|Spur hinter dem Heck| SCHAUM
-    SIM -->|Dichte, Strömung| SCHAUM
-    SIM -->|Druck| MEER[Unruhe am Rumpf]
-    SIM -->|Strömung| KLEIN[Kleine Wellen<br/>werden mitgezogen]
-    SIM -->|Strömung, Dichte| NEBEL[Nebel weicht<br/>dem Schiff aus]
-    WETTER[Wetter und Wind] --> NEBEL
-    WETTER --> REGEN[Dichter Regen von FluidNinja<br/>nur unter freiem Himmel]
-
-    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
-    classDef n fill:#fef3c7,stroke:#d97706,color:#78350f
-    class SCHIFF,MEER,KLEIN,NEBEL,WETTER,WELLEN,SCHAUM s
-    class SIM,REGEN n
-```
-
-Bug- und Heckwellen kommen nicht von FluidNinja: Es rechnet Strömung, keine Wellen. Dafür hat die lebendige Welt eine eigene kleine Wellenrechnung ums Schiff (`WakeStrength`).
-
-| Am Schiff | Wie es entsteht |
-|---|---|
-| Form des Rumpfs | Einmal pro Schiff von unten fotografiert, 128 Stellen und 16 Höhen um die Wasserlinie. Braucht keine Collision, `bcs.LivingWorld.Hull` zeichnet das Ergebnis ein |
-| Schaum | Die Simulation sagt, wie dicht er ist und wohin er treibt. Eine Schaumtextur macht daraus Fäden, die aufreißen. Direkt am Rumpf zählt dessen Form, hinter dem Heck die Spur der Schrauben |
-| Ohne FluidNinja | Schaum am Rumpf und hinter dem Heck bleiben, mit eigener Textur und ohne Strömung |
+Es bringt Strömung ins Wasser, macht den Schaum am Schiff dichter und lässt Nebel ausweichen: [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md). Bug- und Heckwellen rechnet die lebendige Welt selbst (`WakeStrength`).
 
 | Frage | Antwort |
 |---|---|
@@ -106,24 +58,6 @@ Bug- und Heckwellen kommen nicht von FluidNinja: Es rechnet Strömung, keine Wel
 | Voraussetzung | *Generate Mesh Distance Fields* in den Projekteinstellungen, daraus liest die Simulation die Form des Schiffs |
 
 FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Repo.
-
-## Dichte Wälder ohne hohe Last
-
-| Entfernung (Standard) | Was dort steht |
-|---|---|
-| bis 450 m | dazu Gras, Schilf und Strandhafer |
-| bis 1,2 km | einzelne Bäume mit Wind und Schatten |
-| bis 3,6 km | einzelne Bäume ohne Wind, mit Schatten |
-| bis 10 km | Baumgruppen als ein Modell |
-
-Alle Pflanzen sind Nanite-Modelle mit echten Blättern statt durchsichtiger Bilder, als Instanzen gesammelt. Gerechnet wird in Hintergrund-Threads, pro Bild erscheint höchstens ein Waldstück.
-
-**Für später geprüft**
-
-| Technik in UE 5.8 | Stand | Einschätzung |
-|---|---|---|
-| [Nanite Foliage](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-foliage) | experimentell | Der richtige Weg für sehr dichte Wälder mit Wind, sobald er stabil ist |
-| [Quixel Megaplants, Procedural Vegetation Editor](https://www.unrealengine.com/en-US/news/unreal-engine-5-8-is-now-available) | kostenlos auf Fab, Editor experimentell | Könnte die berechneten Bäume 1:1 ersetzen, das Setzen bleibt gleich |
 
 ## Einstellungen
 
@@ -217,17 +151,4 @@ flowchart LR
     class P,A,B,C,D,E s
 ```
 
-Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku. Die Dateien im Plugin sind schon so getrennt.
-
-## Aufbau des Plugins
-
-| Ordner | Inhalt |
-|---|---|
-| `scripts/living-world/` | Erzeugt Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingHull`, `LivingWake`, `LivingNinja`, `LivingLand`, `LivingAnimals`, `LivingDebug`, `LivingShots`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
-| `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
-| `scripts/test/living-world.test.mjs` | Prüft Sonne, Mond, Wetter, Wellen, Orte, Modelle und Skript |
-| `scripts/check-living-world-cpp.mjs` | Übersetzt das Laufzeit-Modul gegen Stubs, Teil von `pnpm check:cpp` |
-
-Daten: Orte und Häfen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei), Sterne aus dem Bright Star Catalogue.
+Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku. Die Dateien im Plugin sind schon so getrennt, siehe [Technik](lebendige-welt/technik.md#wo-was-liegt).
