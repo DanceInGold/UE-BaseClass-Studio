@@ -1,0 +1,185 @@
+# Konzept: Lebendige Welt
+
+> **Status:** Prototyp zum Ausprobieren, in Unreal 5.8 unter Windows getestet. Alles liegt in einem eigenen Plugin (`plugin/BcsLivingWorld`). Presets und erzeugte Klassen ändert es nicht.
+
+Tag und Nacht, Wetter, Meer, Häfen, Wälder und Tiere rund um das Schiff, passend zu dem Ort auf der Erde, an dem es gerade fährt.
+
+## Ausprobieren
+
+```text
+pnpm install
+pnpm living-world "<Projekt>"
+```
+
+| Schritt | Was passiert |
+|---|---|
+| 1. Befehl | Rechnet Modelle und Texturen aus, schließt den Editor, kopiert das Plugin, baut das Projekt und startet den Editor |
+| 2. Warten | Beim ersten Start baut der Editor Texturen, Materialien und Modelle, ein Fortschrittsbalken zeigt es an |
+| 3. Play | Die lebendige Welt startet von selbst in jedem Level mit Weltsystem oder Ozean |
+| 4. **F10** | Testfenster für Uhrzeit, Wetter, Meer, Orte, Tiere und Qualität. Fängt der Editor die Taste ab: `bcs.LivingWorld.Menu` in der Konsole |
+
+- **Projekt:** Hat `update-tool.mjs` oder `pnpm living-world` es schon einmal benutzt, reicht `pnpm living-world`.
+- **Ohne FluidNinja:** `pnpm living-world --no-ninja`, siehe [FluidNinja LIVE](#fluidninja-live).
+- **Vergleichen:** *Alles aus / an* im Testfenster oder `bcs.LivingWorld.Enable 0`.
+- **Entfernen:** `pnpm living-world --remove`. Das Projekt ist danach wie vorher.
+- **Neu aufbauen:** Im Editor *Tools › Lebendige Welt neu aufbauen*.
+
+### Als Testbuild packen
+
+> Aus dem Code abgeleitet, in Unreal noch nicht ausprobiert.
+
+Das Spiel lädt Modelle, Materialien und FluidNinja erst zur Laufzeit über ihren Namen. Unreal packt sie deshalb nur mit ein, wenn ihre Ordner in den Einstellungen stehen.
+
+| Schritt | Was zu tun ist |
+|---|---|
+| 1. Bauen lassen | `pnpm living-world`, warten bis der Fortschrittsbalken fertig ist, einmal Play drücken, dann den Editor schließen |
+| 2. Ordner eintragen | Den Block unten ans Ende von `Config/DefaultGame.ini` im Projekt setzen, nur beim ersten Mal |
+| 3. Startkarte | *Project Settings › Maps & Modes › Game Default Map*: die Karte mit Schiff und Weltsystem |
+| 4. Packen | *Platforms › Windows* (oder *Mac*), *Binary Configuration* **Development**, dann *Package Project* und einen leeren Ordner wählen |
+
+```ini
+[/Script/UnrealEd.ProjectPackagingSettings]
++DirectoriesToAlwaysCook=(Path="/BcsLivingWorld/Generated")
++DirectoriesToAlwaysCook=(Path="/Game/FluidNinjaLive")
++DirectoriesToAlwaysStageAsUFS=(Path="WorldMap")
+```
+
+| Gut zu wissen | |
+|---|---|
+| **Development** | Behält F10, die Konsole und alle `bcs.`-Befehle. In *Shipping* fehlen sie |
+| Ohne FluidNinja | Die Zeile mit `FluidNinjaLive` weglassen |
+| Nach `--remove` | Die Zeilen wieder löschen |
+
+## Die Systeme
+
+[![Die acht Systeme der lebendigen Welt in einem Bild](lebendige-welt/bilder/landkarte.svg)](lebendige-welt/README.md)
+
+Wie jedes davon funktioniert, steht auf einer eigenen Seite mit Diagrammen. Einstieg: **[So funktionieren die Systeme](lebendige-welt/README.md)**.
+
+| System | Was man sieht |
+|---|---|
+| 1 [Himmel](lebendige-welt/himmel.md) | Sonne, Mond und echte Sterne nach Datum, Uhrzeit und Ort, mit Mitternachtssonne und Mondphasen |
+| 2 [Wetter](lebendige-welt/wetter.md) | 11 Arten, zieht über die Erde und passt zu Klima und Jahreszeit |
+| 3 [Wolken und Luft](lebendige-welt/wolken-und-luft.md) | Volumetrische Wolken, Dunst, Nebel, Regen, Schnee, Blitze, Farbstimmung |
+| 4 [Meer](lebendige-welt/meer.md) | Wellen aus Wind und freier Wasserstrecke, das Schiff schwimmt auf denselben |
+| 5 [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md) | Bug- und Heckwellen, Strömung, Schaum am gemessenen Rumpf |
+| 6 [Orte und Häfen](lebendige-welt/orte-und-haefen.md) | 7.342 echte Orte und Dörfer dazwischen, in 9 Baustilen |
+| 7 [Wälder](lebendige-welt/waelder.md) | Pflanzen nach Landschaft, Hang, Höhe und Abstand zur Küste |
+| 8 [Tiere](lebendige-welt/tiere.md) | Vögel, Delfinfamilien, ein Wal |
+| [Technik](lebendige-welt/technik.md) | Erzeugung, Genauigkeit, Qualitätsstufen, Aufbau des Plugins |
+
+Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste und Boden. Ohne Weltsystem gilt der Ort aus *Default Latitude* und *Default Longitude*, dann ohne Städte und Wälder.
+
+## FluidNinja LIVE
+
+Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-ba81280c6618) in einem Projekt neben dem Spiel, bringt `pnpm living-world` die nötigen Dateien mit. Ohne FluidNinja läuft alles andere genauso.
+
+Es bringt Strömung und Unruhe ins Wasser und lässt Nebel ausweichen: [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md). Bug- und Heckwellen (`WakeStrength`, `WakeDepth`) und den Schaum am Schiff rechnet die lebendige Welt selbst.
+
+| Frage | Antwort |
+|---|---|
+| Wo sucht der Befehl? | In den Nachbarordnern des Spielprojekts nach `Content/FluidNinjaLive`. Bei mehreren gewinnt die neuere Engine, dann der höhere Name. Anders: `--ninja "<Projekt>"` |
+| Was kopiert er? | Nur die Dateien, auf die die benutzten Assets verweisen, etwa 90 MB nach `Content/FluidNinjaLive`. `--remove` nimmt genau diese wieder weg |
+| Liegt FluidNinja schon im Spiel? | Dann benutzt die lebendige Welt diese Fassung und ändert nichts daran |
+| Voraussetzung | *Generate Mesh Distance Fields* in den Projekteinstellungen, daraus liest die Simulation die Form des Schiffs |
+
+FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Repo.
+
+## Einstellungen
+
+Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
+
+| Kategorie | Property | Standard | Wirkung |
+|---|---|---|---|
+| *Living World › Time* | `TimeSpeed` | 40 | Spielsekunden pro Sekunde, ein Tag dauert 36 Minuten |
+| | `StartHour` | 9.5 | Uhrzeit nach der Sonne am Ort |
+| | `StartDay` | 0 | Tag im Jahr, 0 = heute |
+| *Living World › Weather* | `WeatherBlendTime` | 7 s | So schnell wechselt das Wetter |
+| | `GradingStrength` | 1 | Stärke der Farbstimmung |
+| | `SeaMist` | 1 | Nebel, der auf dem Wasser liegt: morgens, bei Nebel, starkem Regen und Sturm |
+| *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
+| | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
+| | `FoamAmount` | 0,1 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
+| | `WakeStrength` | 1 | Schiffswellen nach oben: wie hoch sich das Wasser am Bug und in den Kämmen aufrichtet |
+| | `WakeDepth` | 1 | Verdrängung nach unten: wie tief das Wasser am Rumpf, am Heck und zwischen den Kämmen absinkt, 0 = gar nicht |
+| *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
+| | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
+| | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
+| | `SimulationResolution` | 0 | Zellen je Kante, 0 = nach Qualität (512 bis 2048) |
+| | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
+| *Living World › Ship Foam* | `ShipFoam` | 0,1 | Schaum neben dem Rumpf, 0 = aus |
+| | `TrailFoam` | 2 | Schaumspur hinter dem Heck, 0 = aus |
+| | `TrailTime` | 80 s | So lange ist die Spur bei ruhigem Meer zu sehen, im Sturm etwa ein Drittel kürzer |
+| | `FoamTearing` | 1 | So stark zerreißen Wellen, Wind und Regen den Schaum, 0 = wie bei ruhigem Meer |
+| *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
+| | `TownRadius` | 9 km | Ab hier entstehen Orte |
+| | `PlantDensity` | 1 | Dichte der Pflanzen |
+| *Living World › Animals* | `bAnimalsVisit` | an | Tiere kommen von selbst |
+| | `SplashEffect` | leer | Eigener Blueprint-Actor statt der eingebauten Gischt |
+| | `SplashEffectLifeSpan` | 6 s | Laufzeit dieses Actors |
+
+## Konsolenbefehle
+
+Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreibt denselben Text wie `List` ins Log.
+
+| Befehl | Wirkung |
+|---|---|
+| `bcs.LivingWorld.Menu` | Testfenster öffnen oder schließen (auch F10) |
+| `bcs.LivingWorld.Time <0-24>` | Uhrzeit setzen |
+| `bcs.LivingWorld.TimeSpeed <Zahl>` | Tempo der Zeit, 0 hält sie an |
+| `bcs.LivingWorld.Weather <Name>` | `Auto`, `Clear`, `Fair`, `Cloudy`, `Overcast`, `Drizzle`, `Rain`, `Thunder`, `Storm`, `Fog`, `Snow`, `Dust` |
+| `bcs.LivingWorld.Region <Name>` | Schiff an einen von 18 Orten versetzen, ohne Namen kommt die Liste |
+| `bcs.LivingWorld.Birds`, `.Dolphins`, `.Whale [0\|1]` | Tiere rufen, 1 = der Wal springt |
+| `bcs.LivingWorld.Lightning` | Blitz beim Schiff |
+| `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
+| `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
+| `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
+| `bcs.LivingWorld.ShipFoam <0-2>` | Schaum neben dem Rumpf, 0 = aus. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
+| `bcs.LivingWorld.TrailFoam <0-2> [Sekunden] [Zerreißen 0-2]` | Schaumspur hinter dem Heck, 0 = aus. Dazu, wie lange sie zu sehen ist und wie stark das Meer sie zerreißt |
+| `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
+| `bcs.LivingWorld.Wake <0-3> [0-3]` | Schiffswellen nach oben und Verdrängung nach unten, eine Zahl setzt beides, 0 = aus. Schreibt die höchste und tiefste Stelle ins Log |
+| `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
+| `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
+| `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
+| `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
+| `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |
+| `bcs.LivingWorld.List` | Zustand ins Log |
+| `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils seit dem letzten Aufruf ins Log |
+| `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
+| `bcs.LivingWorld.AutoSpawn 0` | Startet nur noch, wenn der Actor im Level steht |
+
+## Wenn etwas nicht stimmt
+
+| Problem | Lösung |
+|---|---|
+| Nichts zu sehen | `bcs.LivingWorld.List`. Fehlen dort Modelle oder Materialien, im Editor *Tools › Lebendige Welt neu aufbauen* |
+| Fenster *Nicht alles konnte gebaut werden* | Text kopieren und an Claude schicken. Er steht auch im Output Log unter `BCS Living World`, der Rest wird trotzdem gebaut |
+| Zu wenig Bilder pro Sekunde | Im Testfenster *Niedrig* oder *Mittel* wählen |
+| Schiff schwimmt neben den Wellen | `bcs.LivingWorld.SeaCheck` und die Ausgabe aufheben |
+| Schiff flackert zwischen hell und dunkel | `r.VolumetricCloud.ShadowMap.SnapToPixelGrid` muss 0 sein. Das Plugin setzt es beim Start, sonst springen die Wolkenschatten weit weg vom Ursprung der Welt |
+| Helle Blöcke im Meer am Horizont bei Dämmerung oder Nacht | `r.Water.SingleLayer.Reflection` muss dann 3 sein. Das Plugin stellt es von Sonnenuntergang bis Sonnenaufgang um, mit Lumen (1) spiegeln sich die Wolken dann in groben Blöcken |
+| Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |
+
+## Bekannte Grenzen
+
+- **Stand der Tests:** In Unreal 5.8 unter Windows gebaut und angesehen. Unter macOS geprüft sind Rechnung, C++ gegen Stubs und Installation, nicht das Bild.
+- **Wasser im Rumpf:** Das eigene Meer kennt keine Aussparung für offene Schiffsrümpfe.
+- **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel in den Einstellungen stehen, siehe [Als Testbuild packen](#als-testbuild-packen).
+- **Häuser und Bäume** haben keine Kollision, sie sind für den Blick vom Schiff gemacht.
+- **Effekte:** Regen, Blitz und Gischt sind eingebaut statt eigene [Blueprint-Actors](../presets/_gemeinsam/effekte.md). Das ist nur für den Prototyp so.
+- **Ton** gibt es keinen.
+
+## Wenn es bleiben soll
+
+```mermaid
+flowchart LR
+    P[Prototyp<br/>BcsLivingWorld] --> A[Himmel und Wetter]
+    P --> B[Meer]
+    P --> C[Orte und Häfen]
+    P --> D[Vegetation]
+    P --> E[Tiere]
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class P,A,B,C,D,E s
+```
+
+Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku. Die Dateien im Plugin sind schon so getrennt, siehe [Technik](lebendige-welt/technik.md#wo-was-liegt).
