@@ -21,12 +21,24 @@ flowchart TD
 
 | Regel | |
 |---|---|
-| welches Erfassungssystem | `DetectionSource`, sonst eines **unter** dem Turm (eigener Sensor), sonst das erste am Actor |
+| welches Erfassungssystem | `DetectionSource`, sonst eines **unter** dem Turm (eigener Sensor), sonst alle am Actor |
 | `SetAimTarget` | nimmt nur Actors aus dieser Liste, sonst `false`. Das Terminal zählt eine Ablehnung nicht als Übergabe |
 | `ClearAimTarget`, `ReturnToRest` | fahren **sofort** in die Ruhelage und bleiben dort, bis ein neues Ziel kommt |
 | Ruhelage | die Stellung der Teile im Blueprint |
 | Offline | nichts bewegt sich |
 | Reichweite | Ziel weiter als `MaxRange`: ignoriert oder nur verfolgt, siehe [Reichweite](reichweite.md) |
+
+### Mehrere Erfassungssysteme am Schiff
+
+Zum Beispiel `Detection` für alles und `CIWSRadar` für das Nahbereichssystem.
+
+| `DetectionSource` am Turm | übergebene Ziele (Terminal, Aufgaben) | Auswahl, der er folgt |
+|---|---|---|
+| Name gesetzt | nur aus diesem | aus diesem |
+| leer, eines unter dem Turm | nur aus dem unter dem Turm | aus dem unter dem Turm |
+| leer, sonst | aus allen am Actor | aus dem ersten in der Komponentenliste des Blueprints |
+
+`bcs.Turret.Targets` zeigt, welche zählen. Soll ein Turm nur auf sein eigenes Erfassungssystem hören, `DetectionSource` setzen.
 
 ## Sperrzonen
 

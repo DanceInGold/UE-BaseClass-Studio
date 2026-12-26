@@ -71,7 +71,7 @@ flowchart LR
 
 | Preset | Verbindung | Einstellen |
 |---|---|---|
-| [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst das erste am Actor |
+| [📡 Erfassungssystem](../detection/README.md) | **Pflicht**: liefert die erlaubten Ziele und die Auswahl | `DetectionSource`, sonst eines unter dem Turm, sonst [alle am Actor](details/ziele-und-ausloesen.md#mehrere-erfassungssysteme-am-schiff) |
 | [🖥️ Terminal](../terminal/README.md) | gibt einen Kontakt per `SetAimTarget`, bekommt jeden Treffer und Fehlschuss zurück (`OnShotReport`). Die [Aufgaben-Warteschlange](../terminal/details/aufgaben-warteschlange.md) löst per `Fire` aus und zählt `Activations` | `bAutoHandOver`, `TurretFilter`, `ShotReportEvent`, `bQueueTriggers` am Terminal |
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, [Steuerung](../terminal_content/details/steuerung.md) richtet es mit der Maus aus, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
 | [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass`, ohne beides `AIHitDamage`, wenn eine Seite zur [Gegner-KI](details/ki.md) gehört |
@@ -144,7 +144,7 @@ Gesperrt: *Auf Ziel ausrichten* und *Ziele finden*, das Turmsystem nimmt seine Z
 | `bcs.Turret.Sockets` | Meshes unter der Komponente, jeder Socket mit Typ, Effekt, Drehtempo, gefunden ja/nein |
 | `bcs.Turret.SocketAxes [Blender\|Unreal\|Custom]` | Socket-Achsen loggen oder umschalten, pro Socket vorn und oben auf dem Mesh |
 | `bcs.Turret.Physics [neutral]` | pro Turm-Mesh welded, simuliert, Kollision, Masse des Schiffs / sofort physikneutral |
-| `bcs.Turret.Targets` | welches Erfassungssystem, welche Actors erlaubt |
+| `bcs.Turret.Targets` | welche Erfassungssysteme, wessen Auswahl zählt, welche Actors erlaubt |
 | `bcs.Turret.AI <0\|1>` | Turm im Spiel der KI geben oder wieder nehmen |
 | `bcs.Turret.Aim <Name>` / `.AimClear` / `.Rest` | auf erfassten Actor ausrichten / frei, sofort Ruhelage |
 | `bcs.Turret.Fire` / `.Reload` | einmal auslösen (sonst der Grund) / nachladen |

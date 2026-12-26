@@ -15,6 +15,7 @@ Erst `bcs.Turret.Sockets` und `bcs.Turret.Targets`, die zeigen die meisten Ursac
 | Nickachse kippt ganz nach oben oder unten, während der Turm sich zu einem Ziel hinter ihm dreht | behoben ab `tu_core` v8: die Höhe wird über der Turmebene gerechnet, nicht in der Nickebene. Klasse neu erzeugen |
 | Schiff ruckelt oder driftet, wenn der Turm dreht | Turmteile nicht physikneutral. `bcs.Turret.Physics` zeigt `can move the actor`, siehe [Physik](physik.md) |
 | `bcs.Turret.Aim` lehnt ab | Actor nicht in der Liste des Erfassungssystems. `bcs.Turret.Targets` zeigt die erlaubten |
+| im Editor geht es, im gepackten Spiel steht bei den Aufgaben `no turret system takes the entry` | mehrere Erfassungssysteme am Schiff und `DetectionSource` leer. Behoben ab `tu_core` v19, Klasse neu erzeugen. Ältere Klassen: `DetectionSource` am Turm setzen, siehe [Mehrere Erfassungssysteme](ziele-und-ausloesen.md#mehrere-erfassungssysteme-am-schiff) |
 | löst nicht aus | `bcs.Turret.Fire` nennt den Grund: Rate, offline, Munition, Hitze, außer Reichweite, Sperrzone, nicht ausgerichtet |
 | reagiert nicht auf ein erfasstes Ziel | weiter als `MaxRange`. `bcs.Turret.Range` zeigt Entfernung und *in range*, `bcs.Turret.Range 0` hebt die Grenze auf |
 | Nickachse zeigt zu hoch, Geschosse fliegen zu weit | Projektil schneller als `GetLaunchSpeed()`, oder ohne Schwerkraft: `RangeElevation` auf *Direct*. Siehe [Reichweite](reichweite.md) |

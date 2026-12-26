@@ -44,6 +44,8 @@ public:
 	bool HasAuthority() const { return true; }
 	bool ActorHasTag(FName) const { return false; }
 	TArray<FName> Tags;
+	/** Reihenfolge wie in der Komponentenliste des Blueprints. */
+	TArray<TObjectPtr<UActorComponent>> BlueprintCreatedComponents;
 	template <typename T>
 	T* FindComponentByClass() const
 	{
