@@ -1207,6 +1207,24 @@ describe('Mehrere Erfassungssysteme am Actor (tu_core)', () => {
   });
 });
 
+describe('Komponenten in der Reihenfolge des Blueprints (BcsTerminal)', () => {
+  it('ist in allen Bausteinen gleich, damit sie sich eine Definition teilen', () => {
+    const codes = ['ai_core', 'fx_value', 'sp_core', 'tc_core', 'tm_core'].map(
+      (id) => JSON.stringify(catalog.featureById.get(id)).match(/inline TArray<UObject\*> GetSources.*?FindField\(/)?.[0],
+    );
+    expect(codes[0]).toContain('for (UActorComponent* Component : Actor->BlueprintCreatedComponents)');
+    expect(new Set(codes).size).toBe(1);
+  });
+
+  it('das eigene Schiff hat Vorrang vor anderen Actors mit demselben TargetActorTag', () => {
+    const r = generateProject(catalog, project(createClass(catalog, 'terminal', 'TerminalWidget')));
+    const cpp = r.files.find((f) => f.path.endsWith('TerminalWidgetBase.cpp'))!.content;
+    const find = cpp.slice(cpp.indexOf('::ResolveTaggedActor()\n{'));
+    expect(find.indexOf('OwnPawn->ActorHasTag(TargetActorTag)')).toBeGreaterThan(0);
+    expect(find.indexOf('OwnPawn->ActorHasTag(TargetActorTag)')).toBeLessThan(find.indexOf('TActorIterator<AActor>'));
+  });
+});
+
 describe('Physikneutrale Turmteile (tu_core)', () => {
   const gen = (change: (s: ReturnType<typeof createClass>) => ReturnType<typeof createClass> = (s) => s) => {
     const spec = change(createClass(catalog, 'turret', 'TurretComponent'));

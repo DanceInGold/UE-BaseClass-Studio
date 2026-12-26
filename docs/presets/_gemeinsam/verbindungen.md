@@ -38,8 +38,8 @@ flowchart LR
 | Erfassungssystem | Terminal, Kontaktkarte | `DetectedActors` | `ContactListField` (Standard „DetectedActors“) |
 | Terminal | Erfassungssystem | gewählter Kontakt | `bSyncDetection` (an) |
 | Terminal | Turmsystem | Ziel per `SetAimTarget` | `bAutoHandOver` (an), `TurretFilter`. Der Turm nimmt nur Kontakte aus seiner Liste |
-| Terminal | Schiff | welches Schiff angezeigt wird | `TargetActor`, sonst `TargetActorTag`, sonst eigener Pawn. Bildschirm im Schiff: `SetTerminalActor(Self)` |
-| Terminal | Inhalte | Komponenten des Schiffs | pro Inhalt `Source` als Namensfilter, z. B. `Front` |
+| Terminal | Schiff | welches Schiff angezeigt wird | `TargetActor`, sonst `TargetActorTag` (eigener Pawn mit dem Tag zuerst), sonst eigener Pawn. Bildschirm im Schiff: `SetTerminalActor(Self)` |
+| Terminal | Inhalte | Komponenten des Schiffs | pro Inhalt `Source` als Namensfilter, z. B. `Front`. Leer: die erste passende Komponente in der Reihenfolge des Blueprints, im Editor und im gepackten Spiel dieselbe |
 | Schiffsbewegung, Drohnenkamera, Lebenspunkte | HELM | Kurs, Fahrt, Ruder, Krängung, Drohne, Zustand | nichts nötig. Andere Feldnamen unter *Helm › Erweitert* |
 | alle Systeme | Live-Status | `bOnline`, `HealthRatio`, `Heat`, `bDead` | `DamagedBelow`, Feldnamen am Inhalt |
 | jede Klasse mit Ausgaben | Werteliste | jede Ausgabe, z. B. `Ammo`, `Heat` | `Rows` am Inhalt, Wert aus dem Dropdown |

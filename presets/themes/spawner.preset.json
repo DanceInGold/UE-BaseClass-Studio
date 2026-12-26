@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "spawner",
   "label": "Spawner für Actors",
   "beschreibung": "Lässt Actors erscheinen, zum Beispiel feindliche Schiffe auf See: welche Klassen, wie viele mindestens und höchstens, in welcher Entfernung. Ausgelöst durch eine Zone der Weltkarte, den Spielstart, ein eigenes Event oder die Konsole. Mit dem Weltsystem nie an Land oder am Strand. Räumt auf, wenn die Zone verlassen wird oder etwas zu weit weg ist. Einfach ins Level setzen, mehrere Spawner nebeneinander sind möglich.",
