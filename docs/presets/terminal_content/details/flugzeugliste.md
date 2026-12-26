@@ -63,6 +63,7 @@ flowchart LR
 | Ich will … | Einstellung | Wo |
 |---|---|---|
 | auch geparkte und gelandete Flugzeuge | `bOnlyActive` (an) aus | *Aircraft List* |
+| nur bestimmte Flugzeug-Blueprints | *Only These Actors (Classes)* im Fenster-Eintrag ([mehr](nur-diese-actors.md)) | Terminal › *Windows* |
 | neue Flugzeuge schneller finden | `AircraftScanInterval` (0,5 s) | *Aircraft List* |
 | breitere Liste | `ListShare` (0,45) | *Aircraft List* |
 | Auswahl auch für das ganze Terminal | `bSelectOnTerminal` (aus) an. Das Terminal gibt sie dann wie einen Kontakt weiter, auch ans [Turmsystem](../../terminal/details/kontakt-uebergabe.md) | *Aircraft List* |
@@ -122,4 +123,5 @@ Am Flugzeug selbst liefert `GetFlightStatus` dieselben Daten.
 | *No active aircraft*, obwohl eins dasteht | es fliegt nicht. `bcs.Aircraft.List` zeigt die Phase, `bOnlyActive` aus zeigt es trotzdem |
 | Start und Ziel sind *-*, Name ist der Actor-Name | Flugzeugklasse ist älter als die Liste (`class reports only its phase` im Log): neu schreiben und bauen |
 | Liste auf einem Client leer | Phase und Flugplan werden nicht repliziert, vollständig nur im Einzelspieler und auf dem Listen-Server |
+| ein bestimmtes Flugzeug fehlt | *Only These Actors* lässt es weg. `bcs.TerminalAircraft.OnlyActors` zeigt die Grenze, `clear` hebt sie auf |
 | Klick reagiert nicht | am Terminal-Platz erst mit *Alt* den [Mauszeiger](../../terminal_station/details/mauszeiger.md) holen |
