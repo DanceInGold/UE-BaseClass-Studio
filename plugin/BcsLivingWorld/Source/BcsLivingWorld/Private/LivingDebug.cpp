@@ -114,6 +114,10 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  Ground below the ship %.1f m, shore %.0f m away."), Ground / 100.0, Shore / 100.0);
 	}
+	else
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  Open sea below the ship."));
+	}
 	LogNinja();
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{

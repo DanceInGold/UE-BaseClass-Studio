@@ -12,4 +12,6 @@ public:
 	float CloudShadowOnAtmosphereStrength = 1.0f;
 	float CloudShadowExtent = 150.0f;
 	void SetAtmosphereSunLight(bool bNewValue) {}
+	float VolumetricScatteringIntensity = 1.f;
+	void SetVolumetricScatteringIntensity(float NewIntensity) {}
 };

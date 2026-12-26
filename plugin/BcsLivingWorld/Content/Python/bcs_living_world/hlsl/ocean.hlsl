@@ -144,7 +144,7 @@ Rough = lerp(clamp(sqrt(Spread) * 0.62, 0.045, 0.40), 0.75, Coverage);
 // Thin crests let more light through and look greener
 float Crest = saturate(Height / max(sqrt(HeightAll) * 2.6, 20.0));
 float Trough = saturate(-Height / max(sqrt(HeightAll) * 2.6, 20.0));
-Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount + 0.8 * Track * (0.7 + 0.6 * Patch) + 0.6 * Arm * saturate(Arm + 0.5);
+Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount + 0.8 * Track * (0.7 + 0.6 * Patch) + 0.6 * pow(WakeLook.y / 1.7, 1.6) * Arm * saturate(Arm + 0.5);
 float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4, 0).b * Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 4.3 - Slope * 0.4 + Time * 0.013, 0).b;
 Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
 // The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before

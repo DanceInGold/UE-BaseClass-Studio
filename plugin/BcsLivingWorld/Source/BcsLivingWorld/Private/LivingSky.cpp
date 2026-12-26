@@ -428,6 +428,11 @@ void ABcsLivingWorldActor::UpdateLights()
 		{
 			// Without a moon this light is only for the ship. The air and the clouds would glow in it
 			Moon->SetAtmosphereSunLight(Moonlight > Least);
+			const float InFog = Moonlight > Least ? 1.f : 0.06f;
+			if (!FMath::IsNearlyEqual(Moon->VolumetricScatteringIntensity, InFog))
+			{
+				Moon->SetVolumetricScatteringIntensity(InFog);
+			}
 			Aim(Moon, Moonlight > Least ? Sky.Moon : BcsLiving::FVec3{ 0.35, 0.45, 0.82 });
 			if (FMath::Abs(Moon->Intensity - Strength) > Strength * 0.02)
 			{
@@ -542,7 +547,7 @@ void ABcsLivingWorldActor::UpdateFog()
 	const double Dim = BcsLiving::Mix(0.85, 0.25, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
 	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.5f, 1.0f, 0.6f) * static_cast<float>(Dim), static_cast<float>(Gray));
 	// The same faint glow of the air as in the sky, so that the horizon is no black wall in a night without a moon
-	const double Glow = 0.0002 * SunIntensity * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) * (1.0 - 0.4 * Gray);
+	const double Glow = 0.0002 * SunIntensity * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) * (1.0 - 0.4 * Gray) * (1.0 - 0.75 * Weather.Fog);
 	if (FMath::Abs(Glow - LastGlow) > 0.00001 * SunIntensity)
 	{
 		LastGlow = Glow;
@@ -628,18 +633,20 @@ void ABcsLivingWorldActor::UpdateGrading()
 	const double Night = 1.0 - BcsLiving::Smooth(-10.0, -1.0, Sky.SunHeight);
 	const double Golden = BcsLiving::Smooth(-6.0, 1.0, Sky.SunHeight) * (1.0 - BcsLiving::Smooth(4.0, 16.0, Sky.SunHeight)) * (1.0 - 0.7 * Gray);
 	const double Dust = BcsLiving::Smooth(0.5, 1.0, Weather.Haze) * (1.0 - Gray);
+	// With the sun just below the horizon the atmosphere of the engine turns more purple than a real one
+	const double Dusk = BcsLiving::Smooth(-10.0, -4.0, Sky.SunHeight) * (1.0 - BcsLiving::Smooth(-1.0, 3.0, Sky.SunHeight));
 
 	FPostProcessSettings& S = Grading->Settings;
 	S.bOverride_WhiteTemp = true;
 	S.WhiteTemp = static_cast<float>(6500.0 + Look.Warmth * (1.0 - 0.6 * Night) - 260.0 * Gray - 200.0 * Rough - 520.0 * Night + 320.0 * Golden + 500.0 * Dust);
 	S.bOverride_ColorSaturation = true;
-	const double Saturation = Look.Saturation * (1.0 - 0.2 * Gray) * (1.0 - 0.3 * Rough) * (1.0 - 0.2 * Night) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.07 * Golden);
+	const double Saturation = Look.Saturation * (1.0 - 0.2 * Gray) * (1.0 - 0.3 * Rough) * (1.0 - 0.2 * Night) * (1.0 - 0.25 * Dusk) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.07 * Golden);
 	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Saturation);
 	S.bOverride_ColorContrast = true;
 	S.ColorContrast = FVector4(1.0, 1.0, 1.0, Look.Contrast * (1.0 + 0.05 * Rough) * (1.0 - 0.05 * Weather.Fog));
 	S.bOverride_ColorGain = true;
 	const FVector Storm = FMath::Lerp(Look.Gain, FVector(0.96, 1.0, 1.01), Rough);
-	S.ColorGain = FVector4(Storm.X, Storm.Y, Storm.Z, 1.0);
+	S.ColorGain = FVector4(Storm.X * (1.0 - 0.04 * Dusk), Storm.Y * (1.0 + 0.03 * Dusk), Storm.Z * (1.0 - 0.03 * Dusk), 1.0);
 	S.bOverride_ColorSaturationShadows = true;
 	S.ColorSaturationShadows = FVector4(1.0, 1.0, 1.0, 1.0 - 0.1 * Gray);
 	S.bOverride_VignetteIntensity = true;
