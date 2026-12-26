@@ -12,10 +12,11 @@ float Texel = Shift.z;
 float2 At = Uv + Shift.xy;
 float2 Q = Uv / Texel * Eddy.z + Eddy.xy;
 // The sea tears the foam apart: some places lose it fast, others keep it long, so holes open and grow until only patches and threads are left. The holes
-// belong to the water. Three sizes, none of them a multiple of another, so the trail never repeats itself
+// belong to the water. Three sizes, none of them a multiple of another, so the trail never repeats itself,
+// and most of them smaller than the trail is wide, or they would cut it into pieces
 float2 W = float2(dot(Q, Tear.xy) * Tear.z, dot(Q, float2(-Tear.y, Tear.x)));
-float Hole = Texture2DSampleLevel(Foam, FoamSampler, W * 0.83 + 0.13, 1.0).a * 0.36 + Texture2DSampleLevel(Foam, FoamSampler, W * float2(2.17, -2.17) + 0.57, 1.0).a * 0.36
-	+ Texture2DSampleLevel(Foam, FoamSampler, W * 5.9 + 0.29, 1.0).a * 0.28;
+float Hole = Texture2DSampleLevel(Foam, FoamSampler, W * 1.57 + 0.13, 1.0).a * 0.14 + Texture2DSampleLevel(Foam, FoamSampler, W * float2(3.7, -3.7) + 0.57, 2.0).a * 0.48
+	+ Texture2DSampleLevel(Foam, FoamSampler, W * 8.3 + 0.29, 3.0).a * 0.38;
 Hole = smoothstep(0.30, 0.66, Hole);
 float Old = 0.0;
 if (Shift.w < 0.5 && min(At.x, At.y) > Texel && max(At.x, At.y) < 1.0 - Texel)
@@ -35,7 +36,7 @@ if (Shift.w < 0.5 && min(At.x, At.y) > Texel && max(At.x, At.y) < 1.0 - Texel)
 	Old += max(Most - Old, 0.0) * min(Life.w * Most * lerp(1.0, 2.0 - 2.0 * Hole, Tear.w), 0.5);
 	Old = lerp(Old, Around, 0.15 * Life.w);
 	// Fresh white water calms down soon, the threads that are left stay much longer
-	Old = max(min(Old, lerp(0.55, Old, Life.y)) - Life.z * lerp(1.0, lerp(0.35, 3.2, Hole * Hole), Tear.w), 0.0);
+	Old = max(min(Old, lerp(0.55, Old, Life.y)) - Life.z * lerp(1.0, lerp(0.35, 2.6, Hole * Hole), Tear.w), 0.0);
 }
 float2 L = Body.Local(Uv / Texel, Hull) * HullLook.x;
 float Along = (L.x - HullLook.z) / (HullLook.w - HullLook.z);

@@ -100,7 +100,7 @@ Zwei Systeme, die nichts voneinander wissen. Jedes malt seinen Schaum in ein eig
 | | Rumpfschaum | Spur |
 |---|---|---|
 | Wo er entsteht | neben dem Rumpf, zum Heck hin breiter | direkt hinter dem Heck |
-| Wie lange er bleibt | etwa 10 s | 80 s bei ruhigem Meer (`TrailTime`), im Sturm etwa halb so lange |
+| Wie lange er bleibt | etwa 10 s | 80 s bei ruhigem Meer (`TrailTime`), im Sturm etwa ein Drittel kürzer |
 | Größe des Bilds | 2,5-mal die Länge des Schiffs, 60 bis 600 m | 8-mal die Länge des Schiffs, 200 bis 1400 m |
 | Stärke | `ShipFoam` | `TrailFoam` |
 | Im Stand | kein neuer | kein neuer |
@@ -135,9 +135,9 @@ Manche Stellen im Wasser verlieren ihren Schaum schnell, andere behalten ihn lan
 
 | Meer | Löcher | Form | Dauer der Spur |
 |---|---|---|---|
-| ruhig | erst im alten Teil | rundlich | 80 s |
-| windig | ab der Mitte | länglich in Windrichtung | dazwischen |
-| Sturm | kurz hinter dem Heck | Streifen in Windrichtung, auf den Wellenkämmen dichter | etwa 45 s |
+| ruhig | erst im alten Teil | am Ende einzelne Fäden | 80 s |
+| windig | ab der Mitte | fleckig, aber zusammenhängend | dazwischen |
+| Sturm | kurz hinter dem Heck | Flecken und Fäden, leicht in Windrichtung gezogen, auf den Wellenkämmen dichter | etwa 55 s |
 
 Wie rau das Meer ist, rechnet `BcsLiving::Tearing` aus Wellenhöhe, Wind und Regen, von 0 bis 1. `FoamTearing` macht es schwächer oder stärker.
 

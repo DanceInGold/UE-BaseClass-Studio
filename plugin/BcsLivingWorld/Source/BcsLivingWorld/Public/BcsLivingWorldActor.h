@@ -380,7 +380,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
 	float TrailFoam = 1.f;
 
-	/** The trail can be seen for this long on calm water, so its length follows from the speed of the ship. In a storm it is about half. */
+	/** The trail can be seen for this long on calm water, so its length follows from the speed of the ship. In a storm it is about a third less. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="5", ClampMax="600", Units="s"))
 	float TrailTime = 80.f;
 

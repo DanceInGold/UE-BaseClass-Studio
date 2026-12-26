@@ -150,7 +150,7 @@ int main()
 	Check(Tearing(0.3, 4.0, 0.0) < 0.05 && Tearing(5.0, 21.0, 0.8) > 0.95, "Ruhige See lässt Schaum ganz, Sturm zerreißt ihn", Tearing(0.3, 4.0, 0.0));
 	Check(Tearing(1.5, 10.0, 0.0) > 0.15 && Tearing(1.5, 10.0, 0.0) < 0.6, "Dazwischen geht es allmählich", Tearing(1.5, 10.0, 0.0));
 	const double Rough = Lasts(TrailFoam(770.0, 900.0, 80.0, 1.0));
-	Check(Rough > Trail * 0.3 && Rough < Trail * 0.7, "Im Sturm hält die Spur etwa halb so lange", Rough);
+	Check(Rough > Trail * 0.5 && Rough < Trail * 0.8, "Im Sturm hält die Spur kürzer, aber nicht nur einen Augenblick", Rough);
 	Check(TrailFoam(770.0, 900.0, 80.0, 1.0).Tear > TrailFoam(770.0, 900.0, 80.0, 0.0).Tear, "Im Sturm mehr Löcher", TrailFoam(770.0, 900.0, 80.0, 1.0).Tear);
 
 	if (Failed == 0)

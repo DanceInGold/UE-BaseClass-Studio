@@ -82,7 +82,7 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
 | *Living World › Ship Foam* | `ShipFoam` | 1 | Schaum neben dem Rumpf, 0 = aus |
 | | `TrailFoam` | 1 | Schaumspur hinter dem Heck, 0 = aus |
-| | `TrailTime` | 80 s | So lange ist die Spur bei ruhigem Meer zu sehen, im Sturm etwa halb so lange |
+| | `TrailTime` | 80 s | So lange ist die Spur bei ruhigem Meer zu sehen, im Sturm etwa ein Drittel kürzer |
 | | `FoamTearing` | 1 | So stark zerreißen Wellen, Wind und Regen den Schaum, 0 = wie bei ruhigem Meer |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |

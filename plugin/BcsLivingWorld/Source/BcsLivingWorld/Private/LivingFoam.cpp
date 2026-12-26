@@ -108,7 +108,7 @@ void ABcsLivingWorldActor::StepFoam(FBcsFoamPicture& Picture, const BcsLiving::F
 	Picture.Material->SetVectorParameterValue(TEXT("Life"), Color(Maker.Strength, FMath::Exp(-Maker.Share * Time), Maker.Loss * Time, Maker.Spread * Time / (3.0 * Cell)));
 	Picture.Material->SetVectorParameterValue(TEXT("Eddy"), Color(BcsLiving::Wrap(Center.X - Picture.Side * 0.5, Noise * 100.0) / Noise, BcsLiving::Wrap(Center.Y - Picture.Side * 0.5, Noise * 100.0) / Noise, Cell / Noise, Maker.Eddies * Time / Cell));
 	// Wind draws the holes out into streaks
-	Picture.Material->SetVectorParameterValue(TEXT("Tear"), Color(FMath::Cos(SeaWindDirection), FMath::Sin(SeaWindDirection), 1.0 / BcsLiving::Mix(1.0, 2.5, Rough), Maker.Tear));
+	Picture.Material->SetVectorParameterValue(TEXT("Tear"), Color(FMath::Cos(SeaWindDirection), FMath::Sin(SeaWindDirection), 1.0 / BcsLiving::Mix(1.0, 1.8, Rough), Maker.Tear));
 	UKismetRenderingLibrary::DrawMaterialToRenderTarget(this, Picture.Next, Picture.Material);
 	Swap(Picture.Now, Picture.Next);
 	Picture.Center = Center;

@@ -160,13 +160,13 @@ if (max(LaceShare.x, TrailPlace.w) > 0.0 && (max(Thrown, Churned) > 0.05 || Brea
 	float Fleck = Texture2DSampleLevel(Foam, FoamSampler, Place * 1.75 + 0.21, max(FoamLevel, 1.0)).a * 0.65 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 0.4375, FoamLevel).a * 0.35;
 	float Torn = lerp(0.5, 1.4, Fleck);
 	// The sea wears the trail out: the older it is, the more it frays, and the waves gather what is left on their crests
-	float Worn = saturate(1.7 - 2.0 * Churned) * lerp(0.6, 1.0, Storm);
-	float Frayed = lerp(Torn, lerp(-0.2, 1.9, Fleck), Worn) * (1.0 + 0.5 * Storm * clamp(Height / max(sqrt(HeightAll) * 1.6, 20.0), -1.0, 1.0));
+	float Worn = saturate(lerp(1.7, 1.9, Storm) - 2.0 * Churned) * lerp(0.6, 1.0, Storm);
+	float Frayed = lerp(Torn, lerp(lerp(-0.35, -0.45, Storm), lerp(2.5, 2.9, Storm), Fleck), Worn) * (1.0 + 0.2 * Storm * clamp(Height / max(sqrt(HeightAll) * 1.6, 20.0), -1.0, 1.0));
 	// None inside of the ship, one could see it from its lower rooms
 	float Out = Lw.Soft(-90.0, -30.0, Side);
-	float2 Both = saturate(float2(max(max(Thrown * Torn, Break * lerp(lerp(0.6, 0.1, Storm), lerp(1.2, 1.5, Storm), Fleck)), 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))), Churned * Frayed)) * Out;
+	float2 Both = saturate(float2(max(max(Thrown * Torn, Break * lerp(lerp(0.6, -0.5, Storm), lerp(1.2, 1.75, Storm), Fleck)), 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))), Churned * Frayed)) * Out;
 	Dense = max(Both.x * min(LaceShare.x, 1.0), Both.y * min(TrailPlace.w, 1.0));
-	float Much = LaceLook.x * max(pow(Both.x, LaceLook.y) * LaceShare.x, pow(Both.y, LaceLook.y) * TrailPlace.w * lerp(1.0, 0.35, Worn));
+	float Much = LaceLook.x * max(pow(Both.x, LaceLook.y) * LaceShare.x, pow(Both.y, LaceLook.y) * TrailPlace.w * lerp(1.0, 0.8, Worn));
 	// Of old foam only the threads are left
 	float Sharp = LacePlace.w * (1.0 + Worn * Both.y / (Both.x + Both.y + 0.001));
 	if (Much > 0.02)
