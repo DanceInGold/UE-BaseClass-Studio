@@ -76,13 +76,13 @@ flowchart LR
 | [🪟 Terminal-Inhalt](../terminal_content/README.md) | Kamerasicht zeigt das Bild, [Steuerung](../terminal_content/details/steuerung.md) richtet es mit der Maus aus, Werteliste und Live-Status die Werte | Baustein `cam`, `Source` = Name des Turms |
 | [❤️ Lebenspunkte](../health/README.md) | Treffer mit Unreal-Punktschaden treffen Zonen | `HitDamage` (`tu_shot`) oder `ProjectileClass`, ohne beides `AIHitDamage`, wenn eine Seite zur [Gegner-KI](details/ki.md) gehört |
 | [⚡ Energie](../power/README.md) | Last über die Systembasis | `PowerDraw` |
-| [🧠 KI für Schiffe](../ship_ai/README.md) | gibt dem Turm eines Gegners das Ziel, er löst selbst aus | `bUsedByAI` am Turm |
+| [🧠 KI für Schiffe](../ship_ai/README.md) | gibt dem Turm eines Gegners das Ziel, er löst selbst aus. Ist das Schiff zerstört (`bDead`), steht der Turm still | `bUsedByAI` am Turm |
 
 ## Bausteine
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `SpinBarrels`, `GetSpinSpeed`, `PlaySocketEffect`, `StopEffects`, `GetRunningEffectCount`, `SetEffectFallsBack`, `bUsedByAI`, `SetUsedByAI`, `GetAISystem`, `IsAITargetInSight`, Event `OnAimTargetChanged` |
+| **Teile, Sockets und Ausrichtung** `tu_core` | ✓ | `Sockets`, Knopf *Create Sockets From Meshes*, `SocketAxes`, `SetSocketAxes`, `bPhysicsNeutralParts`, `PartCollision`, `ApplyPartPhysics`, `SetAimTarget`, `ClearAimTarget`, `ReturnToRest`, `SetHingeOpen`, `PlayRecoil`, `SpinBarrels`, `GetSpinSpeed`, `PlaySocketEffect`, `StopEffects`, `GetRunningEffectCount`, `SetEffectFallsBack`, `bUsedByAI`, `SetUsedByAI`, `GetAISystem`, `IsAITargetInSight`, `IsShipDestroyed`, Event `OnAimTargetChanged` |
 | **Auslösen** `tu_fire` | ✓ | `FireRate`, `FirePattern`, `bAutoFire`, `bRequireAim`, Projektil, Hülsen (`CasingMesh` pro Auswurf, `CasingClass`, `CasingEjectDelay`, `CasingCollisionDelay`, `MaxCasings`). `Fire`, `CanFire`, `GetFireBlockReason`, `GetActivationCount` (Ausgabe `Activations`), `EjectCasing`, `GetPendingEjectionCount`, `PlayFireHinges`, Event `OnFired` |
 | **Projektil und Trefferchance** `tu_shot` | ✓ | `ProjectileMesh`, `ProjectileTrailEffect`, `ProjectileMeshEvery`, `ProjectileTrailEvery`, `ProjectileSpeed`, `HitChanceStationary`, `HitChanceMoving`, `SpeedFalloff`, `HitChanceGainPerShot`, `HitEffect`, `MissEffect`, `HitDamage`. `GetHitDamage`, `GetHitChance`, `ComputeHitChance`, `PlayImpactEffect`, `LogShots`, Events `OnShotResolved`, `OnShotReport` |
 | **Munition und Nachladen** `tu_ammo` | ✓ | `MaxAmmo`, `ReloadTime`, `bAutoReload`, Sounds. `Reload` |

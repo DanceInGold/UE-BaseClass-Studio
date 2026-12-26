@@ -57,7 +57,7 @@ flowchart LR
 |---|---|---|
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | **Pflicht** am selben Actor, fährt die Befehle der KI | nichts. Klasse neu schreiben, die KI braucht ihren neuen Stand |
 | [🌍 Weltsystem](../world/README.md) | Küsten, Packeis, Zonen und das Schiff des Spielers als Ziel | nichts, eines im Level reicht. **Ohne** Weltsystem kennt die KI kein Land |
-| [❤️ Lebenspunkte](../health/README.md) | entscheidet über die Flucht, ein zerstörtes Schiff bleibt stehen | nichts, sonst `HealthField`, `DeadField`. Ohne Lebenspunkte flieht es nie |
+| [❤️ Lebenspunkte](../health/README.md) | entscheidet über die Flucht, ein zerstörtes Schiff bleibt stehen, auch seine [Türme](../turret/details/ki.md) | nichts, sonst `HealthField`, `DeadField`. Ohne Lebenspunkte flieht es nie |
 | [🗼 Turmsystem](../turret/README.md) | nimmt sein Ziel von der KI und löst selbst aus | Häkchen `bUsedByAI` am [Turm des Gegners](../turret/details/ki.md) |
 | [📡 Erfassungssystem](../detection/README.md) | seine Auswahl ist das Ziel | `TargetSource`, meist gar nicht nötig |
 | [🎯 Spawner](../spawner/README.md) | lässt die Schiffe erscheinen | `SpawnClasses` am Spawner |

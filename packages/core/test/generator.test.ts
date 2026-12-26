@@ -2161,6 +2161,21 @@ describe('Turmsystem für die Gegner-KI (bUsedByAI)', () => {
     expect(turret.cpp).toContain('Data.MaxRange = GetReach();');
   });
 
+  it('steht still und löst nicht mehr aus, sobald das Schiff zerstört ist', () => {
+    const { h, cpp } = build('turret', 'TurretComponent');
+    const body = (name: string) => cpp.split(`::${name}(`)[1]?.split('\n}\n')[0] ?? '';
+    // Nur Türme der KI, das eigene Schiff behält seine
+    expect(h).toContain('bool IsShipDestroyed() const { return bUsedByAI && bShipDestroyed; }');
+    expect(body('CheckFire')).toMatch(/if \(IsShipDestroyed\(\)\)\s*\{\s*return Fail\(TEXT\("ship destroyed"\)\);/);
+    expect(body('UpdateTarget')).toMatch(/if \(IsShipDestroyed\(\)\)\s*\{[^}]*NewTarget = nullptr;\s*\}\s*CurrentTarget = NewTarget;/);
+    // Eine Reparatur schaltet ihn wieder ein: jede Abfrage fängt neu an
+    expect(body('UpdateShipDestroyed')).toContain('bShipDestroyed = false;');
+    // Der Name kommt aus den Lebenspunkten
+    const field = h.match(/FName DeadField = TEXT\("(\w+)"\)/)?.[1];
+    expect(build('health', 'HealthComponent').cpp).toContain(`Data.${field} = `);
+    expect(build('ship_ai', 'ShipAIComponent').cpp).toMatch(/if \(bShipDead\)\s*\{\s*LoseTarget\(\);/);
+  });
+
   it('geht auch ohne Reichweite und Projektil', () => {
     const { h, cpp } = build('turret', 'TurretComponent', ['tu_range', 'tu_shot']);
     expect(h).toContain('bool bUsedByAI = false;');

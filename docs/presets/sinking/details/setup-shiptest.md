@@ -20,7 +20,7 @@
 | | Gegner | Eigenes Schiff |
 |---|---|---|
 | `WhenSunk` | *Destroy* | *Stay*, sonst verschwindet der Spieler mit |
-| `SwitchOff` | Namen der Türme | nach Geschmack |
+| `SwitchOff` | leer, Türme der KI schalten selbst ab | Namen der Türme, falls sie ausgehen sollen |
 | `SinkDuration` | kürzer, z. B. 60 s | länger, z. B. 180 s |
 | danach | Spawner füllt auf | Event `OnSunk` für den Game-Over-Bildschirm |
 

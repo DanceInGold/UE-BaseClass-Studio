@@ -8,8 +8,6 @@
 
 🟡 Rechnet auf jedem Rechner selbst. Die zufällige Variante kann dort verschieden ausfallen, mit `FixedVariant` ist sie gleich.
 
-> ⚠️ Noch nicht in Unreal getestet. Bitte zuerst mit dem [Setup](details/setup-shiptest.md#3-testen) prüfen.
-
 ## Was es macht
 
 - **Auslöser:** kritische Zone der [Lebenspunkte](../health/README.md) zerstört, ohne weitere Einstellung. Auch per `StartSinking`.
@@ -65,7 +63,7 @@ flowchart LR
 |---|---|---|
 | [❤️ Lebenspunkte](../health/README.md) | `bDead` startet das Sinken, eine Reparatur beendet es | `bCritical` an der Zone, z. B. am Rumpf |
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | wird beim Sinken abgeschaltet, das Schiff läuft aus | nichts nötig |
-| [🗼 Turmsystem](../turret/README.md) | löst beim Sinken nicht mehr aus | Komponentenname in `SwitchOff` |
+| [🗼 Turmsystem](../turret/README.md) | Türme der KI stehen still, sobald das Schiff zerstört ist | beim Gegner nichts nötig ([Turm für die KI](../turret/details/ki.md)). Eigene Türme: Komponentenname in `SwitchOff` |
 | [🎯 Spawner](../spawner/README.md) | sinkende Schiffe zählen nicht mehr als lebend | `WhenSunk` = *Destroy* am Gegner |
 | [✨ Effekt-Komponente](../effect/README.md) | Blasen oder Rauch je nach Fortschritt | Auslöser *Value* mit `bSinking` oder `SinkProgress` |
 
@@ -86,7 +84,7 @@ flowchart LR
 | erst die Explosion, dann sinken | `StartDelay` (0 s) | *Sinking* |
 | nur selbst auslösen | `bSinkOnDeath` aus, dann `StartSinking` | *Sinking* |
 | was danach mit dem Schiff passiert | `WhenSunk` (*Stay*) | *Sinking* |
-| Türme oder anderes abschalten | `SwitchOff` | *Sinking* |
+| eigene Türme oder anderes abschalten | `SwitchOff` | *Sinking* |
 | Reparatur hebt es nicht wieder | `bRefloatOnRepair` aus | *Sinking* |
 | eine Variante öfter, seltener oder nie | `Weight` in `Variants` | *Sinking › Variants* |
 | immer dieselbe Variante | `FixedVariant` | *Sinking › Variants* |
