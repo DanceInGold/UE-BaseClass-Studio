@@ -93,6 +93,25 @@ test('FluidNinja LIVE: nur die nötigen Dateien kommen mit, und nur die gehen wi
   mkdirSync(join(game, 'Content', 'Own'), { recursive: true });
   assert.equal(installNinja(game).state, 'copied');
   assert.equal(installNinja(game).count, 4);
+  // Im Spiel geändert: bleibt beim nächsten Mal so
+  const changed = join(game, 'Content', 'FluidNinjaLive', 'Core', 'NinjaA.uasset');
+  const original = readFileSync(changed);
+  writeFileSync(changed, 'im Spiel geändert');
+  installNinja(game);
+  installNinja(game);
+  assert.equal(readFileSync(changed, 'utf8'), 'im Spiel geändert');
+  writeFileSync(changed, original);
+  // Liegt FluidNinja mehrfach daneben: neuere Engine, dann der höhere Name. Zwei Fassungen werden nie gemischt
+  writeFileSync(join(work, 'Ninja', 'Ninja.uproject'), '{"EngineAssociation":"5.6"}');
+  for (const [name, engine] of [['Ninja2', '5.8'], ['Ninja10', '5.8'], ['Ninja99', '5.4']]) {
+    mkdirSync(join(work, name, 'Content', 'FluidNinjaLive'), { recursive: true });
+    writeFileSync(join(work, name, `${name}.uproject`), JSON.stringify({ EngineAssociation: engine }));
+    writeFileSync(join(work, name, 'Content', 'FluidNinjaLive', 'NinjaLive.uasset'), name);
+  }
+  assert.equal(installNinja(game).count, 1);
+  assert.equal(readFileSync(join(game, 'Content', 'FluidNinjaLive', 'NinjaLive.uasset'), 'utf8'), 'Ninja10');
+  assert.ok(!existsSync(changed));
+  assert.equal(installNinja(game, join(work, 'Ninja')).count, 4);
   assert.ok(existsSync(join(game, 'Content', 'FluidNinjaLive', 'Core', 'NinjaB.ubulk')));
   writeFileSync(join(game, 'Content', 'FluidNinjaLive', 'Core', 'Mine.uasset'), 'mine');
   assert.equal(removeNinja(game), 4);

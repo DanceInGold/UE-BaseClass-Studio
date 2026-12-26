@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
@@ -300,8 +301,8 @@ AActor* ABcsLivingWorldActor::FindVessel(APawn* Pawn) const
 	AActor* Found = Pawn->GetAttachParentActor() ? Carrier(Pawn) : nullptr;
 	if (const ACharacter* Walker = Cast<ACharacter>(Pawn); Walker && !Found)
 	{
-		const UPrimitiveComponent* Floor = Walker->GetMovementBase();
-		Found = Floor ? Carrier(Floor->GetOwner()) : nullptr;
+		const UCharacterMovementComponent* Movement = Walker->GetCharacterMovement();
+		Found = Movement ? Carrier(Movement->CurrentFloor.HitResult.GetActor()) : nullptr;
 	}
 	if (Found)
 	{

@@ -14,7 +14,21 @@ const ASSET = /\.(uasset|umap)$/i;
 const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
 const isNinja = (content) => existsSync(join(content, FOLDER, 'NinjaLive.uasset'));
 
-/** Content-Ordner eines Projekts mit FluidNinja: der genannte oder einer neben dem Spielprojekt. */
+/** Engine-Version eines Projekts als Zahl, 5.8 wird 508. Unbekannt ist 0. */
+function engineOf(dir) {
+  try {
+    const project = readdirSync(dir).find((n) => n.toLowerCase().endsWith('.uproject'));
+    const [, major, minor] = /^(\d+)\.(\d+)/.exec(JSON.parse(readFileSync(join(dir, project), 'utf8')).EngineAssociation);
+    return Number(major) * 100 + Number(minor);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Content-Ordner eines Projekts mit FluidNinja: der genannte oder einer neben dem Spielprojekt.
+ * Liegen dort mehrere, gewinnt die neuere Engine, dann der höhere Name (FluidNinjaLIVE2 vor FluidNinjaLIVE).
+ */
 export function findNinja(projectDir, named) {
   if (named) {
     const dir = ASSET.test(named) || named.toLowerCase().endsWith('.uproject') ? dirname(named) : named;
@@ -27,7 +41,11 @@ export function findNinja(projectDir, named) {
   } catch {
     // Kein Zugriff auf den Ordner darüber
   }
-  return near.map((d) => join(d, 'Content')).find(isNinja);
+  const [best] = near
+    .filter((d) => isNinja(join(d, 'Content')))
+    .map((dir) => ({ dir, engine: engineOf(dir) }))
+    .sort((a, b) => b.engine - a.engine || b.dir.localeCompare(a.dir, 'en', { numeric: true }));
+  return best && join(best.dir, 'Content');
 }
 
 /** Pfade unter /Game, die in einer Asset-Datei stehen. Unreal schreibt sie als Klartext in die Namenstabelle. */
@@ -67,17 +85,27 @@ export function installNinja(project, named) {
   if (existsSync(join(target, FOLDER)) && !existsSync(note)) return { state: 'own' };
   const from = findNinja(project, named);
   if (!from) return { state: existsSync(note) ? 'copied' : 'missing', count: 0, megabytes: 0 };
+  // Aus einem anderen Projekt als beim letzten Mal: nichts von zwei Fassungen mischen
+  const before = existsSync(note) ? JSON.parse(readFileSync(note, 'utf8')) : { from, files: [] };
+  if (before.from !== from) removeNinja(project);
+  const sizes = new Map(before.files);
   const list = collect(from);
   let bytes = 0;
   for (const file of list) {
     const { size, mtimeMs } = statSync(join(from, file));
     bytes += size;
     const to = join(target, file);
-    if (existsSync(to) && statSync(to).size === size && statSync(to).mtimeMs >= mtimeMs) continue;
+    if (existsSync(to)) {
+      const there = statSync(to);
+      const ours = sizes.get(file.split(sep).join('/'));
+      // Im Spielprojekt geändert: bleibt, wie es ist
+      if (ours !== undefined && there.size !== ours) continue;
+      if (there.size === size && there.mtimeMs >= mtimeMs) continue;
+    }
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(from, file), to);
   }
-  writeFileSync(note, `${JSON.stringify({ from, files: list.map((f) => [f.split(sep).join('/'), statSync(join(target, f)).size]) }, null, 1)}\n`);
+  writeFileSync(note, `${JSON.stringify({ from, files: list.map((f) => [f.split(sep).join('/'), statSync(join(from, f)).size]) }, null, 1)}\n`);
   return { state: 'copied', count: list.length, megabytes: bytes / 1048576, from };
 }
 

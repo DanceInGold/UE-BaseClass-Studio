@@ -88,7 +88,7 @@ flowchart LR
 
 | Frage | Antwort |
 |---|---|
-| Wo sucht der Befehl? | In den Nachbarordnern des Spielprojekts nach `Content/FluidNinjaLive`, sonst `--ninja "<Projekt>"` |
+| Wo sucht der Befehl? | In den Nachbarordnern des Spielprojekts nach `Content/FluidNinjaLive`. Bei mehreren gewinnt die neuere Engine, dann der höhere Name. Anders: `--ninja "<Projekt>"` |
 | Was kopiert er? | Nur die Dateien, auf die die benutzten Assets verweisen, etwa 90 MB nach `Content/FluidNinjaLive`. `--remove` nimmt genau diese wieder weg |
 | Liegt FluidNinja schon im Spiel? | Dann benutzt die lebendige Welt diese Fassung und ändert nichts daran |
 | Voraussetzung | *Generate Mesh Distance Fields* in den Projekteinstellungen, daraus liest die Simulation die Form des Schiffs |
