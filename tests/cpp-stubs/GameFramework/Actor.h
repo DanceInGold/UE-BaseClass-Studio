@@ -52,6 +52,7 @@ public:
 		static_assert(std::is_base_of_v<UActorComponent, T>, "GetComponents braucht ein Component");
 	}
 	FBox CalculateComponentsBoundingBoxInLocalSpace(bool bNonColliding = false, bool bIncludeFromChildActors = false) const { return FBox(); }
+	FBox GetComponentsBoundingBox(bool bNonColliding = false, bool bIncludeFromChildActors = false) const { return FBox(); }
 	virtual void EnableInput(class APlayerController* PlayerController) {}
 	TObjectPtr<class UInputComponent> InputComponent;
 	USceneComponent* GetRootComponent() const { return nullptr; }

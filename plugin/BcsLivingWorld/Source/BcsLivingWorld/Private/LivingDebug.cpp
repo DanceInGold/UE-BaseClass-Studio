@@ -108,6 +108,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s"), *Line);
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Sea %s, open water upwind %.0f km. Clouds %s, sky %s, rain %s. Sun %.1f lux."), bSeaVisible ? TEXT("drawn") : TEXT("as in the level"), Fetch, CloudMaterial ? TEXT("ok") : TEXT("missing"), SkyDome ? TEXT("ok") : TEXT("missing"), RainMesh ? TEXT("ok") : TEXT("missing"), SunIntensity);
+	LogNinja();
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{
 		static const TCHAR* const Stages[] = { TEXT("looks for the shore"), TEXT("reads the ground"), TEXT("plans"), TEXT("builds"), TEXT("done"), TEXT("waits for land") };
@@ -427,6 +428,27 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldFoamCommand(TEXT("bcs.Livi
 			{
 				Actor.FoamAmount = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 1.f);
 			}
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldSimulationCommand(TEXT("bcs.LivingWorld.Simulation"), TEXT("FluidNinja LIVE on the sea: strength <0-3>, 0 is off, optional slope, rise and drag [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		// The numbers come first, whatever is left is the filter
+		int32 Numbers = 0;
+		while (Args.IsValidIndex(Numbers) && Args[Numbers].IsNumeric())
+		{
+			++Numbers;
+		}
+		ForEachLivingWorld(Args, Numbers, World, [&Args, Numbers](ABcsLivingWorldActor& Actor)
+		{
+			double Values[4] = { -1.0, -1.0, -1.0, -1.0 };
+			for (int32 Index = 0; Index < FMath::Min(Numbers, 4); ++Index)
+			{
+				Values[Index] = FCString::Atod(*Args[Index]);
+			}
+			Actor.SetSimulation(Values[0], Values[1], Values[2], Values[3]);
+			Actor.LogNinja();
 		});
 	}));
 

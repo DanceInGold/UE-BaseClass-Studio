@@ -7,6 +7,8 @@ import os
 import re
 
 FAILED = re.compile(r'Failed to compile Material')
+# From materials.py: only what comes after this is about the finished material
+FINISHED = re.compile(r'BCS Living World: compiles (M_LW_[A-Za-z]+)')
 NAME = re.compile(r'M_LW_[A-Za-z]+')
 # What Unreal writes in the lines below: the reasons, each on a line of its own
 OTHER_LINE = re.compile(r'^\[[\d.:\-]+\]\[\s*\d+\]')
@@ -18,6 +20,10 @@ def failures(text):
     found = {}
     lines = text.splitlines()
     for index, line in enumerate(lines):
+        finished = FINISHED.search(line)
+        if finished:
+            found.pop(finished.group(1), None)
+            continue
         if not FAILED.search(line):
             continue
         names = NAME.findall(line)

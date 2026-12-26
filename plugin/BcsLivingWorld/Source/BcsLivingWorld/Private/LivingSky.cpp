@@ -28,6 +28,8 @@
 namespace BcsLivingSky
 {
 	constexpr double SkyRadius = 400000000.0;
+	/** The mist on the water and the volumetric fog end here, cm. */
+	constexpr double MistReach = 40000.0;
 	constexpr double MaterialGrid = 102400.0;
 	constexpr int32 CoverCells = 24;
 	constexpr double CoverCell = 150.0;
@@ -196,7 +198,7 @@ void ABcsLivingWorldActor::StartSky()
 	}
 	HeightFog->SetWorldLocation(FVector(HeightFog->GetComponentLocation().X, HeightFog->GetComponentLocation().Y, SeaLevel));
 	HeightFog->bEnableVolumetricFog = true;
-	HeightFog->VolumetricFogDistance = 20000.f;
+	HeightFog->VolumetricFogDistance = static_cast<float>(BcsLivingSky::MistReach);
 	// The atmosphere gives the fog its color, a fixed one would glow at night
 	BcsLivingSky::SetColor(HeightFog, TEXT("FogInscatteringLuminance"), FLinearColor::Black);
 	BcsLivingSky::SetColor(HeightFog, TEXT("DirectionalInscatteringLuminance"), FLinearColor::Black);
@@ -231,6 +233,13 @@ void ABcsLivingWorldActor::StartSky()
 	if (SkyDome)
 	{
 		SkyDome->SetWorldScale3D(FVector(BcsLivingSky::SkyRadius / 100.0));
+	}
+
+	MistMaterial = MakeMaterial(TEXT("M_LW_Mist"));
+	MistMesh = AddMesh(TEXT("SM_LW_Mist"), MistMaterial);
+	if (MistMesh)
+	{
+		MistMesh->SetVisibility(false);
 	}
 
 	RainMaterial = MakeMaterial(TEXT("M_LW_Rain"));
@@ -286,6 +295,10 @@ void ABcsLivingWorldActor::ShowSky(bool bShow)
 	if (Grading)
 	{
 		Grading->bEnabled = bShow;
+	}
+	if (MistMesh && !bShow)
+	{
+		MistMesh->SetVisibility(false);
 	}
 	if (RainMesh && !bShow)
 	{
@@ -492,6 +505,44 @@ void ABcsLivingWorldActor::UpdateFog()
 		HeightFog->SecondFogData.FogHeightOffset = 0.f;
 		HeightFog->MarkRenderStateDirty();
 	}
+}
+
+void ABcsLivingWorldActor::UpdateMist(float DeltaSeconds)
+{
+	if (!MistMesh || !MistMaterial)
+	{
+		return;
+	}
+	// Cool calm mornings, fog that has settled, and spray that heavy rain and storm beat out of the sea
+	const double Calm = 1.0 - BcsLiving::Smooth(3.0, 8.0, Weather.Wind);
+	const double Morning = BcsLiving::Smooth(-8.0, -1.0, Sky.SunHeight) * (1.0 - BcsLiving::Smooth(6.0, 16.0, Sky.SunHeight)) * (Sky.SolarHour < 12.0 ? 1.0 : 0.35);
+	const double Spray = FMath::Max(0.45 * BcsLiving::Smooth(0.35, 1.0, Weather.Rain), 0.6 * BcsLiving::Smooth(15.0, 24.0, Weather.Wind));
+	const double Amount = SeaMist * FMath::Max3(0.8 * Weather.Fog, 0.55 * Morning * Calm, Spray);
+	const bool bVisible = bSeaVisible && Amount > 0.02 && CameraLocation.Z > SeaLevel - 100.0;
+	if (MistMesh->IsVisible() != bVisible)
+	{
+		MistMesh->SetVisibility(bVisible);
+	}
+	if (!bVisible)
+	{
+		return;
+	}
+	const FVector2D Wind(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection));
+	MistShift += Wind * (Weather.Wind * 45.0 + 15.0) * DeltaSeconds;
+	const double Reach = BcsLivingSky::MistReach;
+	const double Rise = BcsLiving::Mix(260.0, 900.0, FMath::Max(Weather.Fog, BcsLiving::Smooth(10.0, 24.0, Weather.Wind)));
+	MistMesh->SetWorldLocation(FVector(CameraLocation.X, CameraLocation.Y, SeaLevel - 300.0));
+	MistMesh->SetWorldScale3D(FVector(Reach / 50.0, Reach / 50.0, (Rise * 5.0 + 300.0) / 100.0));
+	const FVector Origin = GetMaterialOrigin();
+	SetMaterialOrigin(*MistMaterial, Origin);
+	// The pattern repeats after 40 m, the wide banks after about 190 m. 100 of the small ones are 21 of the wide ones
+	const double Tile = 4000.0;
+	const double Loop = Tile * 100.0;
+	MistMaterial->SetVectorParameterValue(TEXT("MistPlace"), FLinearColor(
+		static_cast<float>(BcsLiving::Wrap(Origin.X - MistShift.X, Loop) / Tile), static_cast<float>(BcsLiving::Wrap(Origin.Y - MistShift.Y, Loop) / Tile),
+		static_cast<float>(BcsLiving::Wrap(GetWorld()->GetTimeSeconds() * 0.02, 10.0)), static_cast<float>(1.0 / Tile)));
+	MistMaterial->SetVectorParameterValue(TEXT("MistEye"), FLinearColor(CameraLocation - Origin));
+	MistMaterial->SetVectorParameterValue(TEXT("MistState"), FLinearColor(static_cast<float>(0.05 * Amount), static_cast<float>(Rise), static_cast<float>(BcsLiving::Mix(0.75, 0.35, Weather.Fog)), static_cast<float>(Reach)));
 }
 
 void ABcsLivingWorldActor::UpdateGrading()

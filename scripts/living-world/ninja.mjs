@@ -7,7 +7,7 @@ import { dirname, join, relative, sep } from 'node:path';
 
 export const FOLDER = 'FluidNinjaLive';
 /** Was die lebendige Welt direkt lädt (LivingNinja.cpp). Alles Weitere ergibt sich aus den Verweisen in den Dateien. */
-export const WANTED = ['NinjaLive', 'NinjaLiveComponent', 'NS_PASSIVE_Rain_Translucent', 'MI_FVOL_PASSIVE_SeaFog_Stormy', 'MI_FVOL_PASSIVE_BOX_SeaFog1', 'MP_NinjaMaterialParamCollection01'];
+export const WANTED = ['NinjaLive', 'NinjaLiveComponent', 'NS_PASSIVE_Rain_Translucent', 'MI_FVOL_PASSIVE_SeaFog_Stormy', 'SurfaceAlignedVolumes', 'MP_NinjaMaterialParamCollection01'];
 const NOTE = '.bcs-living-world.json';
 const ASSET = /\.(uasset|umap)$/i;
 

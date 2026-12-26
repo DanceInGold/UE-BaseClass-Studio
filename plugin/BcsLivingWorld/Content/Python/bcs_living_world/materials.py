@@ -5,6 +5,9 @@ import unreal
 
 HLSL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hlsl')
 LIB = unreal.MaterialEditingLibrary
+# These only work if the node or the material hears about them
+QUIET = getattr(getattr(unreal, 'PropertyAccessChangeNotifyMode', None), 'NEVER', None)
+LOUD = ('additional_outputs', 'shading_model')
 SIZES = {1: 'CMOT_FLOAT1', 2: 'CMOT_FLOAT2', 3: 'CMOT_FLOAT3', 4: 'CMOT_FLOAT4'}
 
 
@@ -35,7 +38,11 @@ class Graph(object):
         names = [names] if isinstance(names, str) else names
         for name in names:
             try:
-                target.set_editor_property(name, value)
+                if QUIET is not None and self.variant == 0 and name not in LOUD:
+                    # Every notice would translate the half finished material once more, that takes minutes
+                    target.set_editor_property(name, value, QUIET)
+                else:
+                    target.set_editor_property(name, value)
                 return True
             except Exception:
                 continue
@@ -327,6 +334,16 @@ def cloud(g):
         g.setp(advanced, names, value)
 
 
+def mist(g):
+    g.settings(material_domain=_enum('MaterialDomain', 'MD_VOLUME'), blend_mode=_enum('BlendMode', 'BLEND_ADDITIVE'))
+    made = g.custom(['mist'], [
+        ('P', g.near_origin()), ('Eye', g.vector('MistEye', size=3)), ('Place', g.vector('MistPlace', (0.0, 0.0, 0.0, 0.00025))), ('State', g.vector('MistState', (0.0, 300.0, 0.5, 40000.0))),
+        ('Detail', g.texture('T_LW_CloudDetail', True)), ('SimPlace', g.vector('SimPlace')), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPush', g.scalar('SimPush', 0.0)),
+    ], 1, [('White', 1)])
+    g.out(made[''], 'MP_SUBSURFACE_COLOR')
+    g.out(made['White'], 'MP_BASE_COLOR')
+
+
 def sky(g):
     g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_UNLIT'), is_sky=True, two_sided=True)
     away = g.node('Multiply', const_b=-1.0)
@@ -402,7 +419,7 @@ def bolt(g):
 
 
 MAKERS = [
-    ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky),
+    ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
     ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 
@@ -414,6 +431,8 @@ def make(name, maker, folder, textures, variants=(0, 1)):
         try:
             graph = Graph(name, folder, textures, variant)
             maker(graph)
+            # What the log said about this material before is about a half finished one, see watch.py
+            unreal.log('BCS Living World: compiles {}'.format(name))
             errors = LIB.recompile_material(graph.material)
             problems = graph.problems + ['{}: {}'.format(name, error) for error in (errors or [])]
         except Exception as error:

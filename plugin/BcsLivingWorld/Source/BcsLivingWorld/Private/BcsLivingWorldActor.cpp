@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -185,6 +186,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ToggleMenu();
 	}
+	StopNinja();
 	ShowSea(false);
 	ClearLand();
 	ClearAnimals();
@@ -210,10 +212,12 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	UpdateLights();
 	UpdateClouds(DeltaSeconds);
 	UpdateFog();
+	UpdateMist(DeltaSeconds);
 	UpdateGrading();
 	UpdateLightning();
 	UpdateRain(DeltaSeconds);
 	UpdateSea(DeltaSeconds);
+	UpdateNinja();
 	UpdateForests();
 	UpdateTowns();
 	UpdateBoats(DeltaSeconds);
@@ -268,6 +272,43 @@ void ABcsLivingWorldActor::FindWorldSystem()
 	}
 }
 
+AActor* ABcsLivingWorldActor::FindVessel(APawn* Pawn) const
+{
+	// On foot the ship is what the player stands on or is attached to, up to the actor that carries everything
+	const auto Carrier = [](AActor* Actor) -> AActor*
+	{
+		while (Actor && Actor->GetAttachParentActor())
+		{
+			Actor = Actor->GetAttachParentActor();
+		}
+		const USceneComponent* Root = Actor ? Actor->GetRootComponent() : nullptr;
+		if (!Root || Root->Mobility != EComponentMobility::Movable)
+		{
+			return nullptr;
+		}
+		const FVector Half = Actor->GetComponentsBoundingBox(true).GetExtent();
+		const double Size = FMath::Max(Half.X, Half.Y);
+		return Size > 300.0 && Size < 40000.0 ? Actor : nullptr;
+	};
+	if (!Pawn)
+	{
+		return Ship.Get();
+	}
+	AActor* Found = Pawn->GetAttachParentActor() ? Carrier(Pawn) : nullptr;
+	if (const ACharacter* Walker = Cast<ACharacter>(Pawn); Walker && !Found)
+	{
+		const UPrimitiveComponent* Floor = Walker->GetMovementBase();
+		Found = Floor ? Carrier(Floor->GetOwner()) : nullptr;
+	}
+	if (Found)
+	{
+		return Found;
+	}
+	// In the air for a moment, or with a drone: the ship from before is still the ship
+	AActor* Before = Ship.Get();
+	return Before && FVector::DistSquared(Before->GetActorLocation(), Pawn->GetActorLocation()) < FMath::Square(200000.0) ? Before : Pawn;
+}
+
 void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 {
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
@@ -279,7 +320,7 @@ void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 	AActor* Found = AskForShip();
 	if (!Found && Player)
 	{
-		Found = Player->GetPawn();
+		Found = FindVessel(Player->GetPawn());
 	}
 	const FVector Before = ShipLocation;
 	const bool bSame = Found && Found == Ship.Get();

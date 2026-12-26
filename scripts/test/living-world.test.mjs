@@ -103,7 +103,7 @@ test('FluidNinja LIVE: nur die nötigen Dateien kommen mit, und nur die gehen wi
 });
 
 test('FluidNinja LIVE: was der C++-Teil lädt, wird auch kopiert, und nichts davon liegt im Repo', () => {
-  for (const [, name] of code.matchAll(/NinjaAsset\(TEXT\("[\w/]*?(\w+)"\)/g)) assert.ok(WANTED.includes(name), name);
+  for (const [, name] of code.matchAll(/Ninja(?:Asset|Class)\(TEXT\("[\w/]*?(\w+)"\)/g)) assert.ok(WANTED.includes(name), name);
   const tracked = spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n');
   assert.deepEqual(tracked.filter((f) => /\.(uasset|umap)$/i.test(f) && /ninja/i.test(f)), []);
 });
@@ -121,6 +121,9 @@ test('Fehler beim Übersetzen der Materialien werden im Log des Editors gefunden
   const python3 = ['python3', 'python'].find((c) => spawnSync(c, ['--version']).status === 0);
   if (!python3) return t.skip('kein Python');
   const log = [
+    '[2026.12.25-23.19.58:001][  0]LogMaterial: Warning: Failed to compile Material /BcsLivingWorld/Generated/Materials/M_LW_Cloud.M_LW_Cloud for platform PCD3D_SM6',
+    '\t(Node Abs) Missing Abs input',
+    '[2026.12.25-23.19.59:001][  0]LogPython: BCS Living World: compiles M_LW_Cloud',
     '[2026.12.25-23.20.01:123][  0]LogMaterial: Warning: [AssetLog] C:\\Spiel\\M_LW_Ocean.uasset: Failed to compile Material for platform PCD3D_SM6, Default Material will be used in game.',
     "\t/Engine/Generated/Material.ush(3120,5-22):  error X3004: undeclared identifier 'Foo'",
     '[2026.12.25-23.20.02:123][  1]LogTemp: something else',

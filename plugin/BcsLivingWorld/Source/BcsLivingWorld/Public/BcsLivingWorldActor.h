@@ -12,6 +12,8 @@ class SWidget;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
+class UNiagaraComponent;
+class UTextureRenderTarget2D;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
@@ -297,6 +299,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Living World|Weather")
 	void Strike();
 
+	/** Mist that lies on the water: in the morning, in fog and in heavy rain. 0 switches it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Weather", meta=(ClampMin="0", ClampMax="3"))
+	float SeaMist = 1.f;
+
 	// Sea
 
 	/** Draws the sea with its own surface and hands the same waves to the Water plugin. Off: the water of the level stays as it is. */
@@ -314,6 +320,28 @@ public:
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
 	double GetSeaHeight(FVector Location) const;
+
+	// FluidNinja LIVE
+
+	/** Uses FluidNinja LIVE if the project has it: water that gives way to the ship, dense rain, mist over the water. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja")
+	bool bUseFluidNinja = true;
+
+	/** Side of the simulated water around the ship in m, 0 = fits the ship. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="1000", Units="m"))
+	double SimulationSize = 0.0;
+
+	/** Cells along one side, 0 = by quality (512 to 2048). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="4096"))
+	int32 SimulationResolution = 0;
+
+	/** How much of the simulation shows on the sea, 0 switches it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="3"))
+	float SimulationStrength = 1.f;
+
+	/** Dense rain of FluidNinja in front of the camera, in addition to the drops that know roofs. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
+	float NinjaRainAmount = 1.f;
 
 	// Land
 
@@ -388,8 +416,12 @@ public:
 	/** The lines of the test panel. */
 	TArray<FString> GetStatusLines() const;
 	void ToggleMenu();
+	/** Strength of the simulation on the sea and, if not negative, how strong its numbers act. */
+	void SetSimulation(double Strength, double Slope = -1.0, double Rise = -1.0, double Drag = -1.0);
 	/** Compares the drawn waves with what ships float on. */
 	void LogSeaCheck() const;
+	/** Reads the pictures of the simulation back and writes their range to the log. */
+	void LogNinja() const;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category="Living World")
@@ -433,6 +465,8 @@ private:
 	bool ReadGround(const FVector& Location, double& OutHeight, double& OutShore) const;
 	bool FindCoast(FVector& OutLocation) const;
 	AActor* AskForShip() const;
+	/** The ship below the player, if the world system names none. */
+	AActor* FindVessel(APawn* Pawn) const;
 	UStaticMesh* LoadMesh(const FString& Name);
 	UMaterialInterface* LoadMaterial(const FString& Name);
 	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
@@ -479,6 +513,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> SkyDome;
 	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> MistMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> MistMaterial;
+	FVector2D MistShift = FVector2D::ZeroVector;
+	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> RainMesh;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Bolts;
@@ -501,6 +540,7 @@ private:
 	void UpdateLights();
 	void UpdateClouds(float DeltaSeconds);
 	void UpdateFog();
+	void UpdateMist(float DeltaSeconds);
 	void UpdateGrading();
 	void UpdateRain(float DeltaSeconds);
 	void UpdateCover();
@@ -549,6 +589,32 @@ private:
 	void TakeWater();
 	void SetWavesOfWater(UWaterWavesBase* Waves);
 	void ShowSea(bool bShow);
+
+	// FluidNinja LIVE, LivingNinja.cpp
+	/** How strong the numbers of the simulation act: slope and rise in cm per pressure, drag in cm per speed. */
+	double SimulationSlope = 60.0;
+	double SimulationRise = 12.0;
+	double SimulationDrag = 30.0;
+	double NinjaSize = 0.0;
+	double NinjaStart = 0.0;
+	FVector NinjaCenter = FVector::ZeroVector;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> NinjaSim;
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> NinjaRain;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> NinjaFlow;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> NinjaPress;
+
+	static UObject* NinjaAsset(const TCHAR* Path);
+	static UClass* NinjaClass(const TCHAR* Path);
+	void StartNinja();
+	void StopNinja();
+	void UpdateNinja();
+	/** Is the camera below a roof or deck? */
+	bool CoverAbove() const;
 
 	// Forests and towns, LivingLand.cpp
 	TMap<TObjectKey<UProceduralMeshComponent>, FBcsForestPatch> Forests;

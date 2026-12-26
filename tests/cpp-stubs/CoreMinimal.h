@@ -79,6 +79,7 @@ public:
 	bool StartsWith(const FString&) const { return false; }
 	bool MatchesWildcard(const FString&, ESearchCase::Type SearchCase = ESearchCase::IgnoreCase) const { return false; }
 	FString RightChop(int32) const { return FString(); }
+	bool FindLastChar(TCHAR InChar, int32& Index) const { return false; }
 	FString Left(int32) const { return FString(); }
 	FString RightPad(int32) const { return *this; }
 	FString ToUpper() const { return *this; }
@@ -87,6 +88,7 @@ public:
 	friend FString operator+(const FString& A, const FString&) { return A; }
 	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }
+	static FString FromInt(int32) { return FString(); }
 	template <typename RangeType> static FString Join(const RangeType& Range, const TCHAR* Separator) { return FString(); }
 };
 
@@ -342,9 +344,13 @@ struct FLinearColor
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
 	explicit FLinearColor(const FVector& V) : R(static_cast<float>(V.X)), G(static_cast<float>(V.Y)), B(static_cast<float>(V.Z)) {}
 	struct FColor ToFColor(bool bSRGB) const;
+	FString ToString() const;
+	FLinearColor& operator+=(const FLinearColor&) { return *this; }
+	FLinearColor operator*(float) const { return *this; }
 	static const FLinearColor Black;
 	static const FLinearColor White;
 };
+inline FString FLinearColor::ToString() const { return FString(); }
 inline const FLinearColor FLinearColor::Black;
 inline const FLinearColor FLinearColor::White;
 

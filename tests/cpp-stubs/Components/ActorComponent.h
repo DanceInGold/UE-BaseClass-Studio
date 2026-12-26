@@ -23,6 +23,7 @@ public:
 	bool IsActive() const { return true; }
 	virtual void SetActive(bool bNewActive, bool bReset = false) {}
 	bool bAutoActivate = false;
+	void SetAutoActivate(bool bNewAutoActivate) {}
 	void DestroyComponent(bool bPromoteChildren = false) {}
 	void RegisterComponent() {}
 	bool IsRegistered() const { return false; }
@@ -50,7 +51,7 @@ T* NewObject(UObject* Outer, FName Name, EObjectFlags Flags)
 	return nullptr;
 }
 template <typename T>
-T* NewObject(UObject* Outer, const UClass* Class, FName Name = FName())
+T* NewObject(UObject* Outer, const UClass* Class, FName Name = FName(), EObjectFlags Flags = EObjectFlags())
 {
 	return nullptr;
 }

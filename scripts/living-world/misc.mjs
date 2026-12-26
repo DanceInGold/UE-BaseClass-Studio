@@ -43,6 +43,13 @@ function skyDome() {
   return m;
 }
 
+/** Würfel mit 1 m Kante, unten bei Null. Träger für den Nebel über dem Wasser. */
+function box() {
+  const m = new Mesh();
+  m.box([-50, -50, 0], [50, 50, 100]);
+  return m;
+}
+
 /** Tropfen: Ort im Kasten in uv1 und uv2.x (0 bis 1), Ecke in uv0, Zufall in uv2.y. Das Material stellt sie um die Kamera. */
 function rain(count, seed) {
   const r = random(seed);
@@ -97,6 +104,7 @@ export function misc() {
   return [
     ['SM_LW_Ocean', oceanSector(), 'Ocean'],
     ['SM_LW_Sky', skyDome(), 'Sky'],
+    ['SM_LW_Mist', box(), 'Mist'],
     ['SM_LW_Rain', rain(9000, 5), 'Rain'],
     ['SM_LW_Splash', splash(), 'Splash'],
     ['SM_LW_Bolt_A', bolt(4), 'Bolt'],
