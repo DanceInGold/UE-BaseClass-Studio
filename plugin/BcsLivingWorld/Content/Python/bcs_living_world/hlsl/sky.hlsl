@@ -4,6 +4,16 @@ float3 D = normalize(Ray);
 // Without a moon only the faint glow of the air itself is left. Close to the horizon one looks through more of it
 float3 Color = Sky + Disk + float3(0.34, 0.48, 0.72) * (0.00006 * (1.0 + 2.5 * exp(-8.0 * max(D.z, 0.0))) * Night * SunLight);
 float Above = Lw.Soft(-0.01, 0.14, D.z);
+// Blue hour. The engine only counts the light that is thrown around once or twice, so its sky is already black when the sun is 7 degrees below
+// the horizon. A real one is still deep blue then, with a warm band where the sun has gone
+float Hour = Lw.Soft(-0.259, -0.139, Sun.z) * (1.0 - Lw.Soft(-0.105, -0.035, Sun.z));
+if (Hour > 0.0)
+{
+	float Low = exp(-7.0 * max(D.z, 0.0));
+	float Beside = saturate(dot(normalize(D.xy + 0.0001), normalize(Sun.xy + 0.0001)) * 0.5 + 0.5);
+	float Band = Low * Beside * Beside * Beside;
+	Color += lerp(float3(0.20, 0.36, 0.78), float3(1.0, 0.56, 0.36), Band * 0.65) * (0.0014 * (0.7 + 0.5 * Low + 1.3 * Band) * Hour * SunLight * lerp(0.5, 1.0, Clear));
+}
 float3 Air = lerp(float3(0.55, 0.32, 0.14), float3(1, 1, 1), Lw.Soft(0.0, 0.5, D.z));
 
 // Moon, a little larger than in reality so it has a face

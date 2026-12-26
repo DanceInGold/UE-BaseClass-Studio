@@ -414,10 +414,11 @@ void ABcsLivingWorldActor::UpdateLights()
 	}
 	if (Moon)
 	{
-		const double Night = 1.0 - BcsLiving::Smooth(-9.0, -2.0, Sky.SunHeight);
+		const double Night = 1.0 - BcsLiving::Smooth(-12.0, -5.0, Sky.SunHeight);
 		const double Moonlight = 0.011 * FMath::Pow(Sky.MoonLight, 1.6) * BcsLiving::Smooth(-1.0, 8.0, Sky.MoonHeight);
-		// Nights without a moon are pitch black, so that one could not play. A trace of light from high above keeps shapes visible
-		const double Least = 0.006;
+		// Nights without a moon are pitch black, so that one could not play. A trace of light from high above keeps shapes visible.
+		// Not before the sky is as dark, or ship and coast would glow in front of a black sea
+		const double Least = 0.006 * (1.0 - BcsLiving::Smooth(-14.0, -9.0, Sky.SunHeight));
 		const double Strength = SunIntensity * FMath::Max(Moonlight, Least) * Night;
 		const bool bVisible = Strength > SunIntensity * 0.0001;
 		if (Moon->IsVisible() != bVisible)
@@ -428,7 +429,7 @@ void ABcsLivingWorldActor::UpdateLights()
 		{
 			// Without a moon this light is only for the ship. The air and the clouds would glow in it
 			Moon->SetAtmosphereSunLight(Moonlight > Least);
-			const float InFog = Moonlight > Least ? 1.f : 0.06f;
+			const float InFog = Moonlight > Least ? 1.f : 0.2f;
 			if (!FMath::IsNearlyEqual(Moon->VolumetricScatteringIntensity, InFog))
 			{
 				Moon->SetVolumetricScatteringIntensity(InFog);
@@ -547,7 +548,9 @@ void ABcsLivingWorldActor::UpdateFog()
 	const double Dim = BcsLiving::Mix(0.85, 0.25, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
 	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.5f, 1.0f, 0.6f) * static_cast<float>(Dim), static_cast<float>(Gray));
 	// The same faint glow of the air as in the sky, so that the horizon is no black wall in a night without a moon
-	const double Glow = 0.0002 * SunIntensity * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) * (1.0 - 0.4 * Gray) * (1.0 - 0.75 * Weather.Fog);
+	// The blue hour belongs to the sky material, the fog only follows it
+	const double Blue = BcsLiving::Smooth(-15.0, -8.0, Sky.SunHeight) * (1.0 - BcsLiving::Smooth(-6.0, -2.0, Sky.SunHeight));
+	const double Glow = SunIntensity * (0.0002 * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) + 0.001 * Blue) * (1.0 - 0.4 * Gray) * (1.0 - 0.4 * Weather.Fog);
 	if (FMath::Abs(Glow - LastGlow) > 0.00001 * SunIntensity)
 	{
 		LastGlow = Glow;
@@ -638,9 +641,9 @@ void ABcsLivingWorldActor::UpdateGrading()
 
 	FPostProcessSettings& S = Grading->Settings;
 	S.bOverride_WhiteTemp = true;
-	S.WhiteTemp = static_cast<float>(6500.0 + Look.Warmth * (1.0 - 0.6 * Night) - 260.0 * Gray - 200.0 * Rough - 520.0 * Night + 320.0 * Golden + 500.0 * Dust);
+	S.WhiteTemp = static_cast<float>(6500.0 + Look.Warmth * (1.0 - 0.6 * Night) - 260.0 * Gray - 200.0 * Rough - 520.0 * Night + 160.0 * Golden + 500.0 * Dust);
 	S.bOverride_ColorSaturation = true;
-	const double Saturation = Look.Saturation * (1.0 - 0.2 * Gray) * (1.0 - 0.3 * Rough) * (1.0 - 0.2 * Night) * (1.0 - 0.25 * Dusk) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.07 * Golden);
+	const double Saturation = Look.Saturation * (1.0 - 0.2 * Gray) * (1.0 - 0.3 * Rough) * (1.0 - 0.2 * Night) * (1.0 - 0.25 * Dusk) * (1.0 - 0.14 * Weather.Fog) * (1.0 + 0.03 * Golden);
 	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Saturation);
 	S.bOverride_ColorContrast = true;
 	S.ColorContrast = FVector4(1.0, 1.0, 1.0, Look.Contrast * (1.0 + 0.05 * Rough) * (1.0 - 0.05 * Weather.Fog));
