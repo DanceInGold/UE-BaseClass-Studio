@@ -2,6 +2,7 @@
 
 #include "BcsLivingWorldLog.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -15,6 +16,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -162,6 +164,7 @@ void ABcsLivingWorldActor::BeginPlay()
 	StartSea();
 	StartLand();
 	StartAnimals();
+	LoadNinja();
 	LogLivingWorld();
 }
 
@@ -212,23 +215,43 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	UpdateTime(DeltaSeconds);
-	UpdateWeather(DeltaSeconds);
-	UpdateLights();
-	UpdateClouds(DeltaSeconds);
-	UpdateFog();
-	UpdateMist(DeltaSeconds);
-	UpdateGrading();
-	UpdateLightning();
-	UpdateRain(DeltaSeconds);
-	UpdateSea(DeltaSeconds);
-	UpdateWake(DeltaSeconds);
-	UpdateNinja();
-	UpdateForests();
-	UpdateTowns();
-	UpdateBoats(DeltaSeconds);
-	UpdateLandMaterials();
-	UpdateAnimals(DeltaSeconds);
+#if UE_BUILD_SHIPPING
+	const auto Part = [](const TCHAR*, auto&& Work) { Work(); };
+#else
+	int32 Index = 0;
+	const auto Part = [this, &Index](const TCHAR* Name, auto&& Work)
+	{
+		const double Start = FPlatformTime::Seconds();
+		Work();
+		const double Time = FPlatformTime::Seconds() - Start;
+		if (!Costs.IsValidIndex(Index))
+		{
+			Costs.Add(FPartCost());
+		}
+		FPartCost& Cost = Costs[Index++];
+		Cost.Name = Name;
+		Cost.Sum += Time;
+		Cost.Most = FMath::Max(Cost.Most, Time);
+	};
+	++CostFrames;
+#endif
+	Part(TEXT("Time"), [&]() { UpdateTime(DeltaSeconds); });
+	Part(TEXT("Weather"), [&]() { UpdateWeather(DeltaSeconds); });
+	Part(TEXT("Lights"), [&]() { UpdateLights(); });
+	Part(TEXT("Clouds"), [&]() { UpdateClouds(DeltaSeconds); });
+	Part(TEXT("Fog"), [&]() { UpdateFog(); });
+	Part(TEXT("Mist"), [&]() { UpdateMist(DeltaSeconds); });
+	Part(TEXT("Grading"), [&]() { UpdateGrading(); });
+	Part(TEXT("Lightning"), [&]() { UpdateLightning(); });
+	Part(TEXT("Rain"), [&]() { UpdateRain(DeltaSeconds); });
+	Part(TEXT("Sea"), [&]() { UpdateSea(DeltaSeconds); });
+	Part(TEXT("Wake"), [&]() { UpdateWake(DeltaSeconds); });
+	Part(TEXT("Ninja"), [&]() { UpdateNinja(); });
+	Part(TEXT("Forests"), [&]() { UpdateForests(); });
+	Part(TEXT("Towns"), [&]() { UpdateTowns(); });
+	Part(TEXT("Boats"), [&]() { UpdateBoats(DeltaSeconds); });
+	Part(TEXT("LandMaterials"), [&]() { UpdateLandMaterials(); });
+	Part(TEXT("Animals"), [&]() { UpdateAnimals(DeltaSeconds); });
 	DrawLivingDebug();
 	UpdateShots();
 }
@@ -581,6 +604,11 @@ void ABcsLivingWorldActor::SetLivingQuality(int32 Quality)
 		const float Samples[] = { 0.45f, 0.7f, 1.f, 1.6f };
 		Clouds->SetViewSampleCountScale(Samples[LivingQuality]);
 		Clouds->SetShadowViewSampleCountScale(Samples[LivingQuality]);
+	}
+	if (HeightFog)
+	{
+		// The lowest level does without the fog that has a shape, that is the mist over the water
+		HeightFog->SetVolumetricFog(LivingQuality > 0);
 	}
 	RebuildLand();
 }

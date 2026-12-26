@@ -156,7 +156,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Region <Name>` | Schiff an einen von 18 Orten versetzen, ohne Namen kommt die Liste |
 | `bcs.LivingWorld.Birds`, `.Dolphins`, `.Whale [0\|1]` | Tiere rufen, 1 = der Wal springt |
 | `bcs.LivingWorld.Lightning` | Blitz beim Schiff |
-| `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken |
+| `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
 | `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
 | `bcs.LivingWorld.Wake <0-3>` | Bug- und Heckwellen des Schiffs, 0 = aus |
@@ -166,6 +166,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |
 | `bcs.LivingWorld.List` | Zustand ins Log |
+| `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils seit dem letzten Aufruf ins Log |
 | `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
 | `bcs.LivingWorld.AutoSpawn 0` | Startet nur noch, wenn der Actor im Level steht |
 

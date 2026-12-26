@@ -345,7 +345,10 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	{
 		const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
 		SeaMaterial->SetVectorParameterValue(TEXT("Hull"), FLinearColor(static_cast<float>(ShipLocation.X - Origin.X), static_cast<float>(ShipLocation.Y - Origin.Y), static_cast<float>(FMath::Cos(Course)), static_cast<float>(FMath::Sin(Course))));
-		SeaMaterial->SetVectorParameterValue(TEXT("HullSize"), FLinearColor(static_cast<float>(ShipHalfLength), static_cast<float>(ShipHalfWidth), 0.f, 0.f));
+		double Ground = 0.0;
+		double Shore = 0.0;
+		const double Deep = ReadGround(ShipLocation, Ground, Shore) ? BcsLiving::Smooth(900.0, 2400.0, -Ground) : 1.0;
+		SeaMaterial->SetVectorParameterValue(TEXT("HullSize"), FLinearColor(static_cast<float>(ShipHalfLength), static_cast<float>(ShipHalfWidth), static_cast<float>(Deep), 0.f));
 	}
 	double Slope = 0.0;
 	for (int32 Index = 0; Index < BcsLiving::WaveSlots; ++Index)

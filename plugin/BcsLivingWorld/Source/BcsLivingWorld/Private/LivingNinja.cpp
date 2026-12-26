@@ -78,14 +78,21 @@ namespace BcsLivingNinja
 	const FName HullTag(TEXT("SDFSource"));
 }
 
-UObject* ABcsLivingWorldActor::NinjaAsset(const TCHAR* Path)
+void ABcsLivingWorldActor::LoadNinja()
 {
-	return LoadObject<UObject>(nullptr, *BcsLivingNinja::FullPath(Path), nullptr, LOAD_NoWarn | LOAD_Quiet);
-}
-
-UClass* ABcsLivingWorldActor::NinjaClass(const TCHAR* Path)
-{
-	return LoadObject<UClass>(nullptr, *(BcsLivingNinja::FullPath(Path) + TEXT("_C")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!bUseFluidNinja || NinjaKind)
+	{
+		return;
+	}
+	NinjaKind = LoadObject<UClass>(nullptr, *(BcsLivingNinja::FullPath(TEXT("NinjaLiveComponent")) + TEXT("_C")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!NinjaKind || !NinjaKind->IsChildOf(UNiagaraComponent::StaticClass()))
+	{
+		NinjaKind = nullptr;
+		bUseFluidNinja = false;
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("FluidNinja LIVE is not in this project, the sea does without its simulation."));
+		return;
+	}
+	NinjaDrops = LoadObject<UNiagaraSystem>(nullptr, *BcsLivingNinja::FullPath(TEXT("OutputNiagara/PassiveDecorSystems/NS_PASSIVE_Rain_Translucent")), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
 void ABcsLivingWorldActor::StartNinja()
@@ -94,11 +101,9 @@ void ABcsLivingWorldActor::StartNinja()
 	{
 		return;
 	}
-	UClass* Class = NinjaClass(TEXT("NinjaLiveComponent"));
-	if (!Class || !Class->IsChildOf(UNiagaraComponent::StaticClass()))
+	LoadNinja();
+	if (!NinjaKind)
 	{
-		bUseFluidNinja = false;
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("FluidNinja LIVE is not in this project, the sea does without its simulation."));
 		return;
 	}
 	const int32 Resolutions[] = { 512, 768, 1024, 2048 };
@@ -124,7 +129,7 @@ void ABcsLivingWorldActor::StartNinja()
 	Ship->Tags.AddUnique(BcsLivingNinja::HullTag);
 	NinjaShip = Ship;
 
-	UNiagaraComponent* Made = NewObject<UNiagaraComponent>(this, Class, NAME_None, RF_Transient);
+	UNiagaraComponent* Made = NewObject<UNiagaraComponent>(this, NinjaKind, NAME_None, RF_Transient);
 	using namespace BcsLivingNinja;
 	for (const FSetting& Setting : Water)
 	{
@@ -153,11 +158,11 @@ void ABcsLivingWorldActor::StartNinja()
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("FluidNinja LIVE simulates %.0f m of water around the ship with %d cells."), NinjaSize, Resolution);
 
-	if (UNiagaraSystem* Drops = Cast<UNiagaraSystem>(NinjaAsset(TEXT("OutputNiagara/PassiveDecorSystems/NS_PASSIVE_Rain_Translucent"))))
+	if (NinjaDrops)
 	{
 		NinjaRain = NewObject<UNiagaraComponent>(this, NAME_None, RF_Transient);
 		NinjaRain->SetupAttachment(SceneRoot);
-		NinjaRain->SetAsset(Drops);
+		NinjaRain->SetAsset(NinjaDrops);
 		NinjaRain->SetAutoActivate(false);
 		NinjaRain->RegisterComponent();
 	}
@@ -196,7 +201,7 @@ void ABcsLivingWorldActor::StopNinja()
 void ABcsLivingWorldActor::UpdateNinja()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	const bool bWanted = bUseFluidNinja && bSeaVisible && SimulationStrength > 0.f;
+	const bool bWanted = bUseFluidNinja && bSeaVisible && SimulationStrength > 0.f && LivingQuality > 0;
 	if (!bWanted)
 	{
 		if (NinjaSim)

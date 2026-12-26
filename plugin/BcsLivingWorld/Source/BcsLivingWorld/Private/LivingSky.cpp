@@ -202,9 +202,9 @@ void ABcsLivingWorldActor::StartSky()
 		HeightFog->RegisterComponent();
 	}
 	HeightFog->SetWorldLocation(FVector(HeightFog->GetComponentLocation().X, HeightFog->GetComponentLocation().Y, SeaLevel));
-	HeightFog->bEnableVolumetricFog = true;
+	HeightFog->bEnableVolumetricFog = LivingQuality > 0;
 	HeightFog->VolumetricFogDistance = static_cast<float>(BcsLivingSky::MistReach);
-	// The atmosphere gives the fog its color, a fixed one would glow at night
+	// The atmosphere gives the fog its color, a fixed one would glow at night. UpdateFog adds the little that is left without a moon
 	BcsLivingSky::SetColor(HeightFog, TEXT("FogInscatteringLuminance"), FLinearColor::Black);
 	BcsLivingSky::SetColor(HeightFog, TEXT("DirectionalInscatteringLuminance"), FLinearColor::Black);
 	HeightFog->MarkRenderStateDirty();
@@ -541,6 +541,14 @@ void ABcsLivingWorldActor::UpdateFog()
 	const double Gray = BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
 	const double Dim = BcsLiving::Mix(0.85, 0.25, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
 	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.5f, 1.0f, 0.6f) * static_cast<float>(Dim), static_cast<float>(Gray));
+	// The same faint glow of the air as in the sky, so that the horizon is no black wall in a night without a moon
+	const double Glow = 0.0002 * SunIntensity * (1.0 - BcsLiving::Smooth(-15.0, -6.0, Sky.SunHeight)) * (1.0 - 0.4 * Gray);
+	if (FMath::Abs(Glow - LastGlow) > 0.00001 * SunIntensity)
+	{
+		LastGlow = Glow;
+		BcsLivingSky::SetColor(HeightFog, TEXT("FogInscatteringLuminance"), FLinearColor(0.34f, 0.48f, 0.72f) * static_cast<float>(Glow));
+		HeightFog->MarkRenderStateDirty();
+	}
 	if (FMath::Abs(Haze - LastHaze) > LastHaze * 0.02 || FMath::Abs(Fog - LastFog) > FMath::Max(LastFog * 0.02, 0.00001) || !Tint.Equals(HeightFog->SkyAtmosphereAmbientContributionColorScale, 0.015f))
 	{
 		HeightFog->SkyAtmosphereAmbientContributionColorScale = Tint;

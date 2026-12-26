@@ -136,5 +136,7 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 	const FVector Origin = GetMaterialOrigin();
 	SeaMaterial->SetTextureParameterValue(TEXT("WakeMap"), WakeNow);
 	SeaMaterial->SetVectorParameterValue(TEXT("WakePlace"), FLinearColor(static_cast<float>(WakeCenter.X - Origin.X), static_cast<float>(WakeCenter.Y - Origin.Y), static_cast<float>(1.0 / WakeSide), WakeStrength));
-	SeaMaterial->SetScalarParameterValue(TEXT("WakeTexel"), static_cast<float>(Cell / WakeSide));
+	// The low waves of a slow ship are shown steeper, or the wind waves would swallow them
+	const double Fast = BcsLiving::Smooth(600.0, 1500.0, Speed);
+	SeaMaterial->SetVectorParameterValue(TEXT("WakeLook"), FLinearColor(static_cast<float>(Cell / WakeSide), static_cast<float>(BcsLiving::Mix(3.2, 1.7, Fast)), static_cast<float>(1.0 / BcsLiving::Mix(28.0, 70.0, Fast)), 0.f));
 }

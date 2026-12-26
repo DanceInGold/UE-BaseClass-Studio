@@ -9,5 +9,6 @@ public:
 	FExponentialHeightFogData SecondFogData;
 	uint32 bEnableVolumetricFog : 1 = 0;
 	float VolumetricFogDistance = 0.f;
+	void SetVolumetricFog(bool bNewValue) { bEnableVolumetricFog = bNewValue; }
 	FLinearColor SkyAtmosphereAmbientContributionColorScale = FLinearColor::White;
 };

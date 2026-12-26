@@ -51,16 +51,16 @@ namespace BcsLivingDebug
 		{ TEXT("Reykjavik"), TEXT("Reykjav\u00EDk"), 64.17, -21.94 },
 		{ TEXT("Greenland"), TEXT("Gr\u00F6nland"), 69.20, -51.20 },
 		{ TEXT("Portofino"), TEXT("Portofino"), 44.29, 9.21 },
-		{ TEXT("Santorini"), TEXT("Santorin"), 36.40, 25.39 },
+		{ TEXT("Santorini"), TEXT("Santorin"), 36.437, 25.39 },
 		{ TEXT("Istanbul"), TEXT("Istanbul"), 41.02, 28.99 },
 		{ TEXT("Muscat"), TEXT("Maskat"), 23.65, 58.58 },
-		{ TEXT("Kobe"), TEXT("Kobe"), 34.66, 135.18 },
-		{ TEXT("HongKong"), TEXT("Hongkong"), 22.29, 114.15 },
+		{ TEXT("Kobe"), TEXT("Kobe"), 34.638, 135.178 },
+		{ TEXT("HongKong"), TEXT("Hongkong"), 22.2945, 114.156 },
 		{ TEXT("Phuket"), TEXT("Phuket"), 7.80, 98.27 },
 		{ TEXT("BoraBora"), TEXT("Bora Bora"), -16.49, -151.78 },
 		{ TEXT("NewYork"), TEXT("New York"), 40.66, -74.05 },
 		{ TEXT("SanFrancisco"), TEXT("San Francisco"), 37.83, -122.44 },
-		{ TEXT("Rio"), TEXT("Rio de Janeiro"), -22.95, -43.15 },
+		{ TEXT("Rio"), TEXT("Rio de Janeiro"), -22.945, -43.14 },
 		{ TEXT("CapeTown"), TEXT("Kapstadt"), -33.88, 18.42 },
 		{ TEXT("CapeHorn"), TEXT("Kap Hoorn"), -56.00, -67.27 },
 	};
@@ -108,6 +108,12 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s"), *Line);
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Sea %s, open water upwind %.0f km. Clouds %s, sky %s, rain %s. Sun %.1f lux."), bSeaVisible ? TEXT("drawn") : TEXT("as in the level"), Fetch, CloudMaterial ? TEXT("ok") : TEXT("missing"), SkyDome ? TEXT("ok") : TEXT("missing"), RainMesh ? TEXT("ok") : TEXT("missing"), SunIntensity);
+	double Ground = 0.0;
+	double Shore = 0.0;
+	if (Ship.IsValid() && ReadGround(ShipLocation, Ground, Shore))
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  Ground below the ship %.1f m, shore %.0f m away."), Ground / 100.0, Shore / 100.0);
+	}
 	LogNinja();
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{
@@ -118,6 +124,22 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("  %d models or materials are missing: %s"), MissingAssets.Num(), *FString::Join(MissingAssets, TEXT(", ")));
 	}
+#endif
+}
+
+void ABcsLivingWorldActor::LogCost()
+{
+#if !UE_BUILD_SHIPPING
+	double Sum = 0.0;
+	Costs.Sort([](const FPartCost& A, const FPartCost& B) { return A.Sum > B.Sum; });
+	for (const FPartCost& Cost : Costs)
+	{
+		Sum += Cost.Sum;
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-14s %7.3f ms, at most %7.3f ms"), Cost.Name, Cost.Sum * 1000.0 / FMath::Max(CostFrames, 1), Cost.Most * 1000.0);
+	}
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("Living world: %.3f ms of the game thread on average of %d frames."), Sum * 1000.0 / FMath::Max(CostFrames, 1), CostFrames);
+	Costs.Reset();
+	CostFrames = 0;
 #endif
 }
 
@@ -501,6 +523,12 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldRebuildCommand(TEXT("bcs.L
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForEachLivingWorld(Args, 0, World, [](ABcsLivingWorldActor& Actor) { Actor.RebuildLand(); });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldCostCommand(TEXT("bcs.LivingWorld.Cost"), TEXT("Writes what every part has cost on the game thread since the last time. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForEachLivingWorld(Args, 0, World, [](ABcsLivingWorldActor& Actor) { Actor.LogCost(); });
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldListCommand(TEXT("bcs.LivingWorld.List"), TEXT("Writes the state of the living world to the log. [ActorFilter]"),

@@ -3,7 +3,7 @@
 //     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
 //     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, foam, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
 //     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade),
-//     Hull (center x, y, direction of the ship), HullSize (half length, half width), WakePlace (center x, y, 1/size, strength), WakeTexel (in uv), WakeMap (height, speed, track)
+//     Hull (center x, y, direction of the ship), HullSize (half length, half width, 1 in deep water), WakePlace (center x, y, 1/size, strength), WakeLook (texel in uv, exaggeration, 1/height of the waves in cm), WakeMap (height, speed, track)
 // Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Thick (all of the water denser), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
@@ -60,16 +60,16 @@ if (WakePlace.w > 0.0)
 	float2 Uv = (P.xy - WakePlace.xy) * WakePlace.z + 0.5;
 	if (min(Uv.x, Uv.y) > 0.0 && max(Uv.x, Uv.y) < 1.0)
 	{
-		float T = max(WakeTexel, sqrt(Pixel * PixelLong) * WakePlace.z);
+		float T = max(WakeLook.x, sqrt(Pixel * PixelLong) * WakePlace.z);
 		float2 Rise = float2(
 			Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv + float2(T, 0), 0).r - Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv - float2(T, 0), 0).r,
 			Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv + float2(0, T), 0).r - Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv - float2(0, T), 0).r);
 		// Looks steeper than it is, the wind waves would swallow it from above
-		Rise *= WakePlace.w * WakePlace.z / (2.0 * T) * 1.7;
+		Rise *= WakePlace.w * WakePlace.z / (2.0 * T) * WakeLook.y;
 		Slope -= Rise / (1.0 + length(Rise));
 		float4 Own = Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0);
 		Track = saturate(Own.b * min(WakePlace.w, 1.0));
-		Arm = clamp(Own.r * WakePlace.w / 70.0, -1.0, 1.0);
+		Arm = clamp(Own.r * WakePlace.w * WakeLook.z, -1.0, 1.0);
 	}
 }
 // Cat's paws: gusts roughen the water in patches, taken from the slowly drifting foam texture
@@ -149,10 +149,10 @@ float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4,
 Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
 // The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before
 Thick = 1.0 + 11.0 * Lw.Soft(900.0, 2700.0, Deep);
-// The hull below the water gets the full sun from the engine and would shine as a green stripe
+// The hull below the water gets the full sun from the engine and would shine as a green stripe. Not in shallow water, the ground shines there as well
 float2 Off = P.xy - Hull.xy;
 Off = max(abs(float2(dot(Off, Hull.zw), dot(Off, float2(-Hull.w, Hull.z)))) - HullSize.xy, 0.0);
-float Close = Lw.Soft(1800.0, 200.0, length(Off)) * step(0.0, HullSize.x);
+float Close = Lw.Soft(1800.0, 200.0, length(Off)) * HullSize.z;
 Thick += 5.0 * Close;
 Behind *= 1.0 - 0.88 * Close;
 // The engine lights the water inside with the full sun, no matter how low it stands. A flat sun would make the sea glow. The only way to turn

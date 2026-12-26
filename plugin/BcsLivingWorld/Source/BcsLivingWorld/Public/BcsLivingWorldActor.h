@@ -13,6 +13,7 @@ class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UNiagaraComponent;
+class UNiagaraSystem;
 class UTextureRenderTarget2D;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
@@ -426,6 +427,8 @@ public:
 	void LogSeaCheck() const;
 	/** Reads the pictures of the simulation back and writes their range to the log. */
 	void LogNinja() const;
+	/** Writes what every part of the tick has cost since the last time. */
+	void LogCost();
 
 private:
 	UPROPERTY(VisibleAnywhere, Category="Living World")
@@ -497,6 +500,7 @@ private:
 	double SunIntensity = 10.0;
 	double LastFog = -1.0;
 	double LastHaze = -1.0;
+	double LastGlow = 0.0;
 	int32 CoverRow = 0;
 	TArray<float> CoverHeights;
 	FVector CoverCenter = FVector::ZeroVector;
@@ -638,8 +642,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextureRenderTarget2D> NinjaPress;
 
-	static UObject* NinjaAsset(const TCHAR* Path);
-	static UClass* NinjaClass(const TCHAR* Path);
+	/** Loaded when the level starts and kept, or the game would stop for a second as soon as the ship needs them. */
+	UPROPERTY(Transient)
+	TObjectPtr<UClass> NinjaKind;
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraSystem> NinjaDrops;
+
+	void LoadNinja();
 	void StartNinja();
 	void StopNinja();
 	void UpdateNinja();
@@ -699,6 +708,15 @@ private:
 	void ClearAnimals();
 
 	// Test panel, LivingDebug.cpp
+	/** What one part of the tick has cost since the last bcs.LivingWorld.Cost. */
+	struct FPartCost
+	{
+		const TCHAR* Name = nullptr;
+		double Sum = 0.0;
+		double Most = 0.0;
+	};
+	TArray<FPartCost> Costs;
+	int32 CostFrames = 0;
 	TSharedPtr<SWidget> Menu;
 	bool bMenuKeyBound = false;
 	void BindMenuKey();
