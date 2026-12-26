@@ -28,6 +28,7 @@ class UStaticMeshComponent;
 class UTexture2D;
 class UVolumetricCloudComponent;
 class UWaterWavesBase;
+struct FStreamableHandle;
 
 UENUM(BlueprintType)
 enum class EBcsLivingWeather : uint8
@@ -460,6 +461,9 @@ private:
 
 	/** Assets that are not there, reported once. */
 	TSet<FString> MissingAssets;
+	/** Reads all models in the background while the level starts and keeps them. */
+	TSharedPtr<FStreamableHandle> ModelsLoading;
+	void PreloadModels();
 
 	void FindWorldSystem();
 	/** Console variables of the engine that this world needs. They get their old values back when the level ends. */

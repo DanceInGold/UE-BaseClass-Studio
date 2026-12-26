@@ -93,6 +93,17 @@ void ABcsLivingWorldActor::LoadNinja()
 		return;
 	}
 	NinjaDrops = LoadObject<UNiagaraSystem>(nullptr, *BcsLivingNinja::FullPath(TEXT("OutputNiagara/PassiveDecorSystems/NS_PASSIVE_Rain_Translucent")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+#if WITH_EDITORONLY_DATA
+	// The editor would compile them when they start, in the middle of the game
+	UNiagaraSystem* const Systems[] = { GetDefault<UNiagaraComponent>(NinjaKind)->GetAsset(), NinjaDrops };
+	for (UNiagaraSystem* System : Systems)
+	{
+		if (System && System->RequestCompile(false))
+		{
+			System->WaitForCompilationComplete(true, false);
+		}
+	}
+#endif
 }
 
 void ABcsLivingWorldActor::StartNinja()

@@ -1,5 +1,7 @@
 #include "BcsLivingWorldActor.h"
 
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "BcsLivingWorldLog.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -8,7 +10,9 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -165,6 +169,7 @@ void ABcsLivingWorldActor::BeginPlay()
 	StartLand();
 	StartAnimals();
 	LoadNinja();
+	PreloadModels();
 	LogLivingWorld();
 }
 
@@ -192,6 +197,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ToggleMenu();
 	}
+	ModelsLoading.Reset();
 	UseRenderSettings(false);
 	StopNinja();
 	StopWake();
@@ -437,6 +443,22 @@ AActor* ABcsLivingWorldActor::AskForShip() const
 {
 	BcsLivingLink::FShip Parameters;
 	return BcsLivingLink::Call(Link, Link.Ship, Parameters) ? Parameters.ReturnValue : nullptr;
+}
+
+void ABcsLivingWorldActor::PreloadModels()
+{
+	// A model that is only read when a new town or a flock needs it stops the game for a moment
+	TArray<FAssetData> Found;
+	IAssetRegistry::GetChecked().GetAssetsByPath(FName(TEXT("/BcsLivingWorld/Generated/Meshes")), Found);
+	TArray<FSoftObjectPath> Paths;
+	for (const FAssetData& Asset : Found)
+	{
+		Paths.Add(Asset.GetSoftObjectPath());
+	}
+	if (Paths.Num() > 0)
+	{
+		ModelsLoading = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+	}
 }
 
 UStaticMesh* ABcsLivingWorldActor::LoadMesh(const FString& Name)
