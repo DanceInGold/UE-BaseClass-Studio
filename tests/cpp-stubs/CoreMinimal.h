@@ -17,6 +17,7 @@ typedef uint32_t uint32;
 typedef uint64_t uint64;
 typedef char16_t TCHAR;
 
+#define UE_ARRAY_COUNT(Array) (sizeof(Array) / sizeof((Array)[0]))
 #define TEXT(x) u##x
 #define UCLASS(...)
 #define USTRUCT(...)
@@ -36,6 +37,8 @@ enum { INDEX_NONE = -1 };
 #define MAX_int32 (std::numeric_limits<int32>::max())
 #define KINDA_SMALL_NUMBER (1.e-4f)
 #define UE_DOUBLE_PI (3.141592653589793238462643383279502884197169399)
+#define UE_DOUBLE_TWO_PI (6.283185307179586476925286766559)
+#define UE_DOUBLE_HALF_PI (1.57079632679489661923)
 #define UE_PI (3.1415926535897932f)
 /** Wertet die Argumente aus, ohne dass ein Komma-Ausdruck mit unbenutzten Werten entsteht. */
 template <typename... Args>
@@ -44,6 +47,9 @@ inline void BcsIgnoreLogArgs(const Args&...) {}
 
 struct FLogCategory {};
 inline FLogCategory LogTemp;
+#define DECLARE_LOG_CATEGORY_EXTERN(CategoryName, DefaultVerbosity, CompileTimeVerbosity) extern FLogCategory CategoryName
+#define DEFINE_LOG_CATEGORY(CategoryName) FLogCategory CategoryName
+#define ANSI_TO_TCHAR(Text) (static_cast<void>(static_cast<const char*>(Text)), TEXT(""))
 
 namespace ESearchCase
 {
@@ -74,6 +80,7 @@ public:
 	bool StartsWith(const FString&) const { return false; }
 	bool MatchesWildcard(const FString&, ESearchCase::Type SearchCase = ESearchCase::IgnoreCase) const { return false; }
 	FString RightChop(int32) const { return FString(); }
+	bool FindLastChar(TCHAR InChar, int32& Index) const { return false; }
 	FString Left(int32) const { return FString(); }
 	FString RightPad(int32) const { return *this; }
 	FString ToUpper() const { return *this; }
@@ -82,6 +89,8 @@ public:
 	friend FString operator+(const FString& A, const FString&) { return A; }
 	bool Equals(const FString&, ESearchCase::Type SearchCase = ESearchCase::CaseSensitive) const { return false; }
 	bool operator<(const FString&) const { return false; }
+	static FString FromInt(int32) { return FString(); }
+	template <typename RangeType> static FString Join(const RangeType& Range, const TCHAR* Separator) { return FString(); }
 };
 
 enum EName { NAME_None };
@@ -92,6 +101,7 @@ public:
 	FName() = default;
 	FName(const TCHAR*) {}
 	FName(EName) {}
+	FName(const TCHAR*, int32 InNumber) {}
 	FString ToString() const { return FString(); }
 	bool IsNone() const { return false; }
 	bool operator==(const FName&) const { return true; }
@@ -160,7 +170,17 @@ struct FVector
 	double X = 0, Y = 0, Z = 0;
 	FVector() = default;
 	FVector(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
+	explicit FVector(double InF) : X(InF), Y(InF), Z(InF) {}
+	static double Dist2D(const FVector&, const FVector&) { return 0; }
+	static double DistSquared2D(const FVector&, const FVector&) { return 0; }
+	double SizeSquared() const { return 0; }
+	bool Equals(const FVector&, double Tolerance = 1.e-4) const { return true; }
+	FVector GetSafeNormal2D() const { return *this; }
+	double operator|(const FVector&) const { return 0; }
+	FVector operator/(double) const { return *this; }
+	FVector& operator-=(const FVector&) { return *this; }
 	static const FVector ZeroVector;
+	static const FVector OneVector;
 	static const FVector ForwardVector;
 	static const FVector UpVector;
 	static double Dist(const FVector&, const FVector&) { return 0; }
@@ -184,6 +204,7 @@ struct FVector
 	FString ToCompactString() const { return FString(); }
 };
 inline const FVector FVector::ZeroVector;
+inline const FVector FVector::OneVector;
 inline const FVector FVector::ForwardVector;
 inline const FVector FVector::UpVector;
 
@@ -237,6 +258,8 @@ struct FTransform
 	FTransform() = default;
 	static const FTransform Identity;
 	explicit FTransform(const FQuat&) {}
+	explicit FTransform(const FVector&) {}
+	FTransform(const FQuat&, const FVector&, const FVector&) {}
 	FTransform(const FQuat&, const FVector&) {}
 	FTransform(const FRotator&, const FVector&) {}
 	FTransform(const FRotator&, const FVector&, const FVector&) {}
@@ -265,16 +288,23 @@ struct FBox
 	uint8 IsValid = 0;
 	FBox() {}
 	explicit FBox(EForceInit) {}
+	FBox(const FVector&, const FVector&) {}
+	FVector GetSize() const { return FVector(); }
 	FBox& operator+=(const FBox&) { return *this; }
 	FVector GetCenter() const { return FVector(); }
+	FVector GetExtent() const { return FVector(); }
 	bool IsInsideOrOn(const FVector& In) const { return false; }
 };
 
 struct FRotationMatrix
 {
 	explicit FRotationMatrix(const FRotator&) {}
+	static FRotationMatrix MakeFromXZ(const FVector&, const FVector&) { return FRotationMatrix(FRotator()); }
+	FQuat ToQuat() const { return FQuat(); }
 	FVector GetUnitAxis(EAxis::Type) const { return FVector(); }
 };
+
+template <typename T> inline void Swap(T& A, T& B) { T Temp = A; A = B; B = Temp; }
 
 struct FVector2D
 {
@@ -283,12 +313,23 @@ struct FVector2D
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
 	static const FVector2D ZeroVector;
 	static double Distance(const FVector2D&, const FVector2D&) { return 0; }
+	static double DistSquared(const FVector2D&, const FVector2D&) { return 0; }
+	FVector2D operator/(double) const { return *this; }
+	bool Equals(const FVector2D&, double Tolerance = 1.e-4) const { return true; }
+	FVector2D& operator+=(const FVector2D&) { return *this; }
 	double Size() const { return 0; }
 	FVector2D operator-(const FVector2D&) const { return *this; }
 	FVector2D operator+(const FVector2D&) const { return *this; }
 	FVector2D operator*(double) const { return *this; }
 };
 inline const FVector2D FVector2D::ZeroVector;
+
+struct FVector4
+{
+	double X = 0, Y = 0, Z = 0, W = 0;
+	FVector4() = default;
+	FVector4(double InX, double InY, double InZ, double InW) : X(InX), Y(InY), Z(InZ), W(InW) {}
+};
 
 /** Wie in Unreal: Vektor mit float, nur explizit aus FVector2D. */
 struct FVector2f
@@ -312,8 +353,21 @@ struct FLinearColor
 	float R = 0, G = 0, B = 0, A = 1;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA = 1.f) : R(InR), G(InG), B(InB), A(InA) {}
+	explicit FLinearColor(const FVector& V) : R(static_cast<float>(V.X)), G(static_cast<float>(V.Y)), B(static_cast<float>(V.Z)) {}
 	struct FColor ToFColor(bool bSRGB) const;
+	FString ToString() const;
+	FLinearColor& operator+=(const FLinearColor&) { return *this; }
+	FLinearColor operator*(float) const { return *this; }
+	FLinearColor operator+(const FLinearColor&) const { return *this; }
+	FLinearColor operator-(const FLinearColor&) const { return *this; }
+	bool Equals(const FLinearColor&, float = 0.0001f) const { return false; }
+	static const FLinearColor Black;
+	static const FLinearColor White;
 };
+inline FLinearColor operator*(float, const FLinearColor& Color) { return Color; }
+inline FString FLinearColor::ToString() const { return FString(); }
+inline const FLinearColor FLinearColor::Black;
+inline const FLinearColor FLinearColor::White;
 
 struct FColor
 {
@@ -321,6 +375,8 @@ struct FColor
 	uint8 G = 0;
 	uint8 B = 0;
 	uint8 A = 0;
+	FColor() = default;
+	FColor(uint8 InR, uint8 InG, uint8 InB, uint8 InA = 255) : R(InR), G(InG), B(InB), A(InA) {}
 	static const FColor Cyan;
 	static const FColor Red;
 	static const FColor Green;
@@ -346,6 +402,14 @@ struct FMath
 	template <typename T> static T Square(T A) { return A * A; }
 	template <typename T> static T Abs(T A) { return A < 0 ? -A : A; }
 	static bool IsNearlyEqual(float A, float B, float Tolerance = 1.e-4f) { return std::fabs(A - B) <= Tolerance; }
+	static bool IsNearlyEqual(double A, double B, double Tolerance = 1.e-4) { return std::fabs(A - B) <= Tolerance; }
+	static double Fmod(double A, double B) { return std::fmod(A, B); }
+	/** In Unreal per RESOLVE_FLOAT_AMBIGUITY_2_ARGS: double und float gemischt rechnet mit double. */
+	template <typename TypeA, typename TypeB, std::enable_if_t<!std::is_same_v<TypeA, TypeB>, int> = 0>
+	static double Fmod(TypeA A, TypeB B) { return std::fmod(static_cast<double>(A), static_cast<double>(B)); }
+	static double Pow(double A, double B) { return std::pow(A, B); }
+	static double Frac(double A) { return A - std::floor(A); }
+	static FRotator RInterpTo(const FRotator& Current, const FRotator& Target, float DeltaTime, float Speed) { return Target; }
 	static float Fmod(float A, float B) { return std::fmod(A, B); }
 	static float Cos(float A) { return std::cos(A); }
 	static double Cos(double A) { return std::cos(A); }
@@ -371,6 +435,8 @@ struct FMath
 	static int32 TruncToInt(float A) { return static_cast<int32>(A); }
 	static int32 FloorToInt(float A) { return static_cast<int32>(std::floor(A)); }
 	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
+	static int32 CeilToInt32(double A) { return static_cast<int32>(std::ceil(A)); }
+	static int32 RoundToInt32(double A) { return static_cast<int32>(std::lround(A)); }
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
@@ -422,6 +488,8 @@ public:
 	int32 Find(const T&) const { return -1; }
 	template <typename Predicate> bool ContainsByPredicate(Predicate&& Pred) const { return Data && Pred(*Data); }
 	template <typename Predicate> int32 IndexOfByPredicate(Predicate&& Pred) const { return Data && Pred(*Data) ? 0 : -1; }
+	void RemoveAtSwap(int32 Index) {}
+	void Append(std::initializer_list<T>) {}
 	void Swap(int32 A, int32 B) {}
 	void Init(const T&, int32) {}
 	void Reserve(int32) {}
@@ -458,6 +526,7 @@ public:
 	void Add(const T&) {}
 	void Remove(const T&) {}
 	void Reset() {}
+	int32 Num() const { return 0; }
 	TArray<T> Array() const { return TArray<T>(); }
 	const T* begin() const { return nullptr; }
 	const T* end() const { return nullptr; }
@@ -480,6 +549,7 @@ public:
 	V& Add(const K&, V&&) { return *Pairs()->ValuePtr(); }
 	V& FindOrAdd(const K&) { return *Pairs()->ValuePtr(); }
 	V* Find(const K&) { return nullptr; }
+	V& FindChecked(const K&) { return *Pairs()->ValuePtr(); }
 	const V* Find(const K&) const { return nullptr; }
 	bool Contains(const K&) const { return false; }
 	V& operator[](const K&) { return *Pairs()->ValuePtr(); }
@@ -508,6 +578,28 @@ private:
 	struct FStorage { V* ValuePtr() const { return Item; } V* Item = nullptr; };
 	const FStorage* Pairs() const { static const FStorage Storage; return &Storage; }
 };
+
+/** In Unreal aus Containers/ArrayView.h, das CoreMinimal mitbringt. */
+template <typename T>
+class TConstArrayView
+{
+public:
+	TConstArrayView(const T* InData, int32 InCount) : Data(InData), Count(InCount) {}
+	const T* begin() const { return Data; }
+	const T* end() const { return Data + Count; }
+	int32 Num() const { return Count; }
+private:
+	const T* Data;
+	int32 Count;
+};
+template <typename T, size_t N>
+TConstArrayView<T> MakeArrayView(const T (&Values)[N]) { return TConstArrayView<T>(Values, static_cast<int32>(N)); }
+
+/** In Unreal aus Templates/Function.h, das CoreMinimal mitbringt. */
+template <typename Signature>
+using TFunction = std::function<Signature>;
+template <typename Signature>
+using TFunctionRef = std::function<Signature>;
 
 /** Wie in Unreal: gemeinsamer Zeiger, TSharedRef ist nie leer. */
 template <typename T>
@@ -565,6 +657,7 @@ public:
 	TWeakObjectPtr(T* In) : Ptr(In) {}
 	bool IsValid() const { return Ptr != nullptr; }
 	T* Get() const { return Ptr; }
+	T& operator*() const { return *Get(); }
 	T* operator->() const { return Ptr; }
 	bool operator==(const TWeakObjectPtr& Other) const { return Ptr == Other.Ptr; }
 private:

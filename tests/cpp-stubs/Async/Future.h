@@ -13,6 +13,6 @@ public:
 	TFuture& operator=(const TFuture&) = delete;
 	bool IsValid() const { return false; }
 	bool IsReady() const { return false; }
-	T Get() const { return T(); }
+	const T& Get() const { static const T Result = T(); return Result; }
 	void Reset() {}
 };

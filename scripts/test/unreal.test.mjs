@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { editorTarget, findEngine, findProjectFile, parseInstallIni, parseLauncherInstalled, parseRegQuery, readProject, UnrealSetupError } from '../lib/unreal.mjs';
+import { blockedByLiveCoding, editorTarget, findEngine, findProjectFile, parseInstallIni, parseLauncherInstalled, parseRegQuery, readProject, UnrealSetupError } from '../lib/unreal.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const script = join(root, 'scripts', 'unreal.mjs');
@@ -98,6 +98,11 @@ test('pnpm unreal build: ruft das Build-Skript, fasst Fehler zusammen, Exit 1', 
   } finally {
     t.done();
   }
+});
+
+test('Offener Editor mit Live Coding wird als Grund für den gescheiterten Build erkannt', () => {
+  assert.ok(blockedByLiveCoding('Unable to build while Live Coding is active. Exit the editor and game, or press Ctrl+Alt+F11 if iterating on code in the editor or game'));
+  assert.ok(!blockedByLiveCoding("LivingSky.cpp(204): error C2679: binary '='"));
 });
 
 test('pnpm unreal: falscher Befehl und fehlendes Projekt enden mit Exit 2', () => {

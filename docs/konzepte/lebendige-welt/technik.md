@@ -1,0 +1,108 @@
+# Technik
+
+[Übersicht](README.md) · zurück: [Tiere](tiere.md)
+
+> **Die Idee:** Alles wird berechnet, nichts wird fertig mitgeliefert. Im Repo liegen nur Skripte, Shader und zwei Datenlisten.
+
+## Vom Skript zum Asset
+
+```mermaid
+flowchart TB
+    subgraph PC["pnpm living-world"]
+        direction LR
+        JS[Node-Skripte rechnen<br/>194 Modelle, 6 Texturen] --> DATEI[models.bin<br/>textures.bin]
+        DATEI --> KOPIE[Plugin ins Projekt<br/>kopieren und bauen]
+    end
+    subgraph EDITOR["Editor beim Start"]
+        direction LR
+        PY[Python prüft:<br/>Was ist neu?] --> MAT[Baut 12 Materialien<br/>aus HLSL]
+        PY --> MOD[Baut Texturen<br/>und Nanite-Modelle]
+        MAT --> FERTIG[Content/Generated<br/>bereit für Play]
+        MOD --> FERTIG
+    end
+    style PC fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    style EDITOR fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
+    PC --> EDITOR
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class JS,DATEI,KOPIE,PY,MAT,MOD s
+    class FERTIG a
+```
+
+- **Nur was neu ist:** Der Editor merkt sich Prüfsummen, ein normaler Start kostet nichts.
+- **Materialien mit Plan B:** Meldet Unreal einen Fehler, wird das Material einmal auf anderem Weg gebaut. Klappt auch das nicht, erscheint ein Fenster mit dem Grund.
+
+## Weit weg vom Ursprung
+
+Grafikkarten rechnen mit etwa sieben Stellen. Tausende Kilometer vom Ursprung der Welt bleiben davon nur Dezimeter bis Meter übrig, dann zittert alles und Muster werden zu Pixeln.
+
+```mermaid
+flowchart LR
+    WELT[Ort in der Welt<br/>Millionen Meter] --> CPU[Prozessor rechnet<br/>doppelt genau]
+    CPU --> NULL[Eigener Nullpunkt nahe der Kamera<br/>Raster 1.024 m]
+    CPU --> REST[Von Mustern nur den Rest<br/>innerhalb einer Kachel]
+    NULL --> GPU[Grafikkarte bekommt<br/>nur kleine Zahlen]
+    REST --> GPU
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class WELT e
+    class CPU,NULL,REST s
+    class GPU a
+```
+
+Die großen Wellen passen außerdem ganzzahlig in die 21 km großen Kacheln der Engine. Darum stimmen gezeichnetes Meer und Auftrieb überall überein.
+
+## Qualitätsstufen
+
+| Stufe | 0 | 1 | 2 (Standard) | 3 |
+|---|---|---|---|---|
+| Feinheit der Wolken | 45 % | 70 % | 100 % | 160 % |
+| Dichte der Pflanzen | 40 % | 70 % | 100 % | 150 % |
+| Reichweite der Wälder | 3,5 km | 6 km | 10 km | 14 km |
+| Gras | nein | ja | ja | ja |
+| Nebelschwaden | nein | ja | ja | ja |
+| Zellen der Schiffswellen | 512 | 768 | 1024 | 1536 |
+| Zellen von FluidNinja | aus | 768 | 1024 | 2048 |
+
+Umschalten mit `bcs.LivingWorld.Quality <0-3>` oder im Testfenster.
+
+## Verbindung zum Weltsystem
+
+Das Plugin kennt die erzeugten Klassen nicht. Es sucht im Level nach einem Actor mit den passenden Funktionen und ruft sie über ihren Namen auf.
+
+| Frage | Funktion im Weltsystem |
+|---|---|
+| Wo auf der Erde ist das? | `WorldToLatLon`, `LatLonToWorld`, `GetNearestLocation` |
+| Was ist hier für Boden? | `GetGroundAt`, `IsLandAt`, `FindNearestCoast` |
+| Welches Schiff? | `GetShip`, sonst das, worauf der Spieler steht |
+
+Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `DefaultLatitude` und `DefaultLongitude`, dann ohne Orte und Wälder.
+
+## Wo was liegt
+
+| Ordner | Inhalt |
+|---|---|
+| `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `LivingSky`, `LivingOcean`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
+| dort: `LivingMath.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Stadtplan, Wald |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
+| `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
+
+## Was geprüft wird
+
+| Prüfung | Ohne Unreal |
+|---|---|
+| `scripts/test/living-world.test.mjs` | Sonne, Mond, Wetter, Wellen, Orte, Modelle, Installation |
+| `scripts/check-living-world-cpp.mjs` | Übersetzt das Laufzeit-Modul gegen Stubs, Teil von `pnpm check:cpp` |
+
+| Im Spiel | Zeigt |
+|---|---|
+| `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
+| `bcs.LivingWorld.List` | Zustand jedes Teils im Log |
+| `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils |
+| `bcs.LivingWorld.Shots <Ordner>` | Bilder bei zwölf Lichtstimmungen zum Vergleichen |
+
+**Daten:** Orte und Häfen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei), Sterne aus dem Bright Star Catalogue.

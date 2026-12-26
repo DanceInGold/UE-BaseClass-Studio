@@ -1,0 +1,112 @@
+# Orte und Häfen
+
+[Übersicht](README.md) · zurück: [Schiff im Wasser](schiff-im-wasser.md) · weiter: [Wälder](waelder.md)
+
+> **Die Idee:** Kein Ort ist fertig gespeichert. Gespeichert ist nur, wo er liegt, wie groß er ist und wie dort gebaut wird. Den Rest plant das Spiel beim Näherkommen auf dem echten Gelände.
+
+![Plan eines Hafenortes, vom Planer des Plugins gesetzt](bilder/stadtplan.svg)
+
+So setzt der Planer einen skandinavischen Hafenort mit 30.000 Einwohnern an eine Beispielküste. Alle Häuser, Boote und Bäume im Bild kommen aus seiner Rechnung.
+
+## Woher die Orte kommen
+
+```mermaid
+flowchart LR
+    LISTE[7.342 echte Orte<br/>Name, Lage, Einwohner, Stil, Hafen] --> NAH{Näher als<br/>9 km?}
+    DORF[Dörfer ohne Namen<br/>Raster von 6,4 km] --> NAH
+    KLIMA[Landschaft] -->|bestimmt, wie oft| DORF
+    NAH -->|ja, der nächste zuerst| BAU[Ort wird gebaut]
+    NAH -->|weiter als 12 km| WEG[Ort verschwindet]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class LISTE,KLIMA e
+    class DORF,NAH,WEG s
+    class BAU a
+```
+
+Dörfer haben 120 bis 1.620 Einwohner und den Stil des nächsten echten Ortes. In Polargebieten gibt es keine, an gemäßigten Küsten steht in zwei von drei Feldern eins.
+
+## Wie ein Ort entsteht
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    Ufer: Ufer suchen<br/>bis 7 km um die Mitte
+    Boden: Boden abtasten<br/>1,5 ms pro Bild
+    Plan: Planen<br/>im Hintergrund
+    Bauen: Aufstellen<br/>4.000 Teile pro Bild
+    Fertig: Fertig
+    Warten: Land fehlt noch<br/>später noch einmal
+    [*] --> Ufer
+    Ufer --> Boden
+    Ufer --> Warten
+    Warten --> Ufer: nach 6 bis 10 s
+    Boden --> Plan
+    Plan --> Bauen
+    Bauen --> Fertig
+    Fertig --> Ufer: Gelände hat sich verändert
+```
+
+Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, bis das neue fertig ist.
+
+## Was der Planer der Reihe nach setzt
+
+| | Schritt | Regel |
+|---|---|---|
+| 1 | **Hafen** | Nur bei Orten mit Hafen oder ab 9.000 Einwohnern. Gerader Kai, wo das Wasser tief genug und das Land flach genug ist |
+| 2 | **Wahrzeichen** | Eins, ab 40.000 Einwohnern zwei, ab 400.000 drei |
+| 3 | **Häuserreihen** | Folgen der Küste. Je zwei Reihen Rücken an Rücken, dann eine Straße. Nur wo es trocken, frei und nicht zu steil ist |
+| 4 | **Hochhäuser** | Ab 700.000 Einwohnern in der Mitte, mehr als 80 m vom Ufer |
+| 5 | **Ufer** | Laternen, bis zu 5 Stege, Boote |
+
+| Einwohner | Länge am Ufer | Tiefe ins Land | Häuser etwa | Kai, falls Hafen |
+|---|---|---|---|---|
+| 1.500 | 290 m | 110 m | 30 | 70 m |
+| 5.000 | 460 m | 150 m | 50 | 100 m |
+| 30.000 | 900 m | 240 m | 200 | 140 m |
+| 500.000 | 2,6 km | 520 m | 1.500 | 370 m |
+
+Kleine Häfen haben kleine Kräne. Ab 120.000 Einwohnern kommen große Kräne, volle Containerreihen und Tanks dazu.
+
+## Ein Haus aus Teilen
+
+![Ein Haus aus einzelnen Teilen, auseinander und zusammengesetzt](bilder/haus-baukasten.svg)
+
+Gleiche Teile aller Häuser eines Ortes werden gemeinsam gezeichnet. So bleiben auch zehntausende Teile bezahlbar.
+
+## Neun Baustile
+
+![Welcher Baustil in welchem Teil der Welt steht](bilder/baustile.svg)
+
+| Stil | Wände | Dach | Wahrzeichen |
+|---|---|---|---|
+| Nordeuropa (`North`) | Backstein, Treppengiebel | Steile Ziegel | Backsteinkirche mit spitzem Turm |
+| England (`British`) | Backstein, Erker | Schiefer, viele Schornsteine | Steinkirche mit Zinnen |
+| Mittelmeer (`Med`) | Putz, Fensterläden, Balkone | Flach geneigte Ziegel | Kirche mit Kuppel und Glockenturm |
+| Skandinavien (`Nordic`) | Holz, weiße Ecken, Vordach | Ziegel | Kleine Holzkirche |
+| Ostasien (`Asia`) | Putz mit Holzbalken, Papierfenster | Geschwungen, glasiert | Pagode mit fünf Dächern |
+| Orient (`Orient`) | Putz, Bogenfenster | Flach, mit Windturm | Kuppelbau mit zwei Türmen |
+| Tropen (`Tropic`) | Holz, Fensterläden, Vordach | Blech, weit überstehend | Helle Kirche mit Blechdach |
+| Amerika (`America`) | Holz, Fensterläden, Vordach | Schiefer | Weiße Holzkirche |
+| Modern (`Modern`) | Beton, große Fenster | Flach | Jedes dritte Haus ab 300.000 Einwohnern |
+
+## Leben im Ort
+
+| Was | Wie |
+|---|---|
+| Licht in den Fenstern | Geht in der Dämmerung an, ab 1,5° Sonnenhöhe. Ab 21:30 Uhr wird ein Fenster nach dem anderen dunkel |
+| Nässe und Schnee | Kommen vom [Wetter](wetter.md), dieselben Werte wie bei den Bäumen |
+| Boote | Bis zu 60, jedes liest vorn, hinten, rechts und links die Höhe des [Meers](meer.md) |
+| Bäume | Machen Platz: Belegte Felder von 5 m meldet der Ort an die [Wälder](waelder.md) |
+
+## Selbst ansehen
+
+| Befehl | Zeigt |
+|---|---|
+| `bcs.LivingWorld.Region` | 18 Orte mit verschiedenen Stilen zum Hinspringen |
+| `bcs.LivingWorld.List` | In welchem Schritt jeder Ort gerade ist |
+| `bcs.LivingWorld.Rebuild` | Alles neu bauen, die Orte sehen danach gleich aus |
+
+**Im Code:** `FTownPlanner` in `TownPlanner.h`, `LivingLand.cpp`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.

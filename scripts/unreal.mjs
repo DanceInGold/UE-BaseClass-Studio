@@ -33,7 +33,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { askRetry, runningEditorPid } from './lib/plugin-install.mjs';
-import { buildArgs, findEngine, findProjectFile, projectFilesArgs, readProject, runLogged, startEditor, UnrealSetupError } from './lib/unreal.mjs';
+import { blockedByLiveCoding, buildArgs, findEngine, findProjectFile, projectFilesArgs, readProject, runLogged, startEditor, UnrealSetupError } from './lib/unreal.mjs';
 
 const PLUGIN = 'BaseClassStudio';
 const COMMANDS = ['info', 'projectfiles', 'build', 'start', 'stop', 'all'];
@@ -136,7 +136,13 @@ async function build() {
   console.log(`\n== Build ${project.editorTarget} (${engine.target}, ${values.config})`);
   console.log(`Engine: ${engine.engineDir}`);
   const logFile = join(logDir, `${project.name}-build.log`);
-  const { code, output } = await runLogged(engine.buildScript, buildArgs(project, engine, values.config), logFile);
+  let { code, output } = await runLogged(engine.buildScript, buildArgs(project, engine, values.config), logFile);
+  while (code !== 0 && blockedByLiveCoding(output)) {
+    console.log('\nUnreal baut nicht, solange ein Editor mit Live Coding offen ist. Das gilt auch für ein anderes Projekt mit derselben Engine.');
+    console.log('Bitte alle Unreal-Editoren schließen.');
+    if (!(await askRetry('Alle Editoren geschlossen?'))) break;
+    ({ code, output } = await runLogged(engine.buildScript, buildArgs(project, engine, values.config), logFile));
+  }
   await summarize(output);
   if (code !== 0) fail(`Build fehlgeschlagen (Exit ${code}). Log: ${logFile}`);
   console.log(`\nBuild erfolgreich. Log: ${logFile}`);

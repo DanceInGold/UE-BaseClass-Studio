@@ -18,6 +18,9 @@ public:
 	FVector GetActorLocation() const { return FVector(); }
 	FRotator GetActorRotation() const { return FRotator(); }
 	FVector GetActorForwardVector() const { return FVector(); }
+	FVector GetActorUpVector() const { return FVector(); }
+	FQuat GetActorQuat() const { return FQuat(); }
+	FVector GetActorScale3D() const { return FVector(); }
 	FVector GetActorRightVector() const { return FVector(); }
 	FTransform GetActorTransform() const { return FTransform(); }
 	void SetActorEnableCollision(bool) {}
@@ -51,6 +54,10 @@ public:
 	{
 		static_assert(std::is_base_of_v<UActorComponent, T>, "GetComponents braucht ein Component");
 	}
+	FBox CalculateComponentsBoundingBoxInLocalSpace(bool bNonColliding = false, bool bIncludeFromChildActors = false) const { return FBox(); }
+	FBox GetComponentsBoundingBox(bool bNonColliding = false, bool bIncludeFromChildActors = false) const { return FBox(); }
+	virtual void EnableInput(class APlayerController* PlayerController) {}
+	TObjectPtr<class UInputComponent> InputComponent;
 	USceneComponent* GetRootComponent() const { return nullptr; }
 	AActor* GetAttachParentActor() const { return nullptr; }
 	void GetAttachedActors(TArray<AActor*>& OutActors, bool bResetArray = true, bool bRecursivelyIncludeAttachedActors = false) const {}
