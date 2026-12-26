@@ -31,17 +31,17 @@ namespace BcsLivingSea
 	{
 		switch (Biome)
 		{
-		case BcsLiving::EBiome::Atoll: return { FVector(0.34, 0.045, 0.018), FVector(0.016, 0.128, 0.264) };
-		case BcsLiving::EBiome::Rainforest: return { FVector(0.36, 0.065, 0.045), FVector(0.021, 0.136, 0.184) };
-		case BcsLiving::EBiome::Mediterranean: return { FVector(0.36, 0.055, 0.022), FVector(0.013, 0.083, 0.208) };
-		case BcsLiving::EBiome::Desert: return { FVector(0.36, 0.055, 0.035), FVector(0.019, 0.120, 0.192) };
-		case BcsLiving::EBiome::Temperate: return { FVector(0.42, 0.13, 0.17), FVector(0.042, 0.118, 0.106) };
-		case BcsLiving::EBiome::Atlantic: return { FVector(0.40, 0.09, 0.085), FVector(0.021, 0.093, 0.131) };
-		case BcsLiving::EBiome::EastAsia: return { FVector(0.39, 0.09, 0.08), FVector(0.024, 0.102, 0.134) };
-		case BcsLiving::EBiome::Boreal: return { FVector(0.42, 0.12, 0.12), FVector(0.018, 0.070, 0.085) };
-		case BcsLiving::EBiome::Polar: return { FVector(0.38, 0.07, 0.045), FVector(0.021, 0.102, 0.157) };
-		case BcsLiving::EBiome::Tundra: return { FVector(0.40, 0.09, 0.08), FVector(0.019, 0.086, 0.115) };
-		default: return { FVector(0.40, 0.09, 0.08), FVector(0.024, 0.099, 0.134) };
+		case BcsLiving::EBiome::Atoll: return { FVector(0.34, 0.045, 0.018), FVector(0.012, 0.090, 0.211) };
+		case BcsLiving::EBiome::Rainforest: return { FVector(0.36, 0.065, 0.045), FVector(0.015, 0.095, 0.147) };
+		case BcsLiving::EBiome::Mediterranean: return { FVector(0.36, 0.055, 0.022), FVector(0.009, 0.058, 0.166) };
+		case BcsLiving::EBiome::Desert: return { FVector(0.36, 0.055, 0.035), FVector(0.014, 0.084, 0.154) };
+		case BcsLiving::EBiome::Temperate: return { FVector(0.42, 0.13, 0.17), FVector(0.030, 0.083, 0.085) };
+		case BcsLiving::EBiome::Atlantic: return { FVector(0.40, 0.09, 0.085), FVector(0.015, 0.065, 0.105) };
+		case BcsLiving::EBiome::EastAsia: return { FVector(0.39, 0.09, 0.08), FVector(0.017, 0.071, 0.107) };
+		case BcsLiving::EBiome::Boreal: return { FVector(0.42, 0.12, 0.12), FVector(0.013, 0.049, 0.068) };
+		case BcsLiving::EBiome::Polar: return { FVector(0.38, 0.07, 0.045), FVector(0.015, 0.071, 0.126) };
+		case BcsLiving::EBiome::Tundra: return { FVector(0.40, 0.09, 0.08), FVector(0.014, 0.060, 0.092) };
+		default: return { FVector(0.40, 0.09, 0.08), FVector(0.017, 0.069, 0.107) };
 		}
 	}
 

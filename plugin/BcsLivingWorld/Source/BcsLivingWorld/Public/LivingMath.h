@@ -434,7 +434,7 @@ inline double EnergyShare(double Peak, double From, double To)
 
 /**
  * The large waves (12 to 450 m) of a sea: wind sea plus swell. Length and direction of every candidate are fixed, only the
- * heights change, so waves never jump while the weather changes. The strongest ones come back, at most WaveSlots.
+ * heights change, so waves never jump while the weather changes. The most visible ones come back, at most WaveSlots.
  */
 inline std::vector<FWave> ComputeWaves(double Wind, double WindDirection, double FetchKm, double SwellHeight, double SwellDirection, double Scale)
 {
@@ -479,15 +479,30 @@ inline std::vector<FWave> ComputeWaves(double Wind, double WindDirection, double
 		// No wave steeper than nature allows
 		All[Index].Wave.Amplitude = std::min(All[Index].Wave.Amplitude, All[Index].Wave.Length * 0.02);
 	}
-	std::stable_sort(All.begin(), All.end(), [](const FCandidate& A, const FCandidate& B) { return A.Power > B.Power; });
+	// The long ones carry the energy, but the eye sees steep ones: with energy alone a storm would be a smooth landscape of hills
+	const auto Seen = [](const FCandidate& Candidate) { return Candidate.Power / Candidate.Wave.Length; };
+	std::stable_sort(All.begin(), All.end(), [&Seen](const FCandidate& A, const FCandidate& B) { return Seen(A) > Seen(B); });
 	std::vector<FWave> Result;
-	const double Least = All.size() > static_cast<size_t>(WaveSlots) ? All[WaveSlots].Wave.Amplitude : 0.0;
-	for (int Index = 0; Index < WaveSlots; ++Index)
+	const double Least = All.size() > static_cast<size_t>(WaveSlots) ? Seen(All[WaveSlots]) : 0.0;
+	double Whole = 0.0, Kept = 0.0;
+	for (int Index = 0; Index < static_cast<int>(All.size()); ++Index)
 	{
 		FWave Wave = All[Index].Wave;
+		Whole += Wave.Amplitude * Wave.Amplitude;
+		if (Index >= WaveSlots)
+		{
+			continue;
+		}
 		// The weakest fade out before another one takes their place
-		Wave.Amplitude = std::max(0.0, Wave.Amplitude - Least);
+		Wave.Amplitude *= Smooth(Least, Least * 1.8 + 1e-12, Seen(All[Index]));
+		Kept += Wave.Amplitude * Wave.Amplitude;
 		Result.push_back(Wave);
+	}
+	// What the others would have carried
+	const double Missing = Kept > 0.0 ? std::min(1.3, std::sqrt(Whole / Kept)) : 1.0;
+	for (FWave& Wave : Result)
+	{
+		Wave.Amplitude = std::min(Wave.Amplitude * Missing, Wave.Length * 0.022);
 	}
 	return Result;
 }

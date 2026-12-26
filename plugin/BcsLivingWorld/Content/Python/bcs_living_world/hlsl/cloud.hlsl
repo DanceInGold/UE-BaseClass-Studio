@@ -25,12 +25,15 @@ float Gaps = (1.0 - Cells) * 0.42;
 float Body = saturate((S.r - Gaps) / (1.0 - Gaps));
 float Need = 1.0 - Cover * lerp(1.0, 0.86, High) * sqrt(Profile);
 float Density = saturate((Body - Need) / max(1.0 - Need, 0.02)) * Cover;
-if (Density < 0.002) return 0.0;
+// A closed cover has thin and thick places, but no holes
+float Closed = Lw.Soft(0.86, 0.96, Many) * Profile * lerp(0.10, 0.45, S.r);
+if (max(Density, Closed) < 0.002) return 0.0;
 // Frayed at the bottom, cauliflower at the top
 float3 D = Texture3DSampleLevel(Detail, DetailSampler, float3(P.xy * DetailPlace.w + DetailPlace.xy + S.gb * 0.06, High * 6.0 + DetailPlace.z), 0).rgb;
 float Fray = D.r * 0.625 + D.g * 0.25 + D.b * 0.125;
 Fray = lerp(Fray, 1.0 - Fray, saturate(High * 7.0));
 Density = saturate((Density - Fray * 0.34 * (1.0 - Density)) / (1.0 - Fray * 0.34));
+Density = max(Density, Closed);
 Density *= lerp(0.55, 1.0, saturate(High * 3.0));
 White = lerp(0.985, 0.90, Heavy * 0.8 + State.w * 0.2);
 Dark = lerp(1.0, saturate(0.25 + High * 1.3), 0.35 + 0.5 * Heavy);

@@ -113,7 +113,8 @@ void ABcsLivingWorldActor::UpdateShots()
 			bPlaced = true;
 			SetHour(Shot.Hour);
 			SetWeather(Shot.Weather);
-			Next = Now + 4.0;
+			// Long enough for the eye of the camera, the light of the sky and the waves
+			Next = Now + 6.0;
 		}
 		// The ship drifts, the camera stays with it. The sea does not wait for the slow wind
 		Place(Shot.Away, Shot.Yaw, Shot.Pitch);
@@ -121,7 +122,7 @@ void ABcsLivingWorldActor::UpdateShots()
 		if (Now >= Next)
 		{
 			Save(FString::Printf(TEXT("%02d_%s"), Step, Shot.Name));
-			UE_LOG(LogBcsLivingWorld, Display, TEXT("Shot %s: hour %.1f, sun %.1f degrees, camera %s"), Shot.Name, GetHour(), Sky.SunHeight, *CameraLocation.ToString());
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("Shot %s: hour %.1f, sun %.1f degrees, moon %.1f degrees, clouds %.2f, rain %.2f, waves %.1f m, %s, camera %s"), Shot.Name, GetHour(), Sky.SunHeight, Sky.MoonHeight, Weather.Clouds, Weather.Rain, WaveHeight, ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome)), *CameraLocation.ToString());
 			++Step;
 			bPlaced = false;
 		}

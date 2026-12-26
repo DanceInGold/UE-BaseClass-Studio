@@ -151,7 +151,6 @@ void ABcsLivingWorldActor::StartSky()
 	Sun->bAtmosphereSunLight = true;
 	Sun->bCastCloudShadows = true;
 	Sun->bCastShadowsOnClouds = false;
-	// Fully shaded by a cloud the ship would be a black shape in front of a bright sea, real clouds let much more light through
 	Sun->CloudShadowOnSurfaceStrength = 0.72f;
 	Sun->CloudShadowOnAtmosphereStrength = 0.6f;
 	Sun->bEnableLightShaftBloom = true;
@@ -315,6 +314,8 @@ void ABcsLivingWorldActor::ShowSky(bool bShow)
 
 void ABcsLivingWorldActor::SetHour(double Hour)
 {
+	// The date may have jumped since the last picture
+	Sky = BcsLiving::ComputeSky(UnixTime, ShipLatitude, ShipLongitude);
 	const double Miss = FMath::Fmod(Hour - Sky.SolarHour + 36.0, 24.0) - 12.0;
 	UnixTime += Miss * 3600.0;
 	Sky = BcsLiving::ComputeSky(UnixTime, ShipLatitude, ShipLongitude);
@@ -385,11 +386,22 @@ void ABcsLivingWorldActor::UpdateLights()
 		{
 			Sun->SetIntensity(static_cast<float>(Strength));
 		}
+		// Under single clouds the ship would be a black shape in front of a bright sea, so they let much light through. Below a closed cover
+		// there is no sun at all
+		const double Shade = BcsLiving::Mix(0.72, 0.97, BcsLiving::Smooth(0.7, 0.95, Weather.Clouds));
+		if (FMath::Abs(Sun->CloudShadowOnSurfaceStrength - Shade) > 0.02)
+		{
+			Sun->CloudShadowOnSurfaceStrength = static_cast<float>(Shade);
+			Sun->MarkRenderStateDirty();
+		}
 	}
 	if (Moon)
 	{
 		const double Night = 1.0 - BcsLiving::Smooth(-9.0, -2.0, Sky.SunHeight);
-		const double Strength = SunIntensity * 0.011 * FMath::Pow(Sky.MoonLight, 1.6) * BcsLiving::Smooth(-1.0, 8.0, Sky.MoonHeight) * Night;
+		const double Moonlight = 0.011 * FMath::Pow(Sky.MoonLight, 1.6) * BcsLiving::Smooth(-1.0, 8.0, Sky.MoonHeight);
+		// Nights without a moon are pitch black, so that one could not play. A trace of light from high above keeps shapes visible
+		const double Least = 0.0028;
+		const double Strength = SunIntensity * FMath::Max(Moonlight, Least) * Night;
 		const bool bVisible = Strength > SunIntensity * 0.0001;
 		if (Moon->IsVisible() != bVisible)
 		{
@@ -397,7 +409,7 @@ void ABcsLivingWorldActor::UpdateLights()
 		}
 		if (bVisible)
 		{
-			Aim(Moon, Sky.Moon);
+			Aim(Moon, Moonlight > Least ? Sky.Moon : BcsLiving::FVec3{ 0.35, 0.45, 0.82 });
 			if (FMath::Abs(Moon->Intensity - Strength) > Strength * 0.02)
 			{
 				Moon->SetIntensity(static_cast<float>(Strength));
@@ -499,8 +511,13 @@ void ABcsLivingWorldActor::UpdateFog()
 	const auto ToDensity = [](double Kilometers) { return 3.9 / (Kilometers * 100000.0) * 1000.0; };
 	const double Haze = ToDensity(HazeSight);
 	const double Fog = FogAmount > 0.01 ? ToDensity(FogSight) : 0.0;
-	if (FMath::Abs(Haze - LastHaze) > LastHaze * 0.02 || FMath::Abs(Fog - LastFog) > FMath::Max(LastFog * 0.02, 0.00001))
+	// The engine lights the fog with the air of a clear sky. Below a closed cover it would glow blue and hide the clouds
+	const double Gray = BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
+	const double Dim = BcsLiving::Mix(0.85, 0.42, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
+	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.62f, 1.02f, 0.62f) * static_cast<float>(Dim), static_cast<float>(Gray));
+	if (FMath::Abs(Haze - LastHaze) > LastHaze * 0.02 || FMath::Abs(Fog - LastFog) > FMath::Max(LastFog * 0.02, 0.00001) || !Tint.Equals(HeightFog->SkyAtmosphereAmbientContributionColorScale, 0.015f))
 	{
+		HeightFog->SkyAtmosphereAmbientContributionColorScale = Tint;
 		LastHaze = Haze;
 		LastFog = Fog;
 		HeightFog->FogDensity = static_cast<float>(Fog);
@@ -587,9 +604,16 @@ void ABcsLivingWorldActor::UpdateGrading()
 	S.VignetteIntensity = static_cast<float>(0.3 + 0.15 * Rough);
 	S.bOverride_BloomIntensity = true;
 	S.BloomIntensity = static_cast<float>(0.6 + 0.35 * Weather.Fog + 0.25 * Night);
-	// Darker than the camera would like it, otherwise every night looks like a gray day
+	// Darker than the camera would like it, otherwise every night looks like a gray day. From high above the picture is full of dark water,
+	// there the camera would let the decks burn out
+	const double Down = BcsLiving::Smooth(18.0, 60.0, -CameraRotation.Pitch) * BcsLiving::Smooth(1500.0, 6000.0, CameraLocation.Z - SeaLevel);
 	S.bOverride_AutoExposureBias = true;
-	S.AutoExposureBias = static_cast<float>(1.0 - 2.3 * Night - 0.25 * Gray - 0.35 * Rough - 0.25 * Golden);
+	S.AutoExposureBias = static_cast<float>(1.0 - 1.5 * Night - 0.25 * Gray - 0.35 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night));
+	// Bright decks and the dark side of the ship keep their shapes
+	S.bOverride_LocalExposureHighlightContrastScale = true;
+	S.LocalExposureHighlightContrastScale = 0.7f;
+	S.bOverride_LocalExposureShadowContrastScale = true;
+	S.LocalExposureShadowContrastScale = 0.7f;
 	Grading->BlendWeight = GradingStrength;
 }
 

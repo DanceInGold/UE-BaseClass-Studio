@@ -347,9 +347,13 @@ struct FLinearColor
 	FString ToString() const;
 	FLinearColor& operator+=(const FLinearColor&) { return *this; }
 	FLinearColor operator*(float) const { return *this; }
+	FLinearColor operator+(const FLinearColor&) const { return *this; }
+	FLinearColor operator-(const FLinearColor&) const { return *this; }
+	bool Equals(const FLinearColor&, float = 0.0001f) const { return false; }
 	static const FLinearColor Black;
 	static const FLinearColor White;
 };
+inline FLinearColor operator*(float, const FLinearColor& Color) { return Color; }
 inline FString FLinearColor::ToString() const { return FString(); }
 inline const FLinearColor FLinearColor::Black;
 inline const FLinearColor FLinearColor::White;
