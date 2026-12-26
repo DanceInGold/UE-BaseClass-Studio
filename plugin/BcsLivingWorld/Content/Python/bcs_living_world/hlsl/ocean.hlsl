@@ -54,7 +54,7 @@ if (SimPlace.w > 0.0)
 	}
 }
 // Waves of the own ship and the smooth track of its propellers
-float Track = 0.0;
+float Track = 0.0, Arm = 0.0;
 if (WakePlace.w > 0.0)
 {
 	float2 Uv = (P.xy - WakePlace.xy) * WakePlace.z + 0.5;
@@ -64,15 +64,18 @@ if (WakePlace.w > 0.0)
 		float2 Rise = float2(
 			Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv + float2(T, 0), 0).r - Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv - float2(T, 0), 0).r,
 			Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv + float2(0, T), 0).r - Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv - float2(0, T), 0).r);
-		Rise *= WakePlace.w * WakePlace.z / (2.0 * T);
+		// Looks steeper than it is, the wind waves would swallow it from above
+		Rise *= WakePlace.w * WakePlace.z / (2.0 * T) * 1.7;
 		Slope -= Rise / (1.0 + length(Rise));
-		Track = saturate(Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0).b * WakePlace.w);
+		float4 Own = Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0);
+		Track = saturate(Own.b * min(WakePlace.w, 1.0));
+		Arm = clamp(Own.r * WakePlace.w / 70.0, -1.0, 1.0);
 	}
 }
 // Cat's paws: gusts roughen the water in patches, taken from the slowly drifting foam texture
 float2 Place = P.xy * FoamPlace.z + FoamPlace.xy;
 float Patch = Texture2DSampleLevel(Foam, FoamSampler, Place / 16.0, 0).a * 0.6 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx / 4.0, 0).a * 0.4;
-float SmallAll = (0.0025 + 0.0036 * Wind) * lerp(0.45, 1.35, Patch) * lerp(0.7, 1.0, Shelter) * lerp(1.0, 0.35, Track);
+float SmallAll = (0.0025 + 0.0036 * Wind) * lerp(0.45, 1.35, Patch) * lerp(0.7, 1.0, Shelter) * lerp(1.0, 0.35, max(Track, abs(Arm) * 0.7));
 float Sigma = sqrt(SmallAll / 3.0);
 float4 Layers[3] = { SmallA, SmallB, SmallC };
 float4 Turns[3] = { TurnA, TurnB, TurnC };
@@ -141,7 +144,7 @@ Rough = lerp(clamp(sqrt(Spread) * 0.62, 0.045, 0.40), 0.75, Coverage);
 // Thin crests let more light through and look greener
 float Crest = saturate(Height / max(sqrt(HeightAll) * 2.6, 20.0));
 float Trough = saturate(-Height / max(sqrt(HeightAll) * 2.6, 20.0));
-Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount + 1.1 * Track * (0.7 + 0.6 * Patch);
+Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount + 0.8 * Track * (0.7 + 0.6 * Patch) + 0.6 * Arm * saturate(Arm + 0.5);
 float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4, 0).b * Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 4.3 - Slope * 0.4 + Time * 0.013, 0).b;
 Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
 // The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before

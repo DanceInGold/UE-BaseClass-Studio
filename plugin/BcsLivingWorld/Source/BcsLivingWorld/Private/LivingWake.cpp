@@ -100,7 +100,7 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 	}
 
 	// The push of the bow grows with the square of the speed
-	const double Push = FMath::Min3(Speed * Speed / 1962.0 * 0.085, ShipHalfWidth * 0.25, 160.0);
+	const double Push = FMath::Min3(Speed * Speed / 1962.0 * 0.14, ShipHalfWidth * 0.25, 200.0);
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt(DeltaSeconds * 45.f), 1, 4);
 	const double Time = FMath::Clamp(static_cast<double>(DeltaSeconds) / Steps, 0.0005, 1.0 / 30.0);
 	const double Waves = FMath::Min(FMath::Clamp(Speed * BcsLivingWake::KelvinShare, 150.0, 800.0) / Cell, 0.8 / Time);
