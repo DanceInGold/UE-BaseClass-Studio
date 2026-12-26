@@ -21,6 +21,7 @@ Baustein `tc_map`. Runde Karte mit dem eigenen Schiff in der Mitte und den Konta
 | **Zoom** | Mausrad über der Karte (mit [Seekarte](seekarte.md) in festen Messbereichen), `ZoomIn`, `ZoomOut`, `SetMapRange`, `bcs.TerminalMap.Zoom`. Jede Karte hat ihren eigenen Zoom |
 | **Wählen** | Linksklick auf einen Kontakt, `SelectContact`, `SelectNextContact`. Geht ans Terminal und damit an alle Fenster, Erfassungs- und Turmsystem |
 | **Größe** | Marker, Linien, Namen und Klickradius wachsen mit der Karte (`bScaleWithMap`, `ReferenceMapRadius`) |
+| **Nur bestimmte Kontakte** | *Only These Actors* im Fenster-Eintrag, siehe [Nur bestimmte Actors](nur-diese-actors.md) |
 | **Beschriftung** | mit `LabelFont` stehen Name und Entfernung daneben |
 | **Eigene Bilder** | `ShipImage`, `ContactImage`, siehe [Eigene Bilder](eigene-bilder.md) |
 | **Eigene Optik** | `bDrawMap` aus, im Widget-Blueprint mit `GetContacts` und `MapPositionToLocal` eigene Icons setzen |

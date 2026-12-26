@@ -93,8 +93,9 @@ flowchart LR
 |---|---|---|
 | welches Schiff angezeigt wird | `TargetActor` oder `TargetActorTag`, im Schiff `SetTerminalActor(Self)` | *Terminal* |
 | Tasten (`SwitchKey`, *C* der Kamerasicht) auf einer Widget Component | Baustein `ts_terminal` am [Terminal-Platz](../terminal_station/details/terminal-tasten.md) desselben Actors ([mehr](details/fenster.md#tasten-ohne-fokus)) | Terminal-Platz |
-| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`, `SourceActors`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
+| Fenster und Inhalte | `Windows`: `Slot`, `Contents` (`Content`, `Source`, `SourceActors`, `OnlyActorClasses`, `OnlyActors`), `SwitchKey`, `bShowTabs` | *Terminal › Windows* |
 | Inhalt liest auch andere Actors, z. B. deren Kameras | Fenster-Eintrag `SourceActors`: Actor-Namen oder Tags mit Komma ([mehr](../camera/details/im-terminal.md)) | *Terminal › Windows* |
+| Inhalt zeigt nur bestimmte Actors, z. B. einen von zwei Flugzeug-Blueprints | Fenster-Eintrag *Only These Actors*: Klassen, Namen oder Tags ([mehr](../terminal_content/details/nur-diese-actors.md)) | *Terminal › Windows* |
 | Rahmen und Reiter | `FrameColor`, `ActiveTabColor`, `WindowGap` (8) | *Terminal › Windows* |
 | ganzes Terminal dunkler | `Brightness` (1, z. B. 0,3 auf dunkler Brücke) | *Terminal* |
 | schneller auffrischen | `RefreshInterval` (0,1 s) | *Terminal* |
