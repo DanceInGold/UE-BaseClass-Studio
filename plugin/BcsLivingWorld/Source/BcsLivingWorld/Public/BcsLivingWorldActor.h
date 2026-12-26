@@ -346,6 +346,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="3"))
 	float SimulationStrength = 1.f;
 
+	/** Foam along the hull and behind the ship, made the way FluidNinja does it and dragged along by its simulation. 0 switches it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
+	float ShipFoam = 1.f;
+
 	/** Dense rain of FluidNinja in front of the camera, in addition to the drops that know roofs. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
 	float NinjaRainAmount = 1.f;
@@ -425,6 +429,8 @@ public:
 	void ToggleMenu();
 	/** Strength of the simulation on the sea and, if not negative, how strong its numbers act. */
 	void SetSimulation(double Strength, double Slope = -1.0, double Rise = -1.0, double Drag = -1.0);
+	/** Amount of the foam at the ship, then if not negative: width at the hull in cm, size of the pattern in cm, strength of its threads, how dense foam has to be, contrast, flow. */
+	void SetShipFoam(const TArray<double>& Values);
 	/** Compares the drawn waves with what ships float on. */
 	void LogSeaCheck() const;
 	/** Reads the pictures of the simulation back and writes their range to the log. */
@@ -679,6 +685,13 @@ private:
 	double SimulationSlope = 2.0;
 	double SimulationRise = 3.0;
 	double SimulationDrag = 30.0;
+	/** Look of the foam at the ship, see SetShipFoam. The width at the hull is the one at full speed. */
+	double FoamReach = 170.0;
+	double LaceTile = 1000.0;
+	double LaceStrength = 9.0;
+	double LaceDensity = 4.0;
+	double LaceContrast = 2.0;
+	double LaceFlow = 0.5;
 	double NinjaSize = 0.0;
 	double NinjaStart = 0.0;
 	TWeakObjectPtr<AActor> NinjaShip;
@@ -698,11 +711,15 @@ private:
 	TObjectPtr<UClass> NinjaKind;
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraSystem> NinjaDrops;
+	/** Foam texture of FluidNinja. Without it the own one has to do. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> NinjaLace;
 
 	void LoadNinja();
 	void StartNinja();
 	void StopNinja();
 	void UpdateNinja();
+	void UpdateShipFoam();
 	/** Is the camera below a roof or deck? */
 	bool CoverAbove() const;
 

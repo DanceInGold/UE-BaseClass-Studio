@@ -4,6 +4,7 @@
 
 #include "BcsLivingWorldLog.h"
 #include "CollisionQueryParams.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -93,6 +94,11 @@ void ABcsLivingWorldActor::LoadNinja()
 		return;
 	}
 	NinjaDrops = LoadObject<UNiagaraSystem>(nullptr, *BcsLivingNinja::FullPath(TEXT("OutputNiagara/PassiveDecorSystems/NS_PASSIVE_Rain_Translucent")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	NinjaLace = LoadObject<UTexture2D>(nullptr, *BcsLivingNinja::FullPath(TEXT("Textures/T_foam5")), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (NinjaLace)
+	{
+		LaceContrast = 1.25;
+	}
 #if WITH_EDITORONLY_DATA
 	// The editor would compile them when they start, in the middle of the game
 	UNiagaraSystem* const Systems[] = { GetDefault<UNiagaraComponent>(NinjaKind)->GetAsset(), NinjaDrops };
@@ -298,6 +304,41 @@ void ABcsLivingWorldActor::SetSimulation(double Strength, double Slope, double R
 	SimulationSlope = Slope >= 0.0 ? Slope : SimulationSlope;
 	SimulationRise = Rise >= 0.0 ? Rise : SimulationRise;
 	SimulationDrag = Drag >= 0.0 ? Drag : SimulationDrag;
+}
+
+void ABcsLivingWorldActor::UpdateShipFoam()
+{
+	if (!SeaMaterial)
+	{
+		return;
+	}
+	const FVector Origin = GetMaterialOrigin();
+	// At rest the waves only leave a thin rim at the hull, under way the bow throws the water aside
+	const double Reach = BcsLiving::Mix(FMath::Min(15.0 + SeaWind * 3.0, 70.0), FoamReach, BcsLiving::Smooth(80.0, 900.0, ShipVelocity.Size2D()));
+	SeaMaterial->SetVectorParameterValue(TEXT("LacePlace"), FLinearColor(static_cast<float>(BcsLiving::Wrap(Origin.X, LaceTile) / LaceTile), static_cast<float>(BcsLiving::Wrap(Origin.Y, LaceTile) / LaceTile), static_cast<float>(1.0 / LaceTile), static_cast<float>(LaceContrast)));
+	SeaMaterial->SetVectorParameterValue(TEXT("LaceLook"), FLinearColor(static_cast<float>(LaceStrength), static_cast<float>(LaceDensity), static_cast<float>(LaceFlow), static_cast<float>(Reach)));
+	SeaMaterial->SetVectorParameterValue(TEXT("LaceShare"), FLinearColor(bHullReady ? ShipFoam : 0.f, NinjaLace ? static_cast<float>(NinjaLace->GetSizeX()) : 512.f, 0.f, 0.f));
+	if (NinjaLace)
+	{
+		SeaMaterial->SetTextureParameterValue(TEXT("Lace"), NinjaLace);
+	}
+}
+
+void ABcsLivingWorldActor::SetShipFoam(const TArray<double>& Values)
+{
+	double* const Looks[] = { &FoamReach, &LaceTile, &LaceStrength, &LaceDensity, &LaceContrast, &LaceFlow };
+	if (Values.Num() > 0)
+	{
+		ShipFoam = static_cast<float>(FMath::Clamp(Values[0], 0.0, 2.0));
+	}
+	for (int32 Index = 0; Index < FMath::Min(Values.Num() - 1, static_cast<int32>(UE_ARRAY_COUNT(Looks))); ++Index)
+	{
+		if (Values[Index + 1] >= 0.0)
+		{
+			*Looks[Index] = Index < 2 ? FMath::Max(Values[Index + 1], 10.0) : Values[Index + 1];
+		}
+	}
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("Foam at the ship %.2f: width at the hull %.0f cm, pattern %.0f cm, strength %.1f, density %.1f, contrast %.2f, flow %.2f. Texture %s."), ShipFoam, FoamReach, LaceTile, LaceStrength, LaceDensity, LaceContrast, LaceFlow, *GetNameSafe(NinjaLace));
 }
 
 bool ABcsLivingWorldActor::CoverAbove() const

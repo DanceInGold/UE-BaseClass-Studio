@@ -255,6 +255,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Sea"), [&]() { UpdateSea(DeltaSeconds); });
 	Part(TEXT("Wake"), [&]() { UpdateWake(DeltaSeconds); });
 	Part(TEXT("Ninja"), [&]() { UpdateNinja(); });
+	Part(TEXT("ShipFoam"), [&]() { UpdateShipFoam(); });
 	Part(TEXT("Forests"), [&]() { UpdateForests(); });
 	Part(TEXT("Towns"), [&]() { UpdateTowns(); });
 	Part(TEXT("Boats"), [&]() { UpdateBoats(DeltaSeconds); });

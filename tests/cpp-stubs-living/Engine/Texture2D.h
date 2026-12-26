@@ -12,5 +12,6 @@ public:
 	TextureAddress AddressX = TA_Wrap;
 	TextureAddress AddressY = TA_Wrap;
 	static UTexture2D* CreateTransient(int32 InSizeX, int32 InSizeY, EPixelFormat InFormat = PF_Unknown, const FName InName = NAME_None) { return nullptr; }
+	int32 GetSizeX() const { return 0; }
 	FTexturePlatformData* GetPlatformData() { return nullptr; }
 };

@@ -307,6 +307,7 @@ def ocean(g):
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
         ('SimPlace', sim), ('SimLook', g.vector('SimLook', (0.0, 0.0, 0.0, 0.002))), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPress', press),
         ('SimRise', g.vector('SimRise', (2.0, 40.0, 0.0, 0.0), 3)), ('Map', g.texture('T_LW_WeatherMap')), ('MapPlace', g.vector('MapOffset')), ('CloudSky', g.vector('CloudSky', size=3)),
+        ('Lace', g.texture_parameter('Lace', 'T_LW_Foam')), ('LacePlace', g.vector('LacePlace', (0.0, 0.0, 0.001, 1.0))), ('LaceLook', g.vector('LaceLook')), ('LaceShare', g.vector('LaceShare', size=3)),
         ('WakePlace', track), ('WakeLook', g.vector('WakeLook', (0.001, 1.7, 0.014, 0.0), 3)), ('WakeMap', wake_map),
     ] + hull + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')

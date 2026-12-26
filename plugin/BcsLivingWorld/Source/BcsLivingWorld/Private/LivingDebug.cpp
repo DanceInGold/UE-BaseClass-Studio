@@ -299,7 +299,8 @@ void ABcsLivingWorldActor::ToggleMenu()
 		{ TEXT("Bug- und Heckwellen"), &ABcsLivingWorldActor::WakeStrength, 3.f },
 		{ TEXT("Str\u00F6mung von FluidNinja"), &ABcsLivingWorldActor::SimulationStrength, 3.f },
 		{ TEXT("Nebel auf dem Wasser"), &ABcsLivingWorldActor::SeaMist, 2.f },
-		{ TEXT("Schaum"), &ABcsLivingWorldActor::FoamAmount, 1.f },
+		{ TEXT("Schaum am Schiff"), &ABcsLivingWorldActor::ShipFoam, 2.f },
+		{ TEXT("Schaumkronen und Brandung"), &ABcsLivingWorldActor::FoamAmount, 1.f },
 	};
 	for (const FAmount& Amount : Amounts)
 	{
@@ -483,6 +484,17 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldFoamCommand(TEXT("bcs.Livi
 				Actor.FoamAmount = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 1.f);
 			}
 		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldShipFoamCommand(TEXT("bcs.LivingWorld.ShipFoam"), TEXT("Foam at the hull and behind the ship: <0-2>, 0 is off, optional width at the hull and size of the pattern in cm, strength, density, contrast and flow [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		TArray<double> Values;
+		while (Args.IsValidIndex(Values.Num()) && Args[Values.Num()].IsNumeric())
+		{
+			Values.Add(FCString::Atod(*Args[Values.Num()]));
+		}
+		ForEachLivingWorld(Args, Values.Num(), World, [&Values](ABcsLivingWorldActor& Actor) { Actor.SetShipFoam(Values); });
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldHullCommand(TEXT("bcs.LivingWorld.Hull"), TEXT("Shows for 15 seconds where the hull meets the water, and writes its widths to the log. [ActorFilter]"),

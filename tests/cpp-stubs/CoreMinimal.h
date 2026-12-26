@@ -17,6 +17,7 @@ typedef uint32_t uint32;
 typedef uint64_t uint64;
 typedef char16_t TCHAR;
 
+#define UE_ARRAY_COUNT(Array) (sizeof(Array) / sizeof((Array)[0]))
 #define TEXT(x) u##x
 #define UCLASS(...)
 #define USTRUCT(...)
