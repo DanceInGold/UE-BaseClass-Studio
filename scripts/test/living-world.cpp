@@ -105,6 +105,48 @@ int main()
 			Check(std::isfinite(Part.X + Part.Y + Part.Z + Part.Yaw), "Teil hat einen Platz", Part.X);
 		}
 	}
+	// Rumpfform: gerades Heck, spitzer Bug, links und rechts gleich. Am Heck zählt der volle Abstand quer zum Schiff, sonst hinge dort ein Schaumstreifen
+	constexpr int Columns = 128;
+	constexpr int Rows = 16;
+	std::vector<std::array<double, 2>> Widths;
+	for (int Row = 0; Row < Rows; ++Row)
+	{
+		for (int Column = 0; Column < Columns; ++Column)
+		{
+			const double Bow = Limit((Column - 80) / 40.0);
+			const double Half = Row >= 2 && Column >= 4 && Column <= 120 && (Column < 60 || Column > 62) ? 900.0 * std::sqrt(1.0 - 0.99 * Bow * Bow) : -1.0e9;
+			Widths.push_back({ Half, Half });
+		}
+	}
+	const std::vector<std::array<float, 4>> Hull = HullPixels(Widths, Columns, Rows, -6350.0, 100.0);
+	Check(Hull.size() == static_cast<size_t>((Columns + 1) * Rows), "Ein Platz mehr je Höhe", static_cast<double>(Hull.size()));
+	const auto At = [&Hull](int Column, int Row) { return Hull[static_cast<size_t>(Row * (Columns + 1) + Column)]; };
+	for (int Column = 0; Column < Columns; ++Column)
+	{
+		Check(At(Column, 8)[0] == At(Column, 8)[1] && At(Column, 8)[2] == At(Column, 8)[3], "Rumpf links wie rechts", Column);
+		Check(At(Column, 8)[0] > 0.f, "Kleine Lücke im Rumpf ist zu", Column);
+	}
+	Check(At(4, 8)[2] > 0.99f && At(0, 8)[2] > 0.99f, "Heck: voller Abstand quer zum Schiff", At(4, 8)[2]);
+	Check(std::fabs(At(Columns, 8)[0] + 60.0f) < 0.01f && std::fabs(At(Columns, 8)[1] - 57.0f) < 0.01f, "Enden des Rumpfs", At(Columns, 8)[0]);
+	Check(At(Columns, 0)[0] > At(Columns, 0)[1], "Kein Rumpf unter dem Kiel", At(Columns, 0)[0]);
+
+	// Schaum: im Stand keiner, bei mehr Fahrt breiter. Die Spur hält so lange wie eingestellt und viel länger als der Schaum am Rumpf
+	Check(HullFoam(0.0, 900.0).Strength <= 0.0 && TrailFoam(0.0, 900.0, 80.0).Strength <= 0.0, "Kein Schaum im Stand", HullFoam(0.0, 900.0).Strength);
+	Check(HullFoam(1500.0, 900.0).WideStern > HullFoam(700.0, 900.0).WideStern, "Mehr Fahrt, breiterer Schaum", HullFoam(1500.0, 900.0).WideStern);
+	const auto Lasts = [](const FFoamMaker& Foam)
+	{
+		double Left = 1.0;
+		double Time = 0.0;
+		for (; Left > 0.25 && Time < 1000.0; Time += 0.1)
+		{
+			Left = std::min(Left, Mix(0.55, Left, std::exp(-Foam.Share * 0.1))) - Foam.Loss * 0.1;
+		}
+		return Time;
+	};
+	const double Trail = Lasts(TrailFoam(770.0, 900.0, 80.0));
+	Check(Trail > 60.0 && Trail < 100.0, "Die Spur hält etwa so lange wie eingestellt", Trail);
+	Check(Lasts(HullFoam(770.0, 900.0)) < Trail * 0.2, "Schaum am Rumpf vergeht schnell", Lasts(HullFoam(770.0, 900.0)));
+
 	if (Failed == 0)
 	{
 		std::printf("Alles richtig\n");

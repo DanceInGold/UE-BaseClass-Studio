@@ -2,18 +2,18 @@
 
 [Übersicht](README.md) · zurück: [Meer](meer.md) · weiter: [Orte und Häfen](orte-und-haefen.md)
 
-> **Die Idee:** Vier Teile bauen aufeinander auf. Erst wird der Rumpf gemessen, dann macht er Wellen, dann bewegt er das Wasser, dann entsteht daraus Schaum.
+> **Die Idee:** Alles beginnt mit der gemessenen Form des Rumpfs. Aus ihr entstehen die Wellen und, getrennt davon, zwei Arten von Schaum.
 
 ![Rumpf, Wellenfeld, FluidNinja und Schaum von oben](bilder/schiff-von-oben.svg)
 
 ```mermaid
 flowchart LR
     SCHIFF[Schiff] --> RUMPF[1 Rumpf<br/>Form am Wasser]
-    SCHIFF --> NINJA[3 FluidNinja<br/>Strömung, Dichte, Druck]
+    SCHIFF --> NINJA[3 FluidNinja<br/>Strömung, Druck]
     RUMPF --> WELLEN[2 Bug- und<br/>Heckwellen]
-    RUMPF --> SCHAUM[4 Schaum]
-    WELLEN -->|Spur, hohe Kämme| SCHAUM
-    NINJA -->|Dichte, Strömung| SCHAUM
+    RUMPF --> SCHAUM[4 Schaum<br/>am Rumpf und Spur]
+    WELLEN -->|hohe Bugwelle bricht| SCHAUM
+    NINJA -->|kleine Wirbel| SCHAUM
     WELLEN --> MEER[Meer im Bild]
     NINJA -->|Unruhe, zieht<br/>kleine Wellen mit| MEER
     SCHAUM --> MEER
@@ -80,39 +80,63 @@ FluidNinja rechnet Strömung, keine Wellen. Es liest die Form des Schiffs selbst
 
 | Es liefert | Daraus wird |
 |---|---|
-| Strömung | Kleine Wellen, Schaum und Nebelschwaden werden mitgezogen |
-| Dichte | Wo der Schaum dicht ist |
+| Strömung | Kleine Wellen und Nebelschwaden werden mitgezogen, ihre Wirbel verziehen die Fäden im Schaum |
+| Dichte | Nebelschwaden weichen dem Schiff aus |
 | Druck | Das Wasser am Rumpf wird unruhig |
 
 | Eigenschaft | Wert |
 |---|---|
 | Größe | 3,5-mal die Länge des Schiffs, mindestens 60 und höchstens 400 m (`SimulationSize`) |
 | Zellen je Seite | 768, 1024 oder 2048 nach Qualität, bei 0 ist es aus (`SimulationResolution`) |
+| Anstoß durch den Rumpf | sehr schwach (`VeloFromBrushMotion` -0,01), sonst läuft die Strömung schräg |
 | Ohne FluidNinja | Wellen und Schaum bleiben, nur Strömung und Unruhe fehlen |
 
 ## 4. Schaum
 
+Zwei Systeme, die nichts voneinander wissen. Jedes malt seinen Schaum in ein eigenes Bild, und das Meer zeigt an jeder Stelle den stärkeren.
+
+![Zwei Systeme für den Schaum: am Rumpf und hinter dem Heck](bilder/schaum.svg)
+
+| | Rumpfschaum | Spur |
+|---|---|---|
+| Wo er entsteht | neben dem Rumpf, zum Heck hin breiter | direkt hinter dem Heck |
+| Wie lange er bleibt | etwa 10 s | 80 s (`TrailTime`) |
+| Größe des Bilds | 2,5-mal die Länge des Schiffs, 60 bis 600 m | 8-mal die Länge des Schiffs, 200 bis 1400 m |
+| Stärke | `ShipFoam` | `TrailFoam` |
+| Im Stand | kein neuer | kein neuer |
+
+Beide Systeme rechnen in jedem Bild dieselben vier Schritte (`foam.hlsl`).
+
 ```mermaid
 flowchart LR
-    A[Dichte aus<br/>FluidNinja] --> D[Wie viel Schaum<br/>ist hier? 0 bis 1]
-    B[Spur der<br/>Schrauben] --> D
-    C[Bugwelle ab 60 cm,<br/>voll ab 1,7 m] --> D
-    R[Rand am<br/>gemessenen Rumpf] --> D
-    D --> F[Fäden aus einer<br/>Schaumtextur]
-    T[Strömung] -->|zieht die Fäden| F
-    F --> G[Schaum, der aufreißt<br/>statt zu verblassen]
+    A[Bild von<br/>eben] --> B[Nachrücken in<br/>ganzen Zellen]
+    B --> C[Ränder laufen<br/>nach außen]
+    C --> D[Alter Schaum<br/>wird weniger]
+    D --> E[Neuer Schaum<br/>am Rumpf]
+    R[Gemessener Rumpf,<br/>Tempo] --> E
+    E --> M[Meer]
+    E -.->|nächstes Bild| A
 
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
-    classDef n fill:#fef3c7,stroke:#d97706,color:#78350f
-    class B,C,R,D,F s
-    class A,T n
-    class G a
+    class A,R e
+    class B,C,D,E s
+    class M a
 ```
 
-- **Breite am Rumpf:** 15 bis 70 cm im Stand, je nach Wind, bis 3 m in Fahrt.
-- **Kein Kachelmuster:** Zwei Bilder derselben Textur wechseln sich ab, eins davon gedreht.
-- **Im Schiff nie:** Innerhalb der gemessenen Form entsteht kein Schaum.
+- **Links wie rechts:** Neuer Schaum hängt nur vom Abstand zum Rumpf ab, nicht von einer Strömung.
+- **Nach einer Kurve:** Was im Wasser liegt, bleibt dort liegen. Neuer Schaum folgt sofort dem neuen Kurs.
+
+Im Meer kommen zwei Dinge dazu, die kein Gedächtnis brauchen: ein Rand am Rumpf und Schaum auf hohen Bugwellen.
+
+| Dazu im Meer | Wert |
+|---|---|
+| Rand am Rumpf | 15 bis 45 cm im Stand, je nach Wind, bis 1,7 m in Fahrt |
+| Bugwelle bricht | ab 60 cm Höhe, voll ab 1,7 m |
+| Aussehen | Fäden aus einer Schaumtextur. Dünner Schaum reißt auf, statt zu verblassen |
+| Kein Kachelmuster | Zwei Bilder derselben Textur wechseln sich ab, eins davon gedreht |
+| Im Schiff | nie Schaum |
 
 ## Selbst ansehen
 
@@ -121,6 +145,10 @@ flowchart LR
 | `bcs.LivingWorld.Hull` | Zeichnet die gemessene Wasserlinie 15 Sekunden lang ein |
 | `bcs.LivingWorld.Wake 0` und `1` | Mit und ohne eigene Wellen |
 | `bcs.LivingWorld.Simulation 0` und `1` | Was FluidNinja beiträgt |
-| `bcs.LivingWorld.ShipFoam 0` und `1` | Was der Schaum beiträgt |
+| `bcs.LivingWorld.ShipFoam 0` und `1` | Nur die Spur, dann wieder beides |
+| `bcs.LivingWorld.TrailFoam 0` und `1` | Nur der Schaum am Rumpf, dann wieder beides |
+| `bcs.LivingWorld.TrailFoam 1 120` | Eine Spur, die 120 s lang zu sehen ist |
 
-**Im Code:** `LivingHull.cpp`, `LivingWake.cpp`, `LivingNinja.cpp`, Shader `hull.hlsl`, `wake.hlsl`, `ocean.hlsl`.
+Beide Schaumbefehle schreiben ins Log, wie viel Schaum links und rechts liegt und wie weit die Spur seitlich abweicht.
+
+**Im Code:** `LivingHull.cpp`, `LivingWake.cpp`, `LivingFoam.cpp`, `LivingNinja.cpp`, Shader `hull.hlsl`, `wake.hlsl`, `foam.hlsl`, `ocean.hlsl`.

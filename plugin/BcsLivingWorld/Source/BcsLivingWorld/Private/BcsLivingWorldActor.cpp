@@ -201,6 +201,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	UseRenderSettings(false);
 	StopNinja();
 	StopWake();
+	StopFoam();
 	ShowSea(false);
 	ClearLand();
 	ClearAnimals();
@@ -255,7 +256,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Sea"), [&]() { UpdateSea(DeltaSeconds); });
 	Part(TEXT("Wake"), [&]() { UpdateWake(DeltaSeconds); });
 	Part(TEXT("Ninja"), [&]() { UpdateNinja(); });
-	Part(TEXT("ShipFoam"), [&]() { UpdateShipFoam(); });
+	Part(TEXT("ShipFoam"), [&]() { UpdateShipFoam(DeltaSeconds); });
 	Part(TEXT("Forests"), [&]() { UpdateForests(); });
 	Part(TEXT("Towns"), [&]() { UpdateTowns(); });
 	Part(TEXT("Boats"), [&]() { UpdateBoats(DeltaSeconds); });
@@ -570,6 +571,7 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 	{
 		StopNinja();
 		StopWake();
+		StopFoam();
 		ClearLand();
 		ClearAnimals();
 	}

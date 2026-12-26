@@ -120,6 +120,26 @@ struct FBcsForestPatch
 	bool bWorking = false;
 };
 
+/** Foam on the water, drawn from one picture into the next. It lies still and follows the ship only in whole cells. */
+USTRUCT()
+struct FBcsFoamPicture
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Material;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> Now;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> Next;
+	/** Edge of the square in cm. */
+	double Side = 0.0;
+	FVector2D Center = FVector2D::ZeroVector;
+	/** Seconds until all foam is gone. */
+	double Left = 0.0;
+	bool bEmpty = true;
+};
+
 /** A place of the settlement list. */
 struct FBcsSettlement
 {
@@ -346,13 +366,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="3"))
 	float SimulationStrength = 1.f;
 
-	/** Foam along the hull and behind the ship, made the way FluidNinja does it and dragged along by its simulation. 0 switches it off. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
-	float ShipFoam = 1.f;
-
 	/** Dense rain of FluidNinja in front of the camera, in addition to the drops that know roofs. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
 	float NinjaRainAmount = 1.f;
+
+	// Foam of the ship
+
+	/** Foam beside the hull, thrown aside by the bow and gone after some seconds. 0 switches it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
+	float ShipFoam = 1.f;
+
+	/** The white trail behind the stern. 0 switches it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
+	float TrailFoam = 1.f;
+
+	/** The trail can be seen for this long, so its length follows from the speed of the ship. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="5", ClampMax="600", Units="s"))
+	float TrailTime = 80.f;
 
 	// Land
 
@@ -429,8 +459,10 @@ public:
 	void ToggleMenu();
 	/** Strength of the simulation on the sea and, if not negative, how strong its numbers act. */
 	void SetSimulation(double Strength, double Slope = -1.0, double Rise = -1.0, double Drag = -1.0);
-	/** Amount of the foam at the ship, then if not negative: width at the hull in cm, size of the pattern in cm, strength of its threads, how dense foam has to be, contrast, flow. */
+	/** Amount of the foam at the hull, then if not negative the look of all foam of the ship: width of the rim at the hull in cm, size of the pattern in cm, strength of its threads, how dense foam has to be, contrast, flow. */
 	void SetShipFoam(const TArray<double>& Values);
+	/** Writes how much foam lies to the left and to the right of the ship, and where its trail lies. */
+	void LogShipFoam() const;
 	/** Compares the drawn waves with what ships float on. */
 	void LogSeaCheck() const;
 	/** Reads the pictures of the simulation back and writes their range to the log. */
@@ -687,18 +719,33 @@ private:
 	void StopWake();
 	void UpdateWake(float DeltaSeconds);
 
-	// FluidNinja LIVE, LivingNinja.cpp
-	/** How strong the numbers of the simulation act: slope is how much steeper it looks than it is, rise in cm per pressure, drag in cm per speed. */
-	double SimulationSlope = 2.0;
-	double SimulationRise = 3.0;
-	double SimulationDrag = 30.0;
+	// Foam of the own ship, LivingFoam.cpp
+	UPROPERTY(Transient)
+	FBcsFoamPicture SideFoam;
+	UPROPERTY(Transient)
+	FBcsFoamPicture TrailPicture;
+	/** Where the ship was in the last frame, and the size the pictures were made for. */
+	FVector2D FoamShip = FVector2D::ZeroVector;
+	double FoamHalfLength = 0.0;
+	bool bNoFoamMaterial = false;
 	/** Look of the foam at the ship, see SetShipFoam. The width at the hull is the one at full speed. */
-	double FoamReach = 300.0;
+	double FoamReach = 170.0;
 	double LaceTile = 1200.0;
 	double LaceStrength = 12.0;
 	double LaceDensity = 3.0;
 	double LaceContrast = 3.0;
 	double LaceFlow = 0.5;
+
+	bool StartFoam(FBcsFoamPicture& Picture, double Side);
+	void StopFoam();
+	void StepFoam(FBcsFoamPicture& Picture, const BcsLiving::FFoamMaker& Maker, double Back, double Noise, double Time);
+	void UpdateShipFoam(float DeltaSeconds);
+
+	// FluidNinja LIVE, LivingNinja.cpp
+	/** How strong the numbers of the simulation act: slope is how much steeper it looks than it is, rise in cm per pressure, drag in cm per speed. */
+	double SimulationSlope = 2.0;
+	double SimulationRise = 3.0;
+	double SimulationDrag = 30.0;
 	double NinjaSize = 0.0;
 	double NinjaStart = 0.0;
 	TWeakObjectPtr<AActor> NinjaShip;
@@ -726,7 +773,6 @@ private:
 	void StartNinja();
 	void StopNinja();
 	void UpdateNinja();
-	void UpdateShipFoam();
 	/** Is the camera below a roof or deck? */
 	bool CoverAbove() const;
 

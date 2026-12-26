@@ -27,6 +27,7 @@ namespace BcsLivingHull
 	constexpr int32 PhotoSize = 1024;
 	/** Rays ask for so many places along the ship per frame, together that takes about half a second. */
 	constexpr int32 PerFrame = 4;
+	/** Less than BcsLiving::NoHull. */
 	constexpr double Nothing = -1.0e9;
 	/** For HullWay. */
 	const TCHAR* const WayNames[] = { TEXT("by the picture of a camera"), TEXT("by its collision"), TEXT("only by its size") };
@@ -309,58 +310,22 @@ void ABcsLivingWorldActor::FinishHull()
 	HullStern = HullFrom + First * StepX;
 	HullBow = HullFrom + Last * StepX;
 
-	TArray<FFloat16Color> Pixels;
-	Pixels.SetNum(Columns * Rows);
-	for (int32 Row = 0; Row < Rows; ++Row)
+	std::vector<std::array<double, 2>> Widths;
+	Widths.reserve(HullWidths.Num());
+	for (const FVector2D& Width : HullWidths)
 	{
-		// Small holes, a ladder or a window, are closed. Outside of the hull stands the way back to it, as a negative width
-		TArray<FVector2D> Line;
-		Line.SetNum(Columns);
-		for (int32 Column = 0; Column < Columns; ++Column)
-		{
-			int32 Before = Column;
-			int32 After = Column;
-			while (Before >= 0 && !IsThere(Before, Row))
-			{
-				--Before;
-			}
-			while (After < Columns && !IsThere(After, Row))
-			{
-				++After;
-			}
-			const FVector2D* const Left = Before >= 0 ? &HullWidths[Cell(Before, Row)] : nullptr;
-			const FVector2D* const Right = After < Columns ? &HullWidths[Cell(After, Row)] : nullptr;
-			if (Left && Right)
-			{
-				Line[Column] = After == Before ? *Left : After - Before <= 6 ? FMath::Lerp(*Left, *Right, static_cast<double>(Column - Before) / (After - Before)) : FVector2D(-1.0, -1.0) * FMath::Min(Column - Before, After - Column) * StepX;
-			}
-			else
-			{
-				Line[Column] = FVector2D(-1.0, -1.0) * (Left ? (Column - Before) * StepX : Right ? (After - Column) * StepX : 10000.0);
-			}
-		}
-		const auto Clean = [&Line](int32 Column, bool bRight)
-		{
-			// The middle one of three, so that a fender or a rope is no part of the hull
-			const auto At = [&Line, bRight](int32 Index) { const FVector2D& Width = Line[FMath::Clamp(Index, 0, Columns - 1)]; return bRight ? Width.X : Width.Y; };
-			const double A = At(Column - 1);
-			const double B = At(Column);
-			const double C = At(Column + 1);
-			return FMath::Max(FMath::Min(A, B), FMath::Min(FMath::Max(A, B), C));
-		};
-		for (int32 Column = 0; Column < Columns; ++Column)
-		{
-			const auto Lean = [&](bool bRight)
-			{
-				const double Rise = (Clean(FMath::Min(Column + 1, Columns - 1), bRight) - Clean(FMath::Max(Column - 1, 0), bRight)) / (2.0 * StepX);
-				return FMath::Clamp(1.0 / FMath::Sqrt(1.0 + Rise * Rise), 0.3, 1.0);
-			};
-			Pixels[Cell(Column, Row)] = FFloat16Color(FLinearColor(static_cast<float>(Clean(Column, true) / 100.0), static_cast<float>(Clean(Column, false) / 100.0), static_cast<float>(Lean(true)), static_cast<float>(Lean(false))));
-		}
+		Widths.push_back({ Width.X, Width.Y });
+	}
+	// One more place per height, there stand the ends of the ship
+	TArray<FFloat16Color> Pixels;
+	Pixels.Reserve((Columns + 1) * Rows);
+	for (const std::array<float, 4>& Pixel : BcsLiving::HullPixels(Widths, Columns, Rows, HullFrom, StepX))
+	{
+		Pixels.Add(FFloat16Color(FLinearColor(Pixel[0], Pixel[1], Pixel[2], Pixel[3])));
 	}
 	if (!HullTexture)
 	{
-		HullTexture = UTexture2D::CreateTransient(Columns, Rows, PF_FloatRGBA);
+		HullTexture = UTexture2D::CreateTransient(Columns + 1, Rows, PF_FloatRGBA);
 		if (!HullTexture)
 		{
 			return;

@@ -1,10 +1,11 @@
 // Surface of the sea for the shading model Single Layer Water.
 // In: P (cm from Origin, before the waves), Camera (cm from Origin), Eyeward (to the camera), Depth (cm), Under (water between surface and ground along the view, cm),
 //     Waves, State (wind, chop, rain, shelter), WindWay (x, y, time), Small A to C, Turn A to C, FoamPlace, FoamAmount, SunWay (to the sun), Ripples (volume), Foam,
-//     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, foam, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
+//     SimPlace (center x, y, 1/size, strength), SimLook (cm per pressure, push, unused, texel in uv), SimRise (exaggeration, most in cm), SimFlow (speed x, y, density),
 //     SimPress (pressure), Map (weather map of the clouds), MapPlace, CloudSky (clouds, height of their middle in cm, strength of their shade),
 //     Hull (center x, y, direction of the ship), HullShape and HullSpan (see hull.hlsl), HullLean (height of the ship, lean to the front and to the right, 1 in deep water), WakePlace (center x, y, 1/size, strength), WakeLook (texel in uv, exaggeration, 1/height of the waves in cm), WakeMap (height, speed, track),
-//     Lace (threads of foam), LacePlace (x, y, 1/size of the pattern in cm, contrast), LaceLook (strength, how dense foam has to be, flow, width at the hull in cm), LaceShare (amount, size of the texture)
+//     Lace (threads of foam), LacePlace (x, y, 1/size of the pattern in cm, contrast), LaceLook (strength, how dense foam has to be, flow, width at the hull in cm), LaceShare (amount, size of the texture),
+//     SideFoam and TrailFoam (foam beside the hull and behind the stern), SidePlace and TrailPlace (center x, y, 1/size, amount)
 // Out: base color, Coverage (foam), Rough, WorldNormal, Lift (more scattering), Thick (all of the water denser), Behind (light on the ground), Phase (see the end)
 float4 Waves[32] = { WAVES };
 float Wind = State.x, Chop = State.y, Rain = State.z, Shelter = State.w, Time = WindWay.z;
@@ -34,8 +35,7 @@ for (int I = 0; I < 32; ++I)
 }
 // Water simulation around the ship, if there is one. Its pressure bends the surface, its flow drags the small waves along
 float2 Push = float2(0, 0);
-float2 SimFlowNow = float2(0, 0);
-float SimFoam = 0.0;
+float2 Whirl = float2(0, 0);
 if (SimPlace.w > 0.0)
 {
 	float2 Uv = (Spot - SimPlace.xy) * SimPlace.z + 0.5;
@@ -55,8 +55,10 @@ if (SimPlace.w > 0.0)
 		// Steep places are bent less, a wall of water would look like glass
 		Slope -= Rise / (1.0 + length(Rise) * 1.6) * Inside;
 		Push = Flow.xy * SimLook.y * Inside;
-		SimFlowNow = Flow.xy * Inside;
-		SimFoam = saturate(Flow.z * SimLook.z) * Inside;
+		// Only its eddies. The threads of the foam already lie where the ship left them, the whole flow would draw them away from there
+		float B = 1500.0 * SimPlace.z;
+		Whirl = (Flow.xy - 0.25 * (Texture2DSampleLevel(SimFlow, SimFlowSampler, Uv + float2(B, 0), 0).xy + Texture2DSampleLevel(SimFlow, SimFlowSampler, Uv - float2(B, 0), 0).xy
+			+ Texture2DSampleLevel(SimFlow, SimFlowSampler, Uv + float2(0, B), 0).xy + Texture2DSampleLevel(SimFlow, SimFlowSampler, Uv - float2(0, B), 0).xy)) * Inside;
 	}
 }
 // Waves of the own ship and the smooth track of its propellers
@@ -140,26 +142,31 @@ White = max(White, Old * Web.g * 0.42 * FoamAmount);
 // Far away one pixel covers the whole pattern, there only the share counts
 White = lerp(White, Amount * 0.55 + Old * 0.12 * FoamAmount, saturate((FoamLevel - 3.0) / 4.0));
 
-// Foam of the ship, made the way FluidNinja does it: the simulation only says how dense the foam is. A texture of threads, dragged along by the flow, shows
-// where that is enough, so that foam tears into threads instead of fading. The cells of the simulation are too large for the edge of the hull, there its
-// measured shape counts. Behind the propellers the track of the ship does the same
+// Foam of the ship. Two pictures say how dense it is, see foam.hlsl: beside the hull, and behind the stern. Their cells are too large for the edge of the
+// hull, there its measured shape counts. The look is the one of FluidNinja: a texture of threads, stirred by the eddies of its simulation, shows where the
+// foam is dense enough, so that it tears into threads instead of fading
 float2 Beside = Body.Local(Spot, Hull);
 float Side = Body.Outside(HullShape, HullShapeSampler, Beside, Height + Swell - HullLean.x - dot(Beside, HullLean.yz), HullSpan);
 float Reach = LaceLook.w * (1.0 + 1.5 * saturate(Arm));
+float2 SideUv = (Spot - SidePlace.xy) * SidePlace.z + 0.5, TrailUv = (Spot - TrailPlace.xy) * TrailPlace.z + 0.5;
+float2 SideRim = min(SideUv, 1.0 - SideUv), TrailRim = min(TrailUv, 1.0 - TrailUv);
+float Thrown = SidePlace.w > 0.0 && min(SideRim.x, SideRim.y) > 0.0 ? Texture2DSampleLevel(SideFoam, SideFoamSampler, SideUv, 0).r * Lw.Soft(0.0, 0.08, min(SideRim.x, SideRim.y)) : 0.0;
+float Churned = TrailPlace.w > 0.0 && min(TrailRim.x, TrailRim.y) > 0.0 ? Texture2DSampleLevel(TrailFoam, TrailFoamSampler, TrailUv, 0).r * Lw.Soft(0.0, 0.12, min(TrailRim.x, TrailRim.y)) : 0.0;
 float Dense = 0.0, Shine = 0.0;
 // A high wave of the ship breaks on its crest
 float Break = Lw.Soft(60.0, 170.0, Swell);
-if (LaceShare.x > 0.0 && (SimFoam + Track > 0.15 || Break > 0.05 || Side < Reach * 3.0))
+if (max(LaceShare.x, TrailPlace.w) > 0.0 && (max(Thrown, Churned) > 0.05 || Break > 0.05 || Side < Reach * 3.0))
 {
 	float Fleck = Texture2DSampleLevel(Foam, FoamSampler, Place * 1.75 + 0.21, max(FoamLevel, 1.0)).a * 0.65 + Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 0.4375, FoamLevel).a * 0.35;
-	Dense = max(max(saturate(SimFoam), Track * Track * 0.95), Break * 0.85) * lerp(0.5, 1.4, Fleck);
-	Dense = saturate(max(Dense, 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))));
+	float Torn = lerp(0.5, 1.4, Fleck);
 	// None inside of the ship, one could see it from its lower rooms
-	Dense *= Lw.Soft(-90.0, -30.0, Side);
-	float Much = LaceLook.x * pow(Dense, LaceLook.y) * LaceShare.x;
+	float Out = Lw.Soft(-90.0, -30.0, Side);
+	float2 Both = saturate(float2(max(max(Thrown, Break * 0.85) * Torn, 1.0 - 0.5 * max(Side, 0.0) / (Reach * lerp(0.35, 1.8, Fleck))), Churned * Torn)) * Out;
+	Dense = max(Both.x * min(LaceShare.x, 1.0), Both.y * min(TrailPlace.w, 1.0));
+	float Much = LaceLook.x * max(pow(Both.x, LaceLook.y) * LaceShare.x, pow(Both.y, LaceLook.y) * TrailPlace.w);
 	if (Much > 0.02)
 	{
-		float2 Pull = SimFlowNow * LaceLook.z;
+		float2 Pull = Whirl * LaceLook.z;
 		Pull *= min(1.0, 0.35 / max(length(Pull), 0.001));
 		float Step = max(3.0, sqrt(Pixel * PixelLong)) * LacePlace.z;
 		float Level = clamp(log2(Step * LaceShare.y), 0.0, 9.0);
@@ -206,7 +213,7 @@ Rough = lerp(clamp(sqrt(Spread) * 0.62, 0.045, 0.40), 0.75, Coverage);
 // Thin crests let more light through and look greener
 float Crest = saturate(Height / max(sqrt(HeightAll) * 2.6, 20.0));
 float Trough = saturate(-Height / max(sqrt(HeightAll) * 2.6, 20.0));
-Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount + 0.7 * Dense * Dense * min(LaceShare.x, 1.0) + 0.8 * Track * (0.7 + 0.6 * Patch) + 0.6 * pow(WakeLook.y / 1.7, 1.6) * Arm * saturate(Arm + 0.5);
+Lift = lerp(1.0, 0.7, Trough) + 0.9 * Crest * Crest + 0.8 * saturate(Cap) * FoamAmount + 0.7 * Dense * Dense + 0.8 * Track * (0.7 + 0.6 * Patch) + 0.6 * pow(WakeLook.y / 1.7, 1.6) * Arm * saturate(Arm + 0.5);
 float Light = Texture2DSampleLevel(Foam, FoamSampler, Place * 5.0 + Slope * 0.4, 0).b * Texture2DSampleLevel(Foam, FoamSampler, Place.yx * 4.3 - Slope * 0.4 + Time * 0.013, 0).b;
 Behind = lerp(1.0, 0.70 + 1.5 * Light, Lw.Soft(900.0, 60.0, Deep) * Lw.Soft(4000.0, 1200.0, Depth));
 // The ground of the coast ends 30 m below the sea. In clear water one would see its edge, so the water closes before

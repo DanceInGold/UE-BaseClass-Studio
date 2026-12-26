@@ -48,7 +48,7 @@ Das Plugin fragt das [Weltsystem](../presets/world/README.md) nach Ort, Küste u
 
 Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-ba81280c6618) in einem Projekt neben dem Spiel, bringt `pnpm living-world` die nötigen Dateien mit. Ohne FluidNinja läuft alles andere genauso.
 
-Es bringt Strömung ins Wasser, macht den Schaum am Schiff dichter und lässt Nebel ausweichen: [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md). Bug- und Heckwellen rechnet die lebendige Welt selbst (`WakeStrength`).
+Es bringt Strömung und Unruhe ins Wasser und lässt Nebel ausweichen: [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md). Bug- und Heckwellen (`WakeStrength`) und den Schaum am Schiff rechnet die lebendige Welt selbst.
 
 | Frage | Antwort |
 |---|---|
@@ -77,10 +77,12 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `WakeStrength` | 1 | Bug- und Heckwellen des eigenen Schiffs und die glatte Spur dahinter |
 | *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
 | | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
-| | `ShipFoam` | 1 | Schaum am Rumpf und hinter dem Heck, 0 = aus |
 | | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
 | | `SimulationResolution` | 0 | Zellen je Kante, 0 = nach Qualität (512 bis 2048) |
 | | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
+| *Living World › Ship Foam* | `ShipFoam` | 1 | Schaum neben dem Rumpf, 0 = aus |
+| | `TrailFoam` | 1 | Schaumspur hinter dem Heck, 0 = aus |
+| | `TrailTime` | 80 s | So lange ist die Spur zu sehen |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |
 | | `PlantDensity` | 1 | Dichte der Pflanzen |
@@ -104,7 +106,8 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
 | `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
-| `bcs.LivingWorld.ShipFoam <0-2>` | Schaum am Schiff, 0 = aus. Weitere Zahlen ändern sein Aussehen: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
+| `bcs.LivingWorld.ShipFoam <0-2>` | Schaum neben dem Rumpf, 0 = aus. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
+| `bcs.LivingWorld.TrailFoam <0-2> [Sekunden]` | Schaumspur hinter dem Heck, 0 = aus, und wie lange sie zu sehen ist |
 | `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
 | `bcs.LivingWorld.Wake <0-3>` | Bug- und Heckwellen des Schiffs, 0 = aus |
 | `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |

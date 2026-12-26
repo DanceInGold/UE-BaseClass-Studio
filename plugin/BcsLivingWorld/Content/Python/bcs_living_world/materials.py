@@ -307,7 +307,8 @@ def ocean(g):
         ('Ripples', g.texture('T_LW_WaterWaves', True)), ('Foam', g.texture('T_LW_Foam')),
         ('SimPlace', sim), ('SimLook', g.vector('SimLook', (0.0, 0.0, 0.0, 0.002))), ('SimFlow', g.texture_parameter('SimFlow', 'T_LW_Foam')), ('SimPress', press),
         ('SimRise', g.vector('SimRise', (2.0, 40.0, 0.0, 0.0), 3)), ('Map', g.texture('T_LW_WeatherMap')), ('MapPlace', g.vector('MapOffset')), ('CloudSky', g.vector('CloudSky', size=3)),
-        ('Lace', g.texture_parameter('Lace', 'T_LW_Foam')), ('LacePlace', g.vector('LacePlace', (0.0, 0.0, 0.001, 1.0))), ('LaceLook', g.vector('LaceLook')), ('LaceShare', g.vector('LaceShare', size=3)),
+        ('Lace', g.texture_parameter('Lace', 'T_LW_Foam')), ('LacePlace', g.vector('LacePlace', (0.0, 0.0, 0.001, 1.0))), ('LaceLook', g.vector('LaceLook')), ('LaceShare', g.vector('LaceShare')),
+        ('SideFoam', g.texture_parameter('SideFoam', 'T_LW_Foam')), ('SidePlace', g.vector('SidePlace')), ('TrailFoam', g.texture_parameter('TrailFoam', 'T_LW_Foam')), ('TrailPlace', g.vector('TrailPlace')),
         ('WakePlace', track), ('WakeLook', g.vector('WakeLook', (0.001, 1.7, 0.014, 0.0), 3)), ('WakeMap', wake_map),
     ] + hull + waves, 3, [('Coverage', 1), ('Rough', 1), ('WorldNormal', 3), ('Lift', 1), ('Thick', 1), ('Behind', 1), ('Phase', 1)], replace=words)
     g.out(made[''], 'MP_BASE_COLOR')
@@ -335,6 +336,18 @@ def wake(g):
         ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')), ('HullLook', g.vector('HullLook', (64.0, 0.0, -1000.0, 1000.0))),
         ('Step', g.vector('Step', (0.0166, 6.0, 0.0, 0.0), 3)),
     ], helpers=False)
+    g.out(made[''], 'MP_EMISSIVE_COLOR')
+
+
+def ship_foam(g):
+    """Like the waves of the ship: drawn from one picture into the next, see LivingFoam.cpp. Two of them, the foam beside the hull and the trail."""
+    g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_UNLIT'))
+    made = g.custom(['hull', 'foam'], [
+        ('Uv', g.uv(0)), ('Before', g.texture_parameter('Before', 'T_LW_Foam')), ('Shift', g.vector('Shift', (0.0, 0.0, 0.001, 1.0))),
+        ('Hull', g.vector('Hull', (512.0, 512.0, 1.0, 0.0))), ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')),
+        ('HullLook', g.vector('HullLook', (64.0, 0.0, -1000.0, 1000.0))), ('Wide', g.vector('Wide', (100.0, 100.0, 0.0, 1.0))), ('Under', g.scalar('Under', 100.0)),
+        ('Life', g.vector('Life')), ('Eddy', g.vector('Eddy', (0.0, 0.0, 0.001, 0.0))), ('Foam', g.texture('T_LW_Foam')),
+    ], 1, helpers=False)
     g.out(made[''], 'MP_EMISSIVE_COLOR')
 
 
@@ -452,7 +465,7 @@ def bolt(g):
 
 
 MAKERS = [
-    ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
+    ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
     ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 

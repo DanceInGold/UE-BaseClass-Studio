@@ -120,6 +120,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	}
 	LogHull(false);
 	LogNinja();
+	LogShipFoam();
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{
 		static const TCHAR* const Stages[] = { TEXT("looks for the shore"), TEXT("reads the ground"), TEXT("plans"), TEXT("builds"), TEXT("done"), TEXT("waits for land") };
@@ -299,7 +300,8 @@ void ABcsLivingWorldActor::ToggleMenu()
 		{ TEXT("Bug- und Heckwellen"), &ABcsLivingWorldActor::WakeStrength, 3.f },
 		{ TEXT("Str\u00F6mung von FluidNinja"), &ABcsLivingWorldActor::SimulationStrength, 3.f },
 		{ TEXT("Nebel auf dem Wasser"), &ABcsLivingWorldActor::SeaMist, 2.f },
-		{ TEXT("Schaum am Schiff"), &ABcsLivingWorldActor::ShipFoam, 2.f },
+		{ TEXT("Schaum am Rumpf"), &ABcsLivingWorldActor::ShipFoam, 2.f },
+		{ TEXT("Schaumspur hinter dem Heck"), &ABcsLivingWorldActor::TrailFoam, 2.f },
 		{ TEXT("Schaumkronen und Brandung"), &ABcsLivingWorldActor::FoamAmount, 1.f },
 	};
 	for (const FAmount& Amount : Amounts)
@@ -486,7 +488,7 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldFoamCommand(TEXT("bcs.Livi
 		});
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs LivingWorldShipFoamCommand(TEXT("bcs.LivingWorld.ShipFoam"), TEXT("Foam at the hull and behind the ship: <0-2>, 0 is off, optional width at the hull and size of the pattern in cm, strength, density, contrast and flow [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldShipFoamCommand(TEXT("bcs.LivingWorld.ShipFoam"), TEXT("Foam beside the hull: <0-2>, 0 is off, optional the look of all foam of the ship: width of the rim at the hull and size of the pattern in cm, strength, density, contrast and flow [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		TArray<double> Values;
@@ -494,7 +496,33 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldShipFoamCommand(TEXT("bcs.
 		{
 			Values.Add(FCString::Atod(*Args[Values.Num()]));
 		}
-		ForEachLivingWorld(Args, Values.Num(), World, [&Values](ABcsLivingWorldActor& Actor) { Actor.SetShipFoam(Values); });
+		ForEachLivingWorld(Args, Values.Num(), World, [&Values](ABcsLivingWorldActor& Actor)
+		{
+			Actor.SetShipFoam(Values);
+			Actor.LogShipFoam();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldTrailFoamCommand(TEXT("bcs.LivingWorld.TrailFoam"), TEXT("Foam trail behind the stern: <0-2>, 0 is off, optional how long it can be seen in seconds [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		int32 Numbers = 0;
+		while (Args.IsValidIndex(Numbers) && Args[Numbers].IsNumeric())
+		{
+			++Numbers;
+		}
+		ForEachLivingWorld(Args, Numbers, World, [&Args, Numbers](ABcsLivingWorldActor& Actor)
+		{
+			if (Numbers > 0)
+			{
+				Actor.TrailFoam = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 2.f);
+			}
+			if (Numbers > 1)
+			{
+				Actor.TrailTime = FMath::Clamp(FCString::Atof(*Args[1]), 5.f, 600.f);
+			}
+			Actor.LogShipFoam();
+		});
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldHullCommand(TEXT("bcs.LivingWorld.Hull"), TEXT("Shows for 15 seconds where the hull meets the water, and writes its widths to the log. [ActorFilter]"),

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -505,5 +506,141 @@ inline std::vector<FWave> ComputeWaves(double Wind, double WindDirection, double
 		Wave.Amplitude = std::min(Wave.Amplitude * Missing, Wave.Length * 0.022);
 	}
 	return Result;
+}
+
+/** A hull that is not there: below this half width there is no ship at a place. */
+constexpr double NoHull = -1.0e8;
+
+/**
+ * The picture of a hull for hull.hlsl. Widths: half widths to the right and to the left in cm, for Columns places along the ship times Rows heights.
+ * From and Step: where the first place is and how far they are apart, in cm. The result has one more place per height, there stand the ends of the ship.
+ */
+inline std::vector<std::array<float, 4>> HullPixels(const std::vector<std::array<double, 2>>& Widths, int Columns, int Rows, double From, double Step)
+{
+	std::vector<std::array<float, 4>> Pixels(static_cast<size_t>((Columns + 1) * Rows), { -100.f, -100.f, 1.f, 1.f });
+	for (int Row = 0; Row < Rows; ++Row)
+	{
+		const auto Width = [&](int Column) -> const std::array<double, 2>& { return Widths[static_cast<size_t>(Row * Columns + Column)]; };
+		const auto IsThere = [&](int Column) { return Width(Column)[0] > NoHull; };
+		std::array<float, 4>* const Out = &Pixels[static_cast<size_t>(Row * (Columns + 1))];
+		int First = 0;
+		int Last = Columns - 1;
+		while (First < Columns && !IsThere(First))
+		{
+			++First;
+		}
+		while (Last > First && !IsThere(Last))
+		{
+			--Last;
+		}
+		if (First == Columns)
+		{
+			// No ship at this height, its ends are a kilometer away
+			Out[Columns] = { 1000.f, -1000.f, 1.f, 1.f };
+			continue;
+		}
+		Out[Columns] = { static_cast<float>((From + (First - 0.5) * Step) / 100.0), static_cast<float>((From + (Last + 0.5) * Step) / 100.0), 1.f, 1.f };
+		// Small holes, a ladder or a window, are closed. In larger ones stands the way back to the hull, as a negative width
+		std::vector<std::array<double, 2>> Line(static_cast<size_t>(Columns));
+		for (int Column = First; Column <= Last; ++Column)
+		{
+			int Before = Column;
+			int After = Column;
+			while (!IsThere(Before))
+			{
+				--Before;
+			}
+			while (!IsThere(After))
+			{
+				++After;
+			}
+			for (size_t Side = 0; Side < 2; ++Side)
+			{
+				Line[static_cast<size_t>(Column)][Side] = After == Before ? Width(Column)[Side]
+					: After - Before <= 6 ? Mix(Width(Before)[Side], Width(After)[Side], static_cast<double>(Column - Before) / (After - Before))
+					: -std::min(Column - Before, After - Column) * Step;
+			}
+		}
+		const auto Inside = [First, Last](int Column) { return Column < First ? First : (Column > Last ? Last : Column); };
+		const auto Clean = [&Line, &Inside](int Column, size_t Side)
+		{
+			// The middle one of three, so that a fender or a rope is no part of the hull
+			const double A = Line[static_cast<size_t>(Inside(Column - 1))][Side];
+			const double B = Line[static_cast<size_t>(Inside(Column))][Side];
+			const double C = Line[static_cast<size_t>(Inside(Column + 1))][Side];
+			return std::max(std::min(A, B), std::min(std::max(A, B), C));
+		};
+		for (int Column = 0; Column < Columns; ++Column)
+		{
+			// Beyond its ends the ship goes on as wide as it ends, hull.hlsl knows how far away the end is
+			const int Here = Inside(Column);
+			for (size_t Side = 0; Side < 2; ++Side)
+			{
+				const int Behind = Inside(Here - 1);
+				const int Ahead = Inside(Here + 1);
+				const double A = Clean(Behind, Side);
+				const double B = Clean(Ahead, Side);
+				// How much shorter the way to a leaning side is than the way straight across the ship. Only between two places of the hull: at the end of
+				// the ship the step to nothing once counted as a very flat side, and everything abeam of the stern seemed to be close to the hull
+				const double Rise = Ahead > Behind && A > 0.0 && B > 0.0 ? (B - A) / ((Ahead - Behind) * Step) : 0.0;
+				Out[Column][Side] = static_cast<float>(Clean(Here, Side) / 100.0);
+				Out[Column][Side + 2] = static_cast<float>(Limit(1.0 / std::sqrt(1.0 + Rise * Rise), 0.3, 1.0));
+			}
+		}
+	}
+	return Pixels;
+}
+
+/** How a ship makes foam and what becomes of it, for foam.hlsl. Lengths in cm, times in s. Along the ship 0 is the stern and 1 the bow. */
+struct FFoamMaker
+{
+	/** How far the foam reaches beside the hull at the bow and at the stern. */
+	double WideBow = 0.0;
+	double WideStern = 0.0;
+	/** This part of the ship makes foam, also this far inside of the hull. The water there comes out behind the stern. */
+	double From = 0.0;
+	double To = 1.0;
+	double Under = 100.0;
+	/** 0 to 1, how closed the foam is when it is made. */
+	double Strength = 0.0;
+	/** What it loses per second: fresh white water a share, all foam a fixed amount. */
+	double Share = 0.0;
+	double Loss = 0.0;
+	/** How fast its edge moves outward and how fast its eddies turn, both in cm/s while it is fresh. */
+	double Spread = 0.0;
+	double Eddies = 0.0;
+};
+
+/** Foam that the bow throws aside. It lies beside the hull, the wider the further the ship has passed, and is gone after some seconds. */
+inline FFoamMaker HullFoam(double Speed, double HalfWidth)
+{
+	const double Fast = Smooth(150.0, 1400.0, Speed);
+	FFoamMaker Foam;
+	Foam.WideBow = HalfWidth * Mix(0.08, 0.2, Fast);
+	Foam.WideStern = HalfWidth * Mix(0.35, 1.2, Fast);
+	Foam.From = 0.0;
+	Foam.To = 0.93;
+	Foam.Strength = Smooth(120.0, 600.0, Speed);
+	Foam.Share = 0.15;
+	Foam.Loss = 0.06;
+	Foam.Spread = 0.05 * Speed;
+	Foam.Eddies = 0.05 * Speed;
+	return Foam;
+}
+
+/** The white water behind the propellers. It stays where it was made and gets wider and thinner until Time has passed. */
+inline FFoamMaker TrailFoam(double Speed, double HalfWidth, double Time)
+{
+	FFoamMaker Foam;
+	Foam.WideBow = Foam.WideStern = HalfWidth * 0.3;
+	Foam.From = -0.02;
+	Foam.To = 0.12;
+	Foam.Under = 1.0e6;
+	Foam.Strength = Smooth(120.0, 700.0, Speed);
+	Foam.Share = 0.08;
+	Foam.Loss = 0.35 / std::max(Time, 1.0);
+	Foam.Spread = 0.045 * Speed;
+	Foam.Eddies = 0.06 * Speed;
+	return Foam;
 }
 }

@@ -4,7 +4,7 @@
 
 enum ERangeCompressionMode { RCM_UNorm, RCM_SNorm, RCM_MinMaxNorm, RCM_MinMax };
 struct FReadSurfaceDataFlags { explicit FReadSurfaceDataFlags(ERangeCompressionMode InCompressionMode = RCM_UNorm) {} };
-enum ETextureRenderTargetFormat { RTF_RG16f, RTF_RGBA16f };
+enum ETextureRenderTargetFormat { RTF_R16f, RTF_RG16f, RTF_RGBA16f };
 
 class FTextureRenderTargetResource : public FTextureResource
 {
