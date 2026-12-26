@@ -191,6 +191,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	UseRenderSettings(false);
 	StopNinja();
+	StopWake();
 	ShowSea(false);
 	ClearLand();
 	ClearAnimals();
@@ -221,6 +222,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	UpdateLightning();
 	UpdateRain(DeltaSeconds);
 	UpdateSea(DeltaSeconds);
+	UpdateWake(DeltaSeconds);
 	UpdateNinja();
 	UpdateForests();
 	UpdateTowns();

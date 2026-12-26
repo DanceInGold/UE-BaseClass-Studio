@@ -74,7 +74,7 @@ Liegt [FluidNinja LIVE 2](https://www.fab.com/listings/80fcf53e-49f7-4635-a71c-b
 ```mermaid
 flowchart LR
     SCHIFF[Rumpf des Schiffs] --> SIM[Simulation von FluidNinja<br/>fährt mit dem Schiff mit]
-    SIM -->|Druck| MEER[Höhe und Neigung<br/>der Oberfläche]
+    SIM -->|Druck| MEER[Unruhe am Rumpf]
     SIM -->|Strömung| KLEIN[Kleine Wellen<br/>werden mitgezogen]
     SIM -->|Strömung, Dichte| NEBEL[Nebel weicht<br/>dem Schiff aus]
     WETTER[Wetter und Wind] --> NEBEL
@@ -85,6 +85,8 @@ flowchart LR
     class SCHIFF,MEER,KLEIN,NEBEL,WETTER s
     class SIM,REGEN n
 ```
+
+Bug- und Heckwellen kommen nicht von FluidNinja: Es rechnet Strömung, keine Wellen. Dafür hat die lebendige Welt eine eigene kleine Wellenrechnung ums Schiff (`WakeStrength`).
 
 | Frage | Antwort |
 |---|---|
@@ -128,6 +130,7 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
 | | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
 | | `FoamAmount` | 0 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
+| | `WakeStrength` | 1 | Bug- und Heckwellen des eigenen Schiffs und die glatte Spur dahinter, ohne Schaum |
 | *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
 | | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
 | | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
@@ -156,6 +159,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken |
 | `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
 | `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
+| `bcs.LivingWorld.Wake <0-3>` | Bug- und Heckwellen des Schiffs, 0 = aus |
 | `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
 | `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
@@ -205,7 +209,7 @@ Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku.
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Erzeugt Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingNinja`, `LivingLand`, `LivingAnimals`, `LivingDebug`, `LivingShots`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | `LivingSky`, `LivingOcean`, `LivingWake`, `LivingNinja`, `LivingLand`, `LivingAnimals`, `LivingDebug`, `LivingShots`, dazu `LivingMath`, `TownPlanner` und weitere Rechnung ohne Unreal |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
 | `scripts/test/living-world.test.mjs` | Prüft Sonne, Mond, Wetter, Wellen, Orte, Modelle und Skript |

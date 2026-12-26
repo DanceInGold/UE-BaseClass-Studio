@@ -531,7 +531,7 @@ void ABcsLivingWorldActor::UpdateFog()
 	}
 	// How far one can see in km, first through the wide haze, then through fog that lies on the water
 	const double HazeSight = FMath::Min3(BcsLiving::Mix(75.0, 14.0, Weather.Haze), 60.0 / (1.0 + 7.0 * Weather.Rain), 60.0 / (1.0 + 30.0 * Weather.Snow));
-	const double Morning = Sky.SunHeight > -4.0 && Sky.SunHeight < 12.0 ? 0.03 : 0.0;
+	const double Morning = Sky.SunHeight > -4.0 && Sky.SunHeight < 12.0 ? 0.045 : 0.0;
 	const double FogAmount = FMath::Max(Weather.Fog, Morning * (1.0 - BcsLiving::Smooth(4.0, 9.0, Weather.Wind)));
 	const double FogSight = 0.17 / FMath::Max(FogAmount * FogAmount, 0.0001);
 	const auto ToDensity = [](double Kilometers) { return 3.9 / (Kilometers * 100000.0) * 1000.0; };
@@ -565,7 +565,9 @@ void ABcsLivingWorldActor::UpdateMist(float DeltaSeconds)
 	const double Calm = 1.0 - BcsLiving::Smooth(3.0, 8.0, Weather.Wind);
 	const double Morning = BcsLiving::Smooth(-8.0, -1.0, Sky.SunHeight) * (1.0 - BcsLiving::Smooth(6.0, 16.0, Sky.SunHeight)) * (Sky.SolarHour < 12.0 ? 1.0 : 0.35);
 	const double Spray = FMath::Max(0.45 * BcsLiving::Smooth(0.35, 1.0, Weather.Rain), 0.6 * BcsLiving::Smooth(15.0, 24.0, Weather.Wind));
-	const double Amount = SeaMist * FMath::Max3(0.8 * Weather.Fog, 0.55 * Morning * Calm, Spray);
+	// The mist only reaches as far as the volume around the camera. From high above one would see that patch travel along
+	const double Low = 1.0 - BcsLiving::Smooth(3500.0, 12000.0, CameraLocation.Z - SeaLevel);
+	const double Amount = SeaMist * Low * FMath::Max3(0.8 * Weather.Fog, 0.55 * Morning * Calm, Spray);
 	const bool bVisible = bSeaVisible && Amount > 0.02 && CameraLocation.Z > SeaLevel - 100.0;
 	if (MistMesh->IsVisible() != bVisible)
 	{
@@ -589,6 +591,12 @@ void ABcsLivingWorldActor::UpdateMist(float DeltaSeconds)
 	MistMaterial->SetVectorParameterValue(TEXT("MistPlace"), FLinearColor(
 		static_cast<float>(BcsLiving::Wrap(Origin.X - MistShift.X, Loop) / Tile), static_cast<float>(BcsLiving::Wrap(Origin.Y - MistShift.Y, Loop) / Tile),
 		static_cast<float>(BcsLiving::Wrap(GetWorld()->GetTimeSeconds() * 0.02, 10.0)), static_cast<float>(1.0 / Tile)));
+	const double Tile2 = 6470.0;
+	const double Turn = 0.64;
+	const FVector2D Place(Origin.X - MistShift.X, Origin.Y - MistShift.Y);
+	MistMaterial->SetVectorParameterValue(TEXT("MistPlace2"), FLinearColor(
+		static_cast<float>(BcsLiving::Wrap(Place.X * FMath::Cos(Turn) + Place.Y * FMath::Sin(Turn), Tile2 * 100.0) / Tile2), static_cast<float>(BcsLiving::Wrap(Place.Y * FMath::Cos(Turn) - Place.X * FMath::Sin(Turn), Tile2 * 100.0) / Tile2),
+		static_cast<float>(1.0 / Tile2), static_cast<float>(Turn)));
 	MistMaterial->SetVectorParameterValue(TEXT("MistEye"), FLinearColor(CameraLocation - Origin));
 	MistMaterial->SetVectorParameterValue(TEXT("MistState"), FLinearColor(static_cast<float>(0.05 * Amount), static_cast<float>(Rise), static_cast<float>(BcsLiving::Mix(0.75, 0.35, Weather.Fog)), static_cast<float>(Reach)));
 }

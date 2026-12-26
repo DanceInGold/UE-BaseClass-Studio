@@ -317,6 +317,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="1"))
 	float FoamAmount = 0.f;
 
+	/** Waves from the bow and stern of the ship and the smooth track behind it, without foam. 0 switches them off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
+	float WakeStrength = 1.f;
+
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
 	double GetSeaHeight(FVector Location) const;
@@ -594,10 +598,31 @@ private:
 	void SetWavesOfWater(UWaterWavesBase* Waves);
 	void ShowSea(bool bShow);
 
+	// Waves of the own ship, LivingWake.cpp
+	/** Edge of the simulated square in cm and the ship it was made for. */
+	double WakeSide = 0.0;
+	double WakeHalfLength = 0.0;
+	FVector2D WakeCenter = FVector2D::ZeroVector;
+	/** Where the ship was in the last frame. */
+	FVector2D WakeShip = FVector2D::ZeroVector;
+	double WakeCourse = 0.0;
+	bool bWakeEmpty = true;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> WakeMaterial;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> WakeNow;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> WakeNext;
+
+	void StartWake();
+	void StopWake();
+	void UpdateWake(float DeltaSeconds);
+
 	// FluidNinja LIVE, LivingNinja.cpp
 	/** How strong the numbers of the simulation act: slope is how much steeper it looks than it is, rise in cm per pressure, drag in cm per speed. */
 	double SimulationSlope = 2.0;
-	double SimulationRise = 12.0;
+	double SimulationRise = 3.0;
 	double SimulationDrag = 30.0;
 	double NinjaSize = 0.0;
 	double NinjaStart = 0.0;

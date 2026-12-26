@@ -1,6 +1,7 @@
 // Moves the grid. The 32 waves are the same numbers the ships float with, so boats and surface always fit together.
 // In: P (cm from Origin), Camera (cm from Origin), Wave0 to Wave31 (kx, ky, amplitude, phase), State (wind, chop, rain, shelter),
-//     SimPlace (center x, y, 1/size, strength), SimHeight (cm per pressure, most), SimPress. Out: offset in cm
+//     SimPlace (center x, y, 1/size, strength), SimHeight (cm per pressure, most), SimPress,
+//     WakePlace (center x, y, 1/size, strength), WakeMap (height), Hull (center x, y, direction), HullSize (half length, half width). Out: offset in cm
 float Far = length(P - Camera);
 float Cell = max(32.0, Far * 0.0123);
 float4 Waves[32] = { WAVES };
@@ -26,6 +27,17 @@ if (SimPlace.w > 0.0)
 		float Rise = Texture2DSampleLevel(SimPress, SimPressSampler, Uv, 0).r * SimHeight.x;
 		// Soft limit, the surface may bulge but never shoot up
 		Offset.z += SimHeight.y * Rise / (SimHeight.y + abs(Rise)) * Inside;
+	}
+}
+if (WakePlace.w > 0.0)
+{
+	float2 Uv = (P.xy - WakePlace.xy) * WakePlace.z + 0.5;
+	if (min(Uv.x, Uv.y) > 0.0 && max(Uv.x, Uv.y) < 1.0)
+	{
+		// Inside of the hull the water stays flat, or it would rise into the lower decks
+		float2 Off = P.xy - Hull.xy;
+		Off = abs(float2(dot(Off, Hull.zw), dot(Off, float2(-Hull.w, Hull.z)))) - HullSize.xy;
+		Offset.z += Texture2DSampleLevel(WakeMap, WakeMapSampler, Uv, 0).r * WakePlace.w * Lw.Soft(-350.0, -60.0, max(Off.x, Off.y));
 	}
 }
 return Offset;

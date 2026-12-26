@@ -55,7 +55,7 @@ namespace BcsLivingNinja
 	/** Calm open water that keeps what the ship does to it for a while. Everything not listed stays as FluidNinja has it. */
 	const FSetting Water[] = {
 		{ TEXT("SimSpeed"), TEXT("0.35") },
-		{ TEXT("DensityAccumulation"), TEXT("0.985") },
+		{ TEXT("DensityAccumulation"), TEXT("0.996") },
 		{ TEXT("VelocityFeedback"), TEXT("0.995") },
 		{ TEXT("VeloFromBrushMotion"), TEXT("-0.5") },
 		{ TEXT("VeloFromBitmaps"), TEXT("0.0") },
@@ -208,7 +208,7 @@ void ABcsLivingWorldActor::UpdateNinja()
 	if (!NinjaSim)
 	{
 		// A ship that still falls into the water at the start of the level would send a ring around itself
-		if (FMath::Abs(ShipVelocity.Z) > 60.0 && Now < 40.0)
+		if (ShipVelocity.Z < -130.0 && Now < 40.0)
 		{
 			NinjaStart = Now;
 		}
@@ -251,7 +251,7 @@ void ABcsLivingWorldActor::UpdateNinja()
 	{
 		// The same water moves the mist above it
 		MistMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
-		MistMaterial->SetScalarParameterValue(TEXT("SimPush"), static_cast<float>(SimulationDrag * Push * 3.0));
+		MistMaterial->SetScalarParameterValue(TEXT("SimPush"), static_cast<float>(SimulationDrag * Push * 8.0));
 	}
 	SeaMaterial->SetVectorParameterValue(TEXT("SimLook"), FLinearColor(static_cast<float>(SimulationRise * Push), static_cast<float>(SimulationDrag * Push), 1.f, static_cast<float>(1.5 / FMath::Max(NinjaFlow->SizeX, 1))));
 	SeaMaterial->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(static_cast<float>(SimulationRise * Push), 40.f, 0.f, 0.f));

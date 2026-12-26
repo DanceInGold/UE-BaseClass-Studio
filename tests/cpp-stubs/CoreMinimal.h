@@ -297,6 +297,8 @@ struct FRotationMatrix
 	FVector GetUnitAxis(EAxis::Type) const { return FVector(); }
 };
 
+template <typename T> inline void Swap(T& A, T& B) { T Temp = A; A = B; B = Temp; }
+
 struct FVector2D
 {
 	double X = 0, Y = 0;
@@ -304,6 +306,8 @@ struct FVector2D
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
 	static const FVector2D ZeroVector;
 	static double Distance(const FVector2D&, const FVector2D&) { return 0; }
+	static double DistSquared(const FVector2D&, const FVector2D&) { return 0; }
+	FVector2D operator/(double) const { return *this; }
 	bool Equals(const FVector2D&, double Tolerance = 1.e-4) const { return true; }
 	FVector2D& operator+=(const FVector2D&) { return *this; }
 	double Size() const { return 0; }
