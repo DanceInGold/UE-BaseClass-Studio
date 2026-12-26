@@ -38,7 +38,8 @@ Density *= lerp(0.55, 1.0, saturate(High * 3.0));
 White = lerp(0.985, 0.90, Heavy * 0.8 + State.w * 0.2);
 Dark = lerp(1.0, saturate(0.25 + High * 1.3), 0.35 + 0.5 * Heavy);
 // Thick places of a closed cover are darker from below, that gives a grey sky its shape
-Dark *= lerp(1.0, 1.35 - 0.95 * Lw.Soft(0.42, 0.78, S.r * 0.55 + M.a * 0.3 + S.b * 0.15), Lw.Soft(0.55, 0.95, Many));
+float Lump = Lw.Soft(0.42, 0.78, S.r * 0.55 + M.a * 0.3 + S.b * 0.15);
+Dark *= lerp(1.0, lerp(1.35 - 0.95 * Lump, 1.5 - 1.38 * Lump, Heavy), Lw.Soft(0.55, 0.95, Many));
 if (Flash.w > 0.0)
 {
 	float Far = length(float3(P.xy, P.z) - Flash.xyz) * 0.00001;
@@ -48,6 +49,6 @@ float Extinction = pow(Density, 0.85) * lerp(0.032, 0.10, saturate(Heavy + State
 // The engine lights clouds from all sides with the blue of a clear sky. Below a closed cover the thick places would look like blue holes,
 // but there the light has been thrown around in the clouds so often that it is grey
 float Gray = Lw.Soft(0.65, 0.95, Many);
-Glow += Extinction * White * Dark * Gray * dot(Air, float3(0.3, 0.5, 0.2)) * float3(0.97, 1.0, 1.05) * lerp(1.0, 0.7, Heavy);
+Glow += Extinction * White * Dark * Gray * dot(Air, float3(0.3, 0.5, 0.2)) * float3(0.97, 1.0, 1.05) * lerp(1.0, 0.45, Heavy);
 Dark *= 1.0 - Gray;
 return Extinction;

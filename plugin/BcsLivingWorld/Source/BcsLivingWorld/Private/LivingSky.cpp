@@ -372,6 +372,11 @@ void ABcsLivingWorldActor::UpdateWeather(float DeltaSeconds)
 	SnowCover = FMath::Clamp(SnowCover + DeltaSeconds * (Weather.Snow > 0.05 ? 0.03 * Weather.Snow : Weather.Temperature > 1.0 ? -0.02 : 0.0), 0.0, 1.0);
 }
 
+double ABcsLivingWorldActor::MoonlessNight() const
+{
+	return (1.0 - BcsLiving::Smooth(-15.0, -7.0, Sky.SunHeight)) * (1.0 - BcsLiving::Smooth(-2.0, 6.0, Sky.MoonHeight));
+}
+
 void ABcsLivingWorldActor::UpdateLights()
 {
 	// Every step of the sun draws all shadows again. In real time that is once in a while, in fast time every picture: larger steps
@@ -426,6 +431,13 @@ void ABcsLivingWorldActor::UpdateLights()
 		}
 		if (bVisible)
 		{
+			// Without a moon this light is only for the ship. Clouds would glow in it
+			const FLinearColor OnClouds = Moonlight > Least ? FLinearColor::White : FLinearColor(0.12f, 0.12f, 0.12f);
+			if (!Moon->CloudScatteredLuminanceScale.Equals(OnClouds))
+			{
+				Moon->CloudScatteredLuminanceScale = OnClouds;
+				Moon->MarkRenderStateDirty();
+			}
 			Aim(Moon, Moonlight > Least ? Sky.Moon : BcsLiving::FVec3{ 0.35, 0.45, 0.82 });
 			if (FMath::Abs(Moon->Intensity - Strength) > Strength * 0.02)
 			{
@@ -448,7 +460,7 @@ void ABcsLivingWorldActor::UpdateLights()
 		SkyMaterial->SetScalarParameterValue(TEXT("Night"), static_cast<float>(1.0 - BcsLiving::Smooth(-15.0, -5.0, Sky.SunHeight)));
 		SkyMaterial->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SunIntensity));
 		// The trace of light in a night without a moon is for the ship, not for the sky
-		SkyMaterial->SetScalarParameterValue(TEXT("SkyDim"), static_cast<float>(1.0 - 0.7 * (1.0 - BcsLiving::Smooth(-15.0, -7.0, Sky.SunHeight)) * (1.0 - BcsLiving::Smooth(-2.0, 6.0, Sky.MoonHeight))));
+		SkyMaterial->SetScalarParameterValue(TEXT("SkyDim"), static_cast<float>(1.0 - 0.7 * MoonlessNight()));
 		SkyMaterial->SetScalarParameterValue(TEXT("Clear"), static_cast<float>(1.0 - FMath::Max(Weather.Fog, 0.6 * Weather.Haze)));
 	}
 }
@@ -540,7 +552,7 @@ void ABcsLivingWorldActor::UpdateFog()
 	// The engine lights the fog with the air of a clear sky. Below a closed cover it would glow blue and hide the clouds
 	const double Gray = BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
 	const double Dim = BcsLiving::Mix(0.85, 0.25, FMath::Max(Weather.Thunder, BcsLiving::Smooth(0.3, 1.0, Weather.Rain)));
-	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.36f, 1.0f, 0.72f) * static_cast<float>(Dim), static_cast<float>(Gray));
+	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, FLinearColor(1.36f, 1.0f, 0.72f) * static_cast<float>(Dim), static_cast<float>(Gray)) * static_cast<float>(1.0 - 0.75 * MoonlessNight());
 	if (FMath::Abs(Haze - LastHaze) > LastHaze * 0.02 || FMath::Abs(Fog - LastFog) > FMath::Max(LastFog * 0.02, 0.00001) || !Tint.Equals(HeightFog->SkyAtmosphereAmbientContributionColorScale, 0.015f))
 	{
 		HeightFog->SkyAtmosphereAmbientContributionColorScale = Tint;
@@ -567,7 +579,7 @@ void ABcsLivingWorldActor::UpdateMist(float DeltaSeconds)
 	const double Spray = FMath::Max(0.45 * BcsLiving::Smooth(0.35, 1.0, Weather.Rain), 0.6 * BcsLiving::Smooth(15.0, 24.0, Weather.Wind));
 	// The mist only reaches as far as the volume around the camera. From high above one would see that patch travel along
 	const double Low = 1.0 - BcsLiving::Smooth(3500.0, 12000.0, CameraLocation.Z - SeaLevel);
-	const double Amount = SeaMist * Low * FMath::Max3(0.8 * Weather.Fog, 0.55 * Morning * Calm, Spray);
+	const double Amount = SeaMist * Low * FMath::Max3(0.8 * Weather.Fog, 0.9 * Morning * Calm, Spray);
 	const bool bVisible = bSeaVisible && Amount > 0.02 && CameraLocation.Z > SeaLevel - 100.0;
 	if (MistMesh->IsVisible() != bVisible)
 	{
@@ -642,7 +654,7 @@ void ABcsLivingWorldActor::UpdateGrading()
 	// there the camera would let the decks burn out
 	const double Down = BcsLiving::Smooth(18.0, 60.0, -CameraRotation.Pitch) * BcsLiving::Smooth(1500.0, 6000.0, CameraLocation.Z - SeaLevel);
 	S.bOverride_AutoExposureBias = true;
-	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.4 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night));
+	S.AutoExposureBias = static_cast<float>(1.0 - 1.2 * Night - 0.15 * Gray - 0.75 * Rough - 0.25 * Golden - 1.0 * Down * (1.0 - Night));
 	// Bright decks and the dark side of the ship keep their shapes
 	S.bOverride_LocalExposureHighlightContrastScale = true;
 	S.LocalExposureHighlightContrastScale = 0.7f;

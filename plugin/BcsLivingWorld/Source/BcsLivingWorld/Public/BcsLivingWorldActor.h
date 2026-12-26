@@ -546,6 +546,8 @@ private:
 	void UpdateTime(float DeltaSeconds);
 	void UpdateWeather(float DeltaSeconds);
 	void UpdateLights();
+	/** 1 in a night with only the trace of light that keeps the ship visible. The air must not glow in it. */
+	double MoonlessNight() const;
 	void UpdateClouds(float DeltaSeconds);
 	void UpdateFog();
 	void UpdateMist(float DeltaSeconds);

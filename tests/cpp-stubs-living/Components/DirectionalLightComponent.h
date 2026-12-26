@@ -11,4 +11,5 @@ public:
 	float CloudShadowOnSurfaceStrength = 1.0f;
 	float CloudShadowOnAtmosphereStrength = 1.0f;
 	float CloudShadowExtent = 150.0f;
+	FLinearColor CloudScatteredLuminanceScale = FLinearColor::White;
 };
