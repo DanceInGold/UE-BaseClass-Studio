@@ -599,7 +599,7 @@ void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 			}
 		}
 		OldRenderSettings.Reset();
-		bDuskReflection = false;
+		bDarkReflection = false;
 		return;
 	}
 	for (const FSetting& Setting : Settings)
@@ -617,23 +617,22 @@ void ABcsLivingWorldActor::UseRenderSettings(bool bUse)
 
 void ABcsLivingWorldActor::UpdateReflection()
 {
-	// In the dusk Lumen shows the reflections of the clouds as large blocks on the sea at the horizon. Then only what is on the screen is reflected.
+	// Without sun Lumen shows the reflections of the clouds as large blocks on the sea at the horizon. Then only what is on the screen is reflected.
 	// By day Lumen is better, it also knows the part of the hull that is outside of the picture
-	const double Play = bDuskReflection ? 0.5 : 0.0;
-	const bool bDusk = Sky.SunHeight < 0.5 + Play && Sky.SunHeight > -13.5 - Play;
-	if (bDusk == bDuskReflection)
+	const bool bDark = Sky.SunHeight < (bDarkReflection ? 1.0 : 0.5);
+	if (bDark == bDarkReflection)
 	{
 		return;
 	}
-	bDuskReflection = bDusk;
+	bDarkReflection = bDark;
 	const FString Name(TEXT("r.Water.SingleLayer.Reflection"));
 	IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(*Name);
-	if (Variable && bDusk && Variable->GetInt() == 1)
+	if (Variable && bDark && Variable->GetInt() == 1)
 	{
 		OldRenderSettings.Add(Name, 1);
 		Variable->SetWithCurrentPriority(3);
 	}
-	else if (const int32* Old = OldRenderSettings.Find(Name); Variable && !bDusk && Old)
+	else if (const int32* Old = OldRenderSettings.Find(Name); Variable && !bDark && Old)
 	{
 		Variable->SetWithCurrentPriority(*Old);
 		OldRenderSettings.Remove(Name);
