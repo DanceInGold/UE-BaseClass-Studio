@@ -13,6 +13,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -155,6 +156,7 @@ void ABcsLivingWorldActor::BeginPlay()
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Models and materials are missing. Restart the editor or use Tools > Lebendige Welt neu aufbauen."));
 	}
+	UseMoreShadowPages(true);
 	StartSky();
 	StartSea();
 	StartLand();
@@ -186,6 +188,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ToggleMenu();
 	}
+	UseMoreShadowPages(false);
 	StopNinja();
 	ShowSea(false);
 	ClearLand();
@@ -517,6 +520,28 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 		ClearAnimals();
 	}
 	NextForest = NextTowns = 0.0;
+}
+
+void ABcsLivingWorldActor::UseMoreShadowPages(bool bMore)
+{
+	// From high above the sea fills the picture and every pixel of it asks for a shadow. When the pool for them runs over, shadows
+	// go missing and the ship lights up for a moment, above all while the camera turns
+	constexpr int32 Wanted = 4096;
+	IConsoleVariable* Pages = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.MaxPhysicalPages"));
+	if (!Pages)
+	{
+		return;
+	}
+	if (bMore && Pages->GetInt() < Wanted)
+	{
+		OldShadowPages = Pages->GetInt();
+		Pages->SetWithCurrentPriority(Wanted);
+	}
+	else if (!bMore && OldShadowPages > 0)
+	{
+		Pages->SetWithCurrentPriority(OldShadowPages);
+		OldShadowPages = 0;
+	}
 }
 
 void ABcsLivingWorldActor::SetLivingQuality(int32 Quality)

@@ -440,6 +440,7 @@ private:
 	double ShipLongitude = 0.0;
 	bool bLivingEnabled = true;
 	int32 LivingQuality = 2;
+	int32 OldShadowPages = 0;
 	double NextLinkSearch = 0.0;
 	BcsLiving::EBiome Biome = BcsLiving::EBiome::Atlantic;
 
@@ -454,6 +455,7 @@ private:
 	TSet<FString> MissingAssets;
 
 	void FindWorldSystem();
+	void UseMoreShadowPages(bool bMore);
 	/** Pictures for bcs.LivingWorld.Shots, LivingShots.cpp. */
 	void UpdateShots();
 	void UpdateView(float DeltaSeconds);

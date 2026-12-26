@@ -51,6 +51,7 @@ class IConsoleVariable
 public:
 	virtual ~IConsoleVariable() = default;
 	int32 GetInt() const { return 0; }
+	void SetWithCurrentPriority(int32 InValue) {}
 	float GetFloat() const { return 0.f; }
 };
 

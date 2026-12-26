@@ -151,6 +151,9 @@ void ABcsLivingWorldActor::StartSky()
 	Sun->bAtmosphereSunLight = true;
 	Sun->bCastCloudShadows = true;
 	Sun->bCastShadowsOnClouds = false;
+	// Fully shaded by a cloud the ship would be a black shape in front of a bright sea, real clouds let much more light through
+	Sun->CloudShadowOnSurfaceStrength = 0.72f;
+	Sun->CloudShadowOnAtmosphereStrength = 0.6f;
 	Sun->bEnableLightShaftBloom = true;
 	Sun->MarkRenderStateDirty();
 
@@ -363,11 +366,13 @@ void ABcsLivingWorldActor::UpdateWeather(float DeltaSeconds)
 
 void ABcsLivingWorldActor::UpdateLights()
 {
-	const auto Aim = [](UDirectionalLightComponent* Light, const BcsLiving::FVec3& Direction)
+	// Every step of the sun draws all shadows again. In real time that is once in a while, in fast time every picture: larger steps
+	// save that, but then the edges of the shadows visibly jump
+	const double Same = LivingQuality >= 2 ? 0.9999999975 : 0.99999985;
+	const auto Aim = [Same](UDirectionalLightComponent* Light, const BcsLiving::FVec3& Direction)
 	{
 		const FVector Down = -BcsLivingSky::ToVector(Direction);
-		// Shadows are only drawn again when it matters
-		if ((Light->GetForwardVector() | Down) < 0.99999985)
+		if ((Light->GetForwardVector() | Down) < Same)
 		{
 			Light->SetWorldRotation(Down.Rotation());
 		}
@@ -421,7 +426,7 @@ void ABcsLivingWorldActor::UpdateClouds(float DeltaSeconds)
 {
 	const FVector2D Wind(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection));
 	// Faster time, faster clouds, but not so fast that they race
-	CloudShift += Wind * (Weather.Wind * 1.6 + 4.0) * 100.0 * DeltaSeconds * FMath::Clamp(FMath::Sqrt(FMath::Max(TimeSpeed, 0.0)), 1.0, 7.0);
+	CloudShift += Wind * (Weather.Wind * 1.6 + 4.0) * 100.0 * DeltaSeconds * FMath::Clamp(FMath::Sqrt(FMath::Max(TimeSpeed, 0.0)), 1.0, 2.5);
 	if (!Clouds || !CloudMaterial)
 	{
 		return;

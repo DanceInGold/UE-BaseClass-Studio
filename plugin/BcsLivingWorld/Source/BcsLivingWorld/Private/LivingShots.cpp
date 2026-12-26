@@ -40,7 +40,8 @@ namespace BcsLivingShots
 		{ TEXT("fog"), EBcsLivingWeather::Fog, 9.0, 2.5, 140.0, -8.0 },
 		{ TEXT("night"), EBcsLivingWeather::Clear, 0.5, 3.0, 180.0, -5.0 },
 	};
-	constexpr int32 TurnFrames = 120;
+	/** Pictures of one turn, 4 degrees each. The first turn is seen from the side, the second from a drone. */
+	constexpr int32 TurnFrames = 90;
 
 	/** Asked for on the command line, before there is a world. */
 	FString Folder;
@@ -126,7 +127,7 @@ void ABcsLivingWorldActor::UpdateShots()
 		}
 		return;
 	}
-	// A turn around the ship, every frame a picture. Two degrees a frame, as fast as a player looks around
+	// Two turns around the ship, every frame a picture, as fast as a player looks around
 	const int32 Frame = Step - Count;
 	if (!bPlaced)
 	{
@@ -135,14 +136,15 @@ void ABcsLivingWorldActor::UpdateShots()
 		SetWeather(EBcsLivingWeather::Fair);
 		Next = Now + 5.0;
 	}
-	Place(3.0, FMath::Max(Frame, 0) * 2.0, -14.0);
+	const bool bHigh = Frame >= TurnFrames;
+	Place(bHigh ? 5.0 : 3.0, Frame * 4.0, bHigh ? -58.0 : -14.0);
 	if (Now < Next)
 	{
 		return;
 	}
-	if (Frame < TurnFrames)
+	if (Frame < TurnFrames * 2)
 	{
-		Save(FString::Printf(TEXT("turn_%03d"), Frame));
+		Save(FString::Printf(TEXT("%s_%03d"), bHigh ? TEXT("drone") : TEXT("turn"), Frame % TurnFrames));
 		++Step;
 		return;
 	}
@@ -158,7 +160,7 @@ void ABcsLivingWorldActor::UpdateShots()
 	}
 }
 
-static FAutoConsoleCommand LivingWorldShotsCommand(TEXT("bcs.LivingWorld.Shots"), TEXT("Saves pictures of all kinds of light and weather and a turn around the ship: <folder> [turn] [quit]"),
+static FAutoConsoleCommand LivingWorldShotsCommand(TEXT("bcs.LivingWorld.Shots"), TEXT("Saves pictures of all kinds of light and weather and two turns around the ship: <folder> [turn] [quit]"),
 	FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
 	{
 		BcsLivingShots::Folder = Args.Num() > 0 ? Args[0] : FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("BcsLivingWorld/Shots"));

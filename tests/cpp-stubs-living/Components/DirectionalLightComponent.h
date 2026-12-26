@@ -8,4 +8,6 @@ public:
 	FLinearColor AtmosphereSunDiskColorScale;
 	uint32 bCastCloudShadows : 1 = 0;
 	uint32 bCastShadowsOnClouds : 1 = 0;
+	float CloudShadowOnSurfaceStrength = 1.0f;
+	float CloudShadowOnAtmosphereStrength = 1.0f;
 };

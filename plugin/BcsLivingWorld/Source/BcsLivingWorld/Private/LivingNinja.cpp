@@ -152,7 +152,7 @@ void ABcsLivingWorldActor::StartNinja()
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("FluidNinja LIVE simulates %.0f m of water around the ship with %d cells."), NinjaSize, Resolution);
 
-	if (UNiagaraSystem* Drops = Cast<UNiagaraSystem>(NinjaAsset(TEXT("OutputNiagara/NS_PASSIVE_Rain_Translucent"))))
+	if (UNiagaraSystem* Drops = Cast<UNiagaraSystem>(NinjaAsset(TEXT("OutputNiagara/PassiveDecorSystems/NS_PASSIVE_Rain_Translucent"))))
 	{
 		NinjaRain = NewObject<UNiagaraComponent>(this, NAME_None, RF_Transient);
 		NinjaRain->SetupAttachment(SceneRoot);
