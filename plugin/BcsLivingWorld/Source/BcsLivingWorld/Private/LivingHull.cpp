@@ -3,6 +3,7 @@
 // needs no collision. Without such a picture rays ask the collision, and at last the size of the ship has to do.
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "CollisionQueryParams.h"
 #include "Components/MeshComponent.h"
@@ -173,7 +174,7 @@ void ABcsLivingWorldActor::ReadHullPhoto()
 void ABcsLivingWorldActor::UpdateHull()
 {
 	AActor* Body = Ship.Get();
-	if (!Body || !bSeaVisible)
+	if (!Body || !Sea->IsSeaVisible())
 	{
 		return;
 	}
@@ -352,6 +353,29 @@ void ABcsLivingWorldActor::FinishHull()
 FLinearColor ABcsLivingWorldActor::HullSpan() const
 {
 	return bHullReady ? FLinearColor(static_cast<float>(HullFrom), static_cast<float>(1.0 / (HullTo - HullFrom)), static_cast<float>(HullLow), static_cast<float>(1.0 / (BcsLivingHull::Below * 2.0))) : FLinearColor(0.f, 0.f, 0.f, 0.f);
+}
+
+void ABcsLivingWorldActor::DrawHullInSea()
+{
+	UMaterialInstanceDynamic* Water = Sea->GetMaterial();
+	if (!Water || !Sea->IsSeaVisible())
+	{
+		return;
+	}
+	const FVector Origin = GetMaterialOrigin();
+	Water->SetVectorParameterValue(TEXT("HullSpan"), HullSpan());
+	if (Ship.IsValid() && bHullReady)
+	{
+		const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
+		Water->SetVectorParameterValue(TEXT("Hull"), FLinearColor(static_cast<float>(ShipLocation.X - Origin.X), static_cast<float>(ShipLocation.Y - Origin.Y), static_cast<float>(FMath::Cos(Course)), static_cast<float>(FMath::Sin(Course))));
+		double Ground = 0.0;
+		double Shore = 0.0;
+		const double Deep = ReadGround(ShipLocation, Ground, Shore) ? BcsLiving::Smooth(900.0, 2400.0, -Ground) : 1.0;
+		// How the ship leans moves the line of the water along the hull
+		const FVector Up = Ship->GetActorUpVector();
+		Water->SetVectorParameterValue(TEXT("HullLean"), FLinearColor(static_cast<float>(ShipLocation.Z - SeaLevel), static_cast<float>(-Up.X * FMath::Cos(Course) - Up.Y * FMath::Sin(Course)), static_cast<float>(Up.X * FMath::Sin(Course) - Up.Y * FMath::Cos(Course)), static_cast<float>(Deep)));
+		Water->SetTextureParameterValue(TEXT("HullShape"), HullTexture);
+	}
 }
 
 void ABcsLivingWorldActor::LogHull(bool bDraw) const

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { allMeshes } from '../living-world/generate.mjs';
+import { outdated, systems } from '../living-world/settings.mjs';
 import { collect, installNinja, removeNinja, WANTED } from '../living-world/ninja.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,7 +57,37 @@ test('Plugin läuft unter Windows und macOS: keine Plattform ausgeschlossen, kei
 test('Alles zum Testen fehlt in der fertigen Version, und eine Log-Funktion gibt es', () => {
   assert.match(code, /void LogLivingWorldState\(\)|void Log\w+\(/);
   assert.match(read('Source', 'BcsLivingWorld', 'Private', 'LivingDebug.cpp'), /#if !UE_BUILD_SHIPPING/);
-  for (const [, name] of code.matchAll(/TEXT\("(bcs\.[\w.]+)"\)/g)) assert.match(name, /^bcs\.LivingWorld\.\w+$/, name);
+  const own = systems().map((s) => s.console);
+  for (const [, name] of code.matchAll(/TEXT\("(bcs\.[\w.]+)"\)/g)) assert.ok(['bcs.LivingWorld', ...own].includes(name.replace(/\.\w+$/, '')), name);
+});
+
+test('Jedes System: eigener Schalter, eigene Befehle, Debug und Log', () => {
+  for (const s of systems()) {
+    const body = read('Source', 'BcsLivingWorld', 'Private', `${s.component}.cpp`);
+    for (const command of ['Enable', 'List', 'Debug']) assert.ok(body.includes(`TEXT("${s.console}.${command}")`), `${s.console}.${command}`);
+    assert.match(body, /#if !UE_BUILD_SHIPPING/);
+    assert.match(read('Source', 'BcsLivingWorld', 'Public', `${s.component}.h`), /public UBcsLivingSystem/);
+  }
+  assert.match(read('Source', 'BcsLivingWorld', 'Public', 'BcsLivingSystem.h'), /UFUNCTION\(BlueprintCallable[^\n]*\n\tvoid LogSystem\(\) const;/);
+});
+
+test('Werte der Systeme: höchstens vier wichtige, jeder sagt, was er verändert und was nicht', () => {
+  for (const s of systems()) {
+    assert.ok(s.settings.filter((v) => v.group === 'important').length <= 4, s.id);
+    for (const v of s.settings) {
+      const at = `${s.id}.${v.id}`;
+      assert.ok(v.text && v.changes.length && v.same.length, at);
+      assert.ok((v.hints ?? []).length <= 1, `${at}: LivingSettingTexts.h kennt nur einen Hinweis`);
+      if (v.type !== 'number') continue;
+      assert.ok(v.min <= v.default && v.default <= v.max, at);
+      assert.equal(v.looks?.length, 3, `${at}: drei Bilder`);
+      for (const look of v.looks) assert.ok(look.value >= v.min && look.value <= v.max, at);
+    }
+  }
+});
+
+test('Beschreibung der Werte: Unreal, F10 und Anleitung sind auf dem Stand (sonst pnpm living-world:settings)', () => {
+  assert.deepEqual(outdated().map(([file]) => file), []);
 });
 
 test('Installation kopiert nur das Plugin und behält, was der Editor schon gebaut hat', () => {
@@ -134,6 +165,12 @@ test('Sonne, Wetter, Wellen und Städte rechnen richtig (C++ ohne Unreal)', { sk
   assert.equal(built.status, 0, built.stderr);
   const result = spawnSync(binary, { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
+
+  // Dieselben Zahlen prüft app/src/living/seaWaves.test.ts gegen die Rechnung der App
+  const seas = JSON.parse(spawnSync(binary, ['seas'], { encoding: 'utf8' }).stdout);
+  const known = JSON.parse(readFileSync(join(root, 'app', 'src', 'living', 'seaWaves.fixture.json'), 'utf8'));
+  assert.equal(seas.length, known.length);
+  seas.forEach((sea, i) => { for (const key in sea) assert.ok(Math.abs(sea[key] - known[i][key]) < 1e-3, `${JSON.stringify(sea)} statt ${JSON.stringify(known[i])}`); });
 });
 
 test('Fehler beim Übersetzen der Materialien werden im Log des Editors gefunden', (t) => {

@@ -1,15 +1,18 @@
 // The sea: waves by wind and open water, the drawn surface and the coupling to the Water plugin
-#include "BcsLivingWorldActor.h"
+#include "BcsLivingSea.h"
 
+#include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
-#include "Components/DirectionalLightComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Engine/Texture2D.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/LargeWorldRenderPosition.h"
 #include "EngineUtils.h"
 #include "GerstnerWaterWaves.h"
+#include "HAL/IConsoleManager.h"
+#include "LivingSettingTexts.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/UnrealType.h"
 #include "WaterBodyComponent.h"
@@ -46,6 +49,16 @@ namespace BcsLivingSea
 		case BcsLiving::EBiome::Tundra: return { FVector(0.40, 0.09, 0.08), FVector(0.014, 0.060, 0.092) };
 		default: return { FVector(0.40, 0.09, 0.08), FVector(0.017, 0.069, 0.107) };
 		}
+	}
+
+	/** From where the wind comes in degrees to where it goes in radians, and back. */
+	double ToDirection(double From)
+	{
+		return BcsLiving::Wrap((From + 180.0) * BcsLiving::DegToRad, BcsLiving::TwoPi);
+	}
+	double ToFrom(double Direction)
+	{
+		return BcsLiving::Wrap(Direction / BcsLiving::DegToRad + 180.0, 360.0);
 	}
 
 	/**
@@ -92,16 +105,25 @@ namespace BcsLivingSea
 	}
 }
 
-void ABcsLivingWorldActor::StartSea()
+void UBcsLivingSea::StartSea()
 {
+	ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (!Living)
+	{
+		return;
+	}
+	const BcsLivingSea::FWaterColor Color = BcsLivingSea::ColorOf(Living->GetBiome());
+	Absorption = Color.Absorption;
+	DeepColor = Color.Deep;
+	FindWind(SeaWind, SeaWindDirection);
 	UpdateFetch();
 	UpdateWaves(true);
-	SeaMaterial = MakeMaterial(TEXT("M_LW_Ocean"));
-	if (SeaMaterial && LoadMesh(TEXT("SM_LW_Ocean")))
+	SeaMaterial = Living->MakeMaterial(TEXT("M_LW_Ocean"));
+	if (SeaMaterial && Living->LoadMesh(TEXT("SM_LW_Ocean")))
 	{
 		for (int32 Index = 0; Index < 8; ++Index)
 		{
-			if (UStaticMeshComponent* Part = AddMesh(TEXT("SM_LW_Ocean"), SeaMaterial))
+			if (UStaticMeshComponent* Part = Living->AddMesh(TEXT("SM_LW_Ocean"), SeaMaterial))
 			{
 				Part->SetWorldRotation(FRotator(0.0, Index * 45.0, 0.0));
 				// Room for the way the material moves it
@@ -111,10 +133,31 @@ void ABcsLivingWorldActor::StartSea()
 			}
 		}
 	}
-	ShowSea(bReplaceOcean);
+	ApplySwitch();
 }
 
-void ABcsLivingWorldActor::ShowSea(bool bShow)
+void UBcsLivingSea::StopSea()
+{
+	ShowSea(false);
+}
+
+void UBcsLivingSea::ApplySwitch()
+{
+	ShowSea(IsSystemOn());
+}
+
+void UBcsLivingSea::ForgetPlace()
+{
+	NextFetch = NextWaves = 0.0;
+}
+
+void UBcsLivingSea::SkipRise()
+{
+	double Direction = 0.0;
+	FindWind(SeaWind, Direction);
+}
+
+void UBcsLivingSea::ShowSea(bool bShow)
 {
 	const bool bWanted = bShow && SeaMeshes.Num() > 0;
 	if (bWanted == bSeaVisible)
@@ -155,7 +198,7 @@ void ABcsLivingWorldActor::ShowSea(bool bShow)
 	}
 }
 
-void ABcsLivingWorldActor::TakeWater()
+void UBcsLivingSea::TakeWater()
 {
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -177,7 +220,7 @@ void ABcsLivingWorldActor::TakeWater()
 	}
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
-		if (!IsOcean(*It))
+		if (!ABcsLivingWorldActor::IsOcean(*It))
 		{
 			continue;
 		}
@@ -191,7 +234,7 @@ void ABcsLivingWorldActor::TakeWater()
 	}
 }
 
-void ABcsLivingWorldActor::SetWavesOfWater(UWaterWavesBase* Waves)
+void UBcsLivingSea::SetWavesOfWater(UWaterWavesBase* Waves)
 {
 	AActor* Body = WaterBody.Get();
 	UFunction* Function = Body ? Body->FindFunction(FName(TEXT("SetWaterWaves"))) : nullptr;
@@ -207,8 +250,9 @@ void ABcsLivingWorldActor::SetWavesOfWater(UWaterWavesBase* Waves)
 	Body->ProcessEvent(Function, &Parameters);
 }
 
-void ABcsLivingWorldActor::UpdateFetch()
+void UBcsLivingSea::UpdateFetch()
 {
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
 	// Three looks into the wind. Behind land the sea is calm, on the open ocean it has room to grow
 	double Sum = 0.0;
 	double Total = 0.0;
@@ -220,7 +264,7 @@ void ABcsLivingWorldActor::UpdateFetch()
 		for (double Kilometers = 0.4; Kilometers < 400.0; Kilometers *= 1.35)
 		{
 			Free = Kilometers;
-			if (IsLand(ShipLocation + Into * Kilometers * 100000.0))
+			if (Living->IsLand(Living->GetShipLocation() + Into * Kilometers * 100000.0))
 			{
 				break;
 			}
@@ -231,25 +275,22 @@ void ABcsLivingWorldActor::UpdateFetch()
 	}
 	const double Found = FMath::Exp(Sum / Total);
 	Fetch = NextFetch > 0.0 ? FMath::Lerp(Fetch, Found, 0.25) : Found;
-
-	if (Ship.IsValid())
-	{
-		const FBox Bounds = Ship->CalculateComponentsBoundingBoxInLocalSpace(false);
-		if (Bounds.IsValid)
-		{
-			ShipHalfLength = FMath::Clamp(Bounds.GetExtent().X, 150.0, 25000.0);
-			ShipHalfWidth = FMath::Clamp(Bounds.GetExtent().Y, 60.0, 5000.0);
-		}
-	}
 }
 
-void ABcsLivingWorldActor::UpdateWaves(bool bNow)
+std::vector<BcsLiving::FWave> UBcsLivingSea::MakeWaves(double Scale) const
 {
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	const BcsLiving::EBiome Biome = Living->GetBiome();
 	const double Open = BcsLiving::Smooth(15.0, 220.0, Fetch);
 	const double Swell = Open * (Biome == BcsLiving::EBiome::Mediterranean || Biome == BcsLiving::EBiome::Temperate || Biome == BcsLiving::EBiome::Desert ? 0.35 : 1.1);
 	// The swell comes from far away and hardly follows the wind here
-	const double SwellDirection = BcsLiving::Wrap(1.2 + 2.0 * BcsLiving::Noise(ShipLatitude * 0.05, ShipLongitude * 0.05, UnixTime / 400000.0, 9), BcsLiving::TwoPi);
-	WaveShapes = BcsLiving::ComputeWaves(SeaWind, SeaWindDirection, Fetch, Swell, SwellDirection, WaveScale);
+	const double SwellDirection = BcsLiving::Wrap(1.2 + 2.0 * BcsLiving::Noise(Living->GetShipLatitude() * 0.05, Living->GetShipLongitude() * 0.05, Living->GetUnixTime() / 400000.0, 9), BcsLiving::TwoPi);
+	return BcsLiving::ComputeWaves(SeaWind, SeaWindDirection, Fetch, Swell, SwellDirection, Scale);
+}
+
+void UBcsLivingSea::UpdateWaves(bool bNow)
+{
+	const std::vector<BcsLiving::FWave> WaveShapes = MakeWaves(Mixed(WaveScale, &FBcsSeaOverride::bSetWaveScale, &FBcsSeaOverride::WaveScale));
 	const TArray<FGerstnerWave>* Computed = nullptr;
 	if (UGerstnerWaterWaves* Asset = Cast<UGerstnerWaterWaves>(SeaWaveAsset))
 	{
@@ -258,7 +299,6 @@ void ABcsLivingWorldActor::UpdateWaves(bool bNow)
 	}
 	const TArray<FSeaWave> Before = MoveTemp(SeaWaves);
 	SeaWaves.Reset();
-	double Energy = 0.0;
 	for (int32 Index = 0; Index < static_cast<int32>(WaveShapes.size()); ++Index)
 	{
 		const BcsLiving::FWave& Shape = WaveShapes[static_cast<size_t>(Index)];
@@ -281,19 +321,27 @@ void ABcsLivingWorldActor::UpdateWaves(bool bNow)
 				break;
 			}
 		}
-		Energy += Shape.Amplitude * Shape.Amplitude * 0.5;
 		SeaWaves.Add(Wave);
 	}
-	WaveHeight = 4.0 * FMath::Sqrt(Energy) / 100.0;
+	WaveHeight = BcsLiving::HeightOf(WaveShapes);
 }
 
-void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
+void UBcsLivingSea::UpdateSea(float DeltaSeconds)
 {
+	ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (!Living)
+	{
+		return;
+	}
+	ApplySwitch();
 	const double Now = GetWorld()->GetTimeSeconds();
+	double WindSpeed = 0.0;
+	double WindDirection = 0.0;
+	FindWind(WindSpeed, WindDirection);
 	// The sea needs a moment to rise and to calm down
-	const double Lazy = 1.0 - FMath::Exp(-DeltaSeconds / (WeatherMode == EBcsLivingWeather::Auto ? 30.0 : 9.0));
-	SeaWind = FMath::Lerp(SeaWind, Weather.Wind, Lazy);
-	SeaWindDirection = BcsLiving::Wrap(SeaWindDirection + std::remainder(Weather.WindDirection - SeaWindDirection, BcsLiving::TwoPi) * Lazy, BcsLiving::TwoPi);
+	const double Lazy = 1.0 - FMath::Exp(-DeltaSeconds / (bWindFromWeather && Living->GetWeatherMode() == EBcsLivingWeather::Auto ? 30.0 : 9.0));
+	SeaWind = FMath::Lerp(SeaWind, WindSpeed, Lazy);
+	SeaWindDirection = BcsLiving::Wrap(SeaWindDirection + std::remainder(WindDirection - SeaWindDirection, BcsLiving::TwoPi) * Lazy, BcsLiving::TwoPi);
 	if (Now >= NextFetch)
 	{
 		UpdateFetch();
@@ -325,7 +373,9 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 		return;
 	}
 
-	const FVector Center(FMath::RoundToDouble(CameraLocation.X / BcsLivingSea::GridStep) * BcsLivingSea::GridStep, FMath::RoundToDouble(CameraLocation.Y / BcsLivingSea::GridStep) * BcsLivingSea::GridStep, SeaLevel);
+	const BcsLiving::FWeather& Weather = Living->GetWeather();
+	const FVector Camera = Living->GetCameraLocation();
+	const FVector Center(FMath::RoundToDouble(Camera.X / BcsLivingSea::GridStep) * BcsLivingSea::GridStep, FMath::RoundToDouble(Camera.Y / BcsLivingSea::GridStep) * BcsLivingSea::GridStep, Living->GetSeaLevel());
 	// The material moves the grid. The component only follows when the way gets long: every step of it costs a new entry in the scene
 	if (FVector::DistSquared2D(Center, GridCenter) > FMath::Square(BcsLivingSea::ComponentStep) || !FMath::IsNearlyEqual(Center.Z, GridCenter.Z))
 	{
@@ -338,26 +388,11 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 		}
 	}
 
-	const FVector Origin = GetMaterialOrigin();
-	SetMaterialOrigin(*SeaMaterial, Origin);
+	const FVector Origin = Living->GetMaterialOrigin();
+	ABcsLivingWorldActor::SetMaterialOrigin(*SeaMaterial, Origin);
 	SeaMaterial->SetVectorParameterValue(TEXT("GridShift"), FLinearColor(Center - GridCenter));
-	// At night the moon shines into the water
-	const bool bMoon = Moon && Moon->IsVisible() && Sky.SunHeight < -5.0;
-	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(bMoon ? -Moon->GetForwardVector() : FVector(Sky.Sun.X, Sky.Sun.Y, Sky.Sun.Z)));
-	SeaMaterial->SetScalarParameterValue(TEXT("FoamAmount"), FoamAmount);
-	SeaMaterial->SetVectorParameterValue(TEXT("HullSpan"), HullSpan());
-	if (Ship.IsValid() && bHullReady)
-	{
-		const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
-		SeaMaterial->SetVectorParameterValue(TEXT("Hull"), FLinearColor(static_cast<float>(ShipLocation.X - Origin.X), static_cast<float>(ShipLocation.Y - Origin.Y), static_cast<float>(FMath::Cos(Course)), static_cast<float>(FMath::Sin(Course))));
-		double Ground = 0.0;
-		double Shore = 0.0;
-		const double Deep = ReadGround(ShipLocation, Ground, Shore) ? BcsLiving::Smooth(900.0, 2400.0, -Ground) : 1.0;
-		// How the ship leans moves the line of the water along the hull
-		const FVector Up = Ship->GetActorUpVector();
-		SeaMaterial->SetVectorParameterValue(TEXT("HullLean"), FLinearColor(static_cast<float>(ShipLocation.Z - SeaLevel), static_cast<float>(-Up.X * FMath::Cos(Course) - Up.Y * FMath::Sin(Course)), static_cast<float>(Up.X * FMath::Sin(Course) - Up.Y * FMath::Cos(Course)), static_cast<float>(Deep)));
-		SeaMaterial->SetTextureParameterValue(TEXT("HullShape"), HullTexture);
-	}
+	SeaMaterial->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(Living->GetWaterLight()));
+	SeaMaterial->SetScalarParameterValue(TEXT("FoamAmount"), static_cast<float>(Mixed(FoamAmount, &FBcsSeaOverride::bSetFoamAmount, &FBcsSeaOverride::FoamAmount)));
 	double Slope = 0.0;
 	for (int32 Index = 0; Index < BcsLiving::WaveSlots; ++Index)
 	{
@@ -398,7 +433,7 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	SeaMaterial->SetVectorParameterValue(TEXT("SeaState"), FLinearColor(static_cast<float>(SeaWind), static_cast<float>(Chop), static_cast<float>(Weather.Rain), static_cast<float>(BcsLiving::Mix(0.55, 1.0, Shelter))));
 	SeaMaterial->SetVectorParameterValue(TEXT("WindDirection"), FLinearColor(static_cast<float>(Wind.X), static_cast<float>(Wind.Y), static_cast<float>(SeaTime), 0.f));
 
-	static BcsLivingSea::FWaterColor Color = BcsLivingSea::ColorOf(Biome);
+	const BcsLiving::EBiome Biome = Living->GetBiome();
 	BcsLivingSea::FWaterColor Wanted = BcsLivingSea::ColorOf(Biome);
 	// The regions have the color of their coasts. Far out nothing floats in the water any more, there it is deep blue
 	const bool bWarm = Biome != BcsLiving::EBiome::Boreal && Biome != BcsLiving::EBiome::Polar && Biome != BcsLiving::EBiome::Tundra && Biome != BcsLiving::EBiome::Temperate;
@@ -406,31 +441,33 @@ void ABcsLivingWorldActor::UpdateSea(float DeltaSeconds)
 	Wanted.Deep = FMath::Lerp(Wanted.Deep, bWarm ? FVector(0.008, 0.042, 0.105) : FVector(0.009, 0.046, 0.076), Offshore);
 	Wanted.Absorption = FMath::Lerp(Wanted.Absorption, FVector(0.36, 0.06, 0.03), Offshore);
 	const double T = FMath::Min(1.0, DeltaSeconds * 0.3);
-	Color.Absorption = FMath::Lerp(Color.Absorption, Wanted.Absorption, T);
-	Color.Deep = FMath::Lerp(Color.Deep, Wanted.Deep, T);
-	SeaMaterial->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(Color.Absorption));
+	Absorption = FMath::Lerp(Absorption, Wanted.Absorption, T);
+	DeepColor = FMath::Lerp(DeepColor, Wanted.Deep, T);
+	SeaMaterial->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(Absorption));
 	// Under a closed cloud cover the sea turns grey, in a storm it is as dark as lead
 	const double Dull = 0.75 * BcsLiving::Smooth(0.6, 0.95, Weather.Clouds);
-	const FVector Grey = FVector(0.72, 1.06, 1.22) * ((Color.Deep.X + Color.Deep.Y + Color.Deep.Z) * 0.25);
-	const FVector Deep = FMath::Lerp(Color.Deep, Grey, Dull) * BcsLiving::Mix(1.0, 0.7, BcsLiving::Smooth(0.5, 1.0, Weather.Rain));
+	const FVector Grey = FVector(0.72, 1.06, 1.22) * ((DeepColor.X + DeepColor.Y + DeepColor.Z) * 0.25);
+	const FVector Deep = FMath::Lerp(DeepColor, Grey, Dull) * BcsLiving::Mix(1.0, 0.7, BcsLiving::Smooth(0.5, 1.0, Weather.Rain));
 	// Deep water shows scattering / (scattering + absorption), so this is the scattering that gives exactly this color
 	const auto Scatter = [](double Share, double Absorb) { return static_cast<float>(Absorb * Share / (1.0 - Share)); };
-	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(Scatter(Deep.X, Color.Absorption.X), Scatter(Deep.Y, Color.Absorption.Y), Scatter(Deep.Z, Color.Absorption.Z)));
+	SeaMaterial->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(Scatter(Deep.X, Absorption.X), Scatter(Deep.Y, Absorption.Y), Scatter(Deep.Z, Absorption.Z)));
 }
 
-double ABcsLivingWorldActor::GetSeaHeight(FVector Location) const
+double UBcsLivingSea::GetSeaHeight(FVector Location) const
 {
-	double Height = 0.0;
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	double Height = Living ? Living->GetSeaLevel() : 0.0;
 	for (const FSeaWave& Wave : SeaWaves)
 	{
 		Height += Wave.Amplitude * FMath::Cos(std::remainder(Location.X * Wave.Vector.X + Location.Y * Wave.Vector.Y - Wave.Speed * SeaTime, BcsLiving::TwoPi));
 	}
-	return SeaLevel + Height;
+	return Height;
 }
 
-void ABcsLivingWorldActor::LogSeaCheck() const
+void UBcsLivingSea::LogSeaCheck() const
 {
-	if (!SeaWaveAsset)
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (!SeaWaveAsset || !Living)
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("Sea check: the Water plugin does not use these waves."));
 		return;
@@ -438,12 +475,275 @@ void ABcsLivingWorldActor::LogSeaCheck() const
 	double Worst = 0.0;
 	for (int32 Index = 0; Index < 8; ++Index)
 	{
-		const FVector Place = ShipLocation + FVector(FMath::Cos(Index * 0.785), FMath::Sin(Index * 0.785), 0.0) * 2500.0;
+		const FVector Place = Living->GetShipLocation() + FVector(FMath::Cos(Index * 0.785), FMath::Sin(Index * 0.785), 0.0) * 2500.0;
 		FVector Normal = FVector::UpVector;
 		const double Floating = SeaWaveAsset->GetWaveHeightAtPosition(Place, 100000.f, static_cast<float>(SeaTime), Normal);
-		const double Drawn = GetSeaHeight(Place) - SeaLevel;
+		const double Drawn = GetSeaHeight(Place) - Living->GetSeaLevel();
 		Worst = FMath::Max(Worst, FMath::Abs(Floating - Drawn));
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("Sea check %d: drawn %.0f cm, floating %.0f cm"), Index, Drawn, Floating);
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("Sea check: largest difference %.0f cm at waves of %.1f m."), Worst, WaveHeight);
+}
+
+double UBcsLivingSea::Mixed(double Own, bool FBcsSeaOverride::* bSet, double FBcsSeaOverride::* Value) const
+{
+	std::vector<BcsLiving::FWish> Wishes;
+	for (const FNamedOverride& Override : Overrides)
+	{
+		if (Override.Values.*bSet)
+		{
+			Wishes.push_back({ Override.Values.*Value, Override.Values.Weight, Override.Values.Priority });
+		}
+	}
+	return BcsLiving::MixWishes(Own, Wishes);
+}
+
+void UBcsLivingSea::FindWind(double& OutSpeed, double& OutDirection) const
+{
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	const bool bWeather = bWindFromWeather && Living;
+	OutSpeed = bWeather ? Living->GetWeather().Wind : OwnWindSpeed;
+	OutDirection = bWeather ? Living->GetWeather().WindDirection : BcsLivingSea::ToDirection(OwnWindFrom);
+	std::vector<BcsLiving::FWish> North;
+	std::vector<BcsLiving::FWish> East;
+	for (const FNamedOverride& Override : Overrides)
+	{
+		if (Override.Values.bSetWind)
+		{
+			const double Direction = BcsLivingSea::ToDirection(Override.Values.WindFrom);
+			North.push_back({ FMath::Cos(Direction), Override.Values.Weight, Override.Values.Priority });
+			East.push_back({ FMath::Sin(Direction), Override.Values.Weight, Override.Values.Priority });
+		}
+	}
+	if (North.empty())
+	{
+		return;
+	}
+	OutSpeed = Mixed(OutSpeed, &FBcsSeaOverride::bSetWind, &FBcsSeaOverride::WindSpeed);
+	const double X = BcsLiving::MixWishes(FMath::Cos(OutDirection), North);
+	const double Y = BcsLiving::MixWishes(FMath::Sin(OutDirection), East);
+	// Two winds against each other have no direction, then the one before stays
+	if (X * X + Y * Y > 1e-4)
+	{
+		OutDirection = BcsLiving::Wrap(FMath::Atan2(Y, X), BcsLiving::TwoPi);
+	}
+}
+
+void UBcsLivingSea::SetSeaOverride(FName Source, const FBcsSeaOverride& Override)
+{
+	for (FNamedOverride& Known : Overrides)
+	{
+		if (Known.Source == Source)
+		{
+			Known.Values = Override;
+			return;
+		}
+	}
+	FNamedOverride& Added = Overrides.AddDefaulted_GetRef();
+	Added.Source = Source;
+	Added.Values = Override;
+}
+
+void UBcsLivingSea::ClearSeaOverride(FName Source)
+{
+	Overrides.RemoveAll([Source](const FNamedOverride& Known) { return Known.Source == Source; });
+}
+
+FBcsSeaState UBcsLivingSea::GetSeaState() const
+{
+	FBcsSeaState State;
+	State.WindSpeed = SeaWind;
+	State.WindFrom = BcsLivingSea::ToFrom(SeaWindDirection);
+	State.OpenWater = Fetch;
+	return State;
+}
+
+void UBcsLivingSea::SetSeaState(const FBcsSeaState& State)
+{
+	SeaWind = FMath::Clamp(State.WindSpeed, 0.0, 45.0);
+	SeaWindDirection = BcsLivingSea::ToDirection(State.WindFrom);
+	Fetch = FMath::Clamp(State.OpenWater, 0.4, 400.0);
+	if (GetLivingWorld())
+	{
+		UpdateWaves(true);
+	}
+}
+
+TConstArrayView<FBcsLivingSetting> UBcsLivingSea::GetSettings() const
+{
+	return MakeArrayView(BcsLivingSettings::Sea);
+}
+
+FString UBcsLivingSea::GetSystemLabel() const
+{
+	return TEXT("Meer");
+}
+
+double UBcsLivingSea::GetNumber(const FString& Name) const
+{
+	if (Name == TEXT("Wind"))
+	{
+		return SeaWind;
+	}
+	if (Name == TEXT("Reached"))
+	{
+		// Share of the wanted height that the waves really have
+		const double Scale = Mixed(WaveScale, &FBcsSeaOverride::bSetWaveScale, &FBcsSeaOverride::WaveScale);
+		const double Wanted = GetLivingWorld() ? BcsLiving::HeightOf(MakeWaves(1.0)) * Scale : 0.0;
+		return Wanted > 0.01 ? BcsLiving::HeightOf(MakeWaves(Scale)) / Wanted : 1.0;
+	}
+	return Super::GetNumber(Name);
+}
+
+TArray<FString> UBcsLivingSea::GetSystemLines() const
+{
+	TArray<FString> Lines;
+	Lines.Add(FString::Printf(TEXT("Wellen %.1f m, Wind am Wasser %.0f m/s aus %.0f\u00B0"), WaveHeight, SeaWind, BcsLivingSea::ToFrom(SeaWindDirection)));
+	Lines.Add(FString::Printf(TEXT("Freies Wasser im Wind %.0f km, Fl\u00E4che %s, Auftrieb %s"), Fetch, bSeaVisible ? TEXT("eigene") : TEXT("aus dem Level"), WaterBody.IsValid() ? TEXT("auf denselben Wellen") : TEXT("ohne Ozean im Level")));
+	for (const FNamedOverride& Override : Overrides)
+	{
+		Lines.Add(FString::Printf(TEXT("Vorgabe %s: Gewicht %.2f, Rang %d"), *Override.Source.ToString(), Override.Values.Weight, Override.Values.Priority));
+	}
+	return Lines;
+}
+
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<int32> CVarSeaDebug(
+	TEXT("bcs.Sea.Debug"),
+	0,
+	TEXT("1 = show waves, wind and hints of the sea on the screen, points on the waves around the ship and an arrow with the wind."));
+
+/** Runs an action on the sea of the living world whose name contains the last argument. */
+static void ForSea(const TArray<FString>& Args, int32 FilterIndex, UWorld* World, TFunctionRef<void(UBcsLivingSea&)> Action)
+{
+	ABcsLivingWorldActor* Actor = ABcsLivingWorldActor::Find(World);
+	if (!Actor || (Args.IsValidIndex(FilterIndex) && !Actor->GetName().Contains(Args[FilterIndex])))
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("No living world in this level."));
+		return;
+	}
+	Action(*Actor->GetSea());
+}
+
+/** Sets values in the order of their names and writes the sea to the log. */
+static void SetSeaValues(const TArray<FString>& Args, UWorld* World, std::initializer_list<const TCHAR*> Names)
+{
+	int32 Numbers = 0;
+	while (Numbers < static_cast<int32>(Names.size()) && Args.IsValidIndex(Numbers) && Args[Numbers].IsNumeric())
+	{
+		++Numbers;
+	}
+	ForSea(Args, Numbers, World, [&Args, &Names, Numbers](UBcsLivingSea& Sea)
+	{
+		for (int32 Index = 0; Index < Numbers; ++Index)
+		{
+			Sea.SetNumber(Names.begin()[Index], FCString::Atod(*Args[Index]));
+		}
+		Sea.LogSystem();
+	});
+}
+
+static FAutoConsoleCommandWithWorldAndArgs SeaEnableCommand(TEXT("bcs.Sea.Enable"), TEXT("Switches only the sea, off shows the water of the level: <0|1> [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForSea(Args, 1, World, [&Args](UBcsLivingSea& Sea) { Sea.SetSystemOn(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !Sea.bSystemOn); });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs SeaWaveScaleCommand(TEXT("bcs.Sea.WaveScale"), TEXT("All waves larger or smaller, 1 is real: <0-3> [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		SetSeaValues(Args, World, { TEXT("WaveScale") });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs SeaFoamCommand(TEXT("bcs.Sea.Foam"), TEXT("White caps and surf, 0 is off: <0-1> [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		SetSeaValues(Args, World, { TEXT("FoamAmount") });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs SeaWindCommand(TEXT("bcs.Sea.Wind"), TEXT("Own wind for the sea in m/s, optional where it comes from in degrees. Without a number the weather makes the wind again: [0-30] [0-360] [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bOwn = Args.Num() > 0 && Args[0].IsNumeric();
+		ForSea(Args, bOwn ? (Args.IsValidIndex(1) && Args[1].IsNumeric() ? 2 : 1) : 0, World, [bOwn](UBcsLivingSea& Sea) { Sea.bWindFromWeather = !bOwn; });
+		SetSeaValues(Args, World, { TEXT("OwnWindSpeed"), TEXT("OwnWindFrom") });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs SeaOverrideCommand(TEXT("bcs.Sea.Override"), TEXT("Tries what a zone would do to the sea: weight <0-1>, waves <0-3>, foam <0-1> and wind <0-30>. Without numbers it ends [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		int32 Numbers = 0;
+		while (Numbers < 4 && Args.IsValidIndex(Numbers) && Args[Numbers].IsNumeric())
+		{
+			++Numbers;
+		}
+		ForSea(Args, Numbers, World, [&Args, Numbers](UBcsLivingSea& Sea)
+		{
+			const FName Source(TEXT("Console"));
+			if (Numbers < 2)
+			{
+				Sea.ClearSeaOverride(Source);
+			}
+			else
+			{
+				FBcsSeaOverride Override;
+				Override.Weight = FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 1.0);
+				Override.Priority = 1000;
+				Override.bSetWaveScale = true;
+				Override.WaveScale = FMath::Clamp(FCString::Atod(*Args[1]), 0.0, 3.0);
+				Override.bSetFoamAmount = Numbers > 2;
+				Override.FoamAmount = Numbers > 2 ? FMath::Clamp(FCString::Atod(*Args[2]), 0.0, 1.0) : 0.0;
+				Override.bSetWind = Numbers > 3;
+				Override.WindSpeed = Numbers > 3 ? FMath::Clamp(FCString::Atod(*Args[3]), 0.0, 30.0) : 0.0;
+				Sea.SetSeaOverride(Source, Override);
+			}
+			Sea.LogSystem();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs SeaCheckCommand(TEXT("bcs.Sea.Check"), TEXT("Compares the drawn waves with what ships float on. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForSea(Args, 0, World, [](UBcsLivingSea& Sea) { Sea.LogSeaCheck(); });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs SeaListCommand(TEXT("bcs.Sea.List"), TEXT("Writes the state of the sea, its values and why they may have no effect to the log. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForSea(Args, 0, World, [](UBcsLivingSea& Sea) { Sea.LogSystem(); });
+	}));
+#endif
+
+void UBcsLivingSea::DrawSeaDebug() const
+{
+#if !UE_BUILD_SHIPPING
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (CVarSeaDebug.GetValueOnGameThread() == 0 || !GEngine || !Living)
+	{
+		return;
+	}
+	int32 Key = 7460;
+	for (const FString& Line : GetSystemLines())
+	{
+		GEngine->AddOnScreenDebugMessage(Key++, 0.f, FColor(120, 230, 220), Line);
+	}
+	for (const FString& Hint : GetHints())
+	{
+		GEngine->AddOnScreenDebugMessage(Key++, 0.f, FColor(255, 190, 90), Hint);
+	}
+	// Points on the numbers the ships float with. If they leave the drawn surface, something is wrong
+	const FVector Middle = Living->GetShipLocation();
+	for (int32 X = -5; X <= 5; ++X)
+	{
+		for (int32 Y = -5; Y <= 5; ++Y)
+		{
+			FVector Place(Middle.X + X * 1500.0, Middle.Y + Y * 1500.0, 0.0);
+			Place.Z = GetSeaHeight(Place);
+			DrawDebugPoint(GetWorld(), Place, 9.f, FColor(120, 230, 220), false, 0.f);
+		}
+	}
+	const FVector Wind(FMath::Cos(SeaWindDirection), FMath::Sin(SeaWindDirection), 0.0);
+	const FVector Start(Middle.X, Middle.Y, Living->GetSeaLevel() + 2500.0);
+	DrawDebugDirectionalArrow(GetWorld(), Start, Start + Wind * (500.0 + SeaWind * 150.0), 400.f, FColor(255, 190, 90), false, 0.f, 0, 25.f);
+#endif
 }

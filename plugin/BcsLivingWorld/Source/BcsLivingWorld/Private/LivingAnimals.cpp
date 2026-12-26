@@ -1,6 +1,7 @@
 // Birds near the coast, families of dolphins and whales
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
@@ -145,7 +146,7 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 		NextPod = Now + FMath::FRandRange(100.0, 260.0);
 		if (Pods.Num() == 0 && Weather.Wind < 17.0)
 		{
-			if (Fetch > 25.0 && FMath::FRand() < 0.35)
+			if (Sea->GetFetch() > 25.0 && FMath::FRand() < 0.35)
 			{
 				CallWhale(FMath::FRand() < 0.4);
 			}

@@ -2,6 +2,7 @@
 // It is a product of its own and not part of this plugin, so it is only found by path and its variables are only written by name.
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "CollisionQueryParams.h"
 #include "Components/MeshComponent.h"
@@ -132,7 +133,7 @@ void ABcsLivingWorldActor::LoadNinja()
 
 void ABcsLivingWorldActor::StartNinja()
 {
-	if (!bUseFluidNinja || NinjaSim || !SeaMaterial || !Ship.IsValid())
+	if (!bUseFluidNinja || NinjaSim || !Sea->GetMaterial() || !Ship.IsValid())
 	{
 		return;
 	}
@@ -194,8 +195,8 @@ void ABcsLivingWorldActor::StartNinja()
 	NinjaPush = -0.01;
 	NinjaStart = GetWorld()->GetTimeSeconds();
 	NinjaCenter = FVector(ShipLocation.X, ShipLocation.Y, SeaLevel);
-	SeaMaterial->SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
-	SeaMaterial->SetTextureParameterValue(TEXT("SimPress"), NinjaPress);
+	Sea->GetMaterial()->SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
+	Sea->GetMaterial()->SetTextureParameterValue(TEXT("SimPress"), NinjaPress);
 	if (MistMaterial)
 	{
 		MistMaterial->SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
@@ -230,10 +231,10 @@ void ABcsLivingWorldActor::StopNinja()
 		NinjaRain->DestroyComponent();
 		NinjaRain = nullptr;
 	}
-	if (SeaMaterial)
+	if (Sea->GetMaterial())
 	{
-		SeaMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(0.f, 0.f, 0.f, 0.f));
-		SeaMaterial->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(0.f, 30.f, 0.f, 0.f));
+		Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(0.f, 0.f, 0.f, 0.f));
+		Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(0.f, 30.f, 0.f, 0.f));
 	}
 	if (MistMaterial)
 	{
@@ -246,7 +247,7 @@ void ABcsLivingWorldActor::StopNinja()
 void ABcsLivingWorldActor::UpdateNinja()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	const bool bWanted = bUseFluidNinja && bSeaVisible && SimulationStrength > 0.f && LivingQuality > 0;
+	const bool bWanted = bUseFluidNinja && Sea->IsSeaVisible() && SimulationStrength > 0.f && LivingQuality > 0;
 	if (!bWanted)
 	{
 		if (NinjaSim)
@@ -303,7 +304,7 @@ void ABcsLivingWorldActor::UpdateNinja()
 	const double Side = NinjaSize * 100.0;
 	// A ship that lies still only rocks, there is not much to see
 	const double Strength = SimulationStrength * BcsLiving::Smooth(1.0, 4.0, Now - NinjaStart) * BcsLiving::Mix(0.3, 1.0, BcsLiving::Smooth(60.0, 350.0, ShipVelocity.Size2D()));
-	SeaMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
 	const double Push = FMath::Max(1.0, static_cast<double>(SimulationStrength));
 	if (MistMaterial)
 	{
@@ -311,9 +312,9 @@ void ABcsLivingWorldActor::UpdateNinja()
 		MistMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
 		MistMaterial->SetScalarParameterValue(TEXT("SimPush"), static_cast<float>(SimulationDrag * Push * 8.0));
 	}
-	SeaMaterial->SetVectorParameterValue(TEXT("SimLook"), FLinearColor(static_cast<float>(SimulationRise * Push), static_cast<float>(SimulationDrag * Push), 1.f, static_cast<float>(1.5 / FMath::Max(NinjaFlow->SizeX, 1))));
-	SeaMaterial->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(static_cast<float>(SimulationRise * Push), 40.f, 0.f, 0.f));
-	SeaMaterial->SetVectorParameterValue(TEXT("SimRise"), FLinearColor(static_cast<float>(SimulationSlope), 40.f, 0.f, 0.f));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimLook"), FLinearColor(static_cast<float>(SimulationRise * Push), static_cast<float>(SimulationDrag * Push), 1.f, static_cast<float>(1.5 / FMath::Max(NinjaFlow->SizeX, 1))));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(static_cast<float>(SimulationRise * Push), 40.f, 0.f, 0.f));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimRise"), FLinearColor(static_cast<float>(SimulationSlope), 40.f, 0.f, 0.f));
 
 	if (NinjaRain)
 	{

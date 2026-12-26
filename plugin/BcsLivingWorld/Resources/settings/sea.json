@@ -1,0 +1,91 @@
+{
+  "id": "sea",
+  "label": "Meer",
+  "component": "BcsLivingSea",
+  "console": "bcs.Sea",
+  "intro": "Zeichnet die Wellen und gibt dieselben an das Water-Plugin, damit Schiffe auf dem schwimmen, was man sieht.",
+  "settings": [
+    {
+      "id": "WaveScale",
+      "label": "Wellenhöhe",
+      "group": "important",
+      "type": "number",
+      "default": 1, "min": 0, "max": 3, "step": 0.05,
+      "text": "Macht alle Wellen höher oder flacher. Wie viel Wind weht, bestimmt weiter das Wetter.",
+      "changes": ["Wie stark dein Schiff schaukelt", "Boote am Kai, Delfine und Wal", "Die Schaumspur zerreißt bei hohen Wellen schneller"],
+      "same": ["Bug- und Heckwelle (Schiff im Wasser)", "Wind, Regen und Wolken (Wetter)"],
+      "looks": [
+        { "value": 0.4, "name": "Niedrig", "text": "ruhiger als echt" },
+        { "value": 1, "name": "Mittel", "text": "wie der Wind es macht" },
+        { "value": 2, "name": "Hoch", "text": "doppelt so hoch" }
+      ],
+      "hints": [
+        { "on": "Reached", "below": 0.97, "text": "Der Wert wirkt hier schwächer, weil Wellen ab einer bestimmten Steilheit nicht weiter wachsen." }
+      ]
+    },
+    {
+      "id": "FoamAmount",
+      "label": "Schaumkronen und Brandung",
+      "group": "important",
+      "type": "number",
+      "default": 0.1, "min": 0, "max": 1, "step": 0.05,
+      "text": "Wie viel Weiß auf den Wellen und am Strand liegt. Bei 1 so viel, wie der Wind in Wirklichkeit macht.",
+      "changes": ["Nur das Bild des Wassers"],
+      "same": ["Schaum am Rumpf und hinter dem Heck (Schiff im Wasser)", "Höhe der Wellen und Auftrieb"],
+      "looks": [
+        { "value": 0.1, "name": "Niedrig", "text": "Standard, kaum Weiß" },
+        { "value": 0.5, "name": "Mittel", "text": "einzelne Kronen" },
+        { "value": 1, "name": "Hoch", "text": "so viel wie echt" }
+      ],
+      "hints": [
+        { "on": "Wind", "below": 4, "text": "Bei so wenig Wind gibt es keine Schaumkronen. Der Wert ist dann nur am Strand zu sehen." }
+      ]
+    },
+    {
+      "id": "bWindFromWeather",
+      "label": "Wind vom Wetter",
+      "group": "details",
+      "type": "bool",
+      "default": true,
+      "text": "An: Der Wind des Wetters macht die Wellen. Aus: Es gelten die zwei Werte darunter, so läuft das Meer auch ohne Wetter.",
+      "changes": ["Höhe und Richtung der Wellen"],
+      "same": ["Wolken, Regen und der Wind für alles andere"]
+    },
+    {
+      "id": "OwnWindSpeed",
+      "label": "Eigener Wind",
+      "group": "details",
+      "type": "number",
+      "default": 8, "min": 0, "max": 30, "step": 0.5, "unit": "m/s",
+      "text": "Windstärke nur für das Meer. 3 ist fast ruhig, 8 eine frische Brise, 25 Sturm.",
+      "changes": ["Höhe und Länge der Wellen", "Schaumkronen", "Wie rau die kleinen Wellen sind"],
+      "same": ["Wolken, Regen und der Wind für alles andere"],
+      "looks": [
+        { "value": 3, "name": "Niedrig", "text": "fast ruhig" },
+        { "value": 10, "name": "Mittel", "text": "frische Brise" },
+        { "value": 25, "name": "Hoch", "text": "Sturm" }
+      ],
+      "hints": [
+        { "on": "bWindFromWeather", "above": 0.5, "text": "Wirkt nicht, solange „Wind vom Wetter“ an ist." }
+      ]
+    },
+    {
+      "id": "OwnWindFrom",
+      "label": "Eigene Windrichtung",
+      "group": "details",
+      "type": "number",
+      "default": 270, "min": 0, "max": 360, "step": 5, "unit": "°",
+      "text": "Woher der Wind für das Meer kommt: 0 Norden, 90 Osten, 180 Süden, 270 Westen.",
+      "changes": ["Wohin die Wellen laufen", "Welche Küste Schutz gibt"],
+      "same": ["Die Dünung, sie kommt von weit her aus eigener Richtung"],
+      "looks": [
+        { "value": 0, "name": "Norden", "text": "Wellen laufen nach Süden" },
+        { "value": 90, "name": "Osten", "text": "Wellen laufen nach Westen" },
+        { "value": 270, "name": "Westen", "text": "Wellen laufen nach Osten" }
+      ],
+      "hints": [
+        { "on": "bWindFromWeather", "above": 0.5, "text": "Wirkt nicht, solange „Wind vom Wetter“ an ist." }
+      ]
+    }
+  ]
+}

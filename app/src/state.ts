@@ -3,7 +3,7 @@ import { sampleProject, sampleWorkspace } from './data';
 
 export type Step = 'class' | 'features' | 'interfaces' | 'placement' | 'code' | 'write';
 /** Hauptbereich: die Schritte der gewählten Klasse, der Graph aller Klassen (FR-S07), die Projektübersicht oder die Weltkarte. */
-export type View = 'steps' | 'graph' | 'overview' | 'world';
+export type View = 'steps' | 'graph' | 'overview' | 'world' | 'living';
 /** Was die Projektübersicht beim Öffnen gleich tun soll: nur im Projekt prüfen oder auch das Aktualisieren vorbereiten. */
 export type OverviewRequest = 'check' | 'update';
 export const STEPS: { id: Step; label: string; hint: string }[] = [

@@ -17,6 +17,7 @@ import { useBridge } from './bridge';
 import { FileViewer } from './components/FileViewer';
 import { Toasts } from './components/Toasts';
 import { WorldMapView } from './components/WorldMap';
+import { LivingWorldView } from './components/LivingWorld';
 import { ProjectFileSync } from './components/ProjectFileSync';
 
 export function App() {
@@ -66,11 +67,13 @@ export function App() {
       <div className={`app ${showPreview ? 'with-preview' : ''}`}>
         <Header workspaceName={state.workspaceName} showPreview={state.showPreview} />
         <ClassList view={state.view} />
-        <main className={`main ${state.view === 'world' ? 'full' : ''}`}>
+        <main className={`main ${state.view === 'world' || state.view === 'living' ? 'full' : ''}`}>
           {state.view === 'overview' ? (
             <ProjectOverview request={state.overviewRequest} />
           ) : state.view === 'world' ? (
             <WorldMapView />
+          ) : state.view === 'living' ? (
+            <LivingWorldView />
           ) : graph ? (
             <ClassGraphView />
           ) : spec ? (

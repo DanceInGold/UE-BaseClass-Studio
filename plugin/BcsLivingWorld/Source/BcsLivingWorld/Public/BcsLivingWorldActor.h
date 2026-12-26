@@ -9,6 +9,8 @@
 #include "BcsLivingWorldActor.generated.h"
 
 class SWidget;
+class UBcsLivingSea;
+class UBcsLivingSystem;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
@@ -20,7 +22,6 @@ class UMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class UPostProcessComponent;
-class UPrimitiveComponent;
 class UProceduralMeshComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
@@ -28,7 +29,6 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UTexture2D;
 class UVolumetricCloudComponent;
-class UWaterWavesBase;
 struct FStreamableHandle;
 
 UENUM(BlueprintType)
@@ -250,8 +250,9 @@ struct FBcsSplash
 };
 
 /**
- * Day and night, weather, sea, forests, towns and animals around the ship. A prototype in one actor: every part has its own .cpp and
- * can move into a preset of its own later. Starts by itself, see UBcsLivingWorldSubsystem.
+ * Day and night, weather, sea, forests, towns and animals around the ship. This actor is the ground all systems stand on: place, time, ship,
+ * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. The sea already is one, the others are still
+ * parts of this class with a .cpp of their own. Starts by itself, see UBcsLivingWorldSubsystem.
  */
 UCLASS()
 class BCSLIVINGWORLD_API ABcsLivingWorldActor : public AActor
@@ -328,17 +329,9 @@ public:
 
 	// Sea
 
-	/** Draws the sea with its own surface and hands the same waves to the Water plugin. Off: the water of the level stays as it is. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea")
-	bool bReplaceOcean = true;
-
-	/** All waves larger or smaller. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
-	double WaveScale = 1.0;
-
-	/** White caps and surf, 1 is what the wind would make. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="1"))
-	float FoamAmount = 0.1f;
+	/** Waves, white caps and the surface of the sea with all their settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Sea")
+	UBcsLivingSea* GetSea() const { return Sea; }
 
 	/** Waves of the ship upwards: how high the water piles up at the bow and in the crests behind the ship. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
@@ -473,8 +466,6 @@ public:
 	void LogWake() const;
 	/** Writes how much foam lies to the left and to the right of the ship, and where its trail lies. */
 	void LogShipFoam() const;
-	/** Compares the drawn waves with what ships float on. */
-	void LogSeaCheck() const;
 	/** Reads the pictures of the simulation back and writes their range to the log. */
 	void LogNinja() const;
 	/** Writes how the hull at the water was found, and draws it for some seconds. */
@@ -482,9 +473,38 @@ public:
 	/** Writes what every part of the tick has cost since the last time. */
 	void LogCost();
 
+	// The ground for the systems
+
+	/** All systems that are components of their own already. */
+	TArray<UBcsLivingSystem*> GetSystems() const;
+	const FVector& GetShipLocation() const { return ShipLocation; }
+	const FVector& GetCameraLocation() const { return CameraLocation; }
+	double GetSeaLevel() const { return SeaLevel; }
+	double GetShipLatitude() const { return ShipLatitude; }
+	double GetShipLongitude() const { return ShipLongitude; }
+	double GetUnixTime() const { return UnixTime; }
+	BcsLiving::EBiome GetBiome() const { return Biome; }
+	const BcsLiving::FWeather& GetWeather() const { return Weather; }
+	/** Direction to the light that glitters on the water: the sun, at night the moon. */
+	FVector GetWaterLight() const;
+	bool IsLand(const FVector& Location) const;
+	/** Height above the sea in cm and distance to the shore in cm. */
+	bool ReadGround(const FVector& Location, double& OutHeight, double& OutShore) const;
+	/** Where the materials count from: near the camera, on a grid that floats hold exactly. */
+	FVector GetMaterialOrigin() const;
+	static void SetMaterialOrigin(UMaterialInstanceDynamic& Material, const FVector& Origin);
+	UStaticMesh* LoadMesh(const FString& Name);
+	UMaterialInterface* LoadMaterial(const FString& Name);
+	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
+	/** bSolid: a thing with light and shadow of its own, not a helper that follows the camera. */
+	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false);
+
 private:
 	UPROPERTY(VisibleAnywhere, Category="Living World")
 	TObjectPtr<USceneComponent> SceneRoot;
+
+	UPROPERTY(VisibleAnywhere, Category="Living World")
+	TObjectPtr<UBcsLivingSea> Sea;
 
 	// Shared, BcsLivingWorldActor.cpp
 	FBcsWorldLink Link;
@@ -501,14 +521,13 @@ private:
 	int32 LivingQuality = 2;
 	TMap<FString, int32> OldRenderSettings;
 	double NextLinkSearch = 0.0;
+	double ShipHalfLength = 1500.0;
+	double ShipHalfWidth = 400.0;
+	double NextShipSize = 0.0;
 	BcsLiving::EBiome Biome = BcsLiving::EBiome::Atlantic;
 
 	UPROPERTY(Transient)
 	TMap<FString, TObjectPtr<UObject>> LoadedAssets;
-
-	/** Where the materials count from: near the camera, on a grid that floats hold exactly. */
-	FVector GetMaterialOrigin() const;
-	static void SetMaterialOrigin(UMaterialInstanceDynamic& Material, const FVector& Origin);
 
 	/** Assets that are not there, reported once. */
 	TSet<FString> MissingAssets;
@@ -527,18 +546,10 @@ private:
 	bool ToLatLon(const FVector& Location, double& OutLatitude, double& OutLongitude) const;
 	bool ToWorld(double Latitude, double Longitude, FVector& OutLocation) const;
 	FVector ToNearest(const FVector& Location) const;
-	bool IsLand(const FVector& Location) const;
-	/** Height above the sea in cm and distance to the shore in cm. */
-	bool ReadGround(const FVector& Location, double& OutHeight, double& OutShore) const;
 	bool FindCoast(FVector& OutLocation) const;
 	AActor* AskForShip() const;
 	/** The ship below the player, if the world system names none. */
 	AActor* FindVessel(APawn* Pawn) const;
-	UStaticMesh* LoadMesh(const FString& Name);
-	UMaterialInterface* LoadMaterial(const FString& Name);
-	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
-	/** bSolid: a thing with light and shadow of its own, not a helper that follows the camera. */
-	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false);
 	UInstancedStaticMeshComponent* AddInstances(const FString& MeshName, UMaterialInterface* Material, const FVector& Location, const TArray<FTransform>& Transforms, const TArray<float>* Data, int32 DataCount);
 
 	// Sky and weather, LivingSky.cpp
@@ -617,49 +628,6 @@ private:
 	void UpdateLightning();
 	void ShowSky(bool bShow);
 
-	// Sea, LivingOcean.cpp
-	struct FSeaWave
-	{
-		FVector2D Vector = FVector2D::ZeroVector;
-		double Speed = 0.0;
-		double Amplitude = 0.0;
-		double Wanted = 0.0;
-	};
-	std::vector<BcsLiving::FWave> WaveShapes;
-	TArray<FSeaWave> SeaWaves;
-	double SeaWind = 6.0;
-	double SeaWindDirection = 0.0;
-	double Fetch = 200.0;
-	double NextFetch = 0.0;
-	double NextWater = 0.0;
-	double NextWaves = 0.0;
-	double SeaTime = 0.0;
-	double WaveHeight = 0.0;
-	FVector GridCenter = FVector::ZeroVector;
-	double ShipHalfLength = 1500.0;
-	double ShipHalfWidth = 400.0;
-	bool bSeaVisible = false;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> SeaMeshes;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> SeaMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UWaterWavesBase> SeaWaveAsset;
-	UPROPERTY(Transient)
-	TObjectPtr<UWaterWavesBase> OldWaves;
-	TWeakObjectPtr<AActor> WaterBody;
-	TArray<TWeakObjectPtr<UPrimitiveComponent>> HiddenWater;
-
-	void StartSea();
-	void UpdateSea(float DeltaSeconds);
-	void UpdateFetch();
-	void UpdateWaves(bool bNow);
-	/** Hides the water surface of the level and gives its ocean our waves. */
-	void TakeWater();
-	void SetWavesOfWater(UWaterWavesBase* Waves);
-	void ShowSea(bool bShow);
-
 	// Shape of the hull at the water, LivingHull.cpp
 	struct FHullPart
 	{
@@ -707,6 +675,8 @@ private:
 	void ReadHullPhoto();
 	void FinishHull();
 	FLinearColor HullSpan() const;
+	/** Tells the drawn sea where the hull is, so no water shows inside. */
+	void DrawHullInSea();
 
 	// Waves of the own ship, LivingWake.cpp
 	/** Edge of the simulated square in cm and the ship it was made for. */

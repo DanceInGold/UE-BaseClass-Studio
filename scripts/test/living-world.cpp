@@ -14,8 +14,33 @@ static void Check(bool bOk, const char* What, double Value)
 	}
 }
 
-int main()
+/** Zahlen für die App: app/src/living/seaWaves.ts rechnet dieselben Wellen, siehe seaWaves.fixture.json. */
+static int PrintSeas()
 {
+	std::printf("[");
+	bool bFirst = true;
+	for (const double Wind : { 0.0, 3.5, 9.0, 25.0 })
+	{
+		for (const double Fetch : { 5.0, 30.0, 300.0 })
+		{
+			for (const double Scale : { 0.0, 0.4, 1.0, 3.0 })
+			{
+				const std::vector<FWave> Waves = ComputeWaves(Wind, 1.309, Fetch, 1.1 * Smooth(15.0, 220.0, Fetch), 2.2, Scale);
+				std::printf("%s\n  { \"wind\": %g, \"fetch\": %g, \"scale\": %g, \"height\": %.6f, \"length\": %.4f, \"amplitude\": %.6f }", bFirst ? "" : ",", Wind, Fetch, Scale, HeightOf(Waves), Waves[0].Length, Waves[0].Amplitude);
+				bFirst = false;
+			}
+		}
+	}
+	std::printf("\n]\n");
+	return 0;
+}
+
+int main(int ArgumentCount, char**)
+{
+	if (ArgumentCount > 1)
+	{
+		return PrintSeas();
+	}
 	// Höchststand der Sonne: 90 Grad minus Breite plus Neigung der Erdachse
 	const FSky Summer = ComputeSky(1782040800.0, 53.55, 10.0); // 21.6.2026, 11:20 UTC
 	Check(std::fabs(Summer.SunHeight - 59.9) < 0.2, "Hamburg im Juni", Summer.SunHeight);
@@ -54,6 +79,13 @@ int main()
 		}
 		Check(Rainy / Count < 0.5, "Es regnet nicht immer", Rainy / Count);
 	}
+
+	// Vorgaben von außen, z. B. Zonen: Gewicht mischt, der höhere Rang liegt oben, bei gleichem Rang der spätere
+	Check(MixWishes(1.0, {}) == 1.0, "Ohne Vorgabe gilt der eigene Wert", MixWishes(1.0, {}));
+	Check(std::fabs(MixWishes(1.0, { { 3.0, 0.5, 0 } }) - 2.0) < 1e-9, "Halbes Gewicht liegt dazwischen", MixWishes(1.0, { { 3.0, 0.5, 0 } }));
+	Check(MixWishes(1.0, { { 3.0, 1.0, 5 }, { 0.0, 1.0, 1 } }) == 3.0, "Der höhere Rang gewinnt", MixWishes(1.0, { { 3.0, 1.0, 5 }, { 0.0, 1.0, 1 } }));
+	Check(MixWishes(1.0, { { 3.0, 1.0, 1 }, { 2.0, 1.0, 1 } }) == 2.0, "Bei gleichem Rang gewinnt der spätere", MixWishes(1.0, { { 3.0, 1.0, 1 }, { 2.0, 1.0, 1 } }));
+	Check(MixWishes(1.0, { { 3.0, 7.0, 0 } }) == 3.0, "Mehr als ganz geht nicht", MixWishes(1.0, { { 3.0, 7.0, 0 } }));
 
 	// Die Wellen im Wasser haben zusammen die Höhe, die zum Wind gehört
 	double Smaller = 0.0;

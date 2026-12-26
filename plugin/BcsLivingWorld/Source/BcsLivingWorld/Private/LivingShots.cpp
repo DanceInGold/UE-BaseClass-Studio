@@ -2,6 +2,7 @@
 // So a change of the looks can be compared before and after, and flicker shows up as jumps between neighbouring pictures.
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -118,11 +119,11 @@ void ABcsLivingWorldActor::UpdateShots()
 		}
 		// The ship drifts, the camera stays with it. The sea does not wait for the slow wind
 		Place(Shot.Away, Shot.Yaw, Shot.Pitch);
-		SeaWind = Weather.Wind;
+		Sea->SkipRise();
 		if (Now >= Next)
 		{
 			Save(FString::Printf(TEXT("%02d_%s"), Step, Shot.Name));
-			UE_LOG(LogBcsLivingWorld, Display, TEXT("Shot %s: hour %.1f, sun %.1f degrees, moon %.1f degrees, clouds %.2f, rain %.2f, waves %.1f m, %s, camera %s"), Shot.Name, GetHour(), Sky.SunHeight, Sky.MoonHeight, Weather.Clouds, Weather.Rain, WaveHeight, ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome)), *CameraLocation.ToString());
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("Shot %s: hour %.1f, sun %.1f degrees, moon %.1f degrees, clouds %.2f, rain %.2f, waves %.1f m, %s, camera %s"), Shot.Name, GetHour(), Sky.SunHeight, Sky.MoonHeight, Weather.Clouds, Weather.Rain, Sea->GetWaveHeight(), ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome)), *CameraLocation.ToString());
 			++Step;
 			bPlaced = false;
 		}
