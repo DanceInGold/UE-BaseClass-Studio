@@ -391,6 +391,24 @@ int main(int ArgumentCount, char** Arguments)
 		}
 	}
 
+	// Kai kürzer als das Schiff, und daneben reicht flaches Ufer bis an den Rumpf: ein Stück weiter oder etwas weiter draußen ist Platz
+	FTownPlan Short;
+	Short.Names = { "SM_LW_Quay" };
+	for (int Index = -4; Index <= 4; ++Index)
+	{
+		FPart Part;
+		Part.Y = Index * 1200.0;
+		Short.Parts.push_back(Part);
+	}
+	for (const bool bBoth : { false, true })
+	{
+		const auto Floats = [bBoth](double AtX, double AtY) { return AtX > 0.0 && (AtX > 900.0 || (AtY < 5600.0 && (!bBoth || AtY > -5600.0))); };
+		double AtX = 0.0, AtY = 0.0, AtYaw = 0.0;
+		Check(FindBerth(Short, 0.0, 0.0, 1.5, 7750.0, 920.0, Floats, AtX, AtY, AtYaw), "Liegeplatz an einem kurzen Kai", bBoth);
+		Check(std::fabs(AtY) <= 2400.0 && AtX < 2300.0, "Das Schiff bleibt am kurzen Kai", AtX);
+		Check(bBoth ? AtX > 1100.0 : std::fabs(AtX - 1070.0) < 1.0, "Weiter draußen nur, wenn es sonst nicht geht", AtX);
+	}
+
 	// Häfen sind tief: an offener Küste, in einem schmalen Meeresarm und in einer Bucht mit flacher Einfahrt
 	for (const double Population : { 3000.0, 30000.0, 500000.0 })
 	{

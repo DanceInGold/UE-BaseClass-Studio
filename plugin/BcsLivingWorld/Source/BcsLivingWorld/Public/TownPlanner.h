@@ -186,6 +186,12 @@ inline double TownDepth(double Population)
 	return Limit(1500.0 * std::pow(std::max(Population, 60.0), 0.27), 4500.0, 58000.0);
 }
 
+/** How far a ship may move along a quay that is shorter than itself, until one end is flush with the quay. */
+inline double BerthShift(double HalfQuay, double ShipHalfLength)
+{
+	return std::clamp(ShipHalfLength - HalfQuay, 0.0, 3000.0);
+}
+
 class FTownPlanner
 {
 public:
@@ -709,7 +715,7 @@ private:
 		const double Out = std::max(8000.0, Input.ShipHalfWidth * 8.0);
 		constexpr double Below = 1000.0;
 		const double MiddleX = StartX - SY * Along + SX * (Front + (Out - Below) * 0.5), MiddleY = StartY + SX * Along + SY * (Front + (Out - Below) * 0.5);
-		Plan.Basins.push_back({ MiddleX, MiddleY, Yaw, (Out + Below) * 0.5, std::max(HalfQuay, Input.ShipHalfLength) + 1500.0 });
+		Plan.Basins.push_back({ MiddleX, MiddleY, Yaw, (Out + Below) * 0.5, std::max(HalfQuay, Input.ShipHalfLength) + BerthShift(HalfQuay, Input.ShipHalfLength) + 1500.0 });
 
 		// Where a ship fits, and how much a cell costs: narrow places are avoided
 		const int Count = Ground.CountX * Ground.CountY;
@@ -1143,7 +1149,8 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 
 /**
  * A place at the quay of a town for a ship of this size: alongside, a little off the wall, as near as possible to X, Y and
- * with the bow to the side it points to already. IsWater says whether the hull floats at a place.
+ * with the bow to the side it points to already. IsWater says whether the hull floats at a place. A ship longer than the quay
+ * may meet the shore beside it: then it lies a little further along or further off.
  */
 inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading, double HalfLength, double HalfWidth, const std::function<bool(double, double)>& IsWater, double& OutX, double& OutY, double& OutYaw)
 {
@@ -1183,31 +1190,33 @@ inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading,
 	}
 	const double Middle = (First + Last) * 0.5;
 	const double Room = std::max((Last - First) * 0.5 - HalfLength, 0.0);
+	const double Beyond = BerthShift((Last - First) * 0.5, HalfLength);
 	const double Wanted = std::clamp(X * WallX + Y * WallY, Middle - Room, Middle + Room);
-	const double Off = Front + Gap + HalfWidth;
 	OutYaw = std::cos(Heading) * WallX + std::sin(Heading) * WallY >= 0.0 ? std::atan2(WallY, WallX) : std::atan2(-WallY, -WallX);
-	for (double Step = 0.0; Step <= Room * 2.0 + 1.0; Step += HalfPart)
+	const double Reach = Room + Beyond;
+	const double Shift = Beyond > 0.0 ? 300.0 : HalfPart;
+	for (double Further = 0.0; Further <= (Beyond > 0.0 ? 1200.0 : 0.0); Further += 300.0)
 	{
-		for (const double Along : { Wanted + Step, Wanted - Step })
+		const double Off = Front + Gap + HalfWidth + Further;
+		for (double Step = 0.0; Step < Reach * 2.0 + Shift; Step += Shift)
 		{
-			if (Along < Middle - Room - 1.0 || Along > Middle + Room + 1.0)
+			for (const double Along : { std::min(Wanted + Step, Middle + Reach), std::max(Wanted - Step, Middle - Reach) })
 			{
-				continue;
-			}
-			bool bFree = true;
-			for (int Part = -4; Part <= 4 && bFree; ++Part)
-			{
-				for (const double Side : { -HalfWidth, HalfWidth })
+				bool bFree = true;
+				for (int Part = -4; Part <= 4 && bFree; ++Part)
 				{
-					const double A = Along + HalfLength * Part / 4.0, B = Off + Side;
-					bFree = bFree && IsWater(WallX * A + SeaX * B, WallY * A + SeaY * B);
+					for (const double Side : { -HalfWidth, HalfWidth })
+					{
+						const double A = Along + HalfLength * Part / 4.0, B = Off + Side;
+						bFree = bFree && IsWater(WallX * A + SeaX * B, WallY * A + SeaY * B);
+					}
 				}
-			}
-			if (bFree)
-			{
-				OutX = WallX * Along + SeaX * Off;
-				OutY = WallY * Along + SeaY * Off;
-				return true;
+				if (bFree)
+				{
+					OutX = WallX * Along + SeaX * Off;
+					OutY = WallY * Along + SeaY * Off;
+					return true;
+				}
 			}
 		}
 	}

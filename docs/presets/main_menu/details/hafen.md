@@ -24,7 +24,7 @@ flowchart LR
 |---|---|
 | Wo genau? | längs am Kai, 1,5 m Abstand, so nah wie möglich am Schiff |
 | Welche Richtung? | der Bug zeigt zu der Seite, zu der er schon zeigte |
-| Schiff länger als der Kai? | es liegt mittig davor, wenn überall Wasser ist. Sonst bleibt es, wo es war |
+| Schiff länger als der Kai? | es liegt mittig davor. Ist es neben dem Kai zu flach, rückt es bis zu 30 m am Kai entlang oder bis zu 12 m weiter hinaus. Geht auch das nicht, bleibt es, wo es war |
 | Boote am Kai? | verschwinden, solange das Schiff dort liegt |
 
 ## Eigener Liegeplatz

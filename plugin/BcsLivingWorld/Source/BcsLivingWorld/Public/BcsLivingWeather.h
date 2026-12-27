@@ -81,7 +81,8 @@ struct BCSLIVINGWORLD_API FBcsWeatherOverride
 };
 
 /** The weather: follows place, season and hour, or is set by hand or by a zone. Switched off it is calm and friendly. */
-UCLASS(ClassGroup=(BCS))
+// Python drops the letters in front, and there EBcsLivingWeather has this name already
+UCLASS(ClassGroup=(BCS), meta=(ScriptName="BcsLivingWeatherSystem"))
 class BCSLIVINGWORLD_API UBcsLivingWeather : public UBcsLivingSystem
 {
 	GENERATED_BODY()
