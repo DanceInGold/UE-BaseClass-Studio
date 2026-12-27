@@ -24,6 +24,26 @@ pnpm living-world "<Projekt>"
 - **Entfernen:** `pnpm living-world --remove`. Das Projekt ist danach wie vorher.
 - **Neu aufbauen:** Im Editor *Tools › Lebendige Welt neu aufbauen*.
 
+### Auf einen neuen Stand bringen
+
+```text
+git switch main
+git pull
+node update-tool.mjs --build --start
+```
+
+Der eine Befehl holt den neuen Stand, schließt den Editor, erneuert Tool, Plugin und lebendige Welt, baut das Projekt und öffnet den Editor. `git pull` davor braucht es nur, wenn das Skript selbst neu ist.
+
+| Was schon eingestellt ist | Was damit passiert |
+|---|---|
+| Weltsystem, Karte, eigene Blueprints | Bleibt, wie es ist. Nichts neu einrichten |
+| *Wave Scale*, *Foam Amount* und *Replace Ocean* an einem platzierten Actor | Wandert beim Laden von selbst an die Komponente **Sea**. Im Output Log steht, bei welchem Actor. Danach einmal speichern |
+| Modelle und Materialien | Baut der Editor beim Start neu, wenn sie sich geändert haben |
+| Eigene Blueprints, die die drei Werte per Node setzen | Node durch den Wert an **Sea** ersetzen (*Get Sea*) |
+
+- **Lebendige Welt noch nicht im Projekt:** `--living-world` anhängen.
+- **Ihren Stand lassen:** `--no-living-world` anhängen.
+
 ### Als Testbuild packen
 
 > Aus dem Code abgeleitet, in Unreal noch nicht ausprobiert.

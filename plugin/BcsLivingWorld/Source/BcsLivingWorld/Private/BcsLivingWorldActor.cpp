@@ -165,6 +165,41 @@ ABcsLivingWorldActor* ABcsLivingWorldActor::Find(const UWorld* World)
 	return nullptr;
 }
 
+void ABcsLivingWorldActor::PostLoad()
+{
+	Super::PostLoad();
+	const ABcsLivingWorldActor* Fresh = GetDefault<ABcsLivingWorldActor>();
+	if (!Sea || this == Fresh)
+	{
+		return;
+	}
+	Sea->ConditionalPostLoad();
+	// Only what somebody has changed. Afterwards the old place is empty, so the next loading does not overwrite newer values
+	bool bMoved = false;
+	if (bReplaceOcean_DEPRECATED != Fresh->bReplaceOcean_DEPRECATED)
+	{
+		Sea->bSystemOn = bReplaceOcean_DEPRECATED;
+		bReplaceOcean_DEPRECATED = Fresh->bReplaceOcean_DEPRECATED;
+		bMoved = true;
+	}
+	if (WaveScale_DEPRECATED != Fresh->WaveScale_DEPRECATED)
+	{
+		Sea->WaveScale = WaveScale_DEPRECATED;
+		WaveScale_DEPRECATED = Fresh->WaveScale_DEPRECATED;
+		bMoved = true;
+	}
+	if (FoamAmount_DEPRECATED != Fresh->FoamAmount_DEPRECATED)
+	{
+		Sea->FoamAmount = FoamAmount_DEPRECATED;
+		FoamAmount_DEPRECATED = Fresh->FoamAmount_DEPRECATED;
+		bMoved = true;
+	}
+	if (bMoved)
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: the values of the sea now stand at its component Sea. Save the level or blueprint once to keep them there."), *GetName());
+	}
+}
+
 void ABcsLivingWorldActor::BeginPlay()
 {
 	Super::BeginPlay();

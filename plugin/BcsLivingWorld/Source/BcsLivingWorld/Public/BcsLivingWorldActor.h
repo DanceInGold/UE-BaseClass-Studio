@@ -265,6 +265,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void PostLoad() override;
 
 	static bool IsWorldSystem(const AActor* Actor);
 	static bool IsOcean(const AActor* Actor);
@@ -505,6 +506,14 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Living World")
 	TObjectPtr<UBcsLivingSea> Sea;
+
+	// Where the values of the sea were before it became a system of its own. Levels and blueprints from then still have them, PostLoad hands them on
+	UPROPERTY()
+	bool bReplaceOcean_DEPRECATED = true;
+	UPROPERTY()
+	double WaveScale_DEPRECATED = 1.0;
+	UPROPERTY()
+	float FoamAmount_DEPRECATED = 0.1f;
 
 	// Shared, BcsLivingWorldActor.cpp
 	FBcsWorldLink Link;

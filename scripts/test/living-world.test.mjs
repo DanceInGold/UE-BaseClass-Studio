@@ -90,6 +90,18 @@ test('Beschreibung der Werte: Unreal, F10 und Anleitung sind auf dem Stand (sons
   assert.deepEqual(outdated().map(([file]) => file), []);
 });
 
+test('Umgezogene Werte: Was früher am Actor stand, geht beim Laden an die neue Stelle und danach nie wieder', () => {
+  const header = read('Source', 'BcsLivingWorld', 'Public', 'BcsLivingWorldActor.h');
+  const body = read('Source', 'BcsLivingWorld', 'Private', 'BcsLivingWorldActor.cpp');
+  const load = body.slice(body.indexOf('::PostLoad()'), body.indexOf('::BeginPlay()'));
+  const old = [...header.matchAll(/UPROPERTY\(\)\n\t\w+ (\w+_DEPRECATED) = /g)].map((m) => m[1]);
+  assert.ok(old.length >= 3);
+  for (const name of old) {
+    assert.match(load, new RegExp(`\\w+->\\w+ = ${name};`), name);
+    assert.ok(load.includes(`${name} = Fresh->${name};`), `${name} wird nach dem Umzug geleert`);
+  }
+});
+
 test('Installation kopiert nur das Plugin und behält, was der Editor schon gebaut hat', () => {
   const project = join(work, 'Test');
   mkdirSync(join(project, 'Source'), { recursive: true });
