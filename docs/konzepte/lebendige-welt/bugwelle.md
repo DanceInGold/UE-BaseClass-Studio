@@ -37,7 +37,7 @@ flowchart LR
 | Echte 3D-Flüssigkeit | Am genauesten | Für ein fahrendes Schiff im Spiel zu teuer |
 | **Wasserband** | Steigt, kippt über, reißt auf | Ein Modell mit 12.800 Dreiecken, ein Zeichenaufruf |
 
-Auf einer RTX 4070 Ti in 2560 × 1440 kostet die Bugwelle 0,1 bis 0,25 ms auf der Grafikkarte, je nach Abstand. Der Prozessor braucht 0,03 ms.
+Auf einer RTX 4070 Ti in 2560 × 1440 kostet die Bugwelle 0,2 bis 0,4 ms auf der Grafikkarte, je nach Abstand. Der Prozessor braucht 0,03 ms.
 
 ## Das Wasserband
 

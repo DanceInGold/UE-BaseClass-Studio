@@ -451,8 +451,16 @@ void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 	if (bSame && DeltaSeconds > 0.0001f)
 	{
 		const FVector Velocity = (ShipLocation - Before) / DeltaSeconds;
-		// A jump over the map is no speed
-		ShipVelocity = Velocity.SizeSquared() < FMath::Square(20000.0) ? FMath::Lerp(ShipVelocity, Velocity, FMath::Min(1.0, DeltaSeconds * 3.0)) : FVector::ZeroVector;
+		if (Velocity.SizeSquared() < FMath::Square(20000.0))
+		{
+			// When the picture stops for a moment, the ship often stands still in that long frame and catches up in the next, so no single frame counts much
+			ShipVelocity = FMath::Lerp(ShipVelocity, Velocity, FMath::Min(DeltaSeconds, 1.f / 30.f) * 3.0);
+		}
+		else if (FVector::DistSquared(ShipLocation, Before) > FMath::Square(5000.0))
+		{
+			// A jump over the map is no speed. A shorter one is only the ship catching up, it sails on as before
+			ShipVelocity = FVector::ZeroVector;
+		}
 	}
 	if (Found && (!bSame || GetWorld()->GetTimeSeconds() >= NextShipSize))
 	{

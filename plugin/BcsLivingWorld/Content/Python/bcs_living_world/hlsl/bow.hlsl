@@ -55,7 +55,7 @@ struct FBow
 		float2 Q = Pattern(Back, Across, Tall, Size, Flow);
 		float Level = log2(max(Size.z / 160.0 * 1.5 * Flow.y * 512.0, 1.0)) + 0.7;
 		float Lump = Texture2DSampleLevel(Foam, FoamSampler, Q * float2(1.0, 0.7) + Side * 0.23, Level).a * 0.7 + Texture2DSampleLevel(Foam, FoamSampler, Q * float2(2.7, 1.9) + 0.41, Level + 1.4).a * 0.3 - 0.5;
-		return Cut + float2(0.7, 1.0) * Lump * max(Cut.y, 0.0) * Lw.Soft(0.5, 1.5, Back / Size.y) * Lw.Soft(0.0, 0.3, Across);
+		return Cut + float2(0.5, 0.6) * Lump * max(Cut.y, 0.0) * Lw.Soft(0.5, 1.5, Back / Size.y) * Lw.Soft(0.0, 0.3, Across);
 	}
 };
 FBow Bow;
