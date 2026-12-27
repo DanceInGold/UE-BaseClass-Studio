@@ -6,7 +6,7 @@
 //     Wide (cm beside the hull at the stern and at the bow, from and to: part of the ship that makes foam, 0 is the stern),
 //     Under (this far inside of the hull foam is made as well, cm),
 //     Life (strength of new foam, share of the fresh foam that stays, loss of all foam, how far its edge moves in 3 pixels), Eddy (x, y and size of a pixel in the noise, pixels per step), Foam (noise in alpha), Seed (another number from 0 to 100 every frame),
-//     Tear (direction of the wind, 1 / how far it draws the holes out, 0 to 1 how much the sea tears the foam apart)
+//     Tear (direction of the wind, 1 / how far it draws the holes out, 0 to 1 how much the sea tears the foam apart), Bow (foam other systems make at the bow, left and right)
 // Out: foam
 float Texel = Shift.z;
 float2 At = Uv + Shift.xy;
@@ -45,7 +45,8 @@ float Uneven = Texture2DSampleLevel(Foam, FoamSampler, Q.yx * 1.7 + 0.31, 2.0).a
 float Reach = lerp(Wide.x, Wide.y, saturate(Along)) * lerp(0.3, 1.7, Uneven);
 // Closed at the hull, thin at the outer edge
 float New = saturate(1.6 * (1.0 - Side / max(Reach, 1.0))) * saturate(2.0 + Side / Under) * saturate((Along - Wide.z) * 40.0) * saturate((Wide.w - Along) * 14.0);
-float Result = max(Old, New * Life.x);
+float Thrown = lerp(Bow.x, Bow.y, saturate(0.5 + L.y / (HullLook.x * 4.0))) * smoothstep(0.6, 0.85, Along);
+float Result = max(Old, New * max(Life.x, Thrown));
 // The picture stores 11 bits of a number. What the foam loses in one frame is less than that, so the graphics card would round it to nothing or to four
 // times as much, depending on the frame rate. A dice decides instead whether a step is lost, on average that is right
 float Bit = exp2(floor(log2(max(Result, 0.00001))) - 10.0);

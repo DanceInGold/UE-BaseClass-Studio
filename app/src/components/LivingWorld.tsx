@@ -1,18 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../context';
-import { activeHints, defaultsOf, SEA, type LivingSetting, type LivingValues } from '../living/settings';
-import { SeaScene } from '../living/seaScene';
+import { activeHints, defaultsOf, SEA, SHIP_WATER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
+import { ABOVE, BACK, BOW, NEAR, SeaScene, STERN, type View } from '../living/seaScene';
 import { COURSE, levelAt, makeSea, rideOf, type Sea } from '../living/seaWaves';
+import { besideHull, knots, makeShipWater, tearing, trailLasts, underway, type ShipWater } from '../living/shipWater';
 
 const WEATHERS = [
-  { name: 'Klar', wind: 3.5 },
-  { name: 'Wolkig', wind: 9 },
-  { name: 'Regen', wind: 11 },
-  { name: 'Sturm', wind: 25 },
+  { name: 'Klar', wind: 3.5, rain: 0 },
+  { name: 'Wolkig', wind: 9, rain: 0 },
+  { name: 'Regen', wind: 11, rain: 0.6 },
+  { name: 'Sturm', wind: 25, rain: 0.8 },
 ];
 const PLACES = [
   { name: 'Vor der Küste', fetch: 30 },
   { name: 'Offene See', fetch: 300 },
+];
+const SPEEDS = [
+  { name: 'Steht', knots: 0 },
+  { name: '10 Knoten', knots: 10 },
+  { name: '20 Knoten', knots: 20 },
+  { name: '30 Knoten', knots: 30 },
+];
+const VIEWS = [
+  { name: 'Am Bug', view: BOW },
+  { name: 'Von oben', view: ABOVE },
+  { name: 'Am Heck', view: STERN },
+  { name: 'Nach hinten', view: BACK },
 ];
 /** Richtung, aus der das Wetter der Vorschau weht. */
 const WEATHER_FROM = 255;
@@ -20,6 +33,15 @@ const WEATHER_FROM = 255;
 interface Test {
   wind: number;
   fetch: number;
+  knots: number;
+  view: number;
+}
+
+/** Ein Bild der Vorschau. Ohne `water` schwimmt das Schiff nur. */
+interface Shown {
+  sea: Sea;
+  view: View;
+  water?: ShipWater;
 }
 
 const german = (n: number, digits = 1) => n.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -32,8 +54,18 @@ function seaOf(values: LivingValues, test: Test): Sea {
   return makeSea(weather ? test.wind : Number(values.OwnWindSpeed), ((from + 180) * Math.PI) / 180, test.fetch, Number(values.WaveScale), Number(values.FoamAmount));
 }
 
+const roughOf = (sea: Sea, test: Test) => tearing(sea.height, sea.wind, WEATHERS.find((w) => w.wind === test.wind)?.rain ?? 0);
+
+/** Das Schiff im Wasser mit diesen Werten auf diesem Meer. */
+function shipWaterOf(sea: Sea, values: LivingValues, test: Test): ShipWater {
+  return makeShipWater(knots(test.knots), roughOf(sea, test), {
+    rise: Number(values.WakeStrength), depth: Number(values.WakeDepth), hullAmount: Number(values.ShipFoam),
+    trailAmount: Number(values.TrailFoam), trailTime: Number(values.TrailTime), tearing: Number(values.FoamTearing),
+  });
+}
+
 /** Befehle, mit denen sich dieselben Werte im laufenden Spiel ausprobieren lassen. */
-function commandsOf(values: LivingValues): string[] {
+function seaCommands(values: LivingValues): string[] {
   const start = defaultsOf(SEA);
   const lines: string[] = [];
   if (values.WaveScale !== start.WaveScale) lines.push(`${SEA.console}.WaveScale ${values.WaveScale}`);
@@ -42,15 +74,31 @@ function commandsOf(values: LivingValues): string[] {
   return lines;
 }
 
+function shipWaterCommands(values: LivingValues): string[] {
+  const start = defaultsOf(SHIP_WATER);
+  const changed = (...ids: string[]) => ids.some((id) => values[id] !== start[id]);
+  const lines: string[] = [];
+  if (changed('WakeStrength', 'WakeDepth')) lines.push(`${SHIP_WATER.console}.Waves ${values.WakeStrength} ${values.WakeDepth}`);
+  if (changed('ShipFoam')) lines.push(`${SHIP_WATER.console}.Foam ${values.ShipFoam}`);
+  if (changed('TrailFoam', 'TrailTime', 'FoamTearing')) lines.push(`${SHIP_WATER.console}.Trail ${values.TrailFoam} ${values.TrailTime} ${values.FoamTearing}`);
+  if (changed('bUseFluidNinja', 'SimulationStrength')) lines.push(`${SHIP_WATER.console}.Simulation ${values.bUseFluidNinja ? values.SimulationStrength : 0}`);
+  return lines;
+}
+
+/** So rau ist das Meer mindestens in den Bildern zu „Meer zerreißt den Schaum“. */
+const ROUGH = { wind: 11, fetch: 300 };
+/** Blick, in dem ein Wert des Schiffs am besten zu sehen ist. */
+const BEST: Record<string, number> = { WakeStrength: 0, WakeDepth: 2, ShipFoam: 1, TrailFoam: 3, TrailTime: 3, FoamTearing: 3 };
+
 const wantsStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Schiff auf der eingestellten See. */
-function Stage({ sea, onFail }: { sea: Sea; onFail: () => void }) {
+function Stage({ shown, onFail }: { shown: Shown; onFail: () => void }) {
   const holder = useRef<HTMLDivElement>(null);
-  const now = useRef(sea);
+  const now = useRef(shown);
   const dirty = useRef(true);
-  now.current = sea;
-  useEffect(() => { dirty.current = true; }, [sea]);
+  now.current = shown;
+  useEffect(() => { dirty.current = true; }, [shown]);
 
   useEffect(() => {
     const box = holder.current!;
@@ -85,7 +133,7 @@ function Stage({ sea, onFail }: { sea: Sea; onFail: () => void }) {
         sharp = Math.max(0.5, sharp * 0.8);
         pace = 16;
       }
-      scene.draw(now.current, clock, width, height);
+      scene.draw(now.current.sea, clock, width, height, now.current.view, now.current.water);
       dirty.current = false;
     };
     request = requestAnimationFrame(frame);
@@ -97,6 +145,31 @@ function Stage({ sea, onFail }: { sea: Sea; onFail: () => void }) {
   }, [onFail]);
 
   return <div className="living-view" ref={holder} />;
+}
+
+const SIDE_VIEW = [[-15, -1], [-15, 2], [-11, 2], [-11, 4.4], [-7, 4.4], [-7, 6.7], [-4.4, 6.7], [-4.4, 11], [-4, 11], [-4, 6.7], [-1.2, 6.7], [-1.2, 2], [2, 2], [15, 3.5], [12, -1.6], [-13, -1.6]] as const;
+
+/** Wasser neben dem Rumpf ohne die Wellen des Meers, Höhen doppelt so groß gezeichnet wie Längen. Gestrichelt mit Standardwerten. */
+function WakeProfile({ water }: { water: ShipWater }) {
+  const start = defaultsOf(SHIP_WATER);
+  const plain = { ...water, rise: Number(start.WakeStrength), depth: Number(start.WakeDepth) };
+  const up = 2;
+  const high = 3.6 * up;
+  const low = 2.4 * up;
+  const line = (w: ShipWater) => Array.from({ length: 134 }, (_, i) => -45 + i * 0.5).map((x) => `${x.toFixed(1)},${(-besideHull(w, x) * up).toFixed(3)}`).join(' ');
+  const same = plain.rise === water.rise && plain.depth === water.depth;
+  return (
+    <figure className="living-wake">
+      <svg viewBox={`-49 ${-high} 71 ${high + low}`} role="img" aria-label="Wasser neben dem Rumpf mit Höhenskala in Metern">
+        {[-2, -1, 0, 1, 2, 3].map((m) => <g key={m}><line className="living-grid" x1="-45" x2="22" y1={-m * up} y2={-m * up} /><text x="-45.6" y={-m * up + 0.35}>{m} m</text></g>)}
+        <polygon className="living-hull" points={SIDE_VIEW.map(([x, y]) => `${x},${-y * up}`).join(' ')} />
+        <polygon className="living-water" points={`-45,${low} ${line(water)} 21.5,${low}`} />
+        <polyline className="living-line" points={line(water)} />
+        {!same && <polyline className="living-line living-plain" points={line(plain)} />}
+      </svg>
+      <figcaption className="muted">So steht das Wasser neben dem Rumpf, der Bug zeigt nach rechts. Höhen sind doppelt so groß gezeichnet wie Längen.{same ? '' : ' Gestrichelt: Standard.'}</figcaption>
+    </figure>
+  );
 }
 
 /** Schnitt durch die Wellen entlang des Schiffs, gestrichelt dieselben Wellen mit Standardwerten. */
@@ -159,7 +232,7 @@ function Profile({ sea, plain }: { sea: Sea; plain: Sea }) {
       pen.scale(across, -up);
       pen.fillStyle = text;
       pen.beginPath();
-      for (const [x, y] of [[-15, -1], [-15, 2], [-11, 2], [-11, 4.4], [-7, 4.4], [-7, 6.7], [-4.4, 6.7], [-4.4, 11], [-4, 11], [-4, 6.7], [-1.2, 6.7], [-1.2, 2], [2, 2], [15, 3.5], [12, -1.6], [-13, -1.6]] as const) pen.lineTo(x, y);
+      for (const [x, y] of SIDE_VIEW) pen.lineTo(x, y);
       pen.fill();
       pen.restore();
       surface(s);
@@ -192,15 +265,16 @@ function Profile({ sea, plain }: { sea: Sea; plain: Sea }) {
   return <canvas className="living-profile" ref={canvas} role="img" aria-label="Schnitt durch die Wellen mit Schiff und Höhenskala" />;
 }
 
-/** Drei Bilder je Wert: niedrig, mittel, hoch. Alles andere bleibt, wie es eingestellt ist. */
-function useLooks(values: LivingValues, test: Test, enabled: boolean): Record<string, string> {
+/** Drei Bilder je Wert: niedrig, mittel, hoch. Alles andere bleibt, wie es eingestellt ist. `key` ändert sich mit jeder Einstellung. */
+function useLooks(system: LivingSystem, key: string, picture: (setting: LivingSetting, value: number) => Shown, enabled: boolean): Record<string, string> {
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const scene = useRef<{ canvas: HTMLCanvasElement; scene: SeaScene } | null>(null);
+  const now = useRef(picture);
+  now.current = picture;
   useEffect(() => () => {
     scene.current?.scene.dispose();
     scene.current = null;
   }, []);
-  const key = JSON.stringify([values, test]);
   useEffect(() => {
     if (!enabled) return;
     // Erst wenn der Regler kurz stillsteht
@@ -211,12 +285,10 @@ function useLooks(values: LivingValues, test: Test, enabled: boolean): Record<st
           scene.current = { canvas, scene: new SeaScene(canvas) };
         }
         const next: Record<string, string> = {};
-        for (const s of SEA.settings) {
+        for (const s of system.settings) {
           for (const look of s.looks ?? []) {
-            const shown: LivingValues = { ...values, [s.id]: look.value };
-            // Der eigene Wind ist nur zu sehen, wenn er auch gilt
-            if (s.id.startsWith('OwnWind')) shown.bWindFromWeather = false;
-            scene.current.scene.draw(seaOf(shown, test), 12, 480, 270);
+            const shown = now.current(s, look.value);
+            scene.current.scene.draw(shown.sea, 12, 480, 270, shown.view, shown.water);
             next[`${s.id}:${look.value}`] = scene.current.canvas.toDataURL('image/jpeg', 0.85);
           }
         }
@@ -224,7 +296,7 @@ function useLooks(values: LivingValues, test: Test, enabled: boolean): Record<st
       } catch { /* ohne Grafikkarte bleiben die Texte */ }
     }, 250);
     return () => clearTimeout(timer);
-  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [system, key, enabled]);
   return pictures;
 }
 
@@ -253,6 +325,7 @@ function Setting({ setting, value, hints, pictures, onChange, children }: { sett
           ))}
         </div>
       )}
+      {setting.unseen && <p className="muted">{setting.unseen}</p>}
       {children}
       <div className="living-effects">
         <div><strong>Ändert sich mit</strong><ul>{setting.changes.map((c) => <li key={c}>{c}</li>)}</ul></div>
@@ -262,71 +335,119 @@ function Setting({ setting, value, hints, pictures, onChange, children }: { sett
   );
 }
 
-/** Werte bleiben, wenn man die Ansicht wechselt. */
-let lastValues = defaultsOf(SEA);
-let lastTest: Test = { wind: 25, fetch: 300 };
+type SystemId = 'sea' | 'shipWater';
+const SYSTEMS: { id: SystemId; system: LivingSystem }[] = [{ id: 'sea', system: SEA }, { id: 'shipWater', system: SHIP_WATER }];
 
-/** Lebendige Welt: Was verändert welcher Wert? Bisher das Meer, die anderen Systeme folgen mit eigener Datei unter Resources/settings. */
+/** Werte bleiben, wenn man die Ansicht wechselt. */
+const kept = {
+  open: 'sea' as SystemId,
+  values: { sea: defaultsOf(SEA), shipWater: defaultsOf(SHIP_WATER) } as Record<SystemId, LivingValues>,
+  test: { sea: { wind: 25, fetch: 300, knots: 0, view: 0 }, shipWater: { wind: 3.5, fetch: 30, knots: 20, view: 1 } } as Record<SystemId, Test>,
+};
+
+/** Lebendige Welt: Was verändert welcher Wert? Jedes System hat eine eigene Datei unter Resources/settings. */
 export function LivingWorldView() {
   const { dispatch } = useStudio();
-  const [values, setValues] = useState(lastValues);
-  const [test, setTest] = useState(lastTest);
+  const [open, setOpen] = useState(kept.open);
+  const [all, setAll] = useState(kept.values);
+  const [tests, setTests] = useState(kept.test);
   const [flat, setFlat] = useState(false);
   const fail = useRef(() => setFlat(true)).current;
-  lastValues = values;
-  lastTest = test;
+  kept.open = open;
+  kept.values = all;
+  kept.test = tests;
 
-  const sea = useMemo(() => seaOf(values, test), [values, test]);
-  const plain = useMemo(() => seaOf({ ...values, WaveScale: 1 }, test), [values, test]);
-  const wanted = plain.height * Number(values.WaveScale);
-  const numbers = { Wind: sea.wind, Reached: wanted > 0.01 ? sea.height / wanted : 1 };
-  const pictures = useLooks(values, test, !flat);
-  const commands = commandsOf(values);
-  const change = (id: string, v: number | boolean) => setValues((old) => ({ ...old, [id]: v }));
+  const { system } = SYSTEMS.find((s) => s.id === open)!;
+  const onSea = open === 'sea';
+  const values = all[open];
+  const test = tests[open];
+  const setTest = (next: Partial<Test>) => setTests((old) => ({ ...old, [open]: { ...old[open], ...next } }));
+  const change = (id: string, v: number | boolean) => setAll((old) => ({ ...old, [open]: { ...old[open], [id]: v } }));
+
+  /** Meer und Schiff, wenn im offenen System diese Werte gelten. Das Schiff fährt auf dem Meer, das unter „Meer“ eingestellt ist. */
+  const shownWith = (now: LivingValues, view: View, at = test): Shown => {
+    const sea = seaOf(onSea ? now : all.sea, at);
+    if (onSea) return { sea, view };
+    return { sea: underway(sea, knots(at.knots), COURSE), view, water: shipWaterOf(sea, now, at) };
+  };
+  const key = JSON.stringify([open, all, test]);
+  const shown = useMemo(() => shownWith(values, onSea ? NEAR : VIEWS[test.view]!.view), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { sea, water } = shown;
+  const plain = useMemo(() => seaOf({ ...all.sea, WaveScale: 1 }, test), [all.sea, test]);
+  const pictures = useLooks(system, key, (s, value) => {
+    const next: LivingValues = { ...values, [s.id]: value };
+    // Der eigene Wind ist nur zu sehen, wenn er auch gilt
+    if (s.id.startsWith('OwnWind')) next.bWindFromWeather = false;
+    // Bei ruhigem Meer zerreißt nichts
+    const at = s.id === 'FoamTearing' && test.wind < ROUGH.wind ? { ...test, ...ROUGH } : test;
+    return shownWith(next, onSea ? NEAR : VIEWS[BEST[s.id] ?? 0]!.view, at);
+  }, !flat);
+
+  const wanted = plain.height * Number(all.sea.WaveScale);
+  const numbers: Record<string, number> = onSea
+    ? { Wind: sea.wind, Reached: wanted > 0.01 ? sea.height / wanted : 1 }
+    : { Speed: knots(test.knots), Rough: roughOf(sea, test), Ninja: 1 };
+  const commands = onSea ? seaCommands(values) : shipWaterCommands(values);
+  const facts: [string, string][] = water
+    ? [
+        ['Bugwelle', `${german(water.wake.high * water.rise)} m`],
+        ['Spur zu sehen', water.speed > 1.2 && water.trailAmount > 0 ? `${Math.round(trailLasts(water.trail))} s` : 'keine'],
+        ['Länge der Spur', water.speed > 1.2 && water.trailAmount > 0 ? `${Math.round((trailLasts(water.trail) * water.speed) / 10) * 10} m` : 'keine'],
+      ]
+    : [
+        ['Wellenhöhe', `${german(sea.height)} m`],
+        ['mit Standard', `${german(plain.height)} m`],
+        ['Wind am Wasser', `${german(sea.wind)} m/s`],
+      ];
 
   const show = (s: LivingSetting) => (
-    <Setting key={s.id} setting={s} value={values[s.id]!} hints={activeHints(s, values, numbers)} pictures={pictures} onChange={(v) => change(s.id, v)}>
+    <Setting key={`${open}.${s.id}`} setting={s} value={values[s.id]!} hints={activeHints(s, values, numbers)} pictures={pictures} onChange={(v) => change(s.id, v)}>
       {s.id === 'WaveScale' && <Profile sea={sea} plain={plain} />}
+      {water && (s.id === 'WakeStrength' || s.id === 'WakeDepth') && <WakeProfile water={water} />}
+      {s.id === 'FoamTearing' && test.wind < ROUGH.wind && <p className="muted">Die Bilder zeigen es bei Regenwetter auf offener See, bei deinem Testwetter ist das Meer dafür zu ruhig.</p>}
     </Setting>
   );
 
-  const choice = <T extends { name: string }>(title: string, items: T[], active: (i: T) => boolean, onPick: (i: T) => void, disabled = false) => (
+  const choice = <T extends { name: string }>(title: string, items: T[], active: (i: T, at: number) => boolean, onPick: (i: T, at: number) => void, disabled = false) => (
     <div className="living-choice" role="group" aria-label={title}>
       <span className="muted">{title}</span>
-      {items.map((i) => <button key={i.name} className="small" disabled={disabled} aria-pressed={active(i)} onClick={() => onPick(i)}>{i.name}</button>)}
+      {items.map((i, at) => <button key={i.name} className="small" disabled={disabled} aria-pressed={active(i, at)} onClick={() => onPick(i, at)}>{i.name}</button>)}
     </div>
   );
 
   return (
     <div className="living">
+      <div className="living-systems" role="group" aria-label="System">
+        {SYSTEMS.map((s) => <button key={s.id} aria-pressed={s.id === open} onClick={() => setOpen(s.id)}>{s.system.label}</button>)}
+      </div>
       <div className="living-stage">
-        {flat ? <p className="living-flat">Hier geht kein 3D. Der Schnitt durch die Wellen darunter funktioniert trotzdem.</p> : <Stage sea={sea} onFail={fail} />}
+        {flat ? <p className="living-flat">Hier geht kein 3D. Die Texte und Zahlen darunter stimmen trotzdem.</p> : <Stage shown={shown} onFail={fail} />}
         <dl className="living-facts">
-          <div><dt>Wellenhöhe</dt><dd>{german(sea.height)} m</dd></div>
-          <div><dt>mit Standard</dt><dd>{german(plain.height)} m</dd></div>
-          <div><dt>Wind am Wasser</dt><dd>{german(sea.wind)} m/s</dd></div>
+          {facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
         </dl>
       </div>
-      <div className="living-body">
+      <div className="living-body" key={open}>
         <div className="living-head">
           <div>
-            <h2>{SEA.label}</h2>
-            <p className="muted">{SEA.intro}</p>
+            <h2>{system.label}</h2>
+            <p className="muted">{system.intro}</p>
           </div>
-          <button className="ghost" onClick={() => setValues(defaultsOf(SEA))}>Auf Standard zurück</button>
+          <button className="ghost" onClick={() => setAll((old) => ({ ...old, [open]: defaultsOf(system) }))}>Auf Standard zurück</button>
         </div>
         <div className="living-test">
-          {choice('Testwetter', WEATHERS, (w) => w.wind === test.wind, (w) => setTest({ ...test, wind: w.wind }), !values.bWindFromWeather)}
-          {choice('Ort', PLACES, (p) => p.fetch === test.fetch, (p) => setTest({ ...test, fetch: p.fetch }))}
+          {!onSea && choice('Fahrt', SPEEDS, (s) => s.knots === test.knots, (s) => setTest({ knots: s.knots }))}
+          {!onSea && choice('Blick', VIEWS, (_v, at) => at === test.view, (_v, at) => setTest({ view: at }))}
+          {choice('Testwetter', WEATHERS, (w) => w.wind === test.wind, (w) => setTest({ wind: w.wind }), !all.sea.bWindFromWeather)}
+          {choice('Ort', PLACES, (p) => p.fetch === test.fetch, (p) => setTest({ fetch: p.fetch }))}
         </div>
-        {SEA.settings.filter((s) => s.group === 'important').map(show)}
+        {system.settings.filter((s) => s.group === 'important').map(show)}
         <details className="living-details">
           <summary>Feinheiten</summary>
-          {SEA.settings.filter((s) => s.group === 'details').map(show)}
+          {system.settings.filter((s) => s.group === 'details').map(show)}
         </details>
         <section className="living-setting">
           <h3>In Unreal übernehmen</h3>
-          <p>Dauerhaft: <em>BcsLivingWorldActor</em> ins Level ziehen, Komponente <em>Sea</em> wählen und die Werte eintragen. Zum Ausprobieren im laufenden Spiel reicht die Konsole.</p>
+          <p>Dauerhaft: <em>BcsLivingWorldActor</em> ins Level ziehen, Komponente <em>{system.actorName ?? 'Sea'}</em> wählen und die Werte eintragen. Zum Ausprobieren im laufenden Spiel reicht die Konsole.</p>
           {commands.length ? (
             <div className="living-commands">
               <pre>{commands.join('\n')}</pre>
@@ -337,7 +458,9 @@ export function LivingWorldView() {
             </div>
           ) : <p className="muted">Alles steht auf Standard. Sobald du etwas änderst, stehen hier die Befehle.</p>}
         </section>
-        <p className="muted living-note">Die Wellen kommen aus denselben Formeln wie im Plugin, auch die Höhen in Metern. Licht, Wasserfarbe, Schaummuster und Schiff sind vereinfacht, und Brandung fehlt, weil hier keine Küste liegt.</p>
+        <p className="muted living-note">{onSea
+          ? 'Die Wellen kommen aus denselben Formeln wie im Plugin, auch die Höhen in Metern. Licht, Wasserfarbe, Schaummuster und Schiff sind vereinfacht, und Brandung fehlt, weil hier keine Küste liegt.'
+          : 'Das Schiff ist 30 m lang und fährt geradeaus auf dem Meer, das du unter „Meer“ einstellst. Schiffswellen und Alter des Schaums kommen aus denselben Formeln wie im Plugin. Schaummuster und Licht sind vereinfacht.'}</p>
       </div>
     </div>
   );

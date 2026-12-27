@@ -87,7 +87,7 @@ Einmal pro Testprojekt: Projekt anlegen, Plugins aktivieren, `Build.cs` mit den 
 > node update-tool.mjs <branch> "<Pfad>/ShipTest/ShipTest.uproject"
 > ```
 >
-> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). Mit `--build --start` am Ende baut es auch das Projekt und öffnet den Editor (B7).
+> Ohne Branch nimmt es `main`. Das Projekt merkt es sich, beim nächsten Mal reicht `node update-tool.mjs <branch>`. Es bricht beim ersten Fehler ab und sagt am Ende, ob Code neu erzeugt werden muss (B6). Mit `--build --start` am Ende schließt es vorher den Editor, baut auch das Projekt und öffnet den Editor (B7). Liegt die [lebendige Welt](../konzepte/lebendige-welt.md#auf-einen-neuen-stand-bringen) im Projekt, wird sie mit erneuert.
 >
 > | Schritt Desktop-App | Was passiert |
 > |---|---|
@@ -95,7 +95,7 @@ Einmal pro Testprojekt: Projekt anlegen, Plugins aktivieren, `Build.cs` mit den 
 > | Rust fehlt | Schritt wird mit Hinweis übersprungen, die Desktop-App zeigt den alten Stand |
 > | `--no-desktop` | Schritt abgewählt, z. B. wenn nur der Browser (`pnpm dev`) genutzt wird |
 >
-> B1 (Editor schließen) und B6 bleiben von Hand, oder `pnpm unreal stop` vorher. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
+> B6 bleibt von Hand, ohne `--build` auch B1 (Editor schließen), oder `pnpm unreal stop` vorher. Auf Branches, die älter sind als das Skript, fehlt die Datei. Dann vorher `git switch main` ausführen.
 
 ### B1. Unreal-Editor schließen
 

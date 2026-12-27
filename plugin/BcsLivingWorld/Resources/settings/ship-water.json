@@ -1,0 +1,174 @@
+{
+  "id": "shipWater",
+  "label": "Schiff im Wasser",
+  "component": "BcsLivingShipWater",
+  "actorName": "ShipWater",
+  "console": "bcs.ShipWater",
+  "intro": "Misst die Form des Rumpfs und macht daraus Bug- und Heckwellen, Schaum am Rumpf und die Spur hinter dem Heck.",
+  "settings": [
+    {
+      "id": "WakeStrength",
+      "label": "Schiffswellen",
+      "group": "important",
+      "type": "number",
+      "default": 1, "min": 0, "max": 3, "step": 0.05,
+      "text": "Wie hoch sich das Wasser am Bug und in den Wellen hinter dem Schiff aufrichtet. Mehr Fahrt macht sie zusätzlich höher.",
+      "changes": ["Hohe Bugwellen brechen und werden weiß"],
+      "same": ["Wellen vom Wind (Meer)", "Wie dein Schiff schwimmt, die Wellen sind nur zu sehen"],
+      "looks": [
+        { "value": 0.4, "name": "Niedrig", "text": "kaum zu sehen" },
+        { "value": 1, "name": "Mittel", "text": "Standard" },
+        { "value": 2, "name": "Hoch", "text": "doppelt so hoch" }
+      ],
+      "hints": [
+        { "on": "Speed", "below": 3, "text": "Das Schiff ist zu langsam, um Wellen zu machen." }
+      ]
+    },
+    {
+      "id": "ShipFoam",
+      "label": "Schaum am Rumpf",
+      "group": "important",
+      "type": "number",
+      "default": 0.1, "min": 0, "max": 2, "step": 0.05,
+      "text": "Weißes Wasser, das der Bug zur Seite wirft. Es liegt neben dem Rumpf und ist nach etwa 10 Sekunden weg.",
+      "changes": ["Der weiße Rand direkt am Rumpf"],
+      "same": ["Schaumspur hinter dem Heck", "Schaumkronen auf den Wellen (Meer)"],
+      "looks": [
+        { "value": 0.1, "name": "Niedrig", "text": "Standard, ein Hauch" },
+        { "value": 0.7, "name": "Mittel", "text": "deutlich" },
+        { "value": 1.5, "name": "Hoch", "text": "dichtes Weiß" }
+      ],
+      "hints": [
+        { "on": "Speed", "below": 3, "text": "Neuer Schaum entsteht erst in Fahrt." }
+      ]
+    },
+    {
+      "id": "TrailFoam",
+      "label": "Schaumspur",
+      "group": "important",
+      "type": "number",
+      "default": 2, "min": 0, "max": 2, "step": 0.05,
+      "text": "Das weiße Band, das die Schrauben hinter dem Heck lassen.",
+      "changes": ["Nur wie dicht die Spur ist"],
+      "same": ["Wie lang sie ist (Dauer der Spur)", "Schaum am Rumpf"],
+      "looks": [
+        { "value": 0.4, "name": "Niedrig", "text": "nur ein Schleier" },
+        { "value": 1, "name": "Mittel", "text": "halb so dicht" },
+        { "value": 2, "name": "Hoch", "text": "Standard" }
+      ],
+      "hints": [
+        { "on": "Speed", "below": 3, "text": "Neuer Schaum entsteht erst in Fahrt." }
+      ]
+    },
+    {
+      "id": "TrailTime",
+      "label": "Dauer der Spur",
+      "group": "important",
+      "type": "number",
+      "default": 80, "min": 5, "max": 300, "step": 5, "unit": "s",
+      "text": "So lange ist die Spur bei ruhigem Meer zu sehen. Je schneller das Schiff, desto länger wird sie dadurch.",
+      "changes": ["Länge der Spur"],
+      "same": ["Wie dicht sie am Heck ist", "Schaum am Rumpf"],
+      "looks": [
+        { "value": 20, "name": "Kurz", "text": "gleich wieder weg" },
+        { "value": 80, "name": "Mittel", "text": "Standard" },
+        { "value": 200, "name": "Lang", "text": "bis zum Horizont" }
+      ],
+      "hints": [
+        { "on": "TrailFoam", "below": 0.01, "text": "Wirkt nicht, solange „Schaumspur“ auf 0 steht." }
+      ]
+    },
+    {
+      "id": "WakeDepth",
+      "label": "Wellentäler",
+      "group": "details",
+      "type": "number",
+      "default": 1, "min": 0, "max": 3, "step": 0.05,
+      "text": "Wie tief das Wasser neben dem Rumpf, hinter dem Heck und zwischen den Schiffswellen absinkt. Bei 0 sinkt es nie unter seinen Spiegel.",
+      "changes": ["Nur die Täler der Schiffswellen"],
+      "same": ["Höhe der Kämme (Schiffswellen)", "Wellen vom Wind (Meer)"],
+      "looks": [
+        { "value": 0, "name": "Niedrig", "text": "keine Täler" },
+        { "value": 1, "name": "Mittel", "text": "Standard" },
+        { "value": 2.5, "name": "Hoch", "text": "tiefe Furchen" }
+      ],
+      "hints": [
+        { "on": "Speed", "below": 3, "text": "Das Schiff ist zu langsam, um Wellen zu machen." }
+      ]
+    },
+    {
+      "id": "FoamTearing",
+      "label": "Meer zerreißt den Schaum",
+      "group": "details",
+      "type": "number",
+      "default": 1, "min": 0, "max": 2, "step": 0.05,
+      "text": "Wie stark Wellen, Wind und Regen Löcher in den Schaum reißen. 0 heißt immer wie bei ruhigem Meer.",
+      "changes": ["Löcher und Fäden in Spur und Rumpfschaum", "Bei rauer See ist die Spur kürzer"],
+      "same": ["Wie viel neuer Schaum entsteht", "Die Wellen selbst"],
+      "looks": [
+        { "value": 0, "name": "Niedrig", "text": "geschlossenes Band" },
+        { "value": 1, "name": "Mittel", "text": "wie das Wetter es macht" },
+        { "value": 2, "name": "Hoch", "text": "Flecken und Fäden" }
+      ],
+      "hints": [
+        { "on": "Rough", "below": 0.03, "text": "Bei so ruhigem Meer gibt es nichts, was den Schaum zerreißt." }
+      ]
+    },
+    {
+      "id": "bUseFluidNinja",
+      "label": "Strömung mit FluidNinja",
+      "group": "details",
+      "type": "bool",
+      "default": true,
+      "text": "Benutzt FluidNinja LIVE, wenn es im Projekt liegt. Das Wasser am Rumpf wird unruhig, und Nebel weicht dem Schiff aus.",
+      "changes": ["Kleine Wellen und Wirbel nah am Schiff", "Nebelschwaden auf dem Wasser", "Kostet Zeit auf der Grafikkarte"],
+      "same": ["Schiffswellen und Schaum, die laufen auch ohne", "Dichter Regen von FluidNinja (Wetter)"],
+      "unseen": "FluidNinja LIVE läuft nur in Unreal, darum gibt es hier keine Bilder.",
+      "hints": [
+        { "on": "Ninja", "below": 0.5, "text": "Läuft gerade nicht: FluidNinja LIVE fehlt im Projekt, die Qualität ist niedrig oder es ist kein Schiff da." }
+      ]
+    },
+    {
+      "id": "SimulationStrength",
+      "label": "Stärke der Strömung",
+      "group": "details",
+      "type": "number",
+      "default": 1, "min": 0, "max": 3, "step": 0.05,
+      "text": "Wie deutlich die Strömung von FluidNinja am Wasser zu sehen ist.",
+      "changes": ["Unruhe am Rumpf", "Wie weit Nebel zur Seite geschoben wird"],
+      "same": ["Schiffswellen und Schaum"],
+      "unseen": "FluidNinja LIVE läuft nur in Unreal, darum gibt es hier keine Bilder.",
+      "hints": [
+        { "on": "Ninja", "below": 0.5, "text": "Wirkt nicht, weil FluidNinja gerade nicht läuft." }
+      ]
+    },
+    {
+      "id": "SimulationSize",
+      "label": "Größe der Strömung",
+      "group": "details",
+      "type": "number",
+      "default": 0, "min": 0, "max": 1000, "step": 10, "unit": "m",
+      "text": "Kantenlänge des Wassers, das FluidNinja rechnet. 0 heißt passend zum Schiff. Gilt ab dem nächsten Start der Simulation.",
+      "changes": ["Größer reicht weiter, wird aber gröber"],
+      "same": ["Schiffswellen und Schaum"],
+      "unseen": "FluidNinja LIVE läuft nur in Unreal, darum gibt es hier keine Bilder.",
+      "hints": [
+        { "on": "Ninja", "below": 0.5, "text": "Wirkt nicht, weil FluidNinja gerade nicht läuft." }
+      ]
+    },
+    {
+      "id": "SimulationResolution",
+      "label": "Feinheit der Strömung",
+      "group": "details",
+      "type": "number",
+      "default": 0, "min": 0, "max": 4096, "step": 256,
+      "text": "Zellen je Kante. 0 heißt nach der Qualitätsstufe, 768 bis 2048. Gilt ab dem nächsten Start der Simulation.",
+      "changes": ["Mehr ist feiner und kostet mehr Zeit auf der Grafikkarte"],
+      "same": ["Schiffswellen und Schaum"],
+      "unseen": "FluidNinja LIVE läuft nur in Unreal, darum gibt es hier keine Bilder.",
+      "hints": [
+        { "on": "Ninja", "below": 0.5, "text": "Wirkt nicht, weil FluidNinja gerade nicht läuft." }
+      ]
+    }
+  ]
+}

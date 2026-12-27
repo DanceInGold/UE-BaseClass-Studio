@@ -80,6 +80,8 @@ test('Werte der Systeme: höchstens vier wichtige, jeder sagt, was er verändert
       assert.ok((v.hints ?? []).length <= 1, `${at}: LivingSettingTexts.h kennt nur einen Hinweis`);
       if (v.type !== 'number') continue;
       assert.ok(v.min <= v.default && v.default <= v.max, at);
+      // Was die App nicht zeichnen kann, sagt stattdessen, warum
+      if (v.unseen) continue;
       assert.equal(v.looks?.length, 3, `${at}: drei Bilder`);
       for (const look of v.looks) assert.ok(look.value >= v.min && look.value <= v.max, at);
     }
@@ -88,6 +90,19 @@ test('Werte der Systeme: höchstens vier wichtige, jeder sagt, was er verändert
 
 test('Beschreibung der Werte: Unreal, F10 und Anleitung sind auf dem Stand (sonst pnpm living-world:settings)', () => {
   assert.deepEqual(outdated().map(([file]) => file), []);
+});
+
+test('Umgezogene Werte: Was früher am Actor stand, geht beim Laden an die neue Stelle und danach nie wieder', () => {
+  const header = read('Source', 'BcsLivingWorld', 'Public', 'BcsLivingWorldActor.h');
+  const body = read('Source', 'BcsLivingWorld', 'Private', 'BcsLivingWorldActor.cpp');
+  const load = body.slice(body.indexOf('::PostLoad()'), body.indexOf('::BeginPlay()'));
+  const old = [...header.matchAll(/UPROPERTY\(\)\n\t\w+ (\w+_DEPRECATED) = /g)].map((m) => m[1]);
+  assert.ok(old.length >= 13);
+  // Der Umzug leert den alten Platz
+  assert.match(load, /New = Old;\s+Old = Usual;/);
+  for (const name of old) {
+    assert.match(load, new RegExp(`Move\\(${name}, Fresh->${name}, \\w+->\\w+\\);`), name);
+  }
 });
 
 test('Installation kopiert nur das Plugin und behält, was der Editor schon gebaut hat', () => {
@@ -166,11 +181,13 @@ test('Sonne, Wetter, Wellen und Städte rechnen richtig (C++ ohne Unreal)', { sk
   const result = spawnSync(binary, { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
 
-  // Dieselben Zahlen prüft app/src/living/seaWaves.test.ts gegen die Rechnung der App
-  const seas = JSON.parse(spawnSync(binary, ['seas'], { encoding: 'utf8' }).stdout);
-  const known = JSON.parse(readFileSync(join(root, 'app', 'src', 'living', 'seaWaves.fixture.json'), 'utf8'));
-  assert.equal(seas.length, known.length);
-  seas.forEach((sea, i) => { for (const key in sea) assert.ok(Math.abs(sea[key] - known[i][key]) < 1e-3, `${JSON.stringify(sea)} statt ${JSON.stringify(known[i])}`); });
+  // Dieselben Zahlen prüft app/src/living/seaWaves.test.ts und shipWater.test.ts gegen die Rechnung der App
+  for (const [name, file] of [['seas', 'seaWaves'], ['ships', 'shipWater']]) {
+    const now = JSON.parse(spawnSync(binary, [name], { encoding: 'utf8' }).stdout);
+    const known = JSON.parse(readFileSync(join(root, 'app', 'src', 'living', `${file}.fixture.json`), 'utf8'));
+    assert.equal(now.length, known.length);
+    now.forEach((row, i) => { for (const key in row) [row[key]].flat().forEach((n, k) => assert.ok(Math.abs(n - [known[i][key]].flat()[k]) < 1e-3, `${JSON.stringify(row)} statt ${JSON.stringify(known[i])}`)); });
+  }
 });
 
 test('Fehler beim Übersetzen der Materialien werden im Log des Editors gefunden', (t) => {
