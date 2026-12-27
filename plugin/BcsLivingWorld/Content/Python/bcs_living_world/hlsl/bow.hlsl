@@ -8,14 +8,21 @@ struct FBow
 	// Half width of the hull in cm. X: cm in front of the ship, Height: cm above the ship, Side: 1 right, -1 left
 	float Half(Texture2D Shape, SamplerState ShapeSampler, float X, float Height, float Side, float4 Span)
 	{
-		float Up = (saturate((Height - Span.z) * Span.w) * 15.0 + 0.5) / 16.0;
+		float Up = (saturate((Height - Span.z) * Span.w) * 31.0 + 0.5) / 32.0;
 		float2 Wide = Texture2DSampleLevel(Shape, ShapeSampler, float2((saturate((X - Span.x) * Span.y) * 127.0 + 0.5) / 129.0, Up), 0).rg;
 		return (Side > 0.0 ? Wide.x : Wide.y) * 100.0;
+	}
+	// How far the side of the hull is out at this height above the calm sea, also when the ship leans to one side or to the front. Lean: HullLean in bow_wpo.hlsl
+	float Skin(Texture2D Shape, SamplerState ShapeSampler, float X, float Z, float Side, float4 Lean, float4 Span)
+	{
+		float Up = Z - Lean.x;
+		float First = Half(Shape, ShapeSampler, X, Up - X * Lean.y, Side, Span);
+		return Half(Shape, ShapeSampler, X, Up - X * Lean.y - Side * First * Lean.z, Side, Span) - Side * Up * Lean.z;
 	}
 	// Where the hull ends at the front at this height
 	float Stem(Texture2D Shape, SamplerState ShapeSampler, float Height, float4 Span)
 	{
-		float Up = (saturate((Height - Span.z) * Span.w) * 15.0 + 0.5) / 16.0;
+		float Up = (saturate((Height - Span.z) * Span.w) * 31.0 + 0.5) / 32.0;
 		return Texture2DSampleLevel(Shape, ShapeSampler, float2(128.5 / 129.0, Up), 0).g * 100.0;
 	}
 	// Height of the ridge at a way behind the stem, as a share of the crest
@@ -30,18 +37,23 @@ struct FBow
 	{
 		return float2(Back - Flow.x, (Across * 1.6 + 0.35 * Back / Size.y) * Tall) * Flow.y;
 	}
-	// Out: cm beside the hull at the water, cm above the water. Across: 0 at the hull, 1 at the foot. Tall: height of the crest on this side in cm
-	float2 Section(float Back, float Across, float Tall, float4 Size)
+	// Out: cm beside the hull at the water, cm above the water. Across: 0 at the hull, 1 at the foot. Tall: height of the crest on this side in cm and how
+	// far it goes outward, 1 is straight ahead in calm water. Flare: how much wider the hull is at the crest than at the water, in cm. There the water leaves it
+	float2 Section(float Back, float Across, float2 Tall, float Flare, float4 Size)
 	{
 		float Way = Back / Size.y;
-		float Z = Tall * Rise(Back, Size);
+		float Z = Tall.x * Rise(Back, Size);
+		// Thrown hard it bounces off the hull and flies in an arc: hardly higher, but outward. Along the ship it stays a wide belt while it gets lower
+		float Throw = saturate(Tall.y - 1.0);
+		float Belt = Tall.x * 0.85 * Lw.Soft(0.3, 1.0, Way) * (1.0 - Lw.Soft(0.5, 1.0, Back / Size.z));
+		float Reach = max(Z, Belt * Throw) * Tall.y;
 		// The ridge leaves the hull behind the crest, between both lies dark water
-		float Away = Tall * 0.30 * Lw.Soft(0.55, 1.7, Way) + max(Back - Size.y, 0.0) * 0.11;
+		float Away = Flare + (Tall.x * 0.30 * Lw.Soft(0.55, 1.7, Way) + max(Back - Size.y, 0.0) * 0.11) * Tall.y;
 		float Held = 1.0 - Lw.Soft(0.9, 1.7, Way);
 		float Tip = Size.w * Lw.Soft(0.35, 1.0, Way) * (1.0 - 0.65 * Lw.Soft(1.3, 2.6, Way));
 		float2 At[8] = {
-			float2(0.0, lerp(-30.0, Z * 0.96, Held)), float2(0.0, lerp(-30.0, Z * 0.96, Held)), float2(Away * 0.55, lerp(Z * 0.45, Z, Held)), float2(Away + 0.06 * Z, Z),
-			float2(Away + (0.24 + 0.34 * Tip) * Z, (0.80 - 0.10 * Tip) * Z), float2(Away + (0.40 - 0.06 * Tip) * Z, 0.38 * Z), float2(Away + 0.95 * Z + 25.0, -45.0), float2(Away + 1.4 * Z + 50.0, -90.0) };
+			float2(0.0, lerp(-30.0, Z * 0.96, Held)), float2(0.0, lerp(-30.0, Z * 0.96, Held)), float2(lerp(Away * 0.55, Flare, Held), lerp(Z * 0.45, lerp(Z, 0.93 * Z, Throw), Held)), float2(Away + lerp(0.06, 0.14, Throw) * Reach, Z),
+			float2(Away + lerp(0.24 + 0.34 * Tip, 0.52, Throw) * Reach, lerp(0.80 - 0.10 * Tip, 0.92, Throw) * Z), float2(Away + lerp(0.40 - 0.06 * Tip, 0.86, Throw) * Reach, lerp(0.38, 0.52, Throw) * Z), float2(Away + lerp(0.95, 1.10, Throw) * Reach + 25.0, -45.0), float2(Away + 1.4 * Reach + 50.0, -90.0) };
 		float Q = saturate(Across) * 4.9999;
 		int I = (int)floor(Q);
 		float T = Q - floor(Q);
@@ -49,10 +61,10 @@ struct FBow
 		return 0.5 * (2.0 * B + (C - A) * T + (2.0 * A - 5.0 * B + 4.0 * C - D) * T * T + (3.0 * B - A - 3.0 * C + D) * T * T * T);
 	}
 	// The same with the lumps of broken water. Only lumps the strip has enough places for, smaller ones would jump from corner to corner while they pass
-	float2 Surface(Texture2D Foam, SamplerState FoamSampler, float Back, float Across, float Side, float Tall, float4 Size, float4 Flow)
+	float2 Surface(Texture2D Foam, SamplerState FoamSampler, float Back, float Across, float Side, float2 Tall, float Flare, float4 Size, float4 Flow)
 	{
-		float2 Cut = Section(Back, Across, Tall, Size);
-		float2 Q = Pattern(Back, Across, Tall, Size, Flow);
+		float2 Cut = Section(Back, Across, Tall, Flare, Size);
+		float2 Q = Pattern(Back, Across, Tall.x, Size, Flow);
 		float Level = log2(max(Size.z / 160.0 * 1.5 * Flow.y * 512.0, 1.0)) + 0.7;
 		float Lump = Texture2DSampleLevel(Foam, FoamSampler, Q * float2(1.0, 0.7) + Side * 0.23, Level).a * 0.7 + Texture2DSampleLevel(Foam, FoamSampler, Q * float2(2.7, 1.9) + 0.41, Level + 1.4).a * 0.3 - 0.5;
 		return Cut + float2(0.5, 0.6) * Lump * max(Cut.y, 0.0) * Lw.Soft(0.5, 1.5, Back / Size.y) * Lw.Soft(0.0, 0.3, Across);

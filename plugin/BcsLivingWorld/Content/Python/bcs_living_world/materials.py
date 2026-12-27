@@ -453,7 +453,7 @@ def _part(g, pin, first):
 
 
 def _bow(g):
-    return [('Size', g.vector('BowSize', (200.0, 600.0, 3000.0, 0.8))), ('Tall', g.vector('BowTall', (0.0, 0.0, 0.0, 0.0), 3))]
+    return [('Size', g.vector('BowSize', (200.0, 600.0, 3000.0, 0.8))), ('Tall', g.vector('BowTall', (0.0, 0.0, 1.0, 1.0)))]
 
 
 def _bow_hull(g):
@@ -469,7 +469,7 @@ def bow_wave(g):
         ('WakePlace', g.vector('WakePlace')), ('WakeRise', g.vector('WakeRise', (1.0, 1.0, 0.0, 0.0))), ('WakeMap', g.texture_parameter('WakeMap', 'T_LW_Foam'))] + _bow(g) + _bow_hull(g) + waves,
         replace={'WAVES': ', '.join(name for name, _pin in waves)})
     made = g.custom(['bow', 'bow_wave'], [('Uv', g.uv(0)), ('Side', side), ('Course', g.vector('BowCourse', (1.0, 0.0, 0.0, 0.0), 3)), ('Eyeward', g.simple('CameraVectorWS', 3)), ('Flow', flow), ('Foam', foam),
-        ('Depth', g.simple('PixelDepth', 1)), ('Deep', g.vector('DeepColor', (0.012, 0.045, 0.075, 0.0), 3))] + _bow(g), 3, [('Rough', 1), ('WorldNormal', 3), ('Cover', 1)])
+        ('Depth', g.simple('PixelDepth', 1)), ('Deep', g.vector('DeepColor', (0.012, 0.045, 0.075, 0.0), 3))] + _bow(g) + _bow_hull(g)[:3], 3, [('Rough', 1), ('WorldNormal', 3), ('Cover', 1)])
     mask = g.custom(['bow_dither'], [('Cover', made['Cover'])], 1, helpers=False)
     g.out(_along_ship(g, moved['']), 'MP_WORLD_POSITION_OFFSET')
     g.out(made[''], 'MP_BASE_COLOR')

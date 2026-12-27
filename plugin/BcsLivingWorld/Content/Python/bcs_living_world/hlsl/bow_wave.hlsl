@@ -1,13 +1,16 @@
 // Look of the sheet of water at the bow: clear where it climbs the hull, torn at its edge, white where it has tipped over.
-// In: Uv, Side, Size and Tall as in bow_wpo.hlsl, Course (direction of the ship), Eyeward (to the camera), Flow (way of the ship in cm, wrapped, 1 / size of the pattern in cm, how much foam, how much of it by an impact right now), Foam, Depth (cm), Deep (color of deep water)
+// In: Uv, Side, Size, Tall, HullShape, HullSpan and HullLean as in bow_wpo.hlsl, Course (direction of the ship), Eyeward (to the camera), Flow (way of the ship in cm, wrapped, 1 / size of the pattern in cm, how much foam, how much of it by an impact right now), Foam, Depth (cm), Deep (color of deep water)
 // Out: base color, Rough, WorldNormal, Cover (opacity before the dither)
 float Back = Size.z * Uv.x * lerp(0.35, 1.0, Uv.x);
-float High = Side > 0.0 ? Tall.x : Tall.y;
-float2 Here = Bow.Section(Back, Uv.y, High, Size);
+float2 Up = Side > 0.0 ? Tall.xz : Tall.yw;
+float High = Up.x;
+float X = Bow.Stem(HullShape, HullShapeSampler, -HullLean.x, HullSpan) - Back;
+float Flare = max(Bow.Skin(HullShape, HullShapeSampler, X, High * Bow.Rise(Back, Size), Side, HullLean, HullSpan) - Bow.Skin(HullShape, HullShapeSampler, X, 0.0, Side, HullLean, HullSpan), 0.0);
+float2 Here = Bow.Section(Back, Uv.y, Up, Flare, Size);
 // The real shape with its lumps, or the light would not fit to what one sees
-float2 Down = Bow.Surface(Foam, FoamSampler, Back, min(Uv.y + 0.04, 1.0), Side, High, Size, Flow) - Bow.Surface(Foam, FoamSampler, Back, max(Uv.y - 0.04, 0.0), Side, High, Size, Flow);
+float2 Down = Bow.Surface(Foam, FoamSampler, Back, min(Uv.y + 0.04, 1.0), Side, Up, Flare, Size, Flow) - Bow.Surface(Foam, FoamSampler, Back, max(Uv.y - 0.04, 0.0), Side, Up, Flare, Size, Flow);
 float Reach = max(Size.z / 160.0, 20.0);
-float2 Along = (Bow.Surface(Foam, FoamSampler, Back + Reach, Uv.y, Side, High, Size, Flow) - Bow.Surface(Foam, FoamSampler, max(Back - Reach, 0.0), Uv.y, Side, High, Size, Flow)) / (Reach + min(Back, Reach));
+float2 Along = (Bow.Surface(Foam, FoamSampler, Back + Reach, Uv.y, Side, Up, Flare, Size, Flow) - Bow.Surface(Foam, FoamSampler, max(Back - Reach, 0.0), Uv.y, Side, Up, Flare, Size, Flow)) / (Reach + min(Back, Reach));
 // Away from the hull everywhere, also where the sheet climbs it
 float3 N = cross(float3(0.0, Down), float3(-1.0, Along));
 N = normalize(float3(N.x, N.y, N.z) + float3(0.0, 0.001, 0.001));
@@ -22,7 +25,7 @@ float Torn = Large.a * 0.5 + Fine.a * 0.3 + Tiny.a * 0.2;
 float Lines = Fine.r * 0.6 + Tiny.r * 0.4;
 // It breaks first at its edge, behind the crest everywhere
 float Edge = 1.0 - saturate(abs(Uv.y - 0.42) / lerp(0.10, 0.45, Lw.Soft(0.5, 1.4, Way)));
-float Broken = saturate(Lw.Soft(0.85, 1.6, Way) * lerp(0.55, 1.0, Edge) + Edge * Lw.Soft(0.3, 1.0, Way) * 0.85 + Flow.w * 0.5) * saturate(Flow.z);
+float Broken = saturate(Lw.Soft(0.85, 1.6, Way) * lerp(0.55, 1.0, Edge) + Edge * Lw.Soft(0.3, 1.0, Way) * 0.85 + max(Flow.w * 0.5, 0.42 * saturate(Up.y - 1.0) * Lw.Soft(0.15, 0.8, Way))) * saturate(Flow.z);
 // Between the hull and the ridge the water is dark again
 Broken *= lerp(1.0, Lw.Soft(0.10, 0.36, Uv.y), Lw.Soft(1.2, 1.9, Way));
 float White = Lw.Soft(0.40, 0.92, Broken * 1.2 + (Torn - 0.5) * 2.0 + (Lines - 0.35) * 0.7);

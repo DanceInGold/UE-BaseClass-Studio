@@ -4,7 +4,7 @@
 
 > **Die Idee:** Ein dünnes Wasserband steigt am Bug hoch, kippt über und läuft als Schaumkamm nach hinten. Schlägt der Bug in eine Welle, spritzt es auf der Seite, die trifft.
 
-![Bugwelle bei 25 Knoten von der Seite, darunter ein harter Einschlag](bilder/bugwelle.jpg)
+![Bugwelle in voller Fahrt, darunter ein harter Einschlag und die Außenseite in einer Kurve](bilder/bugwelle.jpg)
 
 > Das Bild kommt aus einem Testaufbau mit den Shadern des Plugins. Schiff, Meer und Licht sind darin vereinfacht.
 
@@ -52,7 +52,7 @@ Je Seite liegt ein Streifen am Rumpf. Seine Form macht die Grafikkarte in jedem 
 Beispiel: 9,4 m Tiefgang, 10° je Seite des Bugs. Die Formel stammt aus Messungen an Schiffsrümpfen (Noblesse, Delhommeau und andere). Der Tiefgang ist aus der Breite geschätzt.
 
 - **Obergrenze:** In echter Größe verdeckt die Welle bei schnellen Schiffen den Bug. Deshalb ist sie bei 35 kn so groß wie eine echte bei 25 kn und wächst danach nicht mehr.
-- **In der Kurve:** Die Seite, gegen die das Wasser drückt, wird höher.
+- **In der Kurve:** Auf der Außenseite wird die Welle flacher, geht aber bis zu 2,8-mal so weit nach außen und schäumt stärker. Innen bleibt sie klein.
 - **Im Seegang:** Taucht der Bug ein, steigt die Welle. Hebt er sich ganz heraus, ist sie weg.
 
 ## Einschlag
@@ -64,7 +64,7 @@ flowchart LR
     B -->|ja| D{Pause dieser<br/>Seite vorbei?}
     D -->|nein| C
     D -->|ja| E[Einschlag 0 bis 1]
-    E --> F[Band und<br/>Schaum höher]
+    E --> F[Band schwillt an,<br/>prallt ab, fliegt<br/>nach außen]
     E --> G[Gischt: leicht,<br/>mittel oder hart]
     E --> H[OnBowImpact]
 
@@ -75,6 +75,14 @@ flowchart LR
     class B,D,E s
     class F,G,H a
 ```
+
+| Phase | Was passiert |
+|---|---|
+| Anschwellen | In etwa einer halben Sekunde steigt die Welle weich an, danach läuft sie in 2 bis 3 s aus |
+| Abprallen | Sie läuft am gemessenen Rumpf hoch, höchstens bis 62 % der Höhe des Decks |
+| Nach außen | Von dort fliegt sie im Bogen neben dem Schiff ins Meer, das Deck bleibt frei |
+
+Die Höhe des Decks kommt aus der Vermessung des Rumpfs bis 11,75 m über dem Wasser. Bei senkrechten Bordwänden zählt der Tiefgang.
 
 Links und rechts zählen einzeln, ein rollendes Schiff schlägt also mal auf der einen und mal auf der anderen Seite ein. In voller Fahrt ist ein Einschlag doppelt so stark wie im Stand.
 
@@ -152,6 +160,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 | `bcs.BowWave.Foam <0-1>` | Schaum |
 | `bcs.BowWave.Spray <0-2> [Laufzeit] [Nachlaufzeit]` | Gischt in Fahrt |
 | `bcs.BowWave.Limits <0-2> [m/s] [s]` | Stärke, Schwelle und Pause der Einschläge |
+| `bcs.BowWave.Turn <-1..1>` | Bugwelle wie in einer Kurve, 1 ist hart nach rechts. Ohne Zahl endet es |
 | `bcs.BowWave.List` | Zustand, Werte und Hinweise ins Log |
 | `bcs.BowWave.Debug 1` | Zahlen auf dem Bildschirm, ein Stab je Seite so hoch wie der Kamm, nach einem Einschlag rot |
 

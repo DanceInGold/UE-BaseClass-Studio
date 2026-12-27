@@ -1,4 +1,4 @@
-// The shape of the hull at the water: its half widths at 128 places along the ship and 16 heights around the waterline, so that waves and foam also
+// The shape of the hull at the water: its half widths at 128 places along the ship and 32 heights, from below the waterline up to the deck, so that waves and foam also
 // start at the hull when the ship pitches or rolls. A camera below the ship takes one picture of what one sees of it, that works for every ship and
 // needs no collision. Without such a picture rays ask the collision, and at last the size of the ship has to do.
 #include "BcsLivingShipWater.h"
@@ -21,10 +21,13 @@ namespace BcsLivingHull
 {
 	/** hull.hlsl knows the same numbers. */
 	constexpr int32 Columns = 128;
-	constexpr int32 Rows = 16;
-	/** cm between two heights. The one at the water is in the middle. */
+	constexpr int32 Rows = 32;
+	/** cm between two heights. */
 	constexpr double RowStep = 50.0;
-	constexpr double Below = (Rows - 1) * 0.5 * RowStep;
+	/** How far the lowest one is below the water, and which one is just above it. */
+	constexpr double Below = 7.5 * RowStep;
+	constexpr int32 WaterRow = 8;
+	constexpr double Height = (Rows - 1) * RowStep;
 	/** Pixels of the picture along the ship. */
 	constexpr int32 PhotoSize = 1024;
 	/** Rays ask for so many places along the ship per frame, together that takes about half a second. */
@@ -54,7 +57,7 @@ void UBcsLivingShipWater::MeasureHull(int32 Way)
 	HullParts.Reset();
 	HullColumn = 0;
 	const FTransform Space(Body->GetActorQuat(), Body->GetActorLocation());
-	const double High = HullLow + BcsLivingHull::Below * 2.0;
+	const double High = HullLow + BcsLivingHull::Height;
 	HullBox = FBox(ForceInit);
 	TArray<UMeshComponent*> Meshes;
 	Body->GetComponents<UMeshComponent>(Meshes, true);
@@ -290,7 +293,7 @@ void UBcsLivingShipWater::FinishHull()
 	HullColumn = -1;
 	const double StepX = (HullTo - HullFrom) / (Columns - 1);
 	const auto IsThere = [this](int32 Column, int32 Row) { return HullWidths[Cell(Column, Row)].X > Nothing * 0.5; };
-	const int32 Middle = Rows / 2;
+	const int32 Middle = WaterRow;
 	int32 First = Columns;
 	int32 Last = -1;
 	int32 Found = 0;
@@ -358,7 +361,7 @@ FBcsHullView UBcsLivingShipWater::GetHull() const
 	{
 		View.bReady = true;
 		View.Shape = HullTexture;
-		View.Span = FLinearColor(static_cast<float>(HullFrom), static_cast<float>(1.0 / (HullTo - HullFrom)), static_cast<float>(HullLow), static_cast<float>(1.0 / (BcsLivingHull::Below * 2.0)));
+		View.Span = FLinearColor(static_cast<float>(HullFrom), static_cast<float>(1.0 / (HullTo - HullFrom)), static_cast<float>(HullLow), static_cast<float>(1.0 / (BcsLivingHull::Height)));
 		View.Stern = HullStern;
 		View.Bow = HullBow;
 		View.Water = HullWater;
@@ -370,12 +373,34 @@ FVector2D UBcsLivingShipWater::GetHullWidths(double X) const
 {
 	using namespace BcsLivingHull;
 	const int32 Column = bHullReady ? FMath::RoundToInt32((X - HullFrom) / (HullTo - HullFrom) * (Columns - 1)) : -1;
-	if (Column < 0 || Column >= Columns || !HullWidths.IsValidIndex(Cell(Column, Rows / 2)))
+	if (Column < 0 || Column >= Columns || !HullWidths.IsValidIndex(Cell(Column, WaterRow)))
 	{
 		return FVector2D::ZeroVector;
 	}
-	const FVector2D& Width = HullWidths[Cell(Column, Rows / 2)];
+	const FVector2D& Width = HullWidths[Cell(Column, WaterRow)];
 	return FVector2D(FMath::Max(Width.X, 0.0), FMath::Max(Width.Y, 0.0));
+}
+
+double UBcsLivingShipWater::GetHullTop(double X) const
+{
+	using namespace BcsLivingHull;
+	const int32 Column = bHullReady ? FMath::RoundToInt32((X - HullFrom) / (HullTo - HullFrom) * (Columns - 1)) : -1;
+	if (Column < 0 || Column >= Columns || !HullWidths.IsValidIndex(Cell(Column, Rows - 1)))
+	{
+		return 0.0;
+	}
+	const auto Wide = [&](int32 Row) { const FVector2D& Width = HullWidths[Cell(Column, Row)]; return FMath::Max(Width.X, 0.0) + FMath::Max(Width.Y, 0.0); };
+	const double Widest = Wide(Rows - 1);
+	if (Wide(WaterRow) <= 0.0 || Widest < 1.08 * Wide(WaterRow))
+	{
+		return 0.0;
+	}
+	int32 Row = WaterRow;
+	while (Wide(Row) < 0.97 * Widest)
+	{
+		++Row;
+	}
+	return HullLow + Row * RowStep - HullWater;
 }
 
 void UBcsLivingShipWater::DrawHullInSea()

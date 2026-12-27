@@ -11,21 +11,26 @@ float Up = sqrt(2.0 * 981.0 * max(Fly.y, 1.0)) * Part;
 // Back on the water after this time, the fine ones float away before
 float Share = Part * lerp(0.7, 1.05, SeedA.y);
 float Long = clamp(2.0 * sqrt(2.0 * 981.0 * max(Fly.y, 1.0)) / 981.0, 0.5, 3.5) * Share;
-float Clock = Fly.w > 0.5 ? (Fly.x - 0.35 * SeedA.x) / Long : frac(Fly.x / Share + SeedA.y + SeedB.x);
+// After an impact it flies when the sheet has come up
+float Clock = Fly.w > 0.5 ? (Fly.x - 0.12 - 0.45 * SeedA.x) / Long : frac(Fly.x / Share + SeedA.y + SeedB.x);
 if (Fly.w < 0.0 && Fly.x - Clock * Share > -Fly.w) Much = 0.0;
 Life = saturate(Clock);
 float T = Life * Long;
 // Most of it at the crest, some at the stem
 float Back = Size.y * (Fly.w > 0.5 ? 1.4 * SeedB.x : (SeedB.x < 0.12 ? 2.0 * SeedB.x : 0.30 + 1.3 * (SeedB.x - 0.12)));
-float2 Cut = Bow.Section(Back, 0.42, Side > 0.0 ? Tall.x : Tall.y, Size);
 // The same place as the sheet in bow_wpo.hlsl
 float Level = lerp(Water.x, Side > 0.0 ? Water.y : Water.z, Back / Size.y);
 float X = Bow.Stem(HullShape, HullShapeSampler, -HullLean.x, HullSpan) - Back;
-float Low = max(Bow.Half(HullShape, HullShapeSampler, X, -HullLean.x - X * HullLean.y, Side, HullSpan) + Cut.x, Bow.Half(HullShape, HullShapeSampler, X, Level + Cut.y - X * HullLean.y, Side, HullSpan));
+float2 Crest = Side > 0.0 ? Tall.xz : Tall.yw;
+float Low = Bow.Skin(HullShape, HullShapeSampler, X, Level + HullLean.x, Side, HullLean, HullSpan);
+float Flare = max(Bow.Skin(HullShape, HullShapeSampler, X, Level + HullLean.x + Crest.x * Bow.Rise(Back, Size), Side, HullLean, HullSpan) - Low, 0.0);
+float2 Cut = Bow.Section(Back, 0.42, Crest, Flare, Size);
+Low += Cut.x;
+float Throw = Fly.w > 0.5 ? lerp(0.6, 1.2, SeedA.x) : lerp(0.15, 0.55, SeedA.x) * lerp(1.0, 1.8, saturate(Crest.y - 1.0));
 float Drift = lerp(0.35, 1.0, Kind) * T * T * 0.9 / (1.0 + T);
-float3 At = float3(X + Air.x * Drift, Side * (Low + 10.0 + Up * lerp(0.15, 0.55, SeedA.x) * T) + Air.y * Drift, Level + Cut.y * 0.92 + Up * T - 490.5 * T * T);
+float3 At = float3(X + Air.x * Drift, Side * (Low + 10.0 + Up * Throw * T) + Air.y * Drift, Level + Cut.y * 0.92 + Up * T - 490.5 * T * T);
 // It does not go through the hull
-At.y = Side * max(At.y * Side, Bow.Half(HullShape, HullShapeSampler, At.x, At.z - At.x * HullLean.y, Side, HullSpan) * step(At.x, Bow.Stem(HullShape, HullShapeSampler, At.z - At.x * HullLean.y, HullSpan)) + 10.0);
+At.y = Side * max(At.y * Side, Bow.Skin(HullShape, HullShapeSampler, At.x, At.z + HullLean.x, Side, HullLean, HullSpan) * step(At.x, Bow.Stem(HullShape, HullShapeSampler, At.z - At.x * HullLean.y, HullSpan)) + 10.0);
 float Wide = lerp(8.0, 20.0, Kind) * lerp(0.6, 2.0, sqrt(Life)) * lerp(0.8, 1.5, saturate(Fly.y / 700.0));
 float3 To = normalize(Eye - At);
 float3 Right = normalize(cross(float3(0, 0, 1), To) + float3(0.0001, 0, 0));

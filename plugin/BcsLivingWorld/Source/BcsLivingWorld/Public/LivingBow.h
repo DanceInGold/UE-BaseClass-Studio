@@ -50,6 +50,41 @@ inline double BowDip(double Gap, double Draft)
 	return (1.0 - 0.6 * Limit(Gap / Deep, -1.0, 1.0)) * (1.0 - Smooth(0.5 * Deep, Deep, Gap));
 }
 
+/** Height of a crest that has to stay below Most: the last part of the way there gets harder and harder. */
+inline double BowLimit(double Height, double Most)
+{
+	const double Free = 0.7 * std::max(Most, 1.0);
+	return Height <= Free ? Height : Free + (Most - Free) * (1.0 - std::exp(-(Height - Free) / (Most - Free)));
+}
+
+/** What a curve does to the wave of one side, as factors: the hull pushes the water away on the outer side, so it gets flat but goes far out. */
+struct FBowCurve
+{
+	double Height = 1.0;
+	double Spread = 1.0;
+	/** 0 to 1, more foam. */
+	double Foam = 0.0;
+};
+
+/** How hard a ship turns, -1 to 1, positive to the right. Turn: radians per second. */
+inline double BowTurn(double Speed, double Turn)
+{
+	const double Push = std::max(Speed, 0.0) * Turn;
+	return (Push < 0.0 ? -1.0 : 1.0) * Smooth(4.0, 55.0, std::fabs(Push));
+}
+
+/** Hard: from BowTurn, bRight: the right side of the ship. */
+inline FBowCurve BowCurve(double Hard, bool bRight)
+{
+	const double Outer = Limit(bRight ? -Hard : Hard);
+	const double Inner = Limit(bRight ? Hard : -Hard);
+	FBowCurve Curve;
+	Curve.Height = (1.0 - 0.28 * Outer) * (1.0 - 0.45 * Inner);
+	Curve.Spread = (1.0 + 1.8 * Outer) * (1.0 - 0.3 * Inner);
+	Curve.Foam = Outer;
+	return Curve;
+}
+
 /** Seconds that drops fly which are thrown to this height. bow_spray_wpo.hlsl uses the same numbers. */
 inline double SprayFlight(double Height)
 {
@@ -68,8 +103,11 @@ struct FBowLimits
 /** One side of the bow and how it meets the waves. */
 struct FBowSide
 {
-	/** 0 to 1, what is left of the last impact. */
+	/** 0 to 1, how much of the last impact is to be seen: it swells for about half a second and then runs out. */
 	double Kick = 0.0;
+	/** What drives it. Both follow each other, so the wave never jumps. */
+	double Power = 0.0;
+	double Swell = 0.0;
 	/** How fast bow and water come together, smoothed. */
 	double Closing = 0.0;
 	double Gap = 0.0;
@@ -92,7 +130,11 @@ struct FBowSide
 		{
 			return 0.0;
 		}
-		Kick *= std::exp(-Time / 0.8);
+		// With 1.75 the top is as high as the impact was strong
+		const double Follow = 1.0 - std::exp(-Time / 0.16);
+		Swell += (1.75 * Power - Swell) * Follow;
+		Kick += (Swell - Kick) * Follow;
+		Power *= std::exp(-Time / 0.8);
 		Quiet = std::max(Quiet - Time, 0.0);
 		const double Before = Gap;
 		Gap = NewGap;
@@ -113,7 +155,7 @@ struct FBowSide
 
 	void Hit(double Strength)
 	{
-		Kick = std::max(Kick, Limit(Strength));
+		Power = std::max(Power, Limit(Strength));
 	}
 };
 }

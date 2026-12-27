@@ -44,9 +44,9 @@ struct FBcsBowLook
 	double Course = 0.0;
 	double Root = 0.0;
 	double SeaLevel = 0.0;
-	/** Crest: height is in Tall, right and left in cm. */
+	/** Crest: height is in Tall, right and left in cm, then how far it goes outward right and left. */
 	FLinearColor Size = FLinearColor(0.f, 100.f, 2500.f, 0.85f);
-	FLinearColor Tall = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	FLinearColor Tall = FLinearColor(0.f, 0.f, 1.f, 1.f);
 	FLinearColor HullSpan = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	FLinearColor HullLean = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	TWeakObjectPtr<UTexture2D> HullShape;
@@ -156,6 +156,8 @@ public:
 
 	/** For the console: the wave looks as if the ship had this speed in m/s, negative is off. */
 	double TestSpeed = -1.0;
+	/** For the console: the wave looks as if the ship turned, -1 to 1, 0 is off. */
+	double TestTurn = 0.0;
 
 private:
 	FBcsBowLook Look;
@@ -168,6 +170,11 @@ private:
 	double SeenCourse = 0.0;
 	/** How fast the ship turns in radians per second, smoothed. */
 	double Turn = 0.0;
+	/** How hard it turns, see BowTurn. */
+	double Curve = 0.0;
+	/** Height of the crest in cm and how far it goes outward, right and left. */
+	double Tall[2] = { 0.0, 0.0 };
+	double Spread[2] = { 1.0, 1.0 };
 	/** Angle between a side of the bow and the course, from the measured hull. */
 	double BowAngle = 0.2;
 	double Draft = 300.0;

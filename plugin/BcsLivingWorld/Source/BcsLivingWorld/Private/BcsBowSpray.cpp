@@ -69,7 +69,7 @@ void ABcsBowSpray::StartImpact(UBcsLivingBowWave* From, double InRight, double I
 	{
 		bOnce = true;
 		const double Hard = FMath::Max(InRight, InLeft);
-		Height = BcsLiving::Mix(180.0, 1000.0, Hard) + Look.SprayHeight * 0.5;
+		Height = BcsLiving::Mix(120.0, 420.0, Hard) + Look.SprayHeight * 0.3;
 		Amount = BcsLiving::Mix(0.35, 1.0, Hard) * FMath::Min(From->SprayAmount, 1.0);
 		Height *= FMath::Max(From->SprayAmount, 1.0);
 		Right = InRight / FMath::Max(Hard, 0.01);
