@@ -4,6 +4,8 @@
 
 Baustein `ws_zones`. Eine Zone ist ein Gebiet auf See, das einer Seite gehört: **freundlich**, **neutral** oder **feindlich**. Du legst sie in der App auf der Weltkarte an, das Spiel meldet, wenn das Schiff hineinfährt.
 
+Eine Zone kann auch Wetter bringen, etwas spawnen oder Orte und Häfen bauen: [Zonen mit Typ](zonen-mit-typ.md).
+
 ## In der App anlegen
 
 Öffnen: im Editor *Tools › BaseClass Studio › Weltkarte öffnen* oder in der App links **Weltkarte**.
@@ -50,7 +52,7 @@ flowchart LR
 
 1. `BP_WorldSystem` öffnen, im *Event Graph* Rechtsklick auf eine leere Stelle, nach `zone entered` suchen, **Assign On Zone Entered** wählen.
 2. Den neuen Bind-Node mit **Event BeginPlay** verbinden.
-3. Am roten Custom Event weiterbauen. `Zone` mit *Break* öffnen: `Id`, `Name`, `Side`.
+3. Am roten Custom Event weiterbauen. `Zone` mit *Break* öffnen: `Id`, `Name`, `Side`, `Kind`. Die Events kommen für Zonen jeder Art.
 4. Dasselbe mit **Assign On Zone Left**.
 
 Liegt die C++-Klasse selbst im Level: Actor markieren, im *Level Blueprint* Rechtsklick › *Create a Reference to …*, vom Pin ziehen und dort **Assign On Zone Entered** suchen.
@@ -75,7 +77,7 @@ Findet es keinen, gibt es `false` zurück. Dicht an der Küste kann auch die Kar
 
 | Funktion | Wofür |
 |---|---|
-| `GetSideAt(Ort)` | Seite an einem Ort. Liegen Zonen übereinander, gilt die kleinste. Ohne Zone *Neutral* |
+| `GetSideAt(Ort)` | Seite an einem Ort. Liegen Gebiete übereinander, gilt das kleinste. Ohne Gebiet *Neutral* |
 | `GetZonesAt(Ort)` | alle Zonen dort, die kleinste zuerst |
 | `SetZoneSide(Id, Seite)` | Gebiet wechselt im Spiel die Seite, gilt bis zum Neustart |
 | `WatchActor(Actor)` | Events auch für andere Schiffe. Das eigene wird immer beobachtet |

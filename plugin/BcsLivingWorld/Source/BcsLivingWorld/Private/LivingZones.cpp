@@ -1,0 +1,394 @@
+// Zones of the world map: weather zones bring their weather, build zones get a town, a harbour, a dock or a mole
+#include "BcsLivingTowns.h"
+#include "BcsLivingWeather.h"
+#include "BcsLivingWorldActor.h"
+#include "BcsLivingWorldLog.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "LivingLandParts.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "TownPlanner.h"
+
+namespace BcsLivingZoneParts
+{
+	const FName Town(TEXT("Town"));
+	const FName Harbour(TEXT("Harbour"));
+	const FName Dock(TEXT("Dock"));
+	const FName Pier(TEXT("Pier"));
+
+	/** Zones never get in the way of what others have ordered under their own names. */
+	FName SourceOf(FName Zone)
+	{
+		return FName(*(FString(TEXT("Zone_")) + Zone.ToString()));
+	}
+
+	/** So many people that the town is as long as the zone. The other way round than TownExtent. */
+	double PeopleFor(double Radius)
+	{
+		return FMath::Clamp(FMath::Pow(Radius / 900.0, 1.0 / 0.38), 60.0, 500000.0);
+	}
+
+	EBcsTownStyle StyleOf(BcsLiving::EBiome Biome)
+	{
+		switch (Biome)
+		{
+		case BcsLiving::EBiome::Polar:
+		case BcsLiving::EBiome::Tundra:
+		case BcsLiving::EBiome::Boreal:
+			return EBcsTownStyle::Nordic;
+		case BcsLiving::EBiome::Mediterranean:
+			return EBcsTownStyle::Med;
+		case BcsLiving::EBiome::Desert:
+			return EBcsTownStyle::Orient;
+		case BcsLiving::EBiome::Savanna:
+		case BcsLiving::EBiome::Rainforest:
+		case BcsLiving::EBiome::Atoll:
+			return EBcsTownStyle::Tropic;
+		case BcsLiving::EBiome::EastAsia:
+			return EBcsTownStyle::Asia;
+		default:
+			return EBcsTownStyle::North;
+		}
+	}
+}
+
+void ABcsLivingWorldActor::UpdateZones()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextZones)
+	{
+		return;
+	}
+	NextZones = Now + 1.0;
+	UpdateWeatherZones();
+	UpdateBuildZones();
+}
+
+void ABcsLivingWorldActor::UpdateWeatherZones()
+{
+	TArray<FName> Zones;
+	TArray<FName> Kinds;
+	TArray<double> Weights;
+	if (bUseZones)
+	{
+		ReadWeatherZones(ShipLocation, Zones, Kinds, Weights);
+	}
+	TArray<FName> Before = MoveTemp(WeatherZones);
+	WeatherZones.Reset();
+	for (int32 Index = 0; Index < Zones.Num() && Index < Kinds.Num() && Index < Weights.Num(); ++Index)
+	{
+		FBcsWeatherOverride Override;
+		Override.Weight = Weights[Index];
+		// The largest comes first, so a smaller one inside has the last word
+		Override.Priority = Index;
+		bool bKnown = false;
+		for (const UBcsLivingWeather::FWeatherName& Entry : UBcsLivingWeather::GetWeatherNames())
+		{
+			if (Kinds[Index] == FName(Entry.Name))
+			{
+				Override.Weather = Entry.Weather;
+				bKnown = true;
+			}
+		}
+		if (bKnown)
+		{
+			const FName Source = BcsLivingZoneParts::SourceOf(Zones[Index]);
+			WeatherSystem->SetWeatherOverride(Source, Override);
+			WeatherZones.Add(Source);
+			Before.Remove(Source);
+		}
+	}
+	for (const FName Source : Before)
+	{
+		WeatherSystem->ClearWeatherOverride(Source);
+	}
+}
+
+void ABcsLivingWorldActor::UpdateBuildZones()
+{
+	TArray<FName> Zones;
+	TArray<FName> Uses;
+	TArray<FVector> Centers;
+	TArray<double> Radii;
+	if (bUseZones && TownSystem->IsSystemOn())
+	{
+		ReadBuildZones(ShipLocation, TownSystem->TownRange * 150000.0, Zones, Uses, Centers, Radii);
+	}
+	const int32 Count = FMath::Min(FMath::Min(Zones.Num(), Uses.Num()), FMath::Min(Centers.Num(), Radii.Num()));
+	// What is gone or was changed first, afterwards only new ones are left to do
+	TArray<FName> Known;
+	BuiltZones.GetKeys(Known);
+	for (const FName Zone : Known)
+	{
+		const int32 Index = Zones.IndexOfByKey(Zone);
+		const FBcsBuiltZone& Built = BuiltZones[Zone];
+		if (Index == INDEX_NONE || Index >= Count || Uses[Index] != Built.Use || Radii[Index] != Built.Radius || !Centers[Index].Equals(Built.Center, 100.0))
+		{
+			ClearBuildZone(Zone);
+		}
+	}
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		FBcsBuiltZone& Built = BuiltZones.FindOrAdd(Zones[Index]);
+		Built.Use = Uses[Index];
+		Built.Center = Centers[Index];
+		Built.Radius = Radii[Index];
+		if (!Built.bDone)
+		{
+			FillBuildZone(Zones[Index], Built);
+		}
+	}
+}
+
+bool ABcsLivingWorldActor::FindZoneShore(const FBcsBuiltZone& Zone, FVector& OutShore, FVector& OutToSea) const
+{
+	// From the middle outwards, so the place stays the same however the ship arrives
+	constexpr int32 Rings = 24;
+	double Best = 1.0e18;
+	for (int32 Ring = 0; Ring <= Rings; ++Ring)
+	{
+		const int32 Steps = Ring == 0 ? 1 : 8 + Ring * 2;
+		for (int32 Step = 0; Step < Steps; ++Step)
+		{
+			const double Angle = 2.0 * UE_DOUBLE_PI * Step / Steps;
+			const double Way = Zone.Radius * Ring / Rings;
+			const FVector Place = Zone.Center + FVector(FMath::Cos(Angle) * Way, FMath::Sin(Angle) * Way, 0.0);
+			double Height = 0.0;
+			double Shore = 0.0;
+			if (ReadGround(Place, Height, Shore) && FMath::Abs(Shore) < Best)
+			{
+				Best = FMath::Abs(Shore);
+				OutShore = Place;
+			}
+		}
+	}
+	if (Best > Zone.Radius)
+	{
+		return false;
+	}
+	// Down the distance to the shore until it is reached
+	for (int32 Step = 0; Step < 12; ++Step)
+	{
+		constexpr double Probe = 600.0;
+		double Height = 0.0;
+		double Here = 0.0;
+		double North = 0.0;
+		double East = 0.0;
+		if (!ReadGround(OutShore, Height, Here) || !ReadGround(OutShore + FVector(Probe, 0.0, 0.0), Height, North) || !ReadGround(OutShore + FVector(0.0, Probe, 0.0), Height, East))
+		{
+			return false;
+		}
+		OutToSea = FVector(Here - North, Here - East, 0.0).GetSafeNormal();
+		if (OutToSea.IsNearlyZero())
+		{
+			return false;
+		}
+		if (FMath::Abs(Here) < 150.0)
+		{
+			return true;
+		}
+		OutShore += OutToSea * Here;
+	}
+	return false;
+}
+
+void ABcsLivingWorldActor::FillBuildZone(FName Zone, FBcsBuiltZone& Built)
+{
+	using namespace BcsLivingZoneParts;
+	const bool bTown = Built.Use == Town;
+	if (!bTown && Built.Use != Harbour && Built.Use != Dock && Built.Use != Pier)
+	{
+		// Custom: somebody else builds there
+		Built.bDone = true;
+		return;
+	}
+	FVector Shore = Built.Center;
+	FVector ToSea = FVector::ZeroVector;
+	if (!bTown && !FindZoneShore(Built, Shore, ToSea))
+	{
+		// The land may still be on its way, the next step looks again
+		return;
+	}
+	Built.bDone = true;
+	if (Built.Use == Pier)
+	{
+		BuildMole(Zone, Built, Shore, ToSea);
+		return;
+	}
+	FBcsTownOrder Order;
+	Order.Name = Zone.ToString();
+	Order.Location = Shore;
+	Order.Style = StyleOf(Biome);
+	Order.bPort = !bTown;
+	// The smallest town there is brings its quay, a crane and a few houses
+	Order.Population = Built.Use == Dock ? 60.0 : PeopleFor(Built.Radius);
+	TownSystem->BuildTown(SourceOf(Zone), Order);
+}
+
+void ABcsLivingWorldActor::BuildMole(FName Zone, FBcsBuiltZone& Built, const FVector& Shore, const FVector& ToSea)
+{
+	// Pieces of the quay on both sides, narrower than in a harbour. The model is 12 m wide and 26 m deep, its front looks to +X
+	constexpr double Piece = 1200.0;
+	constexpr double Narrow = 0.6;
+	constexpr double HalfWidth = 2600.0 * Narrow;
+	constexpr double Top = 320.0;
+	const FVector Right(-ToSea.Y, ToSea.X, 0.0);
+	const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(ToSea.Y, ToSea.X));
+	const int32 Most = FMath::Clamp(static_cast<int32>(Built.Radius / Piece), 5, 40);
+	int32 Pieces = 0;
+	while (Pieces < Most)
+	{
+		// Not into the land on the other side
+		const FVector Next = Shore + ToSea * ((Pieces + 4) * Piece);
+		if (IsLand(Next) || IsLand(Next + Right * (HalfWidth * 2.0)) || IsLand(Next - Right * (HalfWidth * 2.0)))
+		{
+			break;
+		}
+		++Pieces;
+	}
+	if (Pieces < 3)
+	{
+		Built.Problem = TEXT("no room for a mole, land lies too near on the other side");
+		return;
+	}
+	UMaterialInstanceDynamic* Material = MakeMaterial(TEXT("M_LW_Building"));
+	TArray<FTransform> Quays;
+	TArray<FTransform> Lamps;
+	for (int32 Index = -3; Index < Pieces; ++Index)
+	{
+		const FVector Along = ToSea * ((Index + 0.5) * Piece) + FVector(0.0, 0.0, Top);
+		Quays.Add(FTransform(FRotator(0.0, Yaw + 90.0, 0.0), Along + Right * HalfWidth, FVector(Narrow, 1.0, 1.0)));
+		Quays.Add(FTransform(FRotator(0.0, Yaw - 90.0, 0.0), Along - Right * HalfWidth, FVector(Narrow, 1.0, 1.0)));
+		if (Index >= 0 && Index % 3 == 1)
+		{
+			Lamps.Add(FTransform(FRotator(0.0, Yaw + 90.0, 0.0), Along));
+		}
+	}
+	// The head closes the end. Two centimeters lower, so that both tops do not flicker
+	const double Wide = HalfWidth / Piece;
+	for (const double Side : { -0.5, 0.5 })
+	{
+		Quays.Add(FTransform(FRotator(0.0, Yaw, 0.0), ToSea * (Pieces * Piece) + Right * (Side * HalfWidth) + FVector(0.0, 0.0, Top - 2.0), FVector(Narrow, Wide, 1.0)));
+	}
+	const FVector Corner(Shore.X, Shore.Y, SeaLevel);
+	const auto Add = [this, &Built, Material, &Corner](const TCHAR* Name, const TArray<FTransform>& Transforms)
+	{
+		TArray<float> Data;
+		Data.Init(0.5f, Transforms.Num() * 3);
+		if (UInstancedStaticMeshComponent* Mesh = AddInstances(Name, Material, Corner, Transforms, &Data, 3))
+		{
+			Mesh->RegisterComponent();
+			Built.Meshes.Add(Mesh);
+		}
+	};
+	Add(TEXT("SM_LW_Quay"), Quays);
+	Add(TEXT("SM_LW_Lamp"), Lamps);
+	Built.Material = Material;
+
+	const FName Source = BcsLivingZoneParts::SourceOf(Zone);
+	// No trees and houses where it starts
+	TownSystem->KeepFree(Source, Shore - ToSea * Piece, HalfWidth + 1500.0);
+	if (CanDig())
+	{
+		// Deep enough for the ship on both sides, and out to where the sea is that deep by itself
+		const double Depth = FMath::Max(TownSystem->HarbourDepth * 100.0, ShipDraft + 200.0);
+		const double Length = Pieces * Piece;
+		double Out = Length + 8000.0;
+		double Height = 0.0;
+		double Distance = 0.0;
+		while (Out < 60000.0 && ReadGround(Shore + ToSea * Out, Height, Distance) && Distance > -BcsLiving::DeepFromShore(Depth))
+		{
+			Out += 2000.0;
+		}
+		constexpr double From = 2400.0;
+		SetDeepWater(Source, Corner + ToSea * ((From + Out) * 0.5), Yaw, (Out - From) * 0.5, HalfWidth + FMath::Max(8000.0, ShipHalfWidth * 8.0), Depth);
+	}
+}
+
+void ABcsLivingWorldActor::ClearBuildZone(FName Zone)
+{
+	const FName Source = BcsLivingZoneParts::SourceOf(Zone);
+	if (FBcsBuiltZone* Built = BuiltZones.Find(Zone))
+	{
+		if (Built->Use == BcsLivingZoneParts::Pier)
+		{
+			if (Built->Meshes.Num() > 0)
+			{
+				BcsLivingLand::DestroyAll(Built->Meshes);
+				TownSystem->ReleaseArea(Source);
+				RemoveDeepWater(Source);
+			}
+		}
+		else if (Built->bDone)
+		{
+			TownSystem->RemoveTown(Source);
+		}
+	}
+	BuiltZones.Remove(Zone);
+}
+
+void ABcsLivingWorldActor::ClearZones()
+{
+	TArray<FName> Known;
+	BuiltZones.GetKeys(Known);
+	for (const FName Zone : Known)
+	{
+		ClearBuildZone(Zone);
+	}
+	for (const FName Source : WeatherZones)
+	{
+		WeatherSystem->ClearWeatherOverride(Source);
+	}
+	WeatherZones.Reset();
+	NextZones = 0.0;
+}
+
+void ABcsLivingWorldActor::SetUseZones(bool bUse)
+{
+	bUseZones = bUse;
+	NextZones = 0.0;
+}
+
+void ABcsLivingWorldActor::LogZones() const
+{
+#if !UE_BUILD_SHIPPING
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("Zones of the world map: %s, %s"), bUseZones ? TEXT("on") : TEXT("off"), KnowsZones() ? TEXT("the world system knows weather and build zones") : TEXT("NO world system with weather and build zones, generate its class again"));
+	TArray<FName> Zones;
+	TArray<FName> Kinds;
+	TArray<double> Weights;
+	ReadWeatherZones(ShipLocation, Zones, Kinds, Weights);
+	for (int32 Index = 0; Index < Zones.Num() && Index < Kinds.Num() && Index < Weights.Num(); ++Index)
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  weather %s: %s, %.0f %%"), *Zones[Index].ToString(), *Kinds[Index].ToString(), Weights[Index] * 100.0);
+	}
+	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+	{
+		const FBcsBuiltZone& Built = Pair.Value;
+		const FString State = !Built.Problem.IsEmpty() ? Built.Problem : Built.bDone ? FString(TEXT("done")) : FString(TEXT("no shore found in the zone yet, the land there may still be missing"));
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  build %s: %s, %.1f km away, radius %.0f m, %s"), *Pair.Key.ToString(), *Built.Use.ToString(), FVector::Dist2D(Built.Center, ShipLocation) / 100000.0, Built.Radius / 100.0, *State);
+	}
+#endif
+}
+
+#if !UE_BUILD_SHIPPING
+static FAutoConsoleCommandWithWorldAndArgs LivingZonesCommand(TEXT("bcs.LivingWorld.Zones"), TEXT("Weather and build zones of the world map around the ship. 0 or 1 switches them off or on, rebuild makes them again. [0|1|rebuild] [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ABcsLivingWorldActor* Actor = ABcsLivingWorldActor::Find(World);
+		if (!Actor || (Args.Num() > 1 && !Actor->GetName().Contains(Args[1])))
+		{
+			UE_LOG(LogBcsLivingWorld, Warning, TEXT("No living world in this level."));
+			return;
+		}
+		if (Args.Num() > 0 && Args[0] == TEXT("rebuild"))
+		{
+			Actor->ClearZones();
+		}
+		else if (Args.Num() > 0)
+		{
+			Actor->SetUseZones(FCString::Atoi(*Args[0]) != 0);
+		}
+		Actor->LogZones();
+	}));
+#endif

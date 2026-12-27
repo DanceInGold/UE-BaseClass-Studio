@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHART_RANGES_NM, CM_PER_NAUTICAL_MILE, DEFAULT_CELL_SIZE, DEFAULT_WORLD_WIDTH, GRID_STAGE, MAP_HEADER_SIZE, MapPack, TILE_EXTENT, TileState,
   bearing, decodeLandTile, distance, encodeIndex, encodeLandTile, formatLatitude, formatLongitude, geoToUnit, geoToWorld, parseZones, serializeZones,
-  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, randomZones, zoneContains,
+  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, harbourAccess, kindOf, randomZones, withKind, zoneContains,
   type LandTile, type SeaArea, type RandomZoneOptions, type WorldZone,
 } from '../src/index.js';
 import { buildPyramid, prepareRing, readGeoJsonLand, type Polygon } from '../src/node.js';
@@ -296,5 +296,38 @@ describe('Zufallszonen', () => {
     const zones = randomZones([], { ...options, counts: { enemy: 50, friendly: 50, neutral: 50 }, radius: [0.2, 0.3] });
     expect(zones.length).toBeGreaterThan(3);
     expect(zones.length).toBeLessThan(150);
+  });
+});
+
+describe('Zonen mit Typ', () => {
+  const ring: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const plain: WorldZone = { id: 'a', name: 'A', side: 'enemy', polygons: [[ring]] };
+  const read = (zone: object) => parseZones(JSON.stringify({ ...emptyZones(), zones: [zone] })).zones[0]!;
+
+  it('alte Dateien gelten als Gebiet, jede Art übersteht Schreiben und Lesen', () => {
+    expect(kindOf(read(plain))).toBe('territory');
+    for (const kind of ['weather', 'spawn', 'build'] as const) {
+      const zone = withKind(plain, kind);
+      expect(zone.hidden).toBe(true);
+      expect(parseZones(serializeZones({ ...emptyZones(), zones: [zone] })).zones).toEqual([zone]);
+    }
+    expect(withKind(withKind(plain, 'spawn'), 'territory')).toEqual(plain);
+  });
+
+  it('nennt falsche Werte beim Namen', () => {
+    expect(() => read({ ...plain, kind: 'x' })).toThrow(/Art „x“/);
+    expect(() => read({ ...plain, kind: 'weather', weather: 'Hail' })).toThrow(/Wetter „Hail“/);
+    expect(() => read({ ...plain, kind: 'build' })).toThrow(/Nutzung/);
+    expect(() => read({ ...plain, kind: 'spawn', content: '' })).toThrow(/keinen Inhalt/);
+    expect(() => read({ ...plain, kind: 'spawn', content: 'ships', level: 9 })).toThrow(/1 bis 5/);
+  });
+
+  it('Hafenzonen brauchen Ufer und Wasser bis ins offene Meer', () => {
+    const zone = withKind(plain, 'build');
+    expect(harbourAccess(zone, () => false)).toBe('noShore');
+    expect(harbourAccess(zone, () => true)).toBe('noShore');
+    expect(harbourAccess(zone, (u) => u > 0.5)).toBe('ok');
+    // Ein See mitten im Land
+    expect(harbourAccess(zone, (u, v) => Math.hypot(u - 0.5, v - 0.5) > 0.001)).toBe('enclosed');
   });
 });

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPack, parseZones, RANDOM_SOURCE, randomZones, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide } from '@bcs/core';
+import { MapPack, parseZones, RANDOM_SOURCE, DEFAULT_BLEND_NM, HARBOUR_USES, harbourAccess, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather } from '@bcs/core';
 import { useStudio } from '../context';
 import { download } from '../util';
-import { areasAt, clampView, crossesItself, fitView, isEditable, keepZone, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, zoneSourceOf, type MapView, type RandomSize, type Size } from '../worldMap';
+import { areasAt, clampView, crossesItself, fitView, CONTENT_LABEL, isEditable, KIND_LABEL, keepZone, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, USE_LABEL, WEATHER_LABEL, zoneSourceOf, zoneSummary, type MapView, type RandomSize, type Size } from '../worldMap';
 import { useZones, zonesText } from '../worldZones';
-import { SIDE_COLOR, WorldCanvas } from './WorldCanvas';
+import { SIDE_COLOR, WorldCanvas, zoneColor } from './WorldCanvas';
 import mapUrl from '../../../world/world-base.bcsmap?url';
 import areasUrl from '../../../world/sea-areas.json?url';
 
@@ -78,6 +78,10 @@ export function WorldMapView() {
   const selected = zones.find((z) => z.id === selectedId) ?? null;
   const areas = data?.areas ?? [];
   const here = useMemo(() => (picked ? { zones: areasAt(zones, picked), areas: areasAt(areas, picked) } : null), [picked, zones, areas]);
+  const access = useMemo(
+    () => (data && selected && selected.use && kindOf(selected) === 'build' && HARBOUR_USES.includes(selected.use) ? harbourAccess(selected, (u, v) => data.pack.isLand(u, v)) : 'ok'),
+    [data, selected],
+  );
   const highlight = hovered ?? (picked && !selected && here?.areas[0] ? here.areas[0].polygons : null);
 
   const show = (polygons: ZonePolygon[]) => size.current.width && updateView(fitView(unitBounds(polygons), size.current));
@@ -95,6 +99,8 @@ export function WorldMapView() {
     setPicked(at);
   };
 
+  /** Ändert die gewählte Zone. Ab dann gehört sie dem, der sie geändert hat. */
+  const edit = (patch: (z: WorldZone) => WorldZone, step = true) => selected && change(zones.map((z) => (z.id === selected.id ? patch(keepZone(z)) : z)), step);
   const setSide = (zone: WorldZone, side: ZoneSide) => change(zones.map((z) => (z.id === zone.id ? { ...keepZone(z), side } : z)));
   const remove = (zone: WorldZone) => {
     change(zones.filter((z) => z.id !== zone.id));
@@ -105,7 +111,7 @@ export function WorldMapView() {
     change([...zones, next]);
     select(next);
   };
-  const areaSide = (area: SeaArea): WorldZone | undefined => zones.find((z) => z.source === zoneSourceOf(area));
+  const areaSide = (area: SeaArea): WorldZone | undefined => zones.find((z) => z.source === zoneSourceOf(area) && kindOf(z) === 'territory');
   const setAreaSide = (area: SeaArea, side: ZoneSide) => {
     const zone = areaSide(area);
     if (!zone) add({ name: area.nameDe, side, source: zoneSourceOf(area), polygons: area.polygons });
@@ -239,7 +245,57 @@ export function WorldMapView() {
           <section className="world-zone">
             <div className="section-title">Gewählte Zone</div>
             <input value={selected.name} aria-label="Name der Zone" onChange={(e) => change(zones.map((z) => (z.id === selected.id ? { ...keepZone(z), name: e.target.value } : z)))} />
-            {sideButtons(selected.side, (s) => setSide(selected, s), selected.name)}
+            <span className="side-buttons" role="group" aria-label={`Art von ${selected.name}`}>
+              {ZONE_KINDS.map((k) => (
+                <button key={k} className={kindOf(selected) === k ? 'active' : ''} aria-pressed={kindOf(selected) === k} onClick={() => kindOf(selected) !== k && edit((z) => withKind(z, k))}>{KIND_LABEL[k]}</button>
+              ))}
+            </span>
+            {(kindOf(selected) === 'territory' || kindOf(selected) === 'spawn') && sideButtons(selected.side, (s) => setSide(selected, s), selected.name)}
+            {kindOf(selected) === 'weather' && (
+              <>
+                <label className="zone-field"><span>Wetter</span>
+                  <select value={selected.weather} onChange={(e) => edit((z) => ({ ...z, weather: e.target.value as ZoneWeather }))}>
+                    {ZONE_WEATHERS.map((w) => <option key={w} value={w}>{WEATHER_LABEL[w]}</option>)}
+                  </select>
+                </label>
+                <label className="zone-field"><span>Übergang am Rand (sm)</span>
+                  <input type="number" min={0} step={1} value={selected.blend ?? DEFAULT_BLEND_NM} onChange={(e) => edit((z) => ({ ...z, blend: Math.max(0, Number(e.target.value) || 0) }))} />
+                </label>
+              </>
+            )}
+            {kindOf(selected) === 'spawn' && (
+              <>
+                <label className="zone-field"><span>Inhalt</span>
+                  <select value={CONTENT_LABEL[selected.content!] ? selected.content : ''} onChange={(e) => edit((z) => ({ ...z, content: e.target.value || 'eigener' }))}>
+                    {Object.entries(CONTENT_LABEL).map(([k, text]) => <option key={k} value={k}>{text}</option>)}
+                    <option value="">Eigener Name</option>
+                  </select>
+                </label>
+                {!CONTENT_LABEL[selected.content!] && (
+                  <input key={selected.id} defaultValue={selected.content} aria-label="Eigener Inhalt" onBlur={(e) => { const content = e.target.value.trim(); if (content && content !== selected.content) edit((z) => ({ ...z, content })); else e.target.value = selected.content!; }} />
+                )}
+                <label className="zone-field"><span>Schwierigkeit</span>
+                  <select value={selected.level ?? 1} onChange={(e) => edit((z) => ({ ...z, level: Number(e.target.value) }))}>
+                    {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}{n === 1 ? ' (leicht)' : n === 5 ? ' (schwer)' : ''}</option>)}
+                  </select>
+                </label>
+                <div className="muted world-id">Braucht einen Spawner im Level, dessen <code>ZoneContent</code> <code>{selected.content}</code> ist.</div>
+              </>
+            )}
+            {kindOf(selected) === 'build' && (
+              <label className="zone-field"><span>Was entsteht</span>
+                <select value={selected.use} onChange={(e) => edit((z) => ({ ...z, use: e.target.value as ZoneUse }))}>
+                  {ZONE_USES.map((u) => <option key={u} value={u}>{USE_LABEL[u]}</option>)}
+                </select>
+              </label>
+            )}
+            {access !== 'ok' && (
+              <div className="issue warning">
+                {access === 'noShore' ? 'Hier ist kein Ufer. Zieh die Zone so, dass Land und Wasser darin liegen.' : 'Von hier führt kein Wasser ins offene Meer, ein Schiff kommt nicht hin.'}
+                {' '}Bei kleinen Häfen hilft <strong>Genauere Karte</strong>.
+              </div>
+            )}
+            <label className="zone-check"><input type="checkbox" checked={!selected.hidden} onChange={(e) => edit(({ hidden: _, ...z }) => (e.target.checked ? z : { ...z, hidden: true }))} /> Auf den Karten im Spiel zeigen</label>
             <div className="muted world-id">Id für Blueprints: <code>{selected.id}</code></div>
             {isEditable(selected) && <div className="muted world-id">Punkte ziehen, kleine Punkte fügen neue ein, Doppelklick entfernt einen.</div>}
             <div className="world-actions">
@@ -293,9 +349,9 @@ export function WorldMapView() {
               {zones.map((z) => (
                 <li key={z.id}>
                   <button className={`zone-item ${z.id === selectedId ? 'active' : ''}`} onClick={() => { select(z); setPicked(null); show(z.polygons); }}>
-                    <i style={{ background: SIDE_COLOR[z.side] }} />
+                    <i style={{ background: zoneColor(z) }} />
                     <span>{z.name || z.id}</span>
-                    <span className="muted">{SIDE_LABEL[z.side]}</span>
+                    <span className="muted">{zoneSummary(z)}</span>
                   </button>
                 </li>
               ))}

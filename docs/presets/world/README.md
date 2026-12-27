@@ -13,7 +13,7 @@
 - **Koordinaten:** rechnet zwischen Weltposition und Breite/Länge um, misst Seemeilen und Peilung, immer auf dem kürzeren Weg.
 - **Land:** lädt echte Karten im Hintergrund und baut Berge, flache Strände und steile Klippen um das Schiff, nah fein, fern grob ([mehr](details/gelaende.md)).
 - **Einmal um die Erde:** hinter 180° geht es ohne Ladebildschirm auf der anderen Seite weiter, im Norden und Süden steht Packeis.
-- **Zonen:** Seegebiete und eigene Zeichnungen aus der [Weltkarte der App](details/zonen.md), als Auslöser für freundliche oder feindliche Schiffe.
+- **Zonen:** Seegebiete und eigene Zeichnungen aus der [Weltkarte der App](details/zonen.md): Gebiete für Freund und Feind, dazu [Wetter, Spawnen und Bauen](details/zonen-mit-typ.md).
 - **Seekarte:** liefert die Karte für die [Kontaktkarte im Terminal](../terminal_content/details/seekarte.md).
 - **Testkarte:** im laufenden Spiel einen Ort anklicken, schon steht das Schiff mit allen an Bord [dort](details/testkarte.md).
 
@@ -28,11 +28,12 @@ flowchart LR
     W -- "zieht mit" --> O[Ozean, Himmel]
     W -- "Zonen,<br/>freies Wasser" --> B[🎯 Spawner<br/>oder dein Blueprint]
     W -- "IBcsWorldService" --> T[🗺️ Seekarte]
+    W -- "Wetter- und<br/>Bauzonen" --> L[🌦️ Lebendige Welt]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class W self
-    class P,Z,S,K,O,B,T s
+    class P,Z,S,K,O,B,T,L s
 ```
 
 **Ein** Actor je Level. Norden ist +X, Osten ist +Y, der Yaw des Schiffs ist also der Kurs. Wie das im Ganzen zusammenhängt: [Konzept Weltsystem](../../konzepte/weltsystem.md).
@@ -48,13 +49,14 @@ flowchart LR
     me -- "Versatz am Weltrand" --> nav[🧭 Navigation]
     me -- "Versatz am Weltrand" --> ac[✈️ Flugzeug]
     me -- "Zonen, freies Wasser" --> spa[🎯 Spawner]
+    me -- "Wetter- und Bauzonen" --> lw[🌦️ Lebendige Welt]
     me -. "Zone betreten" .-> own[dein Blueprint]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class sm,tc,dc,nav,ac,spa partner
+    class sm,tc,dc,nav,ac,spa,lw partner
     class own optional
 ```
 
@@ -63,6 +65,7 @@ flowchart LR
 | [🚢 Schiffsbewegung](../ship_movement/README.md) | das Schiff ist, worauf der Spieler steht oder sitzt, sonst sein Pawn | nichts, sonst `ShipActor` |
 | [🪟 Terminal-Inhalt](../terminal_content/details/seekarte.md) | Seekarte unter den Kontakten | Baustein *Seekarte in der Kontaktkarte* |
 | [🎯 Spawner](../spawner/README.md) | startet in Zonen, fragt nach freiem Wasser | nichts |
+| [🌦️ Lebendige Welt](../../konzepte/lebendige-welt/README.md) | Wetter und Bauten aus [Zonen mit Typ](details/zonen-mit-typ.md) | `bUseZones` (an) am `BcsLivingWorldActor` |
 | [🧠 KI für Schiffe](../ship_ai/README.md) | Küsten, Packeis, Zonen, Schiff des Spielers | nichts |
 | [🛸 Drohnenkamera](../drone_camera/README.md), [🧭 Navigation](../nav/README.md), [✈️ Flugzeug](../aircraft/README.md) | ihre gemerkten Orte wandern am Weltrand mit | nichts |
 
@@ -77,7 +80,7 @@ flowchart LR
 | **Höhendaten laden** `ws_heights` | ✓ | Höhen aus dem Kartenpaket, `HasMapHeights`. Ohne ihn ist das Land überall etwa gleich hoch |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
 | **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone, Sky Atmosphere und Sky Light unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
-| **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)) |
+| **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)). `GetWeatherAt`, `GetBuildZones`, `FindBuildPlace` für [Zonen mit Typ](details/zonen-mit-typ.md) |
 | **Testkarte zum Teleportieren** `ws_map` | ✓ | Weltkarte über dem Bild, Klick versetzt das Schiff. `ToggleWorldMap`, `IsWorldMapOpen` ([mehr](details/testkarte.md)) |
 | **Debug und Konsolenbefehle** `ws_debug` | ✓ | `LogWorldSystem()`, Befehle unten, CVar `bcs.WorldSystem.Debug` |
 
@@ -115,6 +118,7 @@ flowchart LR
 | `bcs.WorldSystem.Edge [Meter] [Filter]` | Schiff kurz vor den Weltrand setzen (Standard 2000 m), dann nach Osten fahren |
 | `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
 | `bcs.WorldSystem.Zone reload` | Zonendatei neu lesen, nach dem Speichern in der App |
+| `bcs.WorldSystem.BuildPlace <Id> [Anzahl] [Filter]` | Bauplätze von 20 × 20 m in einer Zone suchen (Standard 5), Log und orange Linien |
 | `bcs.WorldSystem.Sea [Meter] [Küstenabstand] [Filter]` | Ist hier und in acht Richtungen (Standard 5000 m) Platz für ein Schiff mit Abstand zur Küste (500 m), und ist der Weg frei? Log und Linien: grün frei, rot nicht, gelb lädt noch |
 | `bcs.WorldSystem.Rebuild [Filter]` | Land neu bauen |
 | `bcs.WorldSystem.Ground [Filter]` | Boden an der Kamera und an der nächsten Küste: Höhe, Neigung, Abstand zum Wasser, Strand oder Klippe |
@@ -134,6 +138,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Ship
 | [Hamburg und Elbe](details/hamburg.md) | Revier mit Fluss, Hafen und Kanälen: Orte, Engstellen, Grenzen |
 | [Testkarte](details/testkarte.md) | im Spiel einen Ort anklicken und dorthin teleportieren |
 | [Zonen](details/zonen.md) | Weltkarte in der App, Schiffe in Zonen spawnen |
+| [Zonen mit Typ](details/zonen-mit-typ.md) | Wetter, Spawnen und Bauen auf der Karte festlegen |
 | [Umlauf bei 180°](details/umlauf.md) | was versetzt wird, eigene Klassen anschließen, Grenzen |
 | [Ozean und Buoyancy](details/ozean-buoyancy.md) | Water-Plugin einstellen |
 | [Seekarte im Terminal](../terminal_content/details/seekarte.md) | Karte und Echos auf der Kontaktkarte |

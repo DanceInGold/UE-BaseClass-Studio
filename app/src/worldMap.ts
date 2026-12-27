@@ -2,6 +2,7 @@ import {
   distance,
   geoToUnit,
   geoToWorld,
+  kindOf,
   RANDOM_SOURCE,
   unitToGeo,
   zoneArea,
@@ -9,8 +10,11 @@ import {
   type LonLat,
   type SeaArea,
   type WorldZone,
+  type ZoneKind,
   type ZonePolygon,
   type ZoneSide,
+  type ZoneUse,
+  type ZoneWeather,
 } from '@bcs/core';
 
 /**
@@ -33,6 +37,22 @@ export interface Size {
 export const MAX_WORLD_PIXELS = 2 ** 25;
 
 export const SIDE_LABEL: Record<ZoneSide, string> = { friendly: 'Freundlich', neutral: 'Neutral', enemy: 'Feindlich' };
+export const KIND_LABEL: Record<ZoneKind, string> = { territory: 'Gebiet', weather: 'Wetter', spawn: 'Spawnen', build: 'Bauen' };
+export const WEATHER_LABEL: Record<ZoneWeather, string> = {
+  Clear: 'Klar', Fair: 'Heiter', Cloudy: 'Wolkig', Overcast: 'Bedeckt', Drizzle: 'Niesel', Rain: 'Regen', Thunder: 'Gewitter', Storm: 'Sturm', Fog: 'Nebel', Snow: 'Schnee', Dust: 'Staub',
+};
+export const USE_LABEL: Record<ZoneUse, string> = { Town: 'Ort', Harbour: 'Hafenstadt', Dock: 'Dock mit Kran', Pier: 'Mole', Custom: 'Eigene Gebäude' };
+export const CONTENT_LABEL: Record<string, string> = { ships: 'Schiffe', loot: 'Beute', rigs: 'Ölbohrinseln' };
+
+/** Kurz, was die Zone tut, für die Liste. */
+export function zoneSummary(zone: WorldZone): string {
+  const kind = kindOf(zone);
+  if (kind === 'weather') return WEATHER_LABEL[zone.weather!];
+  if (kind === 'build') return USE_LABEL[zone.use!];
+  if (kind === 'spawn') return `${CONTENT_LABEL[zone.content!] ?? zone.content} · ${zone.level ?? '–'}`;
+  return SIDE_LABEL[zone.side];
+}
+
 /** Reihenfolge der Knöpfe. */
 export const SIDES: ZoneSide[] = ['friendly', 'neutral', 'enemy'];
 

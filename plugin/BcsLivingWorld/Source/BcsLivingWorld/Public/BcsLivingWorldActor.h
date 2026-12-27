@@ -39,6 +39,22 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> Coast;
 	TWeakObjectPtr<UFunction> DeepWater;
 	TWeakObjectPtr<UFunction> NoDeepWater;
+	TWeakObjectPtr<UFunction> WeatherAt;
+	TWeakObjectPtr<UFunction> BuildZones;
+};
+
+/** A build zone of the world map near the ship and what stands there. */
+struct FBcsBuiltZone
+{
+	FName Use;
+	FVector Center = FVector::ZeroVector;
+	double Radius = 0.0;
+	/** Ordered or built. Before that the shore is still looked for. */
+	bool bDone = false;
+	/** Why nothing stands there, for the log. */
+	FString Problem;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
+	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
 };
 
 /**
@@ -153,6 +169,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Living World|Land")
 	void RebuildLand();
 
+	// Zones of the world map
+
+	/** Weather zones bring their weather, build zones get a town, a harbour, a dock or a mole. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Living World|Zones", meta=(DisplayName="Zonen der Weltkarte", ToolTip="Wetterzonen bringen ihr Wetter mit, in Bauzonen entstehen Orte, Häfen, Docks und Molen. Die Zonen zeichnest du in der Weltkarte der App."))
+	bool bUseZones = true;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void SetUseZones(bool bUse);
+
+	/** Removes everything the zones brought. If they are on, it comes back a moment later. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void ClearZones();
+
+	/** Writes the weather and build zones around the ship to the log. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void LogZones() const;
+
 	// Animals
 
 	/** Birds, dolphins and whales with all their settings. */
@@ -226,6 +259,11 @@ public:
 	/** Lowers the bottom of the sea of the world system in a rectangle, see its SetDeepWater. Yaw in degrees, lengths in cm. */
 	void SetDeepWater(FName Source, const FVector& Location, double Yaw, double HalfLength, double HalfWidth, double Depth) const;
 	void RemoveDeepWater(FName Source) const;
+	/** False with an older world system. */
+	bool KnowsZones() const { return Link.Actor.IsValid() && Link.WeatherAt.IsValid() && Link.BuildZones.IsValid(); }
+	/** The weather zones at a place, the largest first. */
+	bool ReadWeatherZones(const FVector& Location, TArray<FName>& OutZones, TArray<FName>& OutWeathers, TArray<double>& OutWeights) const;
+	bool ReadBuildZones(const FVector& Location, double Range, TArray<FName>& OutZones, TArray<FName>& OutUses, TArray<FVector>& OutCenters, TArray<double>& OutRadii) const;
 	/** How deep the ship reaches into the water in cm, calmed in waves. 0 without a ship. */
 	double GetShipDraft() const { return ShipDraft; }
 	double GetShipLatitude() const { return ShipLatitude; }
@@ -383,6 +421,20 @@ private:
 	AActor* AskForShip() const;
 	/** The ship below the player, if the world system names none. */
 	AActor* FindVessel(APawn* Pawn) const;
+
+	// Zones of the world map, LivingZones.cpp
+	TMap<FName, FBcsBuiltZone> BuiltZones;
+	/** Names under which the weather system knows the zones. */
+	TArray<FName> WeatherZones;
+	double NextZones = 0.0;
+	void UpdateZones();
+	void UpdateWeatherZones();
+	void UpdateBuildZones();
+	void FillBuildZone(FName Zone, FBcsBuiltZone& Built);
+	void ClearBuildZone(FName Zone);
+	/** A place at the shore inside the zone, as near to its middle as possible, and the way out to sea. */
+	bool FindZoneShore(const FBcsBuiltZone& Zone, FVector& OutShore, FVector& OutToSea) const;
+	void BuildMole(FName Zone, FBcsBuiltZone& Built, const FVector& Shore, const FVector& ToSea);
 
 	// Test panel, LivingDebug.cpp
 	/** What one part of the tick has cost since the last bcs.LivingWorld.Cost. */

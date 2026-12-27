@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatLatitude, formatLongitude, geoToUnit, TILE_EXTENT, unitToGeo, type LandTile, type LonLat, type MapPack, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide } from '@bcs/core';
+import { formatLatitude, formatLongitude, geoToUnit, kindOf, TILE_EXTENT, unitToGeo, type LandTile, type LonLat, type MapPack, type SeaArea, type WorldZone, type ZoneKind, type ZonePolygon, type ZoneSide } from '@bcs/core';
 import { appendPoint, clampView, copiesInView, isEditable, minWorld, nauticalMiles, round, tilesInView, toScreen, toUnit, unitBounds, withRing, zoomAt, type MapView, type Size, type UnitBounds } from '../worldMap';
 
 const WATER = '#13202e';
 const LAND = '#3a4238';
 const COAST = '#8d9a84';
 export const SIDE_COLOR: Record<ZoneSide, string> = { friendly: '#3ecf8e', neutral: '#b9c0ca', enemy: '#ff6b6b' };
+const KIND_COLOR: Partial<Record<ZoneKind, string>> = { weather: '#5aa9ff', build: '#f2b84b' };
+/** Gebiete und Spawnzonen in der Farbe ihrer Seite, Wetter blau, Bauen orange. */
+export const zoneColor = (zone: WorldZone): string => KIND_COLOR[kindOf(zone)] ?? SIDE_COLOR[zone.side];
 /** Ab hier Packeis im Spiel (Standardwert von `ws_ice`). */
 const ICE_LATITUDE = 80;
 
@@ -238,8 +241,10 @@ export function WorldCanvas(props: WorldCanvasProps) {
       g.stroke(path);
       g.setLineDash([]);
     };
-    for (const z of zones) if (z !== selected) paint(z.polygons, SIDE_COLOR[z.side], 0.2, 1.2);
-    if (selected) paint(selected.polygons, SIDE_COLOR[selected.side], 0.32, 2.5);
+    // Gestrichelt: keine Gebiete
+    const dashOf = (z: WorldZone) => (kindOf(z) === 'territory' ? [] : [8, 5]);
+    for (const z of zones) if (z !== selected) paint(z.polygons, zoneColor(z), kindOf(z) === 'territory' ? 0.2 : 0.12, 1.2, dashOf(z));
+    if (selected) paint(selected.polygons, zoneColor(selected), 0.32, 2.5, dashOf(selected));
     if (highlight) paint(highlight, '#4f9cff', 0.16, 1.5, [6, 4]);
 
     // Namen der Seegebiete, wenn sie hineinpassen, große zuerst
@@ -284,9 +289,9 @@ export function WorldCanvas(props: WorldCanvasProps) {
       const points = ring.map((p) => project(p, near));
       points.forEach(([x, y], i) => {
         const [qx, qy] = points[(i + 1) % points.length]!;
-        if (Math.hypot(x - qx, y - qy) > 30) dot((x + qx) / 2, (y + qy) / 2, 3.5, '#161a20', SIDE_COLOR[editable.side]);
+        if (Math.hypot(x - qx, y - qy) > 30) dot((x + qx) / 2, (y + qy) / 2, 3.5, '#161a20', zoneColor(editable));
       });
-      for (const [x, y] of points) dot(x, y, 5.5, '#ffffff', SIDE_COLOR[editable.side]);
+      for (const [x, y] of points) dot(x, y, 5.5, '#ffffff', zoneColor(editable));
     }
     if (picked && !draft) {
       const [x, y] = project(picked, geoToUnit(...picked)[0]);
