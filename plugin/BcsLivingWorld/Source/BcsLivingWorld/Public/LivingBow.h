@@ -1,0 +1,109 @@
+#pragma once
+
+// What a bow does to the water, without the engine so it can be tested alone (scripts/test/living-world.cpp). Lengths in cm, speeds in cm/s, angles in radians.
+#include "LivingMath.h"
+
+namespace BcsLiving
+{
+/** The wave at a bow while the ship sails straight through calm water. */
+struct FBowShape
+{
+	/** Highest point of the water above the calm sea. */
+	double Height = 0.0;
+	/** How far behind the stem it stands. */
+	double Way = 100.0;
+	/** Until here the ridge can be seen. */
+	double Length = 2500.0;
+};
+
+/**
+ * Height and place of a bow wave after Noblesse, Delhommeau and others, "Bow waves of a family of fine ruled ship hulls with rake and flare": measured hulls
+ * fit it well. Angle: between one side of the bow and the course, Draft: how deep the hull goes. Water can not rise higher than its speed carries it.
+ */
+inline FBowShape BowWave(double Speed, double Draft, double Angle)
+{
+	const double V = std::max(Speed, 0.0);
+	const double Lift = V * V / 981.0;
+	const double Froude = V / std::sqrt(981.0 * std::max(Draft, 20.0));
+	const double Lean = Limit(Angle, 0.03, 0.75);
+	FBowShape Shape;
+	Shape.Height = std::min(2.2 * std::tan(Lean) / std::cos(Lean) / (1.0 + Froude) * Lift, 0.5 * Lift);
+	Shape.Way = std::max(1.1 / (1.0 + Froude) * Lift, 60.0);
+	Shape.Length = std::max(7.0 * Shape.Way, 2500.0);
+	return Shape;
+}
+
+/** Share of the wave that is left when the water at the bow does not stand where it does on a calm sea. Gap: how far the waterline of the hull is above the water. */
+inline double BowDip(double Gap, double Draft)
+{
+	const double Deep = std::max(Draft, 50.0);
+	return (1.0 - 0.6 * Limit(Gap / Deep, -1.0, 1.0)) * (1.0 - Smooth(0.5 * Deep, Deep, Gap));
+}
+
+/** Seconds that drops fly which are thrown to this height. bow_spray_wpo.hlsl uses the same numbers. */
+inline double SprayFlight(double Height)
+{
+	return Limit(2.0 * std::sqrt(2.0 * 981.0 * std::max(Height, 1.0)) / 981.0, 0.5, 3.5);
+}
+
+/** From when on the bow hits the water hard enough to be seen. */
+struct FBowLimits
+{
+	/** How fast bow and water have to meet. */
+	double Threshold = 120.0;
+	/** The same side stays quiet for so many seconds. */
+	double Cooldown = 1.5;
+};
+
+/** One side of the bow and how it meets the waves. */
+struct FBowSide
+{
+	/** 0 to 1, what is left of the last impact. */
+	double Kick = 0.0;
+	/** How fast bow and water come together, smoothed. */
+	double Closing = 0.0;
+	double Gap = 0.0;
+	double Quiet = 0.0;
+	bool bKnown = false;
+
+	/** Forgets the last frame, e.g. after a jump over the map. */
+	void Forget()
+	{
+		*this = FBowSide();
+	}
+
+	/**
+	 * One frame. NewGap: how far the waterline of the hull is above the water now. Returns the strength of an impact in this frame, 0 to 1, or 0.
+	 * It counts once per wave, when the waterline dips in. Without speed ahead the same fall throws less water.
+	 */
+	double Step(double NewGap, double Speed, double Time, const FBowLimits& Limits)
+	{
+		if (Time <= 0.0)
+		{
+			return 0.0;
+		}
+		Kick *= std::exp(-Time / 0.8);
+		Quiet = std::max(Quiet - Time, 0.0);
+		const double Before = Gap;
+		Gap = NewGap;
+		if (!bKnown)
+		{
+			bKnown = true;
+			return 0.0;
+		}
+		Closing += ((Before - NewGap) / Time - Closing) * (1.0 - std::exp(-Time / 0.08));
+		const double Least = std::max(Limits.Threshold, 1.0);
+		if (Before <= 0.0 || NewGap > 0.0 || Quiet > 0.0 || Closing < Least)
+		{
+			return 0.0;
+		}
+		Quiet = Limits.Cooldown;
+		return Mix(0.2, 1.0, Limit((Closing - Least) / 300.0)) * Mix(0.5, 1.0, Smooth(100.0, 800.0, Speed));
+	}
+
+	void Hit(double Strength)
+	{
+		Kick = std::max(Kick, Limit(Strength));
+	}
+};
+}

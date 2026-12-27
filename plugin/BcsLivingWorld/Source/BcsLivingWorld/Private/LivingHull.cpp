@@ -366,6 +366,18 @@ FBcsHullView UBcsLivingShipWater::GetHull() const
 	return View;
 }
 
+FVector2D UBcsLivingShipWater::GetHullWidths(double X) const
+{
+	using namespace BcsLivingHull;
+	const int32 Column = bHullReady ? FMath::RoundToInt32((X - HullFrom) / (HullTo - HullFrom) * (Columns - 1)) : -1;
+	if (Column < 0 || Column >= Columns || !HullWidths.IsValidIndex(Cell(Column, Rows / 2)))
+	{
+		return FVector2D::ZeroVector;
+	}
+	const FVector2D& Width = HullWidths[Cell(Column, Rows / 2)];
+	return FVector2D(FMath::Max(Width.X, 0.0), FMath::Max(Width.Y, 0.0));
+}
+
 void UBcsLivingShipWater::DrawHullInSea()
 {
 	UMaterialInstanceDynamic* Water = Sea->GetMaterial();

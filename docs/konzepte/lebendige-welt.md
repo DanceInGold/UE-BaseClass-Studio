@@ -84,6 +84,7 @@ Wie jedes davon funktioniert, steht auf einer eigenen Seite mit Diagrammen. Eins
 | 3 [Wolken und Luft](lebendige-welt/wolken-und-luft.md) | Volumetrische Wolken, Dunst, Nebel, Regen, Schnee, Blitze, Farbstimmung |
 | 4 [Meer](lebendige-welt/meer.md) | Wellen aus Wind und freier Wasserstrecke, das Schiff schwimmt auf denselben |
 | 5 [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md) | Bug- und Heckwellen, Strömung, Schaum am gemessenen Rumpf |
+| 5b [Bugwelle](lebendige-welt/bugwelle.md) | Wasserband und Gischt am Bug, Einschläge in Wellen |
 | 6 [Orte und Häfen](lebendige-welt/orte-und-haefen.md) | 7.342 echte Orte und Dörfer dazwischen, in 9 Baustilen |
 | 7 [Wälder](lebendige-welt/waelder.md) | Pflanzen nach Landschaft, Hang, Höhe und Abstand zur Küste |
 | 8 [Tiere](lebendige-welt/tiere.md) | Vögel, Delfinfamilien, ein Wal |
@@ -108,7 +109,7 @@ FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Rep
 
 ## Einstellungen
 
-> **Umbau läuft:** Aus dem Prototyp werden acht einzelne Systeme. Fertig getrennt sind das [Meer](lebendige-welt/meer.md#einstellen) und das [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md#einstellen), alle anderen Werte stehen noch direkt am Actor.
+> **Umbau läuft:** Aus dem Prototyp werden acht einzelne Systeme. Fertig getrennt sind das [Meer](lebendige-welt/meer.md#einstellen), das [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md#einstellen) und die [Bugwelle](lebendige-welt/bugwelle.md#einstellen), alle anderen Werte stehen noch direkt am Actor.
 
 Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
 
@@ -122,6 +123,7 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `SeaMist` | 1 | Nebel, der auf dem Wasser liegt: morgens, bei Nebel, starkem Regen und Sturm |
 | Komponente **Sea** | | | Eigenes System mit Schalter, Wellenhöhe, Schaum und Wind: [Meer einstellen](lebendige-welt/meer.md#einstellen) |
 | Komponente **ShipWater** | | | Eigenes System mit Schalter, Schiffswellen, Schaum, Spur und Strömung: [Schiff im Wasser einstellen](lebendige-welt/schiff-im-wasser.md#einstellen) |
+| Komponente **BowWave** | | | Eigenes System mit Schalter, Höhe, Schaum, Gischt und Einschlägen: [Bugwelle einstellen](lebendige-welt/bugwelle.md#einstellen) |
 | *Living World › FluidNinja* | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |
@@ -146,6 +148,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
 | `bcs.Sea.…` | Alles zum Meer, z. B. `bcs.Sea.WaveScale 2`: [Befehle des Meers](lebendige-welt/meer.md#selbst-ansehen) |
 | `bcs.ShipWater.…` | Alles zum Schiff im Wasser, z. B. `bcs.ShipWater.Waves 2`: [Befehle](lebendige-welt/schiff-im-wasser.md#selbst-ansehen) |
+| `bcs.BowWave.…` | Alles zur Bugwelle, z. B. `bcs.BowWave.Impact 1`: [Befehle](lebendige-welt/bugwelle.md#selbst-ansehen) |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |

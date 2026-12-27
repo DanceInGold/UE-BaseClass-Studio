@@ -91,6 +91,7 @@ Die großen Wellen passen außerdem ganzzahlig in die 21 km großen Kacheln der 
 | Nebelschwaden | nein | ja | ja | ja |
 | Zellen der Schiffswellen | 512 | 768 | 1024 | 1536 |
 | Zellen von FluidNinja | aus | 768 | 1024 | 2048 |
+| Gischt am Bug in Fahrt | 40 % | 70 % | 100 % | 100 % |
 
 Umschalten mit `bcs.LivingWorld.Quality <0-3>` oder im Testfenster.
 
@@ -111,8 +112,8 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSea`, `BcsLivingShipWater`, `LivingSky`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingNinjaRain`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
-| dort: `LivingMath.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Stadtplan, Wald |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSea`, `BcsLivingShipWater`, `BcsLivingBowWave` mit `BcsBowSpray`, `LivingSky`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingNinjaRain`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
+| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Stadtplan, Wald |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
 

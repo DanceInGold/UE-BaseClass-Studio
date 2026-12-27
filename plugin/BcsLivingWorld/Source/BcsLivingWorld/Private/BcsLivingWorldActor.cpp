@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "BcsLivingBowWave.h"
 #include "BcsLivingSea.h"
 #include "BcsLivingShipWater.h"
 #include "BcsLivingWorldLog.h"
@@ -126,6 +127,7 @@ ABcsLivingWorldActor::ABcsLivingWorldActor()
 	SceneRoot->SetMobility(EComponentMobility::Movable);
 	Sea = CreateDefaultSubobject<UBcsLivingSea>(TEXT("Sea"));
 	ShipWater = CreateDefaultSubobject<UBcsLivingShipWater>(TEXT("ShipWater"));
+	BowWave = CreateDefaultSubobject<UBcsLivingBowWave>(TEXT("BowWave"));
 }
 
 bool ABcsLivingWorldActor::IsWorldSystem(const AActor* Actor)
@@ -147,7 +149,7 @@ bool ABcsLivingWorldActor::IsOcean(const AActor* Actor)
 
 TArray<UBcsLivingSystem*> ABcsLivingWorldActor::GetSystems() const
 {
-	return { Sea.Get(), ShipWater.Get() };
+	return { Sea.Get(), ShipWater.Get(), BowWave.Get() };
 }
 
 FBcsShipView ABcsLivingWorldActor::GetShipView() const
@@ -265,6 +267,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	ModelsLoading.Reset();
 	UseRenderSettings(false);
+	BowWave->StopBowWave();
 	ShipWater->StopShipWater();
 	StopNinjaRain();
 	Sea->StopSea();
@@ -327,6 +330,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Wake"), [&]() { if (bShipWater) { ShipWater->UpdateWake(DeltaSeconds); } });
 	Part(TEXT("Ninja"), [&]() { if (bShipWater) { ShipWater->UpdateNinja(); } });
 	Part(TEXT("ShipFoam"), [&]() { if (bShipWater) { ShipWater->UpdateShipFoam(DeltaSeconds); } });
+	Part(TEXT("BowWave"), [&]() { BowWave->UpdateBowWave(DeltaSeconds); });
 	if (MistMaterial)
 	{
 		// The same water moves the mist above it
@@ -341,6 +345,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	DrawLivingDebug();
 	Sea->DrawSeaDebug();
 	ShipWater->DrawShipWaterDebug();
+	BowWave->DrawBowWaveDebug();
 	UpdateShots();
 }
 

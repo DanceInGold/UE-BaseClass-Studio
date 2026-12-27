@@ -1,3 +1,4 @@
+import bowWave from '../../../plugin/BcsLivingWorld/Resources/settings/bow-wave.json';
 import sea from '../../../plugin/BcsLivingWorld/Resources/settings/sea.json';
 import shipWater from '../../../plugin/BcsLivingWorld/Resources/settings/ship-water.json';
 
@@ -37,6 +38,7 @@ export type LivingValues = Record<string, number | boolean>;
 
 export const SEA = sea as LivingSystem;
 export const SHIP_WATER = shipWater as LivingSystem;
+export const BOW_WAVE = bowWave as LivingSystem;
 
 export const defaultsOf = (system: LivingSystem): LivingValues => Object.fromEntries(system.settings.map((s) => [s.id, s.default]));
 

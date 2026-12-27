@@ -1,6 +1,6 @@
 # Schiff im Wasser
 
-[Übersicht](README.md) · zurück: [Meer](meer.md) · weiter: [Orte und Häfen](orte-und-haefen.md)
+[Übersicht](README.md) · zurück: [Meer](meer.md) · weiter: [Bugwelle](bugwelle.md)
 
 > **Die Idee:** Alles beginnt mit der gemessenen Form des Rumpfs. Aus ihr entstehen die Wellen und, getrennt davon, zwei Arten von Schaum.
 
@@ -240,7 +240,7 @@ flowchart LR
     SCHIFF[Schiff] -->|Ort, Tempo| WASSER[Schiff im Wasser]
     MEER[Meer] -->|Wellen, Wind| WASSER
     WETTER[Wetter] -->|Regen| WASSER
-    BUG[Bugwelle, eigener<br/>Blueprint] -->|SetBowPush| WASSER
+    BUG[Bugwelle, eigene<br/>Blueprints] -->|SetBowPush| WASSER
     WASSER -->|GetHull| BUG
     WASSER -->|GetShipSpeed,<br/>GetBowPush| ANDERE[Klang, Gischt,<br/>eigene Klassen]
 
@@ -263,6 +263,8 @@ flowchart LR
 | `LogHull()`, `LogSystem()` | Rumpf oder Zustand, Werte und Hinweise ins Log |
 
 **Mehrere Quellen:** Je Seite zählt der größte Wert. Zusätzlicher Schaum ist nur so stark zu sehen, wie `ShipFoam` es erlaubt, beim Standard 0,1 also kaum.
+
+Wasserband, Gischt und Einschläge am Bug sind ein eigenes System: [Bugwelle](bugwelle.md).
 
 ## Selbst ansehen
 

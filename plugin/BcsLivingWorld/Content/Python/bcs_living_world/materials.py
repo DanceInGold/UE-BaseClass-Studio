@@ -437,6 +437,60 @@ def splash(g):
     g.out(made['Cover'], 'MP_OPACITY')
 
 
+def _along_ship(g, pin):
+    """An offset in the space of the model, so the engine also knows it for the frame before and can tell how fast the water moves."""
+    node = g.node('Transform')
+    g.setp(node, 'transform_source_type', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+    g.setp(node, 'transform_type', _enum('MaterialVectorCoordTransform', 'TRANSFORM_WORLD'))
+    g.wire(pin, node, ['', 'Input'])
+    return Pin(node, '', 3)
+
+
+def _part(g, pin, first):
+    node = g.node('ComponentMask', r=first, g=not first, b=False, a=False)
+    g.wire(pin, node, ['', 'Input'])
+    return Pin(node, '', 1)
+
+
+def _bow(g):
+    return [('Size', g.vector('BowSize', (200.0, 600.0, 3000.0, 0.8))), ('Tall', g.vector('BowTall', (0.0, 0.0, 0.0, 0.0), 3))]
+
+
+def _bow_hull(g):
+    return [('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')), ('HullLean', g.vector('HullLean')), ('Root', g.scalar('BowRoot'))]
+
+
+def bow_wave(g):
+    """The sheet of water at the bow. Solid with a dithered edge, see bow_dither.hlsl."""
+    g.settings(blend_mode=_enum('BlendMode', 'BLEND_MASKED'), two_sided=True, tangent_space_normal=False, opacity_mask_clip_value=0.5)
+    waves = [('Wave%d' % i, g.vector('Wave_%d' % i, (0.001, 0.0, 0.0, 0.0))) for i in range(32)]
+    side, flow, foam, hull = _part(g, g.uv(1), True), g.vector('BowFlow', (0.0, 0.0011, 1.0, 0.0)), g.texture('T_LW_Foam'), g.vector('Hull', (0.0, 0.0, 1.0, 0.0))
+    moved = g.custom(['bow', 'bow_wpo'], [('Uv', g.uv(0)), ('Side', side), ('Hull', hull), ('State', g.vector('SeaState', (6.0, 1.0, 0.0, 1.0))), ('Flow', flow), ('Foam', foam),
+        ('WakePlace', g.vector('WakePlace')), ('WakeRise', g.vector('WakeRise', (1.0, 1.0, 0.0, 0.0))), ('WakeMap', g.texture_parameter('WakeMap', 'T_LW_Foam'))] + _bow(g) + _bow_hull(g) + waves,
+        replace={'WAVES': ', '.join(name for name, _pin in waves)})
+    made = g.custom(['bow', 'bow_wave'], [('Uv', g.uv(0)), ('Side', side), ('Course', g.vector('BowCourse', (1.0, 0.0, 0.0, 0.0), 3)), ('Eyeward', g.simple('CameraVectorWS', 3)), ('Flow', flow), ('Foam', foam),
+        ('Depth', g.simple('PixelDepth', 1)), ('Deep', g.vector('DeepColor', (0.012, 0.045, 0.075, 0.0), 3))] + _bow(g), 3, [('Rough', 1), ('WorldNormal', 3), ('Cover', 1)])
+    mask = g.custom(['bow_dither'], [('Cover', made['Cover'])], 1, helpers=False)
+    g.out(_along_ship(g, moved['']), 'MP_WORLD_POSITION_OFFSET')
+    g.out(made[''], 'MP_BASE_COLOR')
+    g.out(made['Rough'], 'MP_ROUGHNESS')
+    g.out(made['WorldNormal'], 'MP_NORMAL')
+    g.out(Pin(g.node('Constant', r=0.255), '', 1), 'MP_SPECULAR')
+    g.out(mask[''], 'MP_OPACITY_MASK')
+
+
+def bow_spray(g):
+    """Drops at the bow, on ABcsBowSpray. The graphics card lets them fly."""
+    g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_UNLIT'), blend_mode=_enum('BlendMode', 'BLEND_TRANSLUCENT'), two_sided=True)
+    corner, seed = g.uv(0), g.uv(1)
+    moved = g.custom(['bow', 'bow_spray_wpo'], [('Corner', corner), ('SeedA', seed), ('SeedB', g.uv(2)), ('Eye', g.vector('SprayEye', size=3)), ('Water', g.scalar('SprayWater')),
+        ('Fly', g.vector('SprayFly')), ('Air', g.vector('SprayAir'))] + _bow(g) + _bow_hull(g), 3, [('Life', 1)])
+    made = g.custom(['bow_spray'], [('Corner', corner), ('SeedA', seed), ('Life', g.through_vertex(moved['Life'])), ('Air', _air(g))], 3, [('Cover', 1)])
+    g.out(_along_ship(g, moved['']), 'MP_WORLD_POSITION_OFFSET')
+    g.out(made[''], 'MP_EMISSIVE_COLOR')
+    g.out(made['Cover'], 'MP_OPACITY')
+
+
 def animal(g):
     g.settings(used_with_instanced_static_meshes=True, two_sided=True)
     first = g.node('ComponentMask', r=True, g=False, b=False, a=False)
@@ -466,7 +520,7 @@ def bolt(g):
 
 MAKERS = [
     ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
-    ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
+    ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_BowWave', bow_wave), ('M_LW_BowSpray', bow_spray), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 
 

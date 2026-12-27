@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../context';
-import { activeHints, defaultsOf, SEA, SHIP_WATER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
+import { previewCrest } from '../living/bowWave';
+import { activeHints, BOW_WAVE, defaultsOf, SEA, SHIP_WATER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
 import { ABOVE, BACK, BOW, NEAR, SeaScene, STERN, type View } from '../living/seaScene';
 import { COURSE, levelAt, makeSea, rideOf, type Sea } from '../living/seaWaves';
 import { besideHull, knots, makeShipWater, tearing, trailLasts, underway, type ShipWater } from '../living/shipWater';
@@ -82,6 +83,17 @@ function shipWaterCommands(values: LivingValues): string[] {
   if (changed('ShipFoam')) lines.push(`${SHIP_WATER.console}.Foam ${values.ShipFoam}`);
   if (changed('TrailFoam', 'TrailTime', 'FoamTearing')) lines.push(`${SHIP_WATER.console}.Trail ${values.TrailFoam} ${values.TrailTime} ${values.FoamTearing}`);
   if (changed('bUseFluidNinja', 'SimulationStrength')) lines.push(`${SHIP_WATER.console}.Simulation ${values.bUseFluidNinja ? values.SimulationStrength : 0}`);
+  return lines;
+}
+
+function bowWaveCommands(values: LivingValues): string[] {
+  const start = defaultsOf(BOW_WAVE);
+  const lines: string[] = [];
+  const add = (command: string, ...ids: string[]) => { if (ids.some((id) => values[id] !== start[id])) lines.push(`${BOW_WAVE.console}.${command} ${ids.map((id) => values[id]).join(' ')}`); };
+  add('Height', 'BowHeight');
+  add('Foam', 'BowFoam');
+  add('Spray', 'SprayAmount', 'SprayLifeSpan', 'SprayLingerTime');
+  add('Limits', 'ImpactStrength', 'ImpactThreshold', 'ImpactCooldown');
   return lines;
 }
 
@@ -335,14 +347,14 @@ function Setting({ setting, value, hints, pictures, onChange, children }: { sett
   );
 }
 
-type SystemId = 'sea' | 'shipWater';
-const SYSTEMS: { id: SystemId; system: LivingSystem }[] = [{ id: 'sea', system: SEA }, { id: 'shipWater', system: SHIP_WATER }];
+type SystemId = 'sea' | 'shipWater' | 'bowWave';
+const SYSTEMS: { id: SystemId; system: LivingSystem }[] = [{ id: 'sea', system: SEA }, { id: 'shipWater', system: SHIP_WATER }, { id: 'bowWave', system: BOW_WAVE }];
 
 /** Werte bleiben, wenn man die Ansicht wechselt. */
 const kept = {
   open: 'sea' as SystemId,
-  values: { sea: defaultsOf(SEA), shipWater: defaultsOf(SHIP_WATER) } as Record<SystemId, LivingValues>,
-  test: { sea: { wind: 25, fetch: 300, knots: 0, view: 0 }, shipWater: { wind: 3.5, fetch: 30, knots: 20, view: 1 } } as Record<SystemId, Test>,
+  values: { sea: defaultsOf(SEA), shipWater: defaultsOf(SHIP_WATER), bowWave: defaultsOf(BOW_WAVE) } as Record<SystemId, LivingValues>,
+  test: { sea: { wind: 25, fetch: 300, knots: 0, view: 0 }, shipWater: { wind: 3.5, fetch: 30, knots: 20, view: 1 }, bowWave: { wind: 9, fetch: 300, knots: 20, view: 0 } } as Record<SystemId, Test>,
 };
 
 /** Lebendige Welt: Was verändert welcher Wert? Jedes System hat eine eigene Datei unter Resources/settings. */
@@ -359,6 +371,7 @@ export function LivingWorldView() {
 
   const { system } = SYSTEMS.find((s) => s.id === open)!;
   const onSea = open === 'sea';
+  const atBow = open === 'bowWave';
   const values = all[open];
   const test = tests[open];
   const setTest = (next: Partial<Test>) => setTests((old) => ({ ...old, [open]: { ...old[open], ...next } }));
@@ -368,7 +381,7 @@ export function LivingWorldView() {
   const shownWith = (now: LivingValues, view: View, at = test): Shown => {
     const sea = seaOf(onSea ? now : all.sea, at);
     if (onSea) return { sea, view };
-    return { sea: underway(sea, knots(at.knots), COURSE), view, water: shipWaterOf(sea, now, at) };
+    return { sea: underway(sea, knots(at.knots), COURSE), view, water: shipWaterOf(sea, atBow ? all.shipWater : now, at) };
   };
   const key = JSON.stringify([open, all, test]);
   const shown = useMemo(() => shownWith(values, onSea ? NEAR : VIEWS[test.view]!.view), [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -386,9 +399,15 @@ export function LivingWorldView() {
   const wanted = plain.height * Number(all.sea.WaveScale);
   const numbers: Record<string, number> = onSea
     ? { Wind: sea.wind, Reached: wanted > 0.01 ? sea.height / wanted : 1 }
-    : { Speed: knots(test.knots), Rough: roughOf(sea, test), Ninja: 1 };
-  const commands = onSea ? seaCommands(values) : shipWaterCommands(values);
-  const facts: [string, string][] = water
+    : { Speed: knots(test.knots), Rough: roughOf(sea, test), Ninja: 1, Waves: sea.height };
+  const commands = onSea ? seaCommands(values) : atBow ? bowWaveCommands(values) : shipWaterCommands(values);
+  const facts: [string, string][] = atBow
+    ? [
+        ['Kamm am Bug', `${german(previewCrest(knots(test.knots)) * Number(values.BowHeight))} m`],
+        ['Tempo', `${test.knots} kn`],
+        ['Wellenhöhe', `${german(sea.height)} m`],
+      ]
+    : water
     ? [
         ['Bugwelle', `${german(water.wake.high * water.rise)} m`],
         ['Spur zu sehen', water.speed > 1.2 && water.trailAmount > 0 ? `${Math.round(trailLasts(water.trail))} s` : 'keine'],
@@ -460,7 +479,9 @@ export function LivingWorldView() {
         </section>
         <p className="muted living-note">{onSea
           ? 'Die Wellen kommen aus denselben Formeln wie im Plugin, auch die Höhen in Metern. Licht, Wasserfarbe, Schaummuster und Schiff sind vereinfacht, und Brandung fehlt, weil hier keine Küste liegt.'
-          : 'Das Schiff ist 30 m lang und fährt geradeaus auf dem Meer, das du unter „Meer“ einstellst. Schiffswellen und Alter des Schaums kommen aus denselben Formeln wie im Plugin. Schaummuster und Licht sind vereinfacht.'}</p>
+          : atBow
+            ? 'Wasserband und Gischt sind nur in Unreal zu sehen. Hier fehlen sie im Bild, die Höhe des Kamms ist aber gerechnet wie im Plugin: für dieses Schiff bei ruhigem Wasser.'
+            : 'Das Schiff ist 30 m lang und fährt geradeaus auf dem Meer, das du unter „Meer“ einstellst. Schiffswellen und Alter des Schaums kommen aus denselben Formeln wie im Plugin. Schaummuster und Licht sind vereinfacht.'}</p>
       </div>
     </div>
   );

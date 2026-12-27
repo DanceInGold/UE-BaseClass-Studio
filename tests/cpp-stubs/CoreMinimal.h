@@ -266,6 +266,7 @@ struct FTransform
 	FQuat InverseTransformRotation(const FQuat& Q) const { return Q; }
 	FTransform operator*(const FTransform&) const { return *this; }
 	FVector GetLocation() const { return FVector(); }
+	void SetLocation(const FVector&) {}
 	FQuat GetRotation() const { return FQuat(); }
 	FVector TransformVectorNoScale(const FVector& V) const { return V; }
 	FVector InverseTransformVector(const FVector& V) const { return V; }

@@ -10,6 +10,7 @@
 #include "BcsLivingWorldActor.generated.h"
 
 class SWidget;
+class UBcsLivingBowWave;
 class UBcsLivingSea;
 class UBcsLivingSystem;
 class UDirectionalLightComponent;
@@ -230,7 +231,7 @@ struct FBcsSplash
 
 /**
  * Day and night, weather, sea, forests, towns and animals around the ship. This actor is the ground all systems stand on: place, time, ship,
- * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. The sea and the ship in the water already are, the others are still
+ * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. The sea, the ship in the water and the bow wave already are, the others are still
  * parts of this class with a .cpp of their own. Starts by itself, see UBcsLivingWorldSubsystem.
  */
 UCLASS()
@@ -316,6 +317,10 @@ public:
 	/** Waves, foam and current of the own ship with all their settings. */
 	UFUNCTION(BlueprintPure, Category="Living World|Ship Water")
 	UBcsLivingShipWater* GetShipWater() const { return ShipWater; }
+
+	/** Sheet of water, foam and spray at the bow with all their settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Bow Wave")
+	UBcsLivingBowWave* GetBowWave() const { return BowWave; }
 
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
@@ -442,6 +447,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Living World")
 	TObjectPtr<UBcsLivingShipWater> ShipWater;
+
+	UPROPERTY(VisibleAnywhere, Category="Living World")
+	TObjectPtr<UBcsLivingBowWave> BowWave;
 
 	// Where the values of the sea and of the ship in the water were before they became systems of their own. Levels and blueprints from then still have them, PostLoad hands them on
 	UPROPERTY()
