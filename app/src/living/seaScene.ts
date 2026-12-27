@@ -1,19 +1,63 @@
+import type { Air } from './air';
 import { COURSE, levelAt, limit, rideOf, SLOTS, smooth, TAU, type Sea } from './seaWaves';
 import type { FoamMaker, ShipWater } from './shipWater';
+import type { Vec } from './weather';
 
-/** Zeichnet Meer, Himmel und ein 30 m langes Schiff mit WebGL. Vereinfacht, aber mit denselben Wellen wie das Plugin. */
+/** Zeichnet Meer, Himmel, Wetter und ein 30 m langes Schiff mit WebGL. Vereinfacht, aber mit denselben Wellen wie das Plugin. */
 
 const COMMON = `precision highp float;
 uniform vec4 waves[${SLOTS}];
-uniform float wind, chop, foam, time, storm;
+uniform float wind, chop, foam, time;
 uniform vec2 blow;
 uniform vec3 eye;
 uniform mat4 view;
+// Himmel: Farben am Horizont und oben, Schein um die Sonne, Sonne und Mond, Licht
+uniform vec3 low, high, glow, sun, moon, toLight, direct, fill;
+// Nacht, grau, Mond, Blitz
+uniform vec4 state;
+// Dunst, Nebel und Schwaden: Dichte je m. Dann die Höhe der Schwaden
+uniform vec4 air;
+// Farbstimmung: Faktor je Farbe, dann Sättigung und Kontrast
+uniform vec3 gain;
+uniform vec2 grade;
+float hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float cloud(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 + 3.) * .15; }
 vec3 skyAt(vec3 d) {
   float u = clamp(d.y, 0., 1.);
-  vec3 low = mix(vec3(.74, .85, .90), vec3(.60, .65, .67), storm);
-  vec3 high = mix(vec3(.20, .44, .66), vec3(.34, .39, .43), storm);
-  return mix(low, high, pow(u, .55));
+  float toSun = max(dot(normalize(d.xz + .0001), normalize(sun.xz + .0001)) * .5 + .5, 0.);
+  return mix(low, high, pow(u, .55)) + glow * pow(toSun, 7.) * exp(-u * 5.) + state.w * vec3(.3, .33, .42);
+}
+// Wie viel Luft einer Schicht, die alle h Meter auf ein Drittel dünner wird, bis zu dieser Stelle im Weg ist
+float layer(float dense, float h, float up, float far) {
+  float k = clamp(up * far / h, -20., 60.);
+  return dense * far * exp(-max(eye.y, 0.) / h) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
+}
+// Legt Dunst, Nebel und Schwaden über eine Farbe. d zeigt vom Auge zur Stelle
+vec3 throughAir(vec3 c, vec3 d, float far) {
+  vec3 flat_ = normalize(vec3(d.x, max(d.y, .01), d.z));
+  vec3 haze = skyAt(vec3(flat_.x, .015, flat_.z)), fog = mix(haze, vec3(dot(haze, vec3(.33))), .6);
+  c = mix(haze, c, exp(-layer(air.x, 1300., d.y, min(far, 40000.))));
+  c = mix(fog, c, exp(-layer(air.y, 60., d.y, min(far, 6000.))));
+  if (air.z > 0.) {
+    float reach = min(far, 420.), much = 0.;
+    // Vier Stellen auf dem Weg, damit die Schwaden Form haben
+    for (int i = 0; i < 4; i++) {
+      vec3 at = eye + d * reach * (float(i) + .5) / 4.;
+      much += exp(-max(at.y, 0.) / air.w) * smoothstep(.34, .72, cloud(at.xz * .022 - blow * time * (.02 + wind * .006)) + .12 * exp(-max(at.y, 0.) / 3.));
+    }
+    c = mix(fog * 1.06, c, exp(-air.z * reach * much / 4.));
+  }
+  return c;
+}
+vec3 graded(vec3 c) {
+  c *= gain;
+  c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, grade.x);
+  return clamp((c - .45) * grade.y + .45, 0., 1.);
 }`;
 
 /** Wellenfeld des Schiffs. Rot die Höhe, Grün und Blau die Steigung längs und quer, siehe `wakePixels`. */
@@ -63,13 +107,6 @@ uniform vec2 moved;
 // Schaum am Rumpf und Spur: Breite am Bug und am Heck, Dichte, Menge. Dann wie er altert: frischer Anteil, Verlust, wie er breiter wird, Löcher
 uniform vec4 hullNew, hullOld, trailNew, trailOld;
 uniform float speed, rough;
-float hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float cloud(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 + 3.) * .15; }
 float halfWidth(float x) { return x < 5. ? 4. : 4. * sqrt(max(0., 1. - (x - 5.) * (x - 5.) / 100.)); }
 // Dichte nach so vielen Sekunden im Wasser, dieselbe Regel wie in foam.hlsl
 float aged(vec4 old, float age, float hole) { return .55 + .45 * exp(-old.x * age) - old.y * age * mix(1., mix(.35, 2.6, hole * hole), old.w); }
@@ -81,14 +118,14 @@ void main() {
   vec3 e = (eye - at) / d;
   float px = d * .0016 / max(e.y, .05);
   vec2 g = vec2(0.);
-  float pinch = 0., all = 0., high = 0., most = 0.;
+  float pinch = 0., all = 0., high_ = 0., most = 0.;
   for (int i = 0; i < ${SLOTS}; i++) {
     vec4 w = waves[i];
     float k = max(length(w.xy), .0001), keep = clamp(6.283 / (k * px) * .4 - .8, 0., 1.), f = dot(w.xy, rest) + w.w, steep = w.z * k;
     g += w.xy * (w.z * sin(f) * keep);
     pinch += steep * chop * cos(f) * keep;
     all += steep * steep * chop * chop * .5;
-    high += w.z * cos(f);
+    high_ += w.z * cos(f);
     most += w.z * w.z * .5;
   }
   float near = clamp(1. - px / 1.2, 0., 1.);
@@ -133,12 +170,14 @@ void main() {
   float mirror = min(.02 + .98 * pow(1. - max(dot(n, e), 0.), 5.), .8);
   vec3 r = reflect(-e, n);
   r.y = abs(r.y);
-  vec3 deep = mix(vec3(.015, .19, .27), vec3(.06, .16, .19), storm);
-  float crest = clamp(high / max(sqrt(most) * 2.6, .2), -1., 1.);
-  vec3 c = mix(deep * (1. + .35 * crest) + vec3(.0, .10, .10) * max(crest, 0.), skyAt(r), mirror);
-  c += vec3(1., .93, .8) * pow(max(dot(r, normalize(vec3(.5, .45, .6))), 0.), 160.) * (1. - storm) * .7;
-  c = mix(c, vec3(.93, .96, .97) * mix(1., .86, storm), clamp(white, 0., 1.) * .93);
-  gl_FragColor = vec4(mix(c, skyAt(vec3(0.)), smoothstep(500., 5200., d)), 1.);
+  vec3 lit = (fill + direct * .6) / .93;
+  vec3 deep = mix(vec3(.015, .19, .27), vec3(.06, .16, .19), state.y) * lit;
+  float crest = clamp(high_ / max(sqrt(most) * 2.6, .2), -1., 1.);
+  vec3 c = mix(deep * (1. + .35 * crest) + vec3(.0, .10, .10) * lit * max(crest, 0.), skyAt(r), mirror);
+  c += direct * 1.6 * pow(max(dot(r, toLight), 0.), 160.);
+  c = mix(c, vec3(.93, .96, .97) * min(fill * 1.35 + direct * .3, vec3(1.)), clamp(white, 0., 1.) * .93);
+  c = mix(throughAir(c, -e, d), throughAir(skyAt(vec3(-e.x, .015, -e.z)), -e, d), smoothstep(1500., 5900., d));
+  gl_FragColor = vec4(graded(c), 1.);
 }`;
 
 const SHIP_VERTEX = `${COMMON}
@@ -146,17 +185,90 @@ attribute vec3 p;
 attribute vec3 normal;
 attribute vec3 paint;
 uniform mat4 body;
-varying vec3 c;
+varying vec3 c, at;
 void main() {
   vec3 n = mat3(body[0].xyz, body[1].xyz, body[2].xyz) * normal;
-  c = paint * (.62 + .5 * max(dot(n, normalize(vec3(.3, .8, .5))), 0.));
-  gl_Position = view * body * vec4(p, 1.);
+  // Unten kommt weniger Licht vom Himmel an
+  c = paint * (fill * (.84 + .16 * n.y) + direct * max(dot(n, toLight), 0.));
+  at = (body * vec4(p, 1.)).xyz;
+  gl_Position = view * vec4(at, 1.);
 }`;
-const SHIP_FRAGMENT = 'precision highp float; varying vec3 c; void main() { gl_FragColor = vec4(c, 1.); }';
-const SKY_VERTEX = 'attribute vec2 p; varying vec2 q; void main() { q = p; gl_Position = vec4(p, .9999, 1.); }';
-const SKY_FRAGMENT = `${COMMON} varying vec2 q; uniform vec2 tilt; void main() { gl_FragColor = vec4(skyAt(vec3(0., (q.y - tilt.x) * tilt.y, 0.)), 1.); }`;
+const SHIP_FRAGMENT = `${COMMON} varying vec3 c, at; void main() { vec3 d = at - eye; float far = length(d); gl_FragColor = vec4(graded(throughAir(c, d / far, far)), 1.); }`;
 
-type Vec = [number, number, number];
+const SCREEN_VERTEX = 'attribute vec2 p; varying vec2 q; void main() { q = p; gl_Position = vec4(p, .9999, 1.); }';
+const SKY_FRAGMENT = `${COMMON}
+varying vec2 q;
+uniform vec3 front, right, up;
+uniform vec2 lens;
+// Wolken: Menge, Form, Helligkeit der hellen und der dunklen Seite
+uniform vec2 clouds;
+uniform vec3 cloudLight, cloudDark;
+uniform float coast;
+float puffs(vec2 p) { return noise(p) * .5 + noise(p * 2.03 + 7.) * .26 + noise(p * 4.1 + 3.) * .14 + noise(p * 8.3 + 1.) * .07 + noise(p * 17. + 5.) * .03; }
+void main() {
+  vec3 d = normalize(front + right * q.x * lens.x + up * q.y * lens.y);
+  vec3 c = skyAt(d);
+  float over = max(d.y, 0.);
+  // Sterne sitzen in Zellen am Himmel, der Mond ist eine Scheibe
+  if (state.x > 0.) {
+    vec2 cell = vec2(atan(d.z, d.x) * 90., d.y * 90.), i = floor(cell);
+    vec2 s = fract(cell) - .5 - (vec2(hash(i), hash(i + 9.)) - .5) * .7;
+    c += vec3(.9, .95, 1.) * smoothstep(.013, .0, dot(s, s)) * step(.86, hash(i + 3.)) * state.x * smoothstep(0., .15, d.y) * hash(i + 5.);
+  }
+  c += vec3(.9, .93, 1.) * smoothstep(.99985, .99992, dot(d, moon)) * state.z;
+  float toSun = max(dot(d, sun), 0.);
+  c += (direct + glow) * (pow(toSun, 3000.) * 1.6 + pow(toSun, 300.) * .3 + pow(toSun, 24.) * .16) * step(-.03, sun.y);
+  // Wolken liegen als Schicht über dem Meer. Zur Sonne hin dünnere Stellen sind heller
+  if (d.y > .004 && clouds.x > .01) {
+    vec2 p = d.xz / (d.y + .13) * .85 - blow * time * (.0016 + wind * .0004) + 4.;
+    float n = puffs(p), least = mix(.72, .12, pow(clouds.x, .75));
+    float cover = smoothstep(least, least + mix(.24, .13, clouds.y), n + (noise(p * .35 + 2.) - .5) * .34);
+    float lit = clamp(.55 + (n - puffs(p + normalize(toLight.xz + .0001) * .16)) * 3.2 - (n - least) * mix(.25, .8, clouds.y), 0., 1.);
+    vec3 puff = mix(cloudDark, cloudLight, lit) + state.w * vec3(.5, .52, .6) * smoothstep(.3, .8, n);
+    // Der Rand glüht vor der Sonne
+    puff += (direct + glow) * pow(toSun, 24.) * (1. - cover) * .8;
+    c = mix(c, puff, cover * smoothstep(.0, .09, d.y) * .97);
+  }
+  float far = 60000.;
+  // Eine Küste in 2,2 km und Berge in 8 km Entfernung
+  if (coast > 0.) {
+    float a = atan(d.z, d.x);
+    float hills = (90. + 460. * noise(vec2(a * 5. + 2., 1.)) + 90. * noise(vec2(a * 23., 4.))) / 8000.;
+    float shore = (170. * smoothstep(.42, .8, noise(vec2(a * 4. + 11., 8.))) * (.6 + .4 * noise(vec2(a * 31., 2.))) + 9. * noise(vec2(a * 210., 3.)) * step(.42, noise(vec2(a * 4. + 11., 8.)))) / 2200.;
+    vec3 lit = fill + direct * .45;
+    if (d.y < hills - eye.y / 8000.) { c = vec3(.24, .29, .28) * lit; far = 8000.; }
+    if (d.y < shore - eye.y / 2200.) { c = mix(vec3(.17, .25, .12), vec3(.36, .34, .28), smoothstep(.35, .8, noise(vec2(a * 90., d.y * 700.)))) * lit; far = 2200.; }
+  }
+  gl_FragColor = vec4(graded(throughAir(c, d, far)), 1.);
+}`;
+
+/** Regen und Schnee vor der Kamera, drei Schichten hintereinander. */
+const RAIN_FRAGMENT = `${COMMON}
+varying vec2 q;
+// Regen, Schnee, Schräge, Breite geteilt durch Höhe
+uniform vec4 wet;
+void main() {
+  float a = 0.;
+  for (int i = 0; i < 3; i++) {
+    float n = float(i), size = 1. + n * .8;
+    vec2 p = vec2(q.x * wet.w, q.y);
+    p.x += p.y * wet.z * mix(1., .4, step(.01, wet.y));
+    if (wet.x > 0.) {
+      vec2 g = vec2(p.x * 26. * size + n * 13., p.y * 1.5 * size + time * (7. - n) + n * 3.7);
+      g.y += hash(vec2(floor(g.x), n)) * 19.;
+      vec2 cell = floor(g), f = fract(g);
+      float drop = step(hash(cell + n * 31.), wet.x * .85) * smoothstep(.5, .0, abs(f.x - .5) * 6.) * smoothstep(0., .3, f.y) * smoothstep(1., .55, f.y);
+      a += drop * (.5 - n * .1);
+    }
+    if (wet.y > 0.) {
+      vec2 g = p * (9. + n * 7.) + vec2(sin(time * .7 + n) * .3 + n * 5., time * (1.7 - n * .2));
+      vec2 cell = floor(g), f = fract(g) - .5 - (vec2(hash(cell + 2.), hash(cell + 7.)) - .5) * .6;
+      a += step(hash(cell + n * 17.), wet.y) * smoothstep(.13, .05, length(f)) * (.85 - n * .15);
+    }
+  }
+  vec3 c = min(fill * 1.35 + state.w * .4, vec3(1.));
+  gl_FragColor = vec4(graded(c), clamp(a, 0., .9));
+}`;
 
 /** Von wo aus man das Schiff sieht: Winkel vom Bug aus, Abstand und Höhe in m, und auf welche Stelle vor der Mitte des Schiffs der Blick geht. */
 export interface View {
@@ -164,7 +276,11 @@ export interface View {
   away: number;
   up: number;
   ahead: number;
+  /** Höhe über dem Wasser, auf die der Blick zielt, sonst 2,6 m. */
+  aim?: number;
 }
+/** Blick in eine Himmelsrichtung in Grad, das Schiff klein im Vordergrund und viel Himmel darüber. */
+export const skyView = (degrees: number): View => ({ around: (degrees * Math.PI) / 180 + Math.PI - COURSE, away: 74, up: 7, ahead: 0, aim: 20 });
 export const NEAR: View = { around: -2.15, away: 44, up: 9.5, ahead: 0 };
 /** Flach von vorn auf Bug und Seite, so sind Höhe und Täler der Schiffswellen am besten zu sehen. */
 export const BOW: View = { around: -0.95, away: 34, up: 5.5, ahead: 1 };
@@ -198,8 +314,8 @@ const unit = (a: Vec): Vec => {
 };
 const less = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
-/** Ecken des Schiffs: Ort, Richtung, Farbe. x zum Bug, y nach oben, z nach Steuerbord, in m. */
-function shipMesh(): Float32Array<ArrayBuffer> {
+/** Ecken des Schiffs, dahinter die eines Seezeichens: Ort, Richtung, Farbe. x zum Bug, y nach oben, z nach Steuerbord, in m. */
+function shipMesh(): { mesh: Float32Array<ArrayBuffer>; ship: number } {
   const out: number[] = [];
   const face = (a: Vec, b: Vec, c: Vec, paint: Vec) => {
     const n = unit(cross(less(b, a), less(c, a)));
@@ -243,21 +359,38 @@ function shipMesh(): Float32Array<ArrayBuffer> {
   box(-10.2, -8.6, 4.4, 7, 0.8, orange);
   box(-4.4, -4.1, 6.7, 11, 0.15, white);
   box(6, 9, 2.1, 3, 1.2, white);
-  return new Float32Array(out);
+  const ship = out.length / 9;
+  // Seezeichen: rote Tonne mit weißem Band
+  const ring = (y: number, w: number, Y: number, W: number, paint: Vec) => {
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = [(i * Math.PI) / 4, ((i + 1) * Math.PI) / 4];
+      quad([Math.cos(b) * w, y, Math.sin(b) * w], [Math.cos(a) * w, y, Math.sin(a) * w], [Math.cos(a) * W, Y, Math.sin(a) * W], [Math.cos(b) * W, Y, Math.sin(b) * W], paint);
+    }
+  };
+  ring(-1.5, 2, 2.2, 2, [0.78, 0.12, 0.08]);
+  ring(2.2, 2, 2.3, 0.7, white);
+  ring(2.3, 0.7, 4.5, 0.55, white);
+  ring(4.5, 0.55, 7.5, 0.45, [0.78, 0.12, 0.08]);
+  ring(7.5, 1, 8.4, 0.1, [0.78, 0.12, 0.08]);
+  return { mesh: new Float32Array(out), ship };
 }
+
+/** Seezeichen der Vorschau mit Küste: Abstand hinter dem Schiff und zur Seite vom Blick aus, in m. */
+const MARKS = [[60, 34], [190, -46], [420, 60], [900, -190]] as const;
 
 const ACROSS = 200;
 const DEEP = 280;
 
 export class SeaScene {
   private readonly gl: WebGLRenderingContext;
-  private readonly programs: Record<'sea' | 'ship' | 'sky', WebGLProgram>;
+  private readonly programs: Record<'sea' | 'ship' | 'sky' | 'rain', WebGLProgram>;
   private readonly places = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   private readonly grid: WebGLBuffer;
   private readonly gridOrder: WebGLBuffer;
   private readonly gridCount: number;
   private readonly hull: WebGLBuffer;
   private readonly hullCount: number;
+  private readonly markCount: number;
   private readonly screen: WebGLBuffer;
   private readonly wake: WebGLTexture;
   private wakeShown: ShipWater['wake'] | null = null;
@@ -267,7 +400,7 @@ export class SeaScene {
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('kein WebGL');
     this.gl = gl;
-    this.programs = { sea: this.program(SEA_VERTEX, SEA_FRAGMENT), ship: this.program(SHIP_VERTEX, SHIP_FRAGMENT), sky: this.program(SKY_VERTEX, SKY_FRAGMENT) };
+    this.programs = { sea: this.program(SEA_VERTEX, SEA_FRAGMENT), ship: this.program(SHIP_VERTEX, SHIP_FRAGMENT), sky: this.program(SCREEN_VERTEX, SKY_FRAGMENT), rain: this.program(SCREEN_VERTEX, RAIN_FRAGMENT) };
     const corners: number[] = [];
     const order: number[] = [];
     for (let r = 0; r <= DEEP; r++) for (let a = 0; a <= ACROSS; a++) corners.push(a / ACROSS, r / DEEP);
@@ -280,9 +413,10 @@ export class SeaScene {
     this.grid = this.buffer(gl.ARRAY_BUFFER, new Float32Array(corners));
     this.gridOrder = this.buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(order));
     this.gridCount = order.length;
-    const mesh = shipMesh();
+    const { mesh, ship } = shipMesh();
     this.hull = this.buffer(gl.ARRAY_BUFFER, mesh);
-    this.hullCount = mesh.length / 9;
+    this.hullCount = ship;
+    this.markCount = mesh.length / 9 - ship;
     this.screen = this.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
     this.wake = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.wake);
@@ -290,8 +424,8 @@ export class SeaScene {
     for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, what, how);
   }
 
-  /** `water` fehlt, solange das Schiff nur schwimmt. */
-  draw(sea: Sea, time: number, width: number, height: number, view3d: View = NEAR, water?: ShipWater): void {
+  /** `water` fehlt, solange das Schiff nur schwimmt. `flash` ist ein Blitz in den Wolken, 0 bis 1. */
+  draw(sea: Sea, air: Air, time: number, width: number, height: number, view3d: View = NEAR, water?: ShipWater, flash = 0): void {
     const { gl, canvas } = this;
     if (water && this.wakeShown !== water.wake) {
       gl.bindTexture(gl.TEXTURE_2D, this.wake);
@@ -312,7 +446,7 @@ export class SeaScene {
     const x = Math.cos(COURSE + view3d.around) * away;
     const z = Math.sin(COURSE + view3d.around) * away;
     const eye: Vec = [x, Math.max(view3d.up, levelAt(sea, x, z, time) + 5, sea.height * 1.25), z];
-    const front = unit([Math.cos(COURSE) * view3d.ahead - eye[0], 2.6 - eye[1], Math.sin(COURSE) * view3d.ahead - eye[2]]);
+    const front = unit([Math.cos(COURSE) * view3d.ahead - eye[0], (view3d.aim ?? 2.6) - eye[1], Math.sin(COURSE) * view3d.ahead - eye[2]]);
     const right = unit(cross(front, [0, 1, 0]));
     const up = cross(right, front);
     const tan = Math.tan(0.36);
@@ -332,16 +466,29 @@ export class SeaScene {
       gl.uniform1f(this.place(program, 'chop'), sea.chop);
       gl.uniform1f(this.place(program, 'foam'), sea.foam);
       gl.uniform1f(this.place(program, 'time'), time % 1000);
-      gl.uniform1f(this.place(program, 'storm'), smooth(6, 12, sea.wind));
+      for (const name of ['low', 'high', 'glow', 'toLight', 'direct', 'fill', 'gain'] as const) gl.uniform3fv(this.place(program, name), air[name]);
+      gl.uniform3fv(this.place(program, 'sun'), air.sky.sun);
+      gl.uniform3fv(this.place(program, 'moon'), air.sky.moon);
+      gl.uniform4f(this.place(program, 'state'), air.night * (1 - Math.max(air.weather.fog, 0.6 * air.weather.haze)), air.gray, air.night * smooth(0.1, 0.4, air.sky.moonLight) * (1 - air.gray), flash);
+      // Bei der Sichtweite ist noch ein Fünfzigstel zu sehen, wie im Plugin
+      gl.uniform4f(this.place(program, 'air'), 3.9 / (air.hazeSight * 1000), 3.9 / (air.fogSight * 1000), air.mist > 0.02 ? 0.016 * air.mist : 0, air.mistHigh);
+      gl.uniform2f(this.place(program, 'grade'), air.saturation, air.contrast);
       gl.uniform2f(this.place(program, 'blow'), Math.cos(sea.direction), Math.sin(sea.direction));
       gl.uniform3fv(this.place(program, 'eye'), eye);
       gl.uniformMatrix4fv(this.place(program, 'view'), false, view);
     };
-    const { sky, sea: surface, ship } = this.programs;
+    const { sky, sea: surface, ship, rain } = this.programs;
 
     use(sky);
     this.attribute(sky, this.screen, 'p', 2, 0, 0);
-    gl.uniform2f(this.place(sky, 'tilt'), -front[1] / Math.hypot(front[0], front[2]) / tan, tan);
+    gl.uniform3fv(this.place(sky, 'front'), front);
+    gl.uniform3fv(this.place(sky, 'right'), right);
+    gl.uniform3fv(this.place(sky, 'up'), up);
+    gl.uniform2f(this.place(sky, 'lens'), tan * ratio, tan);
+    gl.uniform2f(this.place(sky, 'clouds'), air.weather.clouds, air.weather.kind);
+    gl.uniform3fv(this.place(sky, 'cloudLight'), air.cloudLight);
+    gl.uniform3fv(this.place(sky, 'cloudDark'), air.cloudDark);
+    gl.uniform1f(this.place(sky, 'coast'), air.coast ? 1 : 0);
     gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true);
@@ -379,6 +526,27 @@ export class SeaScene {
     this.attribute(ship, this.hull, 'normal', 3, 36, 12);
     this.attribute(ship, this.hull, 'paint', 3, 36, 24);
     gl.drawArrays(gl.TRIANGLES, 0, this.hullCount);
+    if (air.coast) {
+      const back = Math.atan2(front[2], front[0]);
+      for (const [far, beside] of MARKS) {
+        const at: Vec = [Math.cos(back) * far - Math.sin(back) * beside, 0, Math.sin(back) * far + Math.cos(back) * beside];
+        gl.uniformMatrix4fv(this.place(ship, 'body'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at[0], levelAt(sea, at[0], at[2], time), at[2], 1]);
+        gl.drawArrays(gl.TRIANGLES, this.hullCount, this.markCount);
+      }
+    }
+
+    const { rain: drops, snow } = air.weather;
+    if (Math.max(drops, snow) > 0.02) {
+      use(rain);
+      this.attribute(rain, this.screen, 'p', 2, 0, 0);
+      const across = Math.cos(sea.direction) * right[0] + Math.sin(sea.direction) * right[2];
+      gl.uniform4f(this.place(rain, 'wet'), drops, snow, limit(across * sea.wind * 0.055, -1.2, 1.2), ratio);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.DEPTH_TEST);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+    }
   }
 
   /** Gibt den Speicher der Grafikkarte sofort frei. Danach lässt sich nichts mehr zeichnen. */

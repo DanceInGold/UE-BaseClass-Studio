@@ -170,9 +170,11 @@ private:
 	TArray<FNamedOverride> Overrides;
 	BcsLiving::FWeather Weather;
 	BcsLiving::FWeather WeatherTarget;
+	/** The same before the values of the system change it. */
+	BcsLiving::FWeather WeatherAsIs;
 	double NextWeather = 0.0;
 	double Wetness = 0.0;
 	double SnowCover = 0.0;
 
-	BcsLiving::FWeather FindTarget() const;
+	void FindTarget();
 };

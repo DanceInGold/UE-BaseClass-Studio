@@ -33,13 +33,14 @@ TConstArrayView<UBcsLivingWeather::FWeatherName> UBcsLivingWeather::GetWeatherNa
 	return MakeArrayView(BcsLivingWeatherParts::Names);
 }
 
-BcsLiving::FWeather UBcsLivingWeather::FindTarget() const
+void UBcsLivingWeather::FindTarget()
 {
 	const ABcsLivingWorldActor* Living = GetLivingWorld();
 	if (!Living || !IsSystemOn())
 	{
 		// Calm and friendly, so that sea and clouds still have something to follow
-		return BcsLiving::FWeather();
+		WeatherTarget = WeatherAsIs = BcsLiving::FWeather();
+		return;
 	}
 	const UBcsLivingSky* Sky = Living->GetSkySystem();
 	const BcsLiving::FWeather Own = BcsLiving::ComputeWeather(Sky->GetUnixTime(), Living->GetShipLatitude(), Living->GetShipLongitude(), Sky->GetSky().SolarHour);
@@ -61,7 +62,8 @@ BcsLiving::FWeather UBcsLivingWeather::FindTarget() const
 	Scale.Wind = WindAmount;
 	Scale.Fog = FogAmount;
 	Scale.Thunder = ThunderAmount;
-	return BcsLiving::ScaleWeather(Wanted, Scale);
+	WeatherAsIs = Wanted;
+	WeatherTarget = BcsLiving::ScaleWeather(Wanted, Scale);
 }
 
 void UBcsLivingWeather::StartWeather()
@@ -71,7 +73,8 @@ void UBcsLivingWeather::StartWeather()
 
 void UBcsLivingWeather::SkipBlend()
 {
-	Weather = WeatherTarget = FindTarget();
+	FindTarget();
+	Weather = WeatherTarget;
 }
 
 void UBcsLivingWeather::ApplySwitch()
@@ -133,7 +136,7 @@ void UBcsLivingWeather::UpdateWeather(float DeltaSeconds)
 	if (Now >= NextWeather)
 	{
 		NextWeather = Now + 1.0;
-		WeatherTarget = FindTarget();
+		FindTarget();
 	}
 	Weather = BcsLiving::MixWeather(Weather, WeatherTarget, 1.0 - FMath::Exp(-DeltaSeconds / FMath::Max(WeatherBlendTime * 0.4, 0.05)));
 	Wetness = FMath::Clamp(Wetness + DeltaSeconds * (Weather.Rain > 0.05 ? 0.06 * Weather.Rain : -0.008), 0.0, 1.0);
@@ -152,17 +155,18 @@ FString UBcsLivingWeather::GetSystemLabel() const
 
 double UBcsLivingWeather::GetNumber(const FString& Name) const
 {
+	// What the weather brings before the values change it. Rain that somebody has set to 0 is no missing rain
 	if (Name == TEXT("Wet"))
 	{
-		return FMath::Max(WeatherTarget.Rain, WeatherTarget.Snow);
+		return FMath::Max(WeatherAsIs.Rain, WeatherAsIs.Snow);
 	}
 	if (Name == TEXT("Misty"))
 	{
-		return WeatherTarget.Fog;
+		return WeatherAsIs.Fog;
 	}
 	if (Name == TEXT("Stormy"))
 	{
-		return WeatherTarget.Thunder;
+		return WeatherAsIs.Thunder;
 	}
 	return Super::GetNumber(Name);
 }

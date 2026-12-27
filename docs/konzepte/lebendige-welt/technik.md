@@ -8,9 +8,9 @@
 
 ```mermaid
 flowchart LR
-    ACTOR[Grundlage: BcsLivingWorldActor<br/>Ort, Uhr, Schiff, Kamera,<br/>Küste, Boden, Modelle] --> MEER[Komponente Sea]
-    ACTOR --> REST[Weitere Systeme,<br/>noch Teil des Actors]
-    TEXT[Resources/settings/sea.json<br/>Namen, Grenzen, Texte] --> UNREAL[Hinweise in Unreal,<br/>F10 und Log]
+    ACTOR[Grundlage: BcsLivingWorldActor<br/>Ort, Uhr, Schiff, Kamera,<br/>Küste, Boden, Modelle] --> MEER[Komponenten Sky, Weather,<br/>Air, Sea, ShipWater]
+    ACTOR --> REST[Orte, Wälder und Tiere,<br/>noch Teil des Actors]
+    TEXT[Resources/settings/*.json<br/>Namen, Grenzen, Texte] --> UNREAL[Hinweise in Unreal,<br/>F10 und Log]
     TEXT --> APP[Seite in der App]
     TEXT --> DOKU[Tabellen der Anleitung]
     MEER --- TEXT
@@ -111,7 +111,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSea`, `BcsLivingShipWater`, `LivingSky`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingNinjaRain`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingLand`, `LivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`. Dazu `LivingDebug`, `LivingShots` |
 | dort: `LivingMath.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Stadtplan, Wald |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |

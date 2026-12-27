@@ -58,7 +58,7 @@
           "text": "Sonne am höchsten"
         },
         {
-          "value": 22,
+          "value": 21.5,
           "name": "Nacht",
           "text": "Mond und Sterne"
         }
@@ -127,17 +127,17 @@
         {
           "value": 1,
           "name": "Winter",
-          "text": "flache Sonne"
+          "text": "abends um 19 Uhr schon dunkel"
         },
         {
           "value": 80,
           "name": "Frühling",
-          "text": "Tag und Nacht gleich lang"
+          "text": "gerade dunkel geworden"
         },
         {
           "value": 172,
           "name": "Sommer",
-          "text": "hohe Sonne"
+          "text": "abends noch hell"
         }
       ]
     }

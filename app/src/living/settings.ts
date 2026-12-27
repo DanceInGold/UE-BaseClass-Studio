@@ -1,5 +1,8 @@
+import air from '../../../plugin/BcsLivingWorld/Resources/settings/air.json';
 import sea from '../../../plugin/BcsLivingWorld/Resources/settings/sea.json';
 import shipWater from '../../../plugin/BcsLivingWorld/Resources/settings/ship-water.json';
+import sky from '../../../plugin/BcsLivingWorld/Resources/settings/sky.json';
+import weather from '../../../plugin/BcsLivingWorld/Resources/settings/weather.json';
 
 /** Beschreibung eines Werts, dieselbe Datei wie für Unreal und die Anleitung (scripts/living-world/settings.mjs). */
 export interface LivingSetting {
@@ -35,6 +38,9 @@ export interface LivingSystem {
 
 export type LivingValues = Record<string, number | boolean>;
 
+export const SKY = sky as LivingSystem;
+export const WEATHER = weather as LivingSystem;
+export const AIR = air as LivingSystem;
 export const SEA = sea as LivingSystem;
 export const SHIP_WATER = shipWater as LivingSystem;
 

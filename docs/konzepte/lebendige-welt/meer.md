@@ -177,7 +177,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 
 | Befehl | Zeigt |
 |---|---|
-| `bcs.LivingWorld.Weather Storm` | Hohe Wellen auf offener See, vor der Küste deutlich weniger |
+| `bcs.Weather.Kind Storm` | Hohe Wellen auf offener See, vor der Küste deutlich weniger |
 | `bcs.Sea.Enable <0\|1>` | Nur das Meer aus oder an |
 | `bcs.Sea.WaveScale <0-3>` | Wellen größer oder kleiner, 0 ist spiegelglatt bis auf die kleinen Wellen |
 | `bcs.Sea.Foam <0-1>` | Schaumkronen und Brandung |

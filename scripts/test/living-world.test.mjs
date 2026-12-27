@@ -181,12 +181,12 @@ test('Sonne, Wetter, Wellen und Städte rechnen richtig (C++ ohne Unreal)', { sk
   const result = spawnSync(binary, { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
 
-  // Dieselben Zahlen prüft app/src/living/seaWaves.test.ts und shipWater.test.ts gegen die Rechnung der App
-  for (const [name, file] of [['seas', 'seaWaves'], ['ships', 'shipWater']]) {
+  // Dieselben Zahlen prüft app/src/living/seaWaves.test.ts, shipWater.test.ts und weather.test.ts gegen die Rechnung der App
+  for (const [name, file] of [['seas', 'seaWaves'], ['ships', 'shipWater'], ['weathers', 'weather']]) {
     const now = JSON.parse(spawnSync(binary, [name], { encoding: 'utf8' }).stdout);
     const known = JSON.parse(readFileSync(join(root, 'app', 'src', 'living', `${file}.fixture.json`), 'utf8'));
     assert.equal(now.length, known.length);
-    now.forEach((row, i) => { for (const key in row) [row[key]].flat().forEach((n, k) => assert.ok(Math.abs(n - [known[i][key]].flat()[k]) < 1e-3, `${JSON.stringify(row)} statt ${JSON.stringify(known[i])}`)); });
+    now.forEach((row, i) => { for (const key in row) [row[key]].flat().forEach((n, k) => assert.ok(typeof n === 'string' ? n === known[i][key] : Math.abs(n - [known[i][key]].flat()[k]) < 1e-3, `${JSON.stringify(row)} statt ${JSON.stringify(known[i])}`)); });
   }
 });
 

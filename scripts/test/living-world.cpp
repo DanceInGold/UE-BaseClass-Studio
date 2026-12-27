@@ -58,10 +58,43 @@ static int PrintShips()
 	return 0;
 }
 
+/** Zahlen für die App: app/src/living/weather.ts, siehe weather.fixture.json. Bis zur neunten Zeile der Himmel, danach das Wetter. */
+static int PrintWeathers()
+{
+	std::printf("[");
+	for (const double Day : { 1.0, 121.0, 250.0 })
+	{
+		for (const double Latitude : { -20.0, 15.0, 54.0 })
+		{
+			const FSky Sky = ComputeSky(1767268800.0 + Day * 86400.0 + Latitude * 1000.0, Latitude, 10.0);
+			std::printf("%s\n  { \"day\": %g, \"latitude\": %g, \"sky\": [%.5f, %.5f, %.5f, %.5f, %.5f, %.5f] }", Day > 1.0 || Latitude > -20.0 ? "," : "", Day, Latitude, Sky.SunHeight, Sky.MoonHeight, Sky.MoonLight, Sky.SolarHour, Sky.Sun.X, Sky.Sun.Y);
+		}
+	}
+	for (int Kind = 1; Kind < static_cast<int>(EWeatherPreset::Count); ++Kind)
+	{
+		for (const double Clouds : { -0.5, 0.0, 0.3 })
+		{
+			FWeatherScale Scale;
+			Scale.Clouds = Clouds;
+			Scale.Rain = Scale.Fog = 0.5;
+			Scale.Wind = 2.0;
+			Scale.Thunder = 3.0;
+			const FWeather W = ScaleWeather(PresetWeather(static_cast<EWeatherPreset>(Kind), FWeather()), Scale);
+			std::printf(",\n  { \"kind\": \"%s\", \"clouds\": %g, \"weather\": [%.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f] }", PresetName(static_cast<EWeatherPreset>(Kind)), Clouds, W.Clouds, W.Kind, W.Rain, W.Snow, W.Fog, W.Haze, W.Thunder, W.Wind);
+		}
+	}
+	std::printf("\n]\n");
+	return 0;
+}
+
 int main(int ArgumentCount, char** Arguments)
 {
 	if (ArgumentCount > 1)
 	{
+		if (Arguments[1][0] == 'w')
+		{
+			return PrintWeathers();
+		}
 		return Arguments[1][0] == 's' && Arguments[1][1] == 'h' ? PrintShips() : PrintSeas();
 	}
 	// Höchststand der Sonne: 90 Grad minus Breite plus Neigung der Erdachse

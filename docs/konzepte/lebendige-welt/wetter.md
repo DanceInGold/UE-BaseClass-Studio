@@ -68,8 +68,8 @@ stateDiagram-v2
     Auto: Auto<br/>Wetter am Ort des Schiffs
     Fest: Feste Art<br/>zum Testen
     [*] --> Auto
-    Auto --> Fest: bcs.LivingWorld.Weather Storm
-    Fest --> Auto: bcs.LivingWorld.Weather Auto
+    Auto --> Fest: bcs.Weather.Kind Storm
+    Fest --> Auto: bcs.Weather.Kind Auto
 ```
 
 | Feste Art | Wolken | Wind | Dazu |
@@ -99,6 +99,32 @@ Das Wetter springt nie. Jeder Teil hat sein eigenes Tempo:
 
 ## Einstellen
 
+Ein eigenes System: die Komponente **Weather** am `BcsLivingWorldActor`. *System › Eingeschaltet* friert nichts ein, sondern gibt ruhiges, trockenes Wetter mit wenig Wolken.
+
+| Wo | Was man sieht |
+|---|---|
+| App, links *Lebendige Welt*, oben *Wetter* | Acht Arten von Wetter zu vier Tageszeiten, je drei Bilder zum Vergleichen, dazu Wind und Wellenhöhe in Zahlen |
+| Unreal, Details der Komponente | Deutsche Namen, beim Überfahren steht *Ändert sich mit* und *Bleibt gleich* |
+| Spiel, **F10** | Dieselben Regler, darunter gelb, warum ein Wert gerade nicht wirkt |
+
+**Mehr oder weniger Wolken** bei wolkigem Wetter:
+
+![Drei Bilder: Wolken -0,5, 0 und 0,5](bilder/wetter-wolken.jpg)
+
+**Regen und Schnee** bei Regen:
+
+![Drei Bilder: Regen 0,2, 1 und 2](bilder/wetter-regen.jpg)
+
+**Wind** bei wolkigem Wetter:
+
+![Drei Bilder: Wind 0,4, 1 und 1,8](bilder/wetter-wind.jpg)
+
+**Nebel** bei Nebel:
+
+![Drei Bilder: Nebel 0,2, 0,6 und 1](bilder/wetter-nebel.jpg)
+
+> Die Bilder zeigt die Vorschau der App. In Unreal sind Licht, Wolken und Wasser feiner.
+
 <!-- Werte weather: geschrieben von pnpm living-world:settings -->
 
 | Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
@@ -125,4 +151,48 @@ Das Wetter springt nie. Jeder Teil hat sein eigenes Tempo:
 
 <!-- Ende Werte weather -->
 
-**Im Code:** `BiomeAt`, `ClimateOf`, `ComputeWeather`, `PresetWeather` in `LivingMath.h`, `UpdateWeather` in `LivingSky.cpp`.
+## Verbinden mit anderen Systemen
+
+Eine Zone mit eigenem Wetter ruft `SetWeatherOverride` mit ihrem Namen auf. Je näher das Schiff kommt, desto größer das Gewicht, so gibt es keine sichtbare Grenze.
+
+```mermaid
+flowchart LR
+    ORT[Ort, Uhrzeit] --> WETTER[Wetter]
+    ZONE[Zone, Auftrag,<br/>eigene Klasse] -->|SetWeatherOverride<br/>Gewicht 0 bis 1| WETTER
+    MENUE[Menü, Spielstand] -->|SetWeather| WETTER
+    WETTER -->|Wind| MEER[Meer]
+    WETTER -->|Wolken, Regen,<br/>Nebel, Gewitter| LUFT[Wolken und Luft]
+    WETTER -->|GetWeatherState| ANDERE[Tiere, Klang,<br/>eigene Klassen]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class ORT,ZONE,MENUE e
+    class WETTER s
+    class MEER,LUFT,ANDERE a
+```
+
+| Funktion | Wofür |
+|---|---|
+| `SetWeather(…)`, `GetWeatherMode()` | Automatisch oder eine feste Art |
+| `SetWeatherOverride(Source, Override)` | Wetter einer Zone: Gewicht, Vorrang und die Art. Bei mehreren zählt der höhere Vorrang zuerst |
+| `ClearWeatherOverride(Source)` | Zone wieder wegnehmen |
+| `GetWeatherState()` | Alles in Zahlen: Wolken, Regen, Schnee, Nebel, Wind, Temperatur |
+| `SkipBlend()` | Sofort das neue Wetter, zum Beispiel nach dem Laden |
+| `LogSystem()` | Zustand, Werte und Hinweise ins Log |
+
+## Selbst ansehen
+
+Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
+
+| Befehl | Zeigt |
+|---|---|
+| `bcs.Weather.Kind Storm` | Feste Art, `Auto` geht zurück |
+| `bcs.Weather.Override 0.5 Fog` | Probiert eine Zone mit halbem Nebel aus, ohne Zahlen endet sie |
+| `bcs.Weather.Set WindAmount 1.8` | Dasselbe Wetter mit mehr Wind |
+| `bcs.Weather.Enable <0\|1>` | Nur dieses System aus oder an |
+| `bcs.Weather.Set <Name> <Zahl>` | Jeden Wert aus der Tabelle oben, ohne Namen eine Liste |
+| `bcs.Weather.List` | Zustand, Werte und Hinweise ins Log |
+| `bcs.Weather.Debug 1` | Zustand und Hinweise auf dem Bildschirm |
+
+**Im Code:** `BiomeAt`, `ClimateOf`, `ComputeWeather`, `PresetWeather`, `ScaleWeather` in `LivingMath.h`, `BcsLivingWeather`. Texte und Grenzen der Werte: `Resources/settings/weather.json`, danach `pnpm living-world:settings`.

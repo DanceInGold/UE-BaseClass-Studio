@@ -74,6 +74,33 @@ Die Karte speichert Orte, Helligkeit und Farbe statt eines Bildes. Darum bleiben
 
 ## Einstellen
 
+Ein eigenes System: die Komponente **Sky** am `BcsLivingWorldActor`. *System › Eingeschaltet* gibt dem Level sein eigenes Licht zurück. Die Uhr läuft weiter, denn Wetter und Tiere fragen danach.
+
+| Wo | Was man sieht |
+|---|---|
+| App, links *Lebendige Welt*, oben *Himmel* | Laufender Himmel an drei Orten der Erde, Blick in vier Richtungen, je drei Bilder zum Vergleichen |
+| Unreal, Details der Komponente | Deutsche Namen, beim Überfahren steht *Ändert sich mit* und *Bleibt gleich* |
+| Spiel, **F10** | Dieselben Regler, darunter gelb, warum ein Wert gerade nicht wirkt |
+
+**Uhrzeit beim Start** an der Nordsee am 1. Mai:
+
+![Drei Bilder: 6, 12 und 21,5 Uhr](bilder/himmel-uhrzeit.jpg)
+
+**Licht in der Nacht** um 23 Uhr bei Vollmond:
+
+![Drei Bilder: Licht in der Nacht 0,3, 1 und 4](bilder/himmel-nachtlicht.jpg)
+
+<details>
+<summary>Bilder zu den Feinheiten</summary>
+
+**Tag im Jahr beim Start** immer um 19 Uhr:
+
+![Drei Bilder: 1. Januar, 21. März und 21. Juni](bilder/himmel-jahreszeit.jpg)
+
+</details>
+
+> Die Bilder zeigt die Vorschau der App. In Unreal sind Licht, Wolken und Wasser feiner.
+
 <!-- Werte sky: geschrieben von pnpm living-world:settings -->
 
 | Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
@@ -96,12 +123,45 @@ Die Karte speichert Orte, Helligkeit und Farbe statt eines Bildes. Darum bleiben
 
 <!-- Ende Werte sky -->
 
+## Verbinden mit anderen Systemen
+
+```mermaid
+flowchart LR
+    WELT[Weltsystem] -->|Breite, Länge| HIMMEL[Himmel]
+    MENUE[Menü, Spielstand] -->|SetHour,<br/>SetUnixTime| HIMMEL
+    HIMMEL -->|Sonnenhöhe| LUFT[Wolken und Luft]
+    HIMMEL -->|Uhrzeit| WETTER[Wetter, Tiere]
+    HIMMEL -->|GetHour,<br/>GetSunHeight| ANDERE[Lampen, Uhren,<br/>eigene Klassen]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class WELT,MENUE e
+    class HIMMEL s
+    class LUFT,WETTER,ANDERE a
+```
+
+| Funktion | Wofür |
+|---|---|
+| `SetHour(Hour)`, `GetHour()` | Uhrzeit nach der Sonne am Ort, 0 bis 24 |
+| `GetSunHeight()` | Höhe der Sonne in Grad, unter 0 ist sie untergegangen |
+| `GetUnixTime()`, `SetUnixTime(…)` | Datum und Uhrzeit in einer Zahl, zum Speichern und Laden |
+| `LogSystem()` | Zustand, Werte und Hinweise ins Log |
+
+`SetHour` und `GetHour` gibt es weiter auch direkt am Actor.
+
 ## Selbst ansehen
+
+Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 
 | Befehl | Zeigt |
 |---|---|
-| `bcs.LivingWorld.Time 6` | Uhrzeit setzen, nach der Sonne am Ort |
-| `bcs.LivingWorld.TimeSpeed 2000` | Ein Tag in 43 Sekunden |
+| `bcs.Sky.Time 6` | Uhrzeit setzen, nach der Sonne am Ort |
+| `bcs.Sky.Speed 2000` | Ein Tag in 43 Sekunden |
 | `bcs.LivingWorld.Region` | Liste der Orte, zum Beispiel weit im Norden |
+| `bcs.Sky.Enable <0\|1>` | Nur Sonne, Mond, Sterne und Himmelslicht aus oder an |
+| `bcs.Sky.Set <Name> <Zahl>` | Jeden Wert aus der Tabelle oben, ohne Namen eine Liste |
+| `bcs.Sky.List` | Zustand, Werte und Hinweise ins Log |
+| `bcs.Sky.Debug 1` | Zustand und Hinweise auf dem Bildschirm |
 
-**Im Code:** `ComputeSky` in `LivingMath.h`, `LivingSky.cpp`, `sky.hlsl`.
+**Im Code:** `ComputeSky` in `LivingMath.h`, `BcsLivingSky`, Shader `sky.hlsl`. Texte und Grenzen der Werte: `Resources/settings/sky.json`, danach `pnpm living-world:settings`.
