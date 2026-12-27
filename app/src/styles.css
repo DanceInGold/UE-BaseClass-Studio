@@ -527,6 +527,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .living-looks strong, .living-looks .muted { padding: 0 10px; }
 .living-profile { display: block; width: 100%; height: 170px; margin-top: 14px; }
 .living-wake { margin: 14px 0 0; }
+.living-sketch { display: block; width: 100%; border-radius: var(--radius); }
 .living-wake svg { display: block; width: 100%; overflow: hidden; }
 .living-wake text { font-size: 0.95px; text-anchor: end; fill: var(--muted); }
 .living-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }

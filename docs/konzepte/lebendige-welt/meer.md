@@ -122,7 +122,7 @@ Das Meer ist ein eigenes System: die Komponente **Sea** am `BcsLivingWorldActor`
 
 | Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
 |---|---|---|---|---|
-| **Wellenhöhe**<br/>`WaveScale` | 1 (0 bis 3) | Macht alle Wellen höher oder flacher. Wie viel Wind weht, bestimmt weiter das Wetter. | Wie stark dein Schiff schaukelt<br/>Boote am Kai, Delfine und Wal<br/>Die Schaumspur zerreißt bei hohen Wellen schneller | Bug- und Heckwelle (Schiff im Wasser)<br/>Wind, Regen und Wolken (Wetter) |
+| **Wellenhöhe**<br/>`WaveScale` | 2 (0 bis 3) | Macht alle Wellen höher oder flacher. Bei 1 so hoch, wie der Wind sie in Wirklichkeit macht. Wie viel Wind weht, bestimmt weiter das Wetter. | Wie stark dein Schiff schaukelt<br/>Boote am Kai, Delfine und Wal<br/>Die Schaumspur zerreißt bei hohen Wellen schneller | Bug- und Heckwelle (Schiff im Wasser)<br/>Wind, Regen und Wolken (Wetter) |
 | **Schaumkronen und Brandung**<br/>`FoamAmount` | 0,1 (0 bis 1) | Wie viel Weiß auf den Wellen und am Strand liegt. Bei 1 so viel, wie der Wind in Wirklichkeit macht. | Nur das Bild des Wassers | Schaum am Rumpf und hinter dem Heck (Schiff im Wasser)<br/>Höhe der Wellen und Auftrieb |
 
 **Feinheiten**
@@ -177,7 +177,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 
 | Befehl | Zeigt |
 |---|---|
-| `bcs.LivingWorld.Weather Storm` | Hohe Wellen auf offener See, vor der Küste deutlich weniger |
+| `bcs.Weather.Kind Storm` | Hohe Wellen auf offener See, vor der Küste deutlich weniger |
 | `bcs.Sea.Enable <0\|1>` | Nur das Meer aus oder an |
 | `bcs.Sea.WaveScale <0-3>` | Wellen größer oder kleiner, 0 ist spiegelglatt bis auf die kleinen Wellen |
 | `bcs.Sea.Foam <0-1>` | Schaumkronen und Brandung |

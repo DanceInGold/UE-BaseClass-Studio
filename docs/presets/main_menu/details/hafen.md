@@ -24,7 +24,7 @@ flowchart LR
 |---|---|
 | Wo genau? | längs am Kai, 1,5 m Abstand, so nah wie möglich am Schiff |
 | Welche Richtung? | der Bug zeigt zu der Seite, zu der er schon zeigte |
-| Schiff länger als der Kai? | es liegt mittig davor, wenn überall Wasser ist. Sonst bleibt es, wo es war |
+| Schiff länger als der Kai? | es liegt mittig davor. Ist es neben dem Kai zu flach, rückt es bis zu 30 m am Kai entlang oder bis zu 12 m weiter hinaus. Geht auch das nicht, bleibt es, wo es war |
 | Boote am Kai? | verschwinden, solange das Schiff dort liegt |
 
 ## Eigener Liegeplatz
@@ -37,7 +37,7 @@ Der nächste zählt, und er geht vor dem Kai der Städte.
 
 ## Flaches Wasser am Kai
 
-Am Kai ist das Wasser oft flacher als der Tiefgang. Ein Schiff, das das Menü dorthin setzt, fährt deshalb über den Grund hinweg, bis es wieder tiefes Wasser hat.
+Die Hafenstädte machen Kai und Zufahrt von selbst [tief genug](../../../konzepte/lebendige-welt/orte-und-haefen.md#tiefes-wasser-am-kai). Das Folgende hilft nur noch an eigenen Liegeplätzen und mit einem älteren Weltsystem: Ein Schiff, das das Menü dorthin setzt, fährt über flachen Grund hinweg, bis es wieder tiefes Wasser hat.
 
 | Frage | Antwort |
 |---|---|
@@ -54,4 +54,4 @@ Am Kai ist das Wasser oft flacher als der Tiefgang. Ein Schiff, das das Menü do
 | `bcs.MainMenu.List` | *berth found*, Entfernung, und ob Speichern das Schiff dorthin setzt |
 | `bcs.MainMenu.Dock` | Schiff steht am Liegeplatz, alle an Bord kommen mit |
 
-**Grenze:** Bei der Suche nach einem Kai wird nur Land geprüft, keine Wassertiefe. Passt ein Kai nicht zu deinem Schiff, setze einen eigenen Liegeplatz.
+**Grenze:** An einem eigenen Liegeplatz prüft niemand die Wassertiefe. Ist es dort zu flach, hilft [`SetDeepWater`](../../world/details/gelaende.md#tiefes-wasser-für-häfen) des Weltsystems.

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <queue>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -114,11 +115,24 @@ struct FBoatPlace
 	double Yaw = 0.0;
 };
 
+/** A rectangle at sea that has to be deep, in cm. Yaw in radians along its length. */
+struct FBasin
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Yaw = 0.0;
+	double HalfLength = 0.0;
+	double HalfWidth = 0.0;
+};
+
 struct FTownPlan
 {
 	std::vector<std::string> Names;
 	std::vector<FPart> Parts;
 	std::vector<FBoatPlace> Boats;
+	/** Water before the quay and on the way out to sea, as deep as FTownInput::HarbourDepth. */
+	std::vector<FBasin> Basins;
+	double HarbourDepth = 0.0;
 	int Houses = 0;
 	/** Cells of 5 m where nothing may grow. */
 	std::unordered_set<uint64_t> Taken;
@@ -127,6 +141,14 @@ struct FTownPlan
 	{
 		return (static_cast<uint64_t>(static_cast<uint32_t>(static_cast<int32_t>(std::floor(X / 500.0)))) << 32) | static_cast<uint32_t>(static_cast<int32_t>(std::floor(Y / 500.0)));
 	}
+};
+
+/** A circle where nothing may be built, in cm. */
+struct FFreeArea
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Radius = 0.0;
 };
 
 struct FTownInput
@@ -138,7 +160,21 @@ struct FTownInput
 	double Population = 1000.0;
 	bool bPort = false;
 	uint32_t Seed = 1;
+	std::vector<FFreeArea> KeepFree;
+	/** How deep the water in a harbour has to be, in cm. 0: as it is. */
+	double HarbourDepth = 0.0;
+	/** The ship that has to fit in. */
+	double ShipHalfLength = 7000.0;
+	double ShipHalfWidth = 1000.0;
 };
+
+/** This far from the shore the sea is deep enough by itself, also at a flat beach. Follows the ground of the world system (BcsTerrain::GroundAt) with a reserve. */
+inline double DeepFromShore(double Depth)
+{
+	constexpr double Slope = 0.035;
+	constexpr double Bend = 3150.0 / (60000.0 * 60000.0);
+	return std::min((std::sqrt(Slope * Slope + 4.0 * Bend * Depth) - Slope) / (2.0 * Bend) * 1.25, 55000.0);
+}
 
 /** Length of the town along the shore to each side, in cm. */
 inline double TownExtent(double Population)
@@ -148,6 +184,12 @@ inline double TownExtent(double Population)
 inline double TownDepth(double Population)
 {
 	return Limit(1500.0 * std::pow(std::max(Population, 60.0), 0.27), 4500.0, 58000.0);
+}
+
+/** How far a ship may move along a quay that is shorter than itself, until one end is flush with the quay. */
+inline double BerthShift(double HalfQuay, double ShipHalfLength)
+{
+	return std::clamp(ShipHalfLength - HalfQuay, 0.0, 3000.0);
 }
 
 class FTownPlanner
@@ -235,6 +277,18 @@ private:
 		return false;
 	}
 
+	bool IsKeptFree(double X, double Y) const
+	{
+		for (const FFreeArea& Area : Input.KeepFree)
+		{
+			if ((X - Area.X) * (X - Area.X) + (Y - Area.Y) * (Y - Area.Y) < Area.Radius * Area.Radius)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Is a rectangle free, dry and level? OutHigh and OutLow are its highest and lowest ground. */
 	bool Fits(double X, double Y, double Yaw, double HalfX, double HalfY, double Steepest, double Driest, double& OutHigh, double& OutLow) const
 	{
@@ -249,7 +303,7 @@ private:
 				const double LX = Mix(-HalfX, HalfX, static_cast<double>(I) / NX), LY = Mix(-HalfY, HalfY, static_cast<double>(J) / NY);
 				const double PX = X + LX * C - LY * S, PY = Y + LX * S + LY * C;
 				double H = 0.0, Shore = 0.0;
-				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
+				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || IsKeptFree(PX, PY) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
 				{
 					return false;
 				}
@@ -529,6 +583,10 @@ private:
 			for (double Out = -6000.0; Out <= 9000.0; Out += 300.0)
 			{
 				double H = 0.0, Shore = 0.0;
+				if (IsKeptFree(CX + SX * Out, CY + SY * Out))
+				{
+					return false;
+				}
 				if (Ground.Read(CX + SX * Out, CY + SY * Out, H, Shore) && Shore < -1300.0)
 				{
 					OutFront = Out;
@@ -581,6 +639,7 @@ private:
 		}
 		const FFrame Middle = Place((First + Last) * 600.0, -3000.0);
 		Take(Middle.X, Middle.Y, Yaw, 3600.0, Count * 600.0 + 200.0);
+		DigHarbour((First + Last) * 600.0, Front, Count * 600.0, Yaw);
 
 		// What stands on it, from the water to the land
 		for (int Index = First; Index <= Last; ++Index)
@@ -643,6 +702,132 @@ private:
 		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
 	}
 
+	/** The water before the quay, and from there the shortest good way to the edge of the ground around the town. Asks only for the distance to the shore: the depth changes as soon as this is dug. */
+	void DigHarbour(double Along, double Front, double HalfQuay, double Yaw)
+	{
+		Plan.HarbourDepth = Input.HarbourDepth;
+		if (Input.HarbourDepth <= 0.0)
+		{
+			return;
+		}
+		const double SX = std::cos(Yaw), SY = std::sin(Yaw);
+		// Room to come alongside, a little below the quay as well so its foot stands in deep water
+		const double Out = std::max(8000.0, Input.ShipHalfWidth * 8.0);
+		constexpr double Below = 1000.0;
+		const double MiddleX = StartX - SY * Along + SX * (Front + (Out - Below) * 0.5), MiddleY = StartY + SX * Along + SY * (Front + (Out - Below) * 0.5);
+		Plan.Basins.push_back({ MiddleX, MiddleY, Yaw, (Out + Below) * 0.5, std::max(HalfQuay, Input.ShipHalfLength) + BerthShift(HalfQuay, Input.ShipHalfLength) + 1500.0 });
+
+		// Where a ship fits, and how much a cell costs: narrow places are avoided
+		const int Count = Ground.CountX * Ground.CountY;
+		const double Clear = Input.ShipHalfWidth + 500.0;
+		const double Deep = DeepFromShore(Input.HarbourDepth);
+		const auto ShoreAt = [this](int Cell) { return static_cast<double>(Ground.Shore[static_cast<size_t>(Cell)]); };
+		const auto PlaceOf = [this](int Cell) { return FFreeArea{ Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step, 0.0 }; };
+		int First = -1;
+		for (double Way = Out * 0.5; Way <= 30000.0 && First < 0; Way += Ground.Step)
+		{
+			const int IX = static_cast<int>(std::lround((StartX - SY * Along + SX * (Front + Way) - Ground.MinX) / Ground.Step));
+			const int IY = static_cast<int>(std::lround((StartY + SX * Along + SY * (Front + Way) - Ground.MinY) / Ground.Step));
+			if (IX < 0 || IY < 0 || IX >= Ground.CountX || IY >= Ground.CountY)
+			{
+				return;
+			}
+			First = ShoreAt(IY * Ground.CountX + IX) < -Clear ? IY * Ground.CountX + IX : -1;
+		}
+		if (First < 0)
+		{
+			return;
+		}
+		std::vector<double> Cost(static_cast<size_t>(Count), 1.0e18);
+		std::vector<int> From(static_cast<size_t>(Count), -1);
+		using FStep = std::pair<double, int>;
+		std::priority_queue<FStep, std::vector<FStep>, std::greater<FStep>> Open;
+		Cost[static_cast<size_t>(First)] = 0.0;
+		Open.push({ 0.0, First });
+		int Last = -1;
+		while (!Open.empty() && Last < 0)
+		{
+			const auto [Paid, Cell] = Open.top();
+			Open.pop();
+			if (Paid > Cost[static_cast<size_t>(Cell)])
+			{
+				continue;
+			}
+			const int IX = Cell % Ground.CountX, IY = Cell / Ground.CountX;
+			if (IX == 0 || IY == 0 || IX == Ground.CountX - 1 || IY == Ground.CountY - 1)
+			{
+				Last = Cell;
+				break;
+			}
+			for (int Turn = 0; Turn < 9; ++Turn)
+			{
+				const int Next = Cell + Turn % 3 - 1 + (Turn / 3 - 1) * Ground.CountX;
+				const double Off = -ShoreAt(Next);
+				if (Turn == 4 || Off <= Clear)
+				{
+					continue;
+				}
+				const double Price = Paid + (Turn % 2 ? 1.0 : 1.4142) * (1.0 + 6.0 * std::max(1.0 - Off / Deep, 0.0));
+				if (Price < Cost[static_cast<size_t>(Next)])
+				{
+					Cost[static_cast<size_t>(Next)] = Price;
+					From[static_cast<size_t>(Next)] = Cell;
+					Open.push({ Price, Next });
+				}
+			}
+		}
+		if (Last < 0)
+		{
+			// A lake or a map that ends here. The quay is deep in any case
+			return;
+		}
+		std::vector<int> Way;
+		for (int Cell = Last; Cell >= 0; Cell = From[static_cast<size_t>(Cell)])
+		{
+			Way.push_back(Cell);
+		}
+		std::reverse(Way.begin(), Way.end());
+		// Straight pieces that stay near the way
+		const double HalfWidth = std::max(3000.0, Input.ShipHalfWidth * 3.0);
+		for (size_t Begin = 0; Begin + 1 < Way.size();)
+		{
+			const FFreeArea A = PlaceOf(Way[Begin]);
+			size_t End = Begin + 1;
+			for (size_t Try = Begin + 2; Try < Way.size(); ++Try)
+			{
+				const FFreeArea B = PlaceOf(Way[Try]);
+				const double Length = std::hypot(B.X - A.X, B.Y - A.Y);
+				bool bNear = Length > 0.0;
+				for (size_t Between = Begin + 1; Between < Try && bNear; ++Between)
+				{
+					const FFreeArea P = PlaceOf(Way[Between]);
+					bNear = std::fabs((P.X - A.X) * (B.Y - A.Y) - (P.Y - A.Y) * (B.X - A.X)) / Length < HalfWidth * 0.35;
+				}
+				if (!bNear)
+				{
+					break;
+				}
+				End = Try;
+			}
+			// Only where the sea is not deep anyway
+			size_t Shallow = End + 1, ShallowEnd = Begin;
+			for (size_t At = Begin; At <= End; ++At)
+			{
+				if (-ShoreAt(Way[At]) < Deep + HalfWidth)
+				{
+					Shallow = std::min(Shallow, At);
+					ShallowEnd = At;
+				}
+			}
+			if (Shallow < ShallowEnd)
+			{
+				const FFreeArea C = PlaceOf(Way[Shallow]), D = PlaceOf(Way[ShallowEnd]);
+				Plan.Basins.push_back({ (C.X + D.X) * 0.5, (C.Y + D.Y) * 0.5, std::atan2(D.Y - C.Y, D.X - C.X), std::hypot(D.X - C.X, D.Y - C.Y) * 0.5 + HalfWidth, HalfWidth });
+			}
+			Begin = End;
+		}
+	}
+
 	/** Lamps, piers and boats along the water. */
 	void BuildShoreline(double Extent)
 	{
@@ -657,14 +842,14 @@ private:
 				{
 					return;
 				}
-				if (FindShore(StartX - NY * Along * Side, StartY + NX * Along * Side, 1750.0, X, Y) && Inland(X, Y, NX, NY) && Ground.Read(X, Y, H, Shore) && H > 60.0 && H < 1500.0)
+				if (FindShore(StartX - NY * Along * Side, StartY + NX * Along * Side, 1750.0, X, Y) && Inland(X, Y, NX, NY) && Ground.Read(X, Y, H, Shore) && H > 60.0 && H < 1500.0 && !IsKeptFree(X, Y))
 				{
 					Put(Frame(X, Y, H, std::atan2(-NY, -NX)), "SM_LW_Lamp", 0.0, 0.0, 0.0);
 				}
 				if (Piers < 5 && Random() < (Input.Population < 20000.0 ? 0.4 : 0.15) && FindShore(X, Y, 100.0, X, Y) && Inland(X, Y, NX, NY))
 				{
 					double End = 0.0;
-					if (!Ground.Read(X + NX * 900.0, Y + NY * 900.0, End, Shore) || End > 420.0)
+					if (!Ground.Read(X + NX * 900.0, Y + NY * 900.0, End, Shore) || End > 420.0 || IsKeptFree(X, Y) || IsKeptFree(X - NX * 4800.0, Y - NY * 4800.0))
 					{
 						continue;
 					}
@@ -783,6 +968,10 @@ struct FScatterInput
 	EBiome Biome = EBiome::Temperate;
 	EPlantTier Tier = EPlantTier::Near;
 	double Density = 1.0;
+	/** How much of the land is forest: 0 none, 1 as in nature, 2 nearly everything. */
+	double Forest = 1.0;
+	/** Times the size of trees. */
+	double Size = 1.0;
 	bool bGrass = false;
 	/** Cells of 5 m that belong to towns. */
 	std::function<bool(double, double)> IsTaken;
@@ -902,14 +1091,14 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 					double Chance = 0.0;
 					if (Layer.Kind == 0 || Layer.Kind == 3)
 					{
-						const double Closed = Smooth(0.2, 0.55, Forest + (Grove - 0.5) * 0.7) * Plants.Forest;
+						const double Closed = Smooth(0.2, 0.55, Forest + (Grove - 0.5) * 0.7 + std::max(In.Forest - 1.0, 0.0) * 0.4) * Plants.Forest;
 						Chance = std::max(Closed, Plants.Open * Smooth(0.35, 0.7, Grove) * (Layer.Kind == 3 ? 0.3 : 1.0));
 						// Palms grow down to the beach
 						if (In.Biome == EBiome::Atoll || In.Biome == EBiome::Rainforest)
 						{
 							Chance = std::max(Chance, 0.4 * Smooth(140.0, 30.0, Shore));
 						}
-						Chance *= (1.0 - Smooth(Plants.TreeLine * 0.75, Plants.TreeLine, Z / 100.0)) * (1.0 - Snow * 0.6);
+						Chance *= (1.0 - Smooth(Plants.TreeLine * 0.75, Plants.TreeLine, Z / 100.0)) * (1.0 - Snow * 0.6) * Limit(In.Forest);
 					}
 					else if (Layer.Kind == 1)
 					{
@@ -933,7 +1122,7 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 					if (Layer.Kind == 3)
 					{
 						Plant.Mesh = MeshIndex(Plants.Far);
-						Plant.Scale = static_cast<float>(Mix(0.8, 1.25, Size) * Root);
+						Plant.Scale = static_cast<float>(Mix(0.8, 1.25, Size) * Root * In.Size);
 					}
 					else
 					{
@@ -944,7 +1133,7 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 						}
 						Plant.Mesh = MeshIndex(Kind->Mesh);
 						// Lower towards the sea, where the wind blows
-						Plant.Scale = static_cast<float>(Mix(Kind->MinScale, Kind->MaxScale, Size) * Mix(0.72, 1.0, Smooth(20.0, 160.0, Shore)));
+						Plant.Scale = static_cast<float>(Mix(Kind->MinScale, Kind->MaxScale, Size) * Mix(0.72, 1.0, Smooth(20.0, 160.0, Shore)) * (Layer.Kind == 0 ? In.Size : 1.0));
 					}
 					Plant.X = static_cast<float>(PX);
 					Plant.Y = static_cast<float>(PY);
@@ -960,7 +1149,8 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 
 /**
  * A place at the quay of a town for a ship of this size: alongside, a little off the wall, as near as possible to X, Y and
- * with the bow to the side it points to already. IsWater says whether the hull floats at a place.
+ * with the bow to the side it points to already. IsWater says whether the hull floats at a place. A ship longer than the quay
+ * may meet the shore beside it: then it lies a little further along or further off.
  */
 inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading, double HalfLength, double HalfWidth, const std::function<bool(double, double)>& IsWater, double& OutX, double& OutY, double& OutYaw)
 {
@@ -1000,31 +1190,33 @@ inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading,
 	}
 	const double Middle = (First + Last) * 0.5;
 	const double Room = std::max((Last - First) * 0.5 - HalfLength, 0.0);
+	const double Beyond = BerthShift((Last - First) * 0.5, HalfLength);
 	const double Wanted = std::clamp(X * WallX + Y * WallY, Middle - Room, Middle + Room);
-	const double Off = Front + Gap + HalfWidth;
 	OutYaw = std::cos(Heading) * WallX + std::sin(Heading) * WallY >= 0.0 ? std::atan2(WallY, WallX) : std::atan2(-WallY, -WallX);
-	for (double Step = 0.0; Step <= Room * 2.0 + 1.0; Step += HalfPart)
+	const double Reach = Room + Beyond;
+	const double Shift = Beyond > 0.0 ? 300.0 : HalfPart;
+	for (double Further = 0.0; Further <= (Beyond > 0.0 ? 1200.0 : 0.0); Further += 300.0)
 	{
-		for (const double Along : { Wanted + Step, Wanted - Step })
+		const double Off = Front + Gap + HalfWidth + Further;
+		for (double Step = 0.0; Step < Reach * 2.0 + Shift; Step += Shift)
 		{
-			if (Along < Middle - Room - 1.0 || Along > Middle + Room + 1.0)
+			for (const double Along : { std::min(Wanted + Step, Middle + Reach), std::max(Wanted - Step, Middle - Reach) })
 			{
-				continue;
-			}
-			bool bFree = true;
-			for (int Part = -4; Part <= 4 && bFree; ++Part)
-			{
-				for (const double Side : { -HalfWidth, HalfWidth })
+				bool bFree = true;
+				for (int Part = -4; Part <= 4 && bFree; ++Part)
 				{
-					const double A = Along + HalfLength * Part / 4.0, B = Off + Side;
-					bFree = bFree && IsWater(WallX * A + SeaX * B, WallY * A + SeaY * B);
+					for (const double Side : { -HalfWidth, HalfWidth })
+					{
+						const double A = Along + HalfLength * Part / 4.0, B = Off + Side;
+						bFree = bFree && IsWater(WallX * A + SeaX * B, WallY * A + SeaY * B);
+					}
 				}
-			}
-			if (bFree)
-			{
-				OutX = WallX * Along + SeaX * Off;
-				OutY = WallY * Along + SeaY * Off;
-				return true;
+				if (bFree)
+				{
+					OutX = WallX * Along + SeaX * Off;
+					OutY = WallY * Along + SeaY * Off;
+					return true;
+				}
 			}
 		}
 	}

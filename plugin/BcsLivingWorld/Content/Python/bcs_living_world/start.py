@@ -49,6 +49,11 @@ def _menu():
     entry.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, '', 'from bcs_living_world import build; build.run(force=True)')
     tools.add_section('BcsLivingWorld', 'Lebendige Welt')
     tools.add_menu_entry('BcsLivingWorld', entry)
+    place = unreal.ToolMenuEntry(name='BcsLivingWorldPlace', type=unreal.MultiBlockType.MENU_ENTRY)
+    place.set_label('Lebendige Welt im Level einstellen')
+    place.set_tool_tip('Wählt den Actor der lebendigen Welt aus. Fehlt er noch, kommt er ins Level. In den Details hat jedes System seine Werte, mit dem Level werden sie gespeichert.')
+    place.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, '', 'from bcs_living_world import place; place.find_or_place()')
+    tools.add_menu_entry('BcsLivingWorld', place)
     menus.refresh_all_widgets()
 
 

@@ -33,7 +33,7 @@ export function ClassList({ view }: { view: View }) {
       </button>
       <button className={`class-item graph-link ${view === 'living' ? 'active' : ''}`} aria-pressed={view === 'living'} onClick={() => dispatch({ type: 'view', view: view === 'living' ? 'steps' : 'living' })}>
         <span className="class-name">Lebendige Welt</span>
-        <span className="class-meta">Sehen, was jeder Wert des Meers verändert</span>
+        <span className="class-meta">Sehen, was jeder Wert verändert, vom Himmel bis zum Schiff</span>
       </button>
       <div className="section-title">Klassen</div>
       <ul>

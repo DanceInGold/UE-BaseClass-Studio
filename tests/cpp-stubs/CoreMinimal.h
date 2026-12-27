@@ -311,6 +311,7 @@ struct FVector2D
 	double X = 0, Y = 0;
 	FVector2D() = default;
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	bool operator!=(const FVector2D&) const { return false; }
 	static const FVector2D ZeroVector;
 	static double Distance(const FVector2D&, const FVector2D&) { return 0; }
 	static double DistSquared(const FVector2D&, const FVector2D&) { return 0; }
@@ -329,6 +330,7 @@ struct FVector4
 	double X = 0, Y = 0, Z = 0, W = 0;
 	FVector4() = default;
 	FVector4(double InX, double InY, double InZ, double InW) : X(InX), Y(InY), Z(InZ), W(InW) {}
+	bool operator!=(const FVector4&) const { return false; }
 };
 
 /** Wie in Unreal: Vektor mit float, nur explizit aus FVector2D. */
@@ -380,6 +382,7 @@ struct FColor
 	static const FColor Cyan;
 	static const FColor Red;
 	static const FColor Green;
+	static const FColor Blue;
 	static const FColor Orange;
 	static const FColor White;
 	static const FColor Yellow;
@@ -390,6 +393,7 @@ inline const FColor FColor::Magenta;
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
 inline const FColor FColor::Green;
+inline const FColor FColor::Blue;
 inline const FColor FColor::Orange;
 inline const FColor FColor::White;
 inline const FColor FColor::Yellow;
@@ -502,6 +506,7 @@ public:
 	bool operator==(const TArray&) const { return true; }
 	bool operator!=(const TArray&) const { return false; }
 	template <typename Predicate> void Sort(Predicate&&) {}
+	template <typename Predicate> void StableSort(Predicate&&) {}
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	void RemoveAt(int32 Index, int32 Count = 1) {}
 	int32 HeapPush(const T&) { return 0; }

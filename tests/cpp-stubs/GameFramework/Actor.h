@@ -27,6 +27,7 @@ public:
 	bool GetActorEnableCollision() const { return true; }
 	void SetActorHiddenInGame(bool) {}
 	void DetachFromActor(const FDetachmentTransformRules&) {}
+	void AddActorWorldOffset(const FVector&, bool bSweep = false) {}
 	bool SetActorLocationAndRotation(const FVector&, const FRotator&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }
 	void SetActorRelativeRotation(const FRotator&) {}
 	virtual void GetSimpleCollisionCylinder(float& CollisionRadius, float& CollisionHalfHeight) const {}
@@ -67,6 +68,7 @@ public:
 	bool SetRootComponent(USceneComponent* NewRootComponent) { return true; }
 	void SetReplicateMovement(bool bInReplicateMovement) {}
 	void SetLifeSpan(float InLifespan) {}
+	float GetLifeSpan() const { return 0.f; }
 	bool IsActorBeingDestroyed() const { return false; }
 	bool GetIsReplicated() const { return false; }
 	bool SetActorTransform(const FTransform&, bool bSweep = false, FHitResult* OutSweepHitResult = nullptr, ETeleportType Teleport = ETeleportType::None) { return true; }

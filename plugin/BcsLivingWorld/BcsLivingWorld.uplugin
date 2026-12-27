@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "0.1.0",
 	"FriendlyName": "BCS Living World",
-	"Description": "Prototype: day and night by the real position of the sun, weather with volumetric clouds, sea, forests, towns, harbours and animals around the ship.",
+	"Description": "Eight systems: day and night by the real position of the sun, weather with volumetric clouds, sea, forests, towns, harbours and animals around the ship.",
 	"Category": "Environment",
 	"CreatedBy": "UE BaseClass Studio",
 	"CreatedByURL": "https://github.com/DanceInGold/UE-BaseClass-Studio",

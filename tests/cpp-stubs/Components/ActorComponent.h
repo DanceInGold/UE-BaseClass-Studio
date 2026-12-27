@@ -15,6 +15,8 @@ public:
 	static UClass* StaticClass() { return nullptr; }
 	bool IsPhysicsStateCreated() const { return true; }
 	AActor* GetOwner() const { return nullptr; }
+	template <typename T>
+	T* GetOwner() const { return nullptr; }
 	bool ComponentHasTag(FName) const { return false; }
 	TArray<FName> ComponentTags;
 	void SetIsReplicatedByDefault(bool) {}

@@ -1,0 +1,145 @@
+{
+  "id": "sky",
+  "label": "Himmel",
+  "component": "BcsLivingSky",
+  "actorName": "Sky",
+  "console": "bcs.Sky",
+  "intro": "Rechnet aus Datum, Uhrzeit und Ort, wo Sonne, Mond und Sterne stehen, und macht daraus das Licht.",
+  "settings": [
+    {
+      "id": "TimeSpeed",
+      "label": "Tempo der Zeit",
+      "group": "important",
+      "type": "number",
+      "default": 40,
+      "min": 0,
+      "max": 2000,
+      "step": 1,
+      "unit": "fach",
+      "text": "Wie viel schneller als in Wirklichkeit die Zeit läuft. 1 ist Echtzeit, bei 40 dauert ein Tag 36 Minuten, 0 hält sie an.",
+      "changes": [
+        "Wie schnell Sonne, Mond und Schatten wandern",
+        "Wie schnell sich das automatische Wetter ändert",
+        "Wolken ziehen etwas schneller"
+      ],
+      "same": [
+        "Wellen, Schiffe und Tiere bewegen sich wie immer"
+      ],
+      "unseen": "Ein Tempo lässt sich im Standbild nicht zeigen. Das Bild oben läuft damit."
+    },
+    {
+      "id": "StartHour",
+      "label": "Uhrzeit beim Start",
+      "group": "important",
+      "type": "number",
+      "default": 9.5,
+      "min": 0,
+      "max": 24,
+      "step": 0.25,
+      "unit": "Uhr",
+      "text": "Uhrzeit nach der Sonne am Ort des Schiffs, wenn das Spiel startet. 12 ist der höchste Stand der Sonne.",
+      "changes": [
+        "Stand der Sonne, Licht und Farben",
+        "Lichter in den Orten am Abend"
+      ],
+      "same": [
+        "Datum und Jahreszeit",
+        "Wie schnell die Zeit läuft"
+      ],
+      "looks": [
+        {
+          "value": 6,
+          "name": "Morgen",
+          "text": "lange Schatten, warmes Licht"
+        },
+        {
+          "value": 12,
+          "name": "Mittag",
+          "text": "Sonne am höchsten"
+        },
+        {
+          "value": 21.5,
+          "name": "Nacht",
+          "text": "Mond und Sterne"
+        }
+      ]
+    },
+    {
+      "id": "NightLight",
+      "label": "Licht in der Nacht",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 5,
+      "step": 0.1,
+      "text": "Wie hell Mond und Restlicht sind. Höher sieht man das Schiff nachts besser, 0 ist stockdunkel.",
+      "changes": [
+        "Schiff, Küste und Meer bei Nacht"
+      ],
+      "same": [
+        "Tag und Dämmerung",
+        "Sterne und der Mond selbst"
+      ],
+      "looks": [
+        {
+          "value": 0.3,
+          "name": "Niedrig",
+          "text": "fast schwarz"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 4,
+          "name": "Hoch",
+          "text": "gut zu sehen"
+        }
+      ],
+      "hints": [
+        {
+          "on": "SunHeight",
+          "above": -5,
+          "text": "Wirkt nur nachts, wenn die Sonne mehr als 5° unter dem Horizont steht."
+        }
+      ]
+    },
+    {
+      "id": "StartDay",
+      "label": "Tag im Jahr beim Start",
+      "group": "details",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 366,
+      "step": 1,
+      "text": "1 ist der 1. Januar, 172 der längste Tag im Norden. 0 nimmt das heutige Datum.",
+      "changes": [
+        "Wie hoch die Sonne steigt und wie lang der Tag ist",
+        "Temperatur, Schnee und Farbe der Wälder"
+      ],
+      "same": [
+        "Uhrzeit beim Start"
+      ],
+      "looks": [
+        {
+          "value": 1,
+          "name": "Winter",
+          "text": "abends um 19 Uhr schon dunkel"
+        },
+        {
+          "value": 80,
+          "name": "Frühling",
+          "text": "gerade dunkel geworden"
+        },
+        {
+          "value": 172,
+          "name": "Sommer",
+          "text": "abends noch hell"
+        }
+      ]
+    }
+  ]
+}

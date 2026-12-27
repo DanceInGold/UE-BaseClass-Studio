@@ -73,7 +73,7 @@ flowchart LR
 | **Koordinaten und Schiff** `ws_core` | ✓ | `LatLonToWorld`, `WorldToLatLon`, `GetDistanceNm`, `GetBearing`, `GetPositionText`, `GetShortestOffset`, `GetNearestLocation`, `SetShip`, `MoveShipTo`, Ausgaben `Latitude`, `Longitude` |
 | **Umlauf bei 180 Grad** `ws_wrap` | ✓ | versetzt Schiff und bewegliche Objekte im selben Bild, `ShiftActor`, Event `OnWorldWrapped` ([mehr](details/umlauf.md)) |
 | **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, für jedes Schiff `CheckSeaPlace` und `CheckSeaWay` ([mehr](../spawner/details/eigene-logik.md#freies-wasser-prüfen)), Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
-| **Gelände und Küsten bauen** `ws_coast` | ✓ | Berge, Strände, Klippen, Kollision aus einfachen Blöcken, `GetGroundAt`, `RebuildCoast`, `SetCoastVisible`, `FindNearestCoast`, `GetCoastPatchCount` ([mehr](details/gelaende.md)) |
+| **Gelände und Küsten bauen** `ws_coast` | ✓ | Berge, Strände, Klippen, Kollision aus einfachen Blöcken, `GetGroundAt`, `RebuildCoast`, `SetCoastVisible`, `FindNearestCoast`, `GetCoastPatchCount` ([mehr](details/gelaende.md)). `SetDeepWater`, `RemoveDeepWater` machen Häfen tief ([mehr](details/gelaende.md#tiefes-wasser-für-häfen)) |
 | **Höhendaten laden** `ws_heights` | ✓ | Höhen aus dem Kartenpaket, `HasMapHeights`. Ohne ihn ist das Land überall etwa gleich hoch |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
 | **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone, Sky Atmosphere und Sky Light unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
@@ -118,8 +118,9 @@ flowchart LR
 | `bcs.WorldSystem.Sea [Meter] [Küstenabstand] [Filter]` | Ist hier und in acht Richtungen (Standard 5000 m) Platz für ein Schiff mit Abstand zur Küste (500 m), und ist der Weg frei? Log und Linien: grün frei, rot nicht, gelb lädt noch |
 | `bcs.WorldSystem.Rebuild [Filter]` | Land neu bauen |
 | `bcs.WorldSystem.Ground [Filter]` | Boden an der Kamera und an der nächsten Küste: Höhe, Neigung, Abstand zum Wasser, Strand oder Klippe |
+| `bcs.WorldSystem.DeepWater [Tiefe] [Umkreis] [Filter]` | Meer um das Schiff mindestens so tief machen (Standard 15 m tief, 200 m zu jeder Seite), `0` beendet es |
 | `bcs.WorldSystem.Terrain <0\|1> [Filter]` | Land aus- und einblenden, um mit `stat unit` zu messen, was es kostet |
-| `bcs.WorldSystem.Debug 1` | Zellen von World Partition gelb, Küstenkacheln grün und orange mit Stufe, Zonen in ihrer Farbe |
+| `bcs.WorldSystem.Debug 1` | Zellen von World Partition gelb, Küstenkacheln grün und orange mit Stufe, tiefes Wasser blau, Zonen in ihrer Farbe |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Shipping-Builds.
 
@@ -128,7 +129,7 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogWorldSystem()`. Alles nicht in Ship
 | Seite | Inhalt |
 |---|---|
 | [Einrichten und testen](details/einrichten.md) | Level, Karte, Ozean und Schiff Schritt für Schritt, Prüfliste, Fehlersuche |
-| [Gelände](details/gelaende.md) | Berge, Strände, Klippen, Material, Leistung |
+| [Gelände](details/gelaende.md) | Berge, Strände, Klippen, tiefe Häfen, Material, Leistung |
 | [Kartendaten](details/kartendaten.md) | Pakete bauen: Reviere, ganze Welt, Größen, Lizenzen |
 | [Hamburg und Elbe](details/hamburg.md) | Revier mit Fluss, Hafen und Kanälen: Orte, Engstellen, Grenzen |
 | [Testkarte](details/testkarte.md) | im Spiel einen Ort anklicken und dorthin teleportieren |

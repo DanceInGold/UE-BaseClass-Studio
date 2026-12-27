@@ -299,6 +299,34 @@ test('Gelände: Strand läuft flach aus, Klippe steigt steil', { skip }, () => {
   assert.ok(deep < -2900, `vor der Klippe ${deep} cm tief`);
 });
 
+test('Tiefes Wasser: Boden sinkt nur im Meer, rundum flach auslaufend, und kein Block versperrt das Becken', { skip }, () => {
+  let looked = 0;
+  for (const [lat, lon] of COASTS) {
+    const t = tileOf(lat, lon, 16);
+    const around = [-3, -2, -1, 0, 1, 2, 3].flatMap((c) => [-3, -2, -1, 0, 1, 2, 3].map((r) => ({ stage: 16, column: core.wrapColumn(t.column + c, 16), row: t.row + r })));
+    const cell = W / 2 ** 16 / 64;
+    const at = terrain(around, -1).findIndex((m) => m.shore?.some((d) => d > 500) && m.shore[32 * SIDE + 32] < -1500 && m.height[32 * SIDE + 32] > -900);
+    if (at < 0) continue;
+    looked++;
+    const line = `terrain ${W} 16 ${around[at].column} ${around[at].row} -1 ${planesFor(16, around[at].column, around[at].row).args}`;
+    const [yaw, length, width, depth] = [0.7, 15000, 4000, 1200];
+    const [before, , after] = ask([line, `basin ${W} ${-32 * cell} ${32 * cell} ${yaw} ${length} ${width} ${depth}`, line]).map((a) => (a === 'ok' ? null : JSON.parse(a)));
+    assert.deepEqual([after.wrongWay, after.badIndex, after.badNormals, after.badBlocks], [0, 0, 0, 0]);
+    let inside = 0;
+    after.height.forEach((z, i) => {
+      const [north, east] = [(32 - Math.floor(i / SIDE)) * cell, ((i % SIDE) - 32) * cell];
+      const along = Math.max(Math.abs(north * Math.cos(yaw) + east * Math.sin(yaw)) - length, 0);
+      const across = Math.max(Math.abs(east * Math.cos(yaw) - north * Math.sin(yaw)) - width, 0);
+      if (after.shore[i] > 0) return near(z, before.height[i], 1e-3, 'Land bleibt');
+      near(z, Math.min(before.height[i], Math.hypot(along, across) / 2 - depth), 0.5, 'Boden');
+      if (along + across === 0) inside++;
+    });
+    assert.ok(inside > 50, `${inside} Punkte im Becken`);
+    assert.ok(after.basinTop < -depth + 1400 / 2 && after.basinTop > -1e8, `Block im Becken nur ${after.basinTop} cm tief`);
+  }
+  assert.ok(looked >= 2, `${looked} Küsten geprüft`);
+});
+
 test('Gelände ohne Höhendaten und offenes Meer', { skip }, () => {
   const [flat] = terrain([tileOf(53.8, 8.75, 13)], 0, false);
   assert.ok(flat.maxHeight > 500 && flat.maxHeight < 6000, `ohne Höhen etwa so hoch wie LandHeight: ${flat.maxHeight}`);
