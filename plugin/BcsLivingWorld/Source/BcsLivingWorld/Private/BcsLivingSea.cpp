@@ -467,6 +467,11 @@ double UBcsLivingSea::GetSeaHeight(FVector Location) const
 void UBcsLivingSea::LogSeaCheck() const
 {
 	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (!bSeaVisible)
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("Sea check: the sea is off, the water of the level is drawn and carries the ships."));
+		return;
+	}
 	if (!SeaWaveAsset || !Living)
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("Sea check: the Water plugin does not use these waves."));
@@ -599,7 +604,7 @@ TArray<FString> UBcsLivingSea::GetSystemLines() const
 {
 	TArray<FString> Lines;
 	Lines.Add(FString::Printf(TEXT("Wellen %.1f m, Wind am Wasser %.0f m/s aus %.0f\u00B0"), WaveHeight, SeaWind, BcsLivingSea::ToFrom(SeaWindDirection)));
-	Lines.Add(FString::Printf(TEXT("Freies Wasser im Wind %.0f km, Fl\u00E4che %s, Auftrieb %s"), Fetch, bSeaVisible ? TEXT("eigene") : TEXT("aus dem Level"), WaterBody.IsValid() ? TEXT("auf denselben Wellen") : TEXT("ohne Ozean im Level")));
+	Lines.Add(FString::Printf(TEXT("Freies Wasser im Wind %.0f km, Fl\u00E4che %s, Auftrieb %s"), Fetch, bSeaVisible ? TEXT("eigene") : TEXT("aus dem Level"), !bSeaVisible ? TEXT("wie im Level") : (WaterBody.IsValid() ? TEXT("auf denselben Wellen") : TEXT("ohne Ozean im Level"))));
 	for (const FNamedOverride& Override : Overrides)
 	{
 		Lines.Add(FString::Printf(TEXT("Vorgabe %s: Gewicht %.2f, Rang %d"), *Override.Source.ToString(), Override.Values.Weight, Override.Values.Priority));
@@ -646,7 +651,11 @@ static void SetSeaValues(const TArray<FString>& Args, UWorld* World, std::initia
 static FAutoConsoleCommandWithWorldAndArgs SeaEnableCommand(TEXT("bcs.Sea.Enable"), TEXT("Switches only the sea, off shows the water of the level: <0|1> [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
-		ForSea(Args, 1, World, [&Args](UBcsLivingSea& Sea) { Sea.SetSystemOn(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !Sea.bSystemOn); });
+		ForSea(Args, 1, World, [&Args](UBcsLivingSea& Sea)
+		{
+			Sea.SetSystemOn(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !Sea.bSystemOn);
+			Sea.LogSystem();
+		});
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs SeaWaveScaleCommand(TEXT("bcs.Sea.WaveScale"), TEXT("All waves larger or smaller, 1 is real: <0-3> [ActorFilter]"),
