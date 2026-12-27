@@ -112,7 +112,9 @@ void UBcsLivingShipWater::UpdateWake(float DeltaSeconds)
 	WakeTurn = FMath::Lerp(WakeTurn, FMath::Abs(Turn) / FMath::Max(static_cast<double>(DeltaSeconds), 0.0005), FMath::Min(1.0, DeltaSeconds * 4.0));
 	const double Push = BcsLiving::BowPush(Speed, ShipHalfWidth, ShipHalfLength, WakeTurn);
 	const FBcsBowPush Extra = GetBowPush();
-	WakeMaterial->SetVectorParameterValue(TEXT("Bow"), FLinearColor(static_cast<float>(Extra.RiseLeft), static_cast<float>(Extra.RiseRight), 0.f, 0.f));
+	// What other systems add at the bow may stand on top of that
+	const BcsLiving::FBowBreak Break = BcsLiving::BowBreak(Speed, ShipHalfWidth, ShipHalfLength, WakeTurn);
+	WakeMaterial->SetVectorParameterValue(TEXT("Bow"), FLinearColor(static_cast<float>(Extra.RiseLeft), static_cast<float>(Extra.RiseRight), static_cast<float>(Break.Height + FMath::Max(Extra.RiseLeft, Extra.RiseRight)), static_cast<float>(Break.Rate)));
 	const FVector2D From = WakeShip;
 	const auto Hull = [&](double Share, const FVector2D& Center)
 	{
