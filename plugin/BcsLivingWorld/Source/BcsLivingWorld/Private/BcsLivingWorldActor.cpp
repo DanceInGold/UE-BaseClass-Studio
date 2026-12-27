@@ -86,6 +86,19 @@ namespace BcsLivingLink
 		FVector OutLocation = FVector::ZeroVector;
 		bool bReturnValue = false;
 	};
+	struct FDeepWater
+	{
+		FName Source;
+		FVector Location = FVector::ZeroVector;
+		double Yaw = 0.0;
+		double HalfLength = 0.0;
+		double HalfWidth = 0.0;
+		double Depth = 0.0;
+	};
+	struct FNoDeepWater
+	{
+		FName Source;
+	};
 
 	/** The function with this name, if its parameters look as expected. */
 	template <typename ParametersType>
@@ -124,6 +137,10 @@ ABcsLivingWorldActor::ABcsLivingWorldActor()
 	PrimaryActorTick.bCanEverTick = true;
 	// After ship and world system have moved
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+#if WITH_EDITORONLY_DATA
+	// World Partition keeps it loaded everywhere
+	bIsSpatiallyLoaded = false;
+#endif
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	SetRootComponent(SceneRoot);
 	SceneRoot->SetMobility(EComponentMobility::Movable);
@@ -428,6 +445,8 @@ void ABcsLivingWorldActor::FindWorldSystem()
 		Link.Ship = BcsLivingLink::FindMatching<BcsLivingLink::FShip>(Actor, TEXT("GetShip"));
 		Link.Move = BcsLivingLink::FindMatching<BcsLivingLink::FMove>(Actor, TEXT("MoveShipTo"));
 		Link.Coast = BcsLivingLink::FindMatching<BcsLivingLink::FCoast>(Actor, TEXT("FindNearestCoast"));
+		Link.DeepWater = BcsLivingLink::FindMatching<BcsLivingLink::FDeepWater>(Actor, TEXT("SetDeepWater"));
+		Link.NoDeepWater = BcsLivingLink::FindMatching<BcsLivingLink::FNoDeepWater>(Actor, TEXT("RemoveDeepWater"));
 		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
 		{
 			SeaLevel = Level->GetPropertyValue_InContainer(Actor);
@@ -523,6 +542,12 @@ void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 		{
 			ShipHalfLength = FMath::Clamp(Bounds.GetExtent().X, 150.0, 25000.0);
 			ShipHalfWidth = FMath::Clamp(Bounds.GetExtent().Y, 60.0, 5000.0);
+			// A ship that falls or sinks says nothing about its draft
+			const double Draft = SeaLevel - ShipLocation.Z - Bounds.Min.Z;
+			if (Draft > 0.0 && Draft < Bounds.GetSize().Z * 0.6 && FMath::Abs(ShipVelocity.Z) < 200.0)
+			{
+				ShipDraft = bSame && ShipDraft > 0.0 ? FMath::Lerp(ShipDraft, Draft, 0.2) : Draft;
+			}
 		}
 	}
 	if (!ToLatLon(ShipLocation, ShipLatitude, ShipLongitude))
@@ -595,6 +620,25 @@ bool ABcsLivingWorldActor::FindCoast(FVector& OutLocation) const
 	}
 	OutLocation = Parameters.OutLocation;
 	return true;
+}
+
+void ABcsLivingWorldActor::SetDeepWater(FName Source, const FVector& Location, double Yaw, double HalfLength, double HalfWidth, double Depth) const
+{
+	BcsLivingLink::FDeepWater Parameters;
+	Parameters.Source = Source;
+	Parameters.Location = Location;
+	Parameters.Yaw = Yaw;
+	Parameters.HalfLength = HalfLength;
+	Parameters.HalfWidth = HalfWidth;
+	Parameters.Depth = Depth;
+	BcsLivingLink::Call(Link, Link.DeepWater, Parameters);
+}
+
+void ABcsLivingWorldActor::RemoveDeepWater(FName Source) const
+{
+	BcsLivingLink::FNoDeepWater Parameters;
+	Parameters.Source = Source;
+	BcsLivingLink::Call(Link, Link.NoDeepWater, Parameters);
 }
 
 AActor* ABcsLivingWorldActor::AskForShip() const

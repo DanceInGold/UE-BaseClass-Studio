@@ -196,6 +196,49 @@
           "text": "auch für mehrere Orte alle"
         }
       ]
+    },
+    {
+      "id": "HarbourDepth",
+      "label": "Wassertiefe im Hafen",
+      "group": "details",
+      "type": "number",
+      "default": 12,
+      "min": 0,
+      "max": 25,
+      "step": 1,
+      "unit": "m",
+      "text": "So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist.",
+      "changes": [
+        "Meeresboden vor dem Kai und in der Zufahrt"
+      ],
+      "same": [
+        "Land, Kai und Häuser",
+        "Meeresboden überall sonst"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "wie in der Karte, große Schiffe laufen auf"
+        },
+        {
+          "value": 12,
+          "name": "Mittel",
+          "text": "Standard, reicht für Schiffe mit 10 m Tiefgang"
+        },
+        {
+          "value": 25,
+          "name": "Hoch",
+          "text": "für die größten Schiffe"
+        }
+      ],
+      "hints": [
+        {
+          "on": "DeepWater",
+          "below": 0.5,
+          "text": "Wirkt nicht: Das Weltsystem fehlt oder ist älter. Die Klasse in der App neu erzeugen."
+        }
+      ]
     }
   ]
 }

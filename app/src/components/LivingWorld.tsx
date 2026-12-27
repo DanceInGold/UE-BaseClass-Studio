@@ -3,7 +3,7 @@ import { useStudio } from '../context';
 import { makeAir, mistOf, PLAIN_AIR, sightOf, type Air } from '../living/air';
 import { animalMesh, flockSize, podSize } from '../living/animals';
 import { awake, landMesh, PEOPLE, planFor, remembered, townLength, townMesh } from '../living/land';
-import { drawMap, drawVisits, type MapValues } from '../living/landMaps';
+import { drawHarbourDepth, drawMap, drawVisits, type MapValues } from '../living/landMaps';
 import { activeHints, AIR, ANIMALS, defaultsOf, FORESTS, SEA, SHIP_WATER, SKY, TOWNS, WEATHER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
 import { ABOVE, AROUND, AT_SHORE, BACK, BESIDE, BOW, IN_FLOCK, NEAR, OVER_TOWN, SeaScene, skyView, STERN, TO_LAND, type View } from '../living/seaScene';
 import { COURSE, levelAt, makeSea, rideOf, type Sea } from '../living/seaWaves';
@@ -372,6 +372,7 @@ function sketchFor(id: string, value: number, values: LivingValues): ((pen: Canv
   switch (id) {
     case 'TownRange':
     case 'HamletAmount': return map({ whole: id === 'HamletAmount', show: 'towns', range: Number(now.TownRange), hamlets: Number(now.HamletAmount) });
+    case 'HarbourDepth': return (pen, width, height) => drawHarbourDepth(pen, width, height, value);
     case 'ForestRange': return map({ show: 'forest', range: value });
     case 'GrassRange': return map({ show: 'grass', range: value / 1000 });
     case 'VisitRate':
@@ -382,6 +383,7 @@ function sketchFor(id: string, value: number, values: LivingValues): ((pen: Canv
 const SKETCH_NOTE: Record<string, string> = {
   TownRange: 'Karte von oben: Quadrate sind echte Orte, Punkte Dörfer. Was außerhalb des Kreises liegt, steht noch nicht.',
   HamletAmount: 'Karte von oben: Quadrate sind echte Orte, Punkte Dörfer.',
+  HarbourDepth: 'Schnitt vom Kai aufs Meer, an einem flachen Strand. Das Beispielschiff ist 18 m breit und reicht 8,5 m ins Wasser. In Unreal wird das Becken von selbst tiefer, wenn das eigene Schiff mehr braucht.',
   ForestRange: 'Karte von oben: dunkel einzelne Bäume mit Wind, heller einfachere Bäume, ganz hell Haine aus einem Modell.',
   GrassRange: 'Karte von oben, das Schiff liegt 200 m vor dem Ufer.',
   VisitRate: 'Beispiel für 20 Minuten an einer Küste bei ruhigem Wetter. Im Spiel fällt es jedes Mal anders aus.',

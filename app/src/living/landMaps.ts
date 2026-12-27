@@ -156,3 +156,72 @@ export function drawVisits(pen: Pen, width: number, height: number, rate: number
     pen.fillText(minute === 20 ? '20 min' : String(minute), x(minute * 60), height * 0.93);
   }
 }
+
+/** Tiefe des Meeresbodens in m, so viele Meter vor dem Kai. Wie BcsTerrain::GroundAt an einem Strand und Dig im Becken davor. */
+export function seabedAt(meters: number, harbourDepth: number): number {
+  const shore = meters + 13;
+  const beach = shore * 0.035 + 31.5 * (shore / 600) ** 2;
+  return harbourDepth > 0 ? Math.max(beach, harbourDepth - Math.max(meters - 112, 0) / 2) : beach;
+}
+
+/** Schnitt vom Kai aufs Meer mit einem Schiff von 18 m Breite und 8,5 m Tiefgang. */
+export function drawHarbourDepth(pen: Pen, width: number, height: number, depth: number): void {
+  const zoom = width / 130;
+  const quay = width * 0.16;
+  const zero = height * 0.36;
+  const size = Math.round(width / 30);
+  const bottom = (x: number) => zero + seabedAt((x - quay) / zoom, depth) * zoom * 0.95;
+  pen.fillStyle = '#cfe0e6';
+  pen.fillRect(0, 0, width, height);
+  pen.fillStyle = WATER;
+  pen.fillRect(quay, zero, width - quay, height - zero);
+  const draft = 8.5 * zoom * 0.95;
+  const middle = quay + 12.5 * zoom;
+  const half = 9 * zoom;
+  // Ist es zu flach, liegt es höher als sonst auf dem Boden
+  const missing = Math.max(8.5 - seabedAt(12.5, depth), 0) * zoom * 0.95;
+  const aground = missing > 0;
+  pen.save();
+  pen.translate(0, -missing);
+  pen.fillStyle = aground ? '#b3261e' : '#4a5a62';
+  pen.beginPath();
+  pen.moveTo(middle - half, zero - 6 * zoom);
+  pen.lineTo(middle - half, zero + draft * 0.7);
+  pen.lineTo(middle - half * 0.7, zero + draft);
+  pen.lineTo(middle + half * 0.7, zero + draft);
+  pen.lineTo(middle + half, zero + draft * 0.7);
+  pen.lineTo(middle + half, zero - 6 * zoom);
+  pen.closePath();
+  pen.fill();
+  pen.fillStyle = '#6d7b82';
+  pen.fillRect(middle - half * 0.6, zero - 11 * zoom, half * 1.2, 5 * zoom);
+  pen.restore();
+  pen.beginPath();
+  pen.moveTo(quay, height);
+  for (let x = quay; x <= width; x += 2) pen.lineTo(x, bottom(x));
+  pen.lineTo(width, height);
+  pen.closePath();
+  pen.fillStyle = '#c9b27c';
+  pen.fill();
+  pen.fillStyle = '#8d8f8c';
+  pen.fillRect(0, zero - 3.2 * zoom, quay, height);
+  pen.font = `600 ${size}px ${FONT}`;
+  pen.textBaseline = 'middle';
+  pen.textAlign = 'center';
+  pen.fillStyle = '#1f2a2e';
+  pen.fillText('Kai', quay / 2, zero + size);
+  const x = width * 0.84;
+  pen.strokeStyle = pen.fillStyle = '#ffffff';
+  pen.lineWidth = Math.max(1.5, width / 400);
+  pen.beginPath();
+  pen.moveTo(x, zero);
+  pen.lineTo(x, bottom(x));
+  pen.stroke();
+  pen.textAlign = 'left';
+  const deep = seabedAt((x - quay) / zoom, depth);
+  // Bei flachem Wasser passt die Zahl nicht hinein und steht darüber
+  if (deep * zoom < size * 1.6) pen.fillStyle = '#1f2a2e';
+  pen.fillText(`${deep.toFixed(0)} m`, x + size * 0.5, deep * zoom < size * 1.6 ? zero - size : zero + (bottom(x) - zero) / 2);
+  pen.fillStyle = aground ? '#b3261e' : '#1f2a2e';
+  pen.fillText(aground ? 'Schiff liegt auf Grund' : 'Schiff schwimmt', middle + half + size * 0.6, zero - 14 * zoom);
+}

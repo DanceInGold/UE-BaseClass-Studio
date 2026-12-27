@@ -213,6 +213,11 @@ namespace BcsLivingSettings
 			TEXT("Boote an Kai und Stegen"),
 			TEXT("H\u00E4user, Kr\u00E4ne und Stege"),
 			nullptr, 0.0, false, nullptr },
+		{ TEXT("HarbourDepth"), TEXT("Wassertiefe im Hafen"), TEXT("m"), false, 0.0, 25.0, false,
+			TEXT("So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 l\u00E4sst den Meeresboden, wie er ist."),
+			TEXT("Meeresboden vor dem Kai und in der Zufahrt"),
+			TEXT("Land, Kai und H\u00E4user; Meeresboden \u00FCberall sonst"),
+			TEXT("DeepWater"), 0.5, false, TEXT("Wirkt nicht: Das Weltsystem fehlt oder ist \u00E4lter. Die Klasse in der App neu erzeugen.") },
 	};
 	inline constexpr FSetting Weather[] = {
 		{ TEXT("CloudBias"), TEXT("Mehr oder weniger Wolken"), TEXT(""), false, -1.0, 1.0, true,

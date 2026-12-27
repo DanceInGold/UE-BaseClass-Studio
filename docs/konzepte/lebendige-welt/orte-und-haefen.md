@@ -55,7 +55,7 @@ Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, b
 
 | | Schritt | Regel |
 |---|---|---|
-| 1 | **Hafen** | Nur bei Orten mit Hafen oder ab 9.000 Einwohnern. Gerader Kai, wo das Wasser tief genug und das Land flach genug ist |
+| 1 | **Hafen** | Nur bei Orten mit Hafen oder ab 9.000 Einwohnern. Gerader Kai vor flachem Land. Das Wasser davor wird [tief genug](#tiefes-wasser-am-kai) gemacht |
 | 2 | **Wahrzeichen** | Eins, ab 40.000 Einwohnern zwei, ab 400.000 drei |
 | 3 | **Häuserreihen** | Folgen der Küste. Je zwei Reihen Rücken an Rücken, dann eine Straße. Nur wo es trocken, frei und nicht zu steil ist |
 | 4 | **Hochhäuser** | Ab 700.000 Einwohnern in der Mitte, mehr als 80 m vom Ufer |
@@ -69,6 +69,34 @@ Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, b
 | 500.000 | 2,6 km | 520 m | 1.500 | 370 m |
 
 Kleine Häfen haben kleine Kräne. Ab 120.000 Einwohnern kommen große Kräne, volle Containerreihen und Tanks dazu.
+
+## Tiefes Wasser am Kai
+
+Damit das Schiff anlegen kann, bestellt jeder Hafen beim [Weltsystem](../../presets/world/details/gelaende.md#tiefes-wasser-für-häfen) tiefes Wasser: ein Becken vor dem Kai und eine Fahrrinne, wo es auf dem Weg hinaus flach ist.
+
+```mermaid
+flowchart LR
+    SCHIFF[Schiff: Länge, Breite,<br/>gemessener Tiefgang] --> TIEFE[Tiefe: HarbourDepth, 12 m,<br/>oder Tiefgang + 2 m]
+    KAI[Kai steht fest] --> BECKEN[Becken vor dem Kai,<br/>mindestens 80 m breit]
+    BECKEN --> WEG[Kürzester guter Weg<br/>zum Rand des Ortes]
+    TIEFE --> WEG
+    WEG --> RINNE[Rinne nur dort,<br/>wo es zu flach ist]
+    RINNE --> WELT[Weltsystem senkt<br/>den Meeresboden]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class SCHIFF,KAI e
+    class TIEFE,BECKEN,WEG,RINNE s
+    class WELT a
+```
+
+| Frage | Antwort |
+|---|---|
+| Wie weit reicht die Rinne? | Bis zum Rand des Ortes, je nach Größe 0,3 bis 2,3 km. Dahinter gilt der Boden der Karte |
+| Und in einem engen Meeresarm? | Der Weg bleibt in der Mitte und lässt an beiden Seiten eine halbe Schiffsbreite und 5 m Luft. Passt das nirgends, wird nur das Becken tief |
+| Größeres Schiff? | Der Hafen wird nach einigen Sekunden neu geplant |
+| Älteres Weltsystem im Projekt? | Klasse in der App neu erzeugen, sonst bleiben Häfen flach. F10 zeigt dann einen Hinweis |
 
 ## Ein Haus aus Teilen
 
@@ -131,6 +159,10 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 
 ![Drei Bilder: 0, 60 und 120 Boote](bilder/orte-boote.jpg)
 
+**Wassertiefe im Hafen**, Schnitt vom Kai aufs Meer:
+
+![Drei Bilder: Hafen 0, 12 und 25 m tief](bilder/orte-hafentiefe.jpg)
+
 > Die Bilder zeigt die Vorschau der App. In Unreal sind Modelle, Licht und Wasser feiner.
 
 <!-- Werte towns: geschrieben von pnpm living-world:settings -->
@@ -147,6 +179,7 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 | Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
 |---|---|---|---|---|
 | **Boote höchstens**<br/>`MostBoats` | 60 (0 bis 120) | So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung. | Boote an Kai und Stegen | Häuser, Kräne und Stege |
+| **Wassertiefe im Hafen**<br/>`HarbourDepth` | 12 m (0 bis 25) | So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist. | Meeresboden vor dem Kai und in der Zufahrt | Land, Kai und Häuser<br/>Meeresboden überall sonst |
 
 **Wann ein Wert nichts oder weniger bewirkt**
 
@@ -154,6 +187,7 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 |---|---|
 | Bauen ab Entfernung | Wirkt nicht: Im Level fehlt ein Weltsystem mit Land. |
 | Licht in den Fenstern | Bei Tag leuchten keine Fenster. |
+| Wassertiefe im Hafen | Wirkt nicht: Das Weltsystem fehlt oder ist älter. Die Klasse in der App neu erzeugen. |
 
 <!-- Ende Werte towns -->
 
@@ -206,6 +240,7 @@ Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und S
 | `bcs.Towns.Build <Einwohner> <Stil 0-8> <Hafen 0\|1>` | Probeort an der Küste beim Schiff, ohne Zahlen verschwindet er |
 | `bcs.Towns.Free <Meter>` | Fläche rund um das Schiff frei halten, 0 beendet es |
 | `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
+| `bcs.Towns.Set HarbourDepth 20` | Häfen 20 m tief. `bcs.LivingWorld.List` nennt bei jedem Ort Tiefe und Rinne, `bcs.WorldSystem.Debug 1` zeigt sie blau |
 | `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |
 | `bcs.Towns.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |
 | `bcs.Towns.List` | Zustand, alle Werte und Hinweise ins Log, wie `LogSystem()` |

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <queue>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -114,11 +115,24 @@ struct FBoatPlace
 	double Yaw = 0.0;
 };
 
+/** A rectangle at sea that has to be deep, in cm. Yaw in radians along its length. */
+struct FBasin
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Yaw = 0.0;
+	double HalfLength = 0.0;
+	double HalfWidth = 0.0;
+};
+
 struct FTownPlan
 {
 	std::vector<std::string> Names;
 	std::vector<FPart> Parts;
 	std::vector<FBoatPlace> Boats;
+	/** Water before the quay and on the way out to sea, as deep as FTownInput::HarbourDepth. */
+	std::vector<FBasin> Basins;
+	double HarbourDepth = 0.0;
 	int Houses = 0;
 	/** Cells of 5 m where nothing may grow. */
 	std::unordered_set<uint64_t> Taken;
@@ -147,7 +161,20 @@ struct FTownInput
 	bool bPort = false;
 	uint32_t Seed = 1;
 	std::vector<FFreeArea> KeepFree;
+	/** How deep the water in a harbour has to be, in cm. 0: as it is. */
+	double HarbourDepth = 0.0;
+	/** The ship that has to fit in. */
+	double ShipHalfLength = 7000.0;
+	double ShipHalfWidth = 1000.0;
 };
+
+/** This far from the shore the sea is deep enough by itself, also at a flat beach. Follows the ground of the world system (BcsTerrain::GroundAt) with a reserve. */
+inline double DeepFromShore(double Depth)
+{
+	constexpr double Slope = 0.035;
+	constexpr double Bend = 3150.0 / (60000.0 * 60000.0);
+	return std::min((std::sqrt(Slope * Slope + 4.0 * Bend * Depth) - Slope) / (2.0 * Bend) * 1.25, 55000.0);
+}
 
 /** Length of the town along the shore to each side, in cm. */
 inline double TownExtent(double Population)
@@ -606,6 +633,7 @@ private:
 		}
 		const FFrame Middle = Place((First + Last) * 600.0, -3000.0);
 		Take(Middle.X, Middle.Y, Yaw, 3600.0, Count * 600.0 + 200.0);
+		DigHarbour((First + Last) * 600.0, Front, Count * 600.0, Yaw);
 
 		// What stands on it, from the water to the land
 		for (int Index = First; Index <= Last; ++Index)
@@ -666,6 +694,132 @@ private:
 		}
 		const FFrame Mark = Place(Last * 1200.0 + 2600.0, 3500.0);
 		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
+	}
+
+	/** The water before the quay, and from there the shortest good way to the edge of the ground around the town. Asks only for the distance to the shore: the depth changes as soon as this is dug. */
+	void DigHarbour(double Along, double Front, double HalfQuay, double Yaw)
+	{
+		Plan.HarbourDepth = Input.HarbourDepth;
+		if (Input.HarbourDepth <= 0.0)
+		{
+			return;
+		}
+		const double SX = std::cos(Yaw), SY = std::sin(Yaw);
+		// Room to come alongside, a little below the quay as well so its foot stands in deep water
+		const double Out = std::max(8000.0, Input.ShipHalfWidth * 8.0);
+		constexpr double Below = 1000.0;
+		const double MiddleX = StartX - SY * Along + SX * (Front + (Out - Below) * 0.5), MiddleY = StartY + SX * Along + SY * (Front + (Out - Below) * 0.5);
+		Plan.Basins.push_back({ MiddleX, MiddleY, Yaw, (Out + Below) * 0.5, std::max(HalfQuay, Input.ShipHalfLength) + 1500.0 });
+
+		// Where a ship fits, and how much a cell costs: narrow places are avoided
+		const int Count = Ground.CountX * Ground.CountY;
+		const double Clear = Input.ShipHalfWidth + 500.0;
+		const double Deep = DeepFromShore(Input.HarbourDepth);
+		const auto ShoreAt = [this](int Cell) { return static_cast<double>(Ground.Shore[static_cast<size_t>(Cell)]); };
+		const auto PlaceOf = [this](int Cell) { return FFreeArea{ Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step, 0.0 }; };
+		int First = -1;
+		for (double Way = Out * 0.5; Way <= 30000.0 && First < 0; Way += Ground.Step)
+		{
+			const int IX = static_cast<int>(std::lround((StartX - SY * Along + SX * (Front + Way) - Ground.MinX) / Ground.Step));
+			const int IY = static_cast<int>(std::lround((StartY + SX * Along + SY * (Front + Way) - Ground.MinY) / Ground.Step));
+			if (IX < 0 || IY < 0 || IX >= Ground.CountX || IY >= Ground.CountY)
+			{
+				return;
+			}
+			First = ShoreAt(IY * Ground.CountX + IX) < -Clear ? IY * Ground.CountX + IX : -1;
+		}
+		if (First < 0)
+		{
+			return;
+		}
+		std::vector<double> Cost(static_cast<size_t>(Count), 1.0e18);
+		std::vector<int> From(static_cast<size_t>(Count), -1);
+		using FStep = std::pair<double, int>;
+		std::priority_queue<FStep, std::vector<FStep>, std::greater<FStep>> Open;
+		Cost[static_cast<size_t>(First)] = 0.0;
+		Open.push({ 0.0, First });
+		int Last = -1;
+		while (!Open.empty() && Last < 0)
+		{
+			const auto [Paid, Cell] = Open.top();
+			Open.pop();
+			if (Paid > Cost[static_cast<size_t>(Cell)])
+			{
+				continue;
+			}
+			const int IX = Cell % Ground.CountX, IY = Cell / Ground.CountX;
+			if (IX == 0 || IY == 0 || IX == Ground.CountX - 1 || IY == Ground.CountY - 1)
+			{
+				Last = Cell;
+				break;
+			}
+			for (int Turn = 0; Turn < 9; ++Turn)
+			{
+				const int Next = Cell + Turn % 3 - 1 + (Turn / 3 - 1) * Ground.CountX;
+				const double Off = -ShoreAt(Next);
+				if (Turn == 4 || Off <= Clear)
+				{
+					continue;
+				}
+				const double Price = Paid + (Turn % 2 ? 1.0 : 1.4142) * (1.0 + 6.0 * std::max(1.0 - Off / Deep, 0.0));
+				if (Price < Cost[static_cast<size_t>(Next)])
+				{
+					Cost[static_cast<size_t>(Next)] = Price;
+					From[static_cast<size_t>(Next)] = Cell;
+					Open.push({ Price, Next });
+				}
+			}
+		}
+		if (Last < 0)
+		{
+			// A lake or a map that ends here. The quay is deep in any case
+			return;
+		}
+		std::vector<int> Way;
+		for (int Cell = Last; Cell >= 0; Cell = From[static_cast<size_t>(Cell)])
+		{
+			Way.push_back(Cell);
+		}
+		std::reverse(Way.begin(), Way.end());
+		// Straight pieces that stay near the way
+		const double HalfWidth = std::max(3000.0, Input.ShipHalfWidth * 3.0);
+		for (size_t Begin = 0; Begin + 1 < Way.size();)
+		{
+			const FFreeArea A = PlaceOf(Way[Begin]);
+			size_t End = Begin + 1;
+			for (size_t Try = Begin + 2; Try < Way.size(); ++Try)
+			{
+				const FFreeArea B = PlaceOf(Way[Try]);
+				const double Length = std::hypot(B.X - A.X, B.Y - A.Y);
+				bool bNear = Length > 0.0;
+				for (size_t Between = Begin + 1; Between < Try && bNear; ++Between)
+				{
+					const FFreeArea P = PlaceOf(Way[Between]);
+					bNear = std::fabs((P.X - A.X) * (B.Y - A.Y) - (P.Y - A.Y) * (B.X - A.X)) / Length < HalfWidth * 0.35;
+				}
+				if (!bNear)
+				{
+					break;
+				}
+				End = Try;
+			}
+			// Only where the sea is not deep anyway
+			size_t Shallow = End + 1, ShallowEnd = Begin;
+			for (size_t At = Begin; At <= End; ++At)
+			{
+				if (-ShoreAt(Way[At]) < Deep + HalfWidth)
+				{
+					Shallow = std::min(Shallow, At);
+					ShallowEnd = At;
+				}
+			}
+			if (Shallow < ShallowEnd)
+			{
+				const FFreeArea C = PlaceOf(Way[Shallow]), D = PlaceOf(Way[ShallowEnd]);
+				Plan.Basins.push_back({ (C.X + D.X) * 0.5, (C.Y + D.Y) * 0.5, std::atan2(D.Y - C.Y, D.X - C.X), std::hypot(D.X - C.X, D.Y - C.Y) * 0.5 + HalfWidth, HalfWidth });
+			}
+			Begin = End;
+		}
 	}
 
 	/** Lamps, piers and boats along the water. */

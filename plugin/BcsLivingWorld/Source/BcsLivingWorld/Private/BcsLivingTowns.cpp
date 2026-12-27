@@ -73,7 +73,7 @@ void UBcsLivingTowns::StartTowns()
 		return;
 	}
 	LookAround();
-	SeenValues = FVector2D(TownSize, HamletAmount);
+	SeenValues = FVector(TownSize, HamletAmount, HarbourDepth);
 	BuildingMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_Building"));
 	LoadSettlements();
 }
@@ -279,7 +279,7 @@ void UBcsLivingTowns::UpdateTowns()
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	// A slider that still moves must not build a new town for every step
-	const FVector2D Wanted(TownSize, HamletAmount);
+	const FVector Wanted(TownSize, HamletAmount, HarbourDepth);
 	if (Wanted != SeenValues)
 	{
 		SeenValues = Wanted;
@@ -338,7 +338,10 @@ void UBcsLivingTowns::UpdateTowns()
 			double Shore = 0.0;
 			Off += GetLivingWorld()->ReadGround(Check, Height, Shore) && FMath::Abs(Height - Check.Z) > 70.0 ? 1 : 0;
 		}
-		if (Off * 4 > Town->Checks.Num())
+		// Another ship may need more water. Waves move the draft a little, that is no reason
+		const double Needed = GetNeededDepth();
+		const bool bShallow = Town->Result.IsValid() && !Town->Result->Basins.empty() && (Needed > Town->Result->HarbourDepth + 50.0 || Needed < Town->Result->HarbourDepth - 300.0);
+		if (Off * 4 > Town->Checks.Num() || bShallow)
 		{
 			Town->Stage = FBcsTown::EStage::FindShore;
 			Town->RetryAt = 0.0;
@@ -560,6 +563,10 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 				return;
 			}
 		}
+		Town.Input.HarbourDepth = GetNeededDepth();
+		const FBcsShipView View = GetLivingWorld()->GetShipView();
+		Town.Input.ShipHalfLength = View.HalfLength;
+		Town.Input.ShipHalfWidth = View.HalfWidth;
 		const TSharedPtr<BcsLiving::FGroundGrid> Ground = Town.Grid;
 		BcsLiving::FTownInput Input = Town.Input;
 		for (const FNamedArea& Area : FreeAreas)
@@ -639,6 +646,7 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 	Town.Data.Reset();
 	Town.Stage = FBcsTown::EStage::Done;
 	Town.NextCheck = GetWorld()->GetTimeSeconds() + 3.0;
+	DigHarbour(Town);
 
 	Town.Checks.Reset();
 	const int32 Stride = FMath::Max(1, static_cast<int32>(Town.Result->Parts.size()) / 16);
@@ -693,8 +701,48 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d houses from %d parts in the style %s."), *Town.Name, Town.Result->Houses, static_cast<int32>(Town.Result->Parts.size()), ANSI_TO_TCHAR(BcsLiving::StyleName(Town.Input.Style)));
 }
 
+double UBcsLivingTowns::GetNeededDepth() const
+{
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (HarbourDepth <= 0.0 || !Living || !Living->CanDig())
+	{
+		return 0.0;
+	}
+	// Two metres below the keel, in whole metres so that waves do not change it all the time
+	constexpr double Reserve = 200.0;
+	return FMath::Min(FMath::Max(HarbourDepth * 100.0, FMath::CeilToDouble((Living->GetShipDraft() + Reserve) / 100.0) * 100.0), 2500.0);
+}
+
+void UBcsLivingTowns::DigHarbour(FBcsTown& Town)
+{
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	TArray<FName> Sources;
+	for (const BcsLiving::FBasin& Basin : Town.Result->Basins)
+	{
+		const FName Source(*FString::Printf(TEXT("LivingTown_%llu_%d"), static_cast<unsigned long long>(Town.Key), Sources.Num()));
+		Living->SetDeepWater(Source, FVector(Basin.X, Basin.Y, SeaLevel), FMath::RadiansToDegrees(Basin.Yaw), Basin.HalfLength, Basin.HalfWidth, Town.Result->HarbourDepth);
+		Sources.Add(Source);
+	}
+	for (const FName Source : Town.DeepWater)
+	{
+		if (!Sources.Contains(Source))
+		{
+			Living->RemoveDeepWater(Source);
+		}
+	}
+	Town.DeepWater = MoveTemp(Sources);
+}
+
 void UBcsLivingTowns::TearDown(FBcsTown& Town)
 {
+	for (const FName Source : Town.DeepWater)
+	{
+		if (const ABcsLivingWorldActor* Living = GetLivingWorld())
+		{
+			Living->RemoveDeepWater(Source);
+		}
+	}
+	Town.DeepWater.Reset();
 	BcsLivingLand::DestroyAll(Town.Meshes);
 	BcsLivingLand::DestroyAll(Town.OldMeshes);
 	for (int32 Index = Boats.Num() - 1; Index >= 0; --Index)
@@ -723,7 +771,15 @@ bool UBcsLivingTowns::FindBerth(FVector Near, double Heading, double Range, doub
 		}
 		// Across 180 degrees the town may be planned on the other side of the world
 		const FVector Side = Living->ToNearest(Town->Center) - Town->Center;
-		const auto IsWater = [Living, this, &Side](double X, double Y) { return !Living->IsLand(FVector(X, Y, SeaLevel) + Side); };
+		// The ship floats there. With an older world system only land counts, its harbours stay flat
+		const double Needed = Living->CanDig() && HarbourDepth > 0.0 ? Living->GetShipDraft() + 50.0 : 0.0;
+		const auto IsWater = [Living, this, &Side, Needed](double X, double Y)
+		{
+			const FVector Place = FVector(X, Y, SeaLevel) + Side;
+			double Height = 0.0;
+			double Shore = 0.0;
+			return !Living->IsLand(Place) && (Needed <= 0.0 || !Living->ReadGround(Place, Height, Shore) || Height < -Needed);
+		};
 		double X = 0.0;
 		double Y = 0.0;
 		double Yaw = 0.0;
@@ -808,6 +864,10 @@ double UBcsLivingTowns::GetNumber(const FString& Name) const
 	{
 		return Living && Living->KnowsGround() ? 1.0 : 0.0;
 	}
+	if (Name == TEXT("DeepWater"))
+	{
+		return Living && Living->CanDig() ? 1.0 : 0.0;
+	}
 	if (Name == TEXT("SunHeight"))
 	{
 		return Living ? Living->GetSky().SunHeight : 0.0;
@@ -839,6 +899,8 @@ TArray<FString> UBcsLivingTowns::GetSystemLines() const
 		Built += Town->Stage == FBcsTown::EStage::Done ? 1 : 0;
 	}
 	Lines.Add(FString::Printf(TEXT("%d von %d Orten  %d H\u00E4user  %d Boote  %d Auftr\u00E4ge  %d freie Fl\u00E4chen  %d eigene Teile"), Built, Towns.Num(), GetHouseCount(), Boats.Num(), Orders.Num(), FreeAreas.Num(), OwnParts.Num()));
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	Lines.Add(FString::Printf(TEXT("Hafenbecken %.0f m tief, das Schiff braucht %.1f m"), GetNeededDepth() / 100.0, Living ? Living->GetShipDraft() / 100.0 : 0.0));
 	return Lines;
 }
 
@@ -849,6 +911,10 @@ void UBcsLivingTowns::LogTowns() const
 	{
 		static const TCHAR* const Stages[] = { TEXT("looks for the shore"), TEXT("reads the ground"), TEXT("plans"), TEXT("builds"), TEXT("done"), TEXT("waits for land") };
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s: %.0f people, %s, %s, %.1f km away"), *Town->Name, Town->Input.Population, ANSI_TO_TCHAR(BcsLiving::StyleName(Town->Input.Style)), Stages[static_cast<int32>(Town->Stage)], FVector::Dist2D(Town->Center, ShipLocation) / 100000.0);
+		if (Town->DeepWater.Num() > 0)
+		{
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("    harbour %.0f m deep, basin and %d pieces of channel"), Town->Result->HarbourDepth / 100.0, Town->DeepWater.Num() - 1);
+		}
 	}
 #endif
 }

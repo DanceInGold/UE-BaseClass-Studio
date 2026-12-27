@@ -93,6 +93,8 @@ struct FBcsTown
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> OldMeshes;
 	/** Ground heights at some places, to notice when finer land arrives. */
 	TArray<FVector> Checks;
+	/** What the world system knows the deep water of this harbour by. */
+	TArray<FName> DeepWater;
 	double NextCheck = 0.0;
 	/** Somebody has kept a place free or given it back, so the plan is made once more. */
 	bool bRenew = false;
@@ -135,6 +137,10 @@ public:
 	/** At most this many boats lie in all harbours together. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Boote höchstens", ToolTip="So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung.\n\nÄndert sich mit: Boote an Kai und Stegen\nBleibt gleich: Häuser, Kräne und Stege", ClampMin="0", ClampMax="120", UIMin="0", UIMax="120"))
 	double MostBoats = 60.0;
+
+	/** The water at a quay and on the way there is at least this deep. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Wassertiefe im Hafen", ToolTip="So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist.\n\nÄndert sich mit: Meeresboden vor dem Kai und in der Zufahrt\nBleibt gleich: Land, Kai und Häuser; Meeresboden überall sonst", ClampMin="0", ClampMax="25", UIMin="0", UIMax="25"))
+	double HarbourDepth = 12.0;
 
 	/** Own building modules: the name of a part without SM_LW_, e.g. North_Window, and the mesh that stands there instead. It keeps its own materials. bcs.Towns.Parts lists all names with their size. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Towns|Parts", meta=(DisplayName="Eigene Teile"))
@@ -215,7 +221,7 @@ private:
 	TArray<FBcsBoat> Boats;
 	double NextTowns = 0.0;
 	/** The values the towns were built with. */
-	FVector2D SeenValues = FVector2D::ZeroVector;
+	FVector SeenValues = FVector::ZeroVector;
 	double RebuildAt = 0.0;
 
 	// Taken from the living world before every step
@@ -237,6 +243,10 @@ private:
 	bool FindTownShore(const FVector& Start, FVector& OutShore) const;
 	void SpawnTown(FBcsTown& Town);
 	void TearDown(FBcsTown& Town);
+	/** Tells the world system where the harbour needs deep water. */
+	void DigHarbour(FBcsTown& Town);
+	/** In cm: the value of the system, more if the ship needs it. 0: the sea stays as it is. */
+	double GetNeededDepth() const;
 	/** Plans towns and forests around a place once more. */
 	void RenewAround(const FVector& Location, double Radius);
 	bool IsKeptFree(double X, double Y) const;

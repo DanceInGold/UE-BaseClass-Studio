@@ -44,6 +44,9 @@ static double AreaOf(const FBcsLandTile& Land)
 	return Area;
 }
 
+/** Tiefes Wasser für alle folgenden Stücke, Lage zur Nordwestecke des Stücks. */
+static TArray<FBcsTerrainBasin> Basins;
+
 /** Ein Stück Gelände wie im Spiel, mit den Kacheln ringsum. PlanesFile: entpackte Höhen, vom Test abgelegt. */
 static FBcsTerrainMesh BuildTerrain(std::ifstream& File, const FBcsMapIndex& Index, const FBcsMapTile& Tile, double Width, double CliffBias, const std::string& PlanesFile, const FBcsMapTile& HeightTile)
 {
@@ -52,6 +55,7 @@ static FBcsTerrainMesh BuildTerrain(std::ifstream& File, const FBcsMapIndex& Ind
 	Job.Style.WorldWidth = Width;
 	Job.Style.CliffBias = CliffBias;
 	Job.bCollision = true;
+	Job.Basins = Basins;
 	std::vector<uint64> Used;
 	for (int32 Number = 0; Number < 9; ++Number)
 	{
@@ -463,6 +467,13 @@ int main(int Count, char** Values)
 			}
 			std::printf(" %.9g\n", bRead ? BcsTerrain::SampleHeights(Heights, 10.0, 20.0).Height : 0.0);
 		}
+		else if (Command == "basin")
+		{
+			FBcsTerrainBasin Basin;
+			std::cin >> Basin.North >> Basin.East >> Basin.Yaw >> Basin.HalfLength >> Basin.HalfWidth >> Basin.Depth;
+			Basins.Add(Basin);
+			std::printf("ok\n");
+		}
 		else if (Command == "terrain")
 		{
 			// Alles, was der Test über ein Stück Gelände wissen will, als JSON
@@ -502,7 +513,28 @@ int main(int Count, char** Values)
 				}
 				BadBlocks += bGood ? 0 : 1;
 			}
-			std::printf("{\"vertices\":%d,\"triangles\":%d,\"wrongWay\":%d,\"badIndex\":%d,\"badNormals\":%d,\"blocks\":%d,\"badBlocks\":%d,\"maxHeight\":%.9g,\"coast\":%d", Mesh.Vertices.Num(), Mesh.Triangles.Num() / 3, WrongWay, BadIndex, BadNormals, Mesh.Blocks.Num(), BadBlocks, Mesh.MaxHeight, Mesh.Coast.Num() / 2);
+			// Der höchste Block, der ins tiefe Wasser reicht: Ein Schiff darf dort nicht hängen bleiben
+			double BasinTop = -1.0e9;
+			for (const TArray<FVector>& Block : Mesh.Blocks)
+			{
+				for (const FBcsTerrainBasin& Basin : Basins)
+				{
+					bool bInside = false;
+					double Top = -1.0e9;
+					for (int32 Corner = 0; Corner < Block.Num(); Corner += 2)
+					{
+						const double North = Block[Corner].X - Basin.North;
+						const double East = Block[Corner].Y - Basin.East;
+						const double Along = FMath::Abs(North * FMath::Cos(Basin.Yaw) + East * FMath::Sin(Basin.Yaw));
+						const double Across = FMath::Abs(East * FMath::Cos(Basin.Yaw) - North * FMath::Sin(Basin.Yaw));
+						bInside = bInside || (Along < Basin.HalfLength - 1500.0 && Across < Basin.HalfWidth - 1500.0);
+						Top = FMath::Max(Top, Block[Corner].Z);
+					}
+					BasinTop = bInside && Top < 0.0 ? FMath::Max(BasinTop, Top) : BasinTop;
+				}
+			}
+			std::printf("{\"basinTop\":%.9g,", BasinTop);
+			std::printf("\"vertices\":%d,\"triangles\":%d,\"wrongWay\":%d,\"badIndex\":%d,\"badNormals\":%d,\"blocks\":%d,\"badBlocks\":%d,\"maxHeight\":%.9g,\"coast\":%d", Mesh.Vertices.Num(), Mesh.Triangles.Num() / 3, WrongWay, BadIndex, BadNormals, Mesh.Blocks.Num(), BadBlocks, Mesh.MaxHeight, Mesh.Coast.Num() / 2);
 			const auto PrintList = [](const char* Name, const TArray<float>& Points)
 			{
 				std::printf(",\"%s\":[", Name);

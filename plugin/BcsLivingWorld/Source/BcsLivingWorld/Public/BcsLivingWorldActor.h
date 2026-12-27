@@ -36,6 +36,8 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> Ship;
 	TWeakObjectPtr<UFunction> Move;
 	TWeakObjectPtr<UFunction> Coast;
+	TWeakObjectPtr<UFunction> DeepWater;
+	TWeakObjectPtr<UFunction> NoDeepWater;
 };
 
 /**
@@ -214,6 +216,13 @@ public:
 	/** The actor whose land everything stands on, none if the level has no world system. */
 	AActor* GetWorldSystem() const { return Link.Actor.Get(); }
 	bool KnowsGround() const { return Link.Actor.IsValid() && Link.Ground.IsValid(); }
+	/** False with an older world system, then the bottom of the sea stays as it is. */
+	bool CanDig() const { return Link.Actor.IsValid() && Link.DeepWater.IsValid() && Link.NoDeepWater.IsValid(); }
+	/** Lowers the bottom of the sea of the world system in a rectangle, see its SetDeepWater. Yaw in degrees, lengths in cm. */
+	void SetDeepWater(FName Source, const FVector& Location, double Yaw, double HalfLength, double HalfWidth, double Depth) const;
+	void RemoveDeepWater(FName Source) const;
+	/** How deep the ship reaches into the water in cm, calmed in waves. 0 without a ship. */
+	double GetShipDraft() const { return ShipDraft; }
 	double GetShipLatitude() const { return ShipLatitude; }
 	double GetShipLongitude() const { return ShipLongitude; }
 	double GetUnixTime() const { return SkySystem->GetUnixTime(); }
@@ -342,6 +351,7 @@ private:
 	double NextLinkSearch = 0.0;
 	double ShipHalfLength = 1500.0;
 	double ShipHalfWidth = 400.0;
+	double ShipDraft = 0.0;
 	double NextShipSize = 0.0;
 	BcsLiving::EBiome Biome = BcsLiving::EBiome::Atlantic;
 

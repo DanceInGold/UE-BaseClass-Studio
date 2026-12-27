@@ -112,7 +112,14 @@ FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Rep
 
 Acht Systeme, jedes eine eigene Komponente mit eigenem Schalter, wenigen wichtigen Werten und Bildern dazu. In der App zeigt *Lebendige Welt* links in der Liste sofort, was ein Wert verändert.
 
-Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
+Die Klasse heißt `BcsLivingWorldActor`. Ohne ihn im Level erzeugt das Plugin ihn beim Start mit den Standardwerten.
+
+| Ich will Werte … | So geht es |
+|---|---|
+| dauerhaft einstellen | Im Editor *Tools › Lebendige Welt im Level einstellen*. Der Actor kommt ins Level und ist ausgewählt, Komponente anklicken, Wert ändern, Level speichern |
+| im laufenden Spiel ausprobieren | **F10** oder `bcs.<System>.Set <Name> <Zahl>`, gilt bis zum Beenden |
+| aus einem Blueprint ändern | Komponente am `BcsLivingWorldActor` holen, jede Property ist lesbar und schreibbar |
+| vorher ansehen | App, links *Lebendige Welt* |
 
 | Kategorie | Property | Standard | Wirkung |
 |---|---|---|---|
@@ -121,7 +128,7 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | Komponente **Air** | | | Eigenes System mit Schalter, Sichtweite, Nebel auf dem Wasser, Farbstimmung, Regen- und Blitz-Actor: [Wolken und Luft einstellen](lebendige-welt/wolken-und-luft.md#einstellen) |
 | Komponente **Sea** | | | Eigenes System mit Schalter, Wellenhöhe, Schaum und Wind: [Meer einstellen](lebendige-welt/meer.md#einstellen) |
 | Komponente **ShipWater** | | | Eigenes System mit Schalter, Schiffswellen, Schaum, Spur und Strömung: [Schiff im Wasser einstellen](lebendige-welt/schiff-im-wasser.md#einstellen) |
-| Komponente **Towns** | | | Eigenes System mit Schalter, Reichweite, Größe der Orte, Dörfer, Licht in den Fenstern und eigene Gebäude-Module: [Orte und Häfen einstellen](lebendige-welt/orte-und-haefen.md#einstellen) |
+| Komponente **Towns** | | | Eigenes System mit Schalter, Reichweite, Größe der Orte, Dörfer, Licht in den Fenstern, Wassertiefe im Hafen und eigene Gebäude-Module: [Orte und Häfen einstellen](lebendige-welt/orte-und-haefen.md#einstellen) |
 | Komponente **Forests** | | | Eigenes System mit Schalter, Reichweite, Dichte, Waldanteil und Größe der Bäume: [Wälder einstellen](lebendige-welt/waelder.md#einstellen) |
 | Komponente **Animals** | | | Eigenes System mit Schalter, Häufigkeit der Besuche, Schwärme und Gischt-Actor: [Tiere einstellen](lebendige-welt/tiere.md#einstellen) |
 | *Living World › Time* | `DefaultLatitude`, `DefaultLongitude` | 53,9 und 8,7 | Ort auf der Erde ohne Weltsystem |
@@ -172,7 +179,7 @@ Das [Hauptmenü](../presets/main_menu/README.md) speichert und lädt die lebendi
 |---|---|
 | `GetSaveState` | Datum, Uhrzeit, Wetter, Seegang, Nässe und Schnee als ein Text |
 | `RestoreSaveState` | stellt das alles sofort wieder her. Das Schiff muss dafür schon an seinem Ort sein |
-| `FindBerth` | Platz für ein Schiff dieser Größe am Kai der nächsten Hafenstadt |
+| `FindBerth` | Platz für ein Schiff dieser Größe am Kai der nächsten Hafenstadt, wo es genug Wasser unter dem Kiel hat |
 
 ## Bekannte Grenzen
 
