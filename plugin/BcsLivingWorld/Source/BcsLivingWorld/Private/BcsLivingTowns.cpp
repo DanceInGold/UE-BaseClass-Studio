@@ -306,7 +306,8 @@ void UBcsLivingTowns::ReadBuildingKits()
 			}
 		}
 	}
-	BuildingKits.Sort([](const TObjectPtr<UBcsBuildingKit>& A, const TObjectPtr<UBcsBuildingKit>& B) { return A->GetName() < B->GetName(); });
+	// Not TArray::Sort, which hands over objects instead of pointers
+	std::sort(BuildingKits.GetData(), BuildingKits.GetData() + BuildingKits.Num(), [](const TObjectPtr<UBcsBuildingKit>& A, const TObjectPtr<UBcsBuildingKit>& B) { return A->GetName() < B->GetName(); });
 }
 
 UBcsBuildingKit* UBcsLivingTowns::FindKit(FName Name) const
