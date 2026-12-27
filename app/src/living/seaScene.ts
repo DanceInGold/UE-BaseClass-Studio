@@ -188,8 +188,8 @@ uniform mat4 body;
 varying vec3 c, at;
 void main() {
   vec3 n = mat3(body[0].xyz, body[1].xyz, body[2].xyz) * normal;
-  // Unten kommt weniger Licht vom Himmel an
-  c = paint * (fill * (.84 + .16 * n.y) + direct * max(dot(n, toLight), 0.));
+  // Unten kommt weniger Licht vom Himmel an. Farben über 2 leuchten selbst, z. B. Fenster
+  c = paint.x > 2. ? paint - 2. : paint * (fill * (.84 + .16 * n.y) + direct * max(dot(n, toLight), 0.));
   at = (body * vec4(p, 1.)).xyz;
   gl_Position = view * vec4(at, 1.);
 }`;
@@ -278,6 +278,8 @@ export interface View {
   ahead: number;
   /** Höhe über dem Wasser, auf die der Blick zielt, sonst 2,6 m. */
   aim?: number;
+  /** So viele m weiter im Norden und Osten, z. B. näher am Land. */
+  moved?: readonly [number, number];
 }
 /** Blick in eine Himmelsrichtung in Grad, das Schiff klein im Vordergrund und viel Himmel darüber. */
 export const skyView = (degrees: number): View => ({ around: (degrees * Math.PI) / 180 + Math.PI - COURSE, away: 74, up: 7, ahead: 0, aim: 20 });
@@ -288,6 +290,18 @@ export const BOW: View = { around: -0.95, away: 34, up: 5.5, ahead: 1 };
 export const STERN: View = { around: 2.5, away: 42, up: 9, ahead: -14 };
 /** Schräg von oben auf Rumpf und Wellen. */
 export const ABOVE: View = { around: -2.35, away: 62, up: 27, ahead: -8 };
+/** Vom Meer über das Schiff auf das Land im Norden. */
+export const TO_LAND: View = { around: Math.PI - COURSE, away: 80, up: 26, ahead: 0, aim: 12 };
+/** Aus der Luft auf den Ort, so ist seine Größe zu sehen. */
+export const OVER_TOWN: View = { around: Math.PI - COURSE, away: 260, up: 250, ahead: 0, aim: 130 };
+/** Dicht vor den Häusern neben dem Kai, so sind Fenster und Boote zu erkennen. */
+export const AT_SHORE: View = { around: Math.PI - COURSE, away: 40, up: 18, ahead: 0, aim: 15, moved: [185, 170] };
+/** Von der Seite auf die Delfine neben dem Schiff. */
+export const BESIDE: View = { around: 1.45, away: 34, up: 10, ahead: 3, aim: 0.5 };
+/** Tief neben dem Schiff mit Blick in den Schwarm. */
+export const IN_FLOCK: View = { around: 1.15, away: 46, up: 6, ahead: 0, aim: 14 };
+/** Etwas weiter weg, damit Vögel rings um das Schiff und Tiere daneben ins Bild passen. */
+export const AROUND: View = { around: 1.15, away: 62, up: 13, ahead: 2, aim: 7 };
 /** Vom Bug aus nach hinten, die Spur liegt bis zum Horizont im Bild. */
 export const BACK: View = { around: 0.42, away: 50, up: 26, ahead: -46 };
 
@@ -394,6 +408,9 @@ export class SeaScene {
   private readonly screen: WebGLBuffer;
   private readonly wake: WebGLTexture;
   private wakeShown: ShipWater['wake'] | null = null;
+  /** Land und Orte, die schon auf der Grafikkarte liegen. */
+  private readonly solids = new Map<Float32Array<ArrayBuffer>, WebGLBuffer>();
+  private readonly moving: WebGLBuffer;
 
   /** Wirft einen Fehler, wenn der Browser kein WebGL kann. */
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -418,14 +435,15 @@ export class SeaScene {
     this.hullCount = ship;
     this.markCount = mesh.length / 9 - ship;
     this.screen = this.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
+    this.moving = gl.createBuffer();
     this.wake = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.wake);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
     for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, what, how);
   }
 
-  /** `water` fehlt, solange das Schiff nur schwimmt. `flash` ist ein Blitz in den Wolken, 0 bis 1. */
-  draw(sea: Sea, air: Air, time: number, width: number, height: number, view3d: View = NEAR, water?: ShipWater, flash = 0): void {
+  /** `water` fehlt, solange das Schiff nur schwimmt. `flash` ist ein Blitz in den Wolken, 0 bis 1. `solids` steht fest, `moving` ist in jedem Bild neu, beides Ecken wie beim Schiff. */
+  draw(sea: Sea, air: Air, time: number, width: number, height: number, view3d: View = NEAR, water?: ShipWater, flash = 0, solids: Float32Array<ArrayBuffer>[] = [], moving?: Float32Array<ArrayBuffer>): void {
     const { gl, canvas } = this;
     if (water && this.wakeShown !== water.wake) {
       gl.bindTexture(gl.TEXTURE_2D, this.wake);
@@ -443,10 +461,10 @@ export class SeaScene {
     // Die Kamera bleibt immer über den Wellen
     const ratio = width / height;
     const away = view3d.away / Math.min(1, ratio / 1.7);
-    const x = Math.cos(COURSE + view3d.around) * away;
-    const z = Math.sin(COURSE + view3d.around) * away;
+    const x = Math.cos(COURSE + view3d.around) * away + (view3d.moved?.[0] ?? 0);
+    const z = Math.sin(COURSE + view3d.around) * away + (view3d.moved?.[1] ?? 0);
     const eye: Vec = [x, Math.max(view3d.up, levelAt(sea, x, z, time) + 5, sea.height * 1.25), z];
-    const front = unit([Math.cos(COURSE) * view3d.ahead - eye[0], (view3d.aim ?? 2.6) - eye[1], Math.sin(COURSE) * view3d.ahead - eye[2]]);
+    const front = unit([Math.cos(COURSE) * view3d.ahead + (view3d.moved?.[0] ?? 0) - eye[0], (view3d.aim ?? 2.6) - eye[1], Math.sin(COURSE) * view3d.ahead + (view3d.moved?.[1] ?? 0) - eye[2]]);
     const right = unit(cross(front, [0, 1, 0]));
     const up = cross(right, front);
     const tan = Math.tan(0.36);
@@ -526,6 +544,7 @@ export class SeaScene {
     this.attribute(ship, this.hull, 'normal', 3, 36, 12);
     this.attribute(ship, this.hull, 'paint', 3, 36, 24);
     gl.drawArrays(gl.TRIANGLES, 0, this.hullCount);
+    this.land(ship, solids, moving);
     if (air.coast) {
       const back = Math.atan2(front[2], front[0]);
       for (const [far, beside] of MARKS) {
@@ -547,6 +566,35 @@ export class SeaScene {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.BLEND);
     }
+  }
+
+  private land(program: WebGLProgram, solids: Float32Array<ArrayBuffer>[], moving?: Float32Array<ArrayBuffer>): void {
+    const { gl } = this;
+    for (const [mesh, held] of this.solids) {
+      if (solids.includes(mesh)) continue;
+      gl.deleteBuffer(held);
+      this.solids.delete(mesh);
+    }
+    if (!solids.length && !moving) return;
+    gl.uniformMatrix4fv(this.place(program, 'body'), false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const show = (held: WebGLBuffer, count: number) => {
+      this.attribute(program, held, 'p', 3, 36, 0);
+      this.attribute(program, held, 'normal', 3, 36, 12);
+      this.attribute(program, held, 'paint', 3, 36, 24);
+      gl.drawArrays(gl.TRIANGLES, 0, count / 9);
+    };
+    for (const mesh of solids) {
+      if (!this.solids.has(mesh)) this.solids.set(mesh, this.buffer(gl.ARRAY_BUFFER, mesh));
+      show(this.solids.get(mesh)!, mesh.length);
+    }
+    if (moving) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.moving);
+      gl.bufferData(gl.ARRAY_BUFFER, moving, gl.DYNAMIC_DRAW);
+      show(this.moving, moving.length);
+    }
+    this.attribute(program, this.hull, 'p', 3, 36, 0);
+    this.attribute(program, this.hull, 'normal', 3, 36, 12);
+    this.attribute(program, this.hull, 'paint', 3, 36, 24);
   }
 
   /** Gibt den Speicher der Grafikkarte sofort frei. Danach lässt sich nichts mehr zeichnen. */

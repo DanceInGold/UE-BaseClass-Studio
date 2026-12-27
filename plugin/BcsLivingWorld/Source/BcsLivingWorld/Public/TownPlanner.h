@@ -128,6 +128,14 @@ struct FTownPlan
 	}
 };
 
+/** A circle where nothing may be built, in cm. */
+struct FFreeArea
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Radius = 0.0;
+};
+
 struct FTownInput
 {
 	/** On the shore. */
@@ -137,6 +145,7 @@ struct FTownInput
 	double Population = 1000.0;
 	bool bPort = false;
 	uint32_t Seed = 1;
+	std::vector<FFreeArea> KeepFree;
 };
 
 /** Length of the town along the shore to each side, in cm. */
@@ -234,6 +243,18 @@ private:
 		return false;
 	}
 
+	bool IsKeptFree(double X, double Y) const
+	{
+		for (const FFreeArea& Area : Input.KeepFree)
+		{
+			if ((X - Area.X) * (X - Area.X) + (Y - Area.Y) * (Y - Area.Y) < Area.Radius * Area.Radius)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Is a rectangle free, dry and level? OutHigh and OutLow are its highest and lowest ground. */
 	bool Fits(double X, double Y, double Yaw, double HalfX, double HalfY, double Steepest, double Driest, double& OutHigh, double& OutLow) const
 	{
@@ -248,7 +269,7 @@ private:
 				const double LX = Mix(-HalfX, HalfX, static_cast<double>(I) / NX), LY = Mix(-HalfY, HalfY, static_cast<double>(J) / NY);
 				const double PX = X + LX * C - LY * S, PY = Y + LX * S + LY * C;
 				double H = 0.0, Shore = 0.0;
-				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
+				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || IsKeptFree(PX, PY) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
 				{
 					return false;
 				}
@@ -528,6 +549,10 @@ private:
 			for (double Out = -6000.0; Out <= 9000.0; Out += 300.0)
 			{
 				double H = 0.0, Shore = 0.0;
+				if (IsKeptFree(CX + SX * Out, CY + SY * Out))
+				{
+					return false;
+				}
 				if (Ground.Read(CX + SX * Out, CY + SY * Out, H, Shore) && Shore < -1300.0)
 				{
 					OutFront = Out;
@@ -656,14 +681,14 @@ private:
 				{
 					return;
 				}
-				if (FindShore(StartX - NY * Along * Side, StartY + NX * Along * Side, 1750.0, X, Y) && Inland(X, Y, NX, NY) && Ground.Read(X, Y, H, Shore) && H > 60.0 && H < 1500.0)
+				if (FindShore(StartX - NY * Along * Side, StartY + NX * Along * Side, 1750.0, X, Y) && Inland(X, Y, NX, NY) && Ground.Read(X, Y, H, Shore) && H > 60.0 && H < 1500.0 && !IsKeptFree(X, Y))
 				{
 					Put(Frame(X, Y, H, std::atan2(-NY, -NX)), "SM_LW_Lamp", 0.0, 0.0, 0.0);
 				}
 				if (Piers < 5 && Random() < (Input.Population < 20000.0 ? 0.4 : 0.15) && FindShore(X, Y, 100.0, X, Y) && Inland(X, Y, NX, NY))
 				{
 					double End = 0.0;
-					if (!Ground.Read(X + NX * 900.0, Y + NY * 900.0, End, Shore) || End > 420.0)
+					if (!Ground.Read(X + NX * 900.0, Y + NY * 900.0, End, Shore) || End > 420.0 || IsKeptFree(X, Y) || IsKeptFree(X - NX * 4800.0, Y - NY * 4800.0))
 					{
 						continue;
 					}
@@ -782,6 +807,10 @@ struct FScatterInput
 	EBiome Biome = EBiome::Temperate;
 	EPlantTier Tier = EPlantTier::Near;
 	double Density = 1.0;
+	/** How much of the land is forest: 0 none, 1 as in nature, 2 nearly everything. */
+	double Forest = 1.0;
+	/** Times the size of trees. */
+	double Size = 1.0;
 	bool bGrass = false;
 	/** Cells of 5 m that belong to towns. */
 	std::function<bool(double, double)> IsTaken;
@@ -901,14 +930,14 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 					double Chance = 0.0;
 					if (Layer.Kind == 0 || Layer.Kind == 3)
 					{
-						const double Closed = Smooth(0.2, 0.55, Forest + (Grove - 0.5) * 0.7) * Plants.Forest;
+						const double Closed = Smooth(0.2, 0.55, Forest + (Grove - 0.5) * 0.7 + std::max(In.Forest - 1.0, 0.0) * 0.4) * Plants.Forest;
 						Chance = std::max(Closed, Plants.Open * Smooth(0.35, 0.7, Grove) * (Layer.Kind == 3 ? 0.3 : 1.0));
 						// Palms grow down to the beach
 						if (In.Biome == EBiome::Atoll || In.Biome == EBiome::Rainforest)
 						{
 							Chance = std::max(Chance, 0.4 * Smooth(140.0, 30.0, Shore));
 						}
-						Chance *= (1.0 - Smooth(Plants.TreeLine * 0.75, Plants.TreeLine, Z / 100.0)) * (1.0 - Snow * 0.6);
+						Chance *= (1.0 - Smooth(Plants.TreeLine * 0.75, Plants.TreeLine, Z / 100.0)) * (1.0 - Snow * 0.6) * Limit(In.Forest);
 					}
 					else if (Layer.Kind == 1)
 					{
@@ -932,7 +961,7 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 					if (Layer.Kind == 3)
 					{
 						Plant.Mesh = MeshIndex(Plants.Far);
-						Plant.Scale = static_cast<float>(Mix(0.8, 1.25, Size) * Root);
+						Plant.Scale = static_cast<float>(Mix(0.8, 1.25, Size) * Root * In.Size);
 					}
 					else
 					{
@@ -943,7 +972,7 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 						}
 						Plant.Mesh = MeshIndex(Kind->Mesh);
 						// Lower towards the sea, where the wind blows
-						Plant.Scale = static_cast<float>(Mix(Kind->MinScale, Kind->MaxScale, Size) * Mix(0.72, 1.0, Smooth(20.0, 160.0, Shore)));
+						Plant.Scale = static_cast<float>(Mix(Kind->MinScale, Kind->MaxScale, Size) * Mix(0.72, 1.0, Smooth(20.0, 160.0, Shore)) * (Layer.Kind == 0 ? In.Size : 1.0));
 					}
 					Plant.X = static_cast<float>(PX);
 					Plant.Y = static_cast<float>(PY);

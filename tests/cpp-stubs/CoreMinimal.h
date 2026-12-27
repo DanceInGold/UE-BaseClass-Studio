@@ -311,6 +311,7 @@ struct FVector2D
 	double X = 0, Y = 0;
 	FVector2D() = default;
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	bool operator!=(const FVector2D&) const { return false; }
 	static const FVector2D ZeroVector;
 	static double Distance(const FVector2D&, const FVector2D&) { return 0; }
 	static double DistSquared(const FVector2D&, const FVector2D&) { return 0; }
@@ -329,6 +330,7 @@ struct FVector4
 	double X = 0, Y = 0, Z = 0, W = 0;
 	FVector4() = default;
 	FVector4(double InX, double InY, double InZ, double InW) : X(InX), Y(InY), Z(InZ), W(InW) {}
+	bool operator!=(const FVector4&) const { return false; }
 };
 
 /** Wie in Unreal: Vektor mit float, nur explizit aus FVector2D. */

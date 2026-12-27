@@ -12,7 +12,7 @@ So setzt der Planer einen skandinavischen Hafenort mit 30.000 Einwohnern an eine
 
 ```mermaid
 flowchart LR
-    LISTE[7.342 echte Orte<br/>Name, Lage, Einwohner, Stil, Hafen] --> NAH{Näher als<br/>9 km?}
+    LISTE[7.342 echte Orte<br/>Name, Lage, Einwohner, Stil, Hafen] --> NAH{Näher als<br/>TownRange, 9 km?}
     DORF[Dörfer ohne Namen<br/>Raster von 6,4 km] --> NAH
     KLIMA[Landschaft] -->|bestimmt, wie oft| DORF
     NAH -->|ja, der nächste zuerst| BAU[Ort wird gebaut]
@@ -98,8 +98,103 @@ Gleiche Teile aller Häuser eines Ortes werden gemeinsam gezeichnet. So bleiben 
 |---|---|
 | Licht in den Fenstern | Geht in der Dämmerung an, ab 1,5° Sonnenhöhe. Ab 21:30 Uhr wird ein Fenster nach dem anderen dunkel |
 | Nässe und Schnee | Kommen vom [Wetter](wetter.md), dieselben Werte wie bei den Bäumen |
-| Boote | Bis zu 60, jedes liest vorn, hinten, rechts und links die Höhe des [Meers](meer.md) |
+| Boote | Bis zu 60 (`MostBoats`), jedes liest vorn, hinten, rechts und links die Höhe des [Meers](meer.md) |
 | Bäume | Machen Platz: Belegte Felder von 5 m meldet der Ort an die [Wälder](waelder.md) |
+
+## Einstellen
+
+Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System › Eingeschaltet* räumt alle Orte und Boote ab, dort wächst dann Wald.
+
+| Wo | Was man sieht |
+|---|---|
+| App, links *Lebendige Welt*, oben *Orte und Häfen* | Ein Hafenort, den der Planer des Plugins gesetzt hat, und Karten von oben |
+| Unreal, Details der Komponente | Deutsche Namen, beim Überfahren steht *Ändert sich mit* und *Bleibt gleich* |
+| Spiel, **F10** | Dieselben Regler, darunter gelb, warum ein Wert gerade nicht wirkt |
+
+**Bauen ab Entfernung**, Quadrate sind echte Orte, Punkte Dörfer:
+
+![Drei Bilder: Bauen ab 3, 9 und 15 km](bilder/orte-entfernung.jpg)
+
+**Größe der Orte**:
+
+![Drei Bilder: Größe 0,3, 1 und 3](bilder/orte-groesse.jpg)
+
+**Dörfer dazwischen**:
+
+![Drei Bilder: Dörfer 0, 1 und 2](bilder/orte-doerfer.jpg)
+
+**Licht in den Fenstern** um 21 Uhr:
+
+![Drei Bilder: Licht 0, 1 und 1,5](bilder/orte-fenster.jpg)
+
+**Boote höchstens**:
+
+![Drei Bilder: 0, 60 und 120 Boote](bilder/orte-boote.jpg)
+
+> Die Bilder zeigt die Vorschau der App. In Unreal sind Modelle, Licht und Wasser feiner.
+
+<!-- Werte towns: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Bauen ab Entfernung**<br/>`TownRange` | 9 km (2 bis 15) | So nah muss ein Ort dem Schiff sein, damit er gebaut wird. Weiter kostet mehr Leistung. | Wie früh ein Ort am Horizont auftaucht<br/>Wie viele Orte gleichzeitig stehen | Größe und Aussehen der Orte<br/>Wälder |
+| **Größe der Orte**<br/>`TownSize` | 1 (0,3 bis 3) | Vervielfacht die Einwohner jedes Ortes. Danach richten sich Länge, Tiefe, Hafen und Hochhäuser. | Zahl der Häuser<br/>Länge am Ufer und Tiefe ins Land<br/>Hafen, Kräne und Hochhäuser | Größe eines Hauses<br/>Lage und Baustil |
+| **Dörfer dazwischen**<br/>`HamletAmount` | 1 (0 bis 2) | Wie oft zwischen den echten Orten ein Dorf ohne Namen an der Küste steht. | Zahl der Dörfer an der Küste | Die 7.342 echten Orte |
+| **Licht in den Fenstern**<br/>`WindowLight` | 1 (0 bis 1,5) | Wie viele Fenster bei Nacht leuchten. Spät am Abend werden es von selbst weniger. | Zahl der hellen Fenster in der Nacht | Helligkeit eines Fensters<br/>Aussehen bei Tag |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Boote höchstens**<br/>`MostBoats` | 60 (0 bis 120) | So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung. | Boote an Kai und Stegen | Häuser, Kräne und Stege |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Bauen ab Entfernung | Wirkt nicht: Im Level fehlt ein Weltsystem mit Land. |
+| Licht in den Fenstern | Bei Tag leuchten keine Fenster. |
+
+<!-- Ende Werte towns -->
+
+## Verbinden mit anderen Systemen
+
+Zonen, Aufträge und eigene Klassen bestellen einen Ort oder halten eine Fläche frei. Jeder Auftrag hat einen Namen, mit demselben Namen wird er geändert oder beendet.
+
+```mermaid
+flowchart LR
+    ZONE[Zone mit Typ,<br/>z. B. Hafen] -->|BuildTown| ORTE[Orte und Häfen]
+    BASIS[Eigene Basis,<br/>Auftrag] -->|KeepFree| ORTE
+    MODUL[Eigene Gebäude-Module,<br/>z. B. aus Blender] -->|SetOwnPart<br/>oder Eigene Teile| ORTE
+    ORTE -->|belegter Platz| WALD[Wälder]
+    ORTE -->|Häuser und Boote| BILD[Küste im Bild]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class ZONE,BASIS,MODUL e
+    class ORTE s
+    class WALD,BILD a
+```
+
+| Funktion | Wofür |
+|---|---|
+| `BuildTown(Source, Order)` | Ort mit Name, Lage, Einwohnern, Baustil und Hafen. Er sucht sich das nächste Ufer, bis 7 km um die Lage |
+| `RemoveTown(Source)` | Nimmt diesen Ort wieder weg |
+| `KeepFree(Source, Location, Radius)` | In diesem Kreis stehen weder Häuser noch Bäume, was dort stand, wird neu geplant |
+| `ReleaseArea(Source)` | Gibt die Fläche wieder frei |
+| `SetOwnPart(Part, Mesh)` | Eigenes Modell für ein Teil. Ohne Modell kommt das eingebaute zurück |
+| `GetTownCount()`, `GetHouseCount()` | Was gerade in der Nähe steht |
+
+### Eigene Gebäude-Module
+
+| Schritt | Was zu tun ist |
+|---|---|
+| 1. Maße holen | `bcs.Towns.Parts` nennt alle Teile des nächsten Ortes mit Anzahl und Größe, z. B. `North_Window` |
+| 2. Modell bauen | Gleiche Breite und Höhe, gleicher Nullpunkt. Außen zeigt nach +X |
+| 3. Eintragen | Komponente **Towns**, *Eigene Teile*: links der Name, rechts das Modell |
+
+Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und Schnee zeigen darum nur Materialien, die sie selbst eingebaut haben.
 
 ## Selbst ansehen
 
@@ -108,5 +203,12 @@ Gleiche Teile aller Häuser eines Ortes werden gemeinsam gezeichnet. So bleiben 
 | `bcs.LivingWorld.Region` | 18 Orte mit verschiedenen Stilen zum Hinspringen |
 | `bcs.LivingWorld.List` | In welchem Schritt jeder Ort gerade ist |
 | `bcs.LivingWorld.Rebuild` | Alles neu bauen, die Orte sehen danach gleich aus |
+| `bcs.Towns.Build <Einwohner> <Stil 0-8> <Hafen 0\|1>` | Probeort an der Küste beim Schiff, ohne Zahlen verschwindet er |
+| `bcs.Towns.Free <Meter>` | Fläche rund um das Schiff frei halten, 0 beendet es |
+| `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
+| `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |
+| `bcs.Towns.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |
+| `bcs.Towns.List` | Zustand, alle Werte und Hinweise ins Log, wie `LogSystem()` |
+| `bcs.Towns.Debug 1` | Dasselbe laufend auf dem Bildschirm |
 
-**Im Code:** `FTownPlanner` in `TownPlanner.h`, `LivingLand.cpp`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.
+**Im Code:** `BcsLivingTowns.cpp`, `FTownPlanner` in `TownPlanner.h`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.

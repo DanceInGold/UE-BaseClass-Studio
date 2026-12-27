@@ -1,6 +1,6 @@
 # Konzept: Lebendige Welt
 
-> **Status:** Prototyp zum Ausprobieren, in Unreal 5.8 unter Windows getestet. Alles liegt in einem eigenen Plugin (`plugin/BcsLivingWorld`). Presets und erzeugte Klassen ändert es nicht.
+> **Status:** Acht einzelne Systeme. Der Prototyp davor ist in Unreal 5.8 unter Windows getestet, die Trennung in Systeme dort noch nicht ganz. Alles liegt in einem eigenen Plugin (`plugin/BcsLivingWorld`). Presets und erzeugte Klassen ändert es nicht.
 
 Tag und Nacht, Wetter, Meer, Häfen, Wälder und Tiere rund um das Schiff, passend zu dem Ort auf der Erde, an dem es gerade fährt.
 
@@ -40,6 +40,7 @@ Der eine Befehl holt den neuen Stand, schließt den Editor, erneuert Tool, Plugi
 | *Wave Scale*, *Foam Amount* und *Replace Ocean* an einem platzierten Actor | Wandert beim Laden von selbst an die Komponente **Sea**. Im Output Log steht, bei welchem Actor. Danach einmal speichern |
 | Schiffswellen, Schaum, Spur und FluidNinja an einem platzierten Actor, z. B. *Ship Foam* | Wandert genauso an die Komponente **ShipWater** |
 | Zeit, Wetterwechsel, Farbstimmung, *Sea Mist* und *Ninja Rain Amount* an einem platzierten Actor | Wandert genauso an **Sky**, **Weather** und **Air** |
+| *Forest Radius*, *Town Radius*, *Plant Density*, *Animals Visit* und *Splash Effect* an einem platzierten Actor | Wandert genauso an **Forests**, **Towns** und **Animals**, die Entfernungen jetzt in km |
 | Modelle und Materialien | Baut der Editor beim Start neu, wenn sie sich geändert haben |
 | Eigene Blueprints, die diese Werte per Node setzen | Node durch den Wert an der Komponente ersetzen, z. B. *Get Sea*, *Get Ship Water*, *Get Sky System* |
 
@@ -109,7 +110,7 @@ FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Rep
 
 ## Einstellungen
 
-> **Umbau läuft:** Aus dem Prototyp werden acht einzelne Systeme. Fertig getrennt sind [Himmel](lebendige-welt/himmel.md#einstellen), [Wetter](lebendige-welt/wetter.md#einstellen), [Wolken und Luft](lebendige-welt/wolken-und-luft.md#einstellen), [Meer](lebendige-welt/meer.md#einstellen) und [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md#einstellen). Orte, Wälder und Tiere stehen noch direkt am Actor.
+Acht Systeme, jedes eine eigene Komponente mit eigenem Schalter, wenigen wichtigen Werten und Bildern dazu. In der App zeigt *Lebendige Welt* links in der Liste sofort, was ein Wert verändert.
 
 Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
 
@@ -120,12 +121,10 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | Komponente **Air** | | | Eigenes System mit Schalter, Sichtweite, Nebel auf dem Wasser, Farbstimmung, Regen- und Blitz-Actor: [Wolken und Luft einstellen](lebendige-welt/wolken-und-luft.md#einstellen) |
 | Komponente **Sea** | | | Eigenes System mit Schalter, Wellenhöhe, Schaum und Wind: [Meer einstellen](lebendige-welt/meer.md#einstellen) |
 | Komponente **ShipWater** | | | Eigenes System mit Schalter, Schiffswellen, Schaum, Spur und Strömung: [Schiff im Wasser einstellen](lebendige-welt/schiff-im-wasser.md#einstellen) |
-| *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
-| | `TownRadius` | 9 km | Ab hier entstehen Orte |
-| | `PlantDensity` | 1 | Dichte der Pflanzen |
-| *Living World › Animals* | `bAnimalsVisit` | an | Tiere kommen von selbst |
-| | `SplashEffect` | leer | Eigener Blueprint-Actor statt der eingebauten Gischt |
-| | `SplashEffectLifeSpan` | 6 s | Laufzeit dieses Actors |
+| Komponente **Towns** | | | Eigenes System mit Schalter, Reichweite, Größe der Orte, Dörfer, Licht in den Fenstern und eigene Gebäude-Module: [Orte und Häfen einstellen](lebendige-welt/orte-und-haefen.md#einstellen) |
+| Komponente **Forests** | | | Eigenes System mit Schalter, Reichweite, Dichte, Waldanteil und Größe der Bäume: [Wälder einstellen](lebendige-welt/waelder.md#einstellen) |
+| Komponente **Animals** | | | Eigenes System mit Schalter, Häufigkeit der Besuche, Schwärme und Gischt-Actor: [Tiere einstellen](lebendige-welt/tiere.md#einstellen) |
+| *Living World › Time* | `DefaultLatitude`, `DefaultLongitude` | 53,9 und 8,7 | Ort auf der Erde ohne Weltsystem |
 
 ## Konsolenbefehle
 
@@ -138,12 +137,13 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.TimeSpeed <Zahl>` | Tempo der Zeit, 0 hält sie an, wie `bcs.Sky.Speed` |
 | `bcs.LivingWorld.Weather <Name>` | Wie `bcs.Weather.Kind`: `Auto`, `Clear`, `Fair`, `Cloudy`, `Overcast`, `Drizzle`, `Rain`, `Thunder`, `Storm`, `Fog`, `Snow`, `Dust` |
 | `bcs.LivingWorld.Region <Name>` | Schiff an einen von 18 Orten versetzen, ohne Namen kommt die Liste |
-| `bcs.LivingWorld.Birds`, `.Dolphins`, `.Whale [0\|1]` | Tiere rufen, 1 = der Wal springt |
+| `bcs.LivingWorld.Birds`, `.Dolphins`, `.Whale [0\|1]` | Tiere rufen, 1 = der Wal springt, wie `bcs.Animals.Birds`, `.Dolphins`, `.Whale` |
 | `bcs.LivingWorld.Lightning` | Blitz beim Schiff, wie `bcs.Air.Lightning` |
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
 | `bcs.Sky.…`, `bcs.Weather.…`, `bcs.Air.…` | Alles zu [Himmel](lebendige-welt/himmel.md#selbst-ansehen), [Wetter](lebendige-welt/wetter.md#selbst-ansehen), [Wolken und Luft](lebendige-welt/wolken-und-luft.md#selbst-ansehen), z. B. `bcs.Air.Enable 0` |
 | `bcs.Sea.…` | Alles zum Meer, z. B. `bcs.Sea.WaveScale 2`: [Befehle des Meers](lebendige-welt/meer.md#selbst-ansehen) |
 | `bcs.ShipWater.…` | Alles zum Schiff im Wasser, z. B. `bcs.ShipWater.Waves 2`: [Befehle](lebendige-welt/schiff-im-wasser.md#selbst-ansehen) |
+| `bcs.Towns.…`, `bcs.Forests.…`, `bcs.Animals.…` | Alles zu [Orten](lebendige-welt/orte-und-haefen.md#selbst-ansehen), [Wäldern](lebendige-welt/waelder.md#selbst-ansehen), [Tieren](lebendige-welt/tiere.md#selbst-ansehen), z. B. `bcs.Towns.Set TownSize 2` |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |
@@ -170,20 +170,5 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 - **Wasser im Rumpf:** Das eigene Meer kennt keine Aussparung für offene Schiffsrümpfe.
 - **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel in den Einstellungen stehen, siehe [Als Testbuild packen](#als-testbuild-packen).
 - **Häuser und Bäume** haben keine Kollision, sie sind für den Blick vom Schiff gemacht.
-- **Effekte:** Regen, Blitz und Gischt sind eingebaut statt eigene [Blueprint-Actors](../presets/_gemeinsam/effekte.md). Das ist nur für den Prototyp so.
+- **Effekte:** Regen, Blitz und Gischt sind [Blueprint-Actors](../presets/_gemeinsam/effekte.md) und lassen sich austauschen. Bug- und Heckwellen gehören zum Wasser und sind keine Effekte.
 - **Ton** gibt es keinen.
-
-## Wenn es bleiben soll
-
-```mermaid
-flowchart LR
-    P[Prototyp<br/>BcsLivingWorld] --> A[Himmel und Wetter]
-    P --> B[Meer]
-    P --> C[Orte und Häfen]
-    P --> D[Vegetation]
-    P --> E[Tiere]
-    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
-    class P,A,B,C,D,E s
-```
-
-Jeder Teil wird dann ein eigenes Preset mit eigenen Bausteinen, Regeln und Doku. Die Dateien im Plugin sind schon so getrennt, siehe [Technik](lebendige-welt/technik.md#wo-was-liegt).

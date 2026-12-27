@@ -2,6 +2,7 @@
 // So a change of the looks can be compared before and after, and flicker shows up as jumps between neighbouring pictures.
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingAnimals.h"
 #include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "Camera/CameraActor.h"
@@ -94,7 +95,7 @@ void ABcsLivingWorldActor::UpdateShots()
 		// The day when night and day are equally long, so the hours mean the same everywhere
 		SkySystem->SetUnixTime(GetUnixTime() + (79.0 - BcsLiving::Wrap(GetUnixTime() / 86400.0, 365.2425)) * 86400.0);
 		WeatherSystem->WeatherBlendTime = 0.05f;
-		bAnimalsVisit = false;
+		AnimalSystem->bAnimalsVisit = false;
 		Step = bOnlyTurn ? static_cast<int32>(UE_ARRAY_COUNT(Views)) : 0;
 		Next = Now;
 		bPlaced = false;

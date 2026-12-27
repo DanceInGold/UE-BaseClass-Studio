@@ -1,3 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
-class UStaticMesh : public UObject {};
+#include "Components/SceneComponent.h"
+class UStaticMesh : public UObject
+{
+public:
+	FBoxSphereBounds GetBounds() const { return FBoxSphereBounds(); }
+};

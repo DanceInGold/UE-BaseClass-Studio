@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const source = join(root, 'plugin', 'BcsLivingWorld', 'Source', 'BcsLivingWorld');
 const folder = join(root, 'plugin', 'BcsLivingWorld', 'Resources', 'settings');
 /** Seite der Anleitung je System. */
-const PAGES = { sky: 'himmel.md', weather: 'wetter.md', air: 'wolken-und-luft.md', sea: 'meer.md', shipWater: 'schiff-im-wasser.md' };
+const PAGES = { sky: 'himmel.md', weather: 'wetter.md', air: 'wolken-und-luft.md', sea: 'meer.md', shipWater: 'schiff-im-wasser.md', towns: 'orte-und-haefen.md', forests: 'waelder.md', animals: 'tiere.md' };
 
 export const systems = () => readdirSync(folder).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(readFileSync(join(folder, f), 'utf8')));
 

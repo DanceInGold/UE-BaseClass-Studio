@@ -8,8 +8,7 @@
 
 ```mermaid
 flowchart LR
-    ACTOR[Grundlage: BcsLivingWorldActor<br/>Ort, Uhr, Schiff, Kamera,<br/>Küste, Boden, Modelle] --> MEER[Komponenten Sky, Weather,<br/>Air, Sea, ShipWater]
-    ACTOR --> REST[Orte, Wälder und Tiere,<br/>noch Teil des Actors]
+    ACTOR[Grundlage: BcsLivingWorldActor<br/>Ort, Uhr, Schiff, Kamera,<br/>Küste, Boden, Modelle] --> MEER[Komponenten Sky, Weather,<br/>Air, Sea, ShipWater,<br/>Towns, Forests, Animals]
     TEXT[Resources/settings/*.json<br/>Namen, Grenzen, Texte] --> UNREAL[Hinweise in Unreal,<br/>F10 und Log]
     TEXT --> APP[Seite in der App]
     TEXT --> DOKU[Tabellen der Anleitung]
@@ -19,7 +18,7 @@ flowchart LR
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
     class TEXT e
-    class ACTOR,MEER,REST s
+    class ACTOR,MEER s
     class UNREAL,APP,DOKU a
 ```
 
@@ -92,7 +91,7 @@ Die großen Wellen passen außerdem ganzzahlig in die 21 km großen Kacheln der 
 | Zellen der Schiffswellen | 512 | 768 | 1024 | 1536 |
 | Zellen von FluidNinja | aus | 768 | 1024 | 2048 |
 
-Umschalten mit `bcs.LivingWorld.Quality <0-3>` oder im Testfenster.
+Umschalten mit `bcs.LivingWorld.Quality <0-3>` oder im Testfenster. Dichte und Reichweite der Pflanzen gelten bei Standardwerten, die Stufe rechnet immer auf die eingestellten Werte.
 
 ## Verbindung zum Weltsystem
 
@@ -111,7 +110,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingLand`, `LivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`. Dazu `LivingDebug`, `LivingShots` |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`. Dazu `LivingDebug`, `LivingShots` |
 | dort: `LivingMath.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Stadtplan, Wald |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |

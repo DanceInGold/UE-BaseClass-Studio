@@ -101,7 +101,7 @@ test('Umgezogene Werte: Was früher am Actor stand, geht beim Laden an die neue 
   // Der Umzug leert den alten Platz
   assert.match(load, /New = Old;\s+Old = Usual;/);
   for (const name of old) {
-    assert.match(load, new RegExp(`Move\\(${name}, Fresh->${name}, \\w+->\\w+\\);`), name);
+    assert.match(load, new RegExp(`Move(?:Km)?\\(${name}, Fresh->${name}, \\w+->[\\w.]+\\);`), name);
   }
 });
 
@@ -188,6 +188,11 @@ test('Sonne, Wetter, Wellen und Städte rechnen richtig (C++ ohne Unreal)', { sk
     assert.equal(now.length, known.length);
     now.forEach((row, i) => { for (const key in row) [row[key]].flat().forEach((n, k) => assert.ok(typeof n === 'string' ? n === known[i][key] : Math.abs(n - [known[i][key]].flat()[k]) < 1e-3, `${JSON.stringify(row)} statt ${JSON.stringify(known[i])}`)); });
   }
+  // Orte: Ein Haus kann je nach Compiler gerade noch passen oder nicht, darum nur ungefähr
+  const towns = JSON.parse(spawnSync(binary, ['towns'], { encoding: 'utf8' }).stdout);
+  const shown = JSON.parse(readFileSync(join(root, 'app', 'src', 'living', 'towns.fixture.json'), 'utf8'));
+  assert.deepEqual(towns.map((p) => p.size), shown.map((p) => p.size));
+  towns.forEach((p, i) => assert.ok(Math.abs(p.count / shown[i].count - 1) < 0.1, `Größe ${p.size}: ${p.count} statt ${shown[i].count} Häuser`));
 });
 
 test('Fehler beim Übersetzen der Materialien werden im Log des Editors gefunden', (t) => {

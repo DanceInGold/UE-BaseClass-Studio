@@ -6,7 +6,7 @@
 
 ![Vier Stufen des Waldes nach Entfernung](bilder/wald-entfernung.svg)
 
-Die Entfernungen gelten für den Standard von 10 km (`ForestRadius`). Die Stufen wachsen mit: 12 % und 36 % davon.
+Die Entfernungen gelten für den Standard von 10 km (`ForestRange`). Die Stufen wachsen mit: 12 % und 36 % davon.
 
 ## Vom Boden zum Baum
 
@@ -80,6 +80,104 @@ flowchart LR
 
 Alles im Material, kein Baum wird dafür getauscht: Herbstfarben von Mitte September bis Dezember (im Süden ein halbes Jahr später, erst ab 32° Breite), nasse Blätter, Schnee, Wind.
 
+## Einstellen
+
+Ein eigenes System: die Komponente **Forests** am `BcsLivingWorldActor`. *System › Eingeschaltet* räumt alle Pflanzen ab.
+
+| Wo | Was man sieht |
+|---|---|
+| App, links *Lebendige Welt*, oben *Wälder* | Eine bewaldete Küste nach denselben Regeln, im Sommer und im Herbst, und Karten von oben |
+| Unreal, Details der Komponente | Deutsche Namen, beim Überfahren steht *Ändert sich mit* und *Bleibt gleich* |
+| Spiel, **F10** | Dieselben Regler, darunter gelb, warum ein Wert gerade nicht wirkt |
+
+**Wald bis Entfernung**, dunkel einzelne Bäume, hell ganze Haine:
+
+![Drei Bilder: Wald bis 3, 10 und 20 km](bilder/wald-reichweite.jpg)
+
+**Dichte**:
+
+![Drei Bilder: Dichte 0,25, 1 und 2](bilder/wald-dichte.jpg)
+
+**Waldanteil**:
+
+![Drei Bilder: Waldanteil 0, 1 und 2](bilder/wald-anteil.jpg)
+
+**Größe der Bäume**:
+
+![Drei Bilder: Größe 0,5, 1 und 1,5](bilder/wald-baumgroesse.jpg)
+
+**Gras bis Entfernung**, das Schiff liegt 200 m vor dem Ufer:
+
+![Drei Bilder: Gras bis 0, 450 und 1000 m](bilder/wald-gras.jpg)
+
+**Herbstfarben** Ende Oktober:
+
+![Drei Bilder: Herbstfarben 0, 0,5 und 1](bilder/wald-herbst.jpg)
+
+> Die Bilder zeigt die Vorschau der App. In Unreal sind Modelle, Licht und Wasser feiner.
+
+<!-- Werte forests: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Wald bis Entfernung**<br/>`ForestRange` | 10 km (1 bis 20) | So weit um das Schiff stehen Bäume. Weiter kostet mehr Leistung. | Ab wann eine Küste bewaldet aussieht<br/>Wie weit einzelne Bäume statt ganzer Haine stehen | Dichte und Größe der Bäume<br/>Gras |
+| **Dichte**<br/>`PlantDensity` | 1 (0,25 bis 2) | Wie eng Bäume, Büsche und Gras stehen. Höher kostet mehr Leistung. | Abstand zwischen den Pflanzen | Wo Wald ist und wo Wiese<br/>Größe der Bäume |
+| **Waldanteil**<br/>`ForestAmount` | 1 (0 bis 2) | Wie viel vom Land Wald ist. 0 lässt nur Büsche und Gras, 2 schließt fast alle Lichtungen. | Größe der Wälder und Lichtungen | Abstand der Bäume im Wald<br/>Fels, Schnee und Baumgrenze bleiben frei |
+| **Größe der Bäume**<br/>`TreeSize` | 1 (0,5 bis 1,5) | Vervielfacht die Höhe aller Bäume. | Höhe und Breite der Bäume | Zahl und Platz der Bäume<br/>Büsche und Gras |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Gras bis Entfernung**<br/>`GrassRange` | 450 m (0 bis 1000) | So weit um das Schiff stehen Gras, Schilf und Steine. | Wiesen dicht am Ufer | Bäume und Büsche |
+| **Herbstfarben**<br/>`AutumnColors` | 1 (0 bis 1) | Wie stark sich Laub im Herbst färbt. | Farbe der Laubbäume von Mitte September bis Dezember | Nadelbäume und Palmen<br/>Die anderen Jahreszeiten |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Wald bis Entfernung | Wirkt nicht: Im Level fehlt ein Weltsystem mit Land. |
+| Gras bis Entfernung | In niedriger Qualität gibt es kein Gras. |
+| Herbstfarben | Gerade ist kein Herbst. Er kommt nur ab 32° Breite, im Süden ein halbes Jahr später. |
+
+<!-- Ende Werte forests -->
+
+Die Qualitätsstufe rechnet noch einmal darauf, siehe [Technik](technik.md#qualitätsstufen). Die eigenen Werte bleiben dabei, wie sie sind.
+
+## Verbinden mit anderen Systemen
+
+```mermaid
+flowchart LR
+    ORTE[Orte und Häfen] -->|belegter Platz| WALD[Wälder]
+    ZONE[Zone, eigene Basis] -->|KeepFree an<br/>Orte und Häfen| ORTE
+    WETTER[Wetter] -->|Wind, Nässe, Schnee| WALD
+    HIMMEL[Himmel] -->|Datum für den Herbst| WALD
+    WALD --> BILD[Küste im Bild]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class ORTE,ZONE,WETTER,HIMMEL e
+    class WALD s
+    class BILD a
+```
+
+| Funktion | Wofür |
+|---|---|
+| `KeepFree`, `ReleaseArea` an *Towns* | Eine Fläche ohne Häuser und Bäume: [Orte und Häfen](orte-und-haefen.md#verbinden-mit-anderen-systemen) |
+| `Replant()` | Alles neu pflanzen, z. B. wenn sich das Land geändert hat. Die alten Bäume bleiben, bis die neuen fertig sind |
+| `GetPlantCount()` | Wie viele Pflanzen gerade stehen |
+
+## Selbst ansehen
+
+| Befehl | Zeigt |
+|---|---|
+| `bcs.Forests.Rebuild` | Pflanzt alles neu, der Wald sieht danach gleich aus |
+| `bcs.Forests.Enable <0\|1>` | Nur dieses System aus oder an |
+| `bcs.Forests.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |
+| `bcs.Forests.List` | Zustand, alle Werte und Hinweise ins Log, wie `LogSystem()` |
+| `bcs.Forests.Debug 1` | Dasselbe laufend auf dem Bildschirm |
+
 ## Für später geprüft
 
 | Technik in UE 5.8 | Stand | Einschätzung |
@@ -87,4 +185,4 @@ Alles im Material, kein Baum wird dafür getauscht: Herbstfarben von Mitte Septe
 | [Nanite Foliage](https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-foliage) | experimentell | Der richtige Weg für sehr dichte Wälder mit Wind, sobald er stabil ist |
 | [Quixel Megaplants, Procedural Vegetation Editor](https://www.unrealengine.com/en-US/news/unreal-engine-5-8-is-now-available) | kostenlos auf Fab, Editor experimentell | Könnte die berechneten Bäume 1:1 ersetzen, das Setzen bleibt gleich |
 
-**Im Code:** `PlantsOf` und `ScatterPlants` in `TownPlanner.h`, `LivingLand.cpp`, Shader `foliage.hlsl` und `foliage_wind.hlsl`, Bäume aus `scripts/living-world/trees.mjs`.
+**Im Code:** `PlantsOf` und `ScatterPlants` in `TownPlanner.h`, `BcsLivingForests.cpp`, Shader `foliage.hlsl` und `foliage_wind.hlsl`, Bäume aus `scripts/living-world/trees.mjs`.

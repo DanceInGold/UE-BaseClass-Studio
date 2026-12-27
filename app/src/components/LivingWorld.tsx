@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStudio } from '../context';
 import { makeAir, mistOf, PLAIN_AIR, sightOf, type Air } from '../living/air';
-import { activeHints, AIR, defaultsOf, SEA, SHIP_WATER, SKY, WEATHER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
-import { ABOVE, BACK, BOW, NEAR, SeaScene, skyView, STERN, type View } from '../living/seaScene';
+import { animalMesh, flockSize, podSize } from '../living/animals';
+import { awake, landMesh, PEOPLE, planFor, remembered, townLength, townMesh } from '../living/land';
+import { drawMap, drawVisits, type MapValues } from '../living/landMaps';
+import { activeHints, AIR, ANIMALS, defaultsOf, FORESTS, SEA, SHIP_WATER, SKY, TOWNS, WEATHER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
+import { ABOVE, AROUND, AT_SHORE, BACK, BESIDE, BOW, IN_FLOCK, NEAR, OVER_TOWN, SeaScene, skyView, STERN, TO_LAND, type View } from '../living/seaScene';
 import { COURSE, levelAt, makeSea, rideOf, type Sea } from '../living/seaWaves';
 import { besideHull, knots, makeShipWater, tearing, trailLasts, underway, type ShipWater } from '../living/shipWater';
 import { KINDS, scaleWeather, skyAtHour, type Kind, type Weather } from '../living/weather';
@@ -54,6 +57,15 @@ const VIEWS = [
   { name: 'Am Heck', view: STERN },
   { name: 'Nach hinten', view: BACK },
 ];
+/** Mitte Juni und Ende Oktober, je mit Anteil der Herbstfarben. */
+const SEASONS = [
+  { name: 'Sommer', autumn: 0 },
+  { name: 'Herbst', autumn: 1 },
+];
+const GUESTS = [
+  { name: 'Delfine', whale: false },
+  { name: 'Wal', whale: true },
+];
 /** Richtung, aus der das Wetter der Vorschau weht. */
 const WEATHER_FROM = 255;
 
@@ -64,6 +76,8 @@ interface Test {
   view: number;
   hour: number;
   latitude: number;
+  autumn: number;
+  whale: boolean;
 }
 
 /** Ein Bild der Vorschau. Ohne `water` schwimmt das Schiff nur. */
@@ -74,6 +88,10 @@ interface Shown {
   water?: ShipWater;
   /** Himmel so viele Sekunden später, wenn die Uhr in der Vorschau läuft. */
   later?: (seconds: number) => Air;
+  /** Land und Orte. */
+  solids?: Float32Array<ArrayBuffer>[];
+  /** Tiere zu einem Zeitpunkt. */
+  moving?: (time: number) => Float32Array<ArrayBuffer>;
 }
 
 /** So lange dauert ein Tag im Spiel. */
@@ -145,12 +163,16 @@ const FITTING: Record<string, { fits: (weather: Weather, test: Test, sunHeight: 
   FogAmount: { fits: (w) => w.fog > 0.3, test: { kind: 'Fog' }, note: 'Die Bilder zeigen es bei Nebel, dein Testwetter bringt keinen.' },
   WindAmount: { fits: (w) => w.wind > 8 && w.fog < 0.1, test: { kind: 'Cloudy' }, note: 'Die Bilder zeigen es bei wolkigem Wetter, dein Testwetter bringt zu wenig Wind.' },
   SeaMist: { fits: (w, t) => mistOf(skyAtHour(SAMPLE_DAY, t.hour, t.latitude), w) > 0.4, test: { kind: 'Clear', hour: 5.5 }, note: 'Die Bilder zeigen einen ruhigen Morgen, bei deinem Testwetter gibt es kaum Schwaden.' },
+  WindowLight: { fits: (_w, _t, sun) => sun < -4, test: { hour: 21 }, note: 'Die Bilder zeigen 21 Uhr, bei deiner Uhrzeit ist es dafür zu hell.' },
+  AutumnColors: { fits: (_w, t) => t.autumn > 0, test: { autumn: 1 }, note: 'Die Bilder zeigen Ende Oktober.' },
+  PodSize: { fits: (_w, t) => !t.whale, test: { whale: false }, note: 'Die Bilder zeigen Delfine. Wale kommen immer allein.' },
+  BirdAmount: { fits: (w) => w.wind <= 21, test: { kind: 'Fair' }, note: 'Die Bilder zeigen heiteres Wetter, bei Sturm kommen keine Vögel.' },
   GradingStrength: { fits: (w, t) => w.clouds > 0.8 || t.hour !== 12, test: { kind: 'Storm' }, note: 'Die Bilder zeigen Sturm. An einem hellen Mittag ist der Unterschied klein.' },
 };
 /** Blick, in dem ein Wert am besten zu sehen ist. Beim Schiff eine Nummer aus `VIEWS`. */
 const BEST: Record<string, number> = { WakeStrength: 0, WakeDepth: 2, ShipFoam: 1, TrailFoam: 3, TrailTime: 3, FoamTearing: 3 };
 
-const BEST_VIEW: Record<string, View> = { NightLight: NEAR, StartHour: skyView(116), StartDay: skyView(275), WindAmount: NEAR, SeaMist: NEAR, GradingStrength: NEAR };
+const BEST_VIEW: Record<string, View> = { NightLight: NEAR, StartHour: skyView(116), StartDay: skyView(275), WindAmount: NEAR, SeaMist: NEAR, GradingStrength: NEAR, TownSize: OVER_TOWN, MostBoats: { ...AT_SHORE, up: 40, aim: 30, moved: [110, 230] }, WindowLight: AT_SHORE, BirdAmount: IN_FLOCK, PodSize: BESIDE };
 
 /** Kurzes Leuchten in den Wolken. Die Abstände sind gestreut wie im Plugin, das Licht bleibt gedämpft und flackert nicht. */
 function flashAt(thunder: number, clock: number): number {
@@ -206,12 +228,12 @@ function Stage({ shown, onFail }: { shown: Shown; onFail: () => void }) {
         sharp = Math.max(0.5, sharp * 0.8);
         pace = 16;
       }
-      const { sea, air, view, water, later } = now.current;
+      const { sea, air, view, water, later, solids, moving } = now.current;
       // Mit jeder Einstellung beginnt die Uhr wieder von vorn
       if (seen !== now.current) since = 0;
       else if (!still) since += Math.min(step, 60) / 1000;
       seen = now.current;
-      scene.draw(sea, later && since > 0 ? later(since) : air, clock, width, height, view, water, still ? 0 : flashAt(air.weather.thunder, clock));
+      scene.draw(sea, later && since > 0 ? later(since) : air, clock, width, height, view, water, still ? 0 : flashAt(air.weather.thunder, clock), solids, moving?.(clock));
       dirty.current = false;
     };
     request = requestAnimationFrame(frame);
@@ -343,8 +365,48 @@ function Profile({ sea, plain }: { sea: Sea; plain: Sea }) {
   return <canvas className="living-profile" ref={canvas} role="img" aria-label="Schnitt durch die Wellen mit Schiff und Höhenskala" />;
 }
 
+/** Karte oder Zeitstrahl für Werte, die vom Schiff aus kaum zu sehen sind. */
+function sketchFor(id: string, value: number, values: LivingValues): ((pen: CanvasRenderingContext2D, width: number, height: number) => void) | undefined {
+  const now = { ...values, [id]: value };
+  const map = (v: MapValues) => (pen: CanvasRenderingContext2D, width: number, height: number) => drawMap(pen, width, height, v);
+  switch (id) {
+    case 'TownRange':
+    case 'HamletAmount': return map({ whole: id === 'HamletAmount', show: 'towns', range: Number(now.TownRange), hamlets: Number(now.HamletAmount) });
+    case 'ForestRange': return map({ show: 'forest', range: value });
+    case 'GrassRange': return map({ show: 'grass', range: value / 1000 });
+    case 'VisitRate':
+    case 'WhaleShare': return (pen, width, height) => drawVisits(pen, width, height, Number(now.VisitRate), Number(now.WhaleShare));
+    default: return undefined;
+  }
+}
+const SKETCH_NOTE: Record<string, string> = {
+  TownRange: 'Karte von oben: Quadrate sind echte Orte, Punkte Dörfer. Was außerhalb des Kreises liegt, steht noch nicht.',
+  HamletAmount: 'Karte von oben: Quadrate sind echte Orte, Punkte Dörfer.',
+  ForestRange: 'Karte von oben: dunkel einzelne Bäume mit Wind, heller einfachere Bäume, ganz hell Haine aus einem Modell.',
+  GrassRange: 'Karte von oben, das Schiff liegt 200 m vor dem Ufer.',
+  VisitRate: 'Beispiel für 20 Minuten an einer Küste bei ruhigem Wetter. Im Spiel fällt es jedes Mal anders aus.',
+  WhaleShare: 'Beispiel für 20 Minuten auf offener See. Im Spiel fällt es jedes Mal anders aus.',
+};
+
+/** Die Zeichnung zum eingestellten Wert, unter den drei Bildern. */
+function Sketch({ id, value, values }: { id: string; value: number; values: LivingValues }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = canvas.current!;
+    el.width = 1440;
+    el.height = 540;
+    sketchFor(id, value, values)?.(el.getContext('2d')!, el.width, el.height);
+  }, [id, value, values]);
+  return (
+    <figure className="living-wake">
+      <canvas className="living-sketch" ref={canvas} role="img" aria-label="Zeichnung zum eingestellten Wert" />
+      <figcaption className="muted">{SKETCH_NOTE[id]}</figcaption>
+    </figure>
+  );
+}
+
 /** Drei Bilder je Wert: niedrig, mittel, hoch. Alles andere bleibt, wie es eingestellt ist. `key` ändert sich mit jeder Einstellung. */
-function useLooks(system: LivingSystem, key: string, picture: (setting: LivingSetting, value: number) => Shown, enabled: boolean): Record<string, string> {
+function useLooks(system: LivingSystem, key: string, picture: (setting: LivingSetting, value: number) => Shown, values: LivingValues, enabled: boolean): Record<string, string> {
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const scene = useRef<{ canvas: HTMLCanvasElement; scene: SeaScene } | null>(null);
   const now = useRef(picture);
@@ -363,10 +425,24 @@ function useLooks(system: LivingSystem, key: string, picture: (setting: LivingSe
           scene.current = { canvas, scene: new SeaScene(canvas) };
         }
         const next: Record<string, string> = {};
+        const sketchOf = (id: string, value: number): string | undefined => {
+          const draw = sketchFor(id, value, values);
+          if (!draw) return undefined;
+          const canvas = document.createElement('canvas');
+          canvas.width = 480;
+          canvas.height = 270;
+          draw(canvas.getContext('2d')!, 480, 270);
+          return canvas.toDataURL('image/png');
+        };
         for (const s of system.settings) {
           for (const look of s.looks ?? []) {
+            const drawn = sketchOf(s.id, look.value);
+            if (drawn) {
+              next[`${s.id}:${look.value}`] = drawn;
+              continue;
+            }
             const shown = now.current(s, look.value);
-            scene.current.scene.draw(shown.sea, shown.air, 12, 480, 270, shown.view, shown.water);
+            scene.current.scene.draw(shown.sea, shown.air, 12, 480, 270, shown.view, shown.water, 0, shown.solids, shown.moving?.(12));
             next[`${s.id}:${look.value}`] = scene.current.canvas.toDataURL('image/jpeg', 0.85);
           }
         }
@@ -413,16 +489,19 @@ function Setting({ setting, value, hints, pictures, onChange, children }: { sett
   );
 }
 
-type SystemId = 'sky' | 'weather' | 'air' | 'sea' | 'shipWater';
+type SystemId = 'sky' | 'weather' | 'air' | 'sea' | 'shipWater' | 'towns' | 'forests' | 'animals';
 const SYSTEMS: { id: SystemId; system: LivingSystem; note: string }[] = [
   { id: 'sky', system: SKY, note: 'Sonne, Mond und Uhrzeit kommen aus denselben Formeln wie im Plugin. Die Farben des Himmels und die Sterne sind vereinfacht.' },
   { id: 'weather', system: WEATHER, note: 'Die Zahlen des Wetters sind dieselben wie bei bcs.Weather.Kind im Spiel. Wie Wolken und Regen aussehen, ist vereinfacht, in Unreal sind die Wolken räumlich.' },
   { id: 'air', system: AIR, note: 'Sichtweite, Schwaden und Farbstimmung rechnen wie im Plugin, hier für die Atlantikküste. Zum Abschätzen: Die Seezeichen stehen 60 bis 900 m hinter dem Schiff, die Küste 2 km und die Berge 8 km entfernt.' },
   { id: 'sea', system: SEA, note: 'Die Wellen kommen aus denselben Formeln wie im Plugin, auch die Höhen in Metern. Licht, Wasserfarbe, Schaummuster und Schiff sind vereinfacht. Regen, Nebel und Brandung lässt die Vorschau hier weg, damit das Wasser zu sehen ist.' },
   { id: 'shipWater', system: SHIP_WATER, note: 'Das Schiff ist 30 m lang und fährt geradeaus auf dem Meer, das du unter „Meer“ einstellst. Schiffswellen und Alter des Schaums kommen aus denselben Formeln wie im Plugin. Schaummuster und Licht sind vereinfacht.' },
+  { id: 'towns', system: TOWNS, note: 'Den Ort hat der Planer des Plugins gesetzt, ein Hafen in Nordeuropa mit 20.000 Einwohnern. Die Vorschau kennt ihn in sieben Größen und nimmt die nächste. Häuser, Kräne und Land sind vereinfacht, in Unreal bestehen sie aus einzelnen Teilen.' },
+  { id: 'forests', system: FORESTS, note: 'Der Wald folgt denselben Regeln wie im Plugin: feste Plätze, feste Zufallszahlen, Haine und Lichtungen. Die Bäume sind vereinfacht, in Unreal sind es ganze Modelle mit Blättern und Wind.' },
+  { id: 'animals', system: ANIMALS, note: 'Anzahl, Bahnen, Sprünge und Pausen sind wie im Plugin. Die Körper sind vereinfacht. Vögel und Delfine sind hier etwas größer, und auf den kleinen Bildern springen alle Delfine zugleich, damit man sie zählen kann.' },
 ];
 
-const TEST: Test = { kind: 'Clear', fetch: 30, knots: 0, view: 0, hour: 12, latitude: 54 };
+const TEST: Test = { kind: 'Clear', fetch: 30, knots: 0, view: 0, hour: 12, latitude: 54, autumn: 0, whale: false };
 /** Werte bleiben, wenn man die Ansicht wechselt. */
 const kept = {
   open: 'sky' as SystemId,
@@ -430,6 +509,7 @@ const kept = {
   test: {
     sky: { ...TEST, kind: 'Fair' }, weather: { ...TEST, kind: 'Cloudy' }, air: { ...TEST, kind: 'Cloudy' },
     sea: { ...TEST, kind: 'Storm', fetch: 300 }, shipWater: { ...TEST, knots: 20, view: 1 },
+    towns: { ...TEST, kind: 'Fair' }, forests: { ...TEST, kind: 'Fair' }, animals: { ...TEST, kind: 'Fair' },
   } as Record<SystemId, Test>,
 };
 
@@ -447,6 +527,7 @@ export function LivingWorldView() {
 
   const { system, note } = SYSTEMS.find((s) => s.id === open)!;
   const onWater = open === 'sea' || open === 'shipWater';
+  const onLand = open === 'towns' || open === 'forests';
   const values = all[open];
   const test = tests[open];
   const setTest = (next: Partial<Test>) => setTests((old) => ({ ...old, [open]: { ...old[open], ...next } }));
@@ -463,6 +544,26 @@ export function LivingWorldView() {
       return { sea: underway(sea, knots(at.knots), COURSE), air, view, water: shipWaterOf(sea, now, at.knots, weather.rain) };
     }
     const look = { nightLight: Number(set.sky.NightLight), sight: Number(set.air.SightRange), mist: Number(set.air.SeaMist), grading: Number(set.air.GradingStrength), coast: true };
+    if (onLand || open === 'animals') {
+      const sky = skyAtHour(SAMPLE_DAY, at.hour, at.latitude);
+      const air = makeAir(sky, weather, { ...look, coast: false });
+      // Vor der Küste sind die Wellen kleiner
+      const calm = seaOf(set.sea, Math.min(weather.wind, open === 'animals' ? 9 : 25), 30);
+      if (open === 'animals') {
+        const animals = { birds: weather.wind > 21 ? 0 : Number(now.BirdAmount), dolphins: Number(now.PodSize), whale: at.whale, leap: view === BESIDE };
+        return { sea: calm, air, view, moving: (time) => animalMesh(animals, calm, time) };
+      }
+      const t = set.towns;
+      const f = set.forests;
+      const plan = planFor(Number(t.TownSize));
+      const woods = { density: Number(f.PlantDensity), amount: Number(f.ForestAmount), size: Number(f.TreeSize), grass: Number(f.GrassRange), autumn: at.autumn * Number(f.AutumnColors) };
+      // Bei den Wäldern steht kein Ort im Weg
+      const shownPlan = open === 'towns' ? plan : undefined;
+      const solids = [remembered(JSON.stringify([shownPlan?.size, woods]), () => landMesh(shownPlan, woods))];
+      const light = sky.sunHeight < 1.5 ? awake(Number(t.WindowLight), at.hour) : 0;
+      if (shownPlan) solids.push(remembered(JSON.stringify(['town', shownPlan.size, light, t.MostBoats]), () => townMesh(shownPlan, light, Number(t.MostBoats))));
+      return { sea: calm, air, view, solids };
+    }
     if (open !== 'sky') return { sea, air: makeAir(skyAtHour(SAMPLE_DAY, at.hour, at.latitude), weather, look), view };
     const airAt = (hour: number) => makeAir(skyOf(now, at.latitude, hour), weather, look);
     const hour = Number(now.StartHour);
@@ -470,7 +571,7 @@ export function LivingWorldView() {
   };
   const weather = useMemo(() => weatherOf(all.weather, test.kind), [all, test]);
   const sky = useMemo(() => (open === 'sky' ? skyOf(values, test.latitude) : skyAtHour(SAMPLE_DAY, test.hour, test.latitude)), [open, values, test]);
-  const mainView = open === 'shipWater' ? VIEWS[test.view]!.view : open === 'sea' ? NEAR : DIRECTIONS[test.view]!.view;
+  const mainView = open === 'shipWater' ? VIEWS[test.view]!.view : open === 'sea' ? NEAR : onLand ? TO_LAND : open === 'animals' ? AROUND : DIRECTIONS[test.view]!.view;
   const shown = useMemo(() => shownWith(values, mainView), [open, all, test]);
   const { sea, water } = shown;
   const plain = useMemo(() => seaOf(defaultsOf(SEA), weather.wind, test.fetch), [weather, test]);
@@ -484,13 +585,14 @@ export function LivingWorldView() {
     const now = { ...values, [setting.id]: value };
     // Die Uhrzeit ist beim Himmel selbst ein Wert
     if (open === 'sky' && other?.test.hour !== undefined) now.StartHour = other.test.hour;
-    const view = open === 'shipWater' ? VIEWS[BEST[setting.id] ?? 0]!.view : BEST_VIEW[setting.id] ?? (open === 'sea' ? NEAR : skyView(115));
+    const view = open === 'shipWater' ? VIEWS[BEST[setting.id] ?? 0]!.view : BEST_VIEW[setting.id] ?? (open === 'sea' ? NEAR : onLand ? TO_LAND : open === 'animals' ? AROUND : skyView(115));
     return shownWith(now, view, at);
-  }, !flat);
+  }, values, !flat);
 
   const numbers: Record<string, number> = {
     Wind: sea.wind, Speed: knots(test.knots), Rough: water?.rough ?? 0, Ninja: 1, NinjaRain: 1, SunHeight: sky.sunHeight,
     Wet: Math.max(KINDS[test.kind].rain, KINDS[test.kind].snow), Misty: KINDS[test.kind].fog, Stormy: KINDS[test.kind].thunder, Mist: mistOf(sky, weather),
+    Ground: 1, Land: 1, Quality: 2, Autumn: test.autumn, Fetch: 300,
   };
   const commands = open === 'sea' ? seaCommands(values) : open === 'shipWater' ? shipWaterCommands(values) : setCommands(system, values);
   const percent = (v: number) => `${Math.round(v * 100)} %`;
@@ -528,6 +630,25 @@ export function LivingWorldView() {
         ['Länge der Spur', trail ? `${Math.round((trail * water!.speed) / 10) * 10} m` : 'keine'],
       ];
     },
+    towns: () => {
+      const people = PEOPLE * Number(values.TownSize);
+      return [
+        ['Einwohner', people.toLocaleString('de-DE')],
+        ['Häuser etwa', String(planFor(Number(values.TownSize)).count)],
+        ['Länge am Ufer', `${german(townLength(people) / 1000)} km`],
+        ['Helle Fenster', sky.sunHeight < 1.5 ? percent(awake(Number(values.WindowLight), test.hour)) : 'keine, es ist Tag'],
+      ];
+    },
+    forests: () => [
+      ['Abstand im Wald', `${german(7.2 / Math.sqrt(Number(values.PlantDensity)))} m`],
+      ['Einzelne Bäume bis', `${german(Number(values.ForestRange) * 0.36)} km`],
+      ['Haine bis', `${german(Number(values.ForestRange), 0)} km`],
+    ],
+    animals: () => [
+      ['Möwen im Schwarm', weather.wind > 21 ? 'keine, es stürmt' : String(flockSize(Number(values.BirdAmount)))],
+      test.whale ? ['Wale', '1'] : ['Delfine', String(podSize(Number(values.PodSize)))],
+      ['Nächste Vögel nach', values.bAnimalsVisit ? `${Math.round(50 / Number(values.VisitRate))} bis ${Math.round(140 / Number(values.VisitRate))} s` : 'nur auf Befehl'],
+    ],
   };
   const facts = factsOf[open]();
 
@@ -535,6 +656,7 @@ export function LivingWorldView() {
     <Setting key={`${open}.${s.id}`} setting={s} value={values[s.id]!} hints={activeHints(s, values, numbers)} pictures={pictures} onChange={(v) => change(s.id, v)}>
       {s.id === 'WaveScale' && <Profile sea={sea} plain={plain} />}
       {water && (s.id === 'WakeStrength' || s.id === 'WakeDepth') && <WakeProfile water={water} />}
+      {SKETCH_NOTE[s.id] && <Sketch id={s.id} value={Number(values[s.id])} values={values} />}
       {fitting(s) && <p className="muted">{fitting(s)!.note}</p>}
     </Setting>
   );
@@ -570,9 +692,11 @@ export function LivingWorldView() {
           {open === 'shipWater' && choice('Blick', VIEWS, (_v, at) => at === test.view, (_v, at) => setTest({ view: at }))}
           {choice('Testwetter', onWater ? WINDS : WEATHERS, (w) => w.kind === test.kind, (w) => setTest({ kind: w.kind }), onWater && !all.sea.bWindFromWeather)}
           {onWater && choice('Ort', PLACES, (p) => p.fetch === test.fetch, (p) => setTest({ fetch: p.fetch }))}
-          {(open === 'weather' || open === 'air') && choice('Tageszeit', HOURS, (h) => h.hour === test.hour, (h) => setTest({ hour: h.hour }))}
+          {(open === 'weather' || open === 'air' || onLand || open === 'animals') && choice('Tageszeit', HOURS, (h) => h.hour === test.hour, (h) => setTest({ hour: h.hour }))}
           {open === 'sky' && choice('Ort', LATITUDES, (l) => l.latitude === test.latitude, (l) => setTest({ latitude: l.latitude }))}
-          {!onWater && choice('Blick nach', DIRECTIONS, (_v, at) => at === test.view, (_v, at) => setTest({ view: at }))}
+          {open === 'forests' && choice('Jahreszeit', SEASONS, (s) => s.autumn === test.autumn, (s) => setTest({ autumn: s.autumn }))}
+          {open === 'animals' && choice('Im Wasser', GUESTS, (g) => g.whale === test.whale, (g) => setTest({ whale: g.whale }))}
+          {(open === 'sky' || open === 'weather' || open === 'air') && choice('Blick nach', DIRECTIONS, (_v, at) => at === test.view, (_v, at) => setTest({ view: at }))}
         </div>
         {system.settings.filter((s) => s.group === 'important').map(show)}
         <details className="living-details">

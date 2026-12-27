@@ -27,6 +27,7 @@ public:
 	bool IsVisible() const { return true; }
 	void SetWorldLocationAndRotation(const FVector& NewLocation, const FRotator& NewRotation) {}
 	void SetRelativeLocation(const FVector&) {}
+	void SetRelativeScale3D(const FVector&) {}
 	virtual FVector GetComponentVelocity() const { return ComponentVelocity; }
 	FVector ComponentVelocity;
 	FBoxSphereBounds Bounds;

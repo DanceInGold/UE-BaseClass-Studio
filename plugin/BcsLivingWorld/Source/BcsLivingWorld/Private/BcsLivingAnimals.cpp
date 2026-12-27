@@ -1,15 +1,19 @@
-// Birds near the coast, families of dolphins and whales
-#include "BcsLivingWorldActor.h"
+// Birds near the coast, families of dolphins and whales, as a system
+#include "BcsLivingAnimals.h"
 
 #include "BcsLivingSea.h"
+#include "BcsLivingSplash.h"
+#include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "LivingSettingTexts.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
-namespace BcsLivingAnimals
+namespace BcsLivingAnimalParts
 {
-	constexpr int32 MaxSplashes = 24;
 	/** Seconds in which birds arrive and leave. */
 	constexpr double Arrival = 14.0;
 
@@ -23,23 +27,48 @@ namespace BcsLivingAnimals
 	}
 }
 
-void ABcsLivingWorldActor::StartAnimals()
+UBcsLivingAnimals::UBcsLivingAnimals()
 {
-	AnimalMaterial = MakeMaterial(TEXT("M_LW_Animal"));
-	SplashMaterial = MakeMaterial(TEXT("M_LW_Splash"));
-	TArray<FTransform> Hidden;
-	Hidden.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector(0.001)), BcsLivingAnimals::MaxSplashes);
-	TArray<float> Data;
-	Data.Init(1.f, BcsLivingAnimals::MaxSplashes * 2);
-	SplashMesh = AddInstances(TEXT("SM_LW_Splash"), SplashMaterial, ShipLocation, Hidden, &Data, 2);
-	if (SplashMesh)
+	SplashEffect.EffectActor = ABcsLivingSplash::StaticClass();
+	SplashEffect.EffectActorLifeSpan = 4.f;
+}
+
+void UBcsLivingAnimals::LookAround()
+{
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	const FBcsShipView View = Living->GetShipView();
+	ShipLocation = View.Location;
+	ShipVelocity = View.Velocity;
+	ShipHalfLength = View.HalfLength;
+	ShipHalfWidth = View.HalfWidth;
+	CameraRotation = Living->GetCameraRotation();
+	SeaLevel = Living->GetSeaLevel();
+	ShipLatitude = Living->GetShipLatitude();
+	Biome = Living->GetBiome();
+}
+
+void UBcsLivingAnimals::StartAnimals()
+{
+	if (ABcsLivingWorldActor* Living = GetLivingWorld())
 	{
-		SplashMesh->SetCastShadow(false);
-		SplashMesh->RegisterComponent();
+		LookAround();
+		AnimalMaterial = Living->MakeMaterial(TEXT("M_LW_Animal"));
 	}
 }
 
-void ABcsLivingWorldActor::ClearAnimals()
+void UBcsLivingAnimals::ApplySwitch()
+{
+	ClearAnimals();
+}
+
+void UBcsLivingAnimals::ForgetPlace()
+{
+	ClearAnimals();
+	NextBirds = GetWorld()->GetTimeSeconds() + 12.0;
+	NextPod = GetWorld()->GetTimeSeconds() + 40.0;
+}
+
+void UBcsLivingAnimals::ClearAnimals()
 {
 	for (const FBcsFlock& Flock : Flocks)
 	{
@@ -57,11 +86,15 @@ void ABcsLivingWorldActor::ClearAnimals()
 		}
 	}
 	Pods.Reset();
-	Splashes.Reset();
 }
 
-void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double WingTime, double Glide, double Low, double High, double Wide)
+void UBcsLivingAnimals::AddFlock(const FString& MeshName, int32 Usual, double WingTime, double Glide, double Low, double High, double Wide)
 {
+	const int32 Count = FMath::RoundToInt(Usual * BirdAmount);
+	if (Count <= 0)
+	{
+		return;
+	}
 	TArray<FTransform> Places;
 	Places.Init(FTransform::Identity, Count);
 	TArray<float> Data;
@@ -82,7 +115,7 @@ void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double
 		Flock.Birds.Add(Bird);
 		Data.Append({ static_cast<float>(FMath::FRand()), static_cast<float>(1.0 / WingTime), static_cast<float>(Glide), HalfSpan });
 	}
-	UInstancedStaticMeshComponent* Mesh = AddInstances(MeshName, AnimalMaterial, ShipLocation, Places, &Data, 4);
+	UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(MeshName, AnimalMaterial, ShipLocation, Places, &Data, 4);
 	if (!Mesh)
 	{
 		return;
@@ -97,7 +130,7 @@ void ABcsLivingWorldActor::AddFlock(const FString& MeshName, int32 Count, double
 	Flocks.Add(MoveTemp(Flock));
 }
 
-void ABcsLivingWorldActor::CallBirds()
+void UBcsLivingAnimals::CallBirds()
 {
 	if (Flocks.Num() >= 4)
 	{
@@ -119,8 +152,9 @@ void ABcsLivingWorldActor::CallBirds()
 	}
 }
 
-void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
+void UBcsLivingAnimals::UpdateAnimals(float DeltaSeconds)
 {
+	LookAround();
 	if (!AnimalMaterial)
 	{
 		return;
@@ -128,14 +162,14 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (bAnimalsVisit && Now >= NextBirds)
 	{
-		NextBirds = Now + FMath::FRandRange(50.0, 140.0);
+		NextBirds = Now + FMath::FRandRange(50.0, 140.0) / FMath::Max(VisitRate, 0.05);
 		FVector Coast;
-		const bool bCoast = FindCoast(Coast) && FVector::DistSquared2D(Coast, ShipLocation) < FMath::Square(700000.0);
-		if (bCoast && GetSky().SunHeight > -5.0 && GetWeather().Wind < 21.0 && Flocks.Num() == 0)
+		const bool bCoast = GetLivingWorld()->FindCoast(Coast) && FVector::DistSquared2D(Coast, ShipLocation) < FMath::Square(700000.0);
+		if (bCoast && GetLivingWorld()->GetSky().SunHeight > -5.0 && GetLivingWorld()->GetWeather().Wind < 21.0 && Flocks.Num() == 0)
 		{
 			CallBirds();
 		}
-		else if (!bCoast && GetSky().SunHeight > -3.0 && FMath::Abs(ShipLatitude) > 30.0 && Flocks.Num() == 0 && FMath::FRand() < 0.5)
+		else if (!bCoast && GetLivingWorld()->GetSky().SunHeight > -3.0 && FMath::Abs(ShipLatitude) > 30.0 && Flocks.Num() == 0 && FMath::FRand() < 0.5)
 		{
 			// The companions of ships on the open ocean
 			AddFlock(TEXT("SM_LW_Albatross"), 1 + FMath::RandRange(0, 2), 1.6, 0.94, 300.0, 1800.0, ShipHalfLength + 6000.0);
@@ -143,10 +177,10 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 	}
 	if (bAnimalsVisit && Now >= NextPod)
 	{
-		NextPod = Now + FMath::FRandRange(100.0, 260.0);
-		if (Pods.Num() == 0 && GetWeather().Wind < 17.0)
+		NextPod = Now + FMath::FRandRange(100.0, 260.0) / FMath::Max(VisitRate, 0.05);
+		if (Pods.Num() == 0 && GetLivingWorld()->GetWeather().Wind < 17.0)
 		{
-			if (Sea->GetFetch() > 25.0 && FMath::FRand() < 0.35)
+			if (GetLivingWorld()->GetSea()->GetFetch() > 25.0 && FMath::FRand() < WhaleShare)
 			{
 				CallWhale(FMath::FRand() < 0.4);
 			}
@@ -158,18 +192,17 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 	}
 	UpdateFlocks(DeltaSeconds);
 	UpdatePods(DeltaSeconds);
-	UpdateSplashes();
 }
 
-void ABcsLivingWorldActor::UpdateFlocks(float DeltaSeconds)
+void UBcsLivingAnimals::UpdateFlocks(float DeltaSeconds)
 {
-	const FVector WindWay(FMath::Cos(GetWeather().WindDirection), FMath::Sin(GetWeather().WindDirection), 0.0);
+	const FVector WindWay(FMath::Cos(GetLivingWorld()->GetWeather().WindDirection), FMath::Sin(GetLivingWorld()->GetWeather().WindDirection), 0.0);
 	for (int32 FlockIndex = Flocks.Num() - 1; FlockIndex >= 0; --FlockIndex)
 	{
 		FBcsFlock& Flock = Flocks[FlockIndex];
 		Flock.Age += DeltaSeconds;
 		UInstancedStaticMeshComponent* Mesh = Flock.Mesh.Get();
-		if (!Mesh || Flock.Age > Flock.Until + BcsLivingAnimals::Arrival)
+		if (!Mesh || Flock.Age > Flock.Until + BcsLivingAnimalParts::Arrival)
 		{
 			if (Mesh)
 			{
@@ -179,7 +212,7 @@ void ABcsLivingWorldActor::UpdateFlocks(float DeltaSeconds)
 			continue;
 		}
 		// Far away at the beginning and the end
-		const double Away = 1.0 - BcsLiving::Smooth(0.0, BcsLivingAnimals::Arrival, Flock.Age) + BcsLiving::Smooth(Flock.Until, Flock.Until + BcsLivingAnimals::Arrival, Flock.Age);
+		const double Away = 1.0 - BcsLiving::Smooth(0.0, BcsLivingAnimalParts::Arrival, Flock.Age) + BcsLiving::Smooth(Flock.Until, Flock.Until + BcsLivingAnimalParts::Arrival, Flock.Age);
 		TArray<FTransform> Places;
 		Places.Reserve(Flock.Birds.Num());
 		const auto PlaceAt = [&](const FBcsBird& Bird, double Time)
@@ -195,20 +228,20 @@ void ABcsLivingWorldActor::UpdateFlocks(float DeltaSeconds)
 			const FVector Next = PlaceAt(Bird, Flock.Age + 0.15);
 			const FVector After = PlaceAt(Bird, Flock.Age + 0.3);
 			// Birds look where they fly through the air, so the way of the ship counts and the wind does not
-			const FVector Way = (Next - Here) / 0.15 + ShipVelocity * 0.6 - WindWay * GetWeather().Wind * 18.0;
-			const FVector WayNext = (After - Next) / 0.15 + ShipVelocity * 0.6 - WindWay * GetWeather().Wind * 18.0;
+			const FVector Way = (Next - Here) / 0.15 + ShipVelocity * 0.6 - WindWay * GetLivingWorld()->GetWeather().Wind * 18.0;
+			const FVector WayNext = (After - Next) / 0.15 + ShipVelocity * 0.6 - WindWay * GetLivingWorld()->GetWeather().Wind * 18.0;
 			FRotator Facing = Way.Rotation();
 			const double Turn = FRotator::NormalizeAxis(WayNext.Rotation().Yaw - Facing.Yaw) / 0.15;
 			Facing.Roll = FMath::Clamp(Turn * 0.55, -48.0, 48.0);
 			Facing.Pitch = FMath::Clamp(Facing.Pitch, -30.0, 25.0);
 			Places.Emplace(Facing, FVector(ShipLocation.X, ShipLocation.Y, FMath::Max(ShipLocation.Z, SeaLevel)) + Here, FVector(Bird.Scale));
 		}
-		BcsLivingAnimals::KeepNear(Mesh, ShipLocation);
+		BcsLivingAnimalParts::KeepNear(Mesh, ShipLocation);
 		Mesh->BatchUpdateInstancesTransforms(0, Places, true, true, true);
 	}
 }
 
-bool ABcsLivingWorldActor::FindOpenWater(double Distance, FVector& OutLocation) const
+bool UBcsLivingAnimals::FindOpenWater(double Distance, FVector& OutLocation) const
 {
 	const double Course = ShipVelocity.Size2D() > 80.0 ? FMath::Atan2(ShipVelocity.Y, ShipVelocity.X) : FMath::DegreesToRadians(CameraRotation.Yaw);
 	for (int32 Try = 0; Try < 14; ++Try)
@@ -222,7 +255,7 @@ bool ABcsLivingWorldActor::FindOpenWater(double Distance, FVector& OutLocation) 
 			const FVector At = Place + FVector(FMath::Cos(Look * 0.785), FMath::Sin(Look * 0.785), 0.0) * 9000.0;
 			double Height = 0.0;
 			double Shore = 0.0;
-			bFree = !IsLand(At) && !(ReadGround(At, Height, Shore) && Shore > -2500.0);
+			bFree = !GetLivingWorld()->IsLand(At) && !(GetLivingWorld()->ReadGround(At, Height, Shore) && Shore > -2500.0);
 		}
 		if (bFree)
 		{
@@ -233,7 +266,7 @@ bool ABcsLivingWorldActor::FindOpenWater(double Distance, FVector& OutLocation) 
 	return false;
 }
 
-void ABcsLivingWorldActor::CallDolphins()
+void UBcsLivingAnimals::CallDolphins()
 {
 	FVector Place;
 	if (Pods.Num() >= 3 || !FindOpenWater(5500.0, Place))
@@ -245,7 +278,7 @@ void ABcsLivingWorldActor::CallDolphins()
 	Pod.Yaw = ShipVelocity.Size2D() > 80.0 ? FMath::Atan2(ShipVelocity.Y, ShipVelocity.X) : FMath::FRand() * UE_DOUBLE_TWO_PI;
 	Pod.Speed = 520.0;
 	Pod.Duration = FMath::FRandRange(80.0, 130.0);
-	const int32 Count = 5 + FMath::RandRange(0, 4);
+	const int32 Count = FMath::Max(1, FMath::RoundToInt((5 + FMath::RandRange(0, 4)) * PodSize));
 	TArray<FTransform> Places;
 	TArray<float> Data;
 	for (int32 Index = 0; Index < Count; ++Index)
@@ -260,7 +293,7 @@ void ABcsLivingWorldActor::CallDolphins()
 		Places.Emplace(FVector(0.0, 0.0, -1000.0));
 		Data.Append({ static_cast<float>(FMath::FRand()), 1.5f, 0.f, 260.f });
 	}
-	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Dolphin"), AnimalMaterial, Place, Places, &Data, 4);
+	UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(TEXT("SM_LW_Dolphin"), AnimalMaterial, Place, Places, &Data, 4);
 	if (Mesh)
 	{
 		Mesh->SetBoundsScale(2.f);
@@ -270,7 +303,7 @@ void ABcsLivingWorldActor::CallDolphins()
 	}
 }
 
-void ABcsLivingWorldActor::CallWhale(bool bWithBreach)
+void UBcsLivingAnimals::CallWhale(bool bWithBreach)
 {
 	FVector Place;
 	if (Pods.Num() >= 3 || !FindOpenWater(FMath::FRandRange(9000.0, 17000.0), Place))
@@ -289,7 +322,7 @@ void ABcsLivingWorldActor::CallWhale(bool bWithBreach)
 	TArray<FTransform> Places;
 	Places.Emplace(FVector(0.0, 0.0, -3000.0));
 	const TArray<float> Data = { 0.f, 0.22f, 0.f, 1400.f };
-	UInstancedStaticMeshComponent* Mesh = AddInstances(TEXT("SM_LW_Whale"), AnimalMaterial, Place, Places, &Data, 4);
+	UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(TEXT("SM_LW_Whale"), AnimalMaterial, Place, Places, &Data, 4);
 	if (Mesh)
 	{
 		Mesh->SetBoundsScale(2.f);
@@ -299,7 +332,7 @@ void ABcsLivingWorldActor::CallWhale(bool bWithBreach)
 	}
 }
 
-void ABcsLivingWorldActor::UpdatePods(float DeltaSeconds)
+void UBcsLivingAnimals::UpdatePods(float DeltaSeconds)
 {
 	for (int32 PodIndex = Pods.Num() - 1; PodIndex >= 0; --PodIndex)
 	{
@@ -342,7 +375,7 @@ void ABcsLivingWorldActor::UpdatePods(float DeltaSeconds)
 		for (FBcsSeaAnimal& Animal : Pod.Animals)
 		{
 			FVector Place = Pod.Location + Ahead * Animal.Offset.X + Across * Animal.Offset.Y;
-			const double Surface = GetSeaHeight(Place);
+			const double Surface = GetLivingWorld()->GetSeaHeight(Place);
 			double Height = 0.0;
 			double Pitch = 0.0;
 			double Roll = 0.0;
@@ -447,70 +480,153 @@ void ABcsLivingWorldActor::UpdatePods(float DeltaSeconds)
 			Place.Z = Surface + Height;
 			Places.Emplace(FRotator(Pitch, FMath::RadiansToDegrees(Pod.Yaw), Roll), Place, FVector(Animal.Scale));
 		}
-		BcsLivingAnimals::KeepNear(Mesh, Pod.Location);
+		BcsLivingAnimalParts::KeepNear(Mesh, Pod.Location);
 		Mesh->BatchUpdateInstancesTransforms(0, Places, true, true, true);
 	}
 }
 
-void ABcsLivingWorldActor::AddSplash(const FVector& Location, double Size, double Height, double Duration, double Kind)
+void UBcsLivingAnimals::AddSplash(const FVector& Location, double Size, double Height, double Duration, double Kind)
 {
-	if (SplashEffect)
+	AActor* Effect = BcsLivingEffects::Spawn(GetWorld(), SplashEffect, FTransform(FRotator(0.0, FMath::FRand() * 360.0, 0.0), Location, FVector(Size)), GetOwner());
+	if (ABcsLivingSplash* Own = Cast<ABcsLivingSplash>(Effect))
 	{
-		FActorSpawnParameters Parameters;
-		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AActor* Effect = GetWorld()->SpawnActor<AActor>(SplashEffect, FTransform(FRotator::ZeroRotator, Location, FVector(Size)), Parameters))
-		{
-			Effect->SetLifeSpan(SplashEffectLifeSpan);
-		}
-		return;
-	}
-	FBcsSplash Splash;
-	Splash.Location = Location;
-	Splash.Start = GetWorld()->GetTimeSeconds();
-	Splash.Duration = Duration;
-	Splash.Size = Size;
-	Splash.Height = Height;
-	Splash.Kind = Kind;
-	Splashes.Add(Splash);
-	if (Splashes.Num() > BcsLivingAnimals::MaxSplashes)
-	{
-		Splashes.RemoveAt(0);
+		Own->StartSplash(Size, Height, Duration, Kind > 0.5);
 	}
 }
 
-void ABcsLivingWorldActor::UpdateSplashes()
+TConstArrayView<FBcsLivingSetting> UBcsLivingAnimals::GetSettings() const
 {
-	if (!SplashMesh)
+	return MakeArrayView(BcsLivingSettings::Animals);
+}
+
+FString UBcsLivingAnimals::GetSystemLabel() const
+{
+	return TEXT("Tiere");
+}
+
+double UBcsLivingAnimals::GetNumber(const FString& Name) const
+{
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (Name == TEXT("Wind"))
 	{
+		return Living ? Living->GetWeather().Wind : 0.0;
+	}
+	if (Name == TEXT("Fetch"))
+	{
+		return Living ? Living->GetSea()->GetFetch() : 0.0;
+	}
+	return Super::GetNumber(Name);
+}
+
+TArray<FString> UBcsLivingAnimals::GetSystemLines() const
+{
+	TArray<FString> Lines;
+	int32 Birds = 0;
+	for (const FBcsFlock& Flock : Flocks)
+	{
+		Birds += Flock.Birds.Num();
+	}
+	int32 Dolphins = 0;
+	int32 Whales = 0;
+	for (const FBcsPod& Pod : Pods)
+	{
+		(Pod.bWhale ? Whales : Dolphins) += Pod.Animals.Num();
+	}
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	Lines.Add(FString::Printf(TEXT("%d V\u00F6gel  %d Delfine  %d Wale. N\u00E4chster Versuch: V\u00F6gel in %.0f s, Delfine oder Wal in %.0f s"), Birds, Dolphins, Whales, FMath::Max(0.0, NextBirds - Now), FMath::Max(0.0, NextPod - Now)));
+	return Lines;
+}
+
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<int32> CVarAnimalsDebug(
+	TEXT("bcs.Animals.Debug"),
+	0,
+	TEXT("1 = show the state of the system and its hints on the screen."));
+
+/** Runs an action on this system of the living world whose name contains the last argument. */
+static void ForAnimals(const TArray<FString>& Args, int32 FilterIndex, UWorld* World, TFunctionRef<void(UBcsLivingAnimals&)> Action)
+{
+	ABcsLivingWorldActor* Actor = ABcsLivingWorldActor::Find(World);
+	if (!Actor || (Args.IsValidIndex(FilterIndex) && !Actor->GetName().Contains(Args[FilterIndex])))
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("No living world in this level."));
 		return;
 	}
-	const double Now = GetWorld()->GetTimeSeconds();
-	Splashes.RemoveAll([Now](const FBcsSplash& Splash) { return Now - Splash.Start > Splash.Duration; });
-	const bool bShow = Splashes.Num() > 0;
-	if (SplashMesh->IsVisible() != bShow)
+	Action(*Actor->GetAnimalSystem());
+}
+
+static FAutoConsoleCommandWithWorldAndArgs AnimalsEnableCommand(TEXT("bcs.Animals.Enable"), TEXT("Switches only this system: <0|1> [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
-		SplashMesh->SetVisibility(bShow);
-	}
-	if (!bShow)
-	{
-		return;
-	}
-	const FVector Drift(FMath::Cos(GetWeather().WindDirection) * GetWeather().Wind * 60.0, FMath::Sin(GetWeather().WindDirection) * GetWeather().Wind * 60.0, 0.0);
-	TArray<FTransform> Places;
-	for (int32 Index = 0; Index < BcsLivingAnimals::MaxSplashes; ++Index)
-	{
-		if (!Splashes.IsValidIndex(Index))
+		ForAnimals(Args, 1, World, [&Args](UBcsLivingAnimals& System)
 		{
-			Places.Emplace(FQuat::Identity, ShipLocation, FVector(0.001));
-			continue;
-		}
-		const FBcsSplash& Splash = Splashes[Index];
-		const double Age = (Now - Splash.Start) / Splash.Duration;
-		const double Grow = 0.35 + 0.65 * FMath::Sqrt(Age);
-		Places.Emplace(FRotator(0.0, Index * 47.0, 0.0), Splash.Location + Drift * (Now - Splash.Start) * (Splash.Kind > 0.5 ? 1.0 : 0.25) - FVector(0.0, 0.0, 15.0), FVector(Splash.Size * Grow, Splash.Size * Grow, Splash.Height * (Splash.Kind > 0.5 ? Grow : FMath::Sin(FMath::Min(0.15 + Age, 1.0) * UE_DOUBLE_PI))));
-		SplashMesh->SetCustomDataValue(Index, 0, static_cast<float>(Age), false);
-		SplashMesh->SetCustomDataValue(Index, 1, static_cast<float>(Splash.Kind), false);
+			System.SetSystemOn(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !System.bSystemOn);
+			System.LogSystem();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs AnimalsSetCommand(TEXT("bcs.Animals.Set"), TEXT("Sets a value by its name, without a name lists them all: <Name> <number> [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForAnimals(Args, 2, World, [&Args](UBcsLivingAnimals& System)
+		{
+			if (Args.Num() > 1 && !System.SetNumber(Args[0], FCString::Atod(*Args[1])))
+			{
+				UE_LOG(LogBcsLivingWorld, Warning, TEXT("There is no value %s."), *Args[0]);
+			}
+			System.LogSystem();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs AnimalsListCommand(TEXT("bcs.Animals.List"), TEXT("Writes the state of the system, its values and why they may have no effect to the log. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForAnimals(Args, 0, World, [](UBcsLivingAnimals& System) { System.LogSystem(); });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs AnimalsBirdsCommand(TEXT("bcs.Animals.Birds"), TEXT("Birds come to the ship. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForAnimals(Args, 0, World, [](UBcsLivingAnimals& System)
+		{
+			System.CallBirds();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs AnimalsDolphinsCommand(TEXT("bcs.Animals.Dolphins"), TEXT("A family of dolphins swims along. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForAnimals(Args, 0, World, [](UBcsLivingAnimals& System)
+		{
+			System.CallDolphins();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs AnimalsWhaleCommand(TEXT("bcs.Animals.Whale"), TEXT("A whale comes up, with 1 it also jumps: [0|1] [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForAnimals(Args, 1, World, [&Args](UBcsLivingAnimals& System)
+		{
+			System.CallWhale(Args.Num() > 0 && Args[0] == TEXT("1"));
+		});
+	}));
+
+#endif
+
+void UBcsLivingAnimals::DrawAnimalsDebug() const
+{
+#if !UE_BUILD_SHIPPING
+	if (CVarAnimalsDebug.GetValueOnGameThread() == 0 || !GEngine)
+	{
+		return;
 	}
-	BcsLivingAnimals::KeepNear(SplashMesh, ShipLocation);
-	SplashMesh->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+	int32 Key = 7780;
+	for (const TArray<FString>& Lines : { GetSystemLines(), GetHints() })
+	{
+		for (const FString& Line : Lines)
+		{
+			GEngine->AddOnScreenDebugMessage(Key++, 0.f, FColor(150, 215, 255), Line);
+		}
+	}
+#endif
 }

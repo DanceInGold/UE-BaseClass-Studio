@@ -2,11 +2,13 @@
 #include "BcsLivingWorldActor.h"
 
 #include "BcsLivingAir.h"
+#include "BcsLivingAnimals.h"
+#include "BcsLivingForests.h"
 #include "BcsLivingSea.h"
 #include "BcsLivingShipWater.h"
+#include "BcsLivingTowns.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/InputComponent.h"
-#include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -62,22 +64,7 @@ TArray<FString> ABcsLivingWorldActor::GetStatusLines() const
 	Lines.Add(FString::Printf(TEXT("%.3f\u00B0, %.3f\u00B0  %s"), ShipLatitude, ShipLongitude, ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome))));
 	Lines.Add(FString::Printf(TEXT("Wind %.0f m/s  Wellen %.1f m  %.0f \u00B0C"), GetWeather().Wind, Sea->GetWaveHeight(), GetWeather().Temperature));
 	Lines.Add(FString::Printf(TEXT("Wolken %.0f %%  Regen %.0f %%  Nebel %.0f %%"), GetWeather().Clouds * 100.0, FMath::Max(GetWeather().Rain, GetWeather().Snow) * 100.0, GetWeather().Fog * 100.0));
-	int32 Plants = 0;
-	for (const TPair<TObjectKey<UProceduralMeshComponent>, FBcsForestPatch>& Pair : Forests)
-	{
-		Plants += Pair.Value.PlantCount;
-	}
-	int32 Houses = 0;
-	int32 Built = 0;
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		if (Town->Result.IsValid() && Town->Stage == FBcsTown::EStage::Done)
-		{
-			++Built;
-			Houses += Town->Result->Houses;
-		}
-	}
-	Lines.Add(FString::Printf(TEXT("%d Pflanzen  %d von %d Orten  %d H\u00E4user"), Plants, Built, Towns.Num(), Houses));
+	Lines.Add(FString::Printf(TEXT("%d Pflanzen  %d Orte  %d H\u00E4user"), ForestSystem->GetPlantCount(), TownSystem->GetTownCount(), TownSystem->GetHouseCount()));
 	return Lines;
 }
 
@@ -108,11 +95,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	ShipWater->LogNinja();
 	ShipWater->LogWake();
 	ShipWater->LogShipFoam();
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		static const TCHAR* const Stages[] = { TEXT("looks for the shore"), TEXT("reads the ground"), TEXT("plans"), TEXT("builds"), TEXT("done"), TEXT("waits for land") };
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s: %.0f people, %s, %s, %.1f km away"), *Town->Name, Town->Input.Population, ANSI_TO_TCHAR(BcsLiving::StyleName(Town->Input.Style)), Stages[static_cast<int32>(Town->Stage)], FVector::Dist2D(Town->Center, ShipLocation) / 100000.0);
-	}
+	TownSystem->LogTowns();
 	if (MissingAssets.Num() > 0)
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("  %d models or materials are missing: %s"), MissingAssets.Num(), *FString::Join(MissingAssets, TEXT(", ")));
@@ -167,11 +150,10 @@ bool ABcsLivingWorldActor::GoToRegion(const FString& Name)
 		SkySystem->ForgetPlace();
 		WeatherSystem->ForgetPlace();
 		// Without waiting for the slow sea and weather of the old place
-		ClearAnimals();
+		AnimalSystem->ForgetPlace();
 		Sea->ForgetPlace();
-		NextTowns = NextForest = 0.0;
-		NextBirds = GetWorld()->GetTimeSeconds() + 12.0;
-		NextPod = GetWorld()->GetTimeSeconds() + 40.0;
+		TownSystem->LookSoon();
+		ForestSystem->LookSoon();
 		return true;
 	}
 	return false;
@@ -337,7 +319,7 @@ void ABcsLivingWorldActor::ToggleMenu()
 static TAutoConsoleVariable<int32> CVarLivingWorldDebug(
 	TEXT("bcs.LivingWorld.Debug"),
 	0,
-	TEXT("1 = show time, weather, sea and towns of the living world on the screen."));
+	TEXT("1 = show time, weather, sea, forests and towns of the living world on the screen."));
 
 /** Runs an action on every living world of the level whose name contains the last argument. */
 static void ForEachLivingWorld(const TArray<FString>& Args, int32 FilterIndex, UWorld* World, TFunctionRef<void(ABcsLivingWorldActor&)> Action)
@@ -486,10 +468,6 @@ void ABcsLivingWorldActor::DrawLivingDebug() const
 	for (const FString& Line : GetStatusLines())
 	{
 		GEngine->AddOnScreenDebugMessage(Key++, 0.f, FColor(150, 215, 255), Line);
-	}
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		DrawDebugString(GetWorld(), Town->Center + FVector(0.0, 0.0, 15000.0), Town->Name, nullptr, FColor::White, 0.f);
 	}
 #endif
 }

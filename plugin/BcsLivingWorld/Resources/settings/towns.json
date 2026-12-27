@@ -1,0 +1,201 @@
+{
+  "id": "towns",
+  "label": "Orte und Häfen",
+  "component": "BcsLivingTowns",
+  "actorName": "Towns",
+  "console": "bcs.Towns",
+  "intro": "Baut Städte, Dörfer, Häfen und Boote, wenn das Schiff in ihre Nähe kommt.",
+  "settings": [
+    {
+      "id": "TownRange",
+      "label": "Bauen ab Entfernung",
+      "group": "important",
+      "type": "number",
+      "default": 9,
+      "min": 2,
+      "max": 15,
+      "step": 0.5,
+      "unit": "km",
+      "text": "So nah muss ein Ort dem Schiff sein, damit er gebaut wird. Weiter kostet mehr Leistung.",
+      "changes": [
+        "Wie früh ein Ort am Horizont auftaucht",
+        "Wie viele Orte gleichzeitig stehen"
+      ],
+      "same": [
+        "Größe und Aussehen der Orte",
+        "Wälder"
+      ],
+      "looks": [
+        {
+          "value": 3,
+          "name": "Niedrig",
+          "text": "erst kurz vor der Küste"
+        },
+        {
+          "value": 9,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 15,
+          "name": "Hoch",
+          "text": "schon von weit draußen"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Ground",
+          "below": 0.5,
+          "text": "Wirkt nicht: Im Level fehlt ein Weltsystem mit Land."
+        }
+      ]
+    },
+    {
+      "id": "TownSize",
+      "label": "Größe der Orte",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0.3,
+      "max": 3,
+      "step": 0.05,
+      "text": "Vervielfacht die Einwohner jedes Ortes. Danach richten sich Länge, Tiefe, Hafen und Hochhäuser.",
+      "changes": [
+        "Zahl der Häuser",
+        "Länge am Ufer und Tiefe ins Land",
+        "Hafen, Kräne und Hochhäuser"
+      ],
+      "same": [
+        "Größe eines Hauses",
+        "Lage und Baustil"
+      ],
+      "looks": [
+        {
+          "value": 0.3,
+          "name": "Niedrig",
+          "text": "kleiner Ort"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 3,
+          "name": "Hoch",
+          "text": "große Stadt"
+        }
+      ]
+    },
+    {
+      "id": "HamletAmount",
+      "label": "Dörfer dazwischen",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "text": "Wie oft zwischen den echten Orten ein Dorf ohne Namen an der Küste steht.",
+      "changes": [
+        "Zahl der Dörfer an der Küste"
+      ],
+      "same": [
+        "Die 7.342 echten Orte"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "nur echte Orte"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 2,
+          "name": "Hoch",
+          "text": "fast überall eins"
+        }
+      ]
+    },
+    {
+      "id": "WindowLight",
+      "label": "Licht in den Fenstern",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1.5,
+      "step": 0.05,
+      "text": "Wie viele Fenster bei Nacht leuchten. Spät am Abend werden es von selbst weniger.",
+      "changes": [
+        "Zahl der hellen Fenster in der Nacht"
+      ],
+      "same": [
+        "Helligkeit eines Fensters",
+        "Aussehen bei Tag"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "alles dunkel"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 1.5,
+          "name": "Hoch",
+          "text": "fast alle hell"
+        }
+      ],
+      "hints": [
+        {
+          "on": "SunHeight",
+          "above": 1.5,
+          "text": "Bei Tag leuchten keine Fenster."
+        }
+      ]
+    },
+    {
+      "id": "MostBoats",
+      "label": "Boote höchstens",
+      "group": "details",
+      "type": "number",
+      "default": 60,
+      "min": 0,
+      "max": 120,
+      "step": 1,
+      "text": "So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung.",
+      "changes": [
+        "Boote an Kai und Stegen"
+      ],
+      "same": [
+        "Häuser, Kräne und Stege"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "leerer Hafen"
+        },
+        {
+          "value": 60,
+          "name": "Mittel",
+          "text": "Standard, für einen Ort alle"
+        },
+        {
+          "value": 120,
+          "name": "Hoch",
+          "text": "auch für mehrere Orte alle"
+        }
+      ]
+    }
+  ]
+}
