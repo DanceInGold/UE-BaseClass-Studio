@@ -357,7 +357,10 @@ void ABcsLivingWorldActor::LogZones() const
 	TArray<FName> Zones;
 	TArray<FName> Kinds;
 	TArray<double> Weights;
-	ReadWeatherZones(ShipLocation, Zones, Kinds, Weights);
+	if (bUseZones)
+	{
+		ReadWeatherZones(ShipLocation, Zones, Kinds, Weights);
+	}
 	for (int32 Index = 0; Index < Zones.Num() && Index < Kinds.Num() && Index < Weights.Num(); ++Index)
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  weather %s: %s, %.0f %%"), *Zones[Index].ToString(), *Kinds[Index].ToString(), Weights[Index] * 100.0);
@@ -365,7 +368,9 @@ void ABcsLivingWorldActor::LogZones() const
 	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
 	{
 		const FBcsBuiltZone& Built = Pair.Value;
-		const FString State = !Built.Problem.IsEmpty() ? Built.Problem : Built.bDone ? FString(TEXT("done")) : FString(TEXT("no shore found in the zone yet, the land there may still be missing"));
+		const bool bOrdered = Built.Use == BcsLivingZoneParts::Town || Built.Use == BcsLivingZoneParts::Harbour || Built.Use == BcsLivingZoneParts::Dock;
+		const FString Done = bOrdered ? FString::Printf(TEXT("ordered, appears within %.0f km of the shore"), TownSystem->TownRange) : FString(TEXT("done"));
+		const FString State = !Built.Problem.IsEmpty() ? Built.Problem : Built.bDone ? Done : FString(TEXT("no shore found in the zone yet, the land there may still be missing"));
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  build %s: %s, %.1f km away, radius %.0f m, %s"), *Pair.Key.ToString(), *Built.Use.ToString(), FVector::Dist2D(Built.Center, ShipLocation) / 100000.0, Built.Radius / 100.0, *State);
 	}
 #endif

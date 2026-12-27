@@ -92,6 +92,6 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 |---|---|
 | kein Wetter, kein Hafen | `bcs.LivingWorld.Zones`. Kein `BcsLivingWorldActor` im Level, `bUseZones` aus oder Weltsystem nicht neu erzeugt |
 | fest gewähltes Wetter gilt nicht | eine Wetterzone überlagert es. Zum Testen `bcs.LivingWorld.Zones 0` |
-| Hafen erscheint spät | er entsteht, sobald das Land dort geladen ist |
+| Hafen erscheint spät | er entsteht, sobald das Land dort geladen und das Schiff nah genug ist (`TownRange`, 9 km) |
 | Mole fehlt | auf der anderen Seite liegt Land zu nah, der Grund steht bei `bcs.LivingWorld.Zones` |
 | nichts spawnt | `bcs.Spawner.List`: *asks for* muss dem Inhalt der Zone entsprechen |
