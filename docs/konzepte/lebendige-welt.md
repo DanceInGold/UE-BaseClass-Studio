@@ -38,8 +38,9 @@ Der eine Befehl holt den neuen Stand, schließt den Editor, erneuert Tool, Plugi
 |---|---|
 | Weltsystem, Karte, eigene Blueprints | Bleibt, wie es ist. Nichts neu einrichten |
 | *Wave Scale*, *Foam Amount* und *Replace Ocean* an einem platzierten Actor | Wandert beim Laden von selbst an die Komponente **Sea**. Im Output Log steht, bei welchem Actor. Danach einmal speichern |
+| Schiffswellen, Schaum, Spur und FluidNinja an einem platzierten Actor, z. B. *Ship Foam* | Wandert genauso an die Komponente **ShipWater** |
 | Modelle und Materialien | Baut der Editor beim Start neu, wenn sie sich geändert haben |
-| Eigene Blueprints, die die drei Werte per Node setzen | Node durch den Wert an **Sea** ersetzen (*Get Sea*) |
+| Eigene Blueprints, die diese Werte per Node setzen | Node durch den Wert an **Sea** oder **ShipWater** ersetzen (*Get Sea*, *Get Ship Water*) |
 
 - **Lebendige Welt noch nicht im Projekt:** `--living-world` anhängen.
 - **Ihren Stand lassen:** `--no-living-world` anhängen.
