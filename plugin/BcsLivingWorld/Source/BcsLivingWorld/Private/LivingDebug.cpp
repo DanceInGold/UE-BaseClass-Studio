@@ -1,6 +1,7 @@
 // Test panel, console commands and log. Open the panel with F10 or bcs.LivingWorld.Menu
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/InputComponent.h"
 #include "DrawDebugHelpers.h"
@@ -78,7 +79,7 @@ TArray<FString> ABcsLivingWorldActor::GetStatusLines() const
 	const int32 Minutes = static_cast<int32>(Sky.SolarHour * 60.0);
 	Lines.Add(FString::Printf(TEXT("%02d:%02d  %s  Sonne %.0f\u00B0  Mond %.0f %%"), Minutes / 60, Minutes % 60, *Date.ToString(TEXT("%d.%m.%Y")), Sky.SunHeight, Sky.MoonLight * 100.0));
 	Lines.Add(FString::Printf(TEXT("%.3f\u00B0, %.3f\u00B0  %s"), ShipLatitude, ShipLongitude, ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome))));
-	Lines.Add(FString::Printf(TEXT("Wind %.0f m/s  Wellen %.1f m  %.0f \u00B0C"), Weather.Wind, WaveHeight, Weather.Temperature));
+	Lines.Add(FString::Printf(TEXT("Wind %.0f m/s  Wellen %.1f m  %.0f \u00B0C"), Weather.Wind, Sea->GetWaveHeight(), Weather.Temperature));
 	Lines.Add(FString::Printf(TEXT("Wolken %.0f %%  Regen %.0f %%  Nebel %.0f %%"), Weather.Clouds * 100.0, FMath::Max(Weather.Rain, Weather.Snow) * 100.0, Weather.Fog * 100.0));
 	int32 Plants = 0;
 	for (const TPair<TObjectKey<UProceduralMeshComponent>, FBcsForestPatch>& Pair : Forests)
@@ -107,7 +108,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s"), *Line);
 	}
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Sea %s, open water upwind %.0f km. Clouds %s, sky %s, rain %s. Sun %.1f lux."), bSeaVisible ? TEXT("drawn") : TEXT("as in the level"), Fetch, CloudMaterial ? TEXT("ok") : TEXT("missing"), SkyDome ? TEXT("ok") : TEXT("missing"), RainMesh ? TEXT("ok") : TEXT("missing"), SunIntensity);
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Sea %s, open water upwind %.0f km. Clouds %s, sky %s, rain %s. Sun %.1f lux."), Sea->IsSeaVisible() ? TEXT("drawn") : TEXT("as in the level"), Sea->GetFetch(), CloudMaterial ? TEXT("ok") : TEXT("missing"), SkyDome ? TEXT("ok") : TEXT("missing"), RainMesh ? TEXT("ok") : TEXT("missing"), SunIntensity);
 	double Ground = 0.0;
 	double Shore = 0.0;
 	if (Ship.IsValid() && ReadGround(ShipLocation, Ground, Shore))
@@ -117,6 +118,10 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	else
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  Open sea below the ship."));
+	}
+	for (const UBcsLivingSystem* System : GetSystems())
+	{
+		System->LogSystem();
 	}
 	LogHull(false);
 	LogNinja();
@@ -181,7 +186,8 @@ bool ABcsLivingWorldActor::GoToRegion(const FString& Name)
 		Sky = BcsLiving::ComputeSky(UnixTime, ShipLatitude, ShipLongitude);
 		// Without waiting for the slow sea and weather of the old place
 		ClearAnimals();
-		NextWeather = NextFetch = NextWaves = NextTowns = NextForest = 0.0;
+		Sea->ForgetPlace();
+		NextWeather = NextTowns = NextForest = 0.0;
 		NextBirds = GetWorld()->GetTimeSeconds() + 12.0;
 		NextPod = GetWorld()->GetTimeSeconds() + 40.0;
 		return true;
@@ -290,7 +296,35 @@ void ABcsLivingWorldActor::ToggleMenu()
 	Part(Box, Speeds, 4.f);
 	Part(Box, Heading(TEXT("Wetter")), 10.f);
 	Part(Box, Weathers, 4.f);
-	Part(Box, Heading(TEXT("Meer")), 10.f);
+	// The systems with a description of their own: what the value does stands at the slider, everything else in its hint
+	for (UBcsLivingSystem* System : GetSystems())
+	{
+		const TWeakObjectPtr<UBcsLivingSystem> Weak(System);
+		Part(Box, Heading(*System->GetSystemLabel()), 10.f);
+		Part(Box, Button(TEXT("Dieses System aus / an"), [Weak]() { if (Weak.IsValid()) { Weak->SetSystemOn(!Weak->bSystemOn); } }), 4.f);
+		for (const FBcsLivingSetting& Setting : System->GetSettings())
+		{
+			const FBcsLivingSetting* Entry = &Setting;
+			const FText Tip = FText::FromString(FString::Printf(TEXT("%s\n\n\u00C4ndert sich mit: %s\nBleibt gleich: %s"), Entry->Text, Entry->Changes, Entry->Same));
+			if (Entry->bSwitch)
+			{
+				Part(Box, Button(FString::Printf(TEXT("%s aus / an"), Entry->Label), [Weak, Entry]() { if (Weak.IsValid()) { Weak->SetNumber(Entry->Name, Weak->GetNumber(Entry->Name) > 0.5 ? 0.0 : 1.0); } }), 4.f);
+				continue;
+			}
+			Part(Box, SNew(STextBlock).Font(Font).ColorAndOpacity(FLinearColor::White).ToolTipText(Tip).Text_Lambda([Weak, Entry]()
+			{
+				return Weak.IsValid() ? FText::FromString(FString::Printf(TEXT("%s: %.2f %s"), Entry->Label, Weak->GetNumber(Entry->Name), Entry->Unit)) : FText::GetEmpty();
+			}), 4.f);
+			Part(Box, SNew(SSlider).IsFocusable(false).ToolTipText(Tip).MinValue(static_cast<float>(Entry->Least)).MaxValue(static_cast<float>(Entry->Most))
+				.Value_Lambda([Weak, Entry]() { return Weak.IsValid() ? static_cast<float>(Weak->GetNumber(Entry->Name)) : 0.f; })
+				.OnValueChanged_Lambda([Weak, Entry](float Value) { if (Weak.IsValid()) { Weak->SetNumber(Entry->Name, Value); } }), 2.f);
+		}
+		Part(Box, SNew(STextBlock).Font(Font).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.f, 0.75f, 0.35f)).Text_Lambda([Weak]()
+		{
+			return Weak.IsValid() ? FText::FromString(FString::Join(Weak->GetHints(), TEXT("\n"))) : FText::GetEmpty();
+		}), 4.f);
+	}
+	Part(Box, Heading(TEXT("Schiff im Wasser")), 10.f);
 	struct FAmount
 	{
 		const TCHAR* Label;
@@ -305,7 +339,6 @@ void ABcsLivingWorldActor::ToggleMenu()
 		{ TEXT("Schaum am Rumpf"), &ABcsLivingWorldActor::ShipFoam, 2.f },
 		{ TEXT("Schaumspur hinter dem Heck"), &ABcsLivingWorldActor::TrailFoam, 2.f },
 		{ TEXT("Wellen zerrei\u00DFen den Schaum"), &ABcsLivingWorldActor::FoamTearing, 2.f },
-		{ TEXT("Schaumkronen und Brandung"), &ABcsLivingWorldActor::FoamAmount, 1.f },
 	};
 	for (const FAmount& Amount : Amounts)
 	{
@@ -467,30 +500,6 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldEnableCommand(TEXT("bcs.Li
 		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor) { Actor.SetLivingWorldEnabled(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !Actor.IsLivingWorldEnabled()); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs LivingWorldWavesCommand(TEXT("bcs.LivingWorld.WaveScale"), TEXT("All waves larger or smaller, 1 is real: <0-3> [ActorFilter]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-	{
-		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor)
-		{
-			if (Args.Num() > 0)
-			{
-				Actor.WaveScale = FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 3.0);
-			}
-		});
-	}));
-
-static FAutoConsoleCommandWithWorldAndArgs LivingWorldFoamCommand(TEXT("bcs.LivingWorld.Foam"), TEXT("White caps and surf, 0 is off: <0-1> [ActorFilter]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-	{
-		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor)
-		{
-			if (Args.Num() > 0)
-			{
-				Actor.FoamAmount = FMath::Clamp(FCString::Atof(*Args[0]), 0.f, 1.f);
-			}
-		});
-	}));
-
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldShipFoamCommand(TEXT("bcs.LivingWorld.ShipFoam"), TEXT("Foam beside the hull: <0-2>, 0 is off, optional the look of all foam of the ship: width of the rim at the hull and size of the pattern in cm, strength, density, contrast and flow [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
@@ -576,12 +585,6 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldSimulationCommand(TEXT("bc
 			Actor.SetSimulation(Values[0], Values[1], Values[2], Values[3]);
 			Actor.LogNinja();
 		});
-	}));
-
-static FAutoConsoleCommandWithWorldAndArgs LivingWorldSeaCheckCommand(TEXT("bcs.LivingWorld.SeaCheck"), TEXT("Compares the drawn waves with what ships float on. [ActorFilter]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-	{
-		ForEachLivingWorld(Args, 0, World, [](ABcsLivingWorldActor& Actor) { Actor.LogSeaCheck(); });
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldRebuildCommand(TEXT("bcs.LivingWorld.Rebuild"), TEXT("Plants forests and builds towns again. [ActorFilter]"),

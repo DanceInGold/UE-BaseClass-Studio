@@ -25,6 +25,7 @@
     "unreal": "node scripts/unreal.mjs",
     "unreal:volumes": "node scripts/unreal-volumes.mjs",
     "living-world": "node scripts/living-world.mjs",
+    "living-world:settings": "node scripts/living-world/settings.mjs",
     "world:map": "pnpm --silent --filter @bcs/core build && node scripts/world-map.mjs",
     "world:water": "node scripts/world-water.mjs"
   },

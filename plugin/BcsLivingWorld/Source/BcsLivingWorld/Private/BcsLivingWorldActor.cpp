@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -122,6 +123,7 @@ ABcsLivingWorldActor::ABcsLivingWorldActor()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	SetRootComponent(SceneRoot);
 	SceneRoot->SetMobility(EComponentMobility::Movable);
+	Sea = CreateDefaultSubobject<UBcsLivingSea>(TEXT("Sea"));
 }
 
 bool ABcsLivingWorldActor::IsWorldSystem(const AActor* Actor)
@@ -139,6 +141,16 @@ bool ABcsLivingWorldActor::IsOcean(const AActor* Actor)
 		}
 	}
 	return false;
+}
+
+TArray<UBcsLivingSystem*> ABcsLivingWorldActor::GetSystems() const
+{
+	return { Sea.Get() };
+}
+
+double ABcsLivingWorldActor::GetSeaHeight(FVector Location) const
+{
+	return Sea->GetSeaHeight(Location);
 }
 
 ABcsLivingWorldActor* ABcsLivingWorldActor::Find(const UWorld* World)
@@ -165,7 +177,7 @@ void ABcsLivingWorldActor::BeginPlay()
 	}
 	UseRenderSettings(true);
 	StartSky();
-	StartSea();
+	Sea->StartSea();
 	StartLand();
 	StartAnimals();
 	LoadNinja();
@@ -202,7 +214,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	StopNinja();
 	StopWake();
 	StopFoam();
-	ShowSea(false);
+	Sea->StopSea();
 	ClearLand();
 	ClearAnimals();
 	Super::EndPlay(EndPlayReason);
@@ -253,7 +265,11 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Lightning"), [&]() { UpdateLightning(); });
 	Part(TEXT("Rain"), [&]() { UpdateRain(DeltaSeconds); });
 	Part(TEXT("Hull"), [&]() { UpdateHull(); });
-	Part(TEXT("Sea"), [&]() { UpdateSea(DeltaSeconds); });
+	Part(TEXT("Sea"), [&]()
+	{
+		Sea->UpdateSea(DeltaSeconds);
+		DrawHullInSea();
+	});
 	Part(TEXT("Wake"), [&]() { UpdateWake(DeltaSeconds); });
 	Part(TEXT("Ninja"), [&]() { UpdateNinja(); });
 	Part(TEXT("ShipFoam"), [&]() { UpdateShipFoam(DeltaSeconds); });
@@ -263,6 +279,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("LandMaterials"), [&]() { UpdateLandMaterials(); });
 	Part(TEXT("Animals"), [&]() { UpdateAnimals(DeltaSeconds); });
 	DrawLivingDebug();
+	Sea->DrawSeaDebug();
 	UpdateShots();
 }
 
@@ -370,6 +387,16 @@ void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 		const FVector Velocity = (ShipLocation - Before) / DeltaSeconds;
 		// A jump over the map is no speed
 		ShipVelocity = Velocity.SizeSquared() < FMath::Square(20000.0) ? FMath::Lerp(ShipVelocity, Velocity, FMath::Min(1.0, DeltaSeconds * 3.0)) : FVector::ZeroVector;
+	}
+	if (Found && (!bSame || GetWorld()->GetTimeSeconds() >= NextShipSize))
+	{
+		NextShipSize = GetWorld()->GetTimeSeconds() + 2.0;
+		const FBox Bounds = Found->CalculateComponentsBoundingBoxInLocalSpace(false);
+		if (Bounds.IsValid)
+		{
+			ShipHalfLength = FMath::Clamp(Bounds.GetExtent().X, 150.0, 25000.0);
+			ShipHalfWidth = FMath::Clamp(Bounds.GetExtent().Y, 60.0, 5000.0);
+		}
 	}
 	if (!ToLatLon(ShipLocation, ShipLatitude, ShipLongitude))
 	{
@@ -566,7 +593,10 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 	bLivingEnabled = bEnable;
 	UseRenderSettings(bEnable);
 	ShowSky(bEnable);
-	ShowSea(bEnable && bReplaceOcean);
+	for (UBcsLivingSystem* System : GetSystems())
+	{
+		System->ApplySwitch();
+	}
 	if (!bEnable)
 	{
 		StopNinja();

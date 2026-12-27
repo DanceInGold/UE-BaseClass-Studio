@@ -31,6 +31,10 @@ export function ClassList({ view }: { view: View }) {
         <span className="class-name">Weltkarte</span>
         <span className="class-meta">Seegebiete und eigene Zonen freundlich oder feindlich machen</span>
       </button>
+      <button className={`class-item graph-link ${view === 'living' ? 'active' : ''}`} aria-pressed={view === 'living'} onClick={() => dispatch({ type: 'view', view: view === 'living' ? 'steps' : 'living' })}>
+        <span className="class-name">Lebendige Welt</span>
+        <span className="class-meta">Sehen, was jeder Wert des Meers verändert</span>
+      </button>
       <div className="section-title">Klassen</div>
       <ul>
         {project.classes.map((c, i) => {

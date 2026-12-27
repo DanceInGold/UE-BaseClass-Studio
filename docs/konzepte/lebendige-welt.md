@@ -87,6 +87,8 @@ FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Rep
 
 ## Einstellungen
 
+> **Umbau läuft:** Aus dem Prototyp werden acht einzelne Systeme. Fertig getrennt ist das [Meer](lebendige-welt/meer.md#einstellen), alle anderen Werte stehen noch direkt am Actor.
+
 Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
 
 | Kategorie | Property | Standard | Wirkung |
@@ -97,10 +99,8 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | *Living World › Weather* | `WeatherBlendTime` | 7 s | So schnell wechselt das Wetter |
 | | `GradingStrength` | 1 | Stärke der Farbstimmung |
 | | `SeaMist` | 1 | Nebel, der auf dem Wasser liegt: morgens, bei Nebel, starkem Regen und Sturm |
-| *Living World › Sea* | `bReplaceOcean` | an | Zeichnet das eigene Meer statt des Ozeans im Level |
-| | `WaveScale` | 1 | Alle Wellen größer oder kleiner |
-| | `FoamAmount` | 0,1 | Schaumkronen und Brandung, 1 = so viel, wie der Wind macht |
-| | `WakeStrength` | 1 | Schiffswellen nach oben: wie hoch sich das Wasser am Bug und in den Kämmen aufrichtet |
+| Komponente **Sea** | | | Eigenes System mit Schalter, Wellenhöhe, Schaum und Wind: [Meer einstellen](lebendige-welt/meer.md#einstellen) |
+| *Living World › Sea* | `WakeStrength` | 1 | Schiffswellen nach oben: wie hoch sich das Wasser am Bug und in den Kämmen aufrichtet |
 | | `WakeDepth` | 1 | Verdrängung nach unten: wie tief das Wasser am Rumpf, am Heck und zwischen den Kämmen absinkt, 0 = gar nicht |
 | *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
 | | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
@@ -132,14 +132,12 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Birds`, `.Dolphins`, `.Whale [0\|1]` | Tiere rufen, 1 = der Wal springt |
 | `bcs.LivingWorld.Lightning` | Blitz beim Schiff |
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
-| `bcs.LivingWorld.WaveScale <0-3>` | Wellen größer oder kleiner |
-| `bcs.LivingWorld.Foam <0-1>` | Schaumkronen und Brandung, aus ist 0 |
+| `bcs.Sea.…` | Alles zum Meer, z. B. `bcs.Sea.WaveScale 2`: [Befehle des Meers](lebendige-welt/meer.md#selbst-ansehen) |
 | `bcs.LivingWorld.ShipFoam <0-2>` | Schaum neben dem Rumpf, 0 = aus. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
 | `bcs.LivingWorld.TrailFoam <0-2> [Sekunden] [Zerreißen 0-2]` | Schaumspur hinter dem Heck, 0 = aus. Dazu, wie lange sie zu sehen ist und wie stark das Meer sie zerreißt |
 | `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
 | `bcs.LivingWorld.Wake <0-3> [0-3]` | Schiffswellen nach oben und Verdrängung nach unten, eine Zahl setzt beides, 0 = aus. Schreibt die höchste und tiefste Stelle ins Log |
 | `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
-| `bcs.LivingWorld.SeaCheck` | Vergleicht die gezeichneten Wellen mit denen, auf denen das Schiff schwimmt |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |
@@ -155,7 +153,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | Nichts zu sehen | `bcs.LivingWorld.List`. Fehlen dort Modelle oder Materialien, im Editor *Tools › Lebendige Welt neu aufbauen* |
 | Fenster *Nicht alles konnte gebaut werden* | Text kopieren und an Claude schicken. Er steht auch im Output Log unter `BCS Living World`, der Rest wird trotzdem gebaut |
 | Zu wenig Bilder pro Sekunde | Im Testfenster *Niedrig* oder *Mittel* wählen |
-| Schiff schwimmt neben den Wellen | `bcs.LivingWorld.SeaCheck` und die Ausgabe aufheben |
+| Schiff schwimmt neben den Wellen | `bcs.Sea.Check` und die Ausgabe aufheben |
 | Schiff flackert zwischen hell und dunkel | `r.VolumetricCloud.ShadowMap.SnapToPixelGrid` muss 0 sein. Das Plugin setzt es beim Start, sonst springen die Wolkenschatten weit weg vom Ursprung der Welt |
 | Helle Blöcke im Meer am Horizont bei Dämmerung oder Nacht | `r.Water.SingleLayer.Reflection` muss dann 3 sein. Das Plugin stellt es von Sonnenuntergang bis Sonnenaufgang um, mit Lumen (1) spiegeln sich die Wolken dann in groben Blöcken |
 | Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |

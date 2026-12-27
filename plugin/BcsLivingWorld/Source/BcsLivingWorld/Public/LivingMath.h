@@ -508,6 +508,36 @@ inline std::vector<FWave> ComputeWaves(double Wind, double WindDirection, double
 	return Result;
 }
 
+/** Mean height of the highest third of these waves in m, their amplitudes are in cm. */
+inline double HeightOf(const std::vector<FWave>& Waves)
+{
+	double Energy = 0.0;
+	for (const FWave& Wave : Waves)
+	{
+		Energy += Wave.Amplitude * Wave.Amplitude * 0.5;
+	}
+	return 4.0 * std::sqrt(Energy) / 100.0;
+}
+
+/** A value that somebody wants from outside, e.g. a zone: 0 no effect, 1 replaces what is below. */
+struct FWish
+{
+	double Value = 0.0;
+	double Weight = 1.0;
+	int Priority = 0;
+};
+
+/** Lays the values over each other, the highest priority on top. With the same priority the later one lies above. */
+inline double MixWishes(double Base, std::vector<FWish> Wishes)
+{
+	std::stable_sort(Wishes.begin(), Wishes.end(), [](const FWish& A, const FWish& B) { return A.Priority < B.Priority; });
+	for (const FWish& Wish : Wishes)
+	{
+		Base = Mix(Base, Wish.Value, Limit(Wish.Weight, 0.0, 1.0));
+	}
+	return Base;
+}
+
 /** A hull that is not there: below this half width there is no ship at a place. */
 constexpr double NoHull = -1.0e8;
 

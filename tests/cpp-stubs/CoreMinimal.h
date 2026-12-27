@@ -585,6 +585,7 @@ template <typename T>
 class TConstArrayView
 {
 public:
+	TConstArrayView() : Data(nullptr), Count(0) {}
 	TConstArrayView(const T* InData, int32 InCount) : Data(InData), Count(InCount) {}
 	const T* begin() const { return Data; }
 	const T* end() const { return Data + Count; }

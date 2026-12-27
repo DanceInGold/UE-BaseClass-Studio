@@ -4,6 +4,31 @@
 
 > **Die Idee:** Alles wird berechnet, nichts wird fertig mitgeliefert. Im Repo liegen nur Skripte, Shader und zwei Datenlisten.
 
+## Grundlage und Systeme
+
+```mermaid
+flowchart LR
+    ACTOR[Grundlage: BcsLivingWorldActor<br/>Ort, Uhr, Schiff, Kamera,<br/>Küste, Boden, Modelle] --> MEER[Komponente Sea]
+    ACTOR --> REST[Weitere Systeme,<br/>noch Teil des Actors]
+    TEXT[Resources/settings/sea.json<br/>Namen, Grenzen, Texte] --> UNREAL[Hinweise in Unreal,<br/>F10 und Log]
+    TEXT --> APP[Seite in der App]
+    TEXT --> DOKU[Tabellen der Anleitung]
+    MEER --- TEXT
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class TEXT e
+    class ACTOR,MEER,REST s
+    class UNREAL,APP,DOKU a
+```
+
+| Ein System | Wie |
+|---|---|
+| Klasse | Erbt von `UBcsLivingSystem`: Schalter, `LogSystem()`, Werte über ihren Namen, Hinweise |
+| Werte | Eine Datei unter `Resources/settings/`, höchstens vier wichtige, der Rest sind Feinheiten |
+| Nach einer Änderung | `pnpm living-world:settings` schreibt Header, F10-Texte und Anleitung neu. `pnpm test` meldet, wenn das fehlt |
+
 ## Vom Skript zum Asset
 
 ```mermaid
@@ -86,7 +111,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `LivingSky`, `LivingOcean`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSea`, `LivingSky`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
 | dort: `LivingMath.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Stadtplan, Wald |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |

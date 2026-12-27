@@ -1,6 +1,7 @@
 // Sun, moon, stars, clouds, fog, color grading, rain and lightning
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingSea.h"
 #include "BcsLivingWorldLog.h"
 #include "CollisionQueryParams.h"
 #include "Components/DirectionalLightComponent.h"
@@ -91,6 +92,13 @@ namespace BcsLivingSky
 		default: return { 0.0, 1.0, 1.0, FVector(1.0, 1.0, 1.0) };
 		}
 	}
+}
+
+FVector ABcsLivingWorldActor::GetWaterLight() const
+{
+	// At night the moon shines into the water
+	const bool bMoon = Moon && Moon->IsVisible() && Sky.SunHeight < -5.0;
+	return bMoon ? -Moon->GetForwardVector() : FVector(Sky.Sun.X, Sky.Sun.Y, Sky.Sun.Z);
 }
 
 FVector ABcsLivingWorldActor::GetMaterialOrigin() const
@@ -284,8 +292,6 @@ void ABcsLivingWorldActor::StartSky()
 
 	Weather = BcsLiving::ComputeWeather(UnixTime, ShipLatitude, ShipLongitude, Sky.SolarHour);
 	WeatherTarget = Weather;
-	SeaWind = Weather.Wind;
-	SeaWindDirection = Weather.WindDirection;
 }
 
 void ABcsLivingWorldActor::ShowSky(bool bShow)
@@ -353,7 +359,7 @@ FBcsLivingWeatherState ABcsLivingWorldActor::GetWeatherState() const
 	State.WindSpeed = static_cast<float>(Weather.Wind);
 	State.WindDirection = FVector(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection), 0.0);
 	State.Temperature = static_cast<float>(Weather.Temperature);
-	State.WaveHeight = static_cast<float>(WaveHeight);
+	State.WaveHeight = static_cast<float>(Sea->GetWaveHeight());
 	return State;
 }
 
@@ -497,11 +503,11 @@ void ABcsLivingWorldActor::UpdateClouds(float DeltaSeconds)
 	CloudMaterial->SetVectorParameterValue(TEXT("DetailOffset"), Offset(118000.0, 1.25, BcsLiving::Wrap(GetWorld()->GetTimeSeconds() * 0.004, 1.0)));
 	const FLinearColor MapPlace = Offset(6400000.0, 0.85, 0.0);
 	CloudMaterial->SetVectorParameterValue(TEXT("MapOffset"), MapPlace);
-	if (SeaMaterial)
+	if (Sea->GetMaterial())
 	{
 		// The sea looks up itself which clouds stand in front of the sun
-		SeaMaterial->SetVectorParameterValue(TEXT("MapOffset"), MapPlace);
-		SeaMaterial->SetVectorParameterValue(TEXT("CloudSky"), FLinearColor(static_cast<float>(Weather.Clouds), (Bottom + Height * 0.25f) * 100000.f, static_cast<float>(BcsLiving::Mix(0.8, 0.96, BcsLiving::Smooth(0.7, 0.95, Weather.Clouds))), 0.f));
+		Sea->GetMaterial()->SetVectorParameterValue(TEXT("MapOffset"), MapPlace);
+		Sea->GetMaterial()->SetVectorParameterValue(TEXT("CloudSky"), FLinearColor(static_cast<float>(Weather.Clouds), (Bottom + Height * 0.25f) * 100000.f, static_cast<float>(BcsLiving::Mix(0.8, 0.96, BcsLiving::Smooth(0.7, 0.95, Weather.Clouds))), 0.f));
 	}
 	CloudMaterial->SetVectorParameterValue(TEXT("CloudState"), FLinearColor(static_cast<float>(Weather.Clouds), static_cast<float>(Weather.Kind), static_cast<float>(FMath::Max(Weather.Rain, Weather.Snow)), static_cast<float>(Weather.Thunder)));
 	const double Flash = FMath::Exp(-FMath::Max(0.0, GetWorld()->GetTimeSeconds() - FlashStart) * 7.0);
@@ -590,7 +596,7 @@ void ABcsLivingWorldActor::UpdateMist(float DeltaSeconds)
 	// The mist only reaches as far as the volume around the camera. From high above one would see that patch travel along
 	const double Low = 1.0 - BcsLiving::Smooth(3500.0, 12000.0, CameraLocation.Z - SeaLevel);
 	const double Amount = SeaMist * Low * FMath::Max3(0.8 * Weather.Fog, 0.9 * Morning * Calm, Spray);
-	const bool bVisible = bSeaVisible && Amount > 0.02 && CameraLocation.Z > SeaLevel - 100.0;
+	const bool bVisible = Sea->IsSeaVisible() && Amount > 0.02 && CameraLocation.Z > SeaLevel - 100.0;
 	if (MistMesh->IsVisible() != bVisible)
 	{
 		MistMesh->SetVisibility(bVisible);

@@ -96,14 +96,95 @@ flowchart LR
     class MITTE,AUSSEN,HORIZONT s
 ```
 
-Die Fläche des Water-Plugins wird nur unsichtbar. Auftrieb, Zonen und die Sicht unter Wasser bleiben, wie sie waren, und mit `bReplaceOcean` aus ist alles wie vorher.
+Die Fläche des Water-Plugins wird nur unsichtbar. Auftrieb, Zonen und die Sicht unter Wasser bleiben, wie sie waren, und mit *Eingeschaltet* aus ist alles wie vorher.
+
+## Einstellen
+
+Das Meer ist ein eigenes System: die Komponente **Sea** am `BcsLivingWorldActor`. *System › Eingeschaltet* schaltet nur das Meer, aus zeigt das Level wieder sein eigenes Wasser.
+
+| Wo | Was man sieht |
+|---|---|
+| App, links *Lebendige Welt* | Regler mit lebendem Bild, je drei Bilder zum Vergleichen, Schnitt durch die Wellen |
+| Unreal, Details der Komponente | Deutsche Namen, beim Überfahren steht *Ändert sich mit* und *Bleibt gleich* |
+| Spiel, **F10** | Dieselben Regler, darunter gelb, warum ein Wert gerade nicht wirkt |
+
+**Wellenhöhe** bei Sturm auf offener See:
+
+![Drei Bilder: Wellenhöhe 0,4, 1 und 2](bilder/meer-wellenhoehe.jpg)
+
+**Schaumkronen und Brandung** bei Sturm auf offener See:
+
+![Drei Bilder: Schaumkronen 0,1, 0,5 und 1](bilder/meer-schaum.jpg)
+
+> Die Bilder zeigt die Vorschau der App. Wellen und ihre Höhe sind gerechnet wie im Plugin, Licht und Schaummuster sind einfacher als in Unreal.
+
+<!-- Werte sea: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Wellenhöhe**<br/>`WaveScale` | 1 (0 bis 3) | Macht alle Wellen höher oder flacher. Wie viel Wind weht, bestimmt weiter das Wetter. | Wie stark dein Schiff schaukelt<br/>Boote am Kai, Delfine und Wal<br/>Die Schaumspur zerreißt bei hohen Wellen schneller | Bug- und Heckwelle (Schiff im Wasser)<br/>Wind, Regen und Wolken (Wetter) |
+| **Schaumkronen und Brandung**<br/>`FoamAmount` | 0,1 (0 bis 1) | Wie viel Weiß auf den Wellen und am Strand liegt. Bei 1 so viel, wie der Wind in Wirklichkeit macht. | Nur das Bild des Wassers | Schaum am Rumpf und hinter dem Heck (Schiff im Wasser)<br/>Höhe der Wellen und Auftrieb |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Wind vom Wetter**<br/>`bWindFromWeather` | an | An: Der Wind des Wetters macht die Wellen. Aus: Es gelten die zwei Werte darunter, so läuft das Meer auch ohne Wetter. | Höhe und Richtung der Wellen | Wolken, Regen und der Wind für alles andere |
+| **Eigener Wind**<br/>`OwnWindSpeed` | 8 m/s (0 bis 30) | Windstärke nur für das Meer. 3 ist fast ruhig, 8 eine frische Brise, 25 Sturm. | Höhe und Länge der Wellen<br/>Schaumkronen<br/>Wie rau die kleinen Wellen sind | Wolken, Regen und der Wind für alles andere |
+| **Eigene Windrichtung**<br/>`OwnWindFrom` | 270 ° (0 bis 360) | Woher der Wind für das Meer kommt: 0 Norden, 90 Osten, 180 Süden, 270 Westen. | Wohin die Wellen laufen<br/>Welche Küste Schutz gibt | Die Dünung, sie kommt von weit her aus eigener Richtung |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Wellenhöhe | Der Wert wirkt hier schwächer, weil Wellen ab einer bestimmten Steilheit nicht weiter wachsen. |
+| Schaumkronen und Brandung | Bei so wenig Wind gibt es keine Schaumkronen. Der Wert ist dann nur am Strand zu sehen. |
+| Eigener Wind | Wirkt nicht, solange „Wind vom Wetter“ an ist. |
+| Eigene Windrichtung | Wirkt nicht, solange „Wind vom Wetter“ an ist. |
+
+<!-- Ende Werte sea -->
+
+## Verbinden mit anderen Systemen
+
+```mermaid
+flowchart LR
+    ZONE[Zone, Mission,<br/>eigener Blueprint] -->|SetSeaOverride| MEER[Meer]
+    WETTER[Wetter] -->|Wind| MEER
+    MEER -->|GetSeaHeight,<br/>GetWaveHeight| ANDERE[Boote, Tiere,<br/>eigene Klassen]
+    MEER <-->|GetSeaState,<br/>SetSeaState| STAND[Spielstand]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class ZONE,WETTER,STAND e
+    class MEER s
+    class ANDERE a
+```
+
+| Funktion | Wofür |
+|---|---|
+| `SetSeaOverride(Source, Override)` | Wellen, Schaum oder Wind von außen vorgeben. Nur was angehakt ist, zählt |
+| `ClearSeaOverride(Source)` | Vorgabe wieder wegnehmen |
+| `GetSeaHeight(Location)` | Höhe des Wassers an einem Ort in cm |
+| `GetSeaState()`, `SetSeaState(State)` | Wind am Wasser und freie Strecke speichern und nach dem Laden sofort wiederherstellen |
+| `LogSystem()` | Zustand, alle Werte und Hinweise ins Log |
+
+**Mehrere Vorgaben:** `Weight` mischt von 0 bis 1, z. B. am Rand einer Zone. Bei Überschneidung liegt die höhere `Priority` oben, bei gleicher die spätere.
 
 ## Selbst ansehen
+
+Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 
 | Befehl | Zeigt |
 |---|---|
 | `bcs.LivingWorld.Weather Storm` | Hohe Wellen auf offener See, vor der Küste deutlich weniger |
-| `bcs.LivingWorld.SeaCheck` | Vergleicht gezeichnete Wellen und Auftrieb an acht Stellen, in cm |
-| `bcs.LivingWorld.WaveScale 0` | Spiegelglatt bis auf die kleinen Wellen |
+| `bcs.Sea.Enable <0\|1>` | Nur das Meer aus oder an |
+| `bcs.Sea.WaveScale <0-3>` | Wellen größer oder kleiner, 0 ist spiegelglatt bis auf die kleinen Wellen |
+| `bcs.Sea.Foam <0-1>` | Schaumkronen und Brandung |
+| `bcs.Sea.Wind <0-30> [0-360]` | Eigener Wind und woher er kommt. Ohne Zahl gilt wieder das Wetter |
+| `bcs.Sea.Override <0-1> <0-3> [0-1] [0-30]` | Probiert eine Zone aus: Gewicht, Wellen, Schaum, Wind. Ohne Zahlen endet sie |
+| `bcs.Sea.Check` | Vergleicht gezeichnete Wellen und Auftrieb an acht Stellen, in cm |
+| `bcs.Sea.List` | Zustand, Werte und Hinweise ins Log |
+| `bcs.Sea.Debug 1` | Zustand auf dem Bildschirm, Punkte auf den Wellen, Pfeil mit dem Wind |
 
-**Im Code:** `ComputeWaves` in `LivingMath.h`, `LivingOcean.cpp`, Shader `ocean_wpo.hlsl` (Form) und `ocean.hlsl` (Aussehen).
+**Im Code:** `BcsLivingSea`, `ComputeWaves` in `LivingMath.h`, Shader `ocean_wpo.hlsl` (Form) und `ocean.hlsl` (Aussehen). Texte und Grenzen der Werte: `Resources/settings/sea.json`, danach `pnpm living-world:settings`.
