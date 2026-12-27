@@ -1,0 +1,30 @@
+{
+  "$schema": "../schema/preset.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "main_menu",
+  "label": "Hauptmenü und Speichern",
+  "beschreibung": "Hauptmenü im selben Level: Das eigene Schiff fährt im Hintergrund, bei Uhrzeit und Wetter des Spielstands. Auf Spielen fliegt die Kamera dorthin zurück, wo man stand. Speichert Schiff, Spielfigur, Lebenspunkte, Wetter und Meer. Wer im Hafen speichert und beendet, findet das Schiff beim nächsten Start stehend am Pier. Einmal ins Level setzen.",
+  "standardGrundtyp": "Actor",
+  "beispielName": "MainMenuActor",
+  "klassenGruppe": "World",
+  "funktionen": [
+    "mm_core",
+    "mm_widget",
+    "mm_save",
+    "mm_harbor",
+    "mm_debug"
+  ],
+  "standardAktiv": [
+    "mm_core",
+    "mm_widget",
+    "mm_save",
+    "mm_harbor",
+    "mm_debug"
+  ],
+  "empfohleneModule": [],
+  "multiplayer": {
+    "status": "nein",
+    "hinweis": "Für Einzelspieler gebaut: ein Spielstand und ein Menü für den ersten Spieler, das Spiel läuft im Menü weiter."
+  }
+}

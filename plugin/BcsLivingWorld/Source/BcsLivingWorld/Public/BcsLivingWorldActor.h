@@ -319,6 +319,18 @@ public:
 	UFUNCTION(BlueprintPure, Category="Living World|Weather")
 	FBcsLivingWeatherState GetWeatherState() const;
 
+	/** Time, weather and sea as one text for a saved game. The main menu of UE BaseClass Studio calls it by name. */
+	UFUNCTION(BlueprintPure, Category="Living World|Save")
+	FString GetSaveState() const;
+
+	/** Puts them back at once, without blending. The ship has to be at its place already, the weather depends on it. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Save")
+	void RestoreSaveState(const FString& SavedState);
+
+	/** Place for a ship of this size at the quay of the nearest port town, for the middle of the hull. Heading and OutYaw in degrees, lengths in cm. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Save")
+	bool FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
+
 	/** Lightning with thunder-light near the ship. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Weather")
 	void Strike();

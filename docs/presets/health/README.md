@@ -51,6 +51,7 @@ flowchart LR
     me -- "bDead: fällt weg" --> det[📡 Erfassungssystem]
     me -- bDead --> sink[🌊 Sinken]
     tur[🗼 Turmsystem] -. "Projektil mit<br/>Unreal-Schaden" .-> me
+    me <-- "Zonen, Schutz" --> mm[⚓ Hauptmenü]
     cd[💥 Schaden bei<br/>Berührung] -- "Teil, Basisschaden" --> me
     me -. "ersetzt den Baustein<br/>Schaden sys_health" .-x sys[Systembasis]
 
@@ -58,7 +59,7 @@ flowchart LR
     classDef partner fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef optional fill:#f8fafc,stroke:#94a3b8,color:#475569,stroke-dasharray:4 3
     class me self
-    class cont,disp,cd,air,det,sink partner
+    class cont,disp,cd,mm,air,det,sink partner
     class tur,sys optional
 ```
 
@@ -69,6 +70,7 @@ flowchart LR
 | [🌊 Sinken](../sinking/README.md) | kritische Zone zerstört: das Schiff geht unter | `bCritical` an der Zone, `DestroyOwnerAfter` auf −1 |
 | [🗼 Turmsystem](../turret/README.md) | Projektile, die Unreal-Schaden auslösen, treffen die Zonen | `bBelongsToAI` am Gegner. Treffer ohne eigene Zone zählen für die nächste (`bClosestZone`) |
 | [💥 Schaden bei Berührung](../contact_damage/README.md) | wer dieses Schiff berührt, macht Schaden. Die Zone wird hier bestimmt, mit *Unreal-Schaden empfangen* auch für Teile ohne Zone | `FallbackZone`, `bClosestZone` |
+| [⚓ Hauptmenü](../main_menu/README.md) | speichert Leben und Panzerung jeder Zone. Mit dem Tag `BcsProtected` am Besitzer nimmt er keinen Schaden, das Menü setzt ihn, solange es offen ist | nichts |
 | [🧠 KI für Schiffe](../ship_ai/README.md) | flieht je nach `HealthRatio`, steht bei `bDead` | `FleeBelowHealth` an der KI |
 | [✈️ Flugzeug](../aircraft/README.md) | kritische Zone zerstört: es [stürzt ab](../aircraft/details/absturz.md) | `bCritical` an der Zone |
 | [📡 Erfassungssystem](../detection/README.md) | bei `bDead` wird der Besitzer [nicht mehr erfasst](../detection/details/ausgabe-und-auswahl.md#zerstörte-actors) | `bCritical` an der Zone, `bIgnoreDestroyed` am Erfassungssystem |
@@ -78,7 +80,7 @@ flowchart LR
 
 | Baustein | | Was er bringt |
 |---|:-:|---|
-| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, `bBelongsToAI`, `SetBelongsToAI`, `StopEffects`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
+| **Trefferzonen und Lebenspunkte** `h_zones` | ✓ | `Zones`, Knopf *Create Zones From Meshes*, `ApplyZoneDamage`, `ApplyDamageToComponent`, `GetHealthRatio`, `IsDead`, `bBelongsToAI`, `SetBelongsToAI`, `StopEffects`, `GetSaveState`, `RestoreSaveState`, `CanSaveGame`, Events `OnZoneDamaged`, `OnZoneDestroyed`, `OnDeath` |
 | **Panzerung** `h_armor` | ✓ | pro Zone `MaxArmor`, `ArmorAbsorption`, `GetZoneArmorRatio` |
 | **Schadensstufen mit Mesh-Tausch** `h_stages` | ✓ | pro Zone `Stages` mit `Mesh`, `Effects`, `ActivateComponents`, Event `OnZoneStageChanged` |
 | **Ersatz-Kollision** `h_collision` | | pro Zone `CollisionMesh`, unsichtbare Kollision zur Laufzeit |
@@ -135,6 +137,6 @@ Pro Instanz `bDebugHealth`, aus Blueprints `LogZones()` und `LogEffects()`. Nich
 - Skeletal Meshes mit Zonen pro Bone, Instanced Static Meshes pro Instanz.
 - Schadensarten als Multiplikator pro Zone über `UDamageType`.
 - Überlauf auf eine Eltern-Zone, Reparatur über Zeit, Einschusslöcher als Event.
-- Speichern und Laden des Zonen-Zustands, Server-RPC für Reparatur.
+- Server-RPC für Reparatur.
 
 </details>

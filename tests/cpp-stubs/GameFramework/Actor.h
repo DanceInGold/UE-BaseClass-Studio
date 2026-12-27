@@ -76,6 +76,7 @@ public:
 	TBcsDynamicMulticastN<AActor*, float, const UDamageType*, FVector, const FHitResult&, AController*, AActor*> OnTakeRadialDamage;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {}
 	virtual void Tick(float DeltaSeconds) {}
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) {}
 	FActorTickFunction PrimaryActorTick;
 	bool bReplicates = false;
 protected:

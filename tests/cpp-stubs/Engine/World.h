@@ -41,9 +41,17 @@ struct FOnActorSpawned
 	};
 };
 
+/** In Unreal aus Engine/EngineBaseTypes.h: Adresse des Levels mit Optionen wie "?Name". */
+struct FURL
+{
+	bool HasOption(const TCHAR* Test) const { return false; }
+};
+
 class UWorld : public UObject
 {
 public:
+	FURL URL;
+	bool FindTeleportSpot(const AActor* TestActor, FVector& TestLocation, FRotator TestRotation) { return true; }
 	FDelegateHandle AddOnActorSpawnedHandler(const FOnActorSpawned::FDelegate& InHandler) const { return FDelegateHandle(); }
 	void RemoveOnActorSpawnedHandler(FDelegateHandle InHandle) const {}
 	ENetMode GetNetMode() const { return NM_Standalone; }

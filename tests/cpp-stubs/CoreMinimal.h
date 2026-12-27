@@ -729,6 +729,7 @@ public:
 	virtual void ProcessEvent(UFunction*, void*) {}
 	bool IsA(const UClass*) const { return true; }
 	virtual ~UObject() = default;
+	virtual void Serialize(class FArchive&) {}
 	virtual UWorld* GetWorld() const { return nullptr; }
 	FString GetName() const { return FString(); }
 	FName GetFName() const { return FName(); }

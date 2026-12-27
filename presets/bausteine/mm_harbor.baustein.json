@@ -1,0 +1,61 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "mm_harbor",
+  "label": "Hauptmenü: im Hafen am Pier liegen",
+  "beschreibung": "Wer im Hafen speichert, findet das Schiff beim nächsten Start stehend an Mole, Dock oder Pier. Liegeplätze sind Actors mit dem Tag BcsBerth, sonst der Kai der nächsten Hafenstadt aus der lebendigen Welt. Ein Schiff, das zu schnell oder zu weit weg ist, bleibt, wo es war.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "mm_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "nein",
+    "hinweis": "Für Einzelspieler gebaut."
+  },
+  "parameter": [
+    {
+      "key": "range",
+      "label": "Umkreis um einen Liegeplatz, der als Hafen gilt",
+      "typ": "float",
+      "standard": 1000,
+      "min": 10,
+      "einheit": "m"
+    },
+    {
+      "key": "speed",
+      "label": "Höchste Fahrt im Hafen",
+      "typ": "float",
+      "standard": 6,
+      "min": 0,
+      "einheit": "kn"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "EngineUtils.h",
+      "GameFramework/Actor.h",
+      "UObject/Class.h"
+    ],
+    "publicProperties": [
+      "/** This near to a berth the ship counts as in the harbour, in meters. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Menu|Harbour\", meta=(ClampMin=\"10\", ToolTip=\"Distance to a berth in meters.\"))\nfloat HarbourRange = {{param.range}};",
+      "/** Faster than this it only passes by, in knots. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Menu|Harbour\", meta=(ClampMin=\"0\", ToolTip=\"Speed in knots.\"))\nfloat HarbourSpeed = {{param.speed}};"
+    ],
+    "publicFunctions": [
+      "/** The nearest berth: an actor with the tag BcsBerth where the middle of the ship should lie, its arrow points to the bow. Otherwise the quay of a port town. Location is for the ship actor. */\nUFUNCTION(BlueprintCallable, Category=\"Menu|Harbour\")\nbool FindShipBerth(FVector& OutLocation, double& OutYaw) const;",
+      "/** Is the ship close to a berth and slow? Then a saved game puts it there. */\nUFUNCTION(BlueprintCallable, Category=\"Menu|Harbour\")\nbool IsShipInHarbour(FVector& OutLocation, double& OutYaw) const;",
+      "/** Puts the ship to the nearest berth, standing. */\nUFUNCTION(BlueprintCallable, Category=\"Menu|Harbour\")\nbool DockShipNow();"
+    ],
+    "protectedFunctions": [
+      "/** Does it lie at a berth already? */\nbool IsShipAtBerth() const;"
+    ],
+    "definitions": [
+      "/** Parameters of the function FindBerth of the living world, in its order. */\nstruct F{{Short}}FindBerth\n{\n\tFVector Near = FVector::ZeroVector;\n\tdouble Heading = 0.0;\n\tdouble Range = 0.0;\n\tdouble HalfLength = 0.0;\n\tdouble HalfWidth = 0.0;\n\tFVector Location = FVector::ZeroVector;\n\tdouble Yaw = 0.0;\n\tbool bFound = false;\n};\nbool {{Class}}::FindShipBerth(FVector& OutLocation, double& OutYaw) const\n{\n\tconst AActor* Ship = FindMenuShip();\n\tif (!Ship)\n\t{\n\t\treturn false;\n\t}\n\tconst FVector Place = Ship->GetActorLocation();\n\tconst double ShipYaw = Ship->GetActorRotation().Yaw;\n\tFVector HullMin;\n\tFVector HullMax;\n\tMeasureShip(*Ship, HullMin, HullMax);\n\tconst FVector Middle((HullMin.X + HullMax.X) * 0.5, (HullMin.Y + HullMax.Y) * 0.5, 0.0);\n\tconst double Range = HarbourRange * 100.0;\n\tdouble Best = Range * Range;\n\tbool bFound = false;\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tconst double Way = FVector::DistSquared2D(It->GetActorLocation(), Place);\n\t\tif (It->ActorHasTag(TEXT(\"BcsBerth\")) && Way < Best)\n\t\t{\n\t\t\tBest = Way;\n\t\t\tbFound = true;\n\t\t\tOutLocation = It->GetActorLocation();\n\t\t\tOutYaw = It->GetActorRotation().Yaw;\n\t\t}\n\t}\n\tfor (TActorIterator<AActor> It(GetWorld()); It && !bFound; ++It)\n\t{\n\t\t// Called by name, so the project also works without the plugin\n\t\tUFunction* Function = It->FindFunction(TEXT(\"FindBerth\"));\n\t\tconst int32 ParameterSize = static_cast<int32>(sizeof(F{{Short}}FindBerth));\n\t\tif (!Function || Function->ParmsSize > ParameterSize || Function->ParmsSize + 8 <= ParameterSize)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tF{{Short}}FindBerth Question;\n\t\tQuestion.Near = Place;\n\t\tQuestion.Heading = ShipYaw;\n\t\tQuestion.Range = Range;\n\t\tQuestion.HalfLength = (HullMax.X - HullMin.X) * 0.5;\n\t\tQuestion.HalfWidth = (HullMax.Y - HullMin.Y) * 0.5;\n\t\tIt->ProcessEvent(Function, &Question);\n\t\tbFound = Question.bFound;\n\t\tOutLocation = Question.Location;\n\t\tOutYaw = Question.Yaw;\n\t}\n\tif (bFound)\n\t{\n\t\t// The berth is for the middle of the hull, the height stays that of the ship on the water\n\t\tconst FVector Root = OutLocation - BcsMenuMath::Turn(Middle, OutYaw);\n\t\tOutLocation = FVector(Root.X, Root.Y, Place.Z);\n\t}\n\treturn bFound;\n}\nbool {{Class}}::IsShipInHarbour(FVector& OutLocation, double& OutYaw) const\n{\n\tconst IBcsShipControl* Control = FindMenuShipControl();\n\treturn (!Control || FMath::Abs(Control->GetBcsShipMotion().Speed) <= HarbourSpeed * 51.4444) && FindShipBerth(OutLocation, OutYaw);\n}\nbool {{Class}}::IsShipAtBerth() const\n{\n\tFVector Location;\n\tdouble Yaw = 0.0;\n\tconst AActor* Ship = FindMenuShip();\n\treturn Ship && FindShipBerth(Location, Yaw) && FVector::Dist2D(Location, Ship->GetActorLocation()) < 5000.0;\n}\nbool {{Class}}::DockShipNow()\n{\n\tFVector Location;\n\tdouble Yaw = 0.0;\n\tAActor* Ship = FindMenuShip();\n\tif (!Ship || !FindShipBerth(Location, Yaw))\n\t{\n\t\treturn false;\n\t}\n\tMoveShipWithCrew(*Ship, Location, Yaw);\n\tif (IBcsShipControl* Control = FindMenuShipControl())\n\t{\n\t\tControl->StopBcsShip();\n\t}\n\treturn true;\n}"
+    ]
+  }
+}
