@@ -35,6 +35,17 @@ flowchart LR
 
 Der nächste zählt, und er geht vor dem Kai der Städte.
 
+## Flaches Wasser am Kai
+
+Am Kai ist das Wasser oft flacher als der Tiefgang. Ein Schiff, das das Menü dorthin setzt, fährt deshalb über den Grund hinweg, bis es wieder tiefes Wasser hat.
+
+| Frage | Antwort |
+|---|---|
+| Ab wann? | nach dem Laden am Liegeplatz und nach `DockShipNow` |
+| Bis wann? | mehr als eine halbe Schiffslänge entfernt und nirgends mehr Grund unter dem Kiel |
+| Und Land über Wasser? | hält das Schiff an. Rückwärts kommt es wieder weg |
+| Was, wenn es beim Hinfahren aufläuft? | Das gehört zum Spiel. Gespeichert wird trotzdem die Höhe, in der es sonst schwimmt |
+
 ## Testen
 
 | Befehl | Erwartung |
@@ -43,4 +54,4 @@ Der nächste zählt, und er geht vor dem Kai der Städte.
 | `bcs.MainMenu.List` | *berth found*, Entfernung, und ob Speichern das Schiff dorthin setzt |
 | `bcs.MainMenu.Dock` | Schiff steht am Liegeplatz, alle an Bord kommen mit |
 
-**Grenze:** Die Karte kennt keine Wassertiefen, geprüft wird nur Land. Passt ein Kai nicht zu deinem Schiff, setze einen eigenen Liegeplatz.
+**Grenze:** Bei der Suche nach einem Kai wird nur Land geprüft, keine Wassertiefe. Passt ein Kai nicht zu deinem Schiff, setze einen eigenen Liegeplatz.

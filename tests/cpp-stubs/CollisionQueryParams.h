@@ -21,5 +21,6 @@ struct FCollisionObjectQueryParams
 	enum InitType { AllObjects, AllStaticObjects, AllDynamicObjects };
 	FCollisionObjectQueryParams() {}
 	FCollisionObjectQueryParams(InitType QueryType) {}
+	explicit FCollisionObjectQueryParams(ECollisionChannel QueryChannel) {}
 	void AddObjectTypesToQuery(ECollisionChannel QueryChannel) {}
 };

@@ -44,10 +44,23 @@ int main(int, char** Arg)
 		}
 		return 0;
 	}
-	for (int Step = 0; Step <= 200; ++Step)
+	// Winkel des Menüs, Platz des Spielers auf dem Deck, seine Blickrichtung
+	const FVector From = BcsMenuMath::Turn(FVector(22500.0, 0.0, 1800.0), V(2));
+	const FVector Goal(V(3), 300.0, 2200.0);
+	const double FromYaw = V(2) + 180.0 - 8.0;
+	const double Side = BcsMenuMath::FlightSide(From, Goal, V(4));
+	for (int Step = 0; Step <= 240; ++Step)
 	{
-		const FVector At = BcsMenuMath::Curve(FVector(0.0, 0.0, 0.0), FVector(0.0, 0.0, 1500.0), FVector(9000.0, 7000.0, 1500.0), FVector(10000.0, 10000.0, 500.0), BcsMenuMath::Ease(Step / 200.0));
-		std::printf("%f %f %f\\n", At.X, At.Y, At.Z);
+		FVector At;
+		double Yaw = 0.0, Pitch = 0.0, Turned = 0.0;
+		BcsMenuMath::Flight(From, FromYaw, -3.0, Goal, V(4), -5.0, Side, Step / 240.0, At, Yaw, Pitch, Turned);
+		// Am nächsten zur Bildmitte: der Teil des Rumpfs, den die Kamera am besten sieht
+		double Seen = 180.0;
+		for (const double Along : { -7500.0, -3750.0, 0.0, 3750.0, 7500.0 })
+		{
+			Seen = std::min(Seen, std::fabs(BcsMenuMath::Wrap(std::atan2(-At.Y, Along - At.X) / BcsMenuMath::DegToRad - Yaw)));
+		}
+		std::printf("%f %f %f %f %f %f %f\\n", At.X, At.Y, At.Z, BcsMenuMath::Wrap(Yaw), Pitch, Seen, Turned);
 	}
 }
 `);
@@ -89,11 +102,25 @@ for (const [name, length, beam] of [['Boot', 1200, 400], ['Zerstörer', 15000, 2
   }
 }
 
-test('Kamerafahrt beginnt und endet ohne Sprung am richtigen Ort', { skip }, () => {
-  const way = run('flight');
-  assert.deepEqual(way[0].map(Math.abs), [0, 0, 0]);
-  assert.deepEqual(way.at(-1), [10000, 10000, 500]);
-  const steps = way.slice(1).map((p, i) => Math.hypot(...p.map((v, k) => v - way[i][k])));
-  assert.ok(steps[0] < 1 && steps.at(-1) < 1, 'steht am Anfang und am Ende');
-  assert.ok(Math.max(...steps) < 250, 'kein Sprung unterwegs');
+test('Kamerafahrt: ohne Sprung von der Menü-Kamera in die Augen des Spielers, das Schiff bleibt im Bild', { skip }, () => {
+  const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  for (const angle of [35, -35, 145, -145]) {
+    for (const place of [-5000, 0, 5000]) {
+      for (let view = -180; view < 180; view += 15) {
+        const what = `Menü ${angle} Grad, Platz ${place}, Blick ${view} Grad`;
+        const way = run('flight', angle, place, view);
+        const [first, last] = [way[0], way.at(-1)];
+        assert.ok(turn(first[3], angle + 172) < 0.01 && Math.abs(first[4] + 3) < 0.01, `${what}: beginnt mit dem Blick des Menüs`);
+        assert.ok(Math.hypot(last[0] - place, last[1] - 300, last[2] - 2200) < 0.01, `${what}: endet beim Spieler`);
+        assert.ok(turn(last[3], view) < 0.01 && Math.abs(last[4] + 5) < 0.01 && last[6] === 1, `${what}: endet mit seinem Blick`);
+        const steps = way.slice(1).map((p, i) => [Math.hypot(p[0] - way[i][0], p[1] - way[i][1], p[2] - way[i][2]), turn(p[3], way[i][3])]);
+        assert.ok(steps[0][0] < 1 && steps.at(-1)[0] < 1, `${what}: steht am Anfang und am Ende`);
+        assert.ok(Math.max(...steps.map((d) => d[0])) < 600, `${what}: kein Sprung`);
+        assert.ok(Math.max(...steps.map((d) => d[1])) < 2.5, `${what}: dreht sich nicht ruckartig`);
+        // 60 Bilder je Sekunde. Dicht am Spieler füllt das Deck das Bild ohnehin
+        const lost = way.filter((p) => p[5] > 38 && Math.hypot(p[0] - place, p[1] - 300) > 1800).length;
+        assert.ok(lost < 18, `${what}: ${lost} Bilder ohne Schiff`);
+      }
+    }
+  }
 });

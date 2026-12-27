@@ -12,7 +12,7 @@
 
 - **Kein eigenes Menü-Level:** einmal ins Level setzen, das Schiff im Hintergrund ist das echte.
 - **Gleiches Wetter:** der Spielstand ist schon geladen, bevor das Bild erscheint. Beim Losspielen ändert sich nichts.
-- **Kamerafahrt:** vom Menü über das Schiff bis in die Augen der Spielfigur.
+- **Kamerafahrt:** vom Menü über das Schiff von hinten in die Augen der Spielfigur, das Schiff bleibt dabei im Bild.
 - **Hafen:** wer dort speichert und beendet, findet das Schiff beim nächsten Start stehend am Pier.
 - **Aus dem laufenden Spiel** (Taste `P`) wechselt nur die Perspektive, das Schiff bleibt, wo es ist.
 
@@ -39,7 +39,8 @@ flowchart LR
 | Erster Start ohne Spielstand? | Das Schiff fährt vom Startplatz des Levels los, der Knopf heißt *Spielen* |
 | Läuft das Spiel im Menü weiter? | Ja. Das Schiff nimmt solange keinen Schaden und hält vor Land an |
 | Wann ist das Schiff im Hafen? | Höchstens 1000 m bis zu einem Liegeplatz und höchstens 6 kn, beim Speichern |
-| Was, wenn es auf See stand? | Im Startmenü fährt es langsam. Danach bekommt es seine alten Befehle zurück |
+| Das Schiff hängt im Level über dem Wasser? | Es startet auf dem Wasser, alle an Bord kommen mit |
+| Was, wenn es auf See stand? | Im Startmenü fährt es gleich in langsamer Fahrt. Danach bekommt es seine alten Befehle zurück |
 
 ## Kompatible Presets
 
@@ -112,7 +113,7 @@ flowchart LR
 | `bcs.MainMenu.New` | Spielstand löschen und von vorn anfangen |
 | `bcs.MainMenu.Dock` | Schiff an den nächsten Liegeplatz setzen |
 | `bcs.MainMenu.Input`, `bcs.MainMenu.CreateInput` | Tasten prüfen, Input-Assets anlegen |
-| `bcs.MainMenu.Debug 1` | türkis: Menü-Kamera, grün: nächster Liegeplatz, Linie zum Bug |
+| `bcs.MainMenu.Debug 1` | türkis: Menü-Kamera (nur im Spiel), grün: nächster Liegeplatz, Linie zum Bug |
 
 Pro Instanz `bDrawDebug`, aus Blueprints `LogMainMenu()`. Alles nicht in Shipping-Builds.
 

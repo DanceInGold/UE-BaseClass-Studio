@@ -64,6 +64,7 @@ Schiff, Spielfigur, Wetter und Weltsystem findet das Menü selbst.
 | Meldung oder Problem | Ursache und Abhilfe |
 |---|---|
 | *ship NOT FOUND* | `MenuShip` am Actor im Level setzen oder dem Schiff eine Schiffsbewegung geben |
+| Bugwelle fehlt am Anfang | die lebendige Welt misst zuerst den Rumpf, das dauert 10 bis 20 s |
 | Schiff steht im Menü | *ship movement NOT FOUND*, das Schiff liegt an einem Liegeplatz, oder Land liegt voraus |
 | lange schwarz | die Karte lädt noch, spätestens nach `LongestLoadTime` geht es weiter |
 | Schiff zu klein oder am Bildrand | ein Mesh im Schiff ist viel größer als der Rumpf. `BcsMenuView` setzen |
