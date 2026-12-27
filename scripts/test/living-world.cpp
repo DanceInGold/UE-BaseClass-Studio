@@ -272,12 +272,6 @@ int main(int ArgumentCount, char** Arguments)
 	Check(std::fabs(Top - 1.0) < 0.06 && TopAt > 0.35 && TopAt < 0.65, "Einschlag schwillt in etwa einer halben Sekunde an", TopAt);
 	Check(Jump < 0.07, "Kein Sprung von Bild zu Bild", Jump);
 	Check(std::fabs(BowLimit(100.0, 500.0) - 100.0) < 0.001 && BowLimit(5000.0, 500.0) <= 500.0 && BowLimit(400.0, 500.0) > BowLimit(360.0, 500.0), "Wasser bleibt unter dem Deck", BowLimit(5000.0, 500.0));
-	const double Right = BowTurn(1286.0, 0.045);
-	const FBowCurve Outside = BowCurve(Right, false);
-	const FBowCurve Inside = BowCurve(Right, true);
-	Check(Right > 0.8 && std::fabs(BowTurn(1286.0, 0.0)) < 0.001, "Kurve nach rechts", Right);
-	Check(Outside.Spread > 2.0 && Outside.Height < 1.0 && Inside.Spread < 1.0 && Inside.Height < Outside.Height, "Kurve: außen flacher und weit, innen klein", Outside.Spread);
-	Check(std::fabs(BowCurve(-Right, true).Spread - Outside.Spread) < 1.0e-9, "Bugwelle links herum wie rechts herum", Outside.Spread);
 	Check(Kicked.Kick < 0.02, "Nach vier Sekunden ist er vorbei", Kicked.Kick);
 	Check(SprayFlight(1.0) >= 0.5 && SprayFlight(100000.0) <= 3.5, "Tropfen fliegen nicht ewig", SprayFlight(100000.0));
 

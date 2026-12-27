@@ -57,34 +57,6 @@ inline double BowLimit(double Height, double Most)
 	return Height <= Free ? Height : Free + (Most - Free) * (1.0 - std::exp(-(Height - Free) / (Most - Free)));
 }
 
-/** What a curve does to the wave of one side, as factors: the hull pushes the water away on the outer side, so it gets flat but goes far out. */
-struct FBowCurve
-{
-	double Height = 1.0;
-	double Spread = 1.0;
-	/** 0 to 1, more foam. */
-	double Foam = 0.0;
-};
-
-/** How hard a ship turns, -1 to 1, positive to the right. Turn: radians per second. */
-inline double BowTurn(double Speed, double Turn)
-{
-	const double Push = std::max(Speed, 0.0) * Turn;
-	return (Push < 0.0 ? -1.0 : 1.0) * Smooth(4.0, 55.0, std::fabs(Push));
-}
-
-/** Hard: from BowTurn, bRight: the right side of the ship. */
-inline FBowCurve BowCurve(double Hard, bool bRight)
-{
-	const double Outer = Limit(bRight ? -Hard : Hard);
-	const double Inner = Limit(bRight ? Hard : -Hard);
-	FBowCurve Curve;
-	Curve.Height = (1.0 - 0.28 * Outer) * (1.0 - 0.45 * Inner);
-	Curve.Spread = (1.0 + 1.8 * Outer) * (1.0 - 0.3 * Inner);
-	Curve.Foam = Outer;
-	return Curve;
-}
-
 /** Seconds that drops fly which are thrown to this height. bow_spray_wpo.hlsl uses the same numbers. */
 inline double SprayFlight(double Height)
 {

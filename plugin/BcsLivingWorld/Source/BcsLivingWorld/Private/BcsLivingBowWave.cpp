@@ -124,7 +124,6 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 		Sides[0].Forget();
 		Sides[1].Forget();
 		Turn = 0.0;
-		Curve = 0.0;
 		Tall[0] = Tall[1] = 0.0;
 		Spread[0] = Spread[1] = 1.0;
 	}
@@ -158,7 +157,7 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 	const double Pace = BowPace(Speed);
 	Shape = BowWave(Pace, Draft, BowAngle);
 	// Where the bow also moves sideways, one side meets the water steeper
-	const double Sideways = TestSpeed >= 0.0 ? 0.0 : -View.Velocity.X * Forward.Y + View.Velocity.Y * Forward.X;
+	const double Sideways = TestSpeed >= 0.0 ? 0.0 : -View.Velocity.X * Forward.Y + View.Velocity.Y * Forward.X + Turn * Hull.Bow;
 	const double Drift = FMath::Clamp(FMath::Atan2(Sideways, FMath::Max(Speed, 200.0)), -0.35, 0.35);
 
 	const FTransform Space(Ship->GetActorQuat(), Ship->GetActorLocation());
@@ -179,8 +178,6 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 		Heights[Index] = BowWave(Pace, Draft, BowAngle + (Index == 0 ? Drift : -Drift)).Height * BowDip(Sides[Index].Gap, Draft);
 	}
 
-	// How hard the ship turns. A curve comes and goes slowly
-	Curve += ((TestTurn != 0.0 ? TestTurn : BowTurn(Speed, Turn)) - Curve) * (1.0 - FMath::Exp(-Time));
 	// Higher than most of the way to the deck water does not climb, from there it only goes outward
 	const double Deck = ShipWater->GetHullTop(Hull.Bow - Behind);
 	const double Most = FMath::Max(Deck > 0.0 ? 0.62 * Deck : 0.6 * Draft, 60.0);
@@ -202,14 +199,13 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 	{
 		const double Own = Sides[Index].Kick * ImpactStrength;
 		Kick = FMath::Max(Kick, Own);
-		const FBowCurve Bend = BowCurve(Curve, Index == 0);
-		const double Wanted = BowLimit((Heights[Index] * Bend.Height * (1.0 + 0.6 * Own) + 0.5 * FMath::Min(Draft, 450.0) * Own) * BowHeight, Most);
+		const double Wanted = BowLimit((Heights[Index] * (1.0 + 0.6 * Own) + 0.5 * FMath::Min(Draft, 450.0) * Own) * BowHeight, Most);
 		Tall[Index] += (Wanted - Tall[Index]) * Settle;
-		Spread[Index] += (Bend.Spread + 0.9 * FMath::Min(Own, 1.5) - Spread[Index]) * Settle;
+		Spread[Index] += (1.0 + 0.9 * FMath::Min(Own, 1.5) - Spread[Index]) * Settle;
 	}
 	const double Highest = FMath::Max(Tall[0], Tall[1]);
 	const double Way = FMath::Min(FMath::Max(Shape.Way, 0.8 * Highest), Long * 0.35);
-	const double Length = FMath::Clamp(Shape.Length * (1.0 + 0.6 * FMath::Abs(Curve)), Way * 3.0, FMath::Max(Long * 0.9, Way * 3.0));
+	const double Length = FMath::Clamp(Shape.Length, Way * 3.0, FMath::Max(Long * 0.9, Way * 3.0));
 	Look.Size = BcsLivingBow::Color(Highest, Way, Length, Mix(0.4, 0.85, Smooth(300.0, 1200.0, Speed)));
 	Look.Tall = BcsLivingBow::Color(Tall[0], Tall[1], Spread[0], Spread[1]);
 	// Spray starts at the sheet, so it has to know the water there as well
@@ -244,8 +240,8 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 	Push.RiseRight = 100.0 * Sides[0].Kick * ImpactStrength;
 	Push.RiseLeft = 100.0 * Sides[1].Kick * ImpactStrength;
 	const double Steady = 0.4 * Smooth(400.0, 1400.0, Speed);
-	Push.FoamRight = BowFoam * FMath::Max3(Steady, Sides[0].Kick, 0.9 * BowCurve(Curve, true).Foam);
-	Push.FoamLeft = BowFoam * FMath::Max3(Steady, Sides[1].Kick, 0.9 * BowCurve(Curve, false).Foam);
+	Push.FoamRight = BowFoam * FMath::Max(Steady, Sides[0].Kick);
+	Push.FoamLeft = BowFoam * FMath::Max(Steady, Sides[1].Kick);
 	ShipWater->SetBowPush(FName(BcsLivingBow::Source), Push);
 }
 
@@ -467,7 +463,6 @@ TArray<FString> UBcsLivingBowWave::GetSystemLines() const
 	}
 	Lines.Add(FString::Printf(TEXT("%.0f kn%s, Bug %.0f\u00B0 je Seite, Tiefgang etwa %.1f m"), Speed / 100.0 * 1.944, TestSpeed >= 0.0 ? TEXT(" (Test)") : TEXT(""), FMath::RadiansToDegrees(BowAngle), Draft / 100.0));
 	Lines.Add(FString::Printf(TEXT("Kamm links %.1f m, rechts %.1f m, %.0f m hinter dem Steven, Gischt %.0f %%"), Look.Tall.G / 100.0, Look.Tall.R / 100.0, Look.Size.G / 100.0, Look.Spray * 100.0));
-	Lines.Add(FString::Printf(TEXT("Kurve %.0f %%%s, nach au\u00DFen links %.1f-fach, rechts %.1f-fach"), Curve * 100.0, TestTurn != 0.0 ? TEXT(" (Test)") : TEXT(""), Spread[1], Spread[0]));
 	Lines.Add(FString::Printf(TEXT("Bug \u00FCber Wasser links %.1f m, rechts %.1f m, trifft mit %.1f und %.1f m/s"), Sides[1].Gap / 100.0, Sides[0].Gap / 100.0, Sides[1].Closing / 100.0, Sides[0].Closing / 100.0));
 	Lines.Add(FString::Printf(TEXT("%d Einschl\u00E4ge, zuletzt links %.2f, rechts %.2f"), ImpactCount, LastImpact.Left, LastImpact.Right));
 	return Lines;
@@ -575,16 +570,6 @@ static FAutoConsoleCommandWithWorldAndArgs BowWaveSpeedCommand(TEXT("bcs.BowWave
 		ForBowWave(Args, World, [](UBcsLivingBowWave& BowWave, const TArray<double>& Values)
 		{
 			BowWave.TestSpeed = Values.Num() > 0 && Values[0] >= 0.0 ? FMath::Min(Values[0], 60.0) * 0.5144 : -1.0;
-			BowWave.LogBowWave();
-		});
-	}));
-
-static FAutoConsoleCommandWithWorldAndArgs BowWaveTurnCommand(TEXT("bcs.BowWave.Turn"), TEXT("Draws the wave as in a curve: <-1..1>, 1 is hard to the right, 0 or no number ends it. The ship does not lean by itself [ActorFilter]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-	{
-		ForBowWave(Args, World, [](UBcsLivingBowWave& BowWave, const TArray<double>& Values)
-		{
-			BowWave.TestTurn = Values.Num() > 0 ? FMath::Clamp(Values[0], -1.0, 1.0) : 0.0;
 			BowWave.LogBowWave();
 		});
 	}));

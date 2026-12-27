@@ -39,7 +39,7 @@ struct FBow
 		return float2(Back - Flow.x, (Across * 1.6 * lerp(1.0, max(Tall.y, 1.0), 0.7) + 0.35 * Back / Size.y) * Tall.x) * Flow.y;
 	}
 	// Out: cm beside the hull at the water, cm above the water. Across: 0 at the hull, 1 at the foot. Tall: height of the crest on this side in cm and how
-	// far it goes outward, 1 is straight ahead in calm water. Flare: how much wider the hull is at the crest than at the water, in cm. There the water leaves it
+	// far it goes outward, 1 without an impact. Flare: how much wider the hull is at the crest than at the water, in cm. There the water leaves it
 	float2 Section(float Back, float Across, float2 Tall, float Flare, float4 Size)
 	{
 		float Way = Back / Size.y;
@@ -49,11 +49,11 @@ struct FBow
 		float Belt = Tall.x * 0.85 * Lw.Soft(0.3, 1.0, Way) * (1.0 - Lw.Soft(0.5, 1.0, Back / Size.z));
 		float Reach = max(Z, Belt * Throw) * Tall.y;
 		// The ridge leaves the hull behind the crest, between both lies dark water
-		float Away = Flare + (Tall.x * 0.30 * Lw.Soft(0.55, 1.7, Way) + max(Back - Size.y, 0.0) * 0.11) * Tall.y;
+		float Away = Flare * Throw + (Tall.x * 0.30 * Lw.Soft(0.55, 1.7, Way) + max(Back - Size.y, 0.0) * 0.11) * Tall.y;
 		float Held = 1.0 - Lw.Soft(0.9, 1.7, Way);
 		float Tip = Size.w * Lw.Soft(0.35, 1.0, Way) * (1.0 - 0.65 * Lw.Soft(1.3, 2.6, Way));
 		float2 At[8] = {
-			float2(0.0, lerp(lerp(-30.0, 0.55 * Z, Throw), Z * 0.96, Held)), float2(0.0, lerp(lerp(-30.0, 0.55 * Z, Throw), Z * 0.96, Held)), float2(lerp(Away * 0.55, Flare, Held), lerp(Z * lerp(0.45, 0.8, Throw), lerp(Z, 0.93 * Z, Throw), Held)), float2(Away + lerp(0.06, 0.14, Throw) * Reach, Z),
+			float2(0.0, lerp(lerp(-30.0, 0.55 * Z, Throw), Z * 0.96, Held)), float2(0.0, lerp(lerp(-30.0, 0.55 * Z, Throw), Z * 0.96, Held)), float2(lerp(Away * 0.55, Flare, Held * Throw), lerp(Z * lerp(0.45, 0.8, Throw), lerp(Z, 0.93 * Z, Throw), Held)), float2(Away + lerp(0.06, 0.14, Throw) * Reach, Z),
 			float2(Away + lerp(0.24 + 0.34 * Tip, 0.52, Throw) * Reach, lerp(0.80 - 0.10 * Tip, 0.92, Throw) * Z), float2(Away + lerp(0.40 - 0.06 * Tip, 0.86, Throw) * Reach, lerp(0.38, 0.52, Throw) * Z), float2(Away + lerp(0.95, 1.10, Throw) * Reach + 25.0, -45.0), float2(Away + 1.4 * Reach + 50.0, -90.0) };
 		float Q = saturate(Across) * 4.9999;
 		int I = (int)floor(Q);

@@ -156,8 +156,6 @@ public:
 
 	/** For the console: the wave looks as if the ship had this speed in m/s, negative is off. */
 	double TestSpeed = -1.0;
-	/** For the console: the wave looks as if the ship turned, -1 to 1, 0 is off. */
-	double TestTurn = 0.0;
 
 private:
 	FBcsBowLook Look;
@@ -170,8 +168,6 @@ private:
 	double SeenCourse = 0.0;
 	/** How fast the ship turns in radians per second, smoothed. */
 	double Turn = 0.0;
-	/** How hard it turns, see BowTurn. */
-	double Curve = 0.0;
 	/** Height of the crest in cm and how far it goes outward, right and left. */
 	double Tall[2] = { 0.0, 0.0 };
 	double Spread[2] = { 1.0, 1.0 };

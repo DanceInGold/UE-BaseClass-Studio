@@ -4,7 +4,7 @@
 
 > **Die Idee:** Ein dünnes Wasserband steigt am Bug hoch, kippt über und läuft als Schaumkamm nach hinten. Schlägt der Bug in eine Welle, spritzt es auf der Seite, die trifft.
 
-![Bugwelle in voller Fahrt, darunter ein harter Einschlag und die Außenseite in einer Kurve](bilder/bugwelle.jpg)
+![Bugwelle in voller Fahrt, darunter ein harter Einschlag](bilder/bugwelle.jpg)
 
 > Das Bild kommt aus einem Testaufbau mit den Shadern des Plugins. Schiff, Meer und Licht sind darin vereinfacht.
 
@@ -52,7 +52,7 @@ Je Seite liegt ein Streifen am Rumpf. Seine Form macht die Grafikkarte in jedem 
 Beispiel: 9,4 m Tiefgang, 10° je Seite des Bugs. Die Formel stammt aus Messungen an Schiffsrümpfen (Noblesse, Delhommeau und andere). Der Tiefgang ist aus der Breite geschätzt.
 
 - **Obergrenze:** In echter Größe verdeckt die Welle bei schnellen Schiffen den Bug. Deshalb ist sie bei 35 kn so groß wie eine echte bei 25 kn und wächst danach nicht mehr.
-- **In der Kurve:** Auf der Außenseite wird die Welle flacher, geht aber bis zu 2,8-mal so weit nach außen und schäumt stärker. Innen bleibt sie klein.
+- **In der Kurve:** Die Seite, gegen die das Wasser drückt, wird höher.
 - **Im Seegang:** Taucht der Bug ein, steigt die Welle. Hebt er sich ganz heraus, ist sie weg.
 
 ## Einschlag
@@ -160,7 +160,6 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 | `bcs.BowWave.Foam <0-1>` | Schaum |
 | `bcs.BowWave.Spray <0-2> [Laufzeit] [Nachlaufzeit]` | Gischt in Fahrt |
 | `bcs.BowWave.Limits <0-2> [m/s] [s]` | Stärke, Schwelle und Pause der Einschläge |
-| `bcs.BowWave.Turn <-1..1>` | Bugwelle wie in einer Kurve, 1 ist hart nach rechts. Ohne Zahl endet es |
 | `bcs.BowWave.List` | Zustand, Werte und Hinweise ins Log |
 | `bcs.BowWave.Debug 1` | Zahlen auf dem Bildschirm, ein Stab je Seite so hoch wie der Kamm, nach einem Einschlag rot |
 
