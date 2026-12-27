@@ -607,7 +607,7 @@ export function LivingWorldView() {
   }, values, !flat);
 
   const numbers: Record<string, number> = {
-    Wind: sea.wind, Speed: knots(test.knots), Rough: water?.rough ?? 0, Ninja: 1, NinjaRain: 1, SunHeight: sky.sunHeight,
+    Wind: sea.wind, Speed: knots(test.knots), Rough: water?.rough ?? 0, Waves: sea.height, Ninja: 1, NinjaRain: 1, SunHeight: sky.sunHeight,
     Wet: Math.max(KINDS[test.kind].rain, KINDS[test.kind].snow), Misty: KINDS[test.kind].fog, Stormy: KINDS[test.kind].thunder, Mist: mistOf(sky, weather),
     Ground: 1, Land: 1, Quality: 2, Autumn: test.autumn, Fetch: 300,
   };
