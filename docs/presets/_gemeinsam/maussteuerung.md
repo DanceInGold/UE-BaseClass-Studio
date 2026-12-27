@@ -115,6 +115,7 @@ Alle nehmen am Ende einen Actor-Filter. Aus Blueprints: `LogMouseControl()`.
 |---|---|
 | nichts dreht sich | `Mouse log` zeigt `NOTHING`: Socket oder `MovingPart` nicht gefunden, beim Turm fehlt die Gier- oder Nickachse |
 | Teil dreht, das Bild nicht | die Kamera sitzt nicht auf dem drehenden Teil. `CameraSocket` am `MovingPart` wählen |
+| loses Physik-Objekt fällt durch das drehende Teil | gewollt: das Teil steht auf *Query Only*, damit es ein simuliertes Schiff nicht aufhält. Strahlen und Figur treffen es weiter |
 | dreht um die falsche Achse | `SocketAxes` oder `TurnAxis` |
 | *Auf Ziel ausrichten* lässt sich nicht dazuschalten | schließt sich aus, beide drehen dieselbe Komponente |
 | auf anderen Rechnern dreht nichts | die Winkel werden nicht repliziert |
