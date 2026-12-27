@@ -1,0 +1,78 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "mm_harbor",
+  "label": "Hauptmenü: im Hafen am Pier liegen",
+  "beschreibung": "Wer im Hafen speichert, findet das Schiff beim nächsten Start stehend an Mole, Dock oder Pier. Liegeplätze sind Actors mit dem Tag BcsBerth, sonst der Kai der nächsten Hafenstadt aus der lebendigen Welt. Ein Schiff, das zu schnell oder zu weit weg ist, bleibt, wo es war.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Actor"
+  ],
+  "benoetigt": [
+    "mm_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "nein",
+    "hinweis": "Für Einzelspieler gebaut."
+  },
+  "parameter": [
+    {
+      "key": "range",
+      "label": "Umkreis um einen Liegeplatz, der als Hafen gilt",
+      "typ": "float",
+      "standard": 1000,
+      "min": 10,
+      "einheit": "m"
+    },
+    {
+      "key": "speed",
+      "label": "Höchste Fahrt im Hafen",
+      "typ": "float",
+      "standard": 6,
+      "min": 0,
+      "einheit": "kn"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "forward": [
+      "UPrimitiveComponent"
+    ],
+    "includesCpp": [
+      "CollisionQueryParams.h",
+      "Components/PrimitiveComponent.h",
+      "Engine/EngineTypes.h",
+      "Engine/HitResult.h",
+      "Engine/World.h",
+      "EngineUtils.h",
+      "GameFramework/Actor.h",
+      "GameFramework/Pawn.h",
+      "UObject/Class.h"
+    ],
+    "publicProperties": [
+      "/** This near to a berth the ship counts as in the harbour, in meters. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Menu|Harbour\", meta=(ClampMin=\"10\", ToolTip=\"Distance to a berth in meters.\"))\nfloat HarbourRange = {{param.range}};",
+      "/** Faster than this it only passes by, in knots. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Menu|Harbour\", meta=(ClampMin=\"0\", ToolTip=\"Speed in knots.\"))\nfloat HarbourSpeed = {{param.speed}};"
+    ],
+    "publicFunctions": [
+      "/** The nearest berth: an actor with the tag BcsBerth where the middle of the ship should lie, its arrow points to the bow. Otherwise the quay of a port town. Location is for the ship actor. */\nUFUNCTION(BlueprintCallable, Category=\"Menu|Harbour\")\nbool FindShipBerth(FVector& OutLocation, double& OutYaw) const;",
+      "/** Is the ship close to a berth and slow? Then a saved game puts it there. */\nUFUNCTION(BlueprintCallable, Category=\"Menu|Harbour\")\nbool IsShipInHarbour(FVector& OutLocation, double& OutYaw) const;",
+      "/** Puts the ship to the nearest berth, standing. */\nUFUNCTION(BlueprintCallable, Category=\"Menu|Harbour\")\nbool DockShipNow();"
+    ],
+    "protectedProperties": [
+      "/** The ship lies at a berth and passes over shallow ground until it is out in deep water. */\nTWeakObjectPtr<AActor> MooredShip;\nTArray<TWeakObjectPtr<UPrimitiveComponent>> MooredParts;\nFVector MooredAt = FVector::ZeroVector;\n/** Height of the ship actor when it swims freely. */\ndouble ShipFloatHeight = 0.0;\ndouble LastShipHeight = 0.0;\nbool bKnowsFloatHeight = false;\ndouble NextHarbourStep = 0.0;"
+    ],
+    "protectedFunctions": [
+      "/** Does it lie at a berth already? */\nbool IsShipAtBerth() const;",
+      "/** A quay stands in shallow water, a big ship would be lifted by the ground there. From here on the ground does not hold it. */\nvoid MoorShip(AActor& Ship);\nvoid StepHarbour();\n/** Is there ground between these places? */\nbool HitsGround(const AActor& Ship, const FVector& From, const FVector& To) const;\n/** Does the ground reach up to this height somewhere under the ship? */\nbool IsGroundUnderShip(const AActor& Ship, double KeelZ) const;\n/** Land above the water in front of bow or stern, where it is heading. */\nbool IsLandAhead(const AActor& Ship, double Speed) const;"
+    ],
+    "tick": [
+      "StepHarbour();"
+    ],
+    "definitions": [
+      "/** Parameters of the function FindBerth of the living world, in its order. */\nstruct F{{Short}}FindBerth\n{\n\tFVector Near = FVector::ZeroVector;\n\tdouble Heading = 0.0;\n\tdouble Range = 0.0;\n\tdouble HalfLength = 0.0;\n\tdouble HalfWidth = 0.0;\n\tFVector Location = FVector::ZeroVector;\n\tdouble Yaw = 0.0;\n\tbool bFound = false;\n};\nbool {{Class}}::FindShipBerth(FVector& OutLocation, double& OutYaw) const\n{\n\tconst AActor* Ship = FindMenuShip();\n\tif (!Ship)\n\t{\n\t\treturn false;\n\t}\n\tconst FVector Place = Ship->GetActorLocation();\n\tconst double ShipYaw = Ship->GetActorRotation().Yaw;\n\tFVector HullMin;\n\tFVector HullMax;\n\tMeasureShip(*Ship, HullMin, HullMax);\n\tconst FVector Middle((HullMin.X + HullMax.X) * 0.5, (HullMin.Y + HullMax.Y) * 0.5, 0.0);\n\tconst double Range = HarbourRange * 100.0;\n\tdouble Best = Range * Range;\n\tbool bFound = false;\n\tfor (TActorIterator<AActor> It(GetWorld()); It; ++It)\n\t{\n\t\tconst double Way = FVector::DistSquared2D(It->GetActorLocation(), Place);\n\t\tif (It->ActorHasTag(TEXT(\"BcsBerth\")) && Way < Best)\n\t\t{\n\t\t\tBest = Way;\n\t\t\tbFound = true;\n\t\t\tOutLocation = It->GetActorLocation();\n\t\t\tOutYaw = It->GetActorRotation().Yaw;\n\t\t}\n\t}\n\tfor (TActorIterator<AActor> It(GetWorld()); It && !bFound; ++It)\n\t{\n\t\t// Called by name, so the project also works without the plugin\n\t\tUFunction* Function = It->FindFunction(TEXT(\"FindBerth\"));\n\t\tconst int32 ParameterSize = static_cast<int32>(sizeof(F{{Short}}FindBerth));\n\t\tif (!Function || Function->ParmsSize > ParameterSize || Function->ParmsSize + 8 <= ParameterSize)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tF{{Short}}FindBerth Question;\n\t\tQuestion.Near = Place;\n\t\tQuestion.Heading = ShipYaw;\n\t\tQuestion.Range = Range;\n\t\tQuestion.HalfLength = (HullMax.X - HullMin.X) * 0.5;\n\t\tQuestion.HalfWidth = (HullMax.Y - HullMin.Y) * 0.5;\n\t\tIt->ProcessEvent(Function, &Question);\n\t\tbFound = Question.bFound;\n\t\tOutLocation = Question.Location;\n\t\tOutYaw = Question.Yaw;\n\t}\n\tif (bFound)\n\t{\n\t\t// The berth is for the middle of the hull. The height is that on the water, also if the ship ran aground\n\t\tconst FVector Root = OutLocation - BcsMenuMath::Turn(Middle, OutYaw);\n\t\tOutLocation = FVector(Root.X, Root.Y, bKnowsFloatHeight ? ShipFloatHeight : Place.Z);\n\t}\n\treturn bFound;\n}\nbool {{Class}}::IsShipInHarbour(FVector& OutLocation, double& OutYaw) const\n{\n\tconst IBcsShipControl* Control = FindMenuShipControl();\n\treturn (!Control || FMath::Abs(Control->GetBcsShipMotion().Speed) <= HarbourSpeed * 51.4444) && FindShipBerth(OutLocation, OutYaw);\n}\nbool {{Class}}::IsShipAtBerth() const\n{\n\tFVector Location;\n\tdouble Yaw = 0.0;\n\tconst AActor* Ship = FindMenuShip();\n\treturn Ship && FindShipBerth(Location, Yaw) && FVector::Dist2D(Location, Ship->GetActorLocation()) < 5000.0;\n}\nbool {{Class}}::DockShipNow()\n{\n\tFVector Location;\n\tdouble Yaw = 0.0;\n\tAActor* Ship = FindMenuShip();\n\tif (!Ship || !FindShipBerth(Location, Yaw))\n\t{\n\t\treturn false;\n\t}\n\tMoveShipWithCrew(*Ship, Location, Yaw);\n\tMoorShip(*Ship);\n\tif (IBcsShipControl* Control = FindMenuShipControl())\n\t{\n\t\tControl->StopBcsShip();\n\t}\n\treturn true;\n}",
+      "void {{Class}}::MoorShip(AActor& Ship)\n{\n\tMooredAt = Ship.GetActorLocation();\n\tif (MooredShip == &Ship)\n\t{\n\t\treturn;\n\t}\n\tMooredShip = &Ship;\n\tMooredParts.Reset();\n\tTArray<AActor*> Actors;\n\tShip.GetAttachedActors(Actors, true, true);\n\tActors.Add(&Ship);\n\tfor (const AActor* Actor : Actors)\n\t{\n\t\tTArray<UPrimitiveComponent*> Parts;\n\t\tif (!Actor->IsA<APawn>() || Actor == &Ship)\n\t\t{\n\t\t\tActor->GetComponents(Parts);\n\t\t}\n\t\tfor (UPrimitiveComponent* Part : Parts)\n\t\t{\n\t\t\tif (Part->GetCollisionResponseToChannel(ECC_WorldStatic) == ECR_Block)\n\t\t\t{\n\t\t\t\t// Overlap, not ignore: the water is of the same type and would no longer carry the ship\n\t\t\t\tPart->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Overlap);\n\t\t\t\tMooredParts.Add(Part);\n\t\t\t}\n\t\t}\n\t}\n}\nvoid {{Class}}::StepHarbour()\n{\n\tconst double Now = GetWorld()->GetTimeSeconds();\n\tif (Now < NextHarbourStep)\n\t{\n\t\treturn;\n\t}\n\tNextHarbourStep = Now + (MooredShip.IsValid() ? 0.25 : 1.0);\n\tconst AActor* Ship = MooredShip.IsValid() ? MooredShip.Get() : FindMenuShip();\n\tif (!Ship || MenuState == EBcsMenuState::Loading)\n\t{\n\t\treturn;\n\t}\n\tFVector HullMin;\n\tFVector HullMax;\n\tMeasureShip(*Ship, HullMin, HullMax);\n\tconst FVector Place = Ship->GetActorLocation();\n\tconst bool bShallow = IsGroundUnderShip(*Ship, Place.Z + HullMin.Z);\n\t// Waves lift it a little, falling into the sea is faster\n\tconst bool bSteady = FMath::Abs(Place.Z - LastShipHeight) < 30.0;\n\tLastShipHeight = Place.Z;\n\tif (bSteady && (!bShallow || MooredShip.IsValid()))\n\t{\n\t\tShipFloatHeight = bKnowsFloatHeight ? FMath::Lerp(ShipFloatHeight, Place.Z, 0.2) : Place.Z;\n\t\tbKnowsFloatHeight = true;\n\t}\n\tif (!MooredShip.IsValid())\n\t{\n\t\treturn;\n\t}\n\tIBcsShipControl* Control = FindMenuShipControl();\n\tconst double Speed = Control ? Control->GetBcsShipMotion().Speed : 0.0;\n\tif (FMath::Abs(Speed) > 20.0 && IsLandAhead(*Ship, Speed))\n\t{\n\t\t// Without the ground nothing else would hold it\n\t\tControl->StopBcsShip();\n\t}\n\tif (!bShallow && FVector::Dist2D(Place, MooredAt) > (HullMax.X - HullMin.X) * 0.5)\n\t{\n\t\tfor (const TWeakObjectPtr<UPrimitiveComponent>& Part : MooredParts)\n\t\t{\n\t\t\tif (Part.IsValid())\n\t\t\t{\n\t\t\t\tPart->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);\n\t\t\t}\n\t\t}\n\t\tMooredParts.Reset();\n\t\tMooredShip = nullptr;\n\t}\n}\nbool {{Class}}::HitsGround(const AActor& Ship, const FVector& From, const FVector& To) const\n{\n\tFCollisionQueryParams Params;\n\tParams.AddIgnoredActor(&Ship);\n\tTArray<FHitResult> Hits;\n\tGetWorld()->LineTraceMultiByObjectType(Hits, From, To, FCollisionObjectQueryParams(ECC_WorldStatic), Params);\n\tfor (const FHitResult& Hit : Hits)\n\t{\n\t\t// The water surface is of the same type, but nobody can stand on it\n\t\tconst UPrimitiveComponent* Part = Hit.GetComponent();\n\t\tif (Part && Part->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}\nbool {{Class}}::IsGroundUnderShip(const AActor& Ship, double KeelZ) const\n{\n\tFVector HullMin;\n\tFVector HullMax;\n\tMeasureShip(Ship, HullMin, HullMax);\n\tconst FVector Place = Ship.GetActorLocation();\n\tfor (const double Along : { 0.0, 0.25, 0.5, 0.75, 1.0 })\n\t{\n\t\tfor (const double Across : { 0.15, 0.85 })\n\t\t{\n\t\t\tconst FVector Side = BcsMenuMath::Turn(FVector(FMath::Lerp(HullMin.X, HullMax.X, Along), FMath::Lerp(HullMin.Y, HullMax.Y, Across), 0.0), Ship.GetActorRotation().Yaw);\n\t\t\tconst FVector Spot(Place.X + Side.X, Place.Y + Side.Y, KeelZ - 100.0);\n\t\t\tif (HitsGround(Ship, Spot + FVector(0.0, 0.0, 10000.0), Spot))\n\t\t\t{\n\t\t\t\treturn true;\n\t\t\t}\n\t\t}\n\t}\n\treturn false;\n}\nbool {{Class}}::IsLandAhead(const AActor& Ship, double Speed) const\n{\n\tFVector HullMin;\n\tFVector HullMax;\n\tMeasureShip(Ship, HullMin, HullMax);\n\tconst IBcsWorldService* Service = FindMenuWorld();\n\tconst double Water = Service ? Service->GetBcsSeaLevel() : Ship.GetActorLocation().Z;\n\tfor (const double Across : { 0.15, 0.5, 0.85 })\n\t{\n\t\tconst FVector Spot = Ship.GetActorLocation() + BcsMenuMath::Turn(FVector(Speed > 0.0 ? HullMax.X + 500.0 : HullMin.X - 500.0, FMath::Lerp(HullMin.Y, HullMax.Y, Across), 0.0), Ship.GetActorRotation().Yaw);\n\t\tif (HitsGround(Ship, FVector(Spot.X, Spot.Y, Water + 1500.0), FVector(Spot.X, Spot.Y, Water + 50.0)))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}"
+    ]
+  }
+}

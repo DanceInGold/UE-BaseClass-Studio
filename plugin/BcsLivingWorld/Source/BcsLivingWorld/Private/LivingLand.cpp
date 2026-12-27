@@ -761,14 +761,55 @@ void ABcsLivingWorldActor::RemoveTown(FBcsTown& Town)
 	}
 }
 
+bool ABcsLivingWorldActor::FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
+{
+	double Best = Range;
+	bool bFound = false;
+	for (const TSharedPtr<FBcsTown>& Town : Towns)
+	{
+		if (Town->Stage != FBcsTown::EStage::Done || !Town->Result.IsValid())
+		{
+			continue;
+		}
+		// Across 180 degrees the town may be planned on the other side of the world
+		const FVector Side = ToNearest(Town->Center) - Town->Center;
+		const auto IsWater = [this, &Side](double X, double Y) { return !IsLand(FVector(X, Y, SeaLevel) + Side); };
+		double X = 0.0;
+		double Y = 0.0;
+		double Yaw = 0.0;
+		if (!BcsLiving::FindBerth(*Town->Result, Near.X - Side.X, Near.Y - Side.Y, FMath::DegreesToRadians(Heading), HalfLength, HalfWidth, IsWater, X, Y, Yaw))
+		{
+			continue;
+		}
+		const FVector Place(X + Side.X, Y + Side.Y, SeaLevel);
+		const double Way = FVector::Dist2D(Place, Near);
+		if (Way < Best)
+		{
+			Best = Way;
+			bFound = true;
+			OutLocation = Place;
+			OutYaw = FMath::RadiansToDegrees(Yaw);
+		}
+	}
+	return bFound;
+}
+
 void ABcsLivingWorldActor::UpdateBoats(float DeltaSeconds)
 {
+	const FVector ShipAhead = Ship.IsValid() ? FRotator(0.0, Ship->GetActorRotation().Yaw, 0.0).Vector() : FVector::ZeroVector;
 	for (FBcsBoat& Boat : Boats)
 	{
 		UStaticMeshComponent* Mesh = Boat.Mesh.Get();
 		if (!Mesh || FVector::DistSquared2D(Boat.Location, CameraLocation) > FMath::Square(600000.0))
 		{
 			continue;
+		}
+		// The ship at the quay takes the place of the boats there
+		const FVector Way = Boat.Location - ShipLocation;
+		const bool bUnderShip = Ship.IsValid() && FMath::Abs(Way.X * ShipAhead.X + Way.Y * ShipAhead.Y) < ShipHalfLength + Boat.HalfLength && FMath::Abs(Way.Y * ShipAhead.X - Way.X * ShipAhead.Y) < ShipHalfWidth + Boat.HalfWidth;
+		if (Mesh->GetVisibleFlag() == bUnderShip)
+		{
+			Mesh->SetVisibility(!bUnderShip);
 		}
 		const FVector Ahead(FMath::Cos(Boat.Yaw), FMath::Sin(Boat.Yaw), 0.0);
 		const FVector Across(-Ahead.Y, Ahead.X, 0.0);

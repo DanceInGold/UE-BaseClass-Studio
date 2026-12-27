@@ -169,6 +169,16 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | Helle Blöcke im Meer am Horizont bei Dämmerung oder Nacht | `r.Water.SingleLayer.Reflection` muss dann 3 sein. Das Plugin stellt es von Sonnenuntergang bis Sonnenaufgang um, mit Lumen (1) spiegeln sich die Wolken dann in groben Blöcken |
 | Orte fehlen an einer Küste | Das Land braucht einige Sekunden. `bcs.LivingWorld.List` zeigt, worauf ein Ort wartet |
 
+## Speichern
+
+Das [Hauptmenü](../presets/main_menu/README.md) speichert und lädt die lebendige Welt von selbst. Ohne dieses Preset gehen dieselben Funktionen aus jedem Blueprint.
+
+| Funktion | Was sie tut |
+|---|---|
+| `GetSaveState` | Datum, Uhrzeit, Wetter, Seegang, Nässe und Schnee als ein Text |
+| `RestoreSaveState` | stellt das alles sofort wieder her. Das Schiff muss dafür schon an seinem Ort sein |
+| `FindBerth` | Platz für ein Schiff dieser Größe am Kai der nächsten Hafenstadt |
+
 ## Bekannte Grenzen
 
 - **Stand der Tests:** In Unreal 5.8 unter Windows gebaut und angesehen. Unter macOS geprüft sind Rechnung, C++ gegen Stubs und Installation, nicht das Bild.

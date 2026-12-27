@@ -27,7 +27,9 @@ public:
 	ECollisionEnabled::Type GetCollisionEnabled() const { return ECollisionEnabled::QueryAndPhysics; }
 	void SetCollisionObjectType(ECollisionChannel) {}
 	ECollisionChannel GetCollisionObjectType() const { return ECC_Visibility; }
+	void SetCollisionResponseToChannel(ECollisionChannel Channel, ECollisionResponse NewResponse) {}
 	void SetCollisionResponseToChannels(const FCollisionResponseContainer&) {}
+	ECollisionResponse GetCollisionResponseToChannel(ECollisionChannel Channel) const { return ECR_Block; }
 	const FCollisionResponseContainer& GetCollisionResponseToChannels() const { static FCollisionResponseContainer C; return C; }
 	void SetGenerateOverlapEvents(bool) {}
 	void SetCollisionProfileName(FName InCollisionProfileName, bool bUpdateOverlaps = true) {}

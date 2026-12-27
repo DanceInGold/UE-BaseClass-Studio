@@ -240,6 +240,10 @@ flowchart LR
     sp_zone[Spawner: Auslöser Zone] --> sp_core
     sp_remove[Spawner: Aufräumen] --> sp_core
     sp_debug[Spawner: Debug und Konsolenbefehle] --> sp_core
+    mm_widget[Hauptmenü: Knöpfe und Texte] --> mm_core[Hauptmenü: Blick und Kamerafahrt]
+    mm_save[Hauptmenü: Speichern und Laden] --> mm_core
+    mm_harbor[Hauptmenü: im Hafen am Pier liegen] --> mm_core
+    mm_debug[Hauptmenü: Debug und Konsolenbefehle] --> mm_core
     ai_land[Schiffs-KI: Nicht auf Grund laufen] --> ai_core[Schiffs-KI: Fahren, Zustände und Befehle]
     ai_traffic[Schiffs-KI: Anderen Schiffen ausweichen] --> ai_core
     ai_patrol[Schiffs-KI: Patrouille] --> ai_core
