@@ -3,6 +3,8 @@
 // Size: height of the crest, its way behind the stem, length of the sheet (all in cm), how far it tips over (0 to 1)
 struct FBow
 {
+	// A struct inside of a function does not see the variables around it, so it carries the helpers along
+	FLw Lw;
 	// Half width of the hull in cm. X: cm in front of the ship, Height: cm above the ship, Side: 1 right, -1 left
 	float Half(Texture2D Shape, SamplerState ShapeSampler, float X, float Height, float Side, float4 Span)
 	{
@@ -46,5 +48,15 @@ struct FBow
 		float2 A = At[I], B = At[I + 1], C = At[I + 2], D = At[I + 3];
 		return 0.5 * (2.0 * B + (C - A) * T + (2.0 * A - 5.0 * B + 4.0 * C - D) * T * T + (3.0 * B - A - 3.0 * C + D) * T * T * T);
 	}
+	// The same with the lumps of broken water. Only lumps the strip has enough places for, smaller ones would jump from corner to corner while they pass
+	float2 Surface(Texture2D Foam, SamplerState FoamSampler, float Back, float Across, float Side, float Tall, float4 Size, float4 Flow)
+	{
+		float2 Cut = Section(Back, Across, Tall, Size);
+		float2 Q = Pattern(Back, Across, Tall, Size, Flow);
+		float Level = log2(max(Size.z / 160.0 * 1.5 * Flow.y * 512.0, 1.0)) + 0.7;
+		float Lump = Texture2DSampleLevel(Foam, FoamSampler, Q * float2(1.0, 0.7) + Side * 0.23, Level).a * 0.7 + Texture2DSampleLevel(Foam, FoamSampler, Q * float2(2.7, 1.9) + 0.41, Level + 1.4).a * 0.3 - 0.5;
+		return Cut + float2(0.7, 1.0) * Lump * max(Cut.y, 0.0) * Lw.Soft(0.5, 1.5, Back / Size.y) * Lw.Soft(0.0, 0.3, Across);
+	}
 };
 FBow Bow;
+Bow.Lw = Lw;

@@ -175,7 +175,6 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 		Heights[Index] = BowWave(Speed, Draft, BowAngle + (Index == 0 ? Drift : -Drift)).Height * BowDip(Sides[Index].Gap, Draft);
 	}
 
-	const FVector Stem = Space.TransformPosition(FVector(Hull.Bow, 0.0, Hull.Water));
 	const FVector Up = Ship->GetActorUpVector();
 	Look.Place = View.Location;
 	Look.Course = Course;
@@ -184,21 +183,14 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 	Look.HullSpan = Hull.Span;
 	Look.HullShape = Hull.Shape;
 	Look.HullLean = BcsLivingBow::Color(View.Location.Z - Look.SeaLevel, -Up.X * Forward.X - Up.Y * Forward.Y, Up.X * Forward.Y - Up.Y * Forward.X, 1.0);
-	Look.Water = Sea->GetSeaHeight(Stem) - View.Location.Z;
 	const FWeather& Weather = Living->GetWeather();
 	const FVector2D Wind = FVector2D(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection)) * (Weather.Wind * 100.0) - (TestSpeed >= 0.0 ? Forward * Speed : FVector2D(View.Velocity.X, View.Velocity.Y));
 	Look.Air = FVector2D(Wind.X * Forward.X + Wind.Y * Forward.Y, -Wind.X * Forward.Y + Wind.Y * Forward.X);
-	Look.bReady = true;
-	if (Hits[0] > 0.0 || Hits[1] > 0.0)
-	{
-		HitWater(Hits[0], Hits[1], Closing);
-	}
-
 	double Tall[2] = { 0.0, 0.0 };
 	double Kick = 0.0;
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
-		const double Own = Sides[Index].Kick * ImpactStrength;
+		const double Own = FMath::Max(Sides[Index].Kick, Hits[Index]) * ImpactStrength;
 		Kick = FMath::Max(Kick, Own);
 		Tall[Index] = (Heights[Index] * (1.0 + 0.6 * Own) + 0.5 * FMath::Min(Draft, 450.0) * Own) * BowHeight;
 	}
@@ -207,10 +199,25 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 	const double Length = FMath::Clamp(Shape.Length, Way * 3.0, FMath::Max(Long * 0.9, Way * 3.0));
 	Look.Size = BcsLivingBow::Color(Highest, Way, Length, Mix(0.4, 0.85, Smooth(300.0, 1200.0, Speed)));
 	Look.Tall = BcsLivingBow::Color(Tall[0], Tall[1], 0.0, 0.0);
+	// Spray starts at the sheet, so it has to know the water there as well
+	const auto WaterAt = [&](double X, double Side)
+	{
+		return Sea->GetSeaHeight(FVector(View.Location.X + Forward.X * X - Forward.Y * Side, View.Location.Y + Forward.Y * X + Forward.X * Side, 0.0)) - View.Location.Z;
+	};
+	const FVector2D AtCrest = ShipWater->GetHullWidths(Hull.Bow - Way);
+	Look.Water = FVector(WaterAt(Hull.Bow, 0.0), WaterAt(Hull.Bow - Way, AtCrest.X), WaterAt(Hull.Bow - Way, -AtCrest.Y));
+	const double Calm = FMath::Max(Shape.Height * BowHeight, 1.0);
+	Look.SprayRight = Smooth(0.15, 0.9, Tall[0] / Calm);
+	Look.SprayLeft = Smooth(0.15, 0.9, Tall[1] / Calm);
 	const double Count[] = { 0.4, 0.7, 1.0, 1.0 };
 	Look.Spray = SprayAmount > 0.0 ? FMath::Min(SprayAmount, 1.0) * Smooth(400.0, 1400.0, Speed) * Mix(0.6, 1.0, Smooth(4.0, 16.0, Weather.Wind)) * Count[FMath::Clamp(Living->GetLivingQuality(), 0, 3)] : 0.0;
 	Look.SprayHeight = (40.0 + 0.45 * Highest) * FMath::Max(SprayAmount, 1.0);
 
+	Look.bReady = true;
+	if (Hits[0] > 0.0 || Hits[1] > 0.0)
+	{
+		HitWater(Hits[0], Hits[1], Closing);
+	}
 	Sailed = Wrap(Sailed + Speed * Time, BcsLivingBow::Again);
 	DrawSheet(Highest > BcsLivingBow::Lowest);
 	if (SheetMaterial && Highest > BcsLivingBow::Lowest)
@@ -293,7 +300,7 @@ namespace BcsLivingBow
 		}
 		if (ABcsBowSpray* Own = Cast<ABcsBowSpray>(Effect))
 		{
-			Own->FadeOut(static_cast<float>(LingerTime));
+			Own->FadeOut();
 		}
 		const UClass* ParticleClass = FindObject<UClass>(nullptr, TEXT("/Script/Engine.FXSystemComponent"));
 		TInlineComponentArray<UActorComponent*> Components(Effect);
@@ -358,7 +365,7 @@ void UBcsLivingBowWave::UpdateSpray()
 	}
 	NextSpray = Now + 1.0;
 	FTransform At = Look.GetTransform();
-	At.SetLocation(FVector(At.GetLocation().X, At.GetLocation().Y, Look.Place.Z + Look.Water));
+	At.SetLocation(FVector(At.GetLocation().X, At.GetLocation().Y, Look.Place.Z + Look.Water.X));
 	AActor* Effect = SpawnEffect(SprayEffect, At, SprayLifeSpan, SprayLingerTime);
 	Spray = Effect;
 	if (ABcsBowSpray* Own = Cast<ABcsBowSpray>(Effect))
@@ -383,7 +390,7 @@ void UBcsLivingBowWave::HitWater(double Right, double Left, double Closing)
 	Sides[1].Hit(Left);
 	const double Hard = FMath::Max(Right, Left);
 	FTransform At = Look.GetTransform();
-	At.SetLocation(FVector(At.GetLocation().X, At.GetLocation().Y, Look.Place.Z + Look.Water));
+	At.SetLocation(FVector(At.GetLocation().X, At.GetLocation().Y, Look.Place.Z + Look.Water.X));
 	LastImpact.Right = Right;
 	LastImpact.Left = Left;
 	LastImpact.Location = At.GetLocation();

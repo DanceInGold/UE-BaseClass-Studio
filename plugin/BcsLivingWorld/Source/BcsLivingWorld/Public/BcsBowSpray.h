@@ -27,9 +27,9 @@ public:
 	/** Water thrown up once, 0 to 1 for each side. */
 	void StartImpact(UBcsLivingBowWave* From, double Right, double Left);
 
-	/** No new drops, the last ones fall within this time. */
+	/** No new drops, the last ones still fall. */
 	UFUNCTION(BlueprintCallable, Category="Spray")
-	void FadeOut(float Time);
+	void FadeOut();
 
 	/** Writes age, height and amount to the log. */
 	UFUNCTION(BlueprintCallable, Category="Spray")
@@ -49,9 +49,9 @@ private:
 	double Amount = 0.0;
 	double Right = 1.0;
 	double Left = 1.0;
-	/** 1 to 0 while it ends. */
-	double Rest = 1.0;
-	double FadeTime = 0.0;
+	bool bEnds = false;
+	/** Clock of the last new drop, 0 while there is no last one. */
+	double LastDrop = 0.0;
 
 	bool Start(UBcsLivingBowWave* From);
 	void Draw();

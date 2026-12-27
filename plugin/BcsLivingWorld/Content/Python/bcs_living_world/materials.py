@@ -480,14 +480,16 @@ def bow_wave(g):
 
 
 def bow_spray(g):
-    """Drops at the bow, on ABcsBowSpray. The graphics card lets them fly."""
-    g.settings(shading_model=_enum('MaterialShadingModel', 'MSM_UNLIT'), blend_mode=_enum('BlendMode', 'BLEND_TRANSLUCENT'), two_sided=True)
+    """Drops at the bow, on ABcsBowSpray. The graphics card lets them fly. Lit by the scene without a direction, so they do not glow in a storm or at night."""
+    g.settings(blend_mode=_enum('BlendMode', 'BLEND_TRANSLUCENT'), two_sided=True, translucency_lighting_mode=_enum('TranslucencyLightingMode', 'TLM_VOLUMETRIC_NON_DIRECTIONAL'))
     corner, seed = g.uv(0), g.uv(1)
-    moved = g.custom(['bow', 'bow_spray_wpo'], [('Corner', corner), ('SeedA', seed), ('SeedB', g.uv(2)), ('Eye', g.vector('SprayEye', size=3)), ('Water', g.scalar('SprayWater')),
+    moved = g.custom(['bow', 'bow_spray_wpo'], [('Corner', corner), ('SeedA', seed), ('SeedB', g.uv(2)), ('Eye', g.vector('SprayEye', size=3)), ('Water', g.vector('SprayWater', size=3)),
         ('Fly', g.vector('SprayFly')), ('Air', g.vector('SprayAir'))] + _bow(g) + _bow_hull(g), 3, [('Life', 1)])
-    made = g.custom(['bow_spray'], [('Corner', corner), ('SeedA', seed), ('Life', g.through_vertex(moved['Life'])), ('Air', _air(g))], 3, [('Cover', 1)])
+    made = g.custom(['bow_spray'], [('Corner', corner), ('SeedA', seed), ('Life', g.through_vertex(moved['Life']))], 3, [('Cover', 1)])
     g.out(_along_ship(g, moved['']), 'MP_WORLD_POSITION_OFFSET')
-    g.out(made[''], 'MP_EMISSIVE_COLOR')
+    g.out(made[''], 'MP_BASE_COLOR')
+    g.out(Pin(g.node('Constant', r=1.0), '', 1), 'MP_ROUGHNESS')
+    g.out(Pin(g.node('Constant', r=0.0), '', 1), 'MP_SPECULAR')
     g.out(made['Cover'], 'MP_OPACITY')
 
 

@@ -8,11 +8,7 @@ float4 Waves[32] = { WAVES };
 float3 Model = float3(-6000.0 * Uv.x, Side * 1500.0 * Uv.y, 500.0 * Uv.y);
 // Closer together at the stem, there it bends most
 float Back = Size.z * Uv.x * lerp(0.35, 1.0, Uv.x);
-float2 Cut = Bow.Section(Back, Uv.y, Side > 0.0 ? Tall.x : Tall.y, Size);
-// Broken water is lumpy
-float2 Q = Bow.Pattern(Back, Uv.y, Side > 0.0 ? Tall.x : Tall.y, Size, Flow);
-float Lump = Texture2DSampleLevel(Foam, FoamSampler, Q * float2(1.0, 0.7) + Side * 0.23, 3.0).a * 0.55 + Texture2DSampleLevel(Foam, FoamSampler, Q * float2(2.7, 1.9) + 0.41, 2.0).a * 0.45 - 0.5;
-Cut += float2(0.6, 0.85) * Lump * max(Cut.y, 0.0) * Lw.Soft(0.5, 1.5, Back / Size.y) * Lw.Soft(0.0, 0.3, Uv.y);
+float2 Cut = Bow.Surface(Foam, FoamSampler, Back, Uv.y, Side, Side > 0.0 ? Tall.x : Tall.y, Size, Flow);
 float X = Bow.Stem(HullShape, HullShapeSampler, -HullLean.x, HullSpan) - Back;
 float Low = Bow.Half(HullShape, HullShapeSampler, X, -HullLean.x - X * HullLean.y, Side, HullSpan);
 float2 L = float2(X, Side * (Low + Cut.x + 4.0));

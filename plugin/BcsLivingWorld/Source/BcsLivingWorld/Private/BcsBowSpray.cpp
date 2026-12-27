@@ -78,9 +78,13 @@ void ABcsBowSpray::StartImpact(UBcsLivingBowWave* From, double InRight, double I
 	}
 }
 
-void ABcsBowSpray::FadeOut(float Time)
+void ABcsBowSpray::FadeOut()
 {
-	FadeTime = FMath::Max(Time, 0.05f);
+	if (!bEnds)
+	{
+		bEnds = true;
+		LastDrop = FMath::Max(Clock, 0.001);
+	}
 }
 
 void ABcsBowSpray::Tick(float DeltaSeconds)
@@ -95,13 +99,9 @@ void ABcsBowSpray::Tick(float DeltaSeconds)
 	{
 		Look = From->GetLook();
 	}
-	else if (!bOnce && FadeTime <= 0.0)
+	else
 	{
-		FadeOut(1.f);
-	}
-	if (FadeTime > 0.0)
-	{
-		Rest = FMath::Max(Rest - DeltaSeconds / FadeTime, 0.0);
+		FadeOut();
 	}
 	if (bOnce)
 	{
@@ -110,8 +110,11 @@ void ABcsBowSpray::Tick(float DeltaSeconds)
 	else
 	{
 		const double Follow = 1.0 - FMath::Exp(-DeltaSeconds * 2.0);
-		Height += (Look.SprayHeight - Height) * Follow;
-		Amount += (Look.Spray - Amount) * Follow;
+		if (!bEnds)
+		{
+			Height += (Look.SprayHeight - Height) * Follow;
+			Amount += (Look.Spray - Amount) * Follow;
+		}
 		// Counted in flights, so the drops do not jump when the height changes
 		Clock += DeltaSeconds / BcsLiving::SprayFlight(Height);
 	}
@@ -125,15 +128,14 @@ void ABcsBowSpray::Draw()
 	const APlayerCameraManager* Camera = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->PlayerCameraManager : nullptr;
 	const FVector Eye = Camera ? FTransform(FRotator(0.0, FMath::RadiansToDegrees(Look.Course), 0.0), Look.Place).InverseTransformPosition(Camera->GetCameraLocation()) : FVector::ZeroVector;
 	Material->SetVectorParameterValue(TEXT("SprayEye"), FLinearColor(Eye));
-	Material->SetScalarParameterValue(TEXT("SprayWater"), static_cast<float>(Look.Water));
-	// An impact is thrown at once, only spray that goes on gets less while it ends
-	Material->SetVectorParameterValue(TEXT("SprayFly"), FLinearColor(static_cast<float>(Clock), static_cast<float>(Height), static_cast<float>(bOnce ? Amount : Amount * Rest), bOnce ? 1.f : 0.f));
-	Material->SetVectorParameterValue(TEXT("SprayAir"), FLinearColor(static_cast<float>(Look.Air.X), static_cast<float>(Look.Air.Y), static_cast<float>(Right), static_cast<float>(Left)));
+	Material->SetVectorParameterValue(TEXT("SprayWater"), FLinearColor(Look.Water));
+	Material->SetVectorParameterValue(TEXT("SprayFly"), FLinearColor(static_cast<float>(Clock), static_cast<float>(Height), static_cast<float>(Amount), bOnce ? 1.f : static_cast<float>(-LastDrop)));
+	Material->SetVectorParameterValue(TEXT("SprayAir"), FLinearColor(static_cast<float>(Look.Air.X), static_cast<float>(Look.Air.Y), static_cast<float>(bOnce ? Right : Look.SprayRight), static_cast<float>(bOnce ? Left : Look.SprayLeft)));
 }
 
 void ABcsBowSpray::LogBowSpray() const
 {
 #if !UE_BUILD_SHIPPING
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %s, clock %.1f, drops fly up to %.1f m, amount %.2f, right %.2f, left %.2f, %s"), *GetName(), bOnce ? TEXT("impact") : TEXT("sailing"), Clock, Height / 100.0, Amount * (bOnce ? 1.0 : Rest), Right, Left, FadeTime > 0.0 ? TEXT("ends") : TEXT("runs"));
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %s, clock %.1f, drops fly up to %.1f m, amount %.2f, right %.2f, left %.2f, %s"), *GetName(), bOnce ? TEXT("impact") : TEXT("sailing"), Clock, Height / 100.0, Amount, Right, Left, bEnds ? TEXT("ends") : TEXT("runs"));
 #endif
 }

@@ -141,7 +141,7 @@ export function misc() {
     ['SM_LW_Rain', rain(9000, 5), 'Rain'],
     ['SM_LW_Splash', splash(), 'Splash'],
     ['SM_LW_BowWave', bowWave(), 'BowWave'],
-    ['SM_LW_BowSpray', bowSpray(900, 7), 'BowSpray'],
+    ['SM_LW_BowSpray', bowSpray(1600, 7), 'BowSpray'],
     ['SM_LW_Bolt_A', bolt(4), 'Bolt'],
     ['SM_LW_Bolt_B', bolt(11), 'Bolt'],
   ].map(([name, mesh, material]) => ({ name, mesh, material, ...plain, flags: { nanite: false } }));

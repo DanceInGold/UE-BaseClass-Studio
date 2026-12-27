@@ -50,8 +50,11 @@ struct FBcsBowLook
 	FLinearColor HullSpan = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	FLinearColor HullLean = FLinearColor(0.f, 0.f, 0.f, 0.f);
 	TWeakObjectPtr<UTexture2D> HullShape;
-	/** Height of the water at the bow in the space of the ship. */
-	double Water = 0.0;
+	/** Height of the water in the space of the ship: at the stem, at the crest right and left. */
+	FVector Water = FVector::ZeroVector;
+	/** 0 to 1, how much of the spray flies right and left. None where the bow is out of the water. */
+	double SprayRight = 1.0;
+	double SprayLeft = 1.0;
 	/** Wind over the deck in the space of the ship, cm/s. */
 	FVector2D Air = FVector2D::ZeroVector;
 	/** 0 to 1: how much spray the ship makes by its speed, and how high it flies in cm. */
