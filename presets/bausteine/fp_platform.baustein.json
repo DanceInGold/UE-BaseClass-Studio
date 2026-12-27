@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "fp_platform",
   "label": "Laufen auf fahrendem Schiff",
-  "beschreibung": "Damit die Figur auf einem fahrenden, krängenden Schiff ruhig steht: Bewegung und Kamera rechnen nach der Physik (kein Ruckeln auf einem simulierten Rumpf), die Figur dreht mit dem Schiff mit, und die Kamera neigt sich auf Wunsch mit Krängen und Stampfen des Decks. Funktioniert mit Physik (Water-Plugin) und mit der kinematischen Schiffsbewegung. Die Figur schubst keine Physik-Objekte an, auch nicht den simulierten Rumpf (abschaltbar mit bPushPhysicsObjects).",
+  "beschreibung": "Damit die Figur auf einem fahrenden, krängenden Schiff ruhig steht: Bewegung und Kamera rechnen nach der Physik (kein Ruckeln auf einem simulierten Rumpf), die Figur dreht mit dem Schiff mit, und die Kamera neigt sich auf Wunsch mit Krängen und Stampfen des Decks. Funktioniert mit Physik (Water-Plugin) und mit der kinematischen Schiffsbewegung. Die Figur schubst keine Physik-Objekte an, auch nicht den simulierten Rumpf, und bremst ihn nach einem Ruckler nicht (abschaltbar mit bPushPhysicsObjects).",
   "gruppe": "thema",
   "grundtypen": [
     "Character"
@@ -39,10 +39,11 @@
       "/** The camera rolls and pitches with the deck the character stands on. Off: the camera stays level with the horizon. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bCameraFollowsDeckTilt = {{param.tilt}};",
       "/** Share of the deck tilt the camera takes (1 = all of it). */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0\", ClampMax=\"1\"))\nfloat DeckTiltFactor = {{param.tiltFactor}};",
       "/** How fast the camera follows the deck tilt. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\", meta=(ClampMin=\"0.1\"))\nfloat DeckTiltSmoothing = 8.f;",
-      "/** The character pushes simulated objects when walking into or standing on them. Off by default, so the character never moves the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bPushPhysicsObjects = false;"
+      "/** The character pushes simulated objects when walking into or standing on them, and they bounce off it. Off by default, so the character never moves or stops the ship. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Ship\")\nbool bPushPhysicsObjects = false;"
     ],
     "publicFunctions": [
-      "/** The component the character stands on, e.g. the hull. */\nUFUNCTION(BlueprintPure, Category=\"Character|Ship\")\nUPrimitiveComponent* GetStandingOn() const { return GetBcsMovementBase(); }"
+      "/** The component the character stands on, e.g. the hull. */\nUFUNCTION(BlueprintPure, Category=\"Character|Ship\")\nUPrimitiveComponent* GetStandingOn() const { return GetBcsMovementBase(); }",
+      "/** Switches Push Physics Objects while playing. Has no effect on the capsule while the character has no collision, e.g. seated at a station. */\nUFUNCTION(BlueprintCallable, Category=\"Character|Ship\")\nvoid SetPushPhysicsObjects(bool bPush);"
     ],
     "protectedProperties": [
       "FQuat DeckTilt = FQuat::Identity;"
@@ -51,8 +52,11 @@
       "// Move and update the camera after physics: on a simulated hull the character would lag one frame behind and jitter\nPrimaryActorTick.TickGroup = TG_PostPhysics;\nGetCharacterMovement()->PrimaryComponentTick.TickGroup = TG_PostPhysics;\n// Turn with the ship and take its speed along when jumping\nGetCharacterMovement()->bIgnoreBaseRotation = false;\nGetCharacterMovement()->bImpartBaseVelocityX = true;\nGetCharacterMovement()->bImpartBaseVelocityY = true;\nGetCharacterMovement()->bImpartBaseAngularVelocity = true;\n// No impact, touch or standing forces on simulated bodies: walking into the hull must not shove the ship\nGetCharacterMovement()->bEnablePhysicsInteraction = false;"
     ],
     "beginPlay": [
-      "GetCharacterMovement()->bEnablePhysicsInteraction = bPushPhysicsObjects;",
+      "SetPushPhysicsObjects(bPushPhysicsObjects);",
       "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\t// The tick sets the camera rotation itself: control rotation plus deck tilt\n\tFirstPersonCamera->bUsePawnControlRotation = false;\n}"
+    ],
+    "definitions": [
+      "void {{Class}}::SetPushPhysicsObjects(bool bPush)\n{\n\tbPushPhysicsObjects = bPush;\n\tGetCharacterMovement()->bEnablePhysicsInteraction = bPush;\n\t// For the physics the capsule is a wall that never gives way. It follows a simulated ship only after the physics step,\n\t// so in a long frame a bulkhead runs into it and the ship loses its speed. Walking and traces only need queries.\n\tUCapsuleComponent* Capsule = GetCapsuleComponent();\n\tconst ECollisionEnabled::Type Current = Capsule->GetCollisionEnabled();\n\tif (Current == ECollisionEnabled::QueryAndPhysics || Current == ECollisionEnabled::QueryOnly)\n\t{\n\t\tCapsule->SetCollisionEnabled(bPush ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::QueryOnly);\n\t}\n}"
     ],
     "tick": [
       "if (bCameraFollowsDeckTilt && FirstPersonCamera)\n{\n\tFQuat Target = FQuat::Identity;\n\tif (const UPrimitiveComponent* Base = GetBcsMovementBase())\n\t{\n\t\tconst FRotator BaseRotation = Base->GetComponentRotation();\n\t\t// Roll and pitch of the deck without its heading\n\t\tconst FQuat Tilt = BaseRotation.Quaternion() * FRotator(0.0, BaseRotation.Yaw, 0.0).Quaternion().Inverse();\n\t\tTarget = FQuat::Slerp(FQuat::Identity, Tilt, DeckTiltFactor);\n\t}\n\tDeckTilt = FQuat::Slerp(DeckTilt, Target, FMath::Clamp(DeltaTime * DeckTiltSmoothing, 0.f, 1.f));\n\tconst FRotator View = Controller ? Controller->GetControlRotation() : GetActorRotation();\n\tFirstPersonCamera->SetWorldRotation(DeckTilt * View.Quaternion());\n}"
