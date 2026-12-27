@@ -148,9 +148,15 @@ Dafür braucht es Grundriss, Höhe und Dachform jedes Hauses. Satellitenbilder z
 
 | Quelle | Inhalt | Für ein veröffentlichtes Spiel |
 |---|---|---|
-| [3D-Gebäudemodell LoD2 der Stadt Hamburg](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg) | Grundriss, Höhe, Dachform | **Empfohlen.** Vermutlich mit Namensnennung erlaubt, der Lizenztext ist noch zu prüfen |
+| [3D-Gebäudemodell LoD2 der Stadt Hamburg](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg) | Grundriss, Höhe, Dachform | **Empfohlen.** Auch kommerziell erlaubt mit Namensnennung ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)) |
 | OpenStreetMap und Overture | Grundriss, Höhe nur teilweise | Erlaubt mit Namensnennung. Die daraus gebaute Datenbank muss offen angeboten werden (ODbL) |
 | Satellitenbilder, Google 3D Tiles | Bild oder fertiges Modell | Nicht einplanen, die Bedingungen erlauben das Übernehmen meist nicht |
+
+**Vermerk für die Credits**, aus den Vorgaben der Seite und der Lizenz zusammengesetzt:
+
+> Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz: https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg, Daten verändert
+
+Ganz Hamburg ist eine Datei in CityGML, die Ausgabe 2023 hat 657 MB. Es gibt eine [neuere Fassung](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg1) von 2024, ihre Lizenz ist vor dem Laden noch anzusehen.
 
 Das ist keine Rechtsberatung. Die echten Grundrisse sind ein eigener nächster Schritt, bis dahin steht der Beispielbausatz in Hamburg in erfundenen Straßen.
 
