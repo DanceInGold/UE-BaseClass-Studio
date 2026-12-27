@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "crew_character",
   "label": "Spielfigur (Ego-Perspektive)",
   "beschreibung": "First-Person-Character, der auf einem fahrenden Schiff läuft, sich mit ihm dreht und Terminal-Plätze per Interaktionstaste possesst. Alle Eingaben als generierte Input Actions.",

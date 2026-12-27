@@ -42,4 +42,5 @@
 | Figur läuft nicht, `bcs.Crew.Input` zeigt keine Gruppe | GameMode nicht gesetzt, oder Enhanced Input nicht Standard (Project Settings › Input) |
 | Figur rutscht über das Deck | Deck zu schräg oder nicht Teil von `BP_Ship`. `bcs.Crew.Debug 1` zeigt den Untergrund |
 | Figur schubst das Schiff weg | `bPushPhysicsObjects` ist an. Aus lassen |
+| Schiff verliert nach einem Ruckler die Fahrt | Kapsel der Figur steht in der Physik. `bcs.Crew.List` muss *queries only* zeigen, sonst `bPushPhysicsObjects` aus |
 | keine Tasten, Warnung *input assets … are missing* | nur ein Hinweis, Ersatz-Assets laufen. `bcs.Crew.CreateInput` |
