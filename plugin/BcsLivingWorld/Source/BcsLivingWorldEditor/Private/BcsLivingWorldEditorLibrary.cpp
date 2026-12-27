@@ -48,10 +48,15 @@ namespace BcsLivingEditor
 			{
 				return;
 			}
-			const FString Path = FPaths::Combine(Plugin->GetBaseDir(), TEXT("Resources"), FileName);
+			Read(FPaths::Combine(Plugin->GetBaseDir(), TEXT("Resources"), FileName), Letters, ListName, TEXT("Please run 'pnpm living-world' again."));
+		}
+
+		void Read(const FString& Path, const char* Letters, const TCHAR* ListName, const TCHAR* Help)
+		{
+			bTried = true;
 			if (!FFileHelper::LoadFileToArray(Bytes, *Path) || Bytes.Num() < 12 || FMemory::Memcmp(Bytes.GetData(), Letters, 8) != 0)
 			{
-				UE_LOG(LogBcsLivingWorldEditor, Error, TEXT("%s is missing or broken. Please run 'pnpm living-world' again."), *Path);
+				UE_LOG(LogBcsLivingWorldEditor, Error, TEXT("%s is missing or broken. %s"), *Path, Help);
 				Bytes.Empty();
 				return;
 			}
@@ -143,24 +148,53 @@ namespace BcsLivingEditor
 		return Created;
 	}
 
+	/** Triangles in a row that share a material. */
+	struct FSection
+	{
+		FName Slot;
+		int64 Triangles = 0;
+	};
+
+	/** The sections of an entry. Without a list everything has the one material. */
+	static TArray<FSection> ReadSections(const FJsonObject& Entry, FName OnlySlot)
+	{
+		TArray<FSection> Result;
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (Entry.TryGetArrayField(TEXT("sections"), List))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *List)
+			{
+				if (const TSharedPtr<FJsonObject> Section = Value->AsObject())
+				{
+					Result.Add({ FName(*Section->GetStringField(TEXT("slot"))), static_cast<int64>(Section->GetNumberField(TEXT("triangles"))) });
+				}
+			}
+		}
+		if (Result.Num() == 0)
+		{
+			Result.Add({ OnlySlot, static_cast<int64>(Entry.GetNumberField(TEXT("triangles"))) });
+		}
+		return Result;
+	}
+
 	/** Fills the mesh from the raw data. False if the entry does not fit the file. */
-	static bool Describe(const FJsonObject& Entry, FMeshDescription& Description, FName Slot)
+	static bool Describe(const FPackedFile& File, const FJsonObject& Entry, FMeshDescription& Description, const TArray<FSection>& Sections)
 	{
 		const int64 VertexCount = static_cast<int64>(Entry.GetNumberField(TEXT("vertices")));
 		const int64 TriangleCount = static_cast<int64>(Entry.GetNumberField(TEXT("triangles")));
-		const int64 Start = Models.DataStart + static_cast<int64>(Entry.GetNumberField(TEXT("offset")));
+		const int64 Start = File.DataStart + static_cast<int64>(Entry.GetNumberField(TEXT("offset")));
 		const int64 VertexBytes = VertexCount * FloatsPerVertex * static_cast<int64>(sizeof(float));
 		const int64 IndexBytes = TriangleCount * 3 * static_cast<int64>(sizeof(uint32));
-		if (VertexCount < 3 || TriangleCount < 1 || Start < Models.DataStart || Start + VertexBytes + IndexBytes > Models.Bytes.Num())
+		if (VertexCount < 3 || TriangleCount < 1 || Start < File.DataStart || Start + VertexBytes + IndexBytes > File.Bytes.Num())
 		{
 			return false;
 		}
 		TArray<float> Numbers;
 		Numbers.SetNumUninitialized(static_cast<int32>(VertexCount * FloatsPerVertex));
-		FMemory::Memcpy(Numbers.GetData(), Models.Bytes.GetData() + Start, VertexBytes);
+		FMemory::Memcpy(Numbers.GetData(), File.Bytes.GetData() + Start, VertexBytes);
 		TArray<uint32> Indices;
 		Indices.SetNumUninitialized(static_cast<int32>(TriangleCount * 3));
-		FMemory::Memcpy(Indices.GetData(), Models.Bytes.GetData() + Start + VertexBytes, IndexBytes);
+		FMemory::Memcpy(Indices.GetData(), File.Bytes.GetData() + Start + VertexBytes, IndexBytes);
 
 		FStaticMeshAttributes Attributes(Description);
 		Attributes.Register();
@@ -174,8 +208,17 @@ namespace BcsLivingEditor
 		Description.ReserveNewVertices(static_cast<int32>(VertexCount));
 		Description.ReserveNewVertexInstances(static_cast<int32>(VertexCount));
 		Description.ReserveNewTriangles(static_cast<int32>(TriangleCount));
-		const FPolygonGroupID Group = Description.CreatePolygonGroup();
-		Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+		TArray<FPolygonGroupID> Groups;
+		TArray<int64> Ends;
+		int64 End = 0;
+		for (const FSection& Section : Sections)
+		{
+			const FPolygonGroupID Group = Description.CreatePolygonGroup();
+			Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Section.Slot;
+			End += Section.Triangles * 3;
+			Groups.Add(Group);
+			Ends.Add(End);
+		}
 
 		TArray<FVertexInstanceID> Corners;
 		Corners.Reserve(static_cast<int32>(VertexCount));
@@ -198,8 +241,13 @@ namespace BcsLivingEditor
 			}
 			Corners.Add(Corner);
 		}
+		int32 Current = 0;
 		for (int32 Index = 0; Index + 2 < Indices.Num(); Index += 3)
 		{
+			while (Current + 1 < Groups.Num() && Index >= Ends[Current])
+			{
+				++Current;
+			}
 			const uint32 A = Indices[Index];
 			const uint32 B = Indices[Index + 1];
 			const uint32 C = Indices[Index + 2];
@@ -208,7 +256,7 @@ namespace BcsLivingEditor
 				continue;
 			}
 			const FVertexInstanceID Triangle[3] = { Corners[static_cast<int32>(A)], Corners[static_cast<int32>(B)], Corners[static_cast<int32>(C)] };
-			Description.CreateTriangle(Group, MakeArrayView(Triangle, 3));
+			Description.CreateTriangle(Groups[Current], MakeArrayView(Triangle, 3));
 		}
 		return true;
 	}
@@ -240,7 +288,7 @@ TArray<FString> UBcsLivingWorldEditorLibrary::BuildModels(const TArray<FString>&
 		}
 		const FName Slot(TEXT("Surface"));
 		FMeshDescription Description;
-		if (!BcsLivingEditor::Describe(*Entry, Description, Slot))
+		if (!BcsLivingEditor::Describe(BcsLivingEditor::Models, *Entry, Description, BcsLivingEditor::ReadSections(*Entry, Slot)))
 		{
 			UE_LOG(LogBcsLivingWorldEditor, Warning, TEXT("Model %s does not fit the file."), *Name);
 			continue;
@@ -271,6 +319,70 @@ TArray<FString> UBcsLivingWorldEditorLibrary::BuildModels(const TArray<FString>&
 			BcsLivingEditor::SetOption(Mesh, TEXT("NaniteSettings"), TEXT("bPreserveArea"), TEXT("True"));
 			BcsLivingEditor::SetOption(Mesh, TEXT("NaniteSettings"), TEXT("ShapePreservation"), TEXT("PreserveArea"));
 		}
+		Mesh->CreateMeshDescription(0, MoveTemp(Description));
+		Mesh->CommitMeshDescription(0);
+		Mesh->SetLightMapCoordinateIndex(0);
+		Mesh->MarkPackageDirty();
+		Meshes.Add(Mesh);
+		Result.Add(Mesh->GetPathName());
+	}
+	if (Meshes.Num() > 0)
+	{
+		UStaticMesh::BatchBuild(Meshes, true);
+	}
+	return Result;
+}
+
+TArray<FString> UBcsLivingWorldEditorLibrary::BuildKitModules(const FString& File, const FString& Folder, const TMap<FString, UMaterialInterface*>& Materials)
+{
+	BcsLivingEditor::FPackedFile Kit;
+	Kit.Read(File, "BCSLW001", TEXT("meshes"), TEXT("Please hand the kit over from Blender again."));
+	TArray<FString> Result;
+	TArray<UStaticMesh*> Meshes;
+	for (const TSharedPtr<FJsonObject>& Entry : Kit.Entries)
+	{
+		const FString Name = Entry->GetStringField(TEXT("name"));
+		const TArray<BcsLivingEditor::FSection> Sections = BcsLivingEditor::ReadSections(*Entry, FName(TEXT("BCS_Surface")));
+		FMeshDescription Description;
+		if (!BcsLivingEditor::Describe(Kit, *Entry, Description, Sections))
+		{
+			UE_LOG(LogBcsLivingWorldEditor, Warning, TEXT("Module %s does not fit the file."), *Name);
+			continue;
+		}
+		UStaticMesh* Mesh = BcsLivingEditor::FindOrCreate<UStaticMesh>(Folder, Name);
+		TArray<FStaticMaterial> Slots;
+		bool bOwnMaterials = false;
+		for (const BcsLivingEditor::FSection& Section : Sections)
+		{
+			const FString SlotName = Section.Slot.ToString();
+			bOwnMaterials |= SlotName != TEXT("BCS_Surface");
+			// What somebody has chosen on the mesh stays
+			UMaterialInterface* Material = nullptr;
+			for (const FStaticMaterial& Known : Mesh->GetStaticMaterials())
+			{
+				if (Known.MaterialSlotName == Section.Slot)
+				{
+					Material = Known.MaterialInterface;
+				}
+			}
+			if (!Material)
+			{
+				Material = Materials.FindRef(SlotName);
+			}
+			Slots.Add(FStaticMaterial(Material, Section.Slot, Section.Slot));
+		}
+		Mesh->SetStaticMaterials(Slots);
+		Mesh->SetNumSourceModels(1);
+		FMeshBuildSettings& Settings = Mesh->GetSourceModel(0).BuildSettings;
+		Settings.bRecomputeNormals = false;
+		// The surfaces of the game calculate in world space, only own normal maps need the direction of the coordinates
+		Settings.bRecomputeTangents = bOwnMaterials;
+		Settings.bUseMikkTSpace = bOwnMaterials;
+		Settings.bGenerateLightmapUVs = false;
+		Settings.bRemoveDegenerates = true;
+		Settings.bUseFullPrecisionUVs = true;
+		Settings.DistanceFieldResolutionScale = 1.f;
+		BcsLivingEditor::SetOption(Mesh, TEXT("NaniteSettings"), TEXT("bEnabled"), TEXT("True"));
 		Mesh->CreateMeshDescription(0, MoveTemp(Description));
 		Mesh->CommitMeshDescription(0);
 		Mesh->SetLightMapCoordinateIndex(0);

@@ -1,0 +1,108 @@
+/**
+ * Eigene Gebäude-Module: Blender-Plugin (blender/bcs_building_kit), Hausbau im Spiel (HouseLayout.h) und das Einlesen in
+ * Unreal (kits.py) müssen dieselben Regeln benutzen. Alles ohne Unreal, mit echtem Blender nur, wenn Python bpy kennt.
+ */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { KIND } from '../living-world/mesh.mjs';
+import { addonEntries, blenderPlaces, newestFirst } from '../lib/blender.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const addon = join(root, 'blender', 'bcs_building_kit');
+const plugin = join(root, 'plugin', 'BcsLivingWorld');
+const runtime = join(plugin, 'Source', 'BcsLivingWorld', 'Public');
+const python = join(plugin, 'Content', 'Python', 'bcs_living_world');
+const rules = JSON.parse(readFileSync(join(addon, 'rules.json'), 'utf8'));
+const work = mkdtempSync(join(tmpdir(), 'bcs-kit-'));
+after(() => rmSync(work, { recursive: true, force: true }));
+
+const works = (command, ...args) => spawnSync(command, args).status === 0;
+const cxx = [process.env.CXX, 'g++', 'clang++'].filter(Boolean).find((c) => works(c, '--version'));
+const python3 = ['python3', 'python'].find((c) => works(c, '--version'));
+const withBlender = [process.env.BCS_BPY, python3].filter(Boolean).find((c) => works(c, '-c', 'import bpy'));
+const lines = (text) => text.trim().split(/\r?\n/);
+
+test('Häuser aus eigenen Modulen: Orte im Spiel halten die Grenzen des Bausatzes ein, Vorschau in Blender baut dasselbe Haus', { skip: cxx ? false : 'kein C++-Compiler' }, (t) => {
+  const binary = join(work, process.platform === 'win32' ? 'kit.exe' : 'kit');
+  const built = spawnSync(cxx, ['-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-Wshadow', '-Wno-unknown-warning-option', '-I', runtime, join(here, 'building-kit.cpp'), '-o', binary], { encoding: 'utf8' });
+  assert.equal(built.status, 0, built.stderr);
+  const towns = spawnSync(binary, { encoding: 'utf8' });
+  assert.equal(towns.status, 0, towns.stdout + towns.stderr);
+  if (!python3) return t.diagnostic('kein Python, Vergleich mit Blender fällt aus');
+  const big = { encoding: 'utf8', maxBuffer: 1 << 26 };
+  const game = lines(spawnSync(binary, ['houses'], big).stdout);
+  const blender = spawnSync(python3, [join(here, 'building-kit-layout.py'), addon], big);
+  assert.equal(blender.status, 0, blender.stderr);
+  const preview = lines(blender.stdout);
+  assert.equal(preview.length, game.length);
+  // -0.000 ist je nach Compiler 0.000
+  const plain = (line) => line.replace(/-0\.000/g, '0.000');
+  game.forEach((line, i) => assert.equal(plain(preview[i]), plain(line), `Zeile ${i + 1}`));
+});
+
+test('Regionen, Gebäudearten und Oberflächen heißen in Blender, im Spiel und beim Einlesen gleich', () => {
+  const header = readFileSync(join(runtime, 'BcsBuildingKit.h'), 'utf8');
+  const values = (name) => [...header.match(new RegExp(`enum class ${name}[^{]*\\{([^}]*)\\}`))[1].matchAll(/^\s*(\w+) UMETA/gm)].map((m) => m[1]);
+  assert.deepEqual(rules.regions.map((r) => r.id), values('EBcsTownStyle'));
+  assert.deepEqual(rules.kinds.map((k) => k.id), values('EBcsBuildingKind'));
+  for (const surface of rules.surfaces) assert.equal(KIND[surface.id], surface.kind, surface.id);
+  const kits = readFileSync(join(python, 'kits.py'), 'utf8');
+  for (const { id } of [...rules.regions, ...rules.kinds]) assert.match(kits, new RegExp(`'${id}': '${id.toUpperCase()}'`));
+  const format = Number(kits.match(/^FORMAT = (\d+)/m)[1]);
+  assert.equal(Number(readFileSync(join(addon, 'export.py'), 'utf8').match(/^FORMAT = (\d+)/m)[1]), format);
+  assert.equal(rules.format, format);
+  // Was kits.py an das Material gibt, kennt M_LW_Module
+  const module = readFileSync(join(python, 'materials.py'), 'utf8').match(/def module\(g\):[\s\S]*?\ndef /)[0];
+  for (const name of ['Color', 'Roughness', 'Metallic', 'Emission']) assert.match(module, new RegExp(`mixed\\('${name}'`));
+  assert.match(module, /sample\('NormalMap'/);
+});
+
+test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Übergabe und nie während Play', (t) => {
+  if (!python3) return t.skip('kein Python');
+  const project = join(work, 'project');
+  const kit = join(project, 'BuildingKits', 'Probe');
+  mkdirSync(join(kit, 'textures'), { recursive: true });
+  const modules = ['Door_A', 'Wall_A', 'Window_A'];
+  const text = Buffer.from(JSON.stringify({ meshes: modules.map((name) => ({ name })) }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(text.length);
+  writeFileSync(join(kit, 'modules.bin'), Buffer.concat([Buffer.from('BCSLW001'), length, text]));
+  writeFileSync(join(kit, 'textures', 'Putz.png'), 'png');
+  writeFileSync(join(kit, 'kit.json'), JSON.stringify({
+    format: 1, name: 'Probe', modules, width: 300, height: 340, flat: false, share: 1, wide: [2, 5], deep: [2, 4], floors: [2, 5], regions: ['North'], kinds: ['Warehouse'], towns: ['Hamburg'],
+    materials: [{ name: 'M_Putz', color: [1, 0.5, 0.2], roughness: 0.25, metallic: 0, emission: [0, 0, 0], textures: { color: 'Putz.png', normal: 'Putz.png' } }],
+  }));
+  const { stdout, stderr } = spawnSync(python3, [join(here, 'building-kit-import.py'), python, project], { encoding: 'utf8' });
+  assert.match(stdout, /BCS_OK/, stderr);
+});
+
+test('pnpm blender: findet Blender unter Windows und macOS, das Plugin ist vollständig', () => {
+  assert.deepEqual(newestFirst(['Blender 4.2', 'Blender 5.1', 'Blender 4.10']), ['Blender 5.1', 'Blender 4.10', 'Blender 4.2']);
+  const folder = join(work, 'Programme');
+  for (const version of ['Blender 4.2', 'Blender 5.1']) mkdirSync(join(folder, 'Blender Foundation', version), { recursive: true });
+  assert.equal(blenderPlaces({ platform: 'win32', env: { ProgramFiles: folder } })[0], join(folder, 'Blender Foundation', 'Blender 5.1', 'blender.exe'));
+  mkdirSync(join(work, 'Applications', 'Blender.app'), { recursive: true });
+  assert.ok(blenderPlaces({ platform: 'darwin', env: {}, home: work }).includes(join(work, 'Applications', 'Blender.app', 'Contents', 'MacOS', 'Blender')));
+  const entries = addonEntries(addon, 'C:\\Unreal\\ShipTest');
+  const names = entries.map((e) => e.path);
+  for (const file of readdirSync(addon).filter((f) => /\.(py|toml)$/.test(f))) assert.ok(names.includes(file), file);
+  assert.ok(names.includes('rules.json') && !names.some((n) => n.includes('__pycache__')));
+  assert.equal(JSON.parse(entries.at(-1).content).project, 'C:\\Unreal\\ShipTest');
+  // Blender nimmt ein Plugin nur mit kurzen Texten ohne Punkt am Ende an
+  const manifest = readFileSync(join(addon, 'blender_manifest.toml'), 'utf8');
+  for (const key of ['tagline', 'files']) {
+    const text = manifest.match(new RegExp(`^${key} = "(.*)"$`, 'm'))[1];
+    assert.ok(text.length <= 64 && /[\p{L}\d)]$/u.test(text), text);
+  }
+});
+
+test('In echtem Blender: Beispiel, Prüfung und Übergabe', { skip: withBlender ? false : 'Python kennt bpy nicht (BCS_BPY=<python mit bpy>)' }, () => {
+  const { stdout, stderr } = spawnSync(withBlender, [join(here, 'building-kit-blender.py'), join(work, 'blender')], { encoding: 'utf8' });
+  assert.match(stdout, /BCS_OK/, stdout + stderr);
+});

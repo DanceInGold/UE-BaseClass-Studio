@@ -1,15 +1,16 @@
 """Waits until the editor is ready, then builds what is new. Adds the entry to the Tools menu."""
 import unreal
 
-from . import build, watch
+from . import build, kits, watch
 
 _handle = None
 _ticks = 0
 _watch = None
+_kits = None
 
 
 def _tick(_delta):
-    global _handle, _ticks, _watch
+    global _handle, _ticks, _watch, _kits
     _ticks += 1
     if _ticks < 20 or unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
         return
@@ -25,6 +26,20 @@ def _tick(_delta):
         build.run(force=False)
     except Exception as error:
         unreal.log_error('BCS Living World: {}'.format(error))
+    # After the build, because the kits need its materials
+    _kits = kits.Watch()
+    unreal.register_slate_post_tick_callback(_look_for_kits)
+
+
+def _look_for_kits(delta):
+    global _kits
+    if not _kits:
+        return
+    try:
+        _kits.tick(delta)
+    except Exception as error:
+        _kits = None
+        unreal.log_warning('BCS building kits: does not look for new kits any more ({})'.format(error))
 
 
 def _look(delta):
@@ -54,6 +69,11 @@ def _menu():
     place.set_tool_tip('Wählt den Actor der lebendigen Welt aus. Fehlt er noch, kommt er ins Level. In den Details hat jedes System seine Werte, mit dem Level werden sie gespeichert.')
     place.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, '', 'from bcs_living_world import place; place.find_or_place()')
     tools.add_menu_entry('BcsLivingWorld', place)
+    again = unreal.ToolMenuEntry(name='BcsBuildingKits', type=unreal.MultiBlockType.MENU_ENTRY)
+    again.set_label('Gebäude-Bausätze aus Blender neu einlesen')
+    again.set_tool_tip('Liest alle Bausätze im Ordner BuildingKits des Projekts noch einmal ein. Neue kommen sonst von allein.')
+    again.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, '', 'from bcs_living_world import kits; kits.run(force=True)')
+    tools.add_menu_entry('BcsLivingWorld', again)
     menus.refresh_all_widgets()
 
 

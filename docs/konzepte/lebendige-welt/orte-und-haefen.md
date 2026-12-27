@@ -199,14 +199,15 @@ Zonen, Aufträge und eigene Klassen bestellen einen Ort oder halten eine Fläche
 flowchart LR
     ZONE[Zone mit Typ,<br/>z. B. Hafen] -->|BuildTown| ORTE[Orte und Häfen]
     BASIS[Eigene Basis,<br/>Auftrag] -->|KeepFree| ORTE
-    MODUL[Eigene Gebäude-Module,<br/>z. B. aus Blender] -->|SetOwnPart<br/>oder Eigene Teile| ORTE
+    MODUL[Bausatz<br/>aus Blender] -->|/Game/BuildingKits| ORTE
+    BAUPLATZ[Bauplatz<br/>einer Zone] -->|PlaceBuilding| ORTE
     ORTE -->|belegter Platz| WALD[Wälder]
     ORTE -->|Häuser und Boote| BILD[Küste im Bild]
 
     classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class ZONE,BASIS,MODUL e
+    class ZONE,BASIS,MODUL,BAUPLATZ e
     class ORTE s
     class WALD,BILD a
 ```
@@ -215,12 +216,17 @@ flowchart LR
 |---|---|
 | `BuildTown(Source, Order)` | Ort mit Name, Lage, Einwohnern, Baustil und Hafen. Er sucht sich das nächste Ufer, bis 7 km um die Lage |
 | `RemoveTown(Source)` | Nimmt diesen Ort wieder weg |
+| `PlaceBuilding(Source, Order)`, `RemoveBuilding(Source)` | Ein einzelnes Haus an einem festen Platz, aus einem Bausatz oder den eingebauten Teilen |
+| `GetBuildingHalfSize(Source, Order)` | Halbe Fläche dieses Hauses in cm, um vorher einen Platz zu suchen |
+| `GetBuildingKits()`, `ReloadBuildingKits()` | Die eigenen Bausätze, neu einlesen |
 | `KeepFree(Source, Location, Radius)` | In diesem Kreis stehen weder Häuser noch Bäume, was dort stand, wird neu geplant |
 | `ReleaseArea(Source)` | Gibt die Fläche wieder frei |
 | `SetOwnPart(Part, Mesh)` | Eigenes Modell für ein Teil. Ohne Modell kommt das eingebaute zurück |
 | `GetTownCount()`, `GetHouseCount()` | Was gerade in der Nähe steht |
 
 ### Eigene Gebäude-Module
+
+Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur ein eingebautes Teil austauschen geht auch direkt:
 
 | Schritt | Was zu tun ist |
 |---|---|
@@ -240,6 +246,8 @@ Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und S
 | `bcs.Towns.Build <Einwohner> <Stil 0-8> <Hafen 0\|1>` | Probeort an der Küste beim Schiff, ohne Zahlen verschwindet er |
 | `bcs.Towns.Free <Meter>` | Fläche rund um das Schiff frei halten, 0 beendet es |
 | `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
+| `bcs.Towns.Kits` | Eigene Bausätze neu einlesen, mit Modulen und Problemen |
+| `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-2]` | Ein Probehaus vor der Kamera, ohne Angaben verschwindet es |
 | `bcs.Towns.Set HarbourDepth 20` | Häfen 20 m tief. `bcs.LivingWorld.List` nennt bei jedem Ort Tiefe und Rinne, `bcs.WorldSystem.Debug 1` zeigt sie blau |
 | `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |
 | `bcs.Towns.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |

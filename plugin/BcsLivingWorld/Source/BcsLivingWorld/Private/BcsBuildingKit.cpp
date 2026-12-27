@@ -1,0 +1,97 @@
+#include "BcsBuildingKit.h"
+
+#include "BcsLivingWorldLog.h"
+#include "Engine/StaticMesh.h"
+
+BcsLiving::FKitRules UBcsBuildingKit::MakeRules() const
+{
+	BcsLiving::FKitRules Rules;
+	Rules.Name = TCHAR_TO_UTF8(*GetName());
+	Rules.Width = FMath::Clamp(ModuleWidth, 50.0, 2000.0);
+	Rules.Height = FMath::Clamp(FloorHeight, 50.0, 2000.0);
+	Rules.bFlat = bFlatRoof;
+	Rules.Share = Share;
+	Rules.MinWide = FMath::Clamp(Wide.X, 1, 40);
+	Rules.MaxWide = FMath::Clamp(Wide.Y, Rules.MinWide, 40);
+	Rules.MinDeep = FMath::Clamp(Deep.X, 1, 40);
+	Rules.MaxDeep = FMath::Clamp(Deep.Y, Rules.MinDeep, 40);
+	Rules.MinFloors = FMath::Clamp(Floors.X, 1, 40);
+	Rules.MaxFloors = FMath::Clamp(Floors.Y, Rules.MinFloors, 40);
+	if (Regions.Num() > 0)
+	{
+		Rules.Styles = 0;
+		for (const EBcsTownStyle Region : Regions)
+		{
+			Rules.Styles |= 1u << static_cast<unsigned>(Region);
+		}
+	}
+	if (Kinds.Num() > 0)
+	{
+		Rules.Kinds = 0;
+		for (const EBcsBuildingKind Kind : Kinds)
+		{
+			Rules.Kinds |= 1u << static_cast<unsigned>(Kind);
+		}
+	}
+	for (int32 Index = 0; Index < BcsLiving::SlotCount; ++Index)
+	{
+		const FString Slot(ANSI_TO_TCHAR(BcsLiving::SlotName(static_cast<BcsLiving::ESlot>(Index))));
+		std::vector<std::string>& List = Rules.Modules[static_cast<size_t>(Index)];
+		for (const TPair<FName, TObjectPtr<UStaticMesh>>& Module : Modules)
+		{
+			const FString Name = Module.Key.ToString();
+			if (Module.Value && (Name == Slot || Name.StartsWith(Slot + TEXT("_"))))
+			{
+				List.push_back(TCHAR_TO_UTF8(*Name));
+			}
+		}
+		// The order of a map is not fixed, the houses shall be
+		std::sort(List.begin(), List.end());
+	}
+	return Rules;
+}
+
+bool UBcsBuildingKit::FitsTown(const FString& TownName) const
+{
+	return Towns.Num() == 0 || Towns.ContainsByPredicate([&TownName](const FString& Known) { return Known.Equals(TownName, ESearchCase::IgnoreCase); });
+}
+
+TArray<FString> UBcsBuildingKit::FindProblems() const
+{
+	TArray<FString> Problems;
+	const BcsLiving::FKitRules Rules = MakeRules();
+	for (const BcsLiving::ESlot Slot : { BcsLiving::ESlot::Wall, BcsLiving::ESlot::Window, BcsLiving::ESlot::Door })
+	{
+		if (!Rules.Has(Slot))
+		{
+			Problems.Add(FString::Printf(TEXT("%s is missing"), ANSI_TO_TCHAR(BcsLiving::SlotName(Slot))));
+		}
+	}
+	if (Problems.Num() == 0 && BcsLiving::SizeHouse(Rules, 0.0, 0.0, 1, false, 0).Deep == 0)
+	{
+		Problems.Add(Rules.bFlat ? TEXT("Flat is missing") : TEXT("no depth has both Roof and RoofEnd"));
+	}
+	return Problems;
+}
+
+void UBcsBuildingKit::LogKit() const
+{
+#if !UE_BUILD_SHIPPING
+	const BcsLiving::FKitRules Rules = MakeRules();
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules of %.0f x %.0f cm, houses %d-%d wide, %d-%d deep, %d-%d floors, share %.2f"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.MinWide, Rules.MaxWide, Rules.MinDeep, Rules.MaxDeep, Rules.MinFloors, Rules.MaxFloors, Rules.Share);
+	for (int32 Index = 0; Index < BcsLiving::SlotCount; ++Index)
+	{
+		for (const std::string& Module : Rules.Modules[static_cast<size_t>(Index)])
+		{
+			const FName Name(*FString(UTF8_TO_TCHAR(Module.c_str())));
+			const TObjectPtr<UStaticMesh>* Mesh = Modules.Find(Name);
+			const FVector Size = Mesh && *Mesh ? (*Mesh)->GetBounds().BoxExtent * 2.0 : FVector::ZeroVector;
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-16s %.0f x %.0f x %.0f cm"), *Name.ToString(), Size.X, Size.Y, Size.Z);
+		}
+	}
+	for (const FString& Problem : FindProblems())
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("  no house can be built: %s"), *Problem);
+	}
+#endif
+}

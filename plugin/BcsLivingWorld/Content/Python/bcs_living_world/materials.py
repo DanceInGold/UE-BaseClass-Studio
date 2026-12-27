@@ -249,6 +249,34 @@ def building(g):
     g.out(made['Shade'], 'MP_AMBIENT_OCCLUSION')
 
 
+def module(g):
+    """Own materials of the building kits from Blender. kits.py makes an instance for each and fills the values in."""
+    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True)
+    samplers = unreal.MaterialSamplerType
+
+    def sample(name, asset, sampler):
+        node = g.node('TextureSampleParameter2D', parameter_name=name)
+        g.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset(asset))
+        g.setp(node, 'sampler_type', sampler)
+        g.wire(g.uv(0), node, ['UVs', 'Coordinates', ''])
+        return node
+
+    def mixed(name, value, size, asset, sampler):
+        """The number, or the texture if the instance has one."""
+        node = g.node('LinearInterpolate')
+        g.wire(value, node, 'A')
+        g.wire(Pin(sample(name + 'Map', asset, sampler), 'RGB' if size == 3 else 'R', size), node, 'B')
+        g.wire(g.scalar('Use' + name + 'Map'), node, 'Alpha')
+        return Pin(node, '', size)
+
+    colors, numbers = '/Engine/EngineResources/DefaultTexture', g.textures + '/T_LW_Foam'
+    g.out(mixed('Color', g.vector('Color', (0.5, 0.5, 0.5, 1.0), 3), 3, colors, samplers.SAMPLERTYPE_COLOR), 'MP_BASE_COLOR')
+    g.out(mixed('Roughness', g.scalar('Roughness', 0.7), 1, numbers, samplers.SAMPLERTYPE_LINEAR_COLOR), 'MP_ROUGHNESS')
+    g.out(mixed('Metallic', g.scalar('Metallic'), 1, numbers, samplers.SAMPLERTYPE_LINEAR_COLOR), 'MP_METALLIC')
+    g.out(mixed('Emission', g.vector('Emission', size=3), 3, colors, samplers.SAMPLERTYPE_COLOR), 'MP_EMISSIVE_COLOR')
+    g.out(Pin(sample('NormalMap', '/Engine/EngineMaterials/DefaultNormal', samplers.SAMPLERTYPE_NORMAL), 'RGB', 3), 'MP_NORMAL')
+
+
 def foliage(g):
     g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False, two_sided=True,
                shading_model=_enum('MaterialShadingModel', 'MSM_TWO_SIDED_FOLIAGE'))
@@ -521,7 +549,7 @@ def bolt(g):
 
 
 MAKERS = [
-    ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
+    ('M_LW_Building', building), ('M_LW_Module', module), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
     ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_BowWave', bow_wave), ('M_LW_BowSpray', bow_spray), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 

@@ -27,6 +27,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/LargeWorldRenderPosition.h"
@@ -792,6 +793,18 @@ UInstancedStaticMeshComponent* ABcsLivingWorldActor::AddInstances(const FString&
 	if (!OwnMesh)
 	{
 		Component->SetMaterial(0, Material);
+	}
+	else
+	{
+		// Built-in surfaces of own modules: light in the windows, rain and snow come through this one
+		const UMaterialInterface* Usual = Material->GetMaterial();
+		for (int32 Index = 0; Index < OwnMesh->GetStaticMaterials().Num(); ++Index)
+		{
+			if (Usual && OwnMesh->GetMaterial(Index) == Usual)
+			{
+				Component->SetMaterial(Index, Material);
+			}
+		}
 	}
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Component->SetGenerateOverlapEvents(false);

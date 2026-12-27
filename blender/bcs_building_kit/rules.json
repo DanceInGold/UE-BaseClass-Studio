@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "slots": [
+    { "id": "Wall", "label": "Wand", "group": "facade", "needed": true, "text": "Geschlossene Wand" },
+    { "id": "Window", "label": "Fenster", "group": "facade", "needed": true, "text": "Das häufigste Modul" },
+    { "id": "WindowB", "label": "Fenster, zweite Art", "group": "facade", "stand_in": "Window", "text": "Erker, Balkon oder Ladeluke, steht seltener" },
+    { "id": "Door", "label": "Tür", "group": "facade", "needed": true, "text": "Einmal je Haus, unten in der Mitte der Front" },
+    { "id": "Shop", "label": "Laden", "group": "facade", "stand_in": "GroundWindow", "text": "Unten an der Front von Geschäftshäusern" },
+    { "id": "GroundWall", "label": "Wand im Erdgeschoss", "group": "facade", "stand_in": "Wall", "text": "Nur wenn sie unten anders aussehen soll" },
+    { "id": "GroundWindow", "label": "Fenster im Erdgeschoss", "group": "facade", "stand_in": "Window", "text": "Nur wenn es unten anders aussehen soll" },
+    { "id": "Corner", "label": "Hausecke", "group": "corner", "text": "Auf jeder Ecke und jedem Stockwerk" },
+    { "id": "Foot", "label": "Sockel", "group": "foot", "text": "Unter dem Erdgeschoss, gleicht Hänge aus" },
+    { "id": "Roof2", "label": "Dach, 2 tief", "group": "roof", "deep": 2, "text": "Ein Stück Satteldach über die ganze Tiefe" },
+    { "id": "Roof3", "label": "Dach, 3 tief", "group": "roof", "deep": 3, "text": "Ein Stück Satteldach über die ganze Tiefe" },
+    { "id": "Roof4", "label": "Dach, 4 tief", "group": "roof", "deep": 4, "text": "Ein Stück Satteldach über die ganze Tiefe" },
+    { "id": "RoofEnd2", "label": "Giebel, 2 tief", "group": "roof_end", "deep": 2, "text": "Schließt das Dach an der Seite −Y, die andere Seite wird gedreht" },
+    { "id": "RoofEnd3", "label": "Giebel, 3 tief", "group": "roof_end", "deep": 3, "text": "Schließt das Dach an der Seite −Y, die andere Seite wird gedreht" },
+    { "id": "RoofEnd4", "label": "Giebel, 4 tief", "group": "roof_end", "deep": 4, "text": "Schließt das Dach an der Seite −Y, die andere Seite wird gedreht" },
+    { "id": "Flat", "label": "Flachdach", "group": "flat", "text": "Eine Platte je Feld, nur bei Flachdächern" },
+    { "id": "Edge", "label": "Dachrand", "group": "edge", "text": "Rand des Flachdachs entlang der Wand" },
+    { "id": "Top", "label": "Dachaufbau", "group": "top", "text": "Schornstein oder Ähnliches, auf 7 von 10 Häusern" }
+  ],
+  "regions": [
+    { "id": "North", "label": "Nordeuropa" },
+    { "id": "British", "label": "England" },
+    { "id": "Med", "label": "Mittelmeer" },
+    { "id": "Nordic", "label": "Skandinavien" },
+    { "id": "Asia", "label": "Ostasien" },
+    { "id": "Orient", "label": "Orient" },
+    { "id": "Tropic", "label": "Tropen" },
+    { "id": "America", "label": "Amerika" },
+    { "id": "Modern", "label": "Modern, Großstadt" }
+  ],
+  "kinds": [
+    { "id": "Home", "label": "Wohnhaus" },
+    { "id": "Shop", "label": "Geschäftshaus" },
+    { "id": "Warehouse", "label": "Speicher am Hafen" }
+  ],
+  "surfaces": [
+    { "id": "plaster", "label": "Putz", "kind": 0, "color": [0.76, 0.70, 0.58] },
+    { "id": "brick", "label": "Backstein", "kind": 1, "color": [0.36, 0.13, 0.08] },
+    { "id": "stone", "label": "Naturstein", "kind": 2, "color": [0.44, 0.40, 0.34] },
+    { "id": "planks", "label": "Holzbretter, gestrichen", "kind": 3, "color": [0.30, 0.10, 0.06] },
+    { "id": "beam", "label": "Dunkles Holz", "kind": 4, "color": [0.085, 0.052, 0.033] },
+    { "id": "glass", "label": "Fensterglas, nachts beleuchtet", "kind": 5, "color": [0.05, 0.08, 0.11], "fill": true },
+    { "id": "trim", "label": "Zierleiste", "kind": 6, "color": [0.66, 0.64, 0.59] },
+    { "id": "tile", "label": "Dachziegel", "kind": 7, "color": [0.42, 0.14, 0.07] },
+    { "id": "slate", "label": "Schiefer", "kind": 8, "color": [0.10, 0.11, 0.13] },
+    { "id": "metal", "label": "Blech", "kind": 9, "color": [0.45, 0.47, 0.48] },
+    { "id": "concrete", "label": "Beton", "kind": 10, "color": [0.45, 0.44, 0.42] },
+    { "id": "flat", "label": "Flachdach, Kies", "kind": 11, "color": [0.25, 0.25, 0.25] },
+    { "id": "door", "label": "Tür", "kind": 12, "color": [0.07, 0.12, 0.10], "fill": true },
+    { "id": "glazed", "label": "Glasierte Ziegel", "kind": 13, "color": [0.08, 0.20, 0.17] },
+    { "id": "paper", "label": "Papierfenster, nachts beleuchtet", "kind": 14, "color": [0.80, 0.76, 0.65], "fill": true },
+    { "id": "shutter", "label": "Lackiertes Holz", "kind": 18, "color": [0.05, 0.12, 0.12] },
+    { "id": "base", "label": "Sockelstein", "kind": 20, "color": [0.30, 0.28, 0.24] },
+    { "id": "white", "label": "Weiß gestrichen", "kind": 22, "color": [0.80, 0.80, 0.78] },
+    { "id": "dome", "label": "Kupfer, grün", "kind": 24, "color": [0.20, 0.42, 0.34] }
+  ],
+  "limits": {
+    "join_cm": 2,
+    "reach_cm": 1,
+    "triangles_warn": 3000,
+    "triangles_error": 20000,
+    "materials_warn": 3,
+    "materials_error": 6,
+    "kit_materials_warn": 8,
+    "kit_modules_warn": 40,
+    "texture_warn": 2048,
+    "texture_error": 4096
+  },
+  "town": { "people": 30000, "houses": 200 }
+}

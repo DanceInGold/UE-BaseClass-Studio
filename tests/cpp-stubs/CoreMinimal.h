@@ -49,6 +49,8 @@ struct FLogCategory {};
 inline FLogCategory LogTemp;
 #define DECLARE_LOG_CATEGORY_EXTERN(CategoryName, DefaultVerbosity, CompileTimeVerbosity) extern FLogCategory CategoryName
 #define DEFINE_LOG_CATEGORY(CategoryName) FLogCategory CategoryName
+#define TCHAR_TO_UTF8(Text) ""
+#define UTF8_TO_TCHAR(Text) TEXT("")
 #define ANSI_TO_TCHAR(Text) (static_cast<void>(static_cast<const char*>(Text)), TEXT(""))
 
 namespace ESearchCase
@@ -307,6 +309,12 @@ struct FRotationMatrix
 
 template <typename T> inline void Swap(T& A, T& B) { T Temp = A; A = B; B = Temp; }
 
+struct FIntPoint
+{
+	int32 X = 0, Y = 0;
+	FIntPoint() = default;
+	FIntPoint(int32 InX, int32 InY) : X(InX), Y(InY) {}
+};
 struct FVector2D
 {
 	double X = 0, Y = 0;

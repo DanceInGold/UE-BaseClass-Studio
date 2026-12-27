@@ -64,6 +64,7 @@ Das Spiel lädt Modelle, Materialien und FluidNinja erst zur Laufzeit über ihre
 [/Script/UnrealEd.ProjectPackagingSettings]
 +DirectoriesToAlwaysCook=(Path="/BcsLivingWorld/Generated")
 +DirectoriesToAlwaysCook=(Path="/Game/FluidNinjaLive")
++DirectoriesToAlwaysCook=(Path="/Game/BuildingKits")
 +DirectoriesToAlwaysStageAsUFS=(Path="WorldMap")
 ```
 
@@ -71,6 +72,7 @@ Das Spiel lädt Modelle, Materialien und FluidNinja erst zur Laufzeit über ihre
 |---|---|
 | **Development** | Behält F10, die Konsole und alle `bcs.`-Befehle. In *Shipping* fehlen sie |
 | Ohne FluidNinja | Die Zeile mit `FluidNinjaLive` weglassen |
+| Ohne [eigene Gebäude](lebendige-welt/eigene-gebaeude.md) | Die Zeile mit `BuildingKits` weglassen |
 | Nach `--remove` | Die Zeilen wieder löschen |
 
 ## Die Systeme

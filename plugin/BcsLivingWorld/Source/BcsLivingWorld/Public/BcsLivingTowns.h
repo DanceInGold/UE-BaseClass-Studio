@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Async/Future.h"
+#include "BcsBuildingKit.h"
 #include "BcsLivingSystem.h"
 #include "CoreMinimal.h"
 #include "LivingMath.h"
@@ -12,21 +13,6 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UStaticMeshComponent;
-
-/** How houses are built, in the order of TownPlanner.h. */
-UENUM(BlueprintType)
-enum class EBcsTownStyle : uint8
-{
-	North UMETA(DisplayName="Nordeuropa"),
-	British UMETA(DisplayName="England"),
-	Med UMETA(DisplayName="Mittelmeer"),
-	Nordic UMETA(DisplayName="Skandinavien"),
-	Asia UMETA(DisplayName="Ostasien"),
-	Orient UMETA(DisplayName="Orient"),
-	Tropic UMETA(DisplayName="Tropen"),
-	America UMETA(DisplayName="Amerika"),
-	Modern UMETA(DisplayName="Modern")
-};
 
 /** A town that somebody else asks for, e.g. a zone with a type or a mission. */
 USTRUCT(BlueprintType)
@@ -51,6 +37,45 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	/** With a quay and cranes, however small it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	bool bPort = false;
+};
+
+/** A single house on a fixed place, e.g. on a building plot of a zone. */
+USTRUCT(BlueprintType)
+struct BCSLIVINGWORLD_API FBcsBuildingOrder
+{
+	GENERATED_BODY()
+
+	/** Middle of the house. The height comes from the ground. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	FVector Location = FVector::ZeroVector;
+
+	/** Degrees, the front looks there. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	double Yaw = 0.0;
+
+	/** Name of the kit. None: one that fits style and kind, without one the built-in parts. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	FName Kit;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	EBcsTownStyle Style = EBcsTownStyle::North;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	EBcsBuildingKind Kind = EBcsBuildingKind::Home;
+
+	/** In modules, 0: random within the limits of the kit. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building", meta=(ClampMin="0", ClampMax="40"))
+	int32 Wide = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building", meta=(ClampMin="0", ClampMax="40"))
+	int32 Deep = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building", meta=(ClampMin="0", ClampMax="40"))
+	int32 Floors = 0;
+
+	/** Same number, same house. 0: from the name of the source. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	int32 Seed = 0;
 };
 
 /** A place of the settlement list. */
@@ -96,6 +121,9 @@ struct FBcsTown
 	/** What the world system knows the deep water of this harbour by. */
 	TArray<FName> DeepWater;
 	double NextCheck = 0.0;
+	/** Set for a single house. */
+	TSharedPtr<BcsLiving::FBuildingInput> Building;
+	FName BuildingKit;
 	/** Somebody has kept a place free or given it back, so the plan is made once more. */
 	bool bRenew = false;
 };
@@ -157,6 +185,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
 	void RemoveTown(FName Source);
 
+	/** Builds a single house that stays known until RemoveBuilding is called with the same source. Towns and trees make room. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
+	void PlaceBuilding(FName Source, const FBcsBuildingOrder& Order);
+
+	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
+	void RemoveBuilding(FName Source);
+
+	/** Half of the ground this order needs in cm, X into the depth and Y along the front. Ask before looking for a plot. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
+	FVector2D GetBuildingHalfSize(FName Source, const FBcsBuildingOrder& Order);
+
+	/** Own building kits that were found below /Game/BuildingKits. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
+	TArray<UBcsBuildingKit*> GetBuildingKits();
+
+	/** Reads the kits once more and builds the towns again. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
+	void ReloadBuildingKits();
+
 	/** Neither houses nor trees in this circle in cm, e.g. for a base that the player builds. Lasts until ReleaseArea is called with the same source. */
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
 	void KeepFree(FName Source, FVector Location, double Radius);
@@ -196,6 +243,8 @@ public:
 	void UpdateLights();
 	void LookSoon() { NextTowns = 0.0; }
 	void DrawTownsDebug() const;
+	/** For bcs.Towns.House: on the first land before the camera. */
+	void PlaceTestBuilding(FName Source, FBcsBuildingOrder Order);
 
 	// For the forests
 	TArray<TSharedPtr<BcsLiving::FTownPlan>> GetPlans() const;
@@ -214,7 +263,13 @@ private:
 		FVector Location = FVector::ZeroVector;
 		double Radius = 0.0;
 	};
+	struct FNamedBuilding
+	{
+		FName Source;
+		FBcsBuildingOrder Order;
+	};
 	TArray<FNamedOrder> Orders;
+	TArray<FNamedBuilding> BuildingOrders;
 	TArray<FNamedArea> FreeAreas;
 	TArray<FBcsSettlement> Settlements;
 	TArray<TSharedPtr<FBcsTown>> Towns;
@@ -236,7 +291,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> BuildingMaterial;
 
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBcsBuildingKit>> BuildingKits;
+	bool bKitsRead = false;
+
 	void LookAround();
+	void ReadBuildingKits();
+	UBcsBuildingKit* FindKit(FName Name) const;
+	/** Turns the wishes of an order into a house, and OutKit into the kit it is built from (nullptr: built-in parts). */
+	BcsLiving::FBuildingInput MakeBuilding(FName Source, const FBcsBuildingOrder& Order, UBcsBuildingKit*& OutKit);
+	/** False: the ground there is not known yet. */
+	bool PlanBuilding(FBcsTown& Town);
+	/** Sorts the parts of a finished plan by mesh. */
+	void PrepareSpawn(FBcsTown& Town);
+	/** Radius in cm around the middle of a single house. */
+	static double GetBuildingRadius(const BcsLiving::FBuildingInput& House, const UBcsBuildingKit* Kit);
 	void LoadSettlements();
 	void CollectTowns();
 	void StepTown(FBcsTown& Town);

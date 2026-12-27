@@ -1,0 +1,109 @@
+"""Uses the add-on in a real Blender: python with the module bpy, or blender --background --python-exit-code 1 --python <this file>.
+
+    python scripts/test/building-kit-blender.py [folder for the kit]
+"""
+import json
+import os
+import struct
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender'))
+import bpy  # noqa: E402
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+import bcs_building_kit  # noqa: E402
+from bcs_building_kit import checks  # noqa: E402
+
+bcs_building_kit.register()
+
+
+def problems():
+    found = checks.check(collection)
+    return [(problem.level, problem.obj.name if problem.obj else '', problem.text) for problem in found]
+
+
+def expect(ok, text):
+    if not ok:
+        raise AssertionError('{}\n{}'.format(text, '\n'.join(map(str, problems()))))
+    print('ok  ' + text)
+
+
+before = set(bpy.data.collections)
+bpy.ops.bcs.example()
+collection = next(c for c in bpy.data.collections if c not in before and any(o.bcs_module.slot != 'NONE' for o in c.all_objects))
+expect(len(bpy.data.collections['BCS Vorschau'].objects) > 30, 'the example builds a house')
+expect(problems() == [], 'the example has no problems')
+
+project = tempfile.mkdtemp(prefix='bcs-kit-') if len(sys.argv) < 2 or sys.argv[-1].endswith('.py') else sys.argv[-1]
+os.makedirs(project, exist_ok=True)
+open(os.path.join(project, 'Test.uproject'), 'w').write('{}')
+
+# An own material with a texture beside the surfaces of the game
+wall = next(o for o in collection.all_objects if o.bcs_module.slot == 'Wall')
+material = bpy.data.materials.new('Türkiser Putz')
+material.use_nodes = True
+main = next(node for node in material.node_tree.nodes if node.type == 'BSDF_PRINCIPLED')
+image = bpy.data.images.new('Putz Farbe', 8, 8)
+image.pixels[:] = [0.25, 0.5, 0.75, 1.0] * 64
+texture = material.node_tree.nodes.new('ShaderNodeTexImage')
+texture.image = image
+material.node_tree.links.new(texture.outputs['Color'], main.inputs['Base Color'])
+main.inputs['Roughness'].default_value = 0.25
+wall.data.uv_layers.new(name='UVMap') if not wall.data.uv_layers else None
+wall.data.materials.append(material)
+wall.data.polygons[0].material_index = len(wall.data.materials) - 1
+expect(bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}, 'the kit is handed over')
+folder = os.path.join(project, 'BuildingKits', next(iter(os.listdir(os.path.join(project, 'BuildingKits')))))
+kit = json.load(open(os.path.join(folder, 'kit.json'), encoding='utf-8'))
+own = kit['materials'][0]
+expect(own['name'] == 'M_Tuerkiser_Putz' and abs(own['roughness'] - 0.25) < 1e-6, 'the own material comes along')
+expect(open(os.path.join(folder, 'textures', own['textures']['color']), 'rb').read(8) == b'\x89PNG\r\n\x1a\n', 'its texture is a PNG')
+
+data = open(os.path.join(folder, 'modules.bin'), 'rb').read()
+length = struct.unpack('<I', data[8:12])[0]
+meshes = {mesh['name']: mesh for mesh in json.loads(data[12:12 + length])['meshes']}
+expect(data[:8] == b'BCSLW001' and sorted(meshes) == sorted(kit['modules']), 'modules.bin holds all modules')
+for mesh in meshes.values():
+    start = 12 + length + mesh['offset']
+    indices = struct.unpack_from('<{}I'.format(mesh['triangles'] * 3), data, start + mesh['vertices'] * 48)
+    assert max(indices) < mesh['vertices'] and sum(part['triangles'] for part in mesh['sections']) == mesh['triangles'], mesh['name']
+    # Every triangle looks where its normals look, otherwise the game would show the inside
+    corners = [struct.unpack_from('<6f', data, start + index * 48) for index in indices]
+    wrong = 0
+    for a, b, c in zip(corners[::3], corners[1::3], corners[2::3]):
+        u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+        cross = (v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0])
+        wrong += sum(cross[i] * (a[3 + i] + b[3 + i] + c[3 + i]) for i in range(3)) < 0.0
+    assert wrong == 0, '{}: {} triangles inside out'.format(mesh['name'], wrong)
+print('ok  all triangles point to their corners and outwards')
+expect([part['slot'] for part in meshes[wall.name if wall.name in meshes else 'Wall_A']['sections']] == ['BCS_Surface', 'M_Tuerkiser_Putz'], 'the wall has a section for each material')
+
+
+# What a beginner does wrong
+def broken(text, change, undo, word):
+    change()
+    bpy.context.view_layer.update()
+    found = problems()
+    undo()
+    bpy.context.view_layer.update()
+    assert any(word in problem[2] for problem in found), '{}: „{}“ not in {}'.format(text, word, found)
+    print('ok  found: {} ({})'.format(text, next(problem[2] for problem in found if word in problem[2])))
+
+
+base = len(problems())
+window = next(o for o in collection.all_objects if o.bcs_module.slot == 'Window')
+
+
+def scale(value):
+    window.scale = (1.0, value, 1.0)
+
+
+broken('a window that is too narrow', lambda: scale(0.8), lambda: scale(1.0), 'Lücke')
+door = next(o for o in collection.all_objects if o.bcs_module.slot == 'Door')
+broken('no door', lambda: setattr(door.bcs_module, 'slot', 'NONE'), lambda: setattr(door.bcs_module, 'slot', 'Door'), 'Tür')
+mesh = window.data
+broken('faces inside out', lambda: mesh.flip_normals(), lambda: mesh.flip_normals(), 'innen')
+expect(len(problems()) == base, 'everything is whole again')
+print('BCS_OK')
