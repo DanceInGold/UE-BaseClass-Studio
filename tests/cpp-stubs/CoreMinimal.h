@@ -382,6 +382,7 @@ struct FColor
 	static const FColor Cyan;
 	static const FColor Red;
 	static const FColor Green;
+	static const FColor Blue;
 	static const FColor Orange;
 	static const FColor White;
 	static const FColor Yellow;
@@ -392,6 +393,7 @@ inline const FColor FColor::Magenta;
 inline const FColor FColor::Cyan;
 inline const FColor FColor::Red;
 inline const FColor FColor::Green;
+inline const FColor FColor::Blue;
 inline const FColor FColor::Orange;
 inline const FColor FColor::White;
 inline const FColor FColor::Yellow;
