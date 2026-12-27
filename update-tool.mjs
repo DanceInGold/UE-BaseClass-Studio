@@ -14,12 +14,14 @@
  *   2. pnpm install
  *   3. pnpm build:packages
  *   4. pnpm build:plugin --install "<projekt>"   (Editor vorher schließen)
+ *      Liegt die lebendige Welt (Plugins/BcsLivingWorld) im Projekt, kommt auch ihr neuer Stand mit. Zum ersten Mal: --living-world
  *   5. Desktop-App neu bauen (pnpm desktop:build ohne Installer), damit neue Presets darin auftauchen.
  *      Braucht Rust (cargo). Fehlt es, wird der Schritt mit Hinweis übersprungen. Desktop-App vorher schließen.
- *   6. mit --build: pnpm unreal build "<projekt>"  (Projekt bauen)
+ *   6. mit --build: pnpm unreal build "<projekt>"  (Projekt bauen, schließt vorher den Editor)
  *   7. mit --start: pnpm unreal start "<projekt>"  (Editor öffnen)
  *
  *   node update-tool.mjs main "<projekt>" --build --start    alles bis zum offenen Editor
+ *   node update-tool.mjs --build --start                     dasselbe mit main und dem Projekt vom letzten Aufruf
  *
  * Argumente:
  *   branch    Branch auf GitHub, Standard: main
@@ -28,7 +30,7 @@
  *
  * Alles ab dem dritten Argument geht an build:plugin, z. B. --engine "<Ordner>", --skip-build oder --test.
  * Mit --no-plugin entfällt Schritt 4, mit --no-desktop Schritt 5. --build, --start und --no-desktop gehen nicht
- * an build:plugin.
+ * an build:plugin, ebenso --living-world (lebendige Welt dazunehmen) und --no-living-world (ihren Stand lassen, wie er ist).
  *
  * Fehlt diese Datei auf einem älteren Branch, erst "git switch main" ausführen und dann das Skript starten.
  */
@@ -70,9 +72,11 @@ const noPlugin = args.includes('--no-plugin');
 const noDesktop = args.includes('--no-desktop');
 const doBuild = args.includes('--build');
 const doStart = args.includes('--start');
+const wantsLivingWorld = args.includes('--living-world');
+const noLivingWorld = args.includes('--no-living-world');
 const positional = [];
 while (args.length && !args[0].startsWith('--') && positional.length < 2) positional.push(args.shift());
-const OWN = new Set(['--no-plugin', '--no-desktop', '--build', '--start']);
+const OWN = new Set(['--no-plugin', '--no-desktop', '--build', '--start', '--living-world', '--no-living-world']);
 const pluginArgs = args.filter((a) => !OWN.has(a));
 // --engine gilt auch für pnpm unreal.
 const engineAt = pluginArgs.indexOf('--engine');
@@ -92,7 +96,7 @@ if (!project && (doBuild || doStart)) fail('--build und --start brauchen ein Pro
 if (!project && !noPlugin) {
   fail('Kein Projekt angegeben. Beispiel:\n  node update-tool.mjs main "<Pfad>/ShipTest/ShipTest.uproject"');
 }
-if (project && (!noPlugin || doBuild || doStart)) {
+if (project && (!noPlugin || doBuild || doStart || wantsLivingWorld)) {
   project = resolve(project);
   if (!existsSync(project)) fail(`Projekt nicht gefunden: ${project}`);
 }
@@ -119,6 +123,8 @@ const after = git(['rev-parse', 'HEAD'], { capture: true, quiet: true });
 
 // ---- 2. bis 4. pnpm --------------------------------------------------------------------------------
 
+// Mit --build ist der Editor vorher zu: Er hält sonst die Dateien der Plugins fest.
+if (doBuild) run('Editor schließen', process.execPath, [join(root, 'scripts', 'unreal.mjs'), 'stop', project, ...engineArgs]);
 pnpm(['install']);
 pnpm(['build:packages']);
 if (!noPlugin) {
@@ -126,6 +132,13 @@ if (!noPlugin) {
   writeFileSync(memoryFile, `${JSON.stringify({ project }, null, 2)}\n`, 'utf8');
   // Direkt mit Node statt über pnpm, damit Pfade mit Leerzeichen unter Windows nicht an der Shell scheitern.
   run(`pnpm build:plugin --install "${project}"${pluginArgs.length ? ' ' + pluginArgs.join(' ') : ''}`, process.execPath, [join(root, 'scripts', 'build-plugin.mjs'), '--install', project, ...pluginArgs]);
+}
+const projectDir = project && (project.endsWith('.uproject') ? dirname(project) : project);
+const livingWorld = !noLivingWorld && (wantsLivingWorld || (!noPlugin && existsSync(join(projectDir, 'Plugins', 'BcsLivingWorld'))));
+if (livingWorld) {
+  if (!project) fail('--living-world braucht ein Projekt.');
+  // Nur kopieren, gebaut und gestartet wird unten zusammen mit allem anderen
+  run(`pnpm living-world "${project}" --copy-only`, process.execPath, [join(root, 'scripts', 'living-world.mjs'), project, '--copy-only']);
 }
 
 // ---- 5. Desktop-App ------------------------------------------------------------------------------
@@ -171,6 +184,7 @@ if (before === after) {
     console.log('Presets oder Generator haben sich geändert: Code neu erzeugen (App "In Projekt schreiben" oder pnpm bcs generate), dann das Projekt bauen.');
   }
 }
+if (livingWorld) console.log('Lebendige Welt aktualisiert: Neue Modelle und Materialien baut der Editor beim nächsten Start selbst.');
 if (desktop === 'gebaut') console.log('Desktop-App neu gebaut: "App öffnen" im Editor oder pnpm desktop startet sie mit den neuen Presets.');
 else if (desktop === 'übersprungen') console.log('Desktop-App nicht neu gebaut (Rust fehlt): Sie zeigt noch den alten Stand der Presets.');
 if (!doBuild) console.log(`Nächste Schritte: pnpm unreal all "${project ?? '<projekt>'}" (bauen und Editor öffnen), dann die App verbinden.`);

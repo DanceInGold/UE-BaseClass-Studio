@@ -1,10 +1,10 @@
-// FluidNinja LIVE, if the project has it: a water simulation around the ship, dense rain and mist over the water.
+// FluidNinja LIVE, if the project has it: a water simulation around the ship. Its rain belongs to the weather, see LivingNinjaRain.cpp.
 // It is a product of its own and not part of this plugin, so it is only found by path and its variables are only written by name.
-#include "BcsLivingWorldActor.h"
+#include "BcsLivingShipWater.h"
 
 #include "BcsLivingSea.h"
+#include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
-#include "CollisionQueryParams.h"
 #include "Components/MeshComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -98,9 +98,9 @@ namespace BcsLivingNinja
 	}
 }
 
-void ABcsLivingWorldActor::LoadNinja()
+void UBcsLivingShipWater::LoadNinja()
 {
-	if (!bUseFluidNinja || NinjaKind)
+	if (!bUseFluidNinja || bNoNinja || NinjaKind)
 	{
 		return;
 	}
@@ -108,11 +108,10 @@ void ABcsLivingWorldActor::LoadNinja()
 	if (!NinjaKind || !NinjaKind->IsChildOf(UNiagaraComponent::StaticClass()))
 	{
 		NinjaKind = nullptr;
-		bUseFluidNinja = false;
+		bNoNinja = true;
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("FluidNinja LIVE is not in this project, the sea does without its simulation."));
 		return;
 	}
-	NinjaDrops = LoadObject<UNiagaraSystem>(nullptr, *BcsLivingNinja::FullPath(TEXT("OutputNiagara/PassiveDecorSystems/NS_PASSIVE_Rain_Translucent")), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	NinjaLace = LoadObject<UTexture2D>(nullptr, *BcsLivingNinja::FullPath(TEXT("Textures/T_foam5")), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (NinjaLace)
 	{
@@ -120,20 +119,17 @@ void ABcsLivingWorldActor::LoadNinja()
 	}
 #if WITH_EDITORONLY_DATA
 	// The editor would compile them when they start, in the middle of the game
-	UNiagaraSystem* const Systems[] = { GetDefault<UNiagaraComponent>(NinjaKind)->GetAsset(), NinjaDrops };
-	for (UNiagaraSystem* System : Systems)
+	UNiagaraSystem* System = GetDefault<UNiagaraComponent>(NinjaKind)->GetAsset();
+	if (System && System->RequestCompile(false))
 	{
-		if (System && System->RequestCompile(false))
-		{
-			System->WaitForCompilationComplete(true, false);
-		}
+		System->WaitForCompilationComplete(true, false);
 	}
 #endif
 }
 
-void ABcsLivingWorldActor::StartNinja()
+void UBcsLivingShipWater::StartNinja()
 {
-	if (!bUseFluidNinja || NinjaSim || !Sea->GetMaterial() || !Ship.IsValid())
+	if (!bUseFluidNinja || bNoNinja || NinjaSim || !Sea->GetMaterial() || !Ship.IsValid())
 	{
 		return;
 	}
@@ -143,7 +139,7 @@ void ABcsLivingWorldActor::StartNinja()
 		return;
 	}
 	const int32 Resolutions[] = { 512, 768, 1024, 2048 };
-	const int32 Resolution = SimulationResolution > 0 ? SimulationResolution : Resolutions[FMath::Clamp(LivingQuality, 0, 3)];
+	const int32 Resolution = SimulationResolution > 0.5 ? FMath::Max(FMath::RoundToInt32(SimulationResolution), 64) : Resolutions[FMath::Clamp(LivingQuality, 0, 3)];
 	NinjaSize = SimulationSize > 0.0 ? SimulationSize : FMath::Clamp(ShipHalfLength * 0.07, 60.0, 400.0);
 	const auto Target = [this](const TCHAR* Name, ETextureRenderTargetFormat Format, int32 Size)
 	{
@@ -166,7 +162,7 @@ void ABcsLivingWorldActor::StartNinja()
 	BcsLivingNinja::TagHull(*Ship, true);
 	NinjaShip = Ship;
 
-	UNiagaraComponent* Made = NewObject<UNiagaraComponent>(this, NinjaKind, NAME_None, RF_Transient);
+	UNiagaraComponent* Made = NewObject<UNiagaraComponent>(GetOwner(), NinjaKind, NAME_None, RF_Transient);
 	using namespace BcsLivingNinja;
 	for (const FSetting& Setting : Water)
 	{
@@ -177,11 +173,11 @@ void ABcsLivingWorldActor::StartNinja()
 	Write(*Made, TEXT("ExtentsXYZ"), FString::Printf(TEXT("(X=%.1f,Y=%.1f,Z=50.0)"), NinjaSize, NinjaSize));
 	if (!WriteObject(*Made, TEXT("RT_VelocityDensity"), NinjaFlow) || !WriteObject(*Made, TEXT("RT_PressureDivergence"), NinjaPress))
 	{
-		bUseFluidNinja = false;
+		bNoNinja = true;
 		return;
 	}
 	Made->SetMobility(EComponentMobility::Movable);
-	Made->SetupAttachment(SceneRoot);
+	Made->SetupAttachment(GetOwner()->GetRootComponent());
 	Made->SetWorldLocation(FVector(ShipLocation.X, ShipLocation.Y, SeaLevel));
 	Made->RegisterComponent();
 	for (UNiagaraDataInterface* Interface : Made->GetOverrideParameters().GetDataInterfaces())
@@ -197,23 +193,10 @@ void ABcsLivingWorldActor::StartNinja()
 	NinjaCenter = FVector(ShipLocation.X, ShipLocation.Y, SeaLevel);
 	Sea->GetMaterial()->SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
 	Sea->GetMaterial()->SetTextureParameterValue(TEXT("SimPress"), NinjaPress);
-	if (MistMaterial)
-	{
-		MistMaterial->SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
-	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("FluidNinja LIVE simulates %.0f m of water around the ship with %d cells."), NinjaSize, Resolution);
-
-	if (NinjaDrops)
-	{
-		NinjaRain = NewObject<UNiagaraComponent>(this, NAME_None, RF_Transient);
-		NinjaRain->SetupAttachment(SceneRoot);
-		NinjaRain->SetAsset(NinjaDrops);
-		NinjaRain->SetAutoActivate(false);
-		NinjaRain->RegisterComponent();
-	}
 }
 
-void ABcsLivingWorldActor::StopNinja()
+void UBcsLivingShipWater::StopNinja()
 {
 	if (NinjaSim)
 	{
@@ -226,28 +209,19 @@ void ABcsLivingWorldActor::StopNinja()
 			BcsLivingNinja::TagHull(*NinjaShip, false);
 		}
 	}
-	if (NinjaRain)
-	{
-		NinjaRain->DestroyComponent();
-		NinjaRain = nullptr;
-	}
 	if (Sea->GetMaterial())
 	{
 		Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(0.f, 0.f, 0.f, 0.f));
 		Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(0.f, 30.f, 0.f, 0.f));
 	}
-	if (MistMaterial)
-	{
-		MistMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(0.f, 0.f, 0.f, 0.f));
-	}
 	NinjaFlow = nullptr;
 	NinjaPress = nullptr;
 }
 
-void ABcsLivingWorldActor::UpdateNinja()
+void UBcsLivingShipWater::UpdateNinja()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	const bool bWanted = bUseFluidNinja && Sea->IsSeaVisible() && SimulationStrength > 0.f && LivingQuality > 0;
+	const bool bWanted = bUseFluidNinja && !bNoNinja && IsSystemOn() && Sea->IsSeaVisible() && SimulationStrength > 0.0 && LivingQuality > 0;
 	if (!bWanted)
 	{
 		if (NinjaSim)
@@ -300,62 +274,42 @@ void ABcsLivingWorldActor::UpdateNinja()
 		NinjaPush = HullPush;
 		BcsLivingNinja::Write(*NinjaSim, TEXT("VeloFromBrushMotion"), FString::Printf(TEXT("%.6f"), HullPush));
 	}
-	const FVector Rest = NinjaCenter - GetMaterialOrigin();
+	const FVector Rest = NinjaCenter - GetLivingWorld()->GetMaterialOrigin();
 	const double Side = NinjaSize * 100.0;
 	// A ship that lies still only rocks, there is not much to see
 	const double Strength = SimulationStrength * BcsLiving::Smooth(1.0, 4.0, Now - NinjaStart) * BcsLiving::Mix(0.3, 1.0, BcsLiving::Smooth(60.0, 350.0, ShipVelocity.Size2D()));
-	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
-	const double Push = FMath::Max(1.0, static_cast<double>(SimulationStrength));
-	if (MistMaterial)
-	{
-		// The same water moves the mist above it
-		MistMaterial->SetVectorParameterValue(TEXT("SimPlace"), FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0))));
-		MistMaterial->SetScalarParameterValue(TEXT("SimPush"), static_cast<float>(SimulationDrag * Push * 8.0));
-	}
+	NinjaPlace = FLinearColor(static_cast<float>(Rest.X), static_cast<float>(Rest.Y), static_cast<float>(1.0 / Side), static_cast<float>(FMath::Min(Strength, 1.0)));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimPlace"), NinjaPlace);
+	const double Push = FMath::Max(1.0, SimulationStrength);
 	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimLook"), FLinearColor(static_cast<float>(SimulationRise * Push), static_cast<float>(SimulationDrag * Push), 1.f, static_cast<float>(1.5 / FMath::Max(NinjaFlow->SizeX, 1))));
 	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimHeight"), FLinearColor(static_cast<float>(SimulationRise * Push), 40.f, 0.f, 0.f));
 	Sea->GetMaterial()->SetVectorParameterValue(TEXT("SimRise"), FLinearColor(static_cast<float>(SimulationSlope), 40.f, 0.f, 0.f));
+}
 
-	if (NinjaRain)
+void UBcsLivingShipWater::DrawFlow(UMaterialInstanceDynamic& Material) const
+{
+	Material.SetVectorParameterValue(TEXT("SimPlace"), NinjaSim ? NinjaPlace : FLinearColor(0.f, 0.f, 0.f, 0.f));
+	if (NinjaSim)
 	{
-		// Only in the open: this rain knows no roofs
-		const double Amount = CoverAbove() ? 0.0 : FMath::Max(0.0, Weather.Rain - 0.15) / 0.85 * NinjaRainAmount;
-		NinjaRain->SetWorldLocation(CameraLocation + CameraRotation.Vector() * 600.0);
-		if ((Amount > 0.01) != NinjaRain->IsActive())
-		{
-			NinjaRain->SetActive(Amount > 0.01);
-		}
-		if (Amount > 0.01)
-		{
-			const double Day = BcsLiving::Mix(0.02, 1.0, BcsLiving::Smooth(-10.0, 8.0, Sky.SunHeight));
-			NinjaRain->SetVariableFloat(TEXT("SpawnRate"), static_cast<float>(50000.0 * Amount));
-			NinjaRain->SetVariableVec3(TEXT("ParticleVelocity"), FVector(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection), 0.0) * Weather.Wind * 30.0 + FVector(0.0, 0.0, -120.0));
-			NinjaRain->SetVariableLinearColor(TEXT("ParticleInitColor"), FLinearColor(static_cast<float>(0.60 * Day), static_cast<float>(0.70 * Day), static_cast<float>(0.75 * Day), 0.45f));
-		}
+		Material.SetTextureParameterValue(TEXT("SimFlow"), NinjaFlow);
+		Material.SetScalarParameterValue(TEXT("SimPush"), static_cast<float>(SimulationDrag * FMath::Max(1.0, SimulationStrength) * 8.0));
 	}
 }
 
-void ABcsLivingWorldActor::SetSimulation(double Strength, double Slope, double Rise, double Drag)
+void UBcsLivingShipWater::SetSimulation(double Strength, double Slope, double Rise, double Drag)
 {
-	SimulationStrength = Strength >= 0.0 ? static_cast<float>(FMath::Min(Strength, 3.0)) : SimulationStrength;
+	SimulationStrength = Strength >= 0.0 ? FMath::Min(Strength, 3.0) : SimulationStrength;
 	SimulationSlope = Slope >= 0.0 ? Slope : SimulationSlope;
 	SimulationRise = Rise >= 0.0 ? Rise : SimulationRise;
 	SimulationDrag = Drag >= 0.0 ? Drag : SimulationDrag;
 }
 
-bool ABcsLivingWorldActor::CoverAbove() const
-{
-	FHitResult Hit;
-	FCollisionQueryParams Query(FName(TEXT("BcsLivingRain")), false, this);
-	return GetWorld()->LineTraceSingleByChannel(Hit, CameraLocation, CameraLocation + FVector(0.0, 0.0, 3000.0), ECC_Visibility, Query);
-}
-
-void ABcsLivingWorldActor::LogNinja() const
+void UBcsLivingShipWater::LogNinja() const
 {
 #if !UE_BUILD_SHIPPING
 	if (!NinjaSim)
 	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("  FluidNinja LIVE: %s"), bUseFluidNinja ? TEXT("waits") : TEXT("off or not in this project"));
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  FluidNinja LIVE: %s"), bUseFluidNinja && !bNoNinja ? TEXT("waits") : TEXT("off or not in this project"));
 		return;
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("  FluidNinja LIVE: %.0f m, center %s, ship %s"), NinjaSize, *NinjaCenter.ToString(), *ShipLocation.ToString());

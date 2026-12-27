@@ -62,13 +62,14 @@ Ein Feld aus Zellen fährt mit dem Schiff mit, jede Zelle kennt ihre Wasserhöhe
 |---|---|
 | Verdrängen | Am Bug drückt der Rumpf das Wasser hoch. Zum Heck hin lässt er es nach und nach zurück, an der Heckkante fehlt nur noch ein Zehntel |
 | Ausbreiten | Jede Zelle gibt ihre Höhe an die Nachbarn weiter, bis zu 45-mal pro Sekunde |
+| Brechen | In der Kurve türmt der Rumpf mehr Wasser auf. Was höher steht als bei gerader Fahrt, bricht und fällt zusammen |
 | Abklingen | Wellen verlieren langsam Kraft und laufen am Rand des Felds aus |
 | Spur | Hinter den Schrauben bleibt das Wasser glatt und voller Blasen |
 
 | Tempo | Höhe am Bug | Tiefste Stelle |
 |---|---|---|
 | 15 kn | 0,75 m | 0,2 m unter dem Spiegel |
-| 30 kn | 1,7 m | 0,4 m, in einer engen Kurve rund 1 m |
+| 30 kn | 1,7 m, in einer engen Kurve ebenso | 0,4 m, in einer engen Kurve rund 1 m |
 | breite Schiffe | höchstens 2 m | |
 | schmale Boote | höchstens ⅛ der Breite | |
 
@@ -155,19 +156,131 @@ Im Meer kommen zwei Dinge dazu, die kein Gedächtnis brauchen: ein Rand am Rumpf
 | Kein Kachelmuster | Zwei Bilder derselben Textur wechseln sich ab, eins davon gedreht |
 | Im Schiff | nie Schaum |
 
+## Einstellen
+
+Ein eigenes System: die Komponente **ShipWater** am `BcsLivingWorldActor`. *System › Eingeschaltet* schaltet nur Wellen, Schaum und Strömung des Schiffs. Der Rumpf bleibt auch dann aus dem Meer ausgeschnitten, sonst stünde Wasser im Schiff.
+
+| Wo | Was man sieht |
+|---|---|
+| App, links *Lebendige Welt*, oben *Schiff im Wasser* | Fahrendes Schiff mit vier Geschwindigkeiten, je drei Bilder zum Vergleichen, Höhe des Wassers am Rumpf in Metern |
+| Unreal, Details der Komponente | Deutsche Namen, beim Überfahren steht *Ändert sich mit* und *Bleibt gleich* |
+| Spiel, **F10** | Dieselben Regler, darunter gelb, warum ein Wert gerade nicht wirkt |
+
+**Schiffswellen** bei 20 Knoten:
+
+![Drei Bilder: Schiffswellen 0,4, 1 und 2](bilder/schiff-wellen.jpg)
+
+**Schaum am Rumpf:**
+
+![Drei Bilder: Schaum am Rumpf 0,1, 0,7 und 1,5](bilder/schiff-rumpfschaum.jpg)
+
+**Schaumspur:**
+
+![Drei Bilder: Schaumspur 0,4, 1 und 2](bilder/schiff-spur-staerke.jpg)
+
+**Dauer der Spur:**
+
+![Drei Bilder: Dauer der Spur 20, 80 und 200 Sekunden](bilder/schiff-spur-dauer.jpg)
+
+<details>
+<summary>Bilder zu den Feinheiten</summary>
+
+**Wellentäler:**
+
+![Drei Bilder: Wellentäler 0, 1 und 2,5](bilder/schiff-wellentaeler.jpg)
+
+**Meer zerreißt den Schaum** bei Regen auf offener See:
+
+![Drei Bilder: Meer zerreißt den Schaum 0, 1 und 2](bilder/schiff-schaum-zerreissen.jpg)
+
+</details>
+
+> Die Bilder zeigt die Vorschau der App. Schiffswellen und Alter des Schaums sind gerechnet wie im Plugin, Licht und Schaummuster sind einfacher als in Unreal.
+
+<!-- Werte shipWater: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Schiffswellen**<br/>`WakeStrength` | 1 (0 bis 3) | Wie hoch sich das Wasser am Bug und in den Wellen hinter dem Schiff aufrichtet. Mehr Fahrt macht sie zusätzlich höher. | Hohe Bugwellen brechen und werden weiß | Wellen vom Wind (Meer)<br/>Wie dein Schiff schwimmt, die Wellen sind nur zu sehen |
+| **Schaum am Rumpf**<br/>`ShipFoam` | 0,1 (0 bis 2) | Weißes Wasser, das der Bug zur Seite wirft. Es liegt neben dem Rumpf und ist nach etwa 10 Sekunden weg. | Der weiße Rand direkt am Rumpf | Schaumspur hinter dem Heck<br/>Schaumkronen auf den Wellen (Meer) |
+| **Schaumspur**<br/>`TrailFoam` | 2 (0 bis 2) | Das weiße Band, das die Schrauben hinter dem Heck lassen. | Nur wie dicht die Spur ist | Wie lang sie ist (Dauer der Spur)<br/>Schaum am Rumpf |
+| **Dauer der Spur**<br/>`TrailTime` | 80 s (5 bis 300) | So lange ist die Spur bei ruhigem Meer zu sehen. Je schneller das Schiff, desto länger wird sie dadurch. | Länge der Spur | Wie dicht sie am Heck ist<br/>Schaum am Rumpf |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Wellentäler**<br/>`WakeDepth` | 1 (0 bis 3) | Wie tief das Wasser neben dem Rumpf, hinter dem Heck und zwischen den Schiffswellen absinkt. Bei 0 sinkt es nie unter seinen Spiegel. | Nur die Täler der Schiffswellen | Höhe der Kämme (Schiffswellen)<br/>Wellen vom Wind (Meer) |
+| **Meer zerreißt den Schaum**<br/>`FoamTearing` | 1 (0 bis 2) | Wie stark Wellen, Wind und Regen Löcher in den Schaum reißen. 0 heißt immer wie bei ruhigem Meer. | Löcher und Fäden in Spur und Rumpfschaum<br/>Bei rauer See ist die Spur kürzer | Wie viel neuer Schaum entsteht<br/>Die Wellen selbst |
+| **Strömung mit FluidNinja**<br/>`bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt. Das Wasser am Rumpf wird unruhig, und Nebel weicht dem Schiff aus. | Kleine Wellen und Wirbel nah am Schiff<br/>Nebelschwaden auf dem Wasser<br/>Kostet Zeit auf der Grafikkarte | Schiffswellen und Schaum, die laufen auch ohne<br/>Dichter Regen von FluidNinja (Wetter) |
+| **Stärke der Strömung**<br/>`SimulationStrength` | 1 (0 bis 3) | Wie deutlich die Strömung von FluidNinja am Wasser zu sehen ist. | Unruhe am Rumpf<br/>Wie weit Nebel zur Seite geschoben wird | Schiffswellen und Schaum |
+| **Größe der Strömung**<br/>`SimulationSize` | 0 m (0 bis 1000) | Kantenlänge des Wassers, das FluidNinja rechnet. 0 heißt passend zum Schiff. Gilt ab dem nächsten Start der Simulation. | Größer reicht weiter, wird aber gröber | Schiffswellen und Schaum |
+| **Feinheit der Strömung**<br/>`SimulationResolution` | 0 (0 bis 4096) | Zellen je Kante. 0 heißt nach der Qualitätsstufe, 768 bis 2048. Gilt ab dem nächsten Start der Simulation. | Mehr ist feiner und kostet mehr Zeit auf der Grafikkarte | Schiffswellen und Schaum |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Schiffswellen | Das Schiff ist zu langsam, um Wellen zu machen. |
+| Schaum am Rumpf | Neuer Schaum entsteht erst in Fahrt. |
+| Schaumspur | Neuer Schaum entsteht erst in Fahrt. |
+| Dauer der Spur | Wirkt nicht, solange „Schaumspur“ auf 0 steht. |
+| Wellentäler | Das Schiff ist zu langsam, um Wellen zu machen. |
+| Meer zerreißt den Schaum | Bei so ruhigem Meer gibt es nichts, was den Schaum zerreißt. |
+| Strömung mit FluidNinja | Läuft gerade nicht: FluidNinja LIVE fehlt im Projekt, die Qualität ist niedrig oder es ist kein Schiff da. |
+| Stärke der Strömung | Wirkt nicht, weil FluidNinja gerade nicht läuft. |
+| Größe der Strömung | Wirkt nicht, weil FluidNinja gerade nicht läuft. |
+| Feinheit der Strömung | Wirkt nicht, weil FluidNinja gerade nicht läuft. |
+
+<!-- Ende Werte shipWater -->
+
+## Verbinden mit anderen Systemen
+
+```mermaid
+flowchart LR
+    SCHIFF[Schiff] -->|Ort, Tempo| WASSER[Schiff im Wasser]
+    MEER[Meer] -->|Wellen, Wind| WASSER
+    WETTER[Wetter] -->|Regen| WASSER
+    BUG[Bugwelle, eigener<br/>Blueprint] -->|SetBowPush| WASSER
+    WASSER -->|GetHull| BUG
+    WASSER -->|GetShipSpeed,<br/>GetBowPush| ANDERE[Klang, Gischt,<br/>eigene Klassen]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class SCHIFF,MEER,WETTER,BUG e
+    class WASSER s
+    class ANDERE a
+```
+
+| Funktion | Wofür |
+|---|---|
+| `SetBowPush(Source, Push)` | Zusätzliches Wasser am Bug, links und rechts getrennt: Höhe 0 bis 300 cm, Schaum 0 bis 1 |
+| `ClearBowPush(Source)` | Zusatz wieder wegnehmen |
+| `GetBowPush()` | Was gerade insgesamt dazukommt |
+| `GetShipSpeed()` | Tempo des Schiffs über dem Wasser in m/s |
+| `GetHull()` (C++) | Gemessene Form des Rumpfs, Bug, Heck und Wasserlinie |
+| `GetShipView()` am Actor (C++) | Schiff, Ort, Geschwindigkeit, halbe Länge und Breite |
+| `LogHull()`, `LogSystem()` | Rumpf oder Zustand, Werte und Hinweise ins Log |
+
+**Mehrere Quellen:** Je Seite zählt der größte Wert. Zusätzlicher Schaum ist nur so stark zu sehen, wie `ShipFoam` es erlaubt, beim Standard 0,1 also kaum.
+
 ## Selbst ansehen
+
+Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 
 | Befehl | Zeigt |
 |---|---|
-| `bcs.LivingWorld.Hull` | Zeichnet die gemessene Wasserlinie 15 Sekunden lang ein |
-| `bcs.LivingWorld.Wake 0` und `1` | Mit und ohne eigene Wellen |
-| `bcs.LivingWorld.Wake 1 0` und `1 3` | Wasser sinkt gar nicht oder dreimal so tief, die Kämme bleiben gleich |
-| `bcs.LivingWorld.Simulation 0` und `1` | Was FluidNinja beiträgt |
-| `bcs.LivingWorld.ShipFoam 0` und `1` | Ohne und mit kräftigem Schaum am Rumpf (Standard 0,1) |
-| `bcs.LivingWorld.TrailFoam 0` und `2` | Ohne Spur, dann wieder wie im Standard |
-| `bcs.LivingWorld.TrailFoam 2 120` | Eine Spur, die bei ruhigem Meer 120 s lang zu sehen ist |
-| `bcs.LivingWorld.TrailFoam 2 80 0` und `2 80 1` | Eine Spur wie bei ruhigem Meer, dann wieder nach Wetter |
+| `bcs.ShipWater.Enable <0\|1>` | Nur Wellen, Schaum und Strömung des Schiffs aus oder an |
+| `bcs.ShipWater.Waves <0-3> [0-3]` | Schiffswellen, dazu wie tief das Wasser absinkt. Eine Zahl setzt beides |
+| `bcs.ShipWater.Foam <0-2>` | Schaum am Rumpf. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Dichte, Kontrast, Strömung |
+| `bcs.ShipWater.Trail <0-2> [Sekunden] [0-2]` | Schaumspur, wie lange sie zu sehen ist und wie stark das Meer sie zerreißt |
+| `bcs.ShipWater.Simulation <0-3>` | Was FluidNinja beiträgt, 0 = aus |
+| `bcs.ShipWater.Bow <0-300> <0-300> [0-1] [0-1]` | Probiert zusätzliches Wasser am Bug aus: links, rechts, dazu Schaum. Ohne Zahlen endet es |
+| `bcs.ShipWater.Hull` | Zeichnet die gemessene Wasserlinie 15 Sekunden lang ein und schreibt die Breiten ins Log |
+| `bcs.ShipWater.List` | Zustand, Werte und Hinweise ins Log |
+| `bcs.ShipWater.Debug 1` | Tempo, Rumpf und Hinweise auf dem Bildschirm, Rahmen um den Rumpf |
 
-Beide Schaumbefehle schreiben ins Log, wie viel Schaum links und rechts liegt und wie weit die Spur seitlich abweicht.
+`Foam` und `Trail` schreiben ins Log, wie viel Schaum links und rechts liegt und wie weit die Spur seitlich abweicht.
 
-**Im Code:** `LivingHull.cpp`, `LivingWake.cpp`, `LivingFoam.cpp`, `LivingNinja.cpp`, Shader `hull.hlsl`, `wake.hlsl`, `foam.hlsl`, `ocean.hlsl`.
+**Im Code:** `BcsLivingShipWater`, `LivingHull.cpp`, `LivingWake.cpp`, `LivingFoam.cpp`, `LivingNinja.cpp`, Shader `hull.hlsl`, `wake.hlsl`, `foam.hlsl`, `ocean.hlsl`. Texte und Grenzen der Werte: `Resources/settings/ship-water.json`, danach `pnpm living-world:settings`.

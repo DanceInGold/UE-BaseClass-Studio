@@ -35,11 +35,34 @@ static int PrintSeas()
 	return 0;
 }
 
-int main(int ArgumentCount, char**)
+/** Zahlen für die App: app/src/living/shipWater.ts, siehe shipWater.fixture.json. Alles in cm wie im Plugin. */
+static int PrintShips()
+{
+	std::printf("[");
+	bool bFirst = true;
+	for (const double Speed : { 0.0, 200.0, 770.0, 1543.0 })
+	{
+		for (const double Turn : { 0.0, 0.05 })
+		{
+			for (const double Rough : { 0.0, 0.7 })
+			{
+				const FFoamMaker Hull = HullFoam(Speed, 400.0, Rough);
+				const FFoamMaker Trail = TrailFoam(Speed, 400.0, 80.0, Rough);
+				std::printf("%s\n  { \"speed\": %g, \"turn\": %g, \"rough\": %g, \"push\": %.5f, \"hull\": [%.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f], \"trail\": [%.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f] }", bFirst ? "" : ",", Speed, Turn, Rough, BowPush(Speed, 400.0, 1500.0, Turn),
+					Hull.WideBow, Hull.WideStern, Hull.Strength, Hull.Share, Hull.Loss, Hull.Spread, Hull.Tear, Trail.WideBow, Trail.WideStern, Trail.Strength, Trail.Share, Trail.Loss, Trail.Spread, Trail.Tear);
+				bFirst = false;
+			}
+		}
+	}
+	std::printf("\n]\n");
+	return 0;
+}
+
+int main(int ArgumentCount, char** Arguments)
 {
 	if (ArgumentCount > 1)
 	{
-		return PrintSeas();
+		return Arguments[1][0] == 's' && Arguments[1][1] == 'h' ? PrintShips() : PrintSeas();
 	}
 	// Höchststand der Sonne: 90 Grad minus Breite plus Neigung der Erdachse
 	const FSky Summer = ComputeSky(1782040800.0, 53.55, 10.0); // 21.6.2026, 11:20 UTC
@@ -161,6 +184,17 @@ int main(int ArgumentCount, char**)
 	Check(At(4, 8)[2] > 0.99f && At(0, 8)[2] > 0.99f, "Heck: voller Abstand quer zum Schiff", At(4, 8)[2]);
 	Check(std::fabs(At(Columns, 8)[0] + 60.0f) < 0.01f && std::fabs(At(Columns, 8)[1] - 57.0f) < 0.01f, "Enden des Rumpfs", At(Columns, 8)[0]);
 	Check(At(Columns, 0)[0] > At(Columns, 0)[1], "Kein Rumpf unter dem Kiel", At(Columns, 0)[0]);
+
+	// Bugwelle: im Stand keine, mit Fahrt höher, bei schmalen Booten begrenzt, in der Kurve nicht höher als geradeaus
+	Check(BowPush(0.0, 900.0, 4500.0, 0.0) <= 0.0, "Keine Bugwelle im Stand", BowPush(0.0, 900.0, 4500.0, 0.0));
+	Check(std::fabs(BowPush(1543.0, 900.0, 4500.0, 0.0) - 170.0) < 1.0 && BowPush(770.0, 900.0, 4500.0, 0.0) < 80.0, "Bugwelle bei 30 und 15 Knoten", BowPush(1543.0, 900.0, 4500.0, 0.0));
+	Check(BowPush(1543.0, 200.0, 1000.0, 0.0) <= 50.0, "Schmales Boot, kleine Bugwelle", BowPush(1543.0, 200.0, 1000.0, 0.0));
+	Check(BowPush(1543.0, 900.0, 4500.0, 0.1) < 0.9 * BowPush(1543.0, 900.0, 4500.0, 0.0) && BowPush(1543.0, 900.0, 4500.0, 0.1) > 100.0, "In der Kurve drückt der Bug weniger hoch", BowPush(1543.0, 900.0, 4500.0, 0.1));
+	const FBowBreak Ahead = BowBreak(1543.0, 900.0, 7100.0, 0.0);
+	const FBowBreak Curve = BowBreak(1543.0, 900.0, 7100.0, 0.04);
+	Check(Ahead.Rate <= 0.0, "Geradeaus bricht nichts, die Welle bleibt wie sie ist", Ahead.Rate);
+	Check(Curve.Rate > 15.0 && Curve.Height <= BowPush(1543.0, 900.0, 7100.0, 0.0), "In der Kurve bricht, was höher steht als geradeaus", Curve.Rate);
+	Check(std::fabs(BowBreak(1543.0, 900.0, 7100.0, -0.04).Rate - Curve.Rate) < 1.0e-9, "Links herum wie rechts herum", Curve.Rate);
 
 	// Schaum: im Stand keiner, bei mehr Fahrt breiter. Die Spur hält so lange wie eingestellt und viel länger als der Schaum am Rumpf
 	Check(HullFoam(0.0, 900.0, 0.0).Strength <= 0.0 && TrailFoam(0.0, 900.0, 80.0, 0.0).Strength <= 0.0, "Kein Schaum im Stand", HullFoam(0.0, 900.0, 0.0).Strength);

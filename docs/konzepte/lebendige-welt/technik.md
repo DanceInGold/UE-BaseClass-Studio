@@ -111,7 +111,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSea`, `LivingSky`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSea`, `BcsLivingShipWater`, `LivingSky`, `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`, `LivingNinjaRain`, `LivingLand`, `LivingAnimals`. Dazu `LivingDebug`, `LivingShots` |
 | dort: `LivingMath.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Stadtplan, Wald |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Async/Future.h"
+#include "BcsLivingShipWater.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Templates/SharedPointer.h"
@@ -16,9 +17,7 @@ class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UNiagaraComponent;
 class UNiagaraSystem;
-class UTextureRenderTarget2D;
 class UMaterialInstanceDynamic;
-class UMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class UPostProcessComponent;
@@ -118,26 +117,6 @@ struct FBcsForestPatch
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
 	TFuture<TSharedPtr<BcsLiving::FScatterResult>> Work;
 	bool bWorking = false;
-};
-
-/** Foam on the water, drawn from one picture into the next. It lies still and follows the ship only in whole cells. */
-USTRUCT()
-struct FBcsFoamPicture
-{
-	GENERATED_BODY()
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> Material;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> Now;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> Next;
-	/** Edge of the square in cm. */
-	double Side = 0.0;
-	FVector2D Center = FVector2D::ZeroVector;
-	/** Seconds until all foam is gone. */
-	double Left = 0.0;
-	bool bEmpty = true;
 };
 
 /** A place of the settlement list. */
@@ -251,7 +230,7 @@ struct FBcsSplash
 
 /**
  * Day and night, weather, sea, forests, towns and animals around the ship. This actor is the ground all systems stand on: place, time, ship,
- * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. The sea already is one, the others are still
+ * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. The sea and the ship in the water already are, the others are still
  * parts of this class with a .cpp of their own. Starts by itself, see UBcsLivingWorldSubsystem.
  */
 UCLASS()
@@ -265,6 +244,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void PostLoad() override;
 
 	static bool IsWorldSystem(const AActor* Actor);
 	static bool IsOcean(const AActor* Actor);
@@ -333,13 +313,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
 	UBcsLivingSea* GetSea() const { return Sea; }
 
-	/** Waves of the ship upwards: how high the water piles up at the bow and in the crests behind the ship. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
-	float WakeStrength = 1.f;
-
-	/** Waves of the ship downwards: how deep the water sinks beside the hull, behind the stern and between the crests. 0 it never sinks below its level. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Sea", meta=(ClampMin="0", ClampMax="3"))
-	float WakeDepth = 1.f;
+	/** Waves, foam and current of the own ship with all their settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Ship Water")
+	UBcsLivingShipWater* GetShipWater() const { return ShipWater; }
 
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
@@ -347,43 +323,9 @@ public:
 
 	// FluidNinja LIVE
 
-	/** Uses FluidNinja LIVE if the project has it: water that gives way to the ship, dense rain, mist over the water. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja")
-	bool bUseFluidNinja = true;
-
-	/** Side of the simulated water around the ship in m, 0 = fits the ship. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="1000", Units="m"))
-	double SimulationSize = 0.0;
-
-	/** Cells along one side, 0 = by quality (512 to 2048). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="4096"))
-	int32 SimulationResolution = 0;
-
-	/** How much of the simulation shows on the sea, 0 switches it off. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="3"))
-	float SimulationStrength = 1.f;
-
 	/** Dense rain of FluidNinja in front of the camera, in addition to the drops that know roofs. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
 	float NinjaRainAmount = 1.f;
-
-	// Foam of the ship
-
-	/** Foam beside the hull, thrown aside by the bow and gone after some seconds. 0 switches it off. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
-	float ShipFoam = 0.1f;
-
-	/** The white trail behind the stern. 0 switches it off. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
-	float TrailFoam = 2.f;
-
-	/** The trail can be seen for this long on calm water, so its length follows from the speed of the ship. In a storm it is about a third less. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="5", ClampMax="600", Units="s"))
-	float TrailTime = 80.f;
-
-	/** How much waves, wind and rain tear the foam apart. 0 as if the sea was always calm, 1 as the weather is, 2 twice as much. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Ship Foam", meta=(ClampMin="0", ClampMax="2"))
-	float FoamTearing = 1.f;
 
 	// Land
 
@@ -458,18 +400,6 @@ public:
 	/** The lines of the test panel. */
 	TArray<FString> GetStatusLines() const;
 	void ToggleMenu();
-	/** Strength of the simulation on the sea and, if not negative, how strong its numbers act. */
-	void SetSimulation(double Strength, double Slope = -1.0, double Rise = -1.0, double Drag = -1.0);
-	/** Amount of the foam at the hull, then if not negative the look of all foam of the ship: width of the rim at the hull in cm, size of the pattern in cm, strength of its threads, how dense foam has to be, contrast, flow. */
-	void SetShipFoam(const TArray<double>& Values);
-	/** Writes how high the waves of the ship rise and how deep the water sinks, at the hull and behind the stern. */
-	void LogWake() const;
-	/** Writes how much foam lies to the left and to the right of the ship, and where its trail lies. */
-	void LogShipFoam() const;
-	/** Reads the pictures of the simulation back and writes their range to the log. */
-	void LogNinja() const;
-	/** Writes how the hull at the water was found, and draws it for some seconds. */
-	void LogHull(bool bDraw) const;
 	/** Writes what every part of the tick has cost since the last time. */
 	void LogCost();
 
@@ -479,6 +409,10 @@ public:
 	TArray<UBcsLivingSystem*> GetSystems() const;
 	const FVector& GetShipLocation() const { return ShipLocation; }
 	const FVector& GetCameraLocation() const { return CameraLocation; }
+	/** The ship with everything a system needs to know about it. */
+	FBcsShipView GetShipView() const;
+	/** 0 low to 3 very high. */
+	int32 GetLivingQuality() const { return LivingQuality; }
 	double GetSeaLevel() const { return SeaLevel; }
 	double GetShipLatitude() const { return ShipLatitude; }
 	double GetShipLongitude() const { return ShipLongitude; }
@@ -505,6 +439,37 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Living World")
 	TObjectPtr<UBcsLivingSea> Sea;
+
+	UPROPERTY(VisibleAnywhere, Category="Living World")
+	TObjectPtr<UBcsLivingShipWater> ShipWater;
+
+	// Where the values of the sea and of the ship in the water were before they became systems of their own. Levels and blueprints from then still have them, PostLoad hands them on
+	UPROPERTY()
+	bool bReplaceOcean_DEPRECATED = true;
+	UPROPERTY()
+	double WaveScale_DEPRECATED = 1.0;
+	UPROPERTY()
+	float FoamAmount_DEPRECATED = 0.1f;
+	UPROPERTY()
+	float WakeStrength_DEPRECATED = 1.f;
+	UPROPERTY()
+	float WakeDepth_DEPRECATED = 1.f;
+	UPROPERTY()
+	float ShipFoam_DEPRECATED = 0.1f;
+	UPROPERTY()
+	float TrailFoam_DEPRECATED = 2.f;
+	UPROPERTY()
+	float TrailTime_DEPRECATED = 80.f;
+	UPROPERTY()
+	float FoamTearing_DEPRECATED = 1.f;
+	UPROPERTY()
+	bool bUseFluidNinja_DEPRECATED = true;
+	UPROPERTY()
+	float SimulationStrength_DEPRECATED = 1.f;
+	UPROPERTY()
+	double SimulationSize_DEPRECATED = 0.0;
+	UPROPERTY()
+	int32 SimulationResolution_DEPRECATED = 0;
 
 	// Shared, BcsLivingWorldActor.cpp
 	FBcsWorldLink Link;
@@ -628,138 +593,15 @@ private:
 	void UpdateLightning();
 	void ShowSky(bool bShow);
 
-	// Shape of the hull at the water, LivingHull.cpp
-	struct FHullPart
-	{
-		TWeakObjectPtr<UMeshComponent> Mesh;
-		/** In the space of the ship, cm. */
-		FBox Box;
-	};
-	TArray<FHullPart> HullParts;
-	/** Half widths to the right and to the left in cm, for each place along the ship and each height. */
-	TArray<FVector2D> HullWidths;
-	TWeakObjectPtr<AActor> HullShip;
-	FVector HullScale = FVector::OneVector;
-	FBox HullBox = FBox(ForceInit);
-	/** What the picture covers in the space of the ship, cm. */
-	double HullFrom = 0.0;
-	double HullTo = 0.0;
-	double HullLow = 0.0;
-	/** Ends of the ship at the water and height of the water in the space of the ship, slowly followed. */
-	double HullStern = 0.0;
-	double HullBow = 0.0;
-	double HullWater = 0.0;
-	double NextHull = 0.0;
-	/** How often the picture got another chance after a worse way. */
-	int32 HullTries = 0;
-	/** The ship HullSince and HullRest are about. */
-	TWeakObjectPtr<AActor> HullSeen;
-	double HullSince = 0.0;
-	/** Until then the ship still went up or down fast. */
-	double HullRest = 0.0;
-	/** Next place to measure, -1 when nothing is to do. */
-	int32 HullColumn = -1;
-	/** 0 picture of a camera, 1 collision, 2 only the size of the ship. */
-	int32 HullWay = 0;
-	bool bHullReady = false;
-	/** When the picture that counts is taken, 0 for the one that only warms up. */
-	double HullPhotoAt = 0.0;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> HullTexture;
-
-	void UpdateHull();
-	void MeasureHull(int32 Way);
-	/** Distances from a camera below the ship to its hull. Returns the height of the picture. */
-	int32 PhotographHull(TArray<FLinearColor>& OutDepths, double& OutLow);
-	void ReadHullPhoto();
-	void FinishHull();
-	FLinearColor HullSpan() const;
-	/** Tells the drawn sea where the hull is, so no water shows inside. */
-	void DrawHullInSea();
-
-	// Waves of the own ship, LivingWake.cpp
-	/** Edge of the simulated square in cm and the ship it was made for. */
-	double WakeSide = 0.0;
-	double WakeHalfLength = 0.0;
-	FVector2D WakeCenter = FVector2D::ZeroVector;
-	/** Where the ship was in the last frame. */
-	FVector2D WakeShip = FVector2D::ZeroVector;
-	double WakeCourse = 0.0;
-	bool bWakeEmpty = true;
-	bool bNoWakeMaterial = false;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> WakeMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> WakeNow;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> WakeNext;
-
-	void StartWake();
-	void StopWake();
-	void UpdateWake(float DeltaSeconds);
-
-	// Foam of the own ship, LivingFoam.cpp
-	UPROPERTY(Transient)
-	FBcsFoamPicture SideFoam;
-	UPROPERTY(Transient)
-	FBcsFoamPicture TrailPicture;
-	/** Where the ship was in the last frame, and the size the pictures were made for. */
-	FVector2D FoamShip = FVector2D::ZeroVector;
-	double FoamHalfLength = 0.0;
-	bool bNoFoamMaterial = false;
-	/** Look of the foam at the ship, see SetShipFoam. The width at the hull is the one at full speed. */
-	double FoamReach = 170.0;
-	double LaceTile = 1200.0;
-	double LaceStrength = 12.0;
-	double LaceDensity = 3.0;
-	double LaceContrast = 3.0;
-	double LaceFlow = 0.5;
-
-	bool StartFoam(FBcsFoamPicture& Picture, double Side);
-	void StopFoam();
-	void StepFoam(FBcsFoamPicture& Picture, const BcsLiving::FFoamMaker& Maker, double Back, double Noise, double Time, double Rough);
-	/** 0 on calm water to 1 in a storm. */
-	double GetFoamTearing() const;
-	void UpdateShipFoam(float DeltaSeconds);
-
-	// FluidNinja LIVE, LivingNinja.cpp
-	/** How strong the numbers of the simulation act: slope is how much steeper it looks than it is, rise in cm per pressure, drag in cm per speed. */
-	double SimulationSlope = 2.0;
-	double SimulationRise = 3.0;
-	double SimulationDrag = 30.0;
-	double NinjaSize = 0.0;
-	/** VeloFromBrushMotion as FluidNinja has it now. */
-	double NinjaPush = -0.01;
-	/** Length of a frame in seconds, smoothed. */
-	double NinjaFrame = 1.0 / 60.0;
-	double NinjaStart = 0.0;
-	TWeakObjectPtr<AActor> NinjaShip;
-	FVector NinjaCenter = FVector::ZeroVector;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UNiagaraComponent> NinjaSim;
+	// Dense rain of FluidNinja LIVE, LivingNinjaRain.cpp
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> NinjaRain;
 	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> NinjaFlow;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> NinjaPress;
-
-	/** Loaded when the level starts and kept, or the game would stop for a second as soon as the ship needs them. */
-	UPROPERTY(Transient)
-	TObjectPtr<UClass> NinjaKind;
-	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraSystem> NinjaDrops;
-	/** Foam texture of FluidNinja. Without it the own one has to do. */
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> NinjaLace;
 
-	void LoadNinja();
-	void StartNinja();
-	void StopNinja();
-	void UpdateNinja();
+	void LoadNinjaRain();
+	void StopNinjaRain();
+	void UpdateNinjaRain();
 	/** Is the camera below a roof or deck? */
 	bool CoverAbove() const;
 

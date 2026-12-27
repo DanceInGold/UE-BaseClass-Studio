@@ -729,6 +729,8 @@ public:
 	virtual void ProcessEvent(UFunction*, void*) {}
 	bool IsA(const UClass*) const { return true; }
 	virtual ~UObject() = default;
+	virtual void PostLoad() {}
+	void ConditionalPostLoad() {}
 	virtual UWorld* GetWorld() const { return nullptr; }
 	FString GetName() const { return FString(); }
 	FName GetFName() const { return FName(); }
@@ -766,6 +768,7 @@ public:
 
 template <typename T> T* GetMutableDefault() { return nullptr; }
 template <typename T> const T* GetDefault(const UClass*) { return nullptr; }
+template <typename T> const T* GetDefault() { return nullptr; }
 
 /** Nachbildung der dynamischen Multicast-Delegates inklusive Signaturprüfung bei AddDynamic. */
 template <typename Arg>
