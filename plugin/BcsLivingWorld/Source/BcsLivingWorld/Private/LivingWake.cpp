@@ -1,7 +1,8 @@
 // Waves of the own ship: a small wave simulation around it, one picture per frame. No foam, only the shape of the water
-#include "BcsLivingWorldActor.h"
+#include "BcsLivingShipWater.h"
 
 #include "BcsLivingSea.h"
+#include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -20,9 +21,9 @@ namespace BcsLivingWake
 	constexpr double Back = 0.24;
 }
 
-void ABcsLivingWorldActor::StartWake()
+void UBcsLivingShipWater::StartWake()
 {
-	WakeMaterial = MakeMaterial(TEXT("M_LW_Wake"));
+	WakeMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_Wake"));
 	if (!WakeMaterial)
 	{
 		// Not built yet, do not ask again every frame
@@ -50,7 +51,7 @@ void ABcsLivingWorldActor::StartWake()
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("Waves of %s: %.0f m around it with %d cells."), *GetNameSafe(Ship.Get()), WakeSide / 100.0, Resolution);
 }
 
-void ABcsLivingWorldActor::StopWake()
+void UBcsLivingShipWater::StopWake()
 {
 	WakeNow = nullptr;
 	WakeNext = nullptr;
@@ -60,10 +61,10 @@ void ABcsLivingWorldActor::StopWake()
 	}
 }
 
-void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
+void UBcsLivingShipWater::UpdateWake(float DeltaSeconds)
 {
-	const float Most = FMath::Max(WakeStrength, WakeDepth);
-	const bool bWanted = Most > 0.f && !bNoWakeMaterial && Sea->IsSeaVisible() && Sea->GetMaterial() && Ship.IsValid() && bHullReady && ShipHalfLength > 300.0;
+	const double Most = FMath::Max(WakeStrength, WakeDepth);
+	const bool bWanted = Most > 0.0 && !bNoWakeMaterial && Sea->IsSeaVisible() && Sea->GetMaterial() && Ship.IsValid() && bHullReady && ShipHalfLength > 300.0;
 	if (!bWanted || (WakeNow && FMath::Abs(WakeHalfLength / ShipHalfLength - 1.0) > 0.1))
 	{
 		if (WakeNow)
@@ -103,13 +104,15 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 		WakeCenter = FVector2D(Snap(Wanted.X), Snap(Wanted.Y));
 	}
 
-	// Real bow waves grow with the square of the speed, but then one would see nothing at half speed. 30 knots make 1.7 m, 15 knots 0.75 m
-	const double Push = FMath::Min3(170.0 * FMath::Pow(Speed / 1543.0, 1.2) * BcsLiving::Smooth(60.0, 300.0, Speed), ShipHalfWidth * 0.25, 200.0);
 	const int32 Steps = FMath::Clamp(FMath::CeilToInt(DeltaSeconds * 45.f), 1, 4);
 	const double Time = FMath::Clamp(static_cast<double>(DeltaSeconds) / Steps, 0.0005, 1.0 / 30.0);
 	const double Waves = FMath::Min(FMath::Clamp(Speed * BcsLivingWake::KelvinShare, 150.0, 800.0) / Cell, 0.8 / Time);
 	const double Half = WakeNow->SizeX * 0.5;
 	const double Turn = std::remainder(Course - WakeCourse, BcsLiving::TwoPi);
+	WakeTurn = FMath::Lerp(WakeTurn, FMath::Abs(Turn) / FMath::Max(static_cast<double>(DeltaSeconds), 0.0005), FMath::Min(1.0, DeltaSeconds * 4.0));
+	const double Push = BcsLiving::BowPush(Speed, ShipHalfWidth, ShipHalfLength, WakeTurn);
+	const FBcsBowPush Extra = GetBowPush();
+	WakeMaterial->SetVectorParameterValue(TEXT("Bow"), FLinearColor(static_cast<float>(Extra.RiseLeft), static_cast<float>(Extra.RiseRight), 0.f, 0.f));
 	const FVector2D From = WakeShip;
 	const auto Hull = [&](double Share, const FVector2D& Center)
 	{
@@ -118,7 +121,7 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 		return FLinearColor(static_cast<float>(Where.X + Half), static_cast<float>(Where.Y + Half), static_cast<float>(FMath::Cos(Angle)), static_cast<float>(FMath::Sin(Angle)));
 	};
 	WakeMaterial->SetTextureParameterValue(TEXT("HullShape"), HullTexture);
-	WakeMaterial->SetVectorParameterValue(TEXT("HullSpan"), HullSpan());
+	WakeMaterial->SetVectorParameterValue(TEXT("HullSpan"), GetHull().Span);
 	WakeMaterial->SetVectorParameterValue(TEXT("HullLook"), FLinearColor(static_cast<float>(Cell), static_cast<float>(HullWater), static_cast<float>(HullStern), static_cast<float>(HullBow)));
 	for (int32 Index = 0; Index < Steps; ++Index)
 	{
@@ -139,16 +142,16 @@ void ABcsLivingWorldActor::UpdateWake(float DeltaSeconds)
 	WakeShip = Place;
 	WakeCourse = Course;
 
-	const FVector Origin = GetMaterialOrigin();
+	const FVector Origin = GetLivingWorld()->GetMaterialOrigin();
 	Sea->GetMaterial()->SetTextureParameterValue(TEXT("WakeMap"), WakeNow);
-	Sea->GetMaterial()->SetVectorParameterValue(TEXT("WakePlace"), FLinearColor(static_cast<float>(WakeCenter.X - Origin.X), static_cast<float>(WakeCenter.Y - Origin.Y), static_cast<float>(1.0 / WakeSide), FMath::Min(Most, 1.f)));
-	Sea->GetMaterial()->SetVectorParameterValue(TEXT("WakeRise"), FLinearColor(WakeStrength, WakeDepth, 0.f, 0.f));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("WakePlace"), FLinearColor(static_cast<float>(WakeCenter.X - Origin.X), static_cast<float>(WakeCenter.Y - Origin.Y), static_cast<float>(1.0 / WakeSide), static_cast<float>(FMath::Min(Most, 1.0))));
+	Sea->GetMaterial()->SetVectorParameterValue(TEXT("WakeRise"), FLinearColor(static_cast<float>(WakeStrength), static_cast<float>(WakeDepth), 0.f, 0.f));
 	// The low waves of a slow ship are shown steeper, or the wind waves would swallow them
 	const double Fast = BcsLiving::Smooth(600.0, 1500.0, Speed);
 	Sea->GetMaterial()->SetVectorParameterValue(TEXT("WakeLook"), FLinearColor(static_cast<float>(Cell / WakeSide), static_cast<float>(BcsLiving::Mix(3.2, 1.7, Fast)), static_cast<float>(1.0 / BcsLiving::Mix(28.0, 70.0, Fast)), 0.f));
 }
 
-void ABcsLivingWorldActor::LogWake() const
+void UBcsLivingShipWater::LogWake() const
 {
 #if !UE_BUILD_SHIPPING
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Waves of the ship: upwards %.2f, downwards %.2f."), WakeStrength, WakeDepth);

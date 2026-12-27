@@ -1,4 +1,5 @@
 import sea from '../../../plugin/BcsLivingWorld/Resources/settings/sea.json';
+import shipWater from '../../../plugin/BcsLivingWorld/Resources/settings/ship-water.json';
 
 /** Beschreibung eines Werts, dieselbe Datei wie für Unreal und die Anleitung (scripts/living-world/settings.mjs). */
 export interface LivingSetting {
@@ -15,6 +16,8 @@ export interface LivingSetting {
   changes: string[];
   same: string[];
   looks?: { value: number; name: string; text: string }[];
+  /** Warum die Vorschau diesen Wert nicht zeigen kann. */
+  unseen?: string;
   /** Der Wert wirkt nicht oder schwächer, solange `on` unter oder über der Grenze liegt. */
   hints?: { on: string; below?: number; above?: number; text: string }[];
 }
@@ -23,6 +26,8 @@ export interface LivingSystem {
   id: string;
   label: string;
   component: string;
+  /** Name der Komponente am Actor, wenn er anders ist als die Kennung. */
+  actorName?: string;
   console: string;
   intro: string;
   settings: LivingSetting[];
@@ -31,6 +36,7 @@ export interface LivingSystem {
 export type LivingValues = Record<string, number | boolean>;
 
 export const SEA = sea as LivingSystem;
+export const SHIP_WATER = shipWater as LivingSystem;
 
 export const defaultsOf = (system: LivingSystem): LivingValues => Object.fromEntries(system.settings.map((s) => [s.id, s.default]));
 

@@ -107,7 +107,7 @@ FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Rep
 
 ## Einstellungen
 
-> **Umbau läuft:** Aus dem Prototyp werden acht einzelne Systeme. Fertig getrennt ist das [Meer](lebendige-welt/meer.md#einstellen), alle anderen Werte stehen noch direkt am Actor.
+> **Umbau läuft:** Aus dem Prototyp werden acht einzelne Systeme. Fertig getrennt sind das [Meer](lebendige-welt/meer.md#einstellen) und das [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md#einstellen), alle anderen Werte stehen noch direkt am Actor.
 
 Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level ziehen, sonst erzeugt das Plugin ihn beim Start.
 
@@ -120,17 +120,8 @@ Die Klasse heißt `BcsLivingWorldActor`. Zum Einstellen einen davon ins Level zi
 | | `GradingStrength` | 1 | Stärke der Farbstimmung |
 | | `SeaMist` | 1 | Nebel, der auf dem Wasser liegt: morgens, bei Nebel, starkem Regen und Sturm |
 | Komponente **Sea** | | | Eigenes System mit Schalter, Wellenhöhe, Schaum und Wind: [Meer einstellen](lebendige-welt/meer.md#einstellen) |
-| *Living World › Sea* | `WakeStrength` | 1 | Schiffswellen nach oben: wie hoch sich das Wasser am Bug und in den Kämmen aufrichtet |
-| | `WakeDepth` | 1 | Verdrängung nach unten: wie tief das Wasser am Rumpf, am Heck und zwischen den Kämmen absinkt, 0 = gar nicht |
-| *Living World › FluidNinja* | `bUseFluidNinja` | an | Benutzt FluidNinja LIVE, wenn es im Projekt liegt |
-| | `SimulationStrength` | 1 | Wie deutlich die Simulation am Meer zu sehen ist, 0 = aus |
-| | `SimulationSize` | 0 | Kantenlänge in m, 0 = passend zum Schiff |
-| | `SimulationResolution` | 0 | Zellen je Kante, 0 = nach Qualität (512 bis 2048) |
-| | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
-| *Living World › Ship Foam* | `ShipFoam` | 0,1 | Schaum neben dem Rumpf, 0 = aus |
-| | `TrailFoam` | 2 | Schaumspur hinter dem Heck, 0 = aus |
-| | `TrailTime` | 80 s | So lange ist die Spur bei ruhigem Meer zu sehen, im Sturm etwa ein Drittel kürzer |
-| | `FoamTearing` | 1 | So stark zerreißen Wellen, Wind und Regen den Schaum, 0 = wie bei ruhigem Meer |
+| Komponente **ShipWater** | | | Eigenes System mit Schalter, Schiffswellen, Schaum, Spur und Strömung: [Schiff im Wasser einstellen](lebendige-welt/schiff-im-wasser.md#einstellen) |
+| *Living World › FluidNinja* | `NinjaRainAmount` | 1 | Dichter Regen vor der Kamera |
 | *Living World › Land* | `ForestRadius` | 10 km | Reichweite der Wälder |
 | | `TownRadius` | 9 km | Ab hier entstehen Orte |
 | | `PlantDensity` | 1 | Dichte der Pflanzen |
@@ -153,11 +144,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.LivingWorld.Lightning` | Blitz beim Schiff |
 | `bcs.LivingWorld.Quality <0-3>` | Dichte und Reichweite der Pflanzen, Feinheit der Wolken. 0 schaltet auch FluidNinja und den Nebel mit Form ab |
 | `bcs.Sea.…` | Alles zum Meer, z. B. `bcs.Sea.WaveScale 2`: [Befehle des Meers](lebendige-welt/meer.md#selbst-ansehen) |
-| `bcs.LivingWorld.ShipFoam <0-2>` | Schaum neben dem Rumpf, 0 = aus. Weitere Zahlen ändern das Aussehen von allem Schaum am Schiff: Breite am Rumpf und Größe des Musters in cm, Stärke, Schwelle, Kontrast, Strömung |
-| `bcs.LivingWorld.TrailFoam <0-2> [Sekunden] [Zerreißen 0-2]` | Schaumspur hinter dem Heck, 0 = aus. Dazu, wie lange sie zu sehen ist und wie stark das Meer sie zerreißt |
-| `bcs.LivingWorld.Hull` | Zeichnet 15 Sekunden lang ein, wo der Rumpf das Wasser berührt, und schreibt die Breiten ins Log |
-| `bcs.LivingWorld.Wake <0-3> [0-3]` | Schiffswellen nach oben und Verdrängung nach unten, eine Zahl setzt beides, 0 = aus. Schreibt die höchste und tiefste Stelle ins Log |
-| `bcs.LivingWorld.Simulation <0-3>` | Stärke der Simulation von FluidNinja, 0 = aus. Schreibt auch ihre Werte ins Log |
+| `bcs.ShipWater.…` | Alles zum Schiff im Wasser, z. B. `bcs.ShipWater.Waves 2`: [Befehle](lebendige-welt/schiff-im-wasser.md#selbst-ansehen) |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |

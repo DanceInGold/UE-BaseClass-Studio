@@ -643,6 +643,17 @@ struct FFoamMaker
 	double Tear = 0.0;
 };
 
+/**
+ * How high the hull pushes the water up at the bow in cm. Speed in cm/s, half width and half length of the ship in cm, Turn in radians per second.
+ * Real bow waves grow with the square of the speed, but then one would see nothing at half speed: 30 knots make 1.7 m, 15 knots 0.75 m.
+ * In a curve the bow also sweeps sideways and pushes more water than straight ahead. Without the last factor the wave there would be a fifth higher.
+ */
+inline double BowPush(double Speed, double HalfWidth, double HalfLength, double Turn)
+{
+	const double Straight = std::min({ 170.0 * std::pow(std::max(Speed, 0.0) / 1543.0, 1.2) * Smooth(60.0, 300.0, Speed), HalfWidth * 0.25, 200.0 });
+	return Straight / (1.0 + 0.7 * std::abs(Turn) * HalfLength / std::max(Speed, 100.0));
+}
+
 /** How much the sea tears foam apart, 0 on calm water to 1 in a storm. Waves is the significant height in m, Wind in m/s, Rain 0 to 1. */
 inline double Tearing(double Waves, double Wind, double Rain)
 {

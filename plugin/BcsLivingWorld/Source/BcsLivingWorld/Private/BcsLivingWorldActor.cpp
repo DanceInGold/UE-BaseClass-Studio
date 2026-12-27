@@ -3,6 +3,7 @@
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "BcsLivingSea.h"
+#include "BcsLivingShipWater.h"
 #include "BcsLivingWorldLog.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -124,6 +125,7 @@ ABcsLivingWorldActor::ABcsLivingWorldActor()
 	SetRootComponent(SceneRoot);
 	SceneRoot->SetMobility(EComponentMobility::Movable);
 	Sea = CreateDefaultSubobject<UBcsLivingSea>(TEXT("Sea"));
+	ShipWater = CreateDefaultSubobject<UBcsLivingShipWater>(TEXT("ShipWater"));
 }
 
 bool ABcsLivingWorldActor::IsWorldSystem(const AActor* Actor)
@@ -145,7 +147,18 @@ bool ABcsLivingWorldActor::IsOcean(const AActor* Actor)
 
 TArray<UBcsLivingSystem*> ABcsLivingWorldActor::GetSystems() const
 {
-	return { Sea.Get() };
+	return { Sea.Get(), ShipWater.Get() };
+}
+
+FBcsShipView ABcsLivingWorldActor::GetShipView() const
+{
+	FBcsShipView View;
+	View.Ship = Ship;
+	View.Location = ShipLocation;
+	View.Velocity = ShipVelocity;
+	View.HalfLength = ShipHalfLength;
+	View.HalfWidth = ShipHalfWidth;
+	return View;
 }
 
 double ABcsLivingWorldActor::GetSeaHeight(FVector Location) const
@@ -169,34 +182,39 @@ void ABcsLivingWorldActor::PostLoad()
 {
 	Super::PostLoad();
 	const ABcsLivingWorldActor* Fresh = GetDefault<ABcsLivingWorldActor>();
-	if (!Sea || this == Fresh)
+	if (!Sea || !ShipWater || this == Fresh)
 	{
 		return;
 	}
 	Sea->ConditionalPostLoad();
+	ShipWater->ConditionalPostLoad();
 	// Only what somebody has changed. Afterwards the old place is empty, so the next loading does not overwrite newer values
 	bool bMoved = false;
-	if (bReplaceOcean_DEPRECATED != Fresh->bReplaceOcean_DEPRECATED)
+	const auto Move = [&bMoved](auto& Old, const auto& Usual, auto& New)
 	{
-		Sea->bSystemOn = bReplaceOcean_DEPRECATED;
-		bReplaceOcean_DEPRECATED = Fresh->bReplaceOcean_DEPRECATED;
-		bMoved = true;
-	}
-	if (WaveScale_DEPRECATED != Fresh->WaveScale_DEPRECATED)
-	{
-		Sea->WaveScale = WaveScale_DEPRECATED;
-		WaveScale_DEPRECATED = Fresh->WaveScale_DEPRECATED;
-		bMoved = true;
-	}
-	if (FoamAmount_DEPRECATED != Fresh->FoamAmount_DEPRECATED)
-	{
-		Sea->FoamAmount = FoamAmount_DEPRECATED;
-		FoamAmount_DEPRECATED = Fresh->FoamAmount_DEPRECATED;
-		bMoved = true;
-	}
+		if (Old != Usual)
+		{
+			New = Old;
+			Old = Usual;
+			bMoved = true;
+		}
+	};
+	Move(bReplaceOcean_DEPRECATED, Fresh->bReplaceOcean_DEPRECATED, Sea->bSystemOn);
+	Move(WaveScale_DEPRECATED, Fresh->WaveScale_DEPRECATED, Sea->WaveScale);
+	Move(FoamAmount_DEPRECATED, Fresh->FoamAmount_DEPRECATED, Sea->FoamAmount);
+	Move(WakeStrength_DEPRECATED, Fresh->WakeStrength_DEPRECATED, ShipWater->WakeStrength);
+	Move(WakeDepth_DEPRECATED, Fresh->WakeDepth_DEPRECATED, ShipWater->WakeDepth);
+	Move(ShipFoam_DEPRECATED, Fresh->ShipFoam_DEPRECATED, ShipWater->ShipFoam);
+	Move(TrailFoam_DEPRECATED, Fresh->TrailFoam_DEPRECATED, ShipWater->TrailFoam);
+	Move(TrailTime_DEPRECATED, Fresh->TrailTime_DEPRECATED, ShipWater->TrailTime);
+	Move(FoamTearing_DEPRECATED, Fresh->FoamTearing_DEPRECATED, ShipWater->FoamTearing);
+	Move(bUseFluidNinja_DEPRECATED, Fresh->bUseFluidNinja_DEPRECATED, ShipWater->bUseFluidNinja);
+	Move(SimulationStrength_DEPRECATED, Fresh->SimulationStrength_DEPRECATED, ShipWater->SimulationStrength);
+	Move(SimulationSize_DEPRECATED, Fresh->SimulationSize_DEPRECATED, ShipWater->SimulationSize);
+	Move(SimulationResolution_DEPRECATED, Fresh->SimulationResolution_DEPRECATED, ShipWater->SimulationResolution);
 	if (bMoved)
 	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: the values of the sea now stand at its component Sea. Save the level or blueprint once to keep them there."), *GetName());
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: values of older versions now stand at the components Sea and ShipWater. Save the level or blueprint once to keep them there."), *GetName());
 	}
 }
 
@@ -215,7 +233,8 @@ void ABcsLivingWorldActor::BeginPlay()
 	Sea->StartSea();
 	StartLand();
 	StartAnimals();
-	LoadNinja();
+	ShipWater->StartShipWater();
+	LoadNinjaRain();
 	PreloadModels();
 	LogLivingWorld();
 }
@@ -246,9 +265,8 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	ModelsLoading.Reset();
 	UseRenderSettings(false);
-	StopNinja();
-	StopWake();
-	StopFoam();
+	ShipWater->StopShipWater();
+	StopNinjaRain();
 	Sea->StopSea();
 	ClearLand();
 	ClearAnimals();
@@ -299,15 +317,22 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Grading"), [&]() { UpdateGrading(); });
 	Part(TEXT("Lightning"), [&]() { UpdateLightning(); });
 	Part(TEXT("Rain"), [&]() { UpdateRain(DeltaSeconds); });
-	Part(TEXT("Hull"), [&]() { UpdateHull(); });
+	Part(TEXT("Hull"), [&]() { ShipWater->LookAtShip(); ShipWater->UpdateHull(); });
 	Part(TEXT("Sea"), [&]()
 	{
 		Sea->UpdateSea(DeltaSeconds);
-		DrawHullInSea();
+		ShipWater->DrawHullInSea();
 	});
-	Part(TEXT("Wake"), [&]() { UpdateWake(DeltaSeconds); });
-	Part(TEXT("Ninja"), [&]() { UpdateNinja(); });
-	Part(TEXT("ShipFoam"), [&]() { UpdateShipFoam(DeltaSeconds); });
+	const bool bShipWater = ShipWater->IsSystemOn();
+	Part(TEXT("Wake"), [&]() { if (bShipWater) { ShipWater->UpdateWake(DeltaSeconds); } });
+	Part(TEXT("Ninja"), [&]() { if (bShipWater) { ShipWater->UpdateNinja(); } });
+	Part(TEXT("ShipFoam"), [&]() { if (bShipWater) { ShipWater->UpdateShipFoam(DeltaSeconds); } });
+	if (MistMaterial)
+	{
+		// The same water moves the mist above it
+		ShipWater->DrawFlow(*MistMaterial);
+	}
+	Part(TEXT("NinjaRain"), [&]() { UpdateNinjaRain(); });
 	Part(TEXT("Forests"), [&]() { UpdateForests(); });
 	Part(TEXT("Towns"), [&]() { UpdateTowns(); });
 	Part(TEXT("Boats"), [&]() { UpdateBoats(DeltaSeconds); });
@@ -315,6 +340,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Animals"), [&]() { UpdateAnimals(DeltaSeconds); });
 	DrawLivingDebug();
 	Sea->DrawSeaDebug();
+	ShipWater->DrawShipWaterDebug();
 	UpdateShots();
 }
 
@@ -634,9 +660,7 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 	}
 	if (!bEnable)
 	{
-		StopNinja();
-		StopWake();
-		StopFoam();
+		StopNinjaRain();
 		ClearLand();
 		ClearAnimals();
 	}

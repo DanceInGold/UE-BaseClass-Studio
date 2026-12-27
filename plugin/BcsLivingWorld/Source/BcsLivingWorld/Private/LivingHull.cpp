@@ -1,9 +1,10 @@
 // The shape of the hull at the water: its half widths at 128 places along the ship and 16 heights around the waterline, so that waves and foam also
 // start at the hull when the ship pitches or rolls. A camera below the ship takes one picture of what one sees of it, that works for every ship and
 // needs no collision. Without such a picture rays ask the collision, and at last the size of the ship has to do.
-#include "BcsLivingWorldActor.h"
+#include "BcsLivingShipWater.h"
 
 #include "BcsLivingSea.h"
+#include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "CollisionQueryParams.h"
 #include "Components/MeshComponent.h"
@@ -39,7 +40,7 @@ namespace BcsLivingHull
 	}
 }
 
-void ABcsLivingWorldActor::MeasureHull(int32 Way)
+void UBcsLivingShipWater::MeasureHull(int32 Way)
 {
 	AActor* Body = Ship.Get();
 	if (!Body)
@@ -88,7 +89,7 @@ void ABcsLivingWorldActor::MeasureHull(int32 Way)
 	}
 }
 
-int32 ABcsLivingWorldActor::PhotographHull(TArray<FLinearColor>& OutDepths, double& OutLow)
+int32 UBcsLivingShipWater::PhotographHull(TArray<FLinearColor>& OutDepths, double& OutLow)
 {
 	AActor* Body = Ship.Get();
 	const double Length = HullTo - HullFrom;
@@ -100,7 +101,7 @@ int32 ABcsLivingWorldActor::PhotographHull(TArray<FLinearColor>& OutDepths, doub
 	Film->InitAutoFormat(BcsLivingHull::PhotoSize, High);
 	Film->UpdateResourceImmediate(true);
 
-	USceneCaptureComponent2D* Eye = NewObject<USceneCaptureComponent2D>(this, NAME_None, RF_Transient);
+	USceneCaptureComponent2D* Eye = NewObject<USceneCaptureComponent2D>(GetOwner(), NAME_None, RF_Transient);
 	Eye->bCaptureEveryFrame = false;
 	Eye->bCaptureOnMovement = false;
 	Eye->ProjectionType = ECameraProjectionMode::Orthographic;
@@ -112,7 +113,7 @@ int32 ABcsLivingWorldActor::PhotographHull(TArray<FLinearColor>& OutDepths, doub
 	Eye->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 	Eye->ShowOnlyActorComponents(Body, true);
 	Eye->TextureTarget = Film;
-	Eye->SetupAttachment(SceneRoot);
+	Eye->SetupAttachment(GetOwner()->GetRootComponent());
 	// Below the ship, looks up: to the right in the picture is the bow, up is the right side
 	double Keel = HullLow;
 	for (const FHullPart& Part : HullParts)
@@ -137,7 +138,7 @@ int32 ABcsLivingWorldActor::PhotographHull(TArray<FLinearColor>& OutDepths, doub
 	return High;
 }
 
-void ABcsLivingWorldActor::ReadHullPhoto()
+void UBcsLivingShipWater::ReadHullPhoto()
 {
 	using namespace BcsLivingHull;
 	TArray<FLinearColor> Depths;
@@ -171,7 +172,7 @@ void ABcsLivingWorldActor::ReadHullPhoto()
 	FinishHull();
 }
 
-void ABcsLivingWorldActor::UpdateHull()
+void UBcsLivingShipWater::UpdateHull()
 {
 	AActor* Body = Ship.Get();
 	if (!Body || !Sea->IsSeaVisible())
@@ -229,7 +230,7 @@ void ABcsLivingWorldActor::UpdateHull()
 		return;
 	}
 	const FTransform Space(Body->GetActorQuat(), Body->GetActorLocation());
-	FCollisionQueryParams Query(FName(TEXT("BcsLivingHull")), true, this);
+	FCollisionQueryParams Query(FName(TEXT("BcsLivingHull")), true, GetOwner());
 	const double Middle = HullBox.GetCenter().Y;
 	const double Reach = HullBox.GetExtent().Y + 100.0;
 	for (int32 Step = 0; Step < BcsLivingHull::PerFrame && HullColumn < BcsLivingHull::Columns; ++Step, ++HullColumn)
@@ -283,7 +284,7 @@ void ABcsLivingWorldActor::UpdateHull()
 	}
 }
 
-void ABcsLivingWorldActor::FinishHull()
+void UBcsLivingShipWater::FinishHull()
 {
 	using namespace BcsLivingHull;
 	HullColumn = -1;
@@ -350,27 +351,37 @@ void ABcsLivingWorldActor::FinishHull()
 	LogHull(false);
 }
 
-FLinearColor ABcsLivingWorldActor::HullSpan() const
+FBcsHullView UBcsLivingShipWater::GetHull() const
 {
-	return bHullReady ? FLinearColor(static_cast<float>(HullFrom), static_cast<float>(1.0 / (HullTo - HullFrom)), static_cast<float>(HullLow), static_cast<float>(1.0 / (BcsLivingHull::Below * 2.0))) : FLinearColor(0.f, 0.f, 0.f, 0.f);
+	FBcsHullView View;
+	if (bHullReady)
+	{
+		View.bReady = true;
+		View.Shape = HullTexture;
+		View.Span = FLinearColor(static_cast<float>(HullFrom), static_cast<float>(1.0 / (HullTo - HullFrom)), static_cast<float>(HullLow), static_cast<float>(1.0 / (BcsLivingHull::Below * 2.0)));
+		View.Stern = HullStern;
+		View.Bow = HullBow;
+		View.Water = HullWater;
+	}
+	return View;
 }
 
-void ABcsLivingWorldActor::DrawHullInSea()
+void UBcsLivingShipWater::DrawHullInSea()
 {
 	UMaterialInstanceDynamic* Water = Sea->GetMaterial();
 	if (!Water || !Sea->IsSeaVisible())
 	{
 		return;
 	}
-	const FVector Origin = GetMaterialOrigin();
-	Water->SetVectorParameterValue(TEXT("HullSpan"), HullSpan());
+	const FVector Origin = GetLivingWorld()->GetMaterialOrigin();
+	Water->SetVectorParameterValue(TEXT("HullSpan"), GetHull().Span);
 	if (Ship.IsValid() && bHullReady)
 	{
 		const double Course = FMath::DegreesToRadians(Ship->GetActorRotation().Yaw);
 		Water->SetVectorParameterValue(TEXT("Hull"), FLinearColor(static_cast<float>(ShipLocation.X - Origin.X), static_cast<float>(ShipLocation.Y - Origin.Y), static_cast<float>(FMath::Cos(Course)), static_cast<float>(FMath::Sin(Course))));
 		double Ground = 0.0;
 		double Shore = 0.0;
-		const double Deep = ReadGround(ShipLocation, Ground, Shore) ? BcsLiving::Smooth(900.0, 2400.0, -Ground) : 1.0;
+		const double Deep = GetLivingWorld()->ReadGround(ShipLocation, Ground, Shore) ? BcsLiving::Smooth(900.0, 2400.0, -Ground) : 1.0;
 		// How the ship leans moves the line of the water along the hull
 		const FVector Up = Ship->GetActorUpVector();
 		Water->SetVectorParameterValue(TEXT("HullLean"), FLinearColor(static_cast<float>(ShipLocation.Z - SeaLevel), static_cast<float>(-Up.X * FMath::Cos(Course) - Up.Y * FMath::Sin(Course)), static_cast<float>(Up.X * FMath::Sin(Course) - Up.Y * FMath::Cos(Course)), static_cast<float>(Deep)));
@@ -378,7 +389,7 @@ void ABcsLivingWorldActor::DrawHullInSea()
 	}
 }
 
-void ABcsLivingWorldActor::LogHull(bool bDraw) const
+void UBcsLivingShipWater::LogHull(bool bDraw) const
 {
 #if !UE_BUILD_SHIPPING
 	using namespace BcsLivingHull;
