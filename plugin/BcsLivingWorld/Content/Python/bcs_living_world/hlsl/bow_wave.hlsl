@@ -16,7 +16,7 @@ float3 N = cross(float3(0.0, Down), float3(-1.0, Along));
 N = normalize(float3(N.x, N.y, N.z) + float3(0.0, 0.001, 0.001));
 N = normalize(float3(N.x, max(N.y, 0.12), max(N.z, -0.15)));
 float Way = Back / Size.y;
-float2 Q = Bow.Pattern(Back, Uv.y, High, Size, Flow);
+float2 Q = Bow.Pattern(Back, Uv.y, Up, Size, Flow);
 float Level = clamp(log2(max(Depth * 0.0007 * Flow.y * 512.0, 0.001)), 0.0, 6.0);
 float4 Large = Texture2DSampleLevel(Foam, FoamSampler, Q * float2(0.5, 0.8) + Side * 0.23, Level);
 float4 Fine = Texture2DSampleLevel(Foam, FoamSampler, Q * float2(1.0, 2.1) + 0.37, Level + 0.5);
@@ -26,12 +26,12 @@ float Lines = Fine.r * 0.6 + Tiny.r * 0.4;
 // It breaks first at its edge, behind the crest everywhere
 float Edge = 1.0 - saturate(abs(Uv.y - 0.42) / lerp(0.10, 0.45, Lw.Soft(0.5, 1.4, Way)));
 float Broken = saturate(Lw.Soft(0.85, 1.6, Way) * lerp(0.55, 1.0, Edge) + Edge * Lw.Soft(0.3, 1.0, Way) * 0.85 + max(Flow.w * 0.5, 0.42 * saturate(Up.y - 1.0) * Lw.Soft(0.15, 0.8, Way))) * saturate(Flow.z);
-// Between the hull and the ridge the water is dark again
-Broken *= lerp(1.0, Lw.Soft(0.10, 0.36, Uv.y), Lw.Soft(1.2, 1.9, Way));
+// Between the hull and the ridge the water is dark again, but water that is thrown far out leaves foam up to the hull
+Broken *= lerp(1.0, Lw.Soft(0.10, 0.36, Uv.y), Lw.Soft(1.2, 1.9, Way) * (1.0 - 0.85 * saturate(Up.y - 1.0)));
 float White = Lw.Soft(0.40, 0.92, Broken * 1.2 + (Torn - 0.5) * 2.0 + (Lines - 0.35) * 0.7);
 // Thin threads in the clear part
 White = max(White, Lw.Soft(0.30, 0.75, Lines + (Torn - 0.5)) * 0.3 * Lw.Soft(0.3, 1.0, Way) * saturate(Flow.z));
-float Rag = Lw.Soft(0.0, 0.14, Uv.y + (Torn - 0.55) * 0.35) * Lw.Soft(0.99, 0.82, Uv.y + (Torn - 0.5) * 0.3);
+float Rag = lerp(Lw.Soft(0.0, 0.14, Uv.y + (Torn - 0.55) * 0.35), 1.0, 0.8 * saturate(Up.y - 1.0) * Lw.Soft(1.0, 1.7, Way)) * Lw.Soft(0.99, 0.82, Uv.y + (Torn - 0.5) * 0.3);
 float Ends = Lw.Soft(0.0, 0.03, Uv.x) * Lw.Soft(1.0, 0.72, Uv.x + (Torn - 0.5) * 0.5);
 // Where it meets the sea, clear water runs out softly
 Rag *= lerp(Lw.Soft(-5.0, 0.16 * High, Here.y), 1.0, White);
@@ -47,5 +47,7 @@ WorldNormal = float3(Course.xy * N.x + Right * (N.y * Side), N.z);
 // The sheet is seen from both sides
 WorldNormal *= lerp(sign(dot(WorldNormal, Eyeward) + 0.0001), 1.0, step(0.5, White));
 float3 Snow = float3(0.50, 0.55, 0.58) * lerp(0.30, 1.0, Lw.Soft(0.25, 0.80, Fine.a * 0.45 + Tiny.a * 0.35 + Large.a * 0.20 + (Lines - 0.35) * 0.4));
+// Thrown out it is spread thinner, so it does not shine as one white area
+Snow *= lerp(1.0, 0.78, saturate(Up.y - 1.0));
 // Clear water stays dark, only at its edge, where it is thin, some light comes through
 return lerp(lerp(Deep, sqrt(Deep) * 0.3, 0.35) * (0.28 + 0.45 * Edge), Snow, White);
