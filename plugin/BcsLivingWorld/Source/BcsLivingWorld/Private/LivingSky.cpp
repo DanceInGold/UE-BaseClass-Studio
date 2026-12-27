@@ -363,6 +363,40 @@ FBcsLivingWeatherState ABcsLivingWorldActor::GetWeatherState() const
 	return State;
 }
 
+FString ABcsLivingWorldActor::GetSaveState() const
+{
+	const FBcsSeaState State = Sea ? Sea->GetSeaState() : FBcsSeaState();
+	return FString::Printf(TEXT("%.1f,%d,%.2f,%.1f,%.2f,%.3f,%.3f"), UnixTime, static_cast<int32>(WeatherMode), State.WindSpeed, State.WindFrom, State.OpenWater, Wetness, SnowCover);
+}
+
+void ABcsLivingWorldActor::RestoreSaveState(const FString& SavedState)
+{
+	TArray<FString> Values;
+	SavedState.ParseIntoArray(Values, TEXT(","));
+	if (Values.Num() != 7)
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("The saved weather cannot be read and is not used."));
+		return;
+	}
+	// The ship was just put to its saved place
+	UpdateView(0.f);
+	UnixTime = FCString::Atod(*Values[0]);
+	Sky = BcsLiving::ComputeSky(UnixTime, ShipLatitude, ShipLongitude);
+	SetWeather(static_cast<EBcsLivingWeather>(FCString::Atoi(*Values[1])));
+	UpdateWeather(0.f);
+	Weather = WeatherTarget;
+	if (Sea)
+	{
+		FBcsSeaState State;
+		State.WindSpeed = FCString::Atod(*Values[2]);
+		State.WindFrom = FCString::Atod(*Values[3]);
+		State.OpenWater = FCString::Atod(*Values[4]);
+		Sea->SetSeaState(State);
+	}
+	Wetness = FMath::Clamp(FCString::Atod(*Values[5]), 0.0, 1.0);
+	SnowCover = FMath::Clamp(FCString::Atod(*Values[6]), 0.0, 1.0);
+}
+
 void ABcsLivingWorldActor::UpdateWeather(float DeltaSeconds)
 {
 	const double Now = GetWorld()->GetTimeSeconds();

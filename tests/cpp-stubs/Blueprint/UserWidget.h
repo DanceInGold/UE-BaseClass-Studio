@@ -47,6 +47,7 @@ class FKeyEvent
 {
 public:
 	FKey GetKey() const { return FKey(); }
+	bool IsRepeat() const { return false; }
 };
 
 /** Slate- und UMG-Typen, die in Unreal über Widget.h (SlateWrapperTypes, Margin, SlateEnums) mitkommen. */
@@ -122,6 +123,9 @@ public:
 	void PlayAnimation(UWidgetAnimation*, float StartAtTime = 0.f, int32 NumLoopsToPlay = 1) {}
 	void StopAnimation(const UWidgetAnimation*) {}
 	void SetIsFocusable(bool bInIsFocusable) {}
+	void AddToViewport(int32 ZOrder = 0) {}
+	void RemoveFromParent() {}
+	TSharedRef<class SWidget> TakeWidget() { return TSharedRef<class SWidget>(); }
 	void SetColorAndOpacity(FLinearColor InColorAndOpacity) {}
 	const FLinearColor& GetColorAndOpacity() const { return ColorAndOpacity; }
 	FLinearColor ColorAndOpacity;

@@ -34,6 +34,7 @@ public:
 	AActor* GetViewTarget() const { return nullptr; }
 	void SetShowMouseCursor(bool bShow) {}
 	uint32 bShowMouseCursor : 1;
+	void FlushPressedKeys() {}
 	void SetInputMode(const FInputModeDataBase& InData) {}
 	void GetViewportSize(int32& SizeX, int32& SizeY) const {}
 	void SetMouseLocation(const int X, const int Y) {}

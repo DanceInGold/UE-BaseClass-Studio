@@ -34,11 +34,14 @@ flowchart LR
     subgraph W["🌍 Welt"]
         direction TB
         wo[🌍 Weltsystem] -- "Zonen, freies Wasser" --> spa[🎯 Spawner] -- erzeugt --> sai[🧠 Schiffs-KI]
+        mm[⚓ Hauptmenü und Speichern]
     end
 
     S -- "Kurs, Fahrt, Drohne" --> B
     W -- "Küsten, Ozean, Zonen, Gegner" --> S
     W -- Seekarte --> B
+    S -- "Schiff, Platz, Fahrt" --> mm
+    hp -- Zonen --> mm
     Y -- "Kontakte, Zustand, Kamerabild" --> B
     B -- "Auswahl, Ziel" --> Y
     B -- "Tower: Flüge" --> L
@@ -47,7 +50,7 @@ flowchart LR
     classDef grp fill:#f8fafc,stroke:#cbd5e1,color:#0f172a
     classDef pre fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     class S,Y,B,L,W grp
-    class crew,station,ship,drone,det,tur,hp,cd,sink,pow,fx,nav,drv,term,cont,disp,apt,air,wo,spa,sai pre
+    class crew,station,ship,drone,det,tur,hp,cd,sink,pow,fx,nav,drv,term,cont,disp,apt,air,wo,spa,sai,mm pre
 ```
 
 Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbindungen](_gemeinsam/verbindungen.md).
@@ -95,6 +98,7 @@ Klassen am selben Actor finden sich selbst. Wer genau was von wem liest: [Verbin
 | 🌍 | [**Weltsystem**](world/README.md) | Die ganze Erde in einem Level: echte Küsten, einmal herum ohne Ladebildschirm, Zonen für Freund und Feind, Karte für die [Seekarte](terminal_content/details/seekarte.md) | Actor | 🟡 |
 | 🎯 | [**Spawner für Actors**](spawner/README.md) | Lässt Schiffe erscheinen, z. B. beim Betreten einer Zone: welche, wie viele, wie weit weg. Nie an Land oder am Strand, räumt selbst auf | Actor | 🟡 |
 | 🧠 | [**KI für Schiffe**](ship_ai/README.md) | Fährt Gegner von selbst: patrouillieren, näher kommen, Abstand halten, fliehen je nach Lebenspunkten. Verhalten pro Klasse, läuft nicht auf Grund | Actor Component | 🟡 |
+| ⚓ | [**Hauptmenü und Speichern**](main_menu/README.md) | Hauptmenü mit dem eigenen Schiff auf See im Hintergrund, Kamerafahrt zurück ins Spiel. Speichert Schiff, Spielfigur, Schäden und Wetter, im Hafen liegt das Schiff am Pier | Actor | 🔴 |
 
 ### ✈️ Flugverkehr
 
