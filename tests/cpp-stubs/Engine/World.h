@@ -41,9 +41,17 @@ struct FOnActorSpawned
 	};
 };
 
+/** In Unreal aus Engine/EngineBaseTypes.h: Adresse des Levels mit Optionen wie "?Name". */
+struct FURL
+{
+	bool HasOption(const TCHAR* Test) const { return false; }
+};
+
 class UWorld : public UObject
 {
 public:
+	FURL URL;
+	bool FindTeleportSpot(const AActor* TestActor, FVector& TestLocation, FRotator TestRotation) { return true; }
 	FDelegateHandle AddOnActorSpawnedHandler(const FOnActorSpawned::FDelegate& InHandler) const { return FDelegateHandle(); }
 	void RemoveOnActorSpawnedHandler(FDelegateHandle InHandle) const {}
 	ENetMode GetNetMode() const { return NM_Standalone; }
@@ -64,5 +72,7 @@ public:
 	bool OverlapAnyTestByObjectType(const FVector& Pos, const FQuat& Rot, const FCollisionObjectQueryParams& ObjectQueryParams, const FCollisionShape& CollisionShape) const { return false; }
 	bool OverlapMultiByObjectType(TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot, const FCollisionObjectQueryParams& ObjectQueryParams, const FCollisionShape& CollisionShape, const FCollisionQueryParams& Params) const { return false; }
 	bool ComponentOverlapMulti(TArray<FOverlapResult>& OutOverlaps, const UPrimitiveComponent* PrimComp, const FVector& Pos, const FQuat& Rot, const FComponentQueryParams& Params, const FCollisionObjectQueryParams& ObjectQueryParams) const { return false; }
+	bool SweepSingleByChannel(FHitResult& OutHit, const FVector& Start, const FVector& End, const FQuat& Rot, ECollisionChannel Channel, const FCollisionShape& Shape, const FCollisionQueryParams& Params) const { return false; }
+	bool LineTraceMultiByObjectType(TArray<FHitResult>& OutHits, const FVector& Start, const FVector& End, const FCollisionObjectQueryParams& ObjectQueryParams, const FCollisionQueryParams& Params) const { return false; }
 	bool LineTraceSingleByChannel(FHitResult& OutHit, const FVector& Start, const FVector& End, ECollisionChannel Channel, const FCollisionQueryParams& Params) const { return false; }
 };

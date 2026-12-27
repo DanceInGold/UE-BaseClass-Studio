@@ -53,6 +53,9 @@ flowchart LR
 | Weltsystem | Kontaktkarte | Küsten, Packeis, Zonen | nichts nötig, ein Weltsystem im Level reicht ([Seekarte](../terminal_content/details/seekarte.md)) |
 | Weltsystem | Spawner | Zonen, freies Wasser, Schiff des Spielers | nichts nötig, `ZoneSides` und `ZoneIds` am [Spawner](../spawner/README.md) |
 | Weltsystem | Schiffs-KI | Küsten, Zonen, Schiff des Spielers als Ziel | nichts nötig, `TargetSource` an der [Schiffs-KI](../ship_ai/README.md) |
+| Schiffsbewegung, Lebenspunkte, lebendige Welt | Hauptmenü | Zustand als Text über `GetSaveState` und `RestoreSaveState` | nichts nötig, eigene Klassen mit denselben zwei Funktionen speichern mit ([mehr](../main_menu/details/speichern.md)) |
+| Hauptmenü | Lebenspunkte | Tag `BcsProtected` am Schiff: kein Schaden, solange das Menü offen ist | `bProtectShipInMenu` am [Hauptmenü](../main_menu/README.md) |
+| Lebendige Welt | Hauptmenü | Kai der nächsten Hafenstadt über `FindBerth` | nichts nötig, eigene Liegeplätze: Tag `BcsBerth` ([mehr](../main_menu/details/hafen.md)) |
 | Schiffs-KI | Schiffsbewegung | Maschine und Ruder über `IBcsShipControl` | beide am selben Actor |
 | Schiffs-KI | Turmsystem | `TargetActor`, `bTargetInSight`: Ziel eines Gegners | `bUsedByAI` am Turm ([mehr](../turret/details/ki.md)) |
 | Turmsystem | Lebenspunkte | Schaden pro Treffer als Unreal-Punktschaden | `HitDamage`, sonst `AIHitDamage` am Turm. Am Gegner `bUsedByAI` am Turm, `bBelongsToAI` an den Lebenspunkten |

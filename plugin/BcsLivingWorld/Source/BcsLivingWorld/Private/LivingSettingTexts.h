@@ -88,7 +88,7 @@ namespace BcsLivingSettings
 	};
 	inline constexpr FSetting Sea[] = {
 		{ TEXT("WaveScale"), TEXT("Wellenh\u00F6he"), TEXT(""), false, 0.0, 3.0, true,
-			TEXT("Macht alle Wellen h\u00F6her oder flacher. Wie viel Wind weht, bestimmt weiter das Wetter."),
+			TEXT("Macht alle Wellen h\u00F6her oder flacher. Bei 1 so hoch, wie der Wind sie in Wirklichkeit macht. Wie viel Wind weht, bestimmt weiter das Wetter."),
 			TEXT("Wie stark dein Schiff schaukelt; Boote am Kai, Delfine und Wal; Die Schaumspur zerrei\u00DFt bei hohen Wellen schneller"),
 			TEXT("Bug- und Heckwelle (Schiff im Wasser); Wind, Regen und Wolken (Wetter)"),
 			TEXT("Reached"), 0.97, false, TEXT("Der Wert wirkt hier schw\u00E4cher, weil Wellen ab einer bestimmten Steilheit nicht weiter wachsen.") },

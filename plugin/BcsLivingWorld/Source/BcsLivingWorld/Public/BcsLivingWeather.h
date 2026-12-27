@@ -148,6 +148,8 @@ public:
 	void DrawWeatherDebug() const;
 
 	const BcsLiving::FWeather& GetNow() const { return Weather; }
+	/** Puts back what a saved game knew, without blending. */
+	void RestoreWeather(EBcsLivingWeather Mode, double NewWetness, double NewSnowCover);
 	/** 0 dry, 1 dripping wet. */
 	double GetWetness() const { return Wetness; }
 	/** 0 none, 1 everything white. */

@@ -4,6 +4,7 @@
 
 #include "LivingMath.h"
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <string>
@@ -984,5 +985,78 @@ inline FScatterResult ScatterPlants(const FScatterInput& In)
 		}
 	}
 	return Out;
+}
+
+/**
+ * A place at the quay of a town for a ship of this size: alongside, a little off the wall, as near as possible to X, Y and
+ * with the bow to the side it points to already. IsWater says whether the hull floats at a place.
+ */
+inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading, double HalfLength, double HalfWidth, const std::function<bool(double, double)>& IsWater, double& OutX, double& OutY, double& OutYaw)
+{
+	constexpr double HalfPart = 600.0;
+	constexpr double Gap = 150.0;
+	const auto Quay = std::find(Plan.Names.begin(), Plan.Names.end(), "SM_LW_Quay");
+	if (Quay == Plan.Names.end())
+	{
+		return false;
+	}
+	const int Name = static_cast<int>(Quay - Plan.Names.begin());
+	// All parts of the quay look to the sea in the same direction. The front row counts
+	double SeaX = 0.0, SeaY = 0.0, Yaw = 0.0, Front = -1e18, First = 1e18, Last = -1e18;
+	const auto Out = [&](const FPart& Part) { return Part.X * SeaX + Part.Y * SeaY; };
+	for (const FPart& Part : Plan.Parts)
+	{
+		if (Part.Name == Name)
+		{
+			Yaw = Part.Yaw;
+			SeaX = std::cos(Yaw);
+			SeaY = std::sin(Yaw);
+			break;
+		}
+	}
+	for (const FPart& Part : Plan.Parts)
+	{
+		Front = Part.Name == Name ? std::max(Front, Out(Part)) : Front;
+	}
+	const double WallX = -SeaY, WallY = SeaX;
+	for (const FPart& Part : Plan.Parts)
+	{
+		if (Part.Name == Name && Out(Part) > Front - 100.0)
+		{
+			First = std::min(First, Part.X * WallX + Part.Y * WallY - HalfPart);
+			Last = std::max(Last, Part.X * WallX + Part.Y * WallY + HalfPart);
+		}
+	}
+	const double Middle = (First + Last) * 0.5;
+	const double Room = std::max((Last - First) * 0.5 - HalfLength, 0.0);
+	const double Wanted = std::clamp(X * WallX + Y * WallY, Middle - Room, Middle + Room);
+	const double Off = Front + Gap + HalfWidth;
+	OutYaw = std::cos(Heading) * WallX + std::sin(Heading) * WallY >= 0.0 ? std::atan2(WallY, WallX) : std::atan2(-WallY, -WallX);
+	for (double Step = 0.0; Step <= Room * 2.0 + 1.0; Step += HalfPart)
+	{
+		for (const double Along : { Wanted + Step, Wanted - Step })
+		{
+			if (Along < Middle - Room - 1.0 || Along > Middle + Room + 1.0)
+			{
+				continue;
+			}
+			bool bFree = true;
+			for (int Part = -4; Part <= 4 && bFree; ++Part)
+			{
+				for (const double Side : { -HalfWidth, HalfWidth })
+				{
+					const double A = Along + HalfLength * Part / 4.0, B = Off + Side;
+					bFree = bFree && IsWater(WallX * A + SeaX * B, WallY * A + SeaY * B);
+				}
+			}
+			if (bFree)
+			{
+				OutX = WallX * Along + SeaX * Off;
+				OutY = WallY * Along + SeaY * Off;
+				return true;
+			}
+		}
+	}
+	return false;
 }
 }

@@ -7,4 +7,6 @@ public:
 	FVector GetCameraLocation() const { return FVector(); }
 	FRotator GetCameraRotation() const { return FRotator(); }
 	void SetGameCameraCutThisFrame() {}
+	virtual void StartCameraFade(float FromAlpha, float ToAlpha, float Duration, FLinearColor Color, bool bShouldFadeAudio = false, bool bHoldWhenFinished = false) {}
+	virtual void SetManualCameraFade(float InFadeAmount, FLinearColor Color, bool bInFadeAudio) {}
 };

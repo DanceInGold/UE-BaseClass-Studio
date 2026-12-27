@@ -28,8 +28,8 @@ struct BCSLIVINGWORLD_API FBcsSeaOverride
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sea", meta=(InlineEditConditionToggle))
 	bool bSetWaveScale = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sea", meta=(DisplayName="Wellenhöhe", ToolTip="Macht alle Wellen höher oder flacher. Wie viel Wind weht, bestimmt weiter das Wetter.\n\nÄndert sich mit: Wie stark dein Schiff schaukelt; Boote am Kai, Delfine und Wal; Die Schaumspur zerreißt bei hohen Wellen schneller\nBleibt gleich: Bug- und Heckwelle (Schiff im Wasser); Wind, Regen und Wolken (Wetter)", ClampMin="0", ClampMax="3", UIMin="0", UIMax="3"))
-	double WaveScale = 1.0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sea", meta=(DisplayName="Wellenhöhe", ToolTip="Macht alle Wellen höher oder flacher. Bei 1 so hoch, wie der Wind sie in Wirklichkeit macht. Wie viel Wind weht, bestimmt weiter das Wetter.\n\nÄndert sich mit: Wie stark dein Schiff schaukelt; Boote am Kai, Delfine und Wal; Die Schaumspur zerreißt bei hohen Wellen schneller\nBleibt gleich: Bug- und Heckwelle (Schiff im Wasser); Wind, Regen und Wolken (Wetter)", ClampMin="0", ClampMax="3", UIMin="0", UIMax="3"))
+	double WaveScale = 2.0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sea", meta=(InlineEditConditionToggle))
 	bool bSetFoamAmount = false;
@@ -77,7 +77,7 @@ class BCSLIVINGWORLD_API UBcsLivingSea : public UBcsLivingSystem
 public:
 	/** All waves larger or smaller, 1 is what the wind makes. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sea", meta=())
-	double WaveScale = 1.0;
+	double WaveScale = 2.0;
 
 	/** White caps and surf, 1 is what the wind would make. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sea", meta=())

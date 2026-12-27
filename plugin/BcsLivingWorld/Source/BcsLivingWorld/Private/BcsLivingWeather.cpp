@@ -93,6 +93,14 @@ void UBcsLivingWeather::SetWeather(EBcsLivingWeather NewWeather)
 	NextWeather = 0.0;
 }
 
+void UBcsLivingWeather::RestoreWeather(EBcsLivingWeather Mode, double NewWetness, double NewSnowCover)
+{
+	WeatherMode = Mode;
+	SkipBlend();
+	Wetness = FMath::Clamp(NewWetness, 0.0, 1.0);
+	SnowCover = FMath::Clamp(NewSnowCover, 0.0, 1.0);
+}
+
 void UBcsLivingWeather::SetWeatherOverride(FName Source, const FBcsWeatherOverride& Override)
 {
 	NextWeather = 0.0;

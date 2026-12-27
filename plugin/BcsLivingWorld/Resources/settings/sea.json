@@ -10,14 +10,14 @@
       "label": "Wellenhöhe",
       "group": "important",
       "type": "number",
-      "default": 1, "min": 0, "max": 3, "step": 0.05,
-      "text": "Macht alle Wellen höher oder flacher. Wie viel Wind weht, bestimmt weiter das Wetter.",
+      "default": 2, "min": 0, "max": 3, "step": 0.05,
+      "text": "Macht alle Wellen höher oder flacher. Bei 1 so hoch, wie der Wind sie in Wirklichkeit macht. Wie viel Wind weht, bestimmt weiter das Wetter.",
       "changes": ["Wie stark dein Schiff schaukelt", "Boote am Kai, Delfine und Wal", "Die Schaumspur zerreißt bei hohen Wellen schneller"],
       "same": ["Bug- und Heckwelle (Schiff im Wasser)", "Wind, Regen und Wolken (Wetter)"],
       "looks": [
         { "value": 0.4, "name": "Niedrig", "text": "ruhiger als echt" },
         { "value": 1, "name": "Mittel", "text": "wie der Wind es macht" },
-        { "value": 2, "name": "Hoch", "text": "doppelt so hoch" }
+        { "value": 2, "name": "Hoch", "text": "Standard, doppelt so hoch" }
       ],
       "hints": [
         { "on": "Reached", "below": 0.97, "text": "Der Wert wirkt hier schwächer, weil Wellen ab einer bestimmten Steilheit nicht weiter wachsen." }

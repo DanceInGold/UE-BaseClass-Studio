@@ -273,6 +273,31 @@ int main(int ArgumentCount, char** Arguments)
 		{
 			Check(SampleShore(Boat.X, Boat.Y) < 200.0, "Boot im Wasser", SampleShore(Boat.X, Boat.Y));
 		}
+		// Liegeplatz am Kai: der Rumpf schwimmt ganz, liegt dicht am Kai und zeigt mit dem Bug dorthin, wohin er schon zeigte
+		const auto IsWater = [&Shore](double X, double Y) { return Shore(X, Y) < 0.0; };
+		for (const double Length : { 1200.0, 7500.0 })
+		{
+			for (const double Heading : { 1.2, -1.9 })
+			{
+				double BerthX = 0.0, BerthY = 0.0, BerthYaw = 0.0;
+				const double Width = Length * 0.14;
+				Check(FindBerth(Plan, -20000.0, 3000.0, Heading, Length, Width, IsWater, BerthX, BerthY, BerthYaw), "Liegeplatz gefunden", Length);
+				double Nearest = 1.0e9;
+				for (const FPart& Part : Plan.Parts)
+				{
+					if (Plan.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+					{
+						Nearest = std::min(Nearest, (BerthX - Part.X) * std::cos(Part.Yaw) + (BerthY - Part.Y) * std::sin(Part.Yaw));
+					}
+				}
+				Check(std::fabs(Nearest - Width - 150.0) < 1.0, "Rumpf liegt dicht am Kai", Nearest - Width);
+				Check(std::cos(BerthYaw - Heading) >= 0.0, "Bug zeigt zur alten Seite", BerthYaw);
+				Check(Shore(BerthX + std::cos(BerthYaw) * Length, BerthY + std::sin(BerthYaw) * Length) < 0.0, "Bug im Wasser", BerthX);
+			}
+		}
+		double NoX = 0.0, NoY = 0.0, NoYaw = 0.0;
+		Check(!FindBerth(Plan, 0.0, 0.0, 0.0, 7500.0, 1000.0, [](double, double) { return false; }, NoX, NoY, NoYaw), "Ohne Wasser kein Liegeplatz", NoX);
+		Check(!FindBerth(FTownPlan(), 0.0, 0.0, 0.0, 7500.0, 1000.0, IsWater, NoX, NoY, NoYaw), "Ohne Kai kein Liegeplatz", NoX);
 		for (const FPart& Part : Plan.Parts)
 		{
 			Check(std::isfinite(Part.X + Part.Y + Part.Z + Part.Yaw), "Teil hat einen Platz", Part.X);

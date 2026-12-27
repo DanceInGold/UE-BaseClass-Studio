@@ -603,6 +603,39 @@ AActor* ABcsLivingWorldActor::AskForShip() const
 	return BcsLivingLink::Call(Link, Link.Ship, Parameters) ? Parameters.ReturnValue : nullptr;
 }
 
+// Called by name from the main menu of UE BaseClass Studio, so the names and parameters stay here
+
+FString ABcsLivingWorldActor::GetSaveState() const
+{
+	const FBcsSeaState State = Sea->GetSeaState();
+	return FString::Printf(TEXT("%.1f,%d,%.2f,%.1f,%.2f,%.3f,%.3f"), SkySystem->GetUnixTime(), static_cast<int32>(WeatherSystem->GetWeatherMode()), State.WindSpeed, State.WindFrom, State.OpenWater, WeatherSystem->GetWetness(), WeatherSystem->GetSnowCover());
+}
+
+void ABcsLivingWorldActor::RestoreSaveState(const FString& SavedState)
+{
+	TArray<FString> Values;
+	SavedState.ParseIntoArray(Values, TEXT(","));
+	if (Values.Num() != 7)
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("The saved weather cannot be read and is not used."));
+		return;
+	}
+	// The ship was just put to its saved place
+	UpdateView(0.f);
+	SkySystem->SetUnixTime(FCString::Atod(*Values[0]));
+	WeatherSystem->RestoreWeather(static_cast<EBcsLivingWeather>(FCString::Atoi(*Values[1])), FCString::Atod(*Values[5]), FCString::Atod(*Values[6]));
+	FBcsSeaState State;
+	State.WindSpeed = FCString::Atod(*Values[2]);
+	State.WindFrom = FCString::Atod(*Values[3]);
+	State.OpenWater = FCString::Atod(*Values[4]);
+	Sea->SetSeaState(State);
+}
+
+bool ABcsLivingWorldActor::FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
+{
+	return TownSystem->FindBerth(Near, Heading, Range, HalfLength, HalfWidth, OutLocation, OutYaw);
+}
+
 void ABcsLivingWorldActor::PreloadModels()
 {
 	// A model that is only read when a new town or a flock needs it stops the game for a moment

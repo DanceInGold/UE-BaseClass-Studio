@@ -158,6 +158,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
 	void ReleaseArea(FName Source);
 
+	/** Place for a ship of this size at the quay of the nearest port town, for the middle of the hull. Heading and OutYaw in degrees, lengths in cm. */
+	UFUNCTION(BlueprintCallable, Category="Towns")
+	bool FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
+
 	UFUNCTION(BlueprintPure, Category="Towns")
 	int32 GetHouseCount() const;
 
