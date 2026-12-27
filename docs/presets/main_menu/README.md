@@ -12,7 +12,7 @@
 
 - **Kein eigenes Menü-Level:** einmal ins Level setzen, das Schiff im Hintergrund ist das echte.
 - **Gleiches Wetter:** der Spielstand ist schon geladen, bevor das Bild erscheint. Beim Losspielen ändert sich nichts.
-- **Kamerafahrt:** vom Menü über das Schiff von hinten in die Augen der Spielfigur, das Schiff bleibt dabei im Bild.
+- **Kamerafahrt:** vom Menü über das Schiff von hinten in die Augen der Spielfigur, das Schiff bleibt dabei im Bild. Aufbauten weicht sie nach oben aus.
 - **Hafen:** wer dort speichert und beendet, findet das Schiff beim nächsten Start stehend am Pier.
 - **Aus dem laufenden Spiel** (Taste `P`) wechselt nur die Perspektive, das Schiff bleibt, wo es ist.
 
