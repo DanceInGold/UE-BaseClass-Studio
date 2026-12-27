@@ -191,6 +191,11 @@ int main(int ArgumentCount, char** Arguments)
 	Check(std::fabs(BowPush(1543.0, 900.0, 4500.0, 0.0) - 170.0) < 1.0 && BowPush(770.0, 900.0, 4500.0, 0.0) < 80.0, "Bugwelle bei 30 und 15 Knoten", BowPush(1543.0, 900.0, 4500.0, 0.0));
 	Check(BowPush(1543.0, 200.0, 1000.0, 0.0) <= 50.0, "Schmales Boot, kleine Bugwelle", BowPush(1543.0, 200.0, 1000.0, 0.0));
 	Check(BowPush(1543.0, 900.0, 4500.0, 0.1) < 0.9 * BowPush(1543.0, 900.0, 4500.0, 0.0) && BowPush(1543.0, 900.0, 4500.0, 0.1) > 100.0, "In der Kurve drückt der Bug weniger hoch", BowPush(1543.0, 900.0, 4500.0, 0.1));
+	const FBowBreak Ahead = BowBreak(1543.0, 900.0, 7100.0, 0.0);
+	const FBowBreak Curve = BowBreak(1543.0, 900.0, 7100.0, 0.04);
+	Check(Ahead.Rate <= 0.0, "Geradeaus bricht nichts, die Welle bleibt wie sie ist", Ahead.Rate);
+	Check(Curve.Rate > 15.0 && Curve.Height <= BowPush(1543.0, 900.0, 7100.0, 0.0), "In der Kurve bricht, was höher steht als geradeaus", Curve.Rate);
+	Check(std::fabs(BowBreak(1543.0, 900.0, 7100.0, -0.04).Rate - Curve.Rate) < 1.0e-9, "Links herum wie rechts herum", Curve.Rate);
 
 	// Wasserband am Bug: 9,4 m Tiefgang und 10 Grad je Seite geben 1,3 m bei 15 und 3,7 m bei 30 Knoten. Nie höher, als das Tempo das Wasser trägt
 	const double Sharp = 10.0 * Pi / 180.0;

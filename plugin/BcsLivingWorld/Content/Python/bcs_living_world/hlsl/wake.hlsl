@@ -2,7 +2,7 @@
 // everything else follows from the wave equation: the V behind the ship, its crossing waves and the bend in a curve.
 // In: Uv, Before (height cm, speed cm/s, track), Shift (uv to the same place in the picture before, size of a pixel in uv, 1 = start empty),
 //     Hull and HullBefore (place in pixels, direction), HullShape and HullSpan (see hull.hlsl), HullLook (size of a pixel in cm, height of the water, stern and bow in cm), Step (s, speed of the waves in pixels/s, height of the push in cm),
-//     Bow (what other systems push up at the bow in cm more, left and right)
+//     Bow (what other systems push up at the bow in cm more, left and right, height in cm above which waves break in a curve, how fast as a share per second)
 // Out: height, speed, track
 float Texel = Shift.z;
 float2 At = Uv + Shift.xy;
@@ -35,6 +35,10 @@ float Curve = 0.4 * Near.r + 0.6 * Wide / 25.0;
 float Beat = saturate(Step.x * 60.0);
 float Speed = (Here.g + Step.x * Step.y * Step.y * Curve + 0.02 * Beat * Near.g) * (1.0 - 0.10 * Step.x);
 float Height = (Here.r + (Taken[1] - Taken[0]) * Step.z + max(Taken[1] - Taken[0], 0.0) * More) * (1.0 - 0.02 * Step.x) + Step.x * Speed;
+// In a curve the hull piles up more water than straight ahead, see BowBreak in LivingMath.h. Straight ahead Bow.w is 0
+float Break = saturate(Bow.w * Step.x) * step(Bow.z, Height);
+Height = lerp(Height, Bow.z, Break);
+Speed = lerp(Speed, min(Speed, 0.0), Break);
 // Behind the propellers the water stays smooth and full of tiny bubbles for a while
 float Track = max(Here.b + 0.03 * Beat * Near.b - Step.x * (0.024 * Here.b + 0.003), Under * saturate(-4.0 * Along - 2.0) * saturate(Step.z / 12.0));
 // Waves leave the picture without coming back from its edge

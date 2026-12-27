@@ -62,6 +62,7 @@ Ein Feld aus Zellen fährt mit dem Schiff mit, jede Zelle kennt ihre Wasserhöhe
 |---|---|
 | Verdrängen | Am Bug drückt der Rumpf das Wasser hoch. Zum Heck hin lässt er es nach und nach zurück, an der Heckkante fehlt nur noch ein Zehntel |
 | Ausbreiten | Jede Zelle gibt ihre Höhe an die Nachbarn weiter, bis zu 45-mal pro Sekunde |
+| Brechen | In der Kurve türmt der Rumpf mehr Wasser auf. Was höher steht als bei gerader Fahrt, bricht und fällt zusammen |
 | Abklingen | Wellen verlieren langsam Kraft und laufen am Rand des Felds aus |
 | Spur | Hinter den Schrauben bleibt das Wasser glatt und voller Blasen |
 

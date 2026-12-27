@@ -334,7 +334,7 @@ def wake(g):
         ('Uv', g.uv(0)), ('Before', g.texture_parameter('Before', 'T_LW_Foam')), ('Shift', g.vector('Shift', (0.0, 0.0, 0.001, 1.0))),
         ('Hull', g.vector('Hull', (512.0, 512.0, 1.0, 0.0))), ('HullBefore', g.vector('HullBefore', (512.0, 512.0, 1.0, 0.0))),
         ('HullShape', g.texture_parameter('HullShape', 'T_LW_Foam')), ('HullSpan', g.vector('HullSpan')), ('HullLook', g.vector('HullLook', (64.0, 0.0, -1000.0, 1000.0))),
-        ('Step', g.vector('Step', (0.0166, 6.0, 0.0, 0.0), 3)), ('Bow', g.vector('Bow', size=3)),
+        ('Step', g.vector('Step', (0.0166, 6.0, 0.0, 0.0), 3)), ('Bow', g.vector('Bow')),
     ], helpers=False)
     g.out(made[''], 'MP_EMISSIVE_COLOR')
 
