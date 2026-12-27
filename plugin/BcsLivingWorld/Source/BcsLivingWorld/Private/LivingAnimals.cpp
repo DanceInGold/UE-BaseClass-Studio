@@ -131,11 +131,11 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 		NextBirds = Now + FMath::FRandRange(50.0, 140.0);
 		FVector Coast;
 		const bool bCoast = FindCoast(Coast) && FVector::DistSquared2D(Coast, ShipLocation) < FMath::Square(700000.0);
-		if (bCoast && Sky.SunHeight > -5.0 && Weather.Wind < 21.0 && Flocks.Num() == 0)
+		if (bCoast && GetSky().SunHeight > -5.0 && GetWeather().Wind < 21.0 && Flocks.Num() == 0)
 		{
 			CallBirds();
 		}
-		else if (!bCoast && Sky.SunHeight > -3.0 && FMath::Abs(ShipLatitude) > 30.0 && Flocks.Num() == 0 && FMath::FRand() < 0.5)
+		else if (!bCoast && GetSky().SunHeight > -3.0 && FMath::Abs(ShipLatitude) > 30.0 && Flocks.Num() == 0 && FMath::FRand() < 0.5)
 		{
 			// The companions of ships on the open ocean
 			AddFlock(TEXT("SM_LW_Albatross"), 1 + FMath::RandRange(0, 2), 1.6, 0.94, 300.0, 1800.0, ShipHalfLength + 6000.0);
@@ -144,7 +144,7 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 	if (bAnimalsVisit && Now >= NextPod)
 	{
 		NextPod = Now + FMath::FRandRange(100.0, 260.0);
-		if (Pods.Num() == 0 && Weather.Wind < 17.0)
+		if (Pods.Num() == 0 && GetWeather().Wind < 17.0)
 		{
 			if (Sea->GetFetch() > 25.0 && FMath::FRand() < 0.35)
 			{
@@ -163,7 +163,7 @@ void ABcsLivingWorldActor::UpdateAnimals(float DeltaSeconds)
 
 void ABcsLivingWorldActor::UpdateFlocks(float DeltaSeconds)
 {
-	const FVector WindWay(FMath::Cos(Weather.WindDirection), FMath::Sin(Weather.WindDirection), 0.0);
+	const FVector WindWay(FMath::Cos(GetWeather().WindDirection), FMath::Sin(GetWeather().WindDirection), 0.0);
 	for (int32 FlockIndex = Flocks.Num() - 1; FlockIndex >= 0; --FlockIndex)
 	{
 		FBcsFlock& Flock = Flocks[FlockIndex];
@@ -195,8 +195,8 @@ void ABcsLivingWorldActor::UpdateFlocks(float DeltaSeconds)
 			const FVector Next = PlaceAt(Bird, Flock.Age + 0.15);
 			const FVector After = PlaceAt(Bird, Flock.Age + 0.3);
 			// Birds look where they fly through the air, so the way of the ship counts and the wind does not
-			const FVector Way = (Next - Here) / 0.15 + ShipVelocity * 0.6 - WindWay * Weather.Wind * 18.0;
-			const FVector WayNext = (After - Next) / 0.15 + ShipVelocity * 0.6 - WindWay * Weather.Wind * 18.0;
+			const FVector Way = (Next - Here) / 0.15 + ShipVelocity * 0.6 - WindWay * GetWeather().Wind * 18.0;
+			const FVector WayNext = (After - Next) / 0.15 + ShipVelocity * 0.6 - WindWay * GetWeather().Wind * 18.0;
 			FRotator Facing = Way.Rotation();
 			const double Turn = FRotator::NormalizeAxis(WayNext.Rotation().Yaw - Facing.Yaw) / 0.15;
 			Facing.Roll = FMath::Clamp(Turn * 0.55, -48.0, 48.0);
@@ -495,7 +495,7 @@ void ABcsLivingWorldActor::UpdateSplashes()
 	{
 		return;
 	}
-	const FVector Drift(FMath::Cos(Weather.WindDirection) * Weather.Wind * 60.0, FMath::Sin(Weather.WindDirection) * Weather.Wind * 60.0, 0.0);
+	const FVector Drift(FMath::Cos(GetWeather().WindDirection) * GetWeather().Wind * 60.0, FMath::Sin(GetWeather().WindDirection) * GetWeather().Wind * 60.0, 0.0);
 	TArray<FTransform> Places;
 	for (int32 Index = 0; Index < BcsLivingAnimals::MaxSplashes; ++Index)
 	{

@@ -271,6 +271,30 @@ inline FWeather MixWeather(const FWeather& A, const FWeather& B, double T)
 	return R;
 }
 
+/** What somebody has set for the weather: clouds more or fewer, everything else times a factor. */
+struct FWeatherScale
+{
+	double Clouds = 0.0;
+	double Rain = 1.0;
+	double Wind = 1.0;
+	double Fog = 1.0;
+	double Thunder = 1.0;
+};
+
+inline FWeather ScaleWeather(const FWeather& Now, const FWeatherScale& Scale)
+{
+	FWeather R = Now;
+	R.Clouds = Limit(Now.Clouds + Scale.Clouds);
+	// No rain out of a blue sky, whoever takes the clouds away
+	const double Cover = Scale.Clouds < 0.0 ? Smooth(0.25, 0.6, R.Clouds) : 1.0;
+	R.Rain = Limit(Now.Rain * Scale.Rain * Cover);
+	R.Snow = Limit(Now.Snow * Scale.Rain * Cover);
+	R.Thunder = Limit(Now.Thunder * Scale.Thunder * Cover);
+	R.Fog = Limit(Now.Fog * Scale.Fog);
+	R.Wind = std::min(Now.Wind * Scale.Wind, 45.0);
+	return R;
+}
+
 struct FClimate
 {
 	double Clouds, Rain, Fog, Haze, Wind, Thunder;

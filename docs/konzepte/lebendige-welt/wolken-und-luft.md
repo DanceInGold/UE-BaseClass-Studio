@@ -118,6 +118,31 @@ flowchart LR
 | Laubwald | 0 K | 100 % | | Steppe | +160 K | 96 % |
 | Mittelmeer | +260 K | 107 % | | Wüste | +480 K | 100 % |
 
+## Einstellen
+
+<!-- Werte air: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Sichtweite**<br/>`SightRange` | 1 (0,2 bis 3) | Wie weit man durch Dunst, Nebel, Regen und Schnee sieht. Höher heißt klarere Luft. | Dunst am Horizont<br/>Dichte des Nebels<br/>Ab wann man Küste und Schiffe sieht | Wetter, Wolken und Regen selbst<br/>Nebelschwaden dicht am Schiff |
+| **Nebel auf dem Wasser**<br/>`SeaMist` | 1 (0 bis 3) | Schwaden, die an ruhigen Morgen, bei Nebel, starkem Regen und Sturm über das Wasser ziehen. | Nur die Schwaden rund 400 m um die Kamera | Sichtweite<br/>Dichter Nebel des Wetters |
+| **Farbstimmung**<br/>`GradingStrength` | 1 (0 bis 1) | Wie stark Wetter, Landschaft und Tageszeit das Bild einfärben. 0 lässt die Farben der Kamera, wie sie sind. | Farbe, Kontrast und Helligkeit des ganzen Bilds | Licht, Wolken und Nebel in der Szene |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Dichter Regen mit FluidNinja**<br/>`NinjaRainAmount` | 1 (0 bis 2) | Zusätzlicher Regen vor der Kamera, wenn FluidNinja LIVE im Projekt liegt. | Wie dicht der Regen im Freien aussieht | Die normalen Tropfen<br/>Unter Dächern und Decks bleibt es trocken |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Nebel auf dem Wasser | Gerade gibt es keine Schwaden. Sie kommen morgens bei wenig Wind, bei Nebel, starkem Regen und Sturm. |
+| Dichter Regen mit FluidNinja | Wirkt nicht: FluidNinja LIVE fehlt im Projekt, oder die Qualität ist niedrig. |
+
+<!-- Ende Werte air -->
+
 ## Selbst ansehen
 
 | Befehl | Zeigt |

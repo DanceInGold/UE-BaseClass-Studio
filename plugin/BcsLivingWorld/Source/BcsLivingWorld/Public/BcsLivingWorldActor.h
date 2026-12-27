@@ -2,6 +2,8 @@
 
 #include "Async/Future.h"
 #include "BcsLivingShipWater.h"
+#include "BcsLivingSky.h"
+#include "BcsLivingWeather.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Templates/SharedPointer.h"
@@ -10,82 +12,16 @@
 #include "BcsLivingWorldActor.generated.h"
 
 class SWidget;
+class UBcsLivingAir;
 class UBcsLivingSea;
 class UBcsLivingSystem;
-class UDirectionalLightComponent;
-class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
-class UNiagaraComponent;
-class UNiagaraSystem;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
-class UPointLightComponent;
-class UPostProcessComponent;
 class UProceduralMeshComponent;
-class USkyAtmosphereComponent;
-class USkyLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
-class UTexture2D;
-class UVolumetricCloudComponent;
 struct FStreamableHandle;
-
-UENUM(BlueprintType)
-enum class EBcsLivingWeather : uint8
-{
-	/** Follows place, season and time. */
-	Auto,
-	Clear,
-	Fair,
-	Cloudy,
-	Overcast,
-	Drizzle,
-	Rain,
-	Thunder,
-	Storm,
-	Fog,
-	Snow,
-	Dust
-};
-
-/** The weather around the ship right now, e.g. for gameplay and sounds. */
-USTRUCT(BlueprintType)
-struct BCSLIVINGWORLD_API FBcsLivingWeatherState
-{
-	GENERATED_BODY()
-
-	/** 0 blue sky, 1 closed. */
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float Clouds = 0.f;
-
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float Rain = 0.f;
-
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float Snow = 0.f;
-
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float Fog = 0.f;
-
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float Thunder = 0.f;
-
-	/** m/s */
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float WindSpeed = 0.f;
-
-	/** Where the wind blows to, length 1. */
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	FVector WindDirection = FVector(1.0, 0.0, 0.0);
-
-	/** Degrees Celsius. */
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float Temperature = 0.f;
-
-	/** Mean height of the highest third of all waves in m. */
-	UPROPERTY(BlueprintReadOnly, Category="Weather")
-	float WaveHeight = 0.f;
-};
 
 /** Functions of the world system of the project. Found by name, so the plugin works without its class. */
 struct FBcsWorldLink
@@ -230,8 +166,8 @@ struct FBcsSplash
 
 /**
  * Day and night, weather, sea, forests, towns and animals around the ship. This actor is the ground all systems stand on: place, time, ship,
- * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. The sea and the ship in the water already are, the others are still
- * parts of this class with a .cpp of their own. Starts by itself, see UBcsLivingWorldSubsystem.
+ * camera, coast, quality and models. The systems are components on it, see UBcsLivingSystem. Land and animals are still parts of this class with a .cpp of
+ * their own. Starts by itself, see UBcsLivingWorldSubsystem.
  */
 UCLASS()
 class BCSLIVINGWORLD_API ABcsLivingWorldActor : public AActor
@@ -251,27 +187,21 @@ public:
 
 	// Time
 
-	/** Game seconds per real second. 60: a day takes 24 minutes. 1: as long as in reality. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time", meta=(ClampMin="0"))
-	double TimeSpeed = 40.0;
+	/** Clock, sun, moon and stars with all their settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Time")
+	UBcsLivingSky* GetSkySystem() const { return SkySystem; }
 
-	/** Hour by the sun at the place of the ship when the game starts. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time", meta=(ClampMin="0", ClampMax="24"))
-	double StartHour = 9.5;
-
-	/** Day of the year when the game starts. 0: today. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time", meta=(ClampMin="0", ClampMax="366"))
-	int32 StartDay = 0;
+	// The most used functions of the systems, also here
 
 	UFUNCTION(BlueprintCallable, Category="Living World|Time")
-	void SetHour(double Hour);
+	void SetHour(double Hour) { SkySystem->SetHour(Hour); }
 
 	UFUNCTION(BlueprintPure, Category="Living World|Time")
-	double GetHour() const { return Sky.SolarHour; }
+	double GetHour() const { return SkySystem->GetHour(); }
 
 	/** Height of the sun above the horizon in degrees. */
 	UFUNCTION(BlueprintPure, Category="Living World|Time")
-	double GetSunHeight() const { return Sky.SunHeight; }
+	double GetSunHeight() const { return SkySystem->GetSunHeight(); }
 
 	/** Where it is used without a world system. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Time")
@@ -282,30 +212,26 @@ public:
 
 	// Weather
 
-	/** Seconds until new weather has arrived. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Weather", meta=(ClampMin="0.1", Units="s"))
-	double WeatherBlendTime = 7.0;
+	/** Kind and strength of the weather with all its settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Weather")
+	UBcsLivingWeather* GetWeatherSystem() const { return WeatherSystem; }
 
-	/** Strength of the color grading by weather, region and time of day. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Weather", meta=(ClampMin="0", ClampMax="1"))
-	float GradingStrength = 1.f;
+	/** Clouds, fog, rain, lightning and color of the picture with all their settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Weather")
+	UBcsLivingAir* GetAirSystem() const { return AirSystem; }
 
 	UFUNCTION(BlueprintCallable, Category="Living World|Weather")
-	void SetWeather(EBcsLivingWeather NewWeather);
+	void SetWeather(EBcsLivingWeather NewWeather) { WeatherSystem->SetWeather(NewWeather); }
 
 	UFUNCTION(BlueprintPure, Category="Living World|Weather")
-	EBcsLivingWeather GetWeatherMode() const { return WeatherMode; }
+	EBcsLivingWeather GetWeatherMode() const { return WeatherSystem->GetWeatherMode(); }
 
 	UFUNCTION(BlueprintPure, Category="Living World|Weather")
-	FBcsLivingWeatherState GetWeatherState() const;
+	FBcsLivingWeatherState GetWeatherState() const { return WeatherSystem->GetWeatherState(); }
 
 	/** Lightning with thunder-light near the ship. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Weather")
 	void Strike();
-
-	/** Mist that lies on the water: in the morning, in fog and in heavy rain. 0 switches it off. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Weather", meta=(ClampMin="0", ClampMax="3"))
-	float SeaMist = 1.f;
 
 	// Sea
 
@@ -320,12 +246,6 @@ public:
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
 	double GetSeaHeight(FVector Location) const;
-
-	// FluidNinja LIVE
-
-	/** Dense rain of FluidNinja in front of the camera, in addition to the drops that know roofs. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|FluidNinja", meta=(ClampMin="0", ClampMax="2"))
-	float NinjaRainAmount = 1.f;
 
 	// Land
 
@@ -409,6 +329,7 @@ public:
 	TArray<UBcsLivingSystem*> GetSystems() const;
 	const FVector& GetShipLocation() const { return ShipLocation; }
 	const FVector& GetCameraLocation() const { return CameraLocation; }
+	const FRotator& GetCameraRotation() const { return CameraRotation; }
 	/** The ship with everything a system needs to know about it. */
 	FBcsShipView GetShipView() const;
 	/** 0 low to 3 very high. */
@@ -416,11 +337,12 @@ public:
 	double GetSeaLevel() const { return SeaLevel; }
 	double GetShipLatitude() const { return ShipLatitude; }
 	double GetShipLongitude() const { return ShipLongitude; }
-	double GetUnixTime() const { return UnixTime; }
+	double GetUnixTime() const { return SkySystem->GetUnixTime(); }
 	BcsLiving::EBiome GetBiome() const { return Biome; }
-	const BcsLiving::FWeather& GetWeather() const { return Weather; }
+	const BcsLiving::FWeather& GetWeather() const { return WeatherSystem->GetNow(); }
+	const BcsLiving::FSky& GetSky() const { return SkySystem->GetSky(); }
 	/** Direction to the light that glitters on the water: the sun, at night the moon. */
-	FVector GetWaterLight() const;
+	FVector GetWaterLight() const { return SkySystem->GetWaterLight(); }
 	bool IsLand(const FVector& Location) const;
 	/** Height above the sea in cm and distance to the shore in cm. */
 	bool ReadGround(const FVector& Location, double& OutHeight, double& OutShore) const;
@@ -430,8 +352,8 @@ public:
 	UStaticMesh* LoadMesh(const FString& Name);
 	UMaterialInterface* LoadMaterial(const FString& Name);
 	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
-	/** bSolid: a thing with light and shadow of its own, not a helper that follows the camera. */
-	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false);
+	/** bSolid: a thing with light and shadow of its own, not a helper that follows the camera. On: the actor that gets it, this one if none is named. */
+	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false, AActor* On = nullptr);
 
 private:
 	UPROPERTY(VisibleAnywhere, Category="Living World")
@@ -443,7 +365,16 @@ private:
 	UPROPERTY(VisibleAnywhere, Category="Living World")
 	TObjectPtr<UBcsLivingShipWater> ShipWater;
 
-	// Where the values of the sea and of the ship in the water were before they became systems of their own. Levels and blueprints from then still have them, PostLoad hands them on
+	UPROPERTY(VisibleAnywhere, Category="Living World", meta=(DisplayName="Sky"))
+	TObjectPtr<UBcsLivingSky> SkySystem;
+
+	UPROPERTY(VisibleAnywhere, Category="Living World", meta=(DisplayName="Weather"))
+	TObjectPtr<UBcsLivingWeather> WeatherSystem;
+
+	UPROPERTY(VisibleAnywhere, Category="Living World", meta=(DisplayName="Air"))
+	TObjectPtr<UBcsLivingAir> AirSystem;
+
+	// Where the values were before the systems became components of their own. Levels and blueprints from then still have them, PostLoad hands them on
 	UPROPERTY()
 	bool bReplaceOcean_DEPRECATED = true;
 	UPROPERTY()
@@ -470,6 +401,20 @@ private:
 	double SimulationSize_DEPRECATED = 0.0;
 	UPROPERTY()
 	int32 SimulationResolution_DEPRECATED = 0;
+	UPROPERTY()
+	double TimeSpeed_DEPRECATED = 40.0;
+	UPROPERTY()
+	double StartHour_DEPRECATED = 9.5;
+	UPROPERTY()
+	int32 StartDay_DEPRECATED = 0;
+	UPROPERTY()
+	double WeatherBlendTime_DEPRECATED = 7.0;
+	UPROPERTY()
+	float GradingStrength_DEPRECATED = 1.f;
+	UPROPERTY()
+	float SeaMist_DEPRECATED = 1.f;
+	UPROPERTY()
+	float NinjaRainAmount_DEPRECATED = 1.f;
 
 	// Shared, BcsLivingWorldActor.cpp
 	FBcsWorldLink Link;
@@ -516,94 +461,6 @@ private:
 	/** The ship below the player, if the world system names none. */
 	AActor* FindVessel(APawn* Pawn) const;
 	UInstancedStaticMeshComponent* AddInstances(const FString& MeshName, UMaterialInterface* Material, const FVector& Location, const TArray<FTransform>& Transforms, const TArray<float>* Data, int32 DataCount);
-
-	// Sky and weather, LivingSky.cpp
-	double UnixTime = 0.0;
-	BcsLiving::FSky Sky;
-	BcsLiving::FWeather Weather;
-	BcsLiving::FWeather WeatherTarget;
-	EBcsLivingWeather WeatherMode = EBcsLivingWeather::Auto;
-	double NextWeather = 0.0;
-	double Wetness = 0.0;
-	double SnowCover = 0.0;
-	FVector2D CloudShift = FVector2D::ZeroVector;
-	double FlashStart = -100.0;
-	double NextFlash = 0.0;
-	FVector FlashLocation = FVector::ZeroVector;
-	double SunIntensity = 10.0;
-	double LastFog = -1.0;
-	double LastHaze = -1.0;
-	double LastGlow = 0.0;
-	float OldSkyLightInFog = 1.f;
-	int32 CoverRow = 0;
-	TArray<float> CoverHeights;
-	FVector CoverCenter = FVector::ZeroVector;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UDirectionalLightComponent> Sun;
-	UPROPERTY(Transient)
-	TObjectPtr<UDirectionalLightComponent> Moon;
-	UPROPERTY(Transient)
-	TObjectPtr<USkyLightComponent> SkyLight;
-	float OldSkyLight = 1.f;
-	UPROPERTY(Transient)
-	TObjectPtr<USkyAtmosphereComponent> Atmosphere;
-	UPROPERTY(Transient)
-	TObjectPtr<UExponentialHeightFogComponent> HeightFog;
-	UPROPERTY(Transient)
-	TObjectPtr<UVolumetricCloudComponent> Clouds;
-	UPROPERTY(Transient)
-	TObjectPtr<UPostProcessComponent> Grading;
-	UPROPERTY(Transient)
-	TObjectPtr<UPointLightComponent> FlashLight;
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> SkyDome;
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> MistMesh;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> MistMaterial;
-	FVector2D MistShift = FVector2D::ZeroVector;
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> RainMesh;
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> Bolts;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> SkyMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> RainMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> BoltMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> CoverTexture;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> OldCloudMaterial;
-
-	void StartSky();
-	void UpdateTime(float DeltaSeconds);
-	void UpdateWeather(float DeltaSeconds);
-	void UpdateLights();
-	void UpdateClouds(float DeltaSeconds);
-	void UpdateFog();
-	void UpdateMist(float DeltaSeconds);
-	void UpdateGrading();
-	void UpdateRain(float DeltaSeconds);
-	void UpdateCover();
-	void UpdateLightning();
-	void ShowSky(bool bShow);
-
-	// Dense rain of FluidNinja LIVE, LivingNinjaRain.cpp
-	UPROPERTY(Transient)
-	TObjectPtr<UNiagaraComponent> NinjaRain;
-	UPROPERTY(Transient)
-	TObjectPtr<UNiagaraSystem> NinjaDrops;
-
-	void LoadNinjaRain();
-	void StopNinjaRain();
-	void UpdateNinjaRain();
-	/** Is the camera below a roof or deck? */
-	bool CoverAbove() const;
 
 	// Forests and towns, LivingLand.cpp
 	TMap<TObjectKey<UProceduralMeshComponent>, FBcsForestPatch> Forests;

@@ -502,6 +502,7 @@ public:
 	bool operator==(const TArray&) const { return true; }
 	bool operator!=(const TArray&) const { return false; }
 	template <typename Predicate> void Sort(Predicate&&) {}
+	template <typename Predicate> void StableSort(Predicate&&) {}
 	template <typename Predicate> int32 RemoveAll(Predicate&& Pred) { return Data && Pred(*Data) ? 1 : 0; }
 	void RemoveAt(int32 Index, int32 Count = 1) {}
 	int32 HeapPush(const T&) { return 0; }

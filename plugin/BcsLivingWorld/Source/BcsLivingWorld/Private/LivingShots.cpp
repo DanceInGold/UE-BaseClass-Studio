@@ -90,10 +90,10 @@ void ABcsLivingWorldActor::UpdateShots()
 		Camera->GetCameraComponent()->SetFieldOfView(75.f);
 		Camera->GetCameraComponent()->bConstrainAspectRatio = false;
 		Player->SetViewTargetWithBlend(Camera.Get());
-		TimeSpeed = 0.0;
+		SkySystem->TimeSpeed = 0.0;
 		// The day when night and day are equally long, so the hours mean the same everywhere
-		UnixTime += (79.0 - BcsLiving::Wrap(UnixTime / 86400.0, 365.2425)) * 86400.0;
-		WeatherBlendTime = 0.05f;
+		SkySystem->SetUnixTime(GetUnixTime() + (79.0 - BcsLiving::Wrap(GetUnixTime() / 86400.0, 365.2425)) * 86400.0);
+		WeatherSystem->WeatherBlendTime = 0.05f;
 		bAnimalsVisit = false;
 		Step = bOnlyTurn ? static_cast<int32>(UE_ARRAY_COUNT(Views)) : 0;
 		Next = Now;
@@ -123,7 +123,7 @@ void ABcsLivingWorldActor::UpdateShots()
 		if (Now >= Next)
 		{
 			Save(FString::Printf(TEXT("%02d_%s"), Step, Shot.Name));
-			UE_LOG(LogBcsLivingWorld, Display, TEXT("Shot %s: hour %.1f, sun %.1f degrees, moon %.1f degrees, clouds %.2f, rain %.2f, waves %.1f m, %s, camera %s"), Shot.Name, GetHour(), Sky.SunHeight, Sky.MoonHeight, Weather.Clouds, Weather.Rain, Sea->GetWaveHeight(), ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome)), *CameraLocation.ToString());
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("Shot %s: hour %.1f, sun %.1f degrees, moon %.1f degrees, clouds %.2f, rain %.2f, waves %.1f m, %s, camera %s"), Shot.Name, GetHour(), GetSky().SunHeight, GetSky().MoonHeight, GetWeather().Clouds, GetWeather().Rain, Sea->GetWaveHeight(), ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome)), *CameraLocation.ToString());
 			++Step;
 			bPlaced = false;
 		}

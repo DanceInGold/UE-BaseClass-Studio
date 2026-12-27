@@ -97,4 +97,32 @@ Das Wetter springt nie. Jeder Teil hat sein eigenes Tempo:
 | Nasses Deck und Land | 17 s bei stärkstem Regen, trocknet in gut 2 Minuten |
 | Schneedecke | unter 1 Minute, taut über 1 °C ähnlich schnell |
 
+## Einstellen
+
+<!-- Werte weather: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Mehr oder weniger Wolken**<br/>`CloudBias` | 0 (-1 bis 1) | Wird zum Wetter dazugezählt. Unter 0 reißt der Himmel auf, über 0 zieht er sich zu. | Sonne oder Schatten auf Schiff und Meer<br/>Ohne Wolken gibt es auch keinen Regen | Wind und Wellen<br/>Nebel |
+| **Regen und Schnee**<br/>`RainAmount` | 1 (0 bis 2) | Wie stark es regnet oder schneit, wenn das Wetter es bringt. 0 heißt immer trocken. | Tropfen und Flocken<br/>Sicht<br/>Nasses oder weißes Deck und Land | Ob und wann es regnet<br/>Wolken und Wind |
+| **Wind**<br/>`WindAmount` | 1 (0 bis 2) | Macht den Wind des Wetters stärker oder schwächer. | Höhe der Wellen und Schaumkronen (Meer)<br/>Schräger Regen, ziehende Wolken, Bäume<br/>Tiere bleiben bei Sturm weg | Richtung des Winds<br/>Wolken und Regen |
+| **Nebel**<br/>`FogAmount` | 1 (0 bis 2) | Wie dicht der Nebel wird, wenn das Wetter ihn bringt. 0 heißt nie Nebel. | Wie weit man sieht<br/>Nebelschwaden auf dem Wasser | Dunst in der Ferne (Wolken und Luft)<br/>Wann es Nebel gibt |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Gewitter**<br/>`ThunderAmount` | 1 (0 bis 3) | Wie oft es bei Gewitter und Sturm blitzt. 0 heißt nie. | Zahl der Blitze<br/>Farbe des Himmels bei Gewitter | Regen und Wind |
+| **Dauer eines Wetterwechsels**<br/>`WeatherBlendTime` | 7 s (0,1 bis 120) | So lange dauert es, bis neues Wetter da ist. | Wie schnell Wolken, Licht und Regen wechseln | Das Meer folgt langsamer, erst nach etwa 25 Sekunden<br/>Wie das Wetter am Ende aussieht |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Regen und Schnee | Gerade bringt das Wetter weder Regen noch Schnee. |
+| Nebel | Gerade bringt das Wetter keinen Nebel. |
+| Gewitter | Gerade bringt das Wetter kein Gewitter. |
+
+<!-- Ende Werte weather -->
+
 **Im Code:** `BiomeAt`, `ClimateOf`, `ComputeWeather`, `PresetWeather` in `LivingMath.h`, `UpdateWeather` in `LivingSky.cpp`.

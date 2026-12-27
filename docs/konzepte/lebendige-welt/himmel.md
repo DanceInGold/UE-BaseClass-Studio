@@ -72,6 +72,30 @@ Die Karte speichert Orte, Helligkeit und Farbe statt eines Bildes. Darum bleiben
 | Wolkenschatten springen weit weg vom Ursprung der Welt | `r.VolumetricCloud.ShadowMap.SnapToPixelGrid` steht auf 0 |
 | Nachts spiegeln sich Wolken als grobe Blöcke im Meer | Die Spiegelung wechselt bei Sonnenuntergang auf Bildschirm-Spiegelung (`r.Water.SingleLayer.Reflection`) |
 
+## Einstellen
+
+<!-- Werte sky: geschrieben von pnpm living-world:settings -->
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Tempo der Zeit**<br/>`TimeSpeed` | 40 fach (0 bis 2000) | Wie viel schneller als in Wirklichkeit die Zeit läuft. 1 ist Echtzeit, bei 40 dauert ein Tag 36 Minuten, 0 hält sie an. | Wie schnell Sonne, Mond und Schatten wandern<br/>Wie schnell sich das automatische Wetter ändert<br/>Wolken ziehen etwas schneller | Wellen, Schiffe und Tiere bewegen sich wie immer |
+| **Uhrzeit beim Start**<br/>`StartHour` | 9,5 Uhr (0 bis 24) | Uhrzeit nach der Sonne am Ort des Schiffs, wenn das Spiel startet. 12 ist der höchste Stand der Sonne. | Stand der Sonne, Licht und Farben<br/>Lichter in den Orten am Abend | Datum und Jahreszeit<br/>Wie schnell die Zeit läuft |
+| **Licht in der Nacht**<br/>`NightLight` | 1 (0 bis 5) | Wie hell Mond und Restlicht sind. Höher sieht man das Schiff nachts besser, 0 ist stockdunkel. | Schiff, Küste und Meer bei Nacht | Tag und Dämmerung<br/>Sterne und der Mond selbst |
+
+**Feinheiten**
+
+| Wert | Standard | Wirkung | Ändert sich mit | Bleibt gleich |
+|---|---|---|---|---|
+| **Tag im Jahr beim Start**<br/>`StartDay` | 0 (0 bis 366) | 1 ist der 1. Januar, 172 der längste Tag im Norden. 0 nimmt das heutige Datum. | Wie hoch die Sonne steigt und wie lang der Tag ist<br/>Temperatur, Schnee und Farbe der Wälder | Uhrzeit beim Start |
+
+**Wann ein Wert nichts oder weniger bewirkt**
+
+| Wert | Grund |
+|---|---|
+| Licht in der Nacht | Wirkt nur nachts, wenn die Sonne mehr als 5° unter dem Horizont steht. |
+
+<!-- Ende Werte sky -->
+
 ## Selbst ansehen
 
 | Befehl | Zeigt |

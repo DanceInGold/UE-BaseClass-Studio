@@ -2,16 +2,15 @@
 
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "BcsLivingAir.h"
 #include "BcsLivingSea.h"
 #include "BcsLivingShipWater.h"
 #include "BcsLivingWorldLog.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/VolumetricCloudComponent.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
@@ -26,6 +25,7 @@
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/LargeWorldRenderPosition.h"
 #include "UObject/UObjectGlobals.h"
 #include "UObject/UnrealType.h"
 
@@ -126,6 +126,9 @@ ABcsLivingWorldActor::ABcsLivingWorldActor()
 	SceneRoot->SetMobility(EComponentMobility::Movable);
 	Sea = CreateDefaultSubobject<UBcsLivingSea>(TEXT("Sea"));
 	ShipWater = CreateDefaultSubobject<UBcsLivingShipWater>(TEXT("ShipWater"));
+	SkySystem = CreateDefaultSubobject<UBcsLivingSky>(TEXT("Sky"));
+	WeatherSystem = CreateDefaultSubobject<UBcsLivingWeather>(TEXT("Weather"));
+	AirSystem = CreateDefaultSubobject<UBcsLivingAir>(TEXT("Air"));
 }
 
 bool ABcsLivingWorldActor::IsWorldSystem(const AActor* Actor)
@@ -147,7 +150,7 @@ bool ABcsLivingWorldActor::IsOcean(const AActor* Actor)
 
 TArray<UBcsLivingSystem*> ABcsLivingWorldActor::GetSystems() const
 {
-	return { Sea.Get(), ShipWater.Get() };
+	return { SkySystem.Get(), WeatherSystem.Get(), AirSystem.Get(), Sea.Get(), ShipWater.Get() };
 }
 
 FBcsShipView ABcsLivingWorldActor::GetShipView() const
@@ -159,6 +162,25 @@ FBcsShipView ABcsLivingWorldActor::GetShipView() const
 	View.HalfLength = ShipHalfLength;
 	View.HalfWidth = ShipHalfWidth;
 	return View;
+}
+
+FVector ABcsLivingWorldActor::GetMaterialOrigin() const
+{
+	constexpr double MaterialGrid = 102400.0;
+	return FVector(
+		FMath::FloorToDouble(CameraLocation.X / MaterialGrid) * MaterialGrid,
+		FMath::FloorToDouble(CameraLocation.Y / MaterialGrid) * MaterialGrid,
+		SeaLevel);
+}
+
+void ABcsLivingWorldActor::SetMaterialOrigin(UMaterialInstanceDynamic& Material, const FVector& Origin)
+{
+	// In the tiles of the engine, a plain vector would be off by a meter far away from the origin
+	const double Size = FLargeWorldRenderScalar::GetTileSize();
+	const FVector Tile(FMath::RoundToDouble(Origin.X / Size), FMath::RoundToDouble(Origin.Y / Size), 0.0);
+	Material.SetVectorParameterValue(TEXT("OriginTile"), FLinearColor(Tile));
+	Material.SetVectorParameterValue(TEXT("OriginRest"), FLinearColor(Origin - Tile * Size));
+	Material.SetDoubleVectorParameterValue(TEXT("Origin"), FVector4(Origin.X, Origin.Y, Origin.Z, 0.0));
 }
 
 double ABcsLivingWorldActor::GetSeaHeight(FVector Location) const
@@ -182,12 +204,14 @@ void ABcsLivingWorldActor::PostLoad()
 {
 	Super::PostLoad();
 	const ABcsLivingWorldActor* Fresh = GetDefault<ABcsLivingWorldActor>();
-	if (!Sea || !ShipWater || this == Fresh)
+	if (!Sea || !ShipWater || !SkySystem || !WeatherSystem || !AirSystem || this == Fresh)
 	{
 		return;
 	}
-	Sea->ConditionalPostLoad();
-	ShipWater->ConditionalPostLoad();
+	for (UBcsLivingSystem* System : GetSystems())
+	{
+		System->ConditionalPostLoad();
+	}
 	// Only what somebody has changed. Afterwards the old place is empty, so the next loading does not overwrite newer values
 	bool bMoved = false;
 	const auto Move = [&bMoved](auto& Old, const auto& Usual, auto& New)
@@ -212,9 +236,16 @@ void ABcsLivingWorldActor::PostLoad()
 	Move(SimulationStrength_DEPRECATED, Fresh->SimulationStrength_DEPRECATED, ShipWater->SimulationStrength);
 	Move(SimulationSize_DEPRECATED, Fresh->SimulationSize_DEPRECATED, ShipWater->SimulationSize);
 	Move(SimulationResolution_DEPRECATED, Fresh->SimulationResolution_DEPRECATED, ShipWater->SimulationResolution);
+	Move(TimeSpeed_DEPRECATED, Fresh->TimeSpeed_DEPRECATED, SkySystem->TimeSpeed);
+	Move(StartHour_DEPRECATED, Fresh->StartHour_DEPRECATED, SkySystem->StartHour);
+	Move(StartDay_DEPRECATED, Fresh->StartDay_DEPRECATED, SkySystem->StartDay);
+	Move(WeatherBlendTime_DEPRECATED, Fresh->WeatherBlendTime_DEPRECATED, WeatherSystem->WeatherBlendTime);
+	Move(GradingStrength_DEPRECATED, Fresh->GradingStrength_DEPRECATED, AirSystem->GradingStrength);
+	Move(SeaMist_DEPRECATED, Fresh->SeaMist_DEPRECATED, AirSystem->SeaMist);
+	Move(NinjaRainAmount_DEPRECATED, Fresh->NinjaRainAmount_DEPRECATED, AirSystem->NinjaRainAmount);
 	if (bMoved)
 	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: values of older versions now stand at the components Sea and ShipWater. Save the level or blueprint once to keep them there."), *GetName());
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: values of older versions now stand at the components of the systems (Sky, Weather, Air, Sea, ShipWater). Save the level or blueprint once to keep them there."), *GetName());
 	}
 }
 
@@ -229,12 +260,13 @@ void ABcsLivingWorldActor::BeginPlay()
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Models and materials are missing. Restart the editor or use Tools > Lebendige Welt neu aufbauen."));
 	}
 	UseRenderSettings(true);
-	StartSky();
+	SkySystem->StartSky();
+	WeatherSystem->StartWeather();
+	AirSystem->StartAir();
 	Sea->StartSea();
 	StartLand();
 	StartAnimals();
 	ShipWater->StartShipWater();
-	LoadNinjaRain();
 	PreloadModels();
 	LogLivingWorld();
 }
@@ -266,7 +298,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	ModelsLoading.Reset();
 	UseRenderSettings(false);
 	ShipWater->StopShipWater();
-	StopNinjaRain();
+	AirSystem->StopAir();
 	Sea->StopSea();
 	ClearLand();
 	ClearAnimals();
@@ -307,16 +339,20 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	};
 	++CostFrames;
 #endif
-	Part(TEXT("Time"), [&]() { UpdateTime(DeltaSeconds); });
-	Part(TEXT("Weather"), [&]() { UpdateWeather(DeltaSeconds); });
-	Part(TEXT("Lights"), [&]() { UpdateLights(); });
+	const bool bSky = SkySystem->IsSystemOn();
+	Part(TEXT("Time"), [&]() { SkySystem->UpdateTime(DeltaSeconds); });
+	Part(TEXT("Weather"), [&]() { WeatherSystem->UpdateWeather(DeltaSeconds); });
+	Part(TEXT("Lights"), [&]()
+	{
+		if (bSky)
+		{
+			SkySystem->UpdateLights();
+			SkySystem->UpdatePlanet();
+		}
+	});
 	UpdateReflection();
-	Part(TEXT("Clouds"), [&]() { UpdateClouds(DeltaSeconds); });
-	Part(TEXT("Fog"), [&]() { UpdateFog(); });
-	Part(TEXT("Mist"), [&]() { UpdateMist(DeltaSeconds); });
-	Part(TEXT("Grading"), [&]() { UpdateGrading(); });
-	Part(TEXT("Lightning"), [&]() { UpdateLightning(); });
-	Part(TEXT("Rain"), [&]() { UpdateRain(DeltaSeconds); });
+	const bool bAir = AirSystem->IsSystemOn();
+	Part(TEXT("Air"), [&]() { if (bAir) { AirSystem->UpdateAir(DeltaSeconds); } });
 	Part(TEXT("Hull"), [&]() { ShipWater->LookAtShip(); ShipWater->UpdateHull(); });
 	Part(TEXT("Sea"), [&]()
 	{
@@ -327,18 +363,20 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Wake"), [&]() { if (bShipWater) { ShipWater->UpdateWake(DeltaSeconds); } });
 	Part(TEXT("Ninja"), [&]() { if (bShipWater) { ShipWater->UpdateNinja(); } });
 	Part(TEXT("ShipFoam"), [&]() { if (bShipWater) { ShipWater->UpdateShipFoam(DeltaSeconds); } });
-	if (MistMaterial)
+	if (UMaterialInstanceDynamic* Mist = AirSystem->GetMistMaterial())
 	{
 		// The same water moves the mist above it
-		ShipWater->DrawFlow(*MistMaterial);
+		ShipWater->DrawFlow(*Mist);
 	}
-	Part(TEXT("NinjaRain"), [&]() { UpdateNinjaRain(); });
 	Part(TEXT("Forests"), [&]() { UpdateForests(); });
 	Part(TEXT("Towns"), [&]() { UpdateTowns(); });
 	Part(TEXT("Boats"), [&]() { UpdateBoats(DeltaSeconds); });
 	Part(TEXT("LandMaterials"), [&]() { UpdateLandMaterials(); });
 	Part(TEXT("Animals"), [&]() { UpdateAnimals(DeltaSeconds); });
 	DrawLivingDebug();
+	SkySystem->DrawSkyDebug();
+	WeatherSystem->DrawWeatherDebug();
+	AirSystem->DrawAirDebug();
 	Sea->DrawSeaDebug();
 	ShipWater->DrawShipWaterDebug();
 	UpdateShots();
@@ -591,16 +629,17 @@ UMaterialInstanceDynamic* ABcsLivingWorldActor::MakeMaterial(const FString& Name
 	return Material ? UMaterialInstanceDynamic::Create(Material, this) : nullptr;
 }
 
-UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid)
+UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid, AActor* On)
 {
 	UStaticMesh* Mesh = LoadMesh(MeshName);
 	if (!Mesh || !Material)
 	{
 		return nullptr;
 	}
-	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	AActor* Holder = On ? On : this;
+	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(Holder, NAME_None, RF_Transient);
 	Component->SetMobility(EComponentMobility::Movable);
-	Component->SetupAttachment(SceneRoot);
+	Component->SetupAttachment(Holder->GetRootComponent());
 	Component->SetStaticMesh(Mesh);
 	Component->SetMaterial(0, Material);
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -645,6 +684,11 @@ UInstancedStaticMeshComponent* ABcsLivingWorldActor::AddInstances(const FString&
 	return Component;
 }
 
+void ABcsLivingWorldActor::Strike()
+{
+	AirSystem->Strike();
+}
+
 void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 {
 	if (bLivingEnabled == bEnable)
@@ -653,14 +697,12 @@ void ABcsLivingWorldActor::SetLivingWorldEnabled(bool bEnable)
 	}
 	bLivingEnabled = bEnable;
 	UseRenderSettings(bEnable);
-	ShowSky(bEnable);
 	for (UBcsLivingSystem* System : GetSystems())
 	{
 		System->ApplySwitch();
 	}
 	if (!bEnable)
 	{
-		StopNinjaRain();
 		ClearLand();
 		ClearAnimals();
 	}
@@ -712,7 +754,7 @@ void ABcsLivingWorldActor::UpdateReflection()
 {
 	// Without sun Lumen shows the reflections of the clouds as large blocks on the sea at the horizon. Then only what is on the screen is reflected.
 	// By day Lumen is better, it also knows the part of the hull that is outside of the picture
-	const bool bDark = Sky.SunHeight < (bDarkReflection ? 1.0 : 0.5);
+	const bool bDark = GetSky().SunHeight < (bDarkReflection ? 1.0 : 0.5);
 	if (bDark == bDarkReflection)
 	{
 		return;
@@ -739,17 +781,6 @@ void ABcsLivingWorldActor::SetLivingQuality(int32 Quality)
 	const double Radius[] = { 350000.0, 600000.0, 1000000.0, 1400000.0 };
 	PlantDensity = Density[LivingQuality];
 	ForestRadius = Radius[LivingQuality];
-	if (Clouds)
-	{
-		// The clouds are the most expensive part of the picture
-		const float Samples[] = { 0.45f, 0.7f, 1.f, 1.6f };
-		Clouds->SetViewSampleCountScale(Samples[LivingQuality]);
-		Clouds->SetShadowViewSampleCountScale(Samples[LivingQuality]);
-	}
-	if (HeightFog)
-	{
-		// The lowest level does without the fog that has a shape, that is the mist over the water
-		HeightFog->SetVolumetricFog(LivingQuality > 0);
-	}
+	AirSystem->ApplyQuality();
 	RebuildLand();
 }

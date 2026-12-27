@@ -185,6 +185,20 @@ int main(int ArgumentCount, char** Arguments)
 	Check(std::fabs(At(Columns, 8)[0] + 60.0f) < 0.01f && std::fabs(At(Columns, 8)[1] - 57.0f) < 0.01f, "Enden des Rumpfs", At(Columns, 8)[0]);
 	Check(At(Columns, 0)[0] > At(Columns, 0)[1], "Kein Rumpf unter dem Kiel", At(Columns, 0)[0]);
 
+	// Eingestelltes Wetter: Standard ändert nichts, ohne Wolken kein Regen, und nichts läuft über seine Grenze
+	const FWeather Rainy = PresetWeather(EWeatherPreset::Rain, FWeather());
+	const FWeather Same = ScaleWeather(Rainy, FWeatherScale());
+	Check(Same.Rain == Rainy.Rain && Same.Clouds == Rainy.Clouds && Same.Wind == Rainy.Wind, "Standard ändert das Wetter nicht", Same.Rain);
+	FWeatherScale Bare;
+	Bare.Clouds = -1.0;
+	Check(ScaleWeather(Rainy, Bare).Rain <= 0.0 && ScaleWeather(Rainy, Bare).Clouds <= 0.0, "Kein Regen aus blauem Himmel", ScaleWeather(Rainy, Bare).Rain);
+	FWeatherScale Wild;
+	Wild.Rain = 2.0;
+	Wild.Wind = 2.0;
+	Wild.Fog = 0.0;
+	Check(ScaleWeather(Rainy, Wild).Rain <= 1.0 && std::fabs(ScaleWeather(Rainy, Wild).Wind - 22.0) < 0.01, "Mehr Regen und doppelter Wind", ScaleWeather(Rainy, Wild).Wind);
+	Check(ScaleWeather(PresetWeather(EWeatherPreset::Fog, FWeather()), Wild).Fog <= 0.0, "Nebel abgeschaltet", 0.0);
+
 	// Bugwelle: im Stand keine, mit Fahrt höher, bei schmalen Booten begrenzt, in der Kurve nicht höher als geradeaus
 	Check(BowPush(0.0, 900.0, 4500.0, 0.0) <= 0.0, "Keine Bugwelle im Stand", BowPush(0.0, 900.0, 4500.0, 0.0));
 	Check(std::fabs(BowPush(1543.0, 900.0, 4500.0, 0.0) - 170.0) < 1.0 && BowPush(770.0, 900.0, 4500.0, 0.0) < 80.0, "Bugwelle bei 30 und 15 Knoten", BowPush(1543.0, 900.0, 4500.0, 0.0));

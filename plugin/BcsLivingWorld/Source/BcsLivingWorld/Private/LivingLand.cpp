@@ -786,26 +786,26 @@ void ABcsLivingWorldActor::UpdateBoats(float DeltaSeconds)
 
 void ABcsLivingWorldActor::UpdateLandMaterials()
 {
-	const float Night = static_cast<float>(1.0 - BcsLiving::Smooth(-6.0, 1.5, Sky.SunHeight + (Weather.Clouds > 0.8 ? -2.0 : 0.0)));
-	const FLinearColor Wind(static_cast<float>(FMath::Cos(Weather.WindDirection)), static_cast<float>(FMath::Sin(Weather.WindDirection)), static_cast<float>(Weather.Wind), 0.f);
+	const float Night = static_cast<float>(1.0 - BcsLiving::Smooth(-6.0, 1.5, GetSky().SunHeight + (GetWeather().Clouds > 0.8 ? -2.0 : 0.0)));
+	const FLinearColor Wind(static_cast<float>(FMath::Cos(GetWeather().WindDirection)), static_cast<float>(FMath::Sin(GetWeather().WindDirection)), static_cast<float>(GetWeather().Wind), 0.f);
 	// Late evening: more and more windows go dark
-	const double Late = BcsLiving::Smooth(21.5, 25.5, Sky.SolarHour < 12.0 ? Sky.SolarHour + 24.0 : Sky.SolarHour);
+	const double Late = BcsLiving::Smooth(21.5, 25.5, GetSky().SolarHour < 12.0 ? GetSky().SolarHour + 24.0 : GetSky().SolarHour);
 	for (UMaterialInstanceDynamic* Material : { PlantMaterial.Get(), BuildingMaterial.Get() })
 	{
 		if (Material)
 		{
 			Material->SetVectorParameterValue(TEXT("WindDirection"), Wind);
-			Material->SetScalarParameterValue(TEXT("Wetness"), static_cast<float>(Wetness));
-			Material->SetScalarParameterValue(TEXT("SnowCover"), static_cast<float>(SnowCover));
+			Material->SetScalarParameterValue(TEXT("Wetness"), static_cast<float>(WeatherSystem->GetWetness()));
+			Material->SetScalarParameterValue(TEXT("SnowCover"), static_cast<float>(WeatherSystem->GetSnowCover()));
 			Material->SetScalarParameterValue(TEXT("Night"), Night);
-			Material->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SunIntensity));
+			Material->SetScalarParameterValue(TEXT("SunLight"), static_cast<float>(SkySystem->GetSunIntensity()));
 			Material->SetScalarParameterValue(TEXT("Awake"), static_cast<float>(BcsLiving::Mix(0.62, 0.1, Late)));
 		}
 	}
 	if (PlantMaterial)
 	{
 		// Autumn on the northern half, in the south half a year later
-		const double Day = BcsLiving::Wrap(UnixTime / 86400.0, 365.2425) + (ShipLatitude < 0.0 ? 182.6 : 0.0);
+		const double Day = BcsLiving::Wrap(GetUnixTime() / 86400.0, 365.2425) + (ShipLatitude < 0.0 ? 182.6 : 0.0);
 		const double Year = BcsLiving::Wrap(Day, 365.2425);
 		const double Autumn = FMath::Abs(ShipLatitude) > 32.0 ? BcsLiving::Smooth(255.0, 295.0, Year) * (1.0 - BcsLiving::Smooth(335.0, 360.0, Year)) : 0.0;
 		PlantMaterial->SetScalarParameterValue(TEXT("Autumn"), static_cast<float>(Autumn));
