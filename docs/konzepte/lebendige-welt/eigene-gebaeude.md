@@ -8,7 +8,7 @@
 
 Der Backstein-Speicher aus dem Beispiel: 15 Module, daraus baut das Spiel jedes Haus anders.
 
-> In Blender 5.3 als Python-Modul geprüft. In Unreal und mit Klicks in der Oberfläche von Blender noch nicht ausprobiert.
+> Unter Windows mit Unreal 5.8 geprüft: Der Bausatz kommt an, Hamburg wird daraus gebaut. Mit Klicks in der Oberfläche von Blender und unter macOS noch nicht ausprobiert.
 
 ## So läuft es
 
@@ -98,10 +98,10 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 
 | Beispielbausatz | Wert |
 |---|---|
-| Ein Haus | 64 Teile, 4.850 Dreiecke |
+| Ein Haus | 64 Teile, 4.912 Dreiecke |
 | 200 Häuser | 1 Million Dreiecke, 15 Zeichenaufrufe |
 
-Wie viele Bilder pro Sekunde das kostet, ist noch nicht gemessen. Die Module benutzen Nanite.
+Gemessen in Hamburg mit 1.364 Häusern aus dem Bausatz: höchstens etwa 0,2 ms mehr je Bild als mit den eingebauten Häusern. Der Vergleich ist grob, weil die Stadt ohne Bausatz etwas anders geplant wird.
 
 ## Wo der Bausatz steht
 
@@ -139,6 +139,8 @@ Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen 
 | Haus erscheint nicht im Spiel | `bcs.Towns.Kits` nennt den Grund. Region, Ort und Anteil prüfen |
 | Meldung „andere Version des Blender-Plugins“ | `pnpm blender` und das Update der lebendigen Welt vom selben Stand ausführen |
 | Fehlt im gepackten Spiel | `/Game/BuildingKits` beim [Packen](../lebendige-welt.md#als-testbuild-packen) eintragen |
+
+**Bekannte Grenze:** Am steilen Hang liegt die Tür bis etwa 1 m über dem Boden, eine Treppe dazu gibt es noch nicht.
 
 ## Hamburg nachbauen
 

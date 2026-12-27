@@ -89,6 +89,8 @@ def _facades():
     twin.bands()
     hatch = made[('WindowB', 'A')] = Builder()
     hatch.wall('brick', (-74, 74, 8, 262))
+    # Behind the gap between the leaves, otherwise one could look through the house
+    hatch.quad('beam', [(-14, -74, 8), (-14, 74, 8), (-14, 74, 262), (-14, -74, 262)], (1, 0, 0))
     for y0, y1 in ((-74, -1), (1, 74)):
         hatch.box('shutter', (-14, y0, 8), (-8, y1, 262), '-x')
         for z in (50, 200):
@@ -120,7 +122,8 @@ def _others():
         size = 52.0 if row % 2 else 34.0
         corner.box('stone', (-size, -size, row * H / 8 + 1), (8, 8, (row + 1) * H / 8 - 1), '-x -y')
     foot = made[('Foot', 'A')] = Builder()
-    foot.box('base', (-25, -HALF, -900), (6, HALF, 0), '-x -y +y -z')
+    # With its sides: at the corner of the house it stands out and one would look into it
+    foot.box('base', (-25, -HALF, -900), (6, HALF, 0), '-x -z')
     top = made[('Top', 'A')] = Builder()
     top.box('brick', (-34, -34, -190), (34, 34, 110), '-z')
     top.box('stone', (-42, -42, 110), (42, 42, 124))
