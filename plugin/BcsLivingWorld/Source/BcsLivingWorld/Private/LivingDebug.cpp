@@ -1,11 +1,14 @@
 // Test panel, console commands and log. Open the panel with F10 or bcs.LivingWorld.Menu
 #include "BcsLivingWorldActor.h"
 
+#include "BcsLivingAir.h"
+#include "BcsLivingAnimals.h"
+#include "BcsLivingForests.h"
 #include "BcsLivingSea.h"
 #include "BcsLivingShipWater.h"
+#include "BcsLivingTowns.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/InputComponent.h"
-#include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -25,27 +28,6 @@
 
 namespace BcsLivingDebug
 {
-	struct FWeatherName
-	{
-		EBcsLivingWeather Weather;
-		const TCHAR* Name;
-		const TCHAR* Label;
-	};
-	const FWeatherName WeatherNames[] = {
-		{ EBcsLivingWeather::Auto, TEXT("Auto"), TEXT("Automatisch") },
-		{ EBcsLivingWeather::Clear, TEXT("Clear"), TEXT("Klar") },
-		{ EBcsLivingWeather::Fair, TEXT("Fair"), TEXT("Heiter") },
-		{ EBcsLivingWeather::Cloudy, TEXT("Cloudy"), TEXT("Wolkig") },
-		{ EBcsLivingWeather::Overcast, TEXT("Overcast"), TEXT("Bedeckt") },
-		{ EBcsLivingWeather::Drizzle, TEXT("Drizzle"), TEXT("Niesel") },
-		{ EBcsLivingWeather::Rain, TEXT("Rain"), TEXT("Regen") },
-		{ EBcsLivingWeather::Thunder, TEXT("Thunder"), TEXT("Gewitter") },
-		{ EBcsLivingWeather::Storm, TEXT("Storm"), TEXT("Sturm") },
-		{ EBcsLivingWeather::Fog, TEXT("Fog"), TEXT("Nebel") },
-		{ EBcsLivingWeather::Snow, TEXT("Snow"), TEXT("Schnee") },
-		{ EBcsLivingWeather::Dust, TEXT("Dust"), TEXT("Staub") },
-	};
-
 	const ABcsLivingWorldActor::FRegion Regions[] = {
 		{ TEXT("Cuxhaven"), TEXT("Cuxhaven"), 53.895, 8.69 },
 		{ TEXT("Dover"), TEXT("Dover"), 51.10, 1.36 },
@@ -76,28 +58,13 @@ TConstArrayView<ABcsLivingWorldActor::FRegion> ABcsLivingWorldActor::GetRegions(
 TArray<FString> ABcsLivingWorldActor::GetStatusLines() const
 {
 	TArray<FString> Lines;
-	const FDateTime Date = FDateTime::FromUnixTimestamp(static_cast<int64>(UnixTime));
-	const int32 Minutes = static_cast<int32>(Sky.SolarHour * 60.0);
-	Lines.Add(FString::Printf(TEXT("%02d:%02d  %s  Sonne %.0f\u00B0  Mond %.0f %%"), Minutes / 60, Minutes % 60, *Date.ToString(TEXT("%d.%m.%Y")), Sky.SunHeight, Sky.MoonLight * 100.0));
+	const FDateTime Date = FDateTime::FromUnixTimestamp(static_cast<int64>(GetUnixTime()));
+	const int32 Minutes = static_cast<int32>(GetSky().SolarHour * 60.0);
+	Lines.Add(FString::Printf(TEXT("%02d:%02d  %s  Sonne %.0f\u00B0  Mond %.0f %%"), Minutes / 60, Minutes % 60, *Date.ToString(TEXT("%d.%m.%Y")), GetSky().SunHeight, GetSky().MoonLight * 100.0));
 	Lines.Add(FString::Printf(TEXT("%.3f\u00B0, %.3f\u00B0  %s"), ShipLatitude, ShipLongitude, ANSI_TO_TCHAR(BcsLiving::BiomeName(Biome))));
-	Lines.Add(FString::Printf(TEXT("Wind %.0f m/s  Wellen %.1f m  %.0f \u00B0C"), Weather.Wind, Sea->GetWaveHeight(), Weather.Temperature));
-	Lines.Add(FString::Printf(TEXT("Wolken %.0f %%  Regen %.0f %%  Nebel %.0f %%"), Weather.Clouds * 100.0, FMath::Max(Weather.Rain, Weather.Snow) * 100.0, Weather.Fog * 100.0));
-	int32 Plants = 0;
-	for (const TPair<TObjectKey<UProceduralMeshComponent>, FBcsForestPatch>& Pair : Forests)
-	{
-		Plants += Pair.Value.PlantCount;
-	}
-	int32 Houses = 0;
-	int32 Built = 0;
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		if (Town->Result.IsValid() && Town->Stage == FBcsTown::EStage::Done)
-		{
-			++Built;
-			Houses += Town->Result->Houses;
-		}
-	}
-	Lines.Add(FString::Printf(TEXT("%d Pflanzen  %d von %d Orten  %d H\u00E4user"), Plants, Built, Towns.Num(), Houses));
+	Lines.Add(FString::Printf(TEXT("Wind %.0f m/s  Wellen %.1f m  %.0f \u00B0C"), GetWeather().Wind, Sea->GetWaveHeight(), GetWeather().Temperature));
+	Lines.Add(FString::Printf(TEXT("Wolken %.0f %%  Regen %.0f %%  Nebel %.0f %%"), GetWeather().Clouds * 100.0, FMath::Max(GetWeather().Rain, GetWeather().Snow) * 100.0, GetWeather().Fog * 100.0));
+	Lines.Add(FString::Printf(TEXT("%d Pflanzen  %d Orte  %d H\u00E4user"), ForestSystem->GetPlantCount(), TownSystem->GetTownCount(), TownSystem->GetHouseCount()));
 	return Lines;
 }
 
@@ -109,7 +76,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s"), *Line);
 	}
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Sea %s, open water upwind %.0f km. Clouds %s, sky %s, rain %s. Sun %.1f lux."), Sea->IsSeaVisible() ? TEXT("drawn") : TEXT("as in the level"), Sea->GetFetch(), CloudMaterial ? TEXT("ok") : TEXT("missing"), SkyDome ? TEXT("ok") : TEXT("missing"), RainMesh ? TEXT("ok") : TEXT("missing"), SunIntensity);
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("  Sea %s, open water upwind %.0f km. Sun %.1f lux."), Sea->IsSeaVisible() ? TEXT("drawn") : TEXT("as in the level"), Sea->GetFetch(), SkySystem->GetSunIntensity());
 	double Ground = 0.0;
 	double Shore = 0.0;
 	if (Ship.IsValid() && ReadGround(ShipLocation, Ground, Shore))
@@ -128,11 +95,7 @@ void ABcsLivingWorldActor::LogLivingWorld() const
 	ShipWater->LogNinja();
 	ShipWater->LogWake();
 	ShipWater->LogShipFoam();
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		static const TCHAR* const Stages[] = { TEXT("looks for the shore"), TEXT("reads the ground"), TEXT("plans"), TEXT("builds"), TEXT("done"), TEXT("waits for land") };
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s: %.0f people, %s, %s, %.1f km away"), *Town->Name, Town->Input.Population, ANSI_TO_TCHAR(BcsLiving::StyleName(Town->Input.Style)), Stages[static_cast<int32>(Town->Stage)], FVector::Dist2D(Town->Center, ShipLocation) / 100000.0);
-	}
+	TownSystem->LogTowns();
 	if (MissingAssets.Num() > 0)
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("  %d models or materials are missing: %s"), MissingAssets.Num(), *FString::Join(MissingAssets, TEXT(", ")));
@@ -184,13 +147,13 @@ bool ABcsLivingWorldActor::GoToRegion(const FString& Name)
 		// The hour counts by the sun of the new place
 		ShipLatitude = Region.Latitude;
 		ShipLongitude = Region.Longitude;
-		Sky = BcsLiving::ComputeSky(UnixTime, ShipLatitude, ShipLongitude);
+		SkySystem->ForgetPlace();
+		WeatherSystem->ForgetPlace();
 		// Without waiting for the slow sea and weather of the old place
-		ClearAnimals();
+		AnimalSystem->ForgetPlace();
 		Sea->ForgetPlace();
-		NextWeather = NextTowns = NextForest = 0.0;
-		NextBirds = GetWorld()->GetTimeSeconds() + 12.0;
-		NextPod = GetWorld()->GetTimeSeconds() + 40.0;
+		TownSystem->LookSoon();
+		ForestSystem->LookSoon();
 		return true;
 	}
 	return false;
@@ -251,10 +214,10 @@ void ABcsLivingWorldActor::ToggleMenu()
 	for (const FSpeed& Speed : SpeedList)
 	{
 		const double Value = Speed.Value;
-		Speeds->AddSlot()[Button(Speed.Label, [Self, Value]() { if (Self.IsValid()) { Self->TimeSpeed = Value; } })];
+		Speeds->AddSlot()[Button(Speed.Label, [Self, Value]() { if (Self.IsValid()) { Self->GetSkySystem()->TimeSpeed = Value; } })];
 	}
 	const TSharedRef<SWrapBox> Weathers = Row();
-	for (const BcsLivingDebug::FWeatherName& Entry : BcsLivingDebug::WeatherNames)
+	for (const UBcsLivingWeather::FWeatherName& Entry : UBcsLivingWeather::GetWeatherNames())
 	{
 		const EBcsLivingWeather Kind = Entry.Weather;
 		Weathers->AddSlot()[Button(Entry.Label, [Self, Kind]() { if (Self.IsValid()) { Self->SetWeather(Kind); } })];
@@ -325,14 +288,6 @@ void ABcsLivingWorldActor::ToggleMenu()
 			return Weak.IsValid() ? FText::FromString(FString::Join(Weak->GetHints(), TEXT("\n"))) : FText::GetEmpty();
 		}), 4.f);
 	}
-	Part(Box, Heading(TEXT("Luft")), 10.f);
-	Part(Box, SNew(STextBlock).Font(Font).ColorAndOpacity(FLinearColor::White).Text_Lambda([Self]()
-	{
-		return Self.IsValid() ? FText::FromString(FString::Printf(TEXT("Nebel auf dem Wasser: %.1f"), Self->SeaMist)) : FText::GetEmpty();
-	}), 4.f);
-	Part(Box, SNew(SSlider).IsFocusable(false).MinValue(0.f).MaxValue(2.f)
-		.Value_Lambda([Self]() { return Self.IsValid() ? Self->SeaMist : 0.f; })
-		.OnValueChanged_Lambda([Self](float Value) { if (Self.IsValid()) { Self->SeaMist = Value; } }), 2.f);
 	Part(Box, Heading(TEXT("Schiff versetzen")), 10.f);
 	Part(Box, Places, 4.f);
 	Part(Box, Heading(TEXT("Tiere")), 10.f);
@@ -364,7 +319,7 @@ void ABcsLivingWorldActor::ToggleMenu()
 static TAutoConsoleVariable<int32> CVarLivingWorldDebug(
 	TEXT("bcs.LivingWorld.Debug"),
 	0,
-	TEXT("1 = show time, weather, sea and towns of the living world on the screen."));
+	TEXT("1 = show time, weather, sea, forests and towns of the living world on the screen."));
 
 /** Runs an action on every living world of the level whose name contains the last argument. */
 static void ForEachLivingWorld(const TArray<FString>& Args, int32 FilterIndex, UWorld* World, TFunctionRef<void(ABcsLivingWorldActor&)> Action)
@@ -404,7 +359,7 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldTimeSpeedCommand(TEXT("bcs
 		{
 			if (Args.Num() > 0)
 			{
-				Actor.TimeSpeed = FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 20000.0);
+				Actor.GetSkySystem()->TimeSpeed = FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 20000.0);
 			}
 		});
 	}));
@@ -414,7 +369,7 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldWeatherCommand(TEXT("bcs.L
 	{
 		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor)
 		{
-			for (const BcsLivingDebug::FWeatherName& Entry : BcsLivingDebug::WeatherNames)
+			for (const UBcsLivingWeather::FWeatherName& Entry : UBcsLivingWeather::GetWeatherNames())
 			{
 				if (Args.Num() > 0 && (Args[0].Equals(Entry.Name, ESearchCase::IgnoreCase) || Args[0].Equals(Entry.Label, ESearchCase::IgnoreCase)))
 				{
@@ -513,10 +468,6 @@ void ABcsLivingWorldActor::DrawLivingDebug() const
 	for (const FString& Line : GetStatusLines())
 	{
 		GEngine->AddOnScreenDebugMessage(Key++, 0.f, FColor(150, 215, 255), Line);
-	}
-	for (const TSharedPtr<FBcsTown>& Town : Towns)
-	{
-		DrawDebugString(GetWorld(), Town->Center + FVector(0.0, 0.0, 15000.0), Town->Name, nullptr, FColor::White, 0.f);
 	}
 #endif
 }

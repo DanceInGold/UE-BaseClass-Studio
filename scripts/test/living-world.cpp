@@ -59,10 +59,226 @@ static int PrintShips()
 	return 0;
 }
 
+/** Zahlen für die App: app/src/living/weather.ts, siehe weather.fixture.json. Bis zur neunten Zeile der Himmel, danach das Wetter. */
+static int PrintWeathers()
+{
+	std::printf("[");
+	for (const double Day : { 1.0, 121.0, 250.0 })
+	{
+		for (const double Latitude : { -20.0, 15.0, 54.0 })
+		{
+			const FSky Sky = ComputeSky(1767268800.0 + Day * 86400.0 + Latitude * 1000.0, Latitude, 10.0);
+			std::printf("%s\n  { \"day\": %g, \"latitude\": %g, \"sky\": [%.5f, %.5f, %.5f, %.5f, %.5f, %.5f] }", Day > 1.0 || Latitude > -20.0 ? "," : "", Day, Latitude, Sky.SunHeight, Sky.MoonHeight, Sky.MoonLight, Sky.SolarHour, Sky.Sun.X, Sky.Sun.Y);
+		}
+	}
+	for (int Kind = 1; Kind < static_cast<int>(EWeatherPreset::Count); ++Kind)
+	{
+		for (const double Clouds : { -0.5, 0.0, 0.3 })
+		{
+			FWeatherScale Scale;
+			Scale.Clouds = Clouds;
+			Scale.Rain = Scale.Fog = 0.5;
+			Scale.Wind = 2.0;
+			Scale.Thunder = 3.0;
+			const FWeather W = ScaleWeather(PresetWeather(static_cast<EWeatherPreset>(Kind), FWeather()), Scale);
+			std::printf(",\n  { \"kind\": \"%s\", \"clouds\": %g, \"weather\": [%.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f, %.5f] }", PresetName(static_cast<EWeatherPreset>(Kind)), Clouds, W.Clouds, W.Kind, W.Rain, W.Snow, W.Fog, W.Haze, W.Thunder, W.Wind);
+		}
+	}
+	std::printf("\n]\n");
+	return 0;
+}
+
+/** Beispielküste: das Land liegt bei positivem X, das Ufer schwingt um 90 m. Rechnet genauso in app/src/living/land.ts. */
+static double SampleShore(double X, double Y)
+{
+	return X - 9000.0 * std::sin(Y / 60000.0);
+}
+
+static FGroundGrid SampleGround(const FTownInput& In)
+{
+	FGroundGrid Ground;
+	Ground.Reset(0.0, 0.0, TownExtent(In.Population) * 1.3 + 20000.0, 1200.0);
+	for (int J = 0; J < Ground.CountY; ++J)
+	{
+		for (int I = 0; I < Ground.CountX; ++I)
+		{
+			const double D = SampleShore(Ground.MinX + I * Ground.Step, Ground.MinY + J * Ground.Step);
+			Ground.Height[static_cast<size_t>(J * Ground.CountX + I)] = static_cast<float>(D < 0.0 ? std::fmax(-3000.0, D * 0.08) : std::fmin(260.0, D * 0.09) + Smooth(6000.0, 90000.0, D) * 3000.0);
+			Ground.Shore[static_cast<size_t>(J * Ground.CountX + I)] = static_cast<float>(Limit(D, -60000.0, 60000.0));
+		}
+	}
+	return Ground;
+}
+
+/** Städte für die App, siehe towns.fixture.json: ein Hafenort mit 20.000 Einwohnern in sieben Größen. Alles in m. Teile außer Häusern haben eine Art: 0 Kai, 1 Kran, 2 Kirche oder Turm, 3 Halle, 4 Steg, 5 Container. */
+static int PrintTowns()
+{
+	std::printf("[");
+	bool bFirst = true;
+	for (const double Size : { 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0 })
+	{
+		FTownInput In;
+		In.Population = 20000.0 * Size;
+		In.bPort = true;
+		In.Seed = 4;
+		const FGroundGrid Ground = SampleGround(In);
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		// Alle Teile eines Hauses haben dieselbe Zahl, seine Ecken geben den Umriss
+		struct FHouse { double MinX = 1e9, MaxX = -1e9, MinY = 1e9, MaxY = -1e9, Yaw = 0.0, Low = 1e9, High = -1e9; };
+		std::vector<std::pair<float, FHouse>> Houses;
+		std::string Things;
+		for (const FPart& Part : Plan.Parts)
+		{
+			const std::string& Name = Plan.Names[static_cast<size_t>(Part.Name)];
+			const auto Has = [&Name](const char* Word) { return Name.find(Word) != std::string::npos; };
+			if (Has("North_Foot"))
+			{
+				if (Houses.empty() || Houses.back().first != Part.House)
+				{
+					Houses.push_back({ Part.House, FHouse() });
+					Houses.back().second.Yaw = Part.Yaw;
+				}
+				FHouse& House = Houses.back().second;
+				const double C = std::cos(House.Yaw), S = std::sin(House.Yaw), LX = Part.X * C + Part.Y * S, LY = Part.Y * C - Part.X * S;
+				House.MinX = std::min(House.MinX, LX);
+				House.MaxX = std::max(House.MaxX, LX);
+				House.MinY = std::min(House.MinY, LY);
+				House.MaxY = std::max(House.MaxY, LY);
+				House.Low = std::min(House.Low, Part.Z);
+			}
+			else if (Has("North_Roof") && !Houses.empty() && Houses.back().first == Part.House)
+			{
+				Houses.back().second.High = std::max(Houses.back().second.High, Part.Z);
+			}
+			const int Kind = Has("Quay") ? 0 : Has("Crane") ? 1 : Has("Church") || Has("Landmark") || Has("Lighthouse") ? 2 : Has("Warehouse") || Has("Silo") || Has("Tank") ? 3 : Has("Pier") ? 4 : Has("Containers") ? 5 : -1;
+			if (Kind >= 0)
+			{
+				char Text[96];
+				std::snprintf(Text, sizeof(Text), "%s%d,%.1f,%.1f,%.1f,%.2f", Things.empty() ? "" : ",", Kind, Part.X / 100.0, Part.Y / 100.0, Part.Z / 100.0, Part.Yaw);
+				Things += Text;
+			}
+		}
+		std::printf("%s\n  { \"size\": %g, \"count\": %d, \"houses\": [", bFirst ? "" : ",", Size, Plan.Houses);
+		bFirst = false;
+		bool bComma = false;
+		for (const auto& [Key, House] : Houses)
+		{
+			const double C = std::cos(House.Yaw), S = std::sin(House.Yaw), LX = (House.MinX + House.MaxX) * 0.5, LY = (House.MinY + House.MaxY) * 0.5;
+			std::printf("%s%.1f,%.1f,%.1f,%.2f,%.1f,%.1f,%.1f", bComma ? "," : "", (LX * C - LY * S) / 100.0, (LX * S + LY * C) / 100.0, House.Low / 100.0, House.Yaw, (House.MaxX - House.MinX) / 100.0, (House.MaxY - House.MinY) / 100.0, std::max(House.High - House.Low, 300.0) / 100.0);
+			bComma = true;
+		}
+		std::printf("], \"things\": [%s], \"boats\": [", Things.c_str());
+		bComma = false;
+		for (const FBoatPlace& Boat : Plan.Boats)
+		{
+			std::printf("%s%.1f,%.1f,%.2f", bComma ? "," : "", Boat.X / 100.0, Boat.Y / 100.0, Boat.Yaw);
+			bComma = true;
+		}
+		std::printf("] }");
+	}
+	std::printf("\n]\n");
+	return 0;
+}
+
+/** Ein Schiff mit 9,2 m halber Breite und 8,5 m Tiefgang kommt vom Kai bis an den Rand: Boden wie im Weltsystem (BcsTerrain::GroundAt, Dig). */
+static void CheckHarbour(const std::function<double(double, double)>& Shore, double Population, const char* Name)
+{
+	FTownInput In;
+	In.Population = Population;
+	In.bPort = true;
+	In.Seed = 4;
+	In.HarbourDepth = 1200.0;
+	In.ShipHalfLength = 7125.0;
+	In.ShipHalfWidth = 920.0;
+	FGroundGrid Ground;
+	const double Radius = TownExtent(Population) * 1.05 + 24000.0;
+	Ground.Reset(0.0, 0.0, Radius, Limit(Radius / 130.0, 1000.0, 1700.0));
+	for (int Cell = 0; Cell < Ground.CountX * Ground.CountY; ++Cell)
+	{
+		const double D = Limit(Shore(Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step), -60000.0, 60000.0);
+		Ground.Height[static_cast<size_t>(Cell)] = static_cast<float>(D < 0.0 ? D * 0.035 : std::fmin(260.0, D * 0.09));
+		Ground.Shore[static_cast<size_t>(Cell)] = static_cast<float>(D);
+	}
+	const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+	Check(!Plan.Basins.empty() && Plan.Basins.size() < 25, Name, static_cast<double>(Plan.Basins.size()));
+	// Der ausgehobene Boden ändert den Plan nicht, sonst würde ein Ort sich selbst immer wieder neu bauen
+	for (float& Height : Ground.Height)
+	{
+		Height = Height < 0.f ? Height - 900.f : Height;
+	}
+	const FTownPlan Again = FTownPlanner(In, Ground).Build();
+	Check(Again.Basins.size() == Plan.Basins.size() && Again.Parts.size() == Plan.Parts.size(), "Tiefes Wasser ändert den Plan nicht", static_cast<double>(Again.Basins.size()));
+
+	const auto Depth = [&Plan, &Shore](double X, double Y)
+	{
+		const double Off = -Shore(X, Y);
+		if (Off <= 0.0)
+		{
+			return -1000.0;
+		}
+		const double Far = std::min(Off, 60000.0) / 60000.0;
+		double Best = std::min(Off * 0.035 + 3150.0 * Far * Far, 3000.0);
+		for (const FBasin& Basin : Plan.Basins)
+		{
+			const double C = std::cos(Basin.Yaw), S = std::sin(Basin.Yaw), DX = X - Basin.X, DY = Y - Basin.Y;
+			const double Along = std::max(std::fabs(DX * C + DY * S) - Basin.HalfLength, 0.0), Across = std::max(std::fabs(DY * C - DX * S) - Basin.HalfWidth, 0.0);
+			Best = std::max(Best, Plan.HarbourDepth - std::hypot(Along, Across) * 0.5);
+		}
+		return Best;
+	};
+	double X = 0.0, Y = 0.0, Yaw = 0.0;
+	const bool bBerth = FindBerth(Plan, 0.0, 0.0, 0.0, In.ShipHalfLength, In.ShipHalfWidth, [&Depth](double AtX, double AtY) { return Depth(AtX, AtY) > 900.0; }, X, Y, Yaw);
+	Check(bBerth, "Tiefer Liegeplatz am Kai", 0.0);
+	// Vom Liegeplatz aus alles, wo der Rumpf quer passt
+	constexpr double Step = 500.0;
+	const int Count = static_cast<int>(Radius * 2.0 / Step);
+	std::vector<char> Seen(static_cast<size_t>(Count) * Count, 0);
+	std::vector<int> Open = { static_cast<int>((Y + Radius) / Step) * Count + static_cast<int>((X + Radius) / Step) };
+	bool bOut = false;
+	while (bBerth && !Open.empty() && !bOut)
+	{
+		const int Cell = Open.back();
+		Open.pop_back();
+		const int IX = Cell % Count, IY = Cell / Count;
+		if (Seen[static_cast<size_t>(Cell)])
+		{
+			continue;
+		}
+		Seen[static_cast<size_t>(Cell)] = 1;
+		const double AtX = IX * Step - Radius, AtY = IY * Step - Radius;
+		bool bFits = true;
+		for (int Turn = 0; Turn < 8 && bFits; ++Turn)
+		{
+			bFits = Depth(AtX + std::cos(Turn * Pi / 4.0) * 920.0, AtY + std::sin(Turn * Pi / 4.0) * 920.0) > 900.0;
+		}
+		if (!bFits)
+		{
+			continue;
+		}
+		bOut = IX < 3 || IY < 3 || IX > Count - 4 || IY > Count - 4;
+		for (const int Next : { Cell - 1, Cell + 1, Cell - Count, Cell + Count })
+		{
+			if (Next >= 0 && Next < Count * Count)
+			{
+				Open.push_back(Next);
+			}
+		}
+	}
+	Check(bOut, "Weg vom Kai aufs Meer ist tief genug", static_cast<double>(Plan.Basins.size()));
+}
+
 int main(int ArgumentCount, char** Arguments)
 {
 	if (ArgumentCount > 1)
 	{
+		if (Arguments[1][0] == 't')
+		{
+			return PrintTowns();
+		}
+		if (Arguments[1][0] == 'w')
+		{
+			return PrintWeathers();
+		}
 		return Arguments[1][0] == 's' && Arguments[1][1] == 'h' ? PrintShips() : PrintSeas();
 	}
 	// Höchststand der Sonne: 90 Grad minus Breite plus Neigung der Erdachse
@@ -135,18 +351,7 @@ int main(int ArgumentCount, char** Arguments)
 		In.Population = 30000.0;
 		In.bPort = true;
 		In.Seed = 4;
-		FGroundGrid Ground;
-		Ground.Reset(0.0, 0.0, TownExtent(In.Population) * 1.3 + 20000.0, 1200.0);
-		const auto Shore = [](double X, double Y) { return X - 9000.0 * std::sin(Y / 60000.0); };
-		for (int J = 0; J < Ground.CountY; ++J)
-		{
-			for (int I = 0; I < Ground.CountX; ++I)
-			{
-				const double D = Shore(Ground.MinX + I * Ground.Step, Ground.MinY + J * Ground.Step);
-				Ground.Height[static_cast<size_t>(J * Ground.CountX + I)] = static_cast<float>(D < 0.0 ? std::fmax(-3000.0, D * 0.08) : std::fmin(260.0, D * 0.09) + Smooth(6000.0, 90000.0, D) * 3000.0);
-				Ground.Shore[static_cast<size_t>(J * Ground.CountX + I)] = static_cast<float>(Limit(D, -60000.0, 60000.0));
-			}
-		}
+		const FGroundGrid Ground = SampleGround(In);
 		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
 		const FTownPlan Again = FTownPlanner(In, Ground).Build();
 		Check(Plan.Houses > 40, "Häuser in der Stadt", Plan.Houses);
@@ -154,10 +359,10 @@ int main(int ArgumentCount, char** Arguments)
 		Check(!Plan.Boats.empty(), "Boote im Hafen", 0.0);
 		for (const FBoatPlace& Boat : Plan.Boats)
 		{
-			Check(Shore(Boat.X, Boat.Y) < 200.0, "Boot im Wasser", Shore(Boat.X, Boat.Y));
+			Check(SampleShore(Boat.X, Boat.Y) < 200.0, "Boot im Wasser", SampleShore(Boat.X, Boat.Y));
 		}
 		// Liegeplatz am Kai: der Rumpf schwimmt ganz, liegt dicht am Kai und zeigt mit dem Bug dorthin, wohin er schon zeigte
-		const auto IsWater = [&Shore](double X, double Y) { return Shore(X, Y) < 0.0; };
+		const auto IsWater = [](double X, double Y) { return SampleShore(X, Y) < 0.0; };
 		for (const double Length : { 1200.0, 7500.0 })
 		{
 			for (const double Heading : { 1.2, -1.9 })
@@ -175,7 +380,7 @@ int main(int ArgumentCount, char** Arguments)
 				}
 				Check(std::fabs(Nearest - Width - 150.0) < 1.0, "Rumpf liegt dicht am Kai", Nearest - Width);
 				Check(std::cos(BerthYaw - Heading) >= 0.0, "Bug zeigt zur alten Seite", BerthYaw);
-				Check(Shore(BerthX + std::cos(BerthYaw) * Length, BerthY + std::sin(BerthYaw) * Length) < 0.0, "Bug im Wasser", BerthX);
+				Check(SampleShore(BerthX + std::cos(BerthYaw) * Length, BerthY + std::sin(BerthYaw) * Length) < 0.0, "Bug im Wasser", BerthX);
 			}
 		}
 		double NoX = 0.0, NoY = 0.0, NoYaw = 0.0;
@@ -186,6 +391,85 @@ int main(int ArgumentCount, char** Arguments)
 			Check(std::isfinite(Part.X + Part.Y + Part.Z + Part.Yaw), "Teil hat einen Platz", Part.X);
 		}
 	}
+
+	// Kai kürzer als das Schiff, und daneben reicht flaches Ufer bis an den Rumpf: ein Stück weiter oder etwas weiter draußen ist Platz
+	FTownPlan Short;
+	Short.Names = { "SM_LW_Quay" };
+	for (int Index = -4; Index <= 4; ++Index)
+	{
+		FPart Part;
+		Part.Y = Index * 1200.0;
+		Short.Parts.push_back(Part);
+	}
+	for (const bool bBoth : { false, true })
+	{
+		const auto Floats = [bBoth](double AtX, double AtY) { return AtX > 0.0 && (AtX > 900.0 || (AtY < 5600.0 && (!bBoth || AtY > -5600.0))); };
+		double AtX = 0.0, AtY = 0.0, AtYaw = 0.0;
+		Check(FindBerth(Short, 0.0, 0.0, 1.5, 7750.0, 920.0, Floats, AtX, AtY, AtYaw), "Liegeplatz an einem kurzen Kai", bBoth);
+		Check(std::fabs(AtY) <= 2400.0 && AtX < 2300.0, "Das Schiff bleibt am kurzen Kai", AtX);
+		Check(bBoth ? AtX > 1100.0 : std::fabs(AtX - 1070.0) < 1.0, "Weiter draußen nur, wenn es sonst nicht geht", AtX);
+	}
+
+	// Häfen sind tief: an offener Küste, in einem schmalen Meeresarm und in einer Bucht mit flacher Einfahrt
+	for (const double Population : { 3000.0, 30000.0, 500000.0 })
+	{
+		CheckHarbour(SampleShore, Population, "Offene Küste");
+		CheckHarbour([](double X, double Y) { const double D = SampleShore(X, Y); return std::max(D, -24000.0 - D); }, Population, "Schmaler Meeresarm");
+		CheckHarbour([](double X, double Y)
+		{
+			// Ein Riegel 200 m vor dem Ufer mit einer 140 m breiten Lücke
+			const double Bar = 3000.0 - std::fabs(X + 23000.0), Gap = 7000.0 - std::fabs(Y - 15000.0);
+			return std::max(X, std::min(Bar, -Gap));
+		}, Population, "Bucht hinter einem Riegel");
+	}
+
+	// Freigehaltene Fläche, z. B. für eine Basis: Dort steht nichts, daneben schon noch
+	FTownInput Kept;
+	Kept.Population = 30000.0;
+	Kept.bPort = true;
+	Kept.Seed = 4;
+	const FGroundGrid KeptGround = SampleGround(Kept);
+	Kept.KeepFree.push_back({ 6000.0, 20000.0, 15000.0 });
+	const FTownPlan Around = FTownPlanner(Kept, KeptGround).Build();
+	Check(Around.Houses > 20, "Neben der freien Fläche stehen Häuser", Around.Houses);
+	for (const FPart& Part : Around.Parts)
+	{
+		Check(std::hypot(Part.X - 6000.0, Part.Y - 20000.0) > 13500.0, "Freie Fläche bleibt frei", std::hypot(Part.X - 6000.0, Part.Y - 20000.0));
+	}
+
+	// Wald: ohne Waldanteil kein Baum, mit mehr davon mehr, und die Größe ändert nur die Größe
+	FScatterInput Woods;
+	for (const double X : { 0.0, 60000.0 })
+	{
+		for (const double Y : { 0.0, 60000.0 })
+		{
+			FLandPoint Point;
+			Point.X = static_cast<float>(X);
+			Point.Y = static_cast<float>(Y);
+			Point.Z = 2000.f;
+			Point.NormalZ = 1.f;
+			Point.Forest = 0.35f;
+			Point.Shore = 400.f;
+			Woods.Points.push_back(Point);
+		}
+	}
+	Woods.Triangles = { 0, 1, 2, 1, 3, 2 };
+	const auto Trees = [&Woods](double Forest, double Size, double Density)
+	{
+		Woods.Forest = Forest;
+		Woods.Size = Size;
+		Woods.Density = Density;
+		Woods.Tier = EPlantTier::Middle;
+		return ScatterPlants(Woods).Plants;
+	};
+	const size_t Usual = Trees(1.0, 1.0, 1.0).size();
+	Check(Usual > 100, "Bäume im Wald", static_cast<double>(Usual));
+	Check(Trees(0.0, 1.0, 1.0).empty(), "Kein Wald eingestellt", static_cast<double>(Trees(0.0, 1.0, 1.0).size()));
+	Check(Trees(2.0, 1.0, 1.0).size() > Usual * 5 / 4, "Mehr Waldanteil, mehr Bäume", static_cast<double>(Trees(2.0, 1.0, 1.0).size()));
+	Check(Trees(1.0, 1.0, 2.0).size() > Usual * 3 / 2, "Dichter Wald", static_cast<double>(Trees(1.0, 1.0, 2.0).size()));
+	const std::vector<FPlant> Tall = Trees(1.0, 1.5, 1.0);
+	Check(Tall.size() == Usual && std::fabs(Tall[0].Scale / Trees(1.0, 1.0, 1.0)[0].Scale - 1.5f) < 0.001f, "Größere Bäume, gleich viele", static_cast<double>(Tall.size()));
+
 	// Rumpfform: gerades Heck, spitzer Bug, links und rechts gleich. Am Heck zählt der volle Abstand quer zum Schiff, sonst hinge dort ein Schaumstreifen
 	constexpr int Columns = 128;
 	constexpr int Rows = 16;
@@ -210,6 +494,20 @@ int main(int ArgumentCount, char** Arguments)
 	Check(At(4, 8)[2] > 0.99f && At(0, 8)[2] > 0.99f, "Heck: voller Abstand quer zum Schiff", At(4, 8)[2]);
 	Check(std::fabs(At(Columns, 8)[0] + 60.0f) < 0.01f && std::fabs(At(Columns, 8)[1] - 57.0f) < 0.01f, "Enden des Rumpfs", At(Columns, 8)[0]);
 	Check(At(Columns, 0)[0] > At(Columns, 0)[1], "Kein Rumpf unter dem Kiel", At(Columns, 0)[0]);
+
+	// Eingestelltes Wetter: Standard ändert nichts, ohne Wolken kein Regen, und nichts läuft über seine Grenze
+	const FWeather Rainy = PresetWeather(EWeatherPreset::Rain, FWeather());
+	const FWeather Same = ScaleWeather(Rainy, FWeatherScale());
+	Check(Same.Rain == Rainy.Rain && Same.Clouds == Rainy.Clouds && Same.Wind == Rainy.Wind, "Standard ändert das Wetter nicht", Same.Rain);
+	FWeatherScale Bare;
+	Bare.Clouds = -1.0;
+	Check(ScaleWeather(Rainy, Bare).Rain <= 0.0 && ScaleWeather(Rainy, Bare).Clouds <= 0.0, "Kein Regen aus blauem Himmel", ScaleWeather(Rainy, Bare).Rain);
+	FWeatherScale Wild;
+	Wild.Rain = 2.0;
+	Wild.Wind = 2.0;
+	Wild.Fog = 0.0;
+	Check(ScaleWeather(Rainy, Wild).Rain <= 1.0 && std::fabs(ScaleWeather(Rainy, Wild).Wind - 22.0) < 0.01, "Mehr Regen und doppelter Wind", ScaleWeather(Rainy, Wild).Wind);
+	Check(ScaleWeather(PresetWeather(EWeatherPreset::Fog, FWeather()), Wild).Fog <= 0.0, "Nebel abgeschaltet", 0.0);
 
 	// Bugwelle: im Stand keine, mit Fahrt höher, bei schmalen Booten begrenzt, in der Kurve nicht höher als geradeaus
 	Check(BowPush(0.0, 900.0, 4500.0, 0.0) <= 0.0, "Keine Bugwelle im Stand", BowPush(0.0, 900.0, 4500.0, 0.0));

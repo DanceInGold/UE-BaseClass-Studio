@@ -12,6 +12,7 @@ Gilt für jede Arbeit in diesem Repo. Ausführlich: [CONTRIBUTING.md](CONTRIBUTI
 - **Datenaustausch der Terminal-Inhalte:** Jeder Terminal-Inhalt bekommt wie die Klassen selbst Schnittstellen, über die er Daten (z. B. Actors) an andere Terminal-Bildschirme gibt und von ihnen nimmt: `IBcsTerminalExchange` aus `tc_core` mit Kanälen. Ein neuer Inhaltstyp mit eigener Auswahl oder eigenen Actors bringt eigene Kanäle mit (`Add<Typ>Channels`, `Get<Typ>Exchange`, `Receive<Typ>Exchange`) und dokumentiert sie in `docs/presets/terminal_content/details/datenaustausch.md`. Nie einen Sonderweg für einen einzelnen Inhalt bauen. `pnpm test` prüft das (`scripts/test/terminal-exchange.test.mjs`).
 - **Effekte:** Jeder Effekt eines Presets oder einer Klasse ist ein Blueprint-Actor (`FBcsEffect`, `BcsEffects::Spawn`), nie eigene Felder oder Code für Niagara, Volumen (VDB) usw. Einstellbar bleiben Laufzeit (`EffectActorLifeSpan`) und Nachlaufzeit (`EffectLingerTime`), die auch gilt, wenn der Träger schon aus oder zerstört ist. Gilt nur für Effekte, nicht für Scharniere, Rückstoß und andere Bewegungen. Siehe [Effekte](docs/presets/_gemeinsam/effekte.md). `pnpm test` prüft das (`scripts/test/effects.test.mjs`).
 - **Vor jedem PR:** `pnpm validate:presets`, `pnpm typecheck`, `pnpm test`, `pnpm check:cpp`.
+- **macOS-Prüfungen auf GitHub:** Stehen sie nur aus oder wurden abgebrochen, weil kein Rechner frei war, nicht darauf warten (Entscheidung von Thies, 27.12.2026). Rote macOS-Prüfungen weiterhin beheben, und ein Merge braucht weiterhin seine Freigabe.
 
 ## Doku für Presets
 

@@ -1,0 +1,243 @@
+{
+  "id": "forests",
+  "label": "Wälder",
+  "component": "BcsLivingForests",
+  "actorName": "Forests",
+  "console": "bcs.Forests",
+  "intro": "Pflanzt Bäume, Büsche und Gras auf das Land rund um das Schiff.",
+  "settings": [
+    {
+      "id": "ForestRange",
+      "label": "Wald bis Entfernung",
+      "group": "important",
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 20,
+      "step": 0.5,
+      "unit": "km",
+      "text": "So weit um das Schiff stehen Bäume. Weiter kostet mehr Leistung.",
+      "changes": [
+        "Ab wann eine Küste bewaldet aussieht",
+        "Wie weit einzelne Bäume statt ganzer Haine stehen"
+      ],
+      "same": [
+        "Dichte und Größe der Bäume",
+        "Gras"
+      ],
+      "looks": [
+        {
+          "value": 3,
+          "name": "Niedrig",
+          "text": "ferne Hänge sind kahl"
+        },
+        {
+          "value": 10,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 20,
+          "name": "Hoch",
+          "text": "bis weit ins Land"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Land",
+          "below": 0.5,
+          "text": "Wirkt nicht: Im Level fehlt ein Weltsystem mit Land."
+        }
+      ]
+    },
+    {
+      "id": "PlantDensity",
+      "label": "Dichte",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0.25,
+      "max": 2,
+      "step": 0.05,
+      "text": "Wie eng Bäume, Büsche und Gras stehen. Höher kostet mehr Leistung.",
+      "changes": [
+        "Abstand zwischen den Pflanzen"
+      ],
+      "same": [
+        "Wo Wald ist und wo Wiese",
+        "Größe der Bäume"
+      ],
+      "looks": [
+        {
+          "value": 0.25,
+          "name": "Niedrig",
+          "text": "licht"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 2,
+          "name": "Hoch",
+          "text": "dicht"
+        }
+      ]
+    },
+    {
+      "id": "ForestAmount",
+      "label": "Waldanteil",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "text": "Wie viel vom Land Wald ist. 0 lässt nur Büsche und Gras, 2 schließt fast alle Lichtungen.",
+      "changes": [
+        "Größe der Wälder und Lichtungen"
+      ],
+      "same": [
+        "Abstand der Bäume im Wald",
+        "Fels, Schnee und Baumgrenze bleiben frei"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "nur Wiese"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 2,
+          "name": "Hoch",
+          "text": "fast alles Wald"
+        }
+      ]
+    },
+    {
+      "id": "TreeSize",
+      "label": "Größe der Bäume",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.05,
+      "text": "Vervielfacht die Höhe aller Bäume.",
+      "changes": [
+        "Höhe und Breite der Bäume"
+      ],
+      "same": [
+        "Zahl und Platz der Bäume",
+        "Büsche und Gras"
+      ],
+      "looks": [
+        {
+          "value": 0.5,
+          "name": "Niedrig",
+          "text": "niedrig"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 1.5,
+          "name": "Hoch",
+          "text": "hoch"
+        }
+      ]
+    },
+    {
+      "id": "GrassRange",
+      "label": "Gras bis Entfernung",
+      "group": "details",
+      "type": "number",
+      "default": 450,
+      "min": 0,
+      "max": 1000,
+      "step": 25,
+      "unit": "m",
+      "text": "So weit um das Schiff stehen Gras, Schilf und Steine.",
+      "changes": [
+        "Wiesen dicht am Ufer"
+      ],
+      "same": [
+        "Bäume und Büsche"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "kein Gras"
+        },
+        {
+          "value": 450,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 1000,
+          "name": "Hoch",
+          "text": "weit"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Quality",
+          "below": 0.5,
+          "text": "In niedriger Qualität gibt es kein Gras."
+        }
+      ]
+    },
+    {
+      "id": "AutumnColors",
+      "label": "Herbstfarben",
+      "group": "details",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "text": "Wie stark sich Laub im Herbst färbt.",
+      "changes": [
+        "Farbe der Laubbäume von Mitte September bis Dezember"
+      ],
+      "same": [
+        "Nadelbäume und Palmen",
+        "Die anderen Jahreszeiten"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "bleibt grün"
+        },
+        {
+          "value": 0.5,
+          "name": "Mittel",
+          "text": "halb"
+        },
+        {
+          "value": 1,
+          "name": "Hoch",
+          "text": "Standard"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Autumn",
+          "below": 0.02,
+          "text": "Gerade ist kein Herbst. Er kommt nur ab 32° Breite, im Süden ein halbes Jahr später."
+        }
+      ]
+    }
+  ]
+}

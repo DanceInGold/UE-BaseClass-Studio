@@ -1,0 +1,216 @@
+{
+  "id": "weather",
+  "label": "Wetter",
+  "component": "BcsLivingWeather",
+  "actorName": "Weather",
+  "console": "bcs.Weather",
+  "intro": "Bestimmt Wolken, Regen, Wind und Nebel, passend zu Ort, Jahreszeit und Uhrzeit oder fest eingestellt. Es rechnet nur, zu sehen ist es an Himmel, Luft und Meer.",
+  "settings": [
+    {
+      "id": "CloudBias",
+      "label": "Mehr oder weniger Wolken",
+      "group": "important",
+      "type": "number",
+      "default": 0,
+      "min": -1,
+      "max": 1,
+      "step": 0.05,
+      "text": "Wird zum Wetter dazugezählt. Unter 0 reißt der Himmel auf, über 0 zieht er sich zu.",
+      "changes": [
+        "Sonne oder Schatten auf Schiff und Meer",
+        "Ohne Wolken gibt es auch keinen Regen"
+      ],
+      "same": [
+        "Wind und Wellen",
+        "Nebel"
+      ],
+      "looks": [
+        {
+          "value": -0.5,
+          "name": "Niedrig",
+          "text": "aufgerissen"
+        },
+        {
+          "value": 0,
+          "name": "Mittel",
+          "text": "wie das Wetter es bringt"
+        },
+        {
+          "value": 0.5,
+          "name": "Hoch",
+          "text": "zugezogen"
+        }
+      ]
+    },
+    {
+      "id": "RainAmount",
+      "label": "Regen und Schnee",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "text": "Wie stark es regnet oder schneit, wenn das Wetter es bringt. 0 heißt immer trocken.",
+      "changes": [
+        "Tropfen und Flocken",
+        "Sicht",
+        "Nasses oder weißes Deck und Land"
+      ],
+      "same": [
+        "Ob und wann es regnet",
+        "Wolken und Wind"
+      ],
+      "looks": [
+        {
+          "value": 0.2,
+          "name": "Niedrig",
+          "text": "Niesel"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 2,
+          "name": "Hoch",
+          "text": "Wolkenbruch"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Wet",
+          "below": 0.02,
+          "text": "Gerade bringt das Wetter weder Regen noch Schnee."
+        }
+      ]
+    },
+    {
+      "id": "WindAmount",
+      "label": "Wind",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "text": "Macht den Wind des Wetters stärker oder schwächer.",
+      "changes": [
+        "Höhe der Wellen und Schaumkronen (Meer)",
+        "Schräger Regen, ziehende Wolken, Bäume",
+        "Tiere bleiben bei Sturm weg"
+      ],
+      "same": [
+        "Richtung des Winds",
+        "Wolken und Regen"
+      ],
+      "looks": [
+        {
+          "value": 0.4,
+          "name": "Niedrig",
+          "text": "ruhige See"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 1.8,
+          "name": "Hoch",
+          "text": "raue See"
+        }
+      ]
+    },
+    {
+      "id": "FogAmount",
+      "label": "Nebel",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "text": "Wie dicht der Nebel wird, wenn das Wetter ihn bringt. 0 heißt nie Nebel.",
+      "changes": [
+        "Wie weit man sieht",
+        "Nebelschwaden auf dem Wasser"
+      ],
+      "same": [
+        "Dunst in der Ferne (Wolken und Luft)",
+        "Wann es Nebel gibt"
+      ],
+      "looks": [
+        {
+          "value": 0.2,
+          "name": "Niedrig",
+          "text": "leichter Schleier"
+        },
+        {
+          "value": 0.6,
+          "name": "Mittel",
+          "text": "Schiff noch gut zu sehen"
+        },
+        {
+          "value": 1,
+          "name": "Hoch",
+          "text": "Standard"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Misty",
+          "below": 0.02,
+          "text": "Gerade bringt das Wetter keinen Nebel."
+        }
+      ]
+    },
+    {
+      "id": "ThunderAmount",
+      "label": "Gewitter",
+      "group": "details",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "text": "Wie oft es bei Gewitter und Sturm blitzt. 0 heißt nie.",
+      "changes": [
+        "Zahl der Blitze",
+        "Farbe des Himmels bei Gewitter"
+      ],
+      "same": [
+        "Regen und Wind"
+      ],
+      "unseen": "Wie oft es blitzt, lässt sich im Standbild nicht zeigen.",
+      "hints": [
+        {
+          "on": "Stormy",
+          "below": 0.02,
+          "text": "Gerade bringt das Wetter kein Gewitter."
+        }
+      ]
+    },
+    {
+      "id": "WeatherBlendTime",
+      "label": "Dauer eines Wetterwechsels",
+      "group": "details",
+      "type": "number",
+      "default": 7,
+      "min": 0.1,
+      "max": 120,
+      "step": 0.5,
+      "unit": "s",
+      "text": "So lange dauert es, bis neues Wetter da ist.",
+      "changes": [
+        "Wie schnell Wolken, Licht und Regen wechseln"
+      ],
+      "same": [
+        "Das Meer folgt langsamer, erst nach etwa 25 Sekunden",
+        "Wie das Wetter am Ende aussieht"
+      ],
+      "unseen": "Eine Dauer lässt sich im Standbild nicht zeigen."
+    }
+  ]
+}

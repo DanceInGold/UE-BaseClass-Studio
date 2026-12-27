@@ -1,0 +1,192 @@
+{
+  "id": "animals",
+  "label": "Tiere",
+  "component": "BcsLivingAnimals",
+  "actorName": "Animals",
+  "console": "bcs.Animals",
+  "intro": "Lässt Vögel, Delfine und Wale das Schiff besuchen.",
+  "settings": [
+    {
+      "id": "bAnimalsVisit",
+      "label": "Kommen von selbst",
+      "group": "important",
+      "type": "bool",
+      "default": true,
+      "text": "Aus: Tiere kommen nur noch auf Befehl oder aus einem Blueprint.",
+      "changes": [
+        "Besuche ohne Befehl"
+      ],
+      "same": [
+        "Tiere, die schon da sind",
+        "CallBirds, CallDolphins und CallWhale"
+      ]
+    },
+    {
+      "id": "VisitRate",
+      "label": "Wie oft Tiere kommen",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0.2,
+      "max": 5,
+      "step": 0.1,
+      "text": "Teilt die Pause zwischen zwei Besuchen. Bei 2 kommen Tiere doppelt so oft.",
+      "changes": [
+        "Pause bis zu den nächsten Vögeln, Delfinen oder Walen"
+      ],
+      "same": [
+        "Wie lange sie bleiben",
+        "Wie viele es sind"
+      ],
+      "looks": [
+        {
+          "value": 0.2,
+          "name": "Niedrig",
+          "text": "selten"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 5,
+          "name": "Hoch",
+          "text": "ständig"
+        }
+      ],
+      "hints": [
+        {
+          "on": "bAnimalsVisit",
+          "below": 0.5,
+          "text": "Wirkt nicht, solange Kommen von selbst aus ist."
+        }
+      ]
+    },
+    {
+      "id": "BirdAmount",
+      "label": "Größe der Schwärme",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 0.1,
+      "text": "Vervielfacht die Zahl der Vögel in einem Schwarm.",
+      "changes": [
+        "Vögel am Schiff"
+      ],
+      "same": [
+        "Wie oft sie kommen",
+        "Delfine und Wale"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "keine Vögel"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 3,
+          "name": "Hoch",
+          "text": "großer Schwarm"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Wind",
+          "above": 21,
+          "text": "Bei Sturm bleiben die Vögel an Land."
+        }
+      ]
+    },
+    {
+      "id": "PodSize",
+      "label": "Größe der Delfinfamilie",
+      "group": "details",
+      "type": "number",
+      "default": 1,
+      "min": 0.4,
+      "max": 2,
+      "step": 0.1,
+      "text": "Vervielfacht die Zahl der Delfine in einer Familie.",
+      "changes": [
+        "Delfine neben dem Schiff"
+      ],
+      "same": [
+        "Größe eines Delfins",
+        "Wale kommen immer allein"
+      ],
+      "looks": [
+        {
+          "value": 0.4,
+          "name": "Niedrig",
+          "text": "2 bis 4 Tiere"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard, 5 bis 9"
+        },
+        {
+          "value": 2,
+          "name": "Hoch",
+          "text": "10 bis 18 Tiere"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Wind",
+          "above": 17,
+          "text": "Ab 17 m/s Wind kommen keine Delfine und Wale."
+        }
+      ]
+    },
+    {
+      "id": "WhaleShare",
+      "label": "Anteil der Wale",
+      "group": "details",
+      "type": "number",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "text": "Wie oft auf offener See ein Wal statt einer Delfinfamilie kommt.",
+      "changes": [
+        "Wal oder Delfine beim nächsten Besuch"
+      ],
+      "same": [
+        "Wie oft überhaupt Tiere kommen"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "nur Delfine"
+        },
+        {
+          "value": 0.35,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 1,
+          "name": "Hoch",
+          "text": "nur Wale"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Fetch",
+          "below": 25,
+          "text": "Wale kommen nur auf offener See, mit mindestens 25 km Wasser nach Luv."
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,8 @@ const W = 1200;
 
 function quay() {
   const m = new Mesh();
-  m.box([-2600, -W / 2, -1300], [0, W / 2, 0], { kind: KIND.concrete, skip: '-z-x-y+y' });
+  // Bis unter das tiefste Hafenbecken (HarbourDepth, 25 m)
+  m.box([-2600, -W / 2, -3000], [0, W / 2, 0], { kind: KIND.concrete, skip: '-z-x-y+y' });
   m.box([-45, -W / 2, 0], [0, W / 2, 28], { kind: KIND.concrete, skip: '-y+y' });
   for (const y of [-400, 0, 400]) { m.box([0, y - 22, -420], [28, y + 22, -10], { kind: KIND.beam }); }
   for (const y of [-300, 300]) { const b = new Mesh(); b.revolve([[22, 0], [16, 12], [15, 34], [27, 42], [25, 52], [0, 56]], { sides: 12, kind: KIND.redwhite }); m.put(b, [-110, y, 0]); }

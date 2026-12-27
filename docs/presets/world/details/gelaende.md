@@ -38,6 +38,33 @@ Flüsse und Häfen aus `world/waterways` haben ein eigenes Ufer, damit große Sc
 | 20 m vor dem Ufer | gut 3 m tief | 30 m tief (`CoastDepth`) |
 | 50 m vor dem Ufer | knapp 12 m tief | 30 m tief |
 
+### Tiefes Wasser für Häfen
+
+An einem Strand ist das Meer 100 m vor dem Ufer erst gut 4 m tief. Wer dort ein Schiff braucht, meldet eine Fläche an, und das Weltsystem senkt den Meeresboden.
+
+```mermaid
+flowchart LR
+    ORTE[Lebendige Welt:<br/>Kai und Zufahrt] -->|SetDeepWater| FL[Fläche mit Name,<br/>Größe, Tiefe]
+    EIGEN[Eigenes Dock,<br/>Zone, Auftrag] -->|SetDeepWater| FL
+    FL --> BODEN[Boden sinkt nur dort,<br/>rundum steigt er 1:2 an]
+    BODEN --> NEU[Betroffene Stücke<br/>werden neu gerechnet]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class ORTE,EIGEN e
+    class FL,BODEN,NEU s
+```
+
+| Funktion | Was sie tut |
+|---|---|
+| `SetDeepWater(Source, Location, Yaw, HalfLength, HalfWidth, Depth)` | Rechteck auf See, mindestens so tief. Maße in cm, halbe Länge und Breite, höchstens `CoastDepth` tief |
+| `RemoveDeepWater(Source)` | Boden wieder wie in der Karte |
+
+- **Land bleibt**, auch wenn das Rechteck darüber liegt. Eine Zufahrt braucht also Wasser, wo sie liegt.
+- Derselbe Name ändert die Fläche, das alte Stück Boden bleibt stehen, bis das neue fertig ist.
+- Die Flächen gelten bis zum Ende des Spiels und werden nicht gespeichert. Wer sie braucht, meldet sie beim Start an.
+- Die [Hafenstädte der lebendigen Welt](../../../konzepte/lebendige-welt/orte-und-haefen.md#tiefes-wasser-am-kai) machen das von selbst.
+
 
 ## Einstellen
 
@@ -94,6 +121,7 @@ Gerechnet wird im Hintergrund, je Bild kommt höchstens ein Stück dazu. Außerh
 | `bcs.WorldSystem.Goto 51.13 1.42` | Klippen von Dover, mit *Ärmelkanal* und *Feine Höhen* |
 | `bcs.WorldSystem.Goto 53.885 8.7` | flache Küste bei Cuxhaven, mit *Deutsche Bucht* und *Feine Höhen* |
 | `bcs.WorldSystem.Goto 53.5437 9.955` | Elbe vor den Landungsbrücken mit Kaimauern, mit *Hamburg und Elbe* ([mehr Orte](hamburg.md#prüfen)) |
+| `bcs.WorldSystem.DeepWater 15` nah am Strand, dann `.Ground` | Boden unter dem Schiff 15 m tief, `.DeepWater 0` stellt ihn zurück |
 | `bcs.WorldSystem.Ground` | Boden an der Kamera und an der nächsten Küste: Höhe, Neigung, Abstand zum Wasser, Klippenanteil |
 
 ## Für eigene Klassen
@@ -104,6 +132,7 @@ Gerechnet wird im Hintergrund, je Bild kommt höchstens ein Stück dazu. Außerh
 
 - Molen und Inseln schmaler als etwa 10 m fehlen, eine Zelle ist 9,5 m breit.
 - Kommt man näher, tauscht ein Stück gegen feinere. Den Wechsel sieht man an Bergkanten.
+- Becken schmaler als etwa 20 m werden nicht überall ganz tief, dafür sind die Zellen zu groß.
 - Die grobe Weltkarte kennt nur alle 10 km eine Höhe. Berge stehen richtig, ihre Form ist erfunden.
 - Kein Wasser an Land: Flüsse und Seen fehlen, außer der [Elbe bis Hamburg](hamburg.md).
 

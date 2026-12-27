@@ -1,0 +1,149 @@
+{
+  "id": "air",
+  "label": "Wolken und Luft",
+  "component": "BcsLivingAir",
+  "actorName": "Air",
+  "console": "bcs.Air",
+  "intro": "Zeigt das Wetter: Wolken, Dunst, Nebel, Regen, Blitze und die Farbstimmung des Bilds.",
+  "settings": [
+    {
+      "id": "SightRange",
+      "label": "Sichtweite",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0.2,
+      "max": 3,
+      "step": 0.05,
+      "text": "Wie weit man durch Dunst, Nebel, Regen und Schnee sieht. Höher heißt klarere Luft.",
+      "changes": [
+        "Dunst am Horizont",
+        "Dichte des Nebels",
+        "Ab wann man Küste und Schiffe sieht"
+      ],
+      "same": [
+        "Wetter, Wolken und Regen selbst",
+        "Nebelschwaden dicht am Schiff"
+      ],
+      "looks": [
+        {
+          "value": 0.3,
+          "name": "Niedrig",
+          "text": "dunstig"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 2.5,
+          "name": "Hoch",
+          "text": "klar bis zum Horizont"
+        }
+      ]
+    },
+    {
+      "id": "SeaMist",
+      "label": "Nebel auf dem Wasser",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "text": "Schwaden, die an ruhigen Morgen, bei Nebel, starkem Regen und Sturm über das Wasser ziehen.",
+      "changes": [
+        "Nur die Schwaden rund 400 m um die Kamera"
+      ],
+      "same": [
+        "Sichtweite",
+        "Dichter Nebel des Wetters"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "aus"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 3,
+          "name": "Hoch",
+          "text": "dichte Schwaden"
+        }
+      ],
+      "hints": [
+        {
+          "on": "Mist",
+          "below": 0.03,
+          "text": "Gerade gibt es keine Schwaden. Sie kommen morgens bei wenig Wind, bei Nebel, starkem Regen und Sturm."
+        }
+      ]
+    },
+    {
+      "id": "GradingStrength",
+      "label": "Farbstimmung",
+      "group": "important",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "text": "Wie stark Wetter, Landschaft und Tageszeit das Bild einfärben. 0 lässt die Farben der Kamera, wie sie sind.",
+      "changes": [
+        "Farbe, Kontrast und Helligkeit des ganzen Bilds"
+      ],
+      "same": [
+        "Licht, Wolken und Nebel in der Szene"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "aus"
+        },
+        {
+          "value": 0.5,
+          "name": "Mittel",
+          "text": "halb"
+        },
+        {
+          "value": 1,
+          "name": "Hoch",
+          "text": "Standard"
+        }
+      ]
+    },
+    {
+      "id": "NinjaRainAmount",
+      "label": "Dichter Regen mit FluidNinja",
+      "group": "details",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "text": "Zusätzlicher Regen vor der Kamera, wenn FluidNinja LIVE im Projekt liegt.",
+      "changes": [
+        "Wie dicht der Regen im Freien aussieht"
+      ],
+      "same": [
+        "Die normalen Tropfen",
+        "Unter Dächern und Decks bleibt es trocken"
+      ],
+      "unseen": "FluidNinja LIVE läuft nur in Unreal, darum gibt es hier keine Bilder.",
+      "hints": [
+        {
+          "on": "NinjaRain",
+          "below": 0.5,
+          "text": "Wirkt nicht: FluidNinja LIVE fehlt im Projekt, oder die Qualität ist niedrig."
+        }
+      ]
+    }
+  ]
+}
