@@ -12,12 +12,25 @@ Baustein `ws_zones`. Eine Zone ist ein Gebiet auf See, das einer Seite gehört: 
 |---|---|
 | ein echtes Seegebiet nehmen, z. B. Nordsee | auf der Karte anklicken oder suchen, dann *Freundlich*, *Neutral* oder *Feindlich*. Noch einmal dieselbe Seite nimmt es wieder heraus |
 | ein eigenes Gebiet | **Eigene Zone zeichnen**, Punkte klicken, mit Enter oder Klick auf den ersten Punkt schließen |
+| Zonen zufällig verteilen | Ausschnitt auf der Karte zeigen, unter **Zufällig verteilen** Zahl je Seite und Größe wählen, **Verteilen** ([mehr](#zufällig-verteilen)) |
 | Ecken ändern | Zone wählen, weiße Punkte ziehen, kleine Punkte fügen neue ein, Doppelklick entfernt |
 | übereinander liegende Zonen wählen | mehrmals auf dieselbe Stelle klicken |
 | in Häfen genau zeichnen | **Genauere Karte**: eigenes [Kartenpaket](kartendaten.md) nur zum Anzeigen laden |
 | speichern | **Im Projekt speichern**, landet in `Content/WorldMap/WorldZones.json` |
 
 Im laufenden Spiel übernimmt `bcs.WorldSystem.Zone reload` den neuen Stand.
+
+## Zufällig verteilen
+
+Füllt den sichtbaren Ausschnitt mit freundlichen, neutralen und feindlichen Zonen, zum Beispiel zum Ausprobieren.
+
+| Regel | |
+|---|---|
+| Wo | im sichtbaren Ausschnitt, höchstens bis 75° Nord und Süd |
+| Auf See | die Mitte immer, vom Rest mindestens 60 % |
+| Überschneidung | nie untereinander und nie mit eigenen Zonen. Seegebiete dürfen darunter liegen, dort gilt die kleinere Zone |
+| Größe | *Klein*, *Mittel*, *Groß* im Verhältnis zum Ausschnitt: weiter hineinzoomen macht die Zonen kleiner |
+| **Neu verteilen** | ersetzt nur Zufallszonen. Sobald du eine umbenennst, verschiebst oder ihre Seite änderst, bleibt sie |
 
 ## Events im Blueprint anschließen
 

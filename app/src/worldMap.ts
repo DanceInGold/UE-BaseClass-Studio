@@ -2,6 +2,7 @@ import {
   distance,
   geoToUnit,
   geoToWorld,
+  RANDOM_SOURCE,
   unitToGeo,
   zoneArea,
   zoneContains,
@@ -150,9 +151,31 @@ export function crossesItself(ring: LonLat[]): boolean {
   return false;
 }
 
-/** Punkte einer selbst gezeichneten Zone lassen sich ziehen, die eines Seegebiets nicht. */
-export const isEditable = (zone: WorldZone): boolean => !zone.source && zone.polygons.length === 1 && zone.polygons[0]!.length === 1;
+/** Punkte einer eigenen oder zufälligen Zone lassen sich ziehen, die eines Seegebiets nicht. */
+export const isEditable = (zone: WorldZone): boolean => !zone.source?.startsWith('sea:') && zone.polygons.length === 1 && zone.polygons[0]!.length === 1;
+
+/** Eine zufällige Zone, die jemand ändert, gehört ab dann ihm: Neues Verteilen ersetzt sie nicht mehr. */
+export function keepZone(zone: WorldZone): WorldZone {
+  if (zone.source !== RANDOM_SOURCE) return zone;
+  const { source: _, ...own } = zone;
+  return own;
+}
 
 export function withRing(zone: WorldZone, ring: LonLat[]): WorldZone {
-  return { ...zone, polygons: [[ring]] };
+  return { ...keepZone(zone), polygons: [[ring]] };
+}
+
+/** Größe der Zufallszonen: Radius als Anteil der kürzeren Seite des Ausschnitts. */
+export const RANDOM_SIZES = {
+  small: { label: 'Klein', radius: [0.02, 0.04] },
+  medium: { label: 'Mittel', radius: [0.04, 0.08] },
+  large: { label: 'Groß', radius: [0.08, 0.14] },
+} as const satisfies Record<string, { label: string; radius: readonly [number, number] }>;
+export type RandomSize = keyof typeof RANDOM_SIZES;
+
+/** Der sichtbare Teil der Karte. */
+export function regionInView(view: MapView, size: Size): UnitBounds {
+  const [west, north] = toUnit(view, size, 0, 0);
+  const [east, south] = toUnit(view, size, size.width, size.height);
+  return { west, east: Math.min(east, west + 1), north, south };
 }

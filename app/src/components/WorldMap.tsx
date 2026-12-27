@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPack, parseZones, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide } from '@bcs/core';
+import { MapPack, parseZones, RANDOM_SOURCE, randomZones, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide } from '@bcs/core';
 import { useStudio } from '../context';
 import { download } from '../util';
-import { areasAt, clampView, crossesItself, fitView, isEditable, SIDE_LABEL, SIDES, unitBounds, zoneSourceOf, type MapView, type Size } from '../worldMap';
+import { areasAt, clampView, crossesItself, fitView, isEditable, keepZone, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, zoneSourceOf, type MapView, type RandomSize, type Size } from '../worldMap';
 import { useZones, zonesText } from '../worldZones';
 import { SIDE_COLOR, WorldCanvas } from './WorldCanvas';
 import mapUrl from '../../../world/world-base.bcsmap?url';
@@ -33,6 +33,9 @@ function loadMap(): Promise<MapData> {
   return loading;
 }
 
+const SIDE_ZONE: Record<ZoneSide, string> = { friendly: 'Freundliche Zone', neutral: 'Neutrale Zone', enemy: 'Feindliche Zone' };
+const MAX_RANDOM = 50;
+
 /** Ansicht der Karte überlebt den Wechsel zu einer Klasse. */
 let lastView: MapView | null = null;
 
@@ -50,6 +53,8 @@ export function WorldMapView() {
   const [hovered, setHovered] = useState<ZonePolygon[] | null>(null);
   const [draft, setDraft] = useState<LonLat[] | null>(null);
   const [filter, setFilter] = useState('');
+  const [counts, setCounts] = useState<Record<ZoneSide, number>>({ friendly: 4, neutral: 4, enemy: 4 });
+  const [randomSize, setRandomSize] = useState<RandomSize>('medium');
   const zonesInput = useRef<HTMLInputElement>(null);
   const packInput = useRef<HTMLInputElement>(null);
 
@@ -90,7 +95,7 @@ export function WorldMapView() {
     setPicked(at);
   };
 
-  const setSide = (zone: WorldZone, side: ZoneSide) => change(zones.map((z) => (z.id === zone.id ? { ...z, side } : z)));
+  const setSide = (zone: WorldZone, side: ZoneSide) => change(zones.map((z) => (z.id === zone.id ? { ...keepZone(z), side } : z)));
   const remove = (zone: WorldZone) => {
     change(zones.filter((z) => z.id !== zone.id));
     if (zone.id === selectedId) select(null);
@@ -116,6 +121,32 @@ export function WorldMapView() {
     if (crossesItself(draft)) dispatch({ type: 'toast', kind: 'warn', text: 'Seiten der Zone kreuzen sich. Zieh die Punkte, bis sie sich nicht mehr schneiden.' });
     setDraft(null);
     setPicked(null);
+  };
+
+  const wanted = SIDES.reduce((n, s) => n + counts[s], 0);
+  const randomCount = zones.filter((z) => z.source === RANDOM_SOURCE).length;
+  /** Ersetzt die Zufallszonen des vorigen Laufs, alles andere bleibt. */
+  const scatter = () => {
+    if (!data || !view) return;
+    const kept = zones.filter((z) => z.source !== RANDOM_SOURCE);
+    const added = randomZones(kept, {
+      counts,
+      region: regionInView(view, size.current),
+      radius: [...RANDOM_SIZES[randomSize].radius],
+      seed: Math.floor(Math.random() * 2 ** 32),
+      isLand: (u, v) => data.pack.isLand(u, v),
+      nameOf: (side, n) => `${SIDE_ZONE[side]} ${n}`,
+    });
+    if (!added.length) {
+      dispatch({ type: 'toast', kind: 'warn', text: 'Hier ist kein Platz auf See. Zeig einen Ausschnitt mit mehr Wasser oder nimm kleinere Zonen.' });
+      return;
+    }
+    change([...kept, ...added]);
+    select(null);
+    setPicked(null);
+    dispatch(added.length < wanted
+      ? { type: 'toast', kind: 'warn', text: `Nur ${added.length} von ${wanted} Zonen hatten Platz. Kleinere Zonen oder ein größerer Ausschnitt helfen.` }
+      : { type: 'toast', kind: 'info', text: `${added.length} Zonen verteilt. Rückgängig nimmt sie wieder weg.` });
   };
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -207,7 +238,7 @@ export function WorldMapView() {
         {selected && !draft && (
           <section className="world-zone">
             <div className="section-title">Gewählte Zone</div>
-            <input value={selected.name} aria-label="Name der Zone" onChange={(e) => change(zones.map((z) => (z.id === selected.id ? { ...z, name: e.target.value } : z)))} />
+            <input value={selected.name} aria-label="Name der Zone" onChange={(e) => change(zones.map((z) => (z.id === selected.id ? { ...keepZone(z), name: e.target.value } : z)))} />
             {sideButtons(selected.side, (s) => setSide(selected, s), selected.name)}
             <div className="muted world-id">Id für Blueprints: <code>{selected.id}</code></div>
             {isEditable(selected) && <div className="muted world-id">Punkte ziehen, kleine Punkte fügen neue ein, Doppelklick entfernt einen.</div>}
@@ -230,6 +261,30 @@ export function WorldMapView() {
           <input type="search" value={filter} placeholder="Nordsee, Karibik …" aria-label="Seegebiet suchen" onChange={(e) => setFilter(e.target.value)} />
           {query && (matches.length ? <ul className="area-list">{matches.map(areaRow)}</ul> : <p className="muted">Kein Seegebiet mit diesem Namen.</p>)}
         </section>
+
+        {!draft && (
+          <section className="world-random">
+            <div className="section-title">Zufällig verteilen</div>
+            <div className="random-counts">
+              {SIDES.map((s) => (
+                <label key={s}>
+                  <span style={{ color: SIDE_COLOR[s] }}>{SIDE_LABEL[s]}</span>
+                  <input type="number" min={0} max={MAX_RANDOM} value={counts[s]} onChange={(e) => setCounts({ ...counts, [s]: Math.max(0, Math.min(MAX_RANDOM, Math.floor(Number(e.target.value)) || 0)) })} />
+                </label>
+              ))}
+            </div>
+            <span className="side-buttons" role="group" aria-label="Größe der Zufallszonen">
+              {(Object.keys(RANDOM_SIZES) as RandomSize[]).map((k) => (
+                <button key={k} className={randomSize === k ? 'active' : ''} aria-pressed={randomSize === k} onClick={() => setRandomSize(k)}>{RANDOM_SIZES[k].label}</button>
+              ))}
+            </span>
+            <div className="world-actions">
+              <button className="small" disabled={!data || !wanted} onClick={scatter}>{randomCount ? 'Neu verteilen' : 'Verteilen'}</button>
+              {randomCount > 0 && <button className="ghost small danger" onClick={() => { change(zones.filter((z) => z.source !== RANDOM_SOURCE)); select(null); }}>Zufallszonen entfernen</button>}
+            </div>
+            <p className="muted">Im sichtbaren Ausschnitt, nur auf See. {randomCount ? 'Neu verteilen ersetzt nur Zufallszonen, die du nicht geändert hast.' : 'Eigene Zonen bleiben frei.'}</p>
+          </section>
+        )}
 
         <section className="world-zones">
           <div className="section-title">Zonen ({zones.length})</div>

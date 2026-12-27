@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CHART_RANGES_NM, CM_PER_NAUTICAL_MILE, DEFAULT_CELL_SIZE, DEFAULT_WORLD_WIDTH, GRID_STAGE, MAP_HEADER_SIZE, MapPack, TILE_EXTENT, TileState,
   bearing, decodeLandTile, distance, encodeIndex, encodeLandTile, formatLatitude, formatLongitude, geoToUnit, geoToWorld, parseZones, serializeZones,
-  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones,
-  type LandTile, type SeaArea, type WorldZone,
+  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, randomZones, zoneContains,
+  type LandTile, type SeaArea, type RandomZoneOptions, type WorldZone,
 } from '../src/index.js';
 import { buildPyramid, prepareRing, readGeoJsonLand, type Polygon } from '../src/node.js';
 import { ROOT } from './helpers.js';
@@ -252,5 +252,49 @@ describe('Zonen', () => {
   it('ids sind lesbar und eindeutig', () => {
     expect(zoneId('Östliche Nordsee', [])).toBe('oestliche-nordsee');
     expect(zoneId('Nordsee', ['nordsee'])).toBe('nordsee-2');
+  });
+});
+
+describe('Zufallszonen', () => {
+  const options: RandomZoneOptions = {
+    counts: { enemy: 4, friendly: 4, neutral: 4 }, region: { west: 0, east: 1, north: 0, south: 1 }, radius: [0.02, 0.05], seed: 7,
+    isLand: () => false, nameOf: (side, n) => `${side} ${n}`,
+  };
+  const ringOf = (z: WorldZone) => z.polygons[0]![0]!;
+
+  it('verteilt je Seite die gewünschte Zahl, gleicher Startwert gibt dasselbe', () => {
+    const zones = randomZones([], options);
+    for (const side of ['enemy', 'friendly', 'neutral']) expect(zones.filter((z) => z.side === side)).toHaveLength(4);
+    expect(randomZones([], options)).toEqual(zones);
+    expect(randomZones([], { ...options, seed: 8 })).not.toEqual(zones);
+    expect(parseZones(serializeZones({ ...emptyZones(), zones })).zones).toEqual(zones);
+  });
+
+  it('überschneidet sich nicht, auch nicht mit eigenen Zonen und über die Naht hinweg', () => {
+    const own: WorldZone = { id: 'enemy-1', name: 'enemy 1', side: 'friendly', polygons: [[[[-60, -40], [60, -40], [60, 40], [-60, 40]]]] };
+    for (let seed = 0; seed < 20; seed++) {
+      const zones = randomZones([own], { ...options, seed, region: { west: 0.5, east: 1.5, north: 0.2, south: 0.8 } });
+      expect(zones.length).toBeGreaterThan(6);
+      const all = [own, ...zones];
+      expect(new Set(all.map((z) => z.id)).size).toBe(all.length);
+      for (const a of all) for (const b of all) if (a !== b) for (const [lon, lat] of ringOf(a)) expect(zoneContains(b.polygons, lon, lat)).toBe(false);
+    }
+  });
+
+  it('bleibt auf See, im Ausschnitt und weg vom Packeis', () => {
+    const isLand = (u: number) => u < 0.5;
+    const zones = randomZones([], { ...options, isLand });
+    expect(zones).toHaveLength(12);
+    for (const z of zones) {
+      expect(ringOf(z).filter(([lon]) => lon >= 0).length).toBeGreaterThan(0);
+      for (const [, lat] of ringOf(z)) expect(Math.abs(lat)).toBeLessThanOrEqual(75.01);
+    }
+    expect(randomZones([], { ...options, isLand: () => true })).toEqual([]);
+  });
+
+  it('gibt bei wenig Platz weniger zurück statt zu hängen', () => {
+    const zones = randomZones([], { ...options, counts: { enemy: 50, friendly: 50, neutral: 50 }, radius: [0.2, 0.3] });
+    expect(zones.length).toBeGreaterThan(3);
+    expect(zones.length).toBeLessThan(150);
   });
 });
