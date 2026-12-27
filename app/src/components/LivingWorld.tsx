@@ -4,7 +4,8 @@ import { makeAir, mistOf, PLAIN_AIR, sightOf, type Air } from '../living/air';
 import { animalMesh, flockSize, podSize } from '../living/animals';
 import { awake, landMesh, PEOPLE, planFor, remembered, townLength, townMesh } from '../living/land';
 import { drawHarbourDepth, drawMap, drawVisits, type MapValues } from '../living/landMaps';
-import { activeHints, AIR, ANIMALS, defaultsOf, FORESTS, SEA, SHIP_WATER, SKY, TOWNS, WEATHER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
+import { previewCrest } from '../living/bowWave';
+import { activeHints, AIR, ANIMALS, BOW_WAVE, defaultsOf, FORESTS, SEA, SHIP_WATER, SKY, TOWNS, WEATHER, type LivingSetting, type LivingSystem, type LivingValues } from '../living/settings';
 import { ABOVE, AROUND, AT_SHORE, BACK, BESIDE, BOW, IN_FLOCK, NEAR, OVER_TOWN, SeaScene, skyView, STERN, TO_LAND, type View } from '../living/seaScene';
 import { COURSE, levelAt, makeSea, rideOf, type Sea } from '../living/seaWaves';
 import { besideHull, knots, makeShipWater, tearing, trailLasts, underway, type ShipWater } from '../living/shipWater';
@@ -143,6 +144,17 @@ function shipWaterCommands(values: LivingValues): string[] {
   if (changed('ShipFoam')) lines.push(`${SHIP_WATER.console}.Foam ${values.ShipFoam}`);
   if (changed('TrailFoam', 'TrailTime', 'FoamTearing')) lines.push(`${SHIP_WATER.console}.Trail ${values.TrailFoam} ${values.TrailTime} ${values.FoamTearing}`);
   if (changed('bUseFluidNinja', 'SimulationStrength')) lines.push(`${SHIP_WATER.console}.Simulation ${values.bUseFluidNinja ? values.SimulationStrength : 0}`);
+  return lines;
+}
+
+function bowWaveCommands(values: LivingValues): string[] {
+  const start = defaultsOf(BOW_WAVE);
+  const lines: string[] = [];
+  const add = (command: string, ...ids: string[]) => { if (ids.some((id) => values[id] !== start[id])) lines.push(`${BOW_WAVE.console}.${command} ${ids.map((id) => values[id]).join(' ')}`); };
+  add('Height', 'BowHeight');
+  add('Foam', 'BowFoam');
+  add('Spray', 'SprayAmount', 'SprayLifeSpan', 'SprayLingerTime');
+  add('Limits', 'ImpactStrength', 'ImpactThreshold', 'ImpactCooldown');
   return lines;
 }
 
@@ -491,13 +503,14 @@ function Setting({ setting, value, hints, pictures, onChange, children }: { sett
   );
 }
 
-type SystemId = 'sky' | 'weather' | 'air' | 'sea' | 'shipWater' | 'towns' | 'forests' | 'animals';
+type SystemId = 'sky' | 'weather' | 'air' | 'sea' | 'shipWater' | 'bowWave' | 'towns' | 'forests' | 'animals';
 const SYSTEMS: { id: SystemId; system: LivingSystem; note: string }[] = [
   { id: 'sky', system: SKY, note: 'Sonne, Mond und Uhrzeit kommen aus denselben Formeln wie im Plugin. Die Farben des Himmels und die Sterne sind vereinfacht.' },
   { id: 'weather', system: WEATHER, note: 'Die Zahlen des Wetters sind dieselben wie bei bcs.Weather.Kind im Spiel. Wie Wolken und Regen aussehen, ist vereinfacht, in Unreal sind die Wolken räumlich.' },
   { id: 'air', system: AIR, note: 'Sichtweite, Schwaden und Farbstimmung rechnen wie im Plugin, hier für die Atlantikküste. Zum Abschätzen: Die Seezeichen stehen 60 bis 900 m hinter dem Schiff, die Küste 2 km und die Berge 8 km entfernt.' },
   { id: 'sea', system: SEA, note: 'Die Wellen kommen aus denselben Formeln wie im Plugin, auch die Höhen in Metern. Licht, Wasserfarbe, Schaummuster und Schiff sind vereinfacht. Regen, Nebel und Brandung lässt die Vorschau hier weg, damit das Wasser zu sehen ist.' },
   { id: 'shipWater', system: SHIP_WATER, note: 'Das Schiff ist 30 m lang und fährt geradeaus auf dem Meer, das du unter „Meer“ einstellst. Schiffswellen und Alter des Schaums kommen aus denselben Formeln wie im Plugin. Schaummuster und Licht sind vereinfacht.' },
+  { id: 'bowWave', system: BOW_WAVE, note: 'Wasserband und Gischt sind nur in Unreal zu sehen. Hier fehlen sie im Bild, die Höhe des Kamms ist aber gerechnet wie im Plugin: für dieses Schiff bei ruhigem Wasser.' },
   { id: 'towns', system: TOWNS, note: 'Den Ort hat der Planer des Plugins gesetzt, ein Hafen in Nordeuropa mit 20.000 Einwohnern. Die Vorschau kennt ihn in sieben Größen und nimmt die nächste. Häuser, Kräne und Land sind vereinfacht, in Unreal bestehen sie aus einzelnen Teilen.' },
   { id: 'forests', system: FORESTS, note: 'Der Wald folgt denselben Regeln wie im Plugin: feste Plätze, feste Zufallszahlen, Haine und Lichtungen. Die Bäume sind vereinfacht, in Unreal sind es ganze Modelle mit Blättern und Wind.' },
   { id: 'animals', system: ANIMALS, note: 'Anzahl, Bahnen, Sprünge und Pausen sind wie im Plugin. Die Körper sind vereinfacht. Vögel und Delfine sind hier etwas größer, und auf den kleinen Bildern springen alle Delfine zugleich, damit man sie zählen kann.' },
@@ -511,6 +524,7 @@ const kept = {
   test: {
     sky: { ...TEST, kind: 'Fair' }, weather: { ...TEST, kind: 'Cloudy' }, air: { ...TEST, kind: 'Cloudy' },
     sea: { ...TEST, kind: 'Storm', fetch: 300 }, shipWater: { ...TEST, knots: 20, view: 1 },
+    bowWave: { ...TEST, kind: 'Cloudy', fetch: 300, knots: 20 },
     towns: { ...TEST, kind: 'Fair' }, forests: { ...TEST, kind: 'Fair' }, animals: { ...TEST, kind: 'Fair' },
   } as Record<SystemId, Test>,
 };
@@ -528,7 +542,8 @@ export function LivingWorldView() {
   kept.test = tests;
 
   const { system, note } = SYSTEMS.find((s) => s.id === open)!;
-  const onWater = open === 'sea' || open === 'shipWater';
+  const atShip = open === 'shipWater' || open === 'bowWave';
+  const onWater = open === 'sea' || atShip;
   const onLand = open === 'towns' || open === 'forests';
   const values = all[open];
   const test = tests[open];
@@ -543,7 +558,7 @@ export function LivingWorldView() {
     if (onWater) {
       const air = makeAir(skyAtHour(SAMPLE_DAY, 12, 54), { ...weather, rain: 0, snow: 0, fog: 0, thunder: 0 }, { ...PLAIN_AIR, grading: 0 });
       if (open === 'sea') return { sea, air, view };
-      return { sea: underway(sea, knots(at.knots), COURSE), air, view, water: shipWaterOf(sea, now, at.knots, weather.rain) };
+      return { sea: underway(sea, knots(at.knots), COURSE), air, view, water: shipWaterOf(sea, set.shipWater, at.knots, weather.rain) };
     }
     const look = { nightLight: Number(set.sky.NightLight), sight: Number(set.air.SightRange), mist: Number(set.air.SeaMist), grading: Number(set.air.GradingStrength), coast: true };
     if (onLand || open === 'animals') {
@@ -573,7 +588,7 @@ export function LivingWorldView() {
   };
   const weather = useMemo(() => weatherOf(all.weather, test.kind), [all, test]);
   const sky = useMemo(() => (open === 'sky' ? skyOf(values, test.latitude) : skyAtHour(SAMPLE_DAY, test.hour, test.latitude)), [open, values, test]);
-  const mainView = open === 'shipWater' ? VIEWS[test.view]!.view : open === 'sea' ? NEAR : onLand ? TO_LAND : open === 'animals' ? AROUND : DIRECTIONS[test.view]!.view;
+  const mainView = atShip ? VIEWS[test.view]!.view : open === 'sea' ? NEAR : onLand ? TO_LAND : open === 'animals' ? AROUND : DIRECTIONS[test.view]!.view;
   const shown = useMemo(() => shownWith(values, mainView), [open, all, test]);
   const { sea, water } = shown;
   const plain = useMemo(() => seaOf(defaultsOf(SEA), weather.wind, test.fetch), [weather, test]);
@@ -587,16 +602,16 @@ export function LivingWorldView() {
     const now = { ...values, [setting.id]: value };
     // Die Uhrzeit ist beim Himmel selbst ein Wert
     if (open === 'sky' && other?.test.hour !== undefined) now.StartHour = other.test.hour;
-    const view = open === 'shipWater' ? VIEWS[BEST[setting.id] ?? 0]!.view : BEST_VIEW[setting.id] ?? (open === 'sea' ? NEAR : onLand ? TO_LAND : open === 'animals' ? AROUND : skyView(115));
+    const view = atShip ? VIEWS[BEST[setting.id] ?? 0]!.view : BEST_VIEW[setting.id] ?? (open === 'sea' ? NEAR : onLand ? TO_LAND : open === 'animals' ? AROUND : skyView(115));
     return shownWith(now, view, at);
   }, values, !flat);
 
   const numbers: Record<string, number> = {
-    Wind: sea.wind, Speed: knots(test.knots), Rough: water?.rough ?? 0, Ninja: 1, NinjaRain: 1, SunHeight: sky.sunHeight,
+    Wind: sea.wind, Speed: knots(test.knots), Rough: water?.rough ?? 0, Waves: sea.height, Ninja: 1, NinjaRain: 1, SunHeight: sky.sunHeight,
     Wet: Math.max(KINDS[test.kind].rain, KINDS[test.kind].snow), Misty: KINDS[test.kind].fog, Stormy: KINDS[test.kind].thunder, Mist: mistOf(sky, weather),
     Ground: 1, Land: 1, Quality: 2, Autumn: test.autumn, Fetch: 300,
   };
-  const commands = open === 'sea' ? seaCommands(values) : open === 'shipWater' ? shipWaterCommands(values) : setCommands(system, values);
+  const commands = open === 'sea' ? seaCommands(values) : open === 'shipWater' ? shipWaterCommands(values) : open === 'bowWave' ? bowWaveCommands(values) : setCommands(system, values);
   const percent = (v: number) => `${Math.round(v * 100)} %`;
   const factsOf: Record<SystemId, () => [string, string][]> = {
     sky: () => [
@@ -632,6 +647,11 @@ export function LivingWorldView() {
         ['Länge der Spur', trail ? `${Math.round((trail * water!.speed) / 10) * 10} m` : 'keine'],
       ];
     },
+    bowWave: () => [
+      ['Kamm am Bug', `${german(previewCrest(knots(test.knots)) * Number(values.BowHeight))} m`],
+      ['Tempo', `${test.knots} kn`],
+      ['Wellenhöhe', `${german(sea.height)} m`],
+    ],
     towns: () => {
       const people = PEOPLE * Number(values.TownSize);
       return [
@@ -690,8 +710,8 @@ export function LivingWorldView() {
           <button className="ghost" onClick={() => setAll((old) => ({ ...old, [open]: defaultsOf(system) }))}>Auf Standard zurück</button>
         </div>
         <div className="living-test">
-          {open === 'shipWater' && choice('Fahrt', SPEEDS, (s) => s.knots === test.knots, (s) => setTest({ knots: s.knots }))}
-          {open === 'shipWater' && choice('Blick', VIEWS, (_v, at) => at === test.view, (_v, at) => setTest({ view: at }))}
+          {atShip && choice('Fahrt', SPEEDS, (s) => s.knots === test.knots, (s) => setTest({ knots: s.knots }))}
+          {atShip && choice('Blick', VIEWS, (_v, at) => at === test.view, (_v, at) => setTest({ view: at }))}
           {choice('Testwetter', onWater ? WINDS : WEATHERS, (w) => w.kind === test.kind, (w) => setTest({ kind: w.kind }), onWater && !all.sea.bWindFromWeather)}
           {onWater && choice('Ort', PLACES, (p) => p.fetch === test.fetch, (p) => setTest({ fetch: p.fetch }))}
           {(open === 'weather' || open === 'air' || onLand || open === 'animals') && choice('Tageszeit', HOURS, (h) => h.hour === test.hour, (h) => setTest({ hour: h.hour }))}

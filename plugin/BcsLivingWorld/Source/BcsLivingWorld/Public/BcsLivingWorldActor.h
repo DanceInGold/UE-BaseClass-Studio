@@ -13,6 +13,7 @@
 class SWidget;
 class UBcsLivingAir;
 class UBcsLivingAnimals;
+class UBcsLivingBowWave;
 class UBcsLivingForests;
 class UBcsLivingSea;
 class UBcsLivingSystem;
@@ -129,6 +130,10 @@ public:
 	/** Waves, foam and current of the own ship with all their settings. */
 	UFUNCTION(BlueprintPure, Category="Living World|Ship Water")
 	UBcsLivingShipWater* GetShipWater() const { return ShipWater; }
+
+	/** Sheet of water, foam and spray at the bow with all their settings. */
+	UFUNCTION(BlueprintPure, Category="Living World|Bow Wave")
+	UBcsLivingBowWave* GetBowWave() const { return BowWave; }
 
 	/** Height of the drawn sea at a place in cm, without the horizontal shift of the crests. */
 	UFUNCTION(BlueprintPure, Category="Living World|Sea")
@@ -261,6 +266,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Living World")
 	TObjectPtr<UBcsLivingShipWater> ShipWater;
+
+	UPROPERTY(VisibleAnywhere, Category="Living World")
+	TObjectPtr<UBcsLivingBowWave> BowWave;
 
 	UPROPERTY(VisibleAnywhere, Category="Living World", meta=(DisplayName="Sky"))
 	TObjectPtr<UBcsLivingSky> SkySystem;

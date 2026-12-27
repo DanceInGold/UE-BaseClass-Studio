@@ -1,6 +1,6 @@
 # Schiff im Wasser
 
-[Übersicht](README.md) · zurück: [Meer](meer.md) · weiter: [Orte und Häfen](orte-und-haefen.md)
+[Übersicht](README.md) · zurück: [Meer](meer.md) · weiter: [Bugwelle](bugwelle.md)
 
 > **Die Idee:** Alles beginnt mit der gemessenen Form des Rumpfs. Aus ihr entstehen die Wellen und, getrennt davon, zwei Arten von Schaum.
 
@@ -92,6 +92,7 @@ FluidNinja rechnet Strömung, keine Wellen. Es liest die Form des Schiffs selbst
 | Größe | 3,5-mal die Länge des Schiffs, mindestens 60 und höchstens 400 m (`SimulationSize`) |
 | Zellen je Seite | 768, 1024 oder 2048 nach Qualität, bei 0 ist es aus (`SimulationResolution`) |
 | Anstoß durch den Rumpf | -0,01 bei 15 kn und 60 Bildern pro Sekunde, bei mehr Tempo schwächer (`VeloFromBrushMotion`). Stärker angestoßen läuft die Strömung schräg zum Schiff |
+| Meldungen im Log | Weit weg von der Kartenmitte warnt Niagara in jedem Bild (`TraceMeshPosDouble`). Solange FluidNinja läuft, kommen von `LogNiagara` nur noch Fehler durch |
 | Ohne FluidNinja | Wellen und Schaum bleiben, nur Strömung und Unruhe fehlen |
 
 ## 4. Schaum
@@ -241,7 +242,7 @@ flowchart LR
     SCHIFF[Schiff] -->|Ort, Tempo| WASSER[Schiff im Wasser]
     MEER[Meer] -->|Wellen, Wind| WASSER
     WETTER[Wetter] -->|Regen| WASSER
-    BUG[Bugwelle, eigener<br/>Blueprint] -->|SetBowPush| WASSER
+    BUG[Bugwelle, eigene<br/>Blueprints] -->|SetBowPush| WASSER
     WASSER -->|GetHull| BUG
     WASSER -->|GetShipSpeed,<br/>GetBowPush| ANDERE[Klang, Gischt,<br/>eigene Klassen]
 
@@ -264,6 +265,8 @@ flowchart LR
 | `LogHull()`, `LogSystem()` | Rumpf oder Zustand, Werte und Hinweise ins Log |
 
 **Mehrere Quellen:** Je Seite zählt der größte Wert. Zusätzlicher Schaum ist nur so stark zu sehen, wie `ShipFoam` es erlaubt, beim Standard 0,1 also kaum.
+
+Wasserband, Gischt und Einschläge am Bug sind ein eigenes System: [Bugwelle](bugwelle.md).
 
 ## Selbst ansehen
 

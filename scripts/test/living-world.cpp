@@ -1,4 +1,5 @@
 // Prüft den reinen Rechenkern der lebendigen Welt ohne Unreal. Aufruf durch living-world.test.mjs.
+#include "LivingBow.h"
 #include "TownPlanner.h"
 #include <cstdio>
 
@@ -518,6 +519,59 @@ int main(int ArgumentCount, char** Arguments)
 	Check(Ahead.Rate <= 0.0, "Geradeaus bricht nichts, die Welle bleibt wie sie ist", Ahead.Rate);
 	Check(Curve.Rate > 15.0 && Curve.Height <= BowPush(1543.0, 900.0, 7100.0, 0.0), "In der Kurve bricht, was höher steht als geradeaus", Curve.Rate);
 	Check(std::fabs(BowBreak(1543.0, 900.0, 7100.0, -0.04).Rate - Curve.Rate) < 1.0e-9, "Links herum wie rechts herum", Curve.Rate);
+
+	// Wasserband am Bug: 9,4 m Tiefgang und 10 Grad je Seite geben 1,3 m bei 15 und 3,7 m bei 30 Knoten. Nie höher, als das Tempo das Wasser trägt
+	const double Sharp = 10.0 * Pi / 180.0;
+	Check(BowWave(0.0, 940.0, Sharp).Height <= 0.0, "Kein Wasserband im Stand", BowWave(0.0, 940.0, Sharp).Height);
+	Check(std::fabs(BowWave(772.0, 940.0, Sharp).Height - 130.0) < 20.0 && std::fabs(BowWave(1543.0, 940.0, Sharp).Height - 370.0) < 40.0, "Wasserband bei 15 und 30 Knoten", BowWave(1543.0, 940.0, Sharp).Height);
+	const auto Drawn = [&](double Knots) { return BowWave(BowPace(Knots * 51.444), 940.0, Sharp).Height; };
+	Check(std::fabs(Drawn(35.0) - BowWave(25.0 * 51.444, 940.0, Sharp).Height) < 0.1, "Bei 35 Knoten so hoch wie eine echte Bugwelle bei 25", Drawn(35.0));
+	Check(Drawn(15.0) < Drawn(25.0) && Drawn(25.0) < Drawn(35.0) && std::fabs(Drawn(50.0) - Drawn(35.0)) < 0.1, "Wächst bis 35 Knoten, danach nicht mehr", Drawn(50.0));
+	Check(BowWave(500.0, 200.0, 0.7).Height <= 500.0 * 500.0 / 1962.0 + 0.001, "Stumpfer Bug: Höhe begrenzt", BowWave(500.0, 200.0, 0.7).Height);
+	Check(BowWave(1543.0, 940.0, 2.0 * Sharp).Height > BowWave(1543.0, 940.0, Sharp).Height, "Stumpferer Bug, höheres Band", BowWave(1543.0, 940.0, 2.0 * Sharp).Height);
+	Check(std::fabs(BowDip(0.0, 400.0) - 1.0) < 0.001 && BowDip(-300.0, 400.0) > 1.3 && BowDip(400.0, 400.0) <= 0.0, "Eingetaucht höher, über dem Wasser weg", BowDip(-300.0, 400.0));
+
+	// Einschlag: der Bug hebt und senkt sich in 6 s. Einmal je Welle, unter der Schwelle nie, in Fahrt stärker als im Stand
+	const auto Pitch = [](double Height, double Speed, double Cooldown, double& OutStrongest)
+	{
+		FBowSide Side;
+		int Hits = 0;
+		OutStrongest = 0.0;
+		for (double Time = 0.0; Time < 60.0; Time += 1.0 / 60.0)
+		{
+			const double Strength = Side.Step(Height * std::sin(TwoPi * Time / 6.0), Speed, 1.0 / 60.0, FBowLimits{ 120.0, Cooldown });
+			Hits += Strength > 0.0 ? 1 : 0;
+			OutStrongest = std::max(OutStrongest, Strength);
+		}
+		return Hits;
+	};
+	double Strongest = 0.0;
+	double Still = 0.0;
+	Check(Pitch(100.0, 1000.0, 1.5, Strongest) == 0, "Kleine Wellen: kein Einschlag", Strongest);
+	const int Often = Pitch(300.0, 1000.0, 1.5, Strongest);
+	Check(Often >= 9 && Often <= 10, "Ein Einschlag je Welle", Often);
+	Check(Pitch(300.0, 1000.0, 7.0, Strongest) <= 5, "Pause nach einem Einschlag", Strongest);
+	Pitch(300.0, 0.0, 1.5, Still);
+	Check(Still > 0.0 && Still < Strongest, "In Fahrt stärker als im Stand", Still);
+	FBowSide Kicked;
+	Kicked.Step(0.0, 0.0, 0.1, FBowLimits());
+	Kicked.Hit(1.0);
+	double Top = 0.0;
+	double TopAt = 0.0;
+	double Jump = 0.0;
+	for (int Frame = 1; Frame <= 240; ++Frame)
+	{
+		const double Before = Kicked.Kick;
+		Kicked.Step(0.0, 0.0, 1.0 / 60.0, FBowLimits());
+		Jump = std::max(Jump, std::fabs(Kicked.Kick - Before));
+		TopAt = Kicked.Kick > Top ? Frame / 60.0 : TopAt;
+		Top = std::max(Top, Kicked.Kick);
+	}
+	Check(std::fabs(Top - 1.0) < 0.06 && TopAt > 0.35 && TopAt < 0.65, "Einschlag schwillt in etwa einer halben Sekunde an", TopAt);
+	Check(Jump < 0.07, "Kein Sprung von Bild zu Bild", Jump);
+	Check(std::fabs(BowLimit(100.0, 500.0) - 100.0) < 0.001 && BowLimit(5000.0, 500.0) <= 500.0 && BowLimit(400.0, 500.0) > BowLimit(360.0, 500.0), "Wasser bleibt unter dem Deck", BowLimit(5000.0, 500.0));
+	Check(Kicked.Kick < 0.02, "Nach vier Sekunden ist er vorbei", Kicked.Kick);
+	Check(SprayFlight(1.0) >= 0.5 && SprayFlight(100000.0) <= 3.5, "Tropfen fliegen nicht ewig", SprayFlight(100000.0));
 
 	// Schaum: im Stand keiner, bei mehr Fahrt breiter. Die Spur hält so lange wie eingestellt und viel länger als der Schaum am Rumpf
 	Check(HullFoam(0.0, 900.0, 0.0).Strength <= 0.0 && TrailFoam(0.0, 900.0, 80.0, 0.0).Strength <= 0.0, "Kein Schaum im Stand", HullFoam(0.0, 900.0, 0.0).Strength);

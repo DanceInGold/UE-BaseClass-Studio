@@ -11,6 +11,7 @@
 | 3 | [Wolken und Luft](wolken-und-luft.md) | Aus wenigen Zahlen des Wetters werden Wolken, Nebel, Regen, Blitze und die Farbstimmung |
 | 4 | [Meer](meer.md) | Wind und freie Wasserstrecke machen die Wellen, das Schiff schwimmt auf genau denselben |
 | 5 | [Schiff im Wasser](schiff-im-wasser.md) | Die gemessene Form des Rumpfs treibt Bugwelle, Strömung und Schaum an |
+| 5b | [Bugwelle](bugwelle.md) | Ein Wasserband steigt am Bug hoch, und wo er in eine Welle schlägt, spritzt es |
 | 6 | [Orte und Häfen](orte-und-haefen.md) | Echte Orte werden beim Näherkommen auf dem Gelände geplant und aus Teilen gebaut |
 | 7 | [Wälder](waelder.md) | Jeder Platz auf der Erde hat seine feste Zufallszahl, darum steht der Wald immer gleich |
 | 8 | [Tiere](tiere.md) | Vögel, Delfine und Wale kommen zu Besuch, wenn Ort, Wetter und Tageszeit passen |
@@ -30,6 +31,8 @@ flowchart LR
     WETTER -->|Wind| MEER[4 Meer]
     WELT -->|Küste im Wind| MEER
     MEER -->|Wellen| SCHIFF[5 Schiff im Wasser]
+    SCHIFF <-->|Rumpf, Einschlag| BUG[5b Bugwelle]
+    MEER -->|Wellen am Bug| BUG
     WELT -->|Boden, Orte| STADT[6 Orte und Häfen]
     STADT -->|belegter Platz| WALD[7 Wälder]
     LAND --> WALD
@@ -41,7 +44,7 @@ flowchart LR
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
     class WELT,ZEIT e
     class LAND,HIMMEL,WETTER s
-    class LUFT,MEER,SCHIFF,STADT,WALD,TIERE a
+    class LUFT,MEER,SCHIFF,BUG,STADT,WALD,TIERE a
 ```
 
 **Farben in allen Diagrammen:** grau = kommt von außen, blau = wird gerechnet, grün = ist im Bild zu sehen, gelb = [FluidNinja LIVE](../lebendige-welt.md#fluidninja-live).
@@ -74,7 +77,7 @@ flowchart LR
     A[Schiff und Welt<br/>sind bewegt] --> B[Zeit und<br/>Wetter]
     B --> C[Licht, Wolken,<br/>Nebel, Regen]
     C --> D[Rumpf, Meer,<br/>Schiffswellen]
-    D --> E[FluidNinja,<br/>dann Schaum]
+    D --> E[FluidNinja,<br/>Schaum, Bugwelle]
     E --> F[Wälder, Orte,<br/>Boote, Tiere]
 
     classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a

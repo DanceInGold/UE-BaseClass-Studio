@@ -30,7 +30,7 @@ struct FBcsHullView
 {
 	/** False until the hull is measured, then nothing below counts. */
 	bool bReady = false;
-	/** Half widths for 128 places along the ship and 16 heights, see hull.hlsl. */
+	/** Half widths for 128 places along the ship and 32 heights, see hull.hlsl. */
 	UTexture2D* Shape = nullptr;
 	/** HullSpan of hull.hlsl. */
 	FLinearColor Span = FLinearColor(0.f, 0.f, 0.f, 0.f);
@@ -145,6 +145,10 @@ public:
 
 	/** For systems that start at the hull or at the ship. Valid from the first frame on. */
 	FBcsHullView GetHull() const;
+	/** Half widths to the right and to the left at the water in cm, 0 where there is no hull. X: cm in front of the ship. */
+	FVector2D GetHullWidths(double X) const;
+	/** How high the side of the ship leans outward here, in cm above the water: about up to the deck. 0 where it stands upright, then nobody knows. */
+	double GetHullTop(double X) const;
 	/** Tells a material with SimFlow, SimPlace and SimPush how the current moves things on the water. */
 	void DrawFlow(UMaterialInstanceDynamic& Material) const;
 

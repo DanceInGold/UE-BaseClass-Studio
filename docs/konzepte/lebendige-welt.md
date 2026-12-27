@@ -1,6 +1,6 @@
 # Konzept: Lebendige Welt
 
-> **Status:** Acht einzelne Systeme. Der Prototyp davor ist in Unreal 5.8 unter Windows getestet, die Trennung in Systeme dort noch nicht ganz. Alles liegt in einem eigenen Plugin (`plugin/BcsLivingWorld`). Presets und erzeugte Klassen ändert es nicht.
+> **Status:** Neun einzelne Systeme. Der Prototyp davor ist in Unreal 5.8 unter Windows getestet, die Trennung in Systeme dort noch nicht ganz. Alles liegt in einem eigenen Plugin (`plugin/BcsLivingWorld`). Presets und erzeugte Klassen ändert es nicht.
 
 Tag und Nacht, Wetter, Meer, Häfen, Wälder und Tiere rund um das Schiff, passend zu dem Ort auf der Erde, an dem es gerade fährt.
 
@@ -86,6 +86,7 @@ Wie jedes davon funktioniert, steht auf einer eigenen Seite mit Diagrammen. Eins
 | 3 [Wolken und Luft](lebendige-welt/wolken-und-luft.md) | Volumetrische Wolken, Dunst, Nebel, Regen, Schnee, Blitze, Farbstimmung |
 | 4 [Meer](lebendige-welt/meer.md) | Wellen aus Wind und freier Wasserstrecke, das Schiff schwimmt auf denselben |
 | 5 [Schiff im Wasser](lebendige-welt/schiff-im-wasser.md) | Bug- und Heckwellen, Strömung, Schaum am gemessenen Rumpf |
+| 5b [Bugwelle](lebendige-welt/bugwelle.md) | Wasserband und Gischt am Bug, Einschläge in Wellen |
 | 6 [Orte und Häfen](lebendige-welt/orte-und-haefen.md) | 7.342 echte Orte und Dörfer dazwischen, in 9 Baustilen |
 | 7 [Wälder](lebendige-welt/waelder.md) | Pflanzen nach Landschaft, Hang, Höhe und Abstand zur Küste |
 | 8 [Tiere](lebendige-welt/tiere.md) | Vögel, Delfinfamilien, ein Wal |
@@ -110,7 +111,7 @@ FluidNinja ist ein gekauftes Produkt. Seine Dateien gehören nicht in dieses Rep
 
 ## Einstellungen
 
-Acht Systeme, jedes eine eigene Komponente mit eigenem Schalter, wenigen wichtigen Werten und Bildern dazu. In der App zeigt *Lebendige Welt* links in der Liste sofort, was ein Wert verändert.
+Neun Systeme, jedes eine eigene Komponente mit eigenem Schalter, wenigen wichtigen Werten und Bildern dazu. In der App zeigt *Lebendige Welt* links in der Liste sofort, was ein Wert verändert.
 
 Die Klasse heißt `BcsLivingWorldActor`. Ohne ihn im Level erzeugt das Plugin ihn beim Start mit den Standardwerten.
 
@@ -128,6 +129,7 @@ Die Klasse heißt `BcsLivingWorldActor`. Ohne ihn im Level erzeugt das Plugin ih
 | Komponente **Air** | | | Eigenes System mit Schalter, Sichtweite, Nebel auf dem Wasser, Farbstimmung, Regen- und Blitz-Actor: [Wolken und Luft einstellen](lebendige-welt/wolken-und-luft.md#einstellen) |
 | Komponente **Sea** | | | Eigenes System mit Schalter, Wellenhöhe, Schaum und Wind: [Meer einstellen](lebendige-welt/meer.md#einstellen) |
 | Komponente **ShipWater** | | | Eigenes System mit Schalter, Schiffswellen, Schaum, Spur und Strömung: [Schiff im Wasser einstellen](lebendige-welt/schiff-im-wasser.md#einstellen) |
+| Komponente **BowWave** | | | Eigenes System mit Schalter, Höhe, Schaum, Gischt und Einschlägen: [Bugwelle einstellen](lebendige-welt/bugwelle.md#einstellen) |
 | Komponente **Towns** | | | Eigenes System mit Schalter, Reichweite, Größe der Orte, Dörfer, Licht in den Fenstern, Wassertiefe im Hafen und eigene Gebäude-Module: [Orte und Häfen einstellen](lebendige-welt/orte-und-haefen.md#einstellen) |
 | Komponente **Forests** | | | Eigenes System mit Schalter, Reichweite, Dichte, Waldanteil und Größe der Bäume: [Wälder einstellen](lebendige-welt/waelder.md#einstellen) |
 | Komponente **Animals** | | | Eigenes System mit Schalter, Häufigkeit der Besuche, Schwärme und Gischt-Actor: [Tiere einstellen](lebendige-welt/tiere.md#einstellen) |
@@ -150,6 +152,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.Sky.…`, `bcs.Weather.…`, `bcs.Air.…` | Alles zu [Himmel](lebendige-welt/himmel.md#selbst-ansehen), [Wetter](lebendige-welt/wetter.md#selbst-ansehen), [Wolken und Luft](lebendige-welt/wolken-und-luft.md#selbst-ansehen), z. B. `bcs.Air.Enable 0` |
 | `bcs.Sea.…` | Alles zum Meer, z. B. `bcs.Sea.WaveScale 2`: [Befehle des Meers](lebendige-welt/meer.md#selbst-ansehen) |
 | `bcs.ShipWater.…` | Alles zum Schiff im Wasser, z. B. `bcs.ShipWater.Waves 2`: [Befehle](lebendige-welt/schiff-im-wasser.md#selbst-ansehen) |
+| `bcs.BowWave.…` | Alles zur Bugwelle, z. B. `bcs.BowWave.Impact 1`: [Befehle](lebendige-welt/bugwelle.md#selbst-ansehen) |
 | `bcs.Towns.…`, `bcs.Forests.…`, `bcs.Animals.…` | Alles zu [Orten](lebendige-welt/orte-und-haefen.md#selbst-ansehen), [Wäldern](lebendige-welt/waelder.md#selbst-ansehen), [Tieren](lebendige-welt/tiere.md#selbst-ansehen), z. B. `bcs.Towns.Set TownSize 2` |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |

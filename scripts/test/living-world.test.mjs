@@ -48,6 +48,15 @@ test('Jeder Wert, den der C++-Teil an ein Material gibt, kommt dort auch an', ()
   for (const [, name] of code.matchAll(/Set(?:Vector|Scalar|Texture)ParameterValue\(TEXT\("(\w+)"\)/g)) assert.ok(known.has(name), name);
 });
 
+test('Shader: Ein struct sieht die Hilfen drumherum nicht und muss sie selbst tragen, sonst baut Unreal das Material nicht', () => {
+  const folder = join(plugin, 'Content', 'Python', 'bcs_living_world', 'hlsl');
+  for (const file of readdirSync(folder)) {
+    for (const [, name, body] of readFileSync(join(folder, file), 'utf8').matchAll(/struct (\w+)\s*\{([\s\S]*?)\n\};/g)) {
+      if (name !== 'FLw' && /\bLw\./.test(body)) assert.match(body, /\n\tFLw Lw;/, `${file}: ${name}`);
+    }
+  }
+});
+
 test('Plugin läuft unter Windows und macOS: keine Plattform ausgeschlossen, keine Skripte für nur eine', () => {
   const file = JSON.parse(read('BcsLivingWorld.uplugin'));
   for (const module of file.Modules) assert.ok(!module.PlatformAllowList && !module.PlatformDenyList && !module.WhitelistPlatforms);

@@ -1,4 +1,4 @@
-/** Hilfsmodelle: Meeresgitter, Himmelskuppel, Regen, Gischt und Blitz. */
+/** Hilfsmodelle: Meeresgitter, Himmelskuppel, Regen, Bugwelle, Gischt und Blitz. */
 import { Mesh, random, add, mul, norm } from './mesh.mjs';
 
 const SEGMENTS = 64;
@@ -77,6 +77,39 @@ function splash() {
   return m;
 }
 
+/**
+ * Wasserband am Bug, je Seite ein Streifen: uv0 Weg hinter dem Steven und vom Rumpf nach außen, uv1.x Seite (1 rechts, -1 links).
+ * Die Form macht bow_wpo.hlsl und rechnet dafür dieselben Orte aus uv0 zurück.
+ */
+function bowWave() {
+  const m = new Mesh();
+  const along = 160, across = 20;
+  for (const side of [1, -1]) {
+    const rows = Array.from({ length: along + 1 }, (_, i) => Array.from({ length: across + 1 }, (_, k) => {
+      const u = i / along, v = k / across;
+      return m.vertex([-6000 * u, side * 1500 * v, 500 * v], [0, 0, 1], [u, v], side);
+    }));
+    for (let i = 0; i < along; i++) for (let k = 0; k < across; k++) {
+      m.triangle(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1]);
+      m.triangle(rows[i][k], rows[i + 1][k + 1], rows[i + 1][k]);
+    }
+  }
+  return m;
+}
+
+/** Gischt am Bug: Flöckchen mit vier Zufallszahlen in uv1 und uv2, die Ecke steht in uv0. bow_spray_wpo.hlsl lässt sie fliegen. */
+function bowSpray(count, seed) {
+  const r = random(seed);
+  const m = new Mesh();
+  for (let i = 0; i < count; i++) {
+    const [a, b, c, d] = [r(), r(), r(), r()];
+    const v = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => m.vertex([-3000 * a, 3000 * b - 1500 + (x - 0.5) * 20, 800 * c + (y - 0.5) * 20], [1, 0, 0], [x, y], a, b, c, d));
+    m.triangle(v[0], v[1], v[2]);
+    m.triangle(v[0], v[2], v[3]);
+  }
+  return m;
+}
+
 function bolt(seed) {
   const r = random(seed);
   const m = new Mesh();
@@ -107,6 +140,8 @@ export function misc() {
     ['SM_LW_Mist', box(), 'Mist'],
     ['SM_LW_Rain', rain(9000, 5), 'Rain'],
     ['SM_LW_Splash', splash(), 'Splash'],
+    ['SM_LW_BowWave', bowWave(), 'BowWave'],
+    ['SM_LW_BowSpray', bowSpray(1600, 7), 'BowSpray'],
     ['SM_LW_Bolt_A', bolt(4), 'Bolt'],
     ['SM_LW_Bolt_B', bolt(11), 'Bolt'],
   ].map(([name, mesh, material]) => ({ name, mesh, material, ...plain, flags: { nanite: false } }));

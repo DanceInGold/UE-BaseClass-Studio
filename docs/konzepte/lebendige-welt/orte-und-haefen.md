@@ -1,6 +1,6 @@
 # Orte und Häfen
 
-[Übersicht](README.md) · zurück: [Schiff im Wasser](schiff-im-wasser.md) · weiter: [Wälder](waelder.md)
+[Übersicht](README.md) · zurück: [Bugwelle](bugwelle.md) · weiter: [Wälder](waelder.md)
 
 > **Die Idee:** Kein Ort ist fertig gespeichert. Gespeichert ist nur, wo er liegt, wie groß er ist und wie dort gebaut wird. Den Rest plant das Spiel beim Näherkommen auf dem echten Gelände.
 

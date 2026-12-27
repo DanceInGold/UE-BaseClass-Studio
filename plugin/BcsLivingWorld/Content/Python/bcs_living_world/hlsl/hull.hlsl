@@ -1,4 +1,4 @@
-// Shape of the hull at the water, measured by LivingHull.cpp and put together by HullPixels in LivingMath.h: 128 places along the ship, 16 heights.
+// Shape of the hull at the water, measured by LivingHull.cpp and put together by HullPixels in LivingMath.h: 128 places along the ship, 32 heights.
 // Red and green: half width to the right and to the left in m. Blue and alpha: how much the side leans. One more place per height knows the ends of the
 // ship in m, red the stern and green the bow.
 struct FHull
@@ -8,7 +8,7 @@ struct FHull
 	float Outside(Texture2D Shape, SamplerState ShapeSampler, float2 L, float Height, float4 Span)
 	{
 		if (Span.y <= 0.0) return 100000.0;
-		float Up = (saturate((Height - Span.z) * Span.w) * 15.0 + 0.5) / 16.0;
+		float Up = (saturate((Height - Span.z) * Span.w) * 31.0 + 0.5) / 32.0;
 		float4 Side = Texture2DSampleLevel(Shape, ShapeSampler, float2((saturate((L.x - Span.x) * Span.y) * 127.0 + 0.5) / 129.0, Up), 0);
 		float2 Ends = Texture2DSampleLevel(Shape, ShapeSampler, float2(128.5 / 129.0, Up), 0).rg * 100.0;
 		float2 Away = float2(max((L.y - Side.x * 100.0) * Side.z, (-L.y - Side.y * 100.0) * Side.w), max(Ends.x - L.x, L.x - Ends.y));

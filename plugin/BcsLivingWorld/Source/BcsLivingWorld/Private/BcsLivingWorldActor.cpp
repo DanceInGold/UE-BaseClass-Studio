@@ -4,6 +4,7 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "BcsLivingAir.h"
 #include "BcsLivingAnimals.h"
+#include "BcsLivingBowWave.h"
 #include "BcsLivingForests.h"
 #include "BcsLivingSea.h"
 #include "BcsLivingShipWater.h"
@@ -146,6 +147,7 @@ ABcsLivingWorldActor::ABcsLivingWorldActor()
 	SceneRoot->SetMobility(EComponentMobility::Movable);
 	Sea = CreateDefaultSubobject<UBcsLivingSea>(TEXT("Sea"));
 	ShipWater = CreateDefaultSubobject<UBcsLivingShipWater>(TEXT("ShipWater"));
+	BowWave = CreateDefaultSubobject<UBcsLivingBowWave>(TEXT("BowWave"));
 	SkySystem = CreateDefaultSubobject<UBcsLivingSky>(TEXT("Sky"));
 	WeatherSystem = CreateDefaultSubobject<UBcsLivingWeather>(TEXT("Weather"));
 	AirSystem = CreateDefaultSubobject<UBcsLivingAir>(TEXT("Air"));
@@ -173,7 +175,7 @@ bool ABcsLivingWorldActor::IsOcean(const AActor* Actor)
 
 TArray<UBcsLivingSystem*> ABcsLivingWorldActor::GetSystems() const
 {
-	return { SkySystem.Get(), WeatherSystem.Get(), AirSystem.Get(), Sea.Get(), ShipWater.Get(), TownSystem.Get(), ForestSystem.Get(), AnimalSystem.Get() };
+	return { SkySystem.Get(), WeatherSystem.Get(), AirSystem.Get(), Sea.Get(), ShipWater.Get(), BowWave.Get(), TownSystem.Get(), ForestSystem.Get(), AnimalSystem.Get() };
 }
 
 FBcsShipView ABcsLivingWorldActor::GetShipView() const
@@ -336,6 +338,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	ModelsLoading.Reset();
 	UseRenderSettings(false);
+	BowWave->StopBowWave();
 	ShipWater->StopShipWater();
 	AirSystem->StopAir();
 	Sea->StopSea();
@@ -403,6 +406,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Wake"), [&]() { if (bShipWater) { ShipWater->UpdateWake(DeltaSeconds); } });
 	Part(TEXT("Ninja"), [&]() { if (bShipWater) { ShipWater->UpdateNinja(); } });
 	Part(TEXT("ShipFoam"), [&]() { if (bShipWater) { ShipWater->UpdateShipFoam(DeltaSeconds); } });
+	Part(TEXT("BowWave"), [&]() { BowWave->UpdateBowWave(DeltaSeconds); });
 	if (UMaterialInstanceDynamic* Mist = AirSystem->GetMistMaterial())
 	{
 		// The same water moves the mist above it
@@ -421,6 +425,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	AirSystem->DrawAirDebug();
 	Sea->DrawSeaDebug();
 	ShipWater->DrawShipWaterDebug();
+	BowWave->DrawBowWaveDebug();
 	TownSystem->DrawTownsDebug();
 	ForestSystem->DrawForestsDebug();
 	AnimalSystem->DrawAnimalsDebug();
@@ -531,8 +536,16 @@ void ABcsLivingWorldActor::UpdateView(float DeltaSeconds)
 	if (bSame && DeltaSeconds > 0.0001f)
 	{
 		const FVector Velocity = (ShipLocation - Before) / DeltaSeconds;
-		// A jump over the map is no speed
-		ShipVelocity = Velocity.SizeSquared() < FMath::Square(20000.0) ? FMath::Lerp(ShipVelocity, Velocity, FMath::Min(1.0, DeltaSeconds * 3.0)) : FVector::ZeroVector;
+		if (Velocity.SizeSquared() < FMath::Square(20000.0))
+		{
+			// When the picture stops for a moment, the ship often stands still in that long frame and catches up in the next, so no single frame counts much
+			ShipVelocity = FMath::Lerp(ShipVelocity, Velocity, FMath::Min(DeltaSeconds, 1.f / 30.f) * 3.0);
+		}
+		else if (FVector::DistSquared(ShipLocation, Before) > FMath::Square(5000.0))
+		{
+			// A jump over the map is no speed. A shorter one is only the ship catching up, it sails on as before
+			ShipVelocity = FVector::ZeroVector;
+		}
 	}
 	if (Found && (!bSame || GetWorld()->GetTimeSeconds() >= NextShipSize))
 	{

@@ -6,6 +6,7 @@
 #include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/MeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -49,6 +50,17 @@ namespace BcsLivingNinja
 		}
 		Property->SetObjectPropertyValue_InContainer(&Object, Value);
 		return true;
+	}
+
+	/** Far from the middle of the map FluidNinja makes Niagara warn in every frame that a place does not fit into an FVector3f. It is right by centimeters, so only errors get through. */
+	void QuietLog(UWorld& World, bool bQuiet)
+	{
+#if !UE_BUILD_SHIPPING
+		if (GEngine)
+		{
+			GEngine->Exec(&World, bQuiet ? TEXT("Log LogNiagara Error") : TEXT("Log LogNiagara Log"));
+		}
+#endif
 	}
 
 	struct FSetting
@@ -188,6 +200,7 @@ void UBcsLivingShipWater::StartNinja()
 		}
 	}
 	NinjaSim = Made;
+	BcsLivingNinja::QuietLog(*GetWorld(), true);
 	NinjaPush = -0.01;
 	NinjaStart = GetWorld()->GetTimeSeconds();
 	NinjaCenter = FVector(ShipLocation.X, ShipLocation.Y, SeaLevel);
@@ -201,6 +214,7 @@ void UBcsLivingShipWater::StopNinja()
 	if (NinjaSim)
 	{
 		NinjaSim->DestroyComponent();
+		BcsLivingNinja::QuietLog(*GetWorld(), false);
 		NinjaSim = nullptr;
 		NinjaStart = GetWorld()->GetTimeSeconds();
 		if (NinjaShip.IsValid())
