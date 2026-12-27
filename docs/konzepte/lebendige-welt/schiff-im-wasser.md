@@ -92,6 +92,7 @@ FluidNinja rechnet Strömung, keine Wellen. Es liest die Form des Schiffs selbst
 | Größe | 3,5-mal die Länge des Schiffs, mindestens 60 und höchstens 400 m (`SimulationSize`) |
 | Zellen je Seite | 768, 1024 oder 2048 nach Qualität, bei 0 ist es aus (`SimulationResolution`) |
 | Anstoß durch den Rumpf | -0,01 bei 15 kn und 60 Bildern pro Sekunde, bei mehr Tempo schwächer (`VeloFromBrushMotion`). Stärker angestoßen läuft die Strömung schräg zum Schiff |
+| Meldungen im Log | Weit weg von der Kartenmitte warnt Niagara in jedem Bild (`TraceMeshPosDouble`). Solange FluidNinja läuft, kommen von `LogNiagara` nur noch Fehler durch |
 | Ohne FluidNinja | Wellen und Schaum bleiben, nur Strömung und Unruhe fehlen |
 
 ## 4. Schaum

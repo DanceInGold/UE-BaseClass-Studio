@@ -45,11 +45,13 @@ Je Seite liegt ein Streifen am Rumpf. Seine Form macht die Grafikkarte in jedem 
 
 | Tempo | Höhe des Kamms | Abstand zum Steven |
 |---|---|---|
-| 15 kn | 1,3 m | 3,7 m |
-| 30 kn | 3,7 m | 10 m |
+| 15 kn | 0,8 m | 2,2 m |
+| 25 kn | 1,7 m | 4,8 m |
+| ab 35 kn | 2,8 m | 7,9 m |
 
 Beispiel: 9,4 m Tiefgang, 10° je Seite des Bugs. Die Formel stammt aus Messungen an Schiffsrümpfen (Noblesse, Delhommeau und andere). Der Tiefgang ist aus der Breite geschätzt.
 
+- **Obergrenze:** In echter Größe verdeckt die Welle bei schnellen Schiffen den Bug. Deshalb ist sie bei 35 kn so groß wie eine echte bei 25 kn und wächst danach nicht mehr.
 - **In der Kurve:** Die Seite, gegen die das Wasser drückt, wird höher.
 - **Im Seegang:** Taucht der Bug ein, steigt die Welle. Hebt er sich ganz heraus, ist sie weg.
 

@@ -33,6 +33,16 @@ inline FBowShape BowWave(double Speed, double Draft, double Angle)
 	return Shape;
 }
 
+/**
+ * Speed the wave is drawn with. At its real size it soon hides the bow of a fast ship, so a ship at 35 kn gets the wave it would really have at 25 kn, and
+ * beyond that it does not grow any more.
+ */
+inline double BowPace(double Speed)
+{
+	constexpr double Knot = 51.444;
+	return std::min(std::max(Speed, 0.0), 35.0 * Knot) * 25.0 / 35.0;
+}
+
 /** Share of the wave that is left when the water at the bow does not stand where it does on a calm sea. Gap: how far the waterline of the hull is above the water. */
 inline double BowDip(double Gap, double Draft)
 {

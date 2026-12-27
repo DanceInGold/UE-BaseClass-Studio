@@ -226,6 +226,9 @@ int main(int ArgumentCount, char** Arguments)
 	const double Sharp = 10.0 * Pi / 180.0;
 	Check(BowWave(0.0, 940.0, Sharp).Height <= 0.0, "Kein Wasserband im Stand", BowWave(0.0, 940.0, Sharp).Height);
 	Check(std::fabs(BowWave(772.0, 940.0, Sharp).Height - 130.0) < 20.0 && std::fabs(BowWave(1543.0, 940.0, Sharp).Height - 370.0) < 40.0, "Wasserband bei 15 und 30 Knoten", BowWave(1543.0, 940.0, Sharp).Height);
+	const auto Drawn = [&](double Knots) { return BowWave(BowPace(Knots * 51.444), 940.0, Sharp).Height; };
+	Check(std::fabs(Drawn(35.0) - BowWave(25.0 * 51.444, 940.0, Sharp).Height) < 0.1, "Bei 35 Knoten so hoch wie eine echte Bugwelle bei 25", Drawn(35.0));
+	Check(Drawn(15.0) < Drawn(25.0) && Drawn(25.0) < Drawn(35.0) && std::fabs(Drawn(50.0) - Drawn(35.0)) < 0.1, "Wächst bis 35 Knoten, danach nicht mehr", Drawn(50.0));
 	Check(BowWave(500.0, 200.0, 0.7).Height <= 500.0 * 500.0 / 1962.0 + 0.001, "Stumpfer Bug: Höhe begrenzt", BowWave(500.0, 200.0, 0.7).Height);
 	Check(BowWave(1543.0, 940.0, 2.0 * Sharp).Height > BowWave(1543.0, 940.0, Sharp).Height, "Stumpferer Bug, höheres Band", BowWave(1543.0, 940.0, 2.0 * Sharp).Height);
 	Check(std::fabs(BowDip(0.0, 400.0) - 1.0) < 0.001 && BowDip(-300.0, 400.0) > 1.3 && BowDip(400.0, 400.0) <= 0.0, "Eingetaucht höher, über dem Wasser weg", BowDip(-300.0, 400.0));

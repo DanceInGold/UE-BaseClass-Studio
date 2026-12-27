@@ -152,7 +152,8 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 
 	const double Ahead = View.Velocity.X * Forward.X + View.Velocity.Y * Forward.Y;
 	Speed = TestSpeed >= 0.0 ? TestSpeed * 100.0 : FMath::Max(Ahead, 0.0);
-	Shape = BowWave(Speed, Draft, BowAngle);
+	const double Pace = BowPace(Speed);
+	Shape = BowWave(Pace, Draft, BowAngle);
 	// Where the bow also moves sideways, one side meets the water steeper
 	const double Sideways = TestSpeed >= 0.0 ? 0.0 : -View.Velocity.X * Forward.Y + View.Velocity.Y * Forward.X + Turn * Hull.Bow;
 	const double Drift = FMath::Clamp(FMath::Atan2(Sideways, FMath::Max(Speed, 200.0)), -0.35, 0.35);
@@ -172,7 +173,7 @@ void UBcsLivingBowWave::UpdateBowWave(float DeltaSeconds)
 		{
 			Closing = FMath::Max(Closing, Sides[Index].Closing);
 		}
-		Heights[Index] = BowWave(Speed, Draft, BowAngle + (Index == 0 ? Drift : -Drift)).Height * BowDip(Sides[Index].Gap, Draft);
+		Heights[Index] = BowWave(Pace, Draft, BowAngle + (Index == 0 ? Drift : -Drift)).Height * BowDip(Sides[Index].Gap, Draft);
 	}
 
 	const FVector Up = Ship->GetActorUpVector();
