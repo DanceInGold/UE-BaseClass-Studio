@@ -11,7 +11,7 @@
 ## Was es macht
 
 - **Ego-Perspektive:** Kamera auf Augenhöhe, Gehen, Sprinten, Springen.
-- **Fahrendes Deck:** fährt und dreht mit dem Schiff, Kamera neigt sich auf Wunsch mit, schubst den Rumpf nicht weg.
+- **Fahrendes Deck:** fährt und dreht mit dem Schiff, Kamera neigt sich auf Wunsch mit, schubst den Rumpf nicht weg und bremst ihn nicht.
 - **Interagieren:** Blickstrahl und E benutzen alles mit `IBcsInteractable`, z. B. einen [Terminal-Platz](../terminal_station/README.md).
 - **Eingaben ruhen**, solange ein Platz oder die Drohne aktiv ist.
 
@@ -59,7 +59,7 @@ flowchart LR
 | Baustein | | Was er bringt |
 |---|:-:|---|
 | **Ego-Perspektive** `fp_core` | ✓ | Kamera, Laufen, Umsehen, Springen, Sprinten. Gruppe *Character* (Priorität 0) |
-| **Laufen auf fahrendem Schiff** `fp_platform` | ✓ | mitfahren und mitdrehen, Kamera neigt sich mit, schubst keine Physik-Objekte |
+| **Laufen auf fahrendem Schiff** `fp_platform` | ✓ | mitfahren und mitdrehen, Kamera neigt sich mit, schubst keine Physik-Objekte und hält sie nicht auf |
 | **Interagieren** `fp_interact` | ✓ | Blickstrahl, E, Hinweis auf dem Bildschirm, Event `OnInteractFocusChanged` |
 | **Debug und Konsolenbefehle** `fp_debug` | ✓ | Blickstrahl, Untergrund, Eingaben. `LogCrew` |
 
@@ -71,7 +71,7 @@ flowchart LR
 | Maus empfindlicher | `LookSensitivity` (1) | *Character › Camera* |
 | Sprunghöhe, Augenhöhe, FOV | Parameter in der App | App |
 | Kamera kippt nicht mit dem Deck | `bCameraFollowsDeckTilt` aus oder `DeckTiltFactor` kleiner | *Character › Ship* |
-| Figur darf Physik-Objekte schubsen | `bPushPhysicsObjects` an | *Character › Ship* |
+| Figur und Physik-Objekte schubsen sich (kann das Schiff nach einem Ruckler stoppen) | `bPushPhysicsObjects` an, im Spiel `SetPushPhysicsObjects` | *Character › Ship* |
 | weiter weg interagieren | `InteractDistance` (300 cm) | *Character › Interact* |
 | kein Hinweis auf dem Bildschirm | `bShowInteractHint` aus | *Character › Interact* |
 
@@ -81,6 +81,7 @@ flowchart LR
 |---|---|
 | `bcs.Crew.List` | Untergrund, Blick, Eingaben ins Output Log |
 | `bcs.Crew.Interact` | E per Konsole |
+| `bcs.Crew.PushPhysics <0\|1>` | Schubsen im Spiel umschalten, zum Vergleich |
 | `bcs.Crew.Input` / `.CreateInput` | aktive Gruppen / Assets anlegen |
 | `bcs.Crew.Debug 1` | Blickstrahl, Untergrund und dessen Geschwindigkeit, Zustand der Eingaben |
 
