@@ -145,6 +145,7 @@ flowchart LR
 | Wie weit reicht die Rinne? | Bis zum Rand des Ortes, je nach Größe 0,3 bis 2,3 km. Dahinter gilt der Boden der Karte |
 | Und in einem engen Meeresarm? | Der Weg bleibt in der Mitte und lässt an beiden Seiten eine halbe Schiffsbreite und 5 m Luft. Passt das nirgends, wird nur das Becken tief |
 | Größeres Schiff? | Der Hafen wird nach einigen Sekunden neu geplant |
+| Start direkt am Kai? | Zuerst ist nur grobes Gelände da. Kommt das feine und liegt die Küste anders, wird der Ort mit seinem Hafen neu geplant |
 | Älteres Weltsystem im Projekt? | Klasse in der App neu erzeugen, sonst bleiben Häfen flach. F10 zeigt dann einen Hinweis |
 
 ## Ein Haus aus Teilen

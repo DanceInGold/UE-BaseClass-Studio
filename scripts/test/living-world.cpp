@@ -392,6 +392,32 @@ int main(int ArgumentCount, char** Arguments)
 		}
 	}
 
+	// Beim Start am Liegeplatz ist erst grobes Gelände da: Dort passt kein Hafen. Kommt das feine, muss der Ort neu geplant werden
+	{
+		FTownInput In;
+		In.Population = 30000.0;
+		In.bPort = true;
+		In.Seed = 4;
+		const auto HasQuay = [](const FTownPlan& Plan) { return std::find(Plan.Names.begin(), Plan.Names.end(), "SM_LW_Quay") != Plan.Names.end(); };
+		const auto ReadFine = [](double X, double Y, double& Shore) { Shore = Limit(SampleShore(X, Y), -60000.0, 60000.0); return true; };
+		const FGroundGrid Fine = SampleGround(In);
+		FGroundGrid Coarse = Fine;
+		for (size_t Cell = 0; Cell < Coarse.Shore.size(); ++Cell)
+		{
+			// Draußen steht noch nichts
+			if (Coarse.Shore[Cell] < -500.f)
+			{
+				Coarse.Height[Cell] = -99999.f;
+				Coarse.Shore[Cell] = -60000.f;
+			}
+		}
+		Check(HasQuay(FTownPlanner(In, Fine).Build()), "Hafen auf feinem Gelände", 0.0);
+		Check(!HasQuay(FTownPlanner(In, Coarse).Build()), "Kein Hafen auf halbem Gelände", 0.0);
+		Check(HasCoastChanged(TakeCoastChecks(Coarse, 0.0, 0.0), ReadFine), "Feines Gelände löst neuen Plan aus", 0.0);
+		Check(!HasCoastChanged(TakeCoastChecks(Fine, 0.0, 0.0), ReadFine), "Gleiche Küste, kein neuer Plan", 0.0);
+		Check(!HasCoastChanged(TakeCoastChecks(Fine, 0.0, 0.0), [](double, double, double&) { return false; }), "Ohne Gelände kein neuer Plan", 0.0);
+	}
+
 	// Kai kürzer als das Schiff, und daneben reicht flaches Ufer bis an den Rumpf: ein Stück weiter oder etwas weiter draußen ist Platz
 	FTownPlan Short;
 	Short.Names = { "SM_LW_Quay" };
