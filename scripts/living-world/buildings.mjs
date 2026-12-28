@@ -208,11 +208,11 @@ function edge(s) {
 
 const STYLES = {
   North: {
-    h: 310, wall: KIND.brick, trim: KIND.white, roofKind: KIND.tile, pitch: 1.12, overhang: 26, sideOver: 10, base: 45, corner: 'none', stepped: true,
+    h: 310, wall: KIND.mixed, trim: KIND.white, roofKind: KIND.tile, pitch: 1.12, overhang: 26, sideOver: 10, base: 45, corner: 'none', stepped: true,
     window: { at: [-62, 62, 82, 246], bars: [1, 1], surround: 0 }, windowB: { at: [-98, 98, 70, 252], bars: [3, 1] }, shop: true,
   },
   British: {
-    h: 300, wall: KIND.brick, trim: KIND.white, roofKind: KIND.slate, pitch: 0.78, overhang: 22, sideOver: 6, base: 30, corner: 'none',
+    h: 300, wall: KIND.mixed, trim: KIND.white, roofKind: KIND.slate, pitch: 0.78, overhang: 22, sideOver: 6, base: 30, corner: 'none',
     window: { at: [-52, 52, 78, 240], bars: [1, 3], surround: 9 }, windowB: { bay: true }, shop: true, top: 'chimneys',
   },
   Med: {
@@ -279,7 +279,7 @@ function windowPanel(s, w) {
   const zone = w.arch ? [w.at[0], w.at[1], w.at[2], w.at[3]] : w.at;
   glazing(mesh, zone, { bars: w.bars, kind: w.paper ? KIND.paper : KIND.glass, frameKind: w.paper ? KIND.beam : s.trim === KIND.stone ? KIND.shutter : s.trim, frame: w.paper ? 7 : 6, bar: w.paper ? 3 : 3.5 });
   if (w.surround) surround(mesh, w.at, w.surround, 4, s.trim);
-  else if (!w.arch) surround(mesh, w.at, 6, 3, s.wall === KIND.brick ? KIND.white : s.trim, { sides: false });
+  else if (!w.arch) surround(mesh, w.at, 6, 3, s.wall === KIND.mixed ? KIND.white : s.trim, { sides: false });
   if (w.shutters) shutters(mesh, w.at);
   if (w.balcony) balcony(mesh, 236, 0, w.balcony === 'solid' ? { deep: 130, solid: true } : s.wall === KIND.planks ? { kind: KIND.beam, rail: KIND.white, deep: 120 } : {});
   if (s.timber) timber(mesh, s, w.at);
@@ -323,7 +323,7 @@ function corner(s) {
   const kind = s.corner === 'boards' ? KIND.white : s.corner === 'beam' ? KIND.beam : s.wall === KIND.concrete ? KIND.concrete : KIND.stone;
   const w = s.corner === 'none' ? 0 : 11;
   if (s.corner === 'none') {
-    if (s.wall === KIND.plaster || s.wall === KIND.brick) for (let i = 0; i < 6; i++) { const l = i % 2 ? 30 : 48, z = (i * s.h) / 6; mesh.box([-l, -l, z + 1], [3.5, 3.5, z + s.h / 6 - 1], { kind, skip: '-x-y' }); }
+    if (s.wall === KIND.plaster || s.wall === KIND.mixed) for (let i = 0; i < 6; i++) { const l = i % 2 ? 30 : 48, z = (i * s.h) / 6; mesh.box([-l, -l, z + 1], [3.5, 3.5, z + s.h / 6 - 1], { kind, skip: '-x-y' }); }
     else mesh.box([-14, -14, 0], [2, 2, s.h], { kind, skip: '-z+z' });
   } else mesh.box([-w, -w, 0], [5, 5, s.h], { kind, skip: '-z+z' });
   return mesh;
@@ -502,3 +502,4 @@ export function buildings() {
 /** Für Vorschau und Tests: ein Haus aus Teilen, so wie das Spiel es zusammensetzt (FBcsTownPlanner::AddHouse). */
 export const STYLE_HEIGHT = Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.h]));
 export const STYLE_FLAT = Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, !!s.flat]));
+export const STYLE_WALL = Object.fromEntries(Object.entries(STYLES).map(([name, s]) => [name, s.wall]));

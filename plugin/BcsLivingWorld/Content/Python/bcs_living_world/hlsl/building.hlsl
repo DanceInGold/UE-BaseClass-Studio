@@ -43,6 +43,8 @@ struct FWall
 FWall Wall;
 Wall.Lw = Lw;
 int Kind = (int)round(Info.x);
+// Walls that are brick on one house and render on the next, near and far away the same
+if (Kind == 26) Kind = Lw.Hash(float2(round(Data.x * 255.0) + 11.0, 2.0)) < 0.4 ? 0 : 1;
 Wall.Kind = Kind;
 // Before the comma the region: 0 is none, for boats and everything else that moves
 float House = Data.x, Light = Data.y, Region = floor(Data.z), Wear = frac(Data.z);

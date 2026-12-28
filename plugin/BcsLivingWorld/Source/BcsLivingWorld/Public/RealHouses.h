@@ -986,7 +986,9 @@ private:
 		// Glass towers and everything without floors stay as they are
 		Work.bModules = bLiving && PlainFloors <= 16;
 		Work.Facade = !bLiving ? 0.f : bModern || Work.Real->Kind == ERealKind::Warehouse ? FacadeWide : FacadeNarrow;
-		Work.WallKind = bModern ? 10.f : (Input.Style == 0 || Input.Style == 1) && !(Input.bMade && Real.Kind != ERealKind::Warehouse && Random(6) < 0.45) ? 1.f : 0.f;
+		// The same as on the modules of this style, or a house would change its wall as you come nearer: STYLES in scripts/living-world/buildings.mjs
+		static const float StyleWalls[] = { 26.f, 26.f, 0.f, 3.f, 0.f, 0.f, 3.f, 3.f, 10.f };
+		Work.WallKind = StyleWalls[std::max(0, std::min(Style, 8))];
 		Work.RoofKind = !bPitched ? 11.f : Real.Kind == ERealKind::Church ? 24.f : Real.Kind == ERealKind::Warehouse || Real.Kind == ERealKind::Tower ? 9.f : Random(5) < 0.7 ? 7.f : 8.f;
 		if (bLiving && PlainFloors > 16)
 		{

@@ -271,6 +271,9 @@ struct FBcsCityTile
 	TSharedPtr<BcsLiving::FGroundGrid> Grid;
 	TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses;
 	TFuture<TSharedPtr<std::vector<BcsLiving::FRealHouse>>> Reading;
+	/** Blocks and streets of a made up city, those of the next plan are filled in the background. */
+	TSharedPtr<std::vector<BcsLiving::FBlockGround>> Blocks;
+	TSharedPtr<std::vector<BcsLiving::FBlockGround>> NextBlocks;
 	TFuture<TSharedPtr<FBcsCityPlan>> Work;
 	TFuture<TSharedPtr<FBcsCityPlan>> DetailWork;
 	TSharedPtr<FBcsCityPlan> Plan;

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { STYLE_WALL } from '../living-world/buildings.mjs';
 import { KIND } from '../living-world/mesh.mjs';
 import { builtinKits } from '../lib/builtin-kits.mjs';
 import { addonEntries, blenderPlaces, newestFirst } from '../lib/blender.mjs';
@@ -58,6 +59,9 @@ test('Regionen, Gebäudearten und Oberflächen heißen in Blender, im Spiel und 
   const format = Number(kits.match(/^FORMAT = (\d+)/m)[1]);
   assert.equal(Number(readFileSync(join(addon, 'export.py'), 'utf8').match(/^FORMAT = (\d+)/m)[1]), format);
   assert.equal(rules.format, format);
+  // Ein Haus in der Stadt hat von fern dieselbe Wand wie seine Module
+  const far = readFileSync(join(runtime, 'RealHouses.h'), 'utf8').match(/StyleWalls\[\] = \{([^}]*)\}/)[1].split(',').map((v) => Number(v.replace('.f', '')));
+  assert.deepEqual(far, rules.regions.map((r) => STYLE_WALL[r.id]));
   // Was kits.py an das Material gibt, kennt M_LW_Module
   const module = readFileSync(join(python, 'materials.py'), 'utf8').match(/def module\(g\):[\s\S]*?\ndef /)[0];
   for (const name of ['Color', 'Roughness', 'Metallic', 'Emission']) assert.match(module, new RegExp(`mixed\\('${name}'`));

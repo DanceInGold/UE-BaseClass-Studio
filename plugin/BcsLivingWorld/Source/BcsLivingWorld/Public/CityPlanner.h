@@ -81,6 +81,36 @@ struct FCityPlanInput
 	std::unordered_set<std::string> Keep;
 };
 
+/** The ground of a block and the half of the streets around it, so that no tree grows on a street. */
+struct FBlockGround
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Cos = 1.0;
+	double Sin = 0.0;
+	double HalfU = 0.0;
+	double HalfV = 0.0;
+	double Street = 0.0;
+};
+
+/** Whether plants stay away: always from a street, and in yards from more than half of the places. */
+inline bool IsBare(const std::vector<FBlockGround>& Blocks, double X, double Y)
+{
+	bool bStreet = false;
+	for (const FBlockGround& Block : Blocks)
+	{
+		const double DX = X - Block.X, DY = Y - Block.Y;
+		const double Out = std::max(std::fabs(DX * Block.Cos + DY * Block.Sin) - Block.HalfU, std::fabs(-DX * Block.Sin + DY * Block.Cos) - Block.HalfV);
+		if (Out < 0.0)
+		{
+			return Hash01(static_cast<int64_t>(std::floor(X / 300.0)), static_cast<int64_t>(std::floor(Y / 300.0)), 88) < 0.6;
+		}
+		// A little more than half, so that nothing is left in the middle of the street
+		bStreet = bStreet || Out < Block.Street * 0.55;
+	}
+	return bStreet;
+}
+
 class FCityPlanner
 {
 public:
@@ -132,7 +162,16 @@ public:
 		const double Shore = GroundOf(I, J).Shore;
 		if (Rank < 0.86 && Pick < 0.06)
 		{
-			return EDistrict::Park;
+			// Two parks side by side would be a hole in the city
+			bool bAlone = true;
+			for (int Look = 0; Look < 9; ++Look)
+			{
+				bAlone = bAlone && (Look == 4 || Hash01(I + Look / 3 - 1, J + Look % 3 - 1, Input.City.Seed + 14) > Pick);
+			}
+			if (bAlone)
+			{
+				return EDistrict::Park;
+			}
 		}
 		if (Shore > -20000.0 && Shore < 40000.0 && Pick > 0.68 && Input.City.Population > 250000.0)
 		{
@@ -150,10 +189,11 @@ public:
 	}
 
 	/** Every house whose block has its middle in this tile, relative to the corner of the tile. */
-	std::vector<FRealHouse> Build(int North, int East)
+	std::vector<FRealHouse> Build(int North, int East, std::vector<FBlockGround>* OutBlocks = nullptr)
 	{
 		CornerX = North * CityTileSize;
 		CornerY = East * CityTileSize;
+		Blocks = OutBlocks;
 		for (const std::pair<int, int>& District : DistrictsOf(Input.City, North, East))
 		{
 			AddDistrict(District.first, District.second);
@@ -164,6 +204,7 @@ public:
 private:
 	const FCityPlanInput& Input;
 	std::vector<FRealHouse> Houses;
+	std::vector<FBlockGround>* Blocks = nullptr;
 	double CornerX = 0.0;
 	double CornerY = 0.0;
 
@@ -281,6 +322,10 @@ private:
 				Block.Cos = C;
 				Block.Sin = S;
 				Block.Name = Input.City.Name + "_" + std::to_string(I + 500) + "_" + std::to_string(J + 500) + "_" + std::to_string(A + 500) + "_" + std::to_string(B + 500);
+				if (Blocks)
+				{
+					Blocks->push_back({ Block.X, Block.Y, C, S, Wide * Module * 0.5, Deep * Module * 0.5, Street });
+				}
 				Block.bWhole = Input.bCoarse && !Input.Keep.count(Block.Name);
 				const bool bSquare = A == 0 && B == 0 && Random(4) < 0.6 && Kind != EDistrict::Sheds;
 				if (bSquare)

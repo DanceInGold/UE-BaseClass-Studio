@@ -198,28 +198,36 @@ TFunction<bool(double, double)> UBcsLivingTowns::GetCityArea() const
 
 TFunction<bool(double, double)> UBcsLivingTowns::GetCityGround() const
 {
-	TArray<TPair<FVector, TSharedPtr<FBcsCityPlan>>> Plans;
+	struct FPlace
+	{
+		FVector2D Corner = FVector2D::ZeroVector;
+		double Size = 0.0;
+		TSharedPtr<FBcsCityPlan> Plan;
+		TSharedPtr<std::vector<BcsLiving::FBlockGround>> Blocks;
+		FVector2D Middle = FVector2D::ZeroVector;
+	};
+	TArray<FPlace> Places;
 	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
 	{
 		if (Tile->Plan.IsValid())
 		{
-			Plans.Emplace(Tile->Corner + FVector(0.0, 0.0, Tile->City->File.TileSize * Tile->City->Stretch), Tile->Plan);
+			FPlace& Place = Places.AddDefaulted_GetRef();
+			Place.Corner = FVector2D(Tile->Corner.X, Tile->Corner.Y);
+			Place.Size = Tile->City->File.TileSize * Tile->City->Stretch;
+			Place.Plan = Tile->Plan;
+			Place.Blocks = Tile->Blocks;
+			Place.Middle = FVector2D(Tile->City->Offset.X, Tile->City->Offset.Y);
 		}
 	}
-	if (Plans.Num() == 0)
-	{
-		return [](double, double) { return false; };
-	}
-	return [Plans](double X, double Y)
+	return [Places](double X, double Y)
 	{
 		const uint64 Cell = BcsLiving::FTownPlan::Cell(X, Y);
 		// A house may reach over the edge of its tile
 		constexpr double Beyond = 15000.0;
-		for (const TPair<FVector, TSharedPtr<FBcsCityPlan>>& Pair : Plans)
+		for (const FPlace& Place : Places)
 		{
-			const FVector& Corner = Pair.Key;
-			const double Size = Corner.Z;
-			if (X > Corner.X - Beyond && Y > Corner.Y - Beyond && X < Corner.X + Size + Beyond && Y < Corner.Y + Size + Beyond && Pair.Value->Real.Modules.Taken.count(Cell) > 0)
+			if (X > Place.Corner.X - Beyond && Y > Place.Corner.Y - Beyond && X < Place.Corner.X + Place.Size + Beyond && Y < Place.Corner.Y + Place.Size + Beyond &&
+				(Place.Plan->Real.Modules.Taken.count(Cell) > 0 || (Place.Blocks.IsValid() && BcsLiving::IsBare(*Place.Blocks, X - Place.Middle.X, Y - Place.Middle.Y))))
 			{
 				return true;
 			}
@@ -686,9 +694,10 @@ void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 				const TSharedPtr<BcsLiving::FCityPlanInput> Input = MakePlanInput(Tile);
 				const int32 North = Tile.North;
 				const int32 East = Tile.East;
-				Tile.Reading = Async(EAsyncExecution::ThreadPool, [Input, North, East]() -> TSharedPtr<std::vector<BcsLiving::FRealHouse>>
+				Tile.NextBlocks = MakeShared<std::vector<BcsLiving::FBlockGround>>();
+				Tile.Reading = Async(EAsyncExecution::ThreadPool, [Input, North, East, Blocks = Tile.NextBlocks]() -> TSharedPtr<std::vector<BcsLiving::FRealHouse>>
 				{
-					return MakeShared<std::vector<BcsLiving::FRealHouse>>(BcsLiving::FCityPlanner(*Input).Build(North, East));
+					return MakeShared<std::vector<BcsLiving::FRealHouse>>(BcsLiving::FCityPlanner(*Input).Build(North, East, Blocks.Get()));
 				});
 			}
 			else
@@ -735,6 +744,7 @@ void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 			return;
 		}
 		Tile.Houses = Tile.Reading.Get();
+		Tile.Blocks = Tile.NextBlocks;
 		Tile.Reading = TFuture<TSharedPtr<std::vector<BcsLiving::FRealHouse>>>();
 		const BcsLiving::FCityTile* Entry = Tile.City->bMade ? nullptr : &Tile.City->File.Tiles[static_cast<size_t>(Tile.Index)];
 		if (!Tile.Houses.IsValid() || (Entry && Tile.Houses->size() != Entry->Houses))

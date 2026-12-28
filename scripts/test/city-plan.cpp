@@ -166,6 +166,46 @@ int main()
 	FCityPlanInput Beside = Input;
 	Beside.Others = { { "ANDERE", 0.0, 0.0, 9.0e6, CityRadius(9.0e6), 0, 5 } };
 	CHECK(Plan(Beside, 3, 3).empty(), "zwei Städte auf demselben Grund");
+	// Parks stand alone, streets stay free of trees and no house stands on one
+	int Parks = 0, Beside2 = 0;
+	for (uint32_t Seed = 1; Seed <= 30; ++Seed)
+	{
+		FCityPlanInput Other = Input;
+		Other.City.Seed = Seed;
+		const FCityPlanner Planner(Other);
+		for (int I = -9; I <= 9; ++I)
+		{
+			for (int J = -9; J <= 9; ++J)
+			{
+				if (Planner.KindOf(I, J) == EDistrict::Park)
+				{
+					++Parks;
+					Beside2 += Planner.KindOf(I + 1, J) == EDistrict::Park || Planner.KindOf(I, J + 1) == EDistrict::Park || Planner.KindOf(I + 1, J + 1) == EDistrict::Park || Planner.KindOf(I + 1, J - 1) == EDistrict::Park;
+				}
+			}
+		}
+	}
+	CHECK(Parks > 200 && Beside2 == 0, "%d Parks, %d davon nebeneinander", Parks, Beside2);
+	std::vector<FBlockGround> Blocks;
+	const std::vector<FRealHouse> Lined = FCityPlanner(Input).Build(0, 0, &Blocks);
+	int Bare = 0, All = 0;
+	for (double X = 0.0; X < CityTileSize; X += 210.0)
+	{
+		for (double Y = 0.0; Y < CityTileSize; Y += 210.0)
+		{
+			++All;
+			Bare += IsBare(Blocks, X, Y);
+		}
+	}
+	CHECK(Bare > All / 2 && Bare < All * 9 / 10, "%d von %d Plätzen ohne Bäume", Bare, All);
+	CHECK(Blocks.size() > 10 && Lined.size() == Fine.size(), "%zu Blöcke", Blocks.size());
+	for (const FBlockGround& Block2 : Blocks)
+	{
+		// The middle of the street beside the block, unless another district begins there
+		const double Out = Block2.HalfV + Block2.Street * 0.25, X = Block2.X - Out * Block2.Sin, Y = Block2.Y + Out * Block2.Cos;
+		const bool bOther = std::any_of(Blocks.begin(), Blocks.end(), [&Block2](const FBlockGround& Look) { return std::fabs(Look.Cos - Block2.Cos) > 1e-9; });
+		CHECK(bOther || IsBare(Blocks, X, Y), "Bäume auf der Straße");
+	}
 	std::printf("nah %zu Häuser aus %zu Modulen, fern %zu, %d Probleme\n", Near.Plan.Houses.size(), Near.Plan.Modules.Parts.size(), Coarse.size(), Problems);
 	return Problems ? 1 : 0;
 }
