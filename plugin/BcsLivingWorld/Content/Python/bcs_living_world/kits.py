@@ -162,7 +162,7 @@ def _house(name, text, meshes):
     factory.set_editor_property('data_asset_class', unreal.BcsOwnBuilding)
     asset = _create(name, '{}/{}'.format(TARGET, HOUSES), unreal.BcsOwnBuilding, factory)
     house = unreal.BcsOwnHouse()
-    for key, value in (('mesh', next(iter(meshes.values()), None)), ('yaw', float(text['yaw'])), ('others', [unreal.Name(str(other)) for other in text['others']])):
+    for key, value in (('mesh', next(iter(meshes.values()), None)), ('center', False), ('yaw', float(text['yaw'])), ('others', [unreal.Name(str(other)) for other in text['others']])):
         house.set_editor_property(key, value)
     for key, value in (('building', unreal.Name(text['building'])), ('house', house), ('latitude', float(text['latitude'])), ('longitude', float(text['longitude']))):
         asset.set_editor_property(key, value)

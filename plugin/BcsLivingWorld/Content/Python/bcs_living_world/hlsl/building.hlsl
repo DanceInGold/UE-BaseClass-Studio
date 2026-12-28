@@ -106,11 +106,16 @@ else if (Kind == 15)
 {
 	float2 Pane = Uv / float2(1.5, 3.4);
 	float2 E = min(frac(Pane), 1.0 - frac(Pane)) * float2(1.5, 3.4);
-	float Frame = 1.0 - Lw.Soft(0.03, 0.05, min(E.x, E.y));
+	// Far away a pane is smaller than a pixel. The mean of frame and lit rooms does not flicker
+	float Far = saturate((Depth - 40000.0) / 80000.0), Blur = saturate((Depth - 150000.0) / 250000.0);
+	float Frame = lerp(1.0 - Lw.Soft(0.03, 0.05, min(E.x, E.y)), 0.07, Far);
 	float Lit = Lw.Hash(floor(Pane * float2(0.34, 1.0)) + floor(Light * 91.0));
+	float Rooms = Awake * 0.55;
+	float Cold = lerp(step(0.6, Lw.Hash(floor(Pane * float2(0.34, 1.0)) + 3.0)), 0.4, Blur);
 	Color = lerp(lerp(float3(0.025, 0.05, 0.065), float3(0.05, 0.055, 0.05), House), float3(0.32, 0.33, 0.34), Frame);
 	R = lerp(0.06, 0.4, Frame);
-	Emit = lerp(float3(1.0, 0.72, 0.42), float3(0.85, 0.92, 1.0), step(0.6, Lw.Hash(floor(Pane) + 3.0))) * step(Lit, Awake * 0.85) * Night * (1.0 - Frame) * 0.55;
+	// The whole wall is glass here, so it gives less light than a window
+	Emit = lerp(float3(1.0, 0.72, 0.42), float3(0.85, 0.92, 1.0), Cold) * lerp(step(Lit, Rooms), Rooms, Blur) * Night * (1.0 - Frame) * 0.16;
 }
 else if (Kind == 21) { Color = float3(0.8, 0.6, 0.4); Emit = float3(1.0, 0.55, 0.22) * Night * 5.0; }
 

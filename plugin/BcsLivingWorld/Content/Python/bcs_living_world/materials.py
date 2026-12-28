@@ -256,7 +256,7 @@ def building(g):
 def city(g):
     """Real houses: many in one mesh, so house, light and wear come as the color of the corners instead of custom data."""
     g.settings(tangent_space_normal=False)
-    _house(g, ['facade', 'building'], Pin(g.node('VertexColor'), 'RGB' if g.variant == 0 else '', 3), [('Panel', g.uv(3))])
+    _house(g, ['facade', 'building'], Pin(g.node('VertexColor'), '', 3), [('Panel', g.uv(3))])
 
 
 def module(g):

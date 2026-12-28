@@ -165,7 +165,7 @@ watch.tick(10.0)
 assert len(dialogs) == 1, dialogs
 own = assets['/Game/BuildingKits/Houses/HH_J0000PTK_160'].values
 assert own['house'].values['mesh'].path == '/Game/BuildingKits/Houses/Models/HH_J0000PTK_160/Modules/SM_HH_J0000PTK_160', own['house'].values
-assert own['house'].values['yaw'] == 73.5 and len(own['house'].values['others']) == 1 and own['latitude'] == 53.5413, own
+assert own['house'].values['yaw'] == 73.5 and own['house'].values['center'] is False and len(own['house'].values['others']) == 1 and own['latitude'] == 53.5413, own
 assert kits.take_over('Houses/HH_J0000PTK_160') is None
 shutil.rmtree(files)
 watch.tick(10.0)

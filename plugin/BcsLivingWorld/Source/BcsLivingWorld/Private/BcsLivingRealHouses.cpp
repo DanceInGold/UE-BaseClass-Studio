@@ -742,7 +742,11 @@ void UBcsLivingTowns::ShowCityTile(FBcsCityTile& Tile)
 		{
 			continue;
 		}
-		const TArray<FTransform> Where = { FTransform(FRotator(0.0, Own->Yaw, 0.0), FVector(Placed.X - Tile.Corner.X, Placed.Y - Tile.Corner.Y, Placed.Z) + Own->Offset, FVector(FMath::Clamp(Own->Scale, 0.01, 100.0))) };
+		const double Scale = FMath::Clamp(Own->Scale, 0.01, 100.0);
+		const FRotator Turn(0.0, Own->Yaw, 0.0);
+		const FBoxSphereBounds Bounds = Own->Mesh->GetBounds();
+		const FVector Center = Own->bCenter ? Turn.Quaternion().RotateVector(FVector(Bounds.Origin.X, Bounds.Origin.Y, Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale) : FVector::ZeroVector;
+		const TArray<FTransform> Where = { FTransform(Turn, FVector(Placed.X - Tile.Corner.X, Placed.Y - Tile.Corner.Y, Placed.Z) + Own->Offset - Center, FVector(Scale)) };
 		const TArray<float> Data = { static_cast<float>(BcsLiving::Hash01(Placed.Index, Tile.Index, 61)), 0.5f, 0.4f };
 		if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(FString(), BuildingMaterial, Tile.Corner, Where, &Data, 3, nullptr, Own->Mesh))
 		{

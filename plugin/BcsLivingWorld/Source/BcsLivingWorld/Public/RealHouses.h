@@ -504,6 +504,86 @@ private:
 		}
 	}
 
+	/** A straight post with four sides. */
+	void AddPost(FShell& Out, const FWork& Work, double X, double Y, const FOutside& N, double Top) const
+	{
+		constexpr double Half = 17.0;
+		for (int Side = 0; Side < 4; ++Side)
+		{
+			const double C = Side == 0 ? 1.0 : Side == 2 ? -1.0 : 0.0, S = Side == 1 ? 1.0 : Side == 3 ? -1.0 : 0.0;
+			const FVec3 Way{ N.X * C - N.Y * S, N.X * S + N.Y * C, 0.0 };
+			const int First = static_cast<int>(Out.Points.size());
+			for (const double Across : { -Half, Half })
+			{
+				for (const double Z : { Work.Skirt, Top })
+				{
+					Corner(Out, { X + Way.X * Half - Way.Y * Across, Y + Way.Y * Half + Way.X * Across, Work.Base + Z }, Way, Across / 100.0, Z / 100.0, 10.0, Z < 0.0 ? 0.6 : 1.0, 0.0, 0.0, Work);
+				}
+			}
+			Face(Out, First, First + 2, First + 3, Way);
+			Face(Out, First, First + 3, First + 1, Way);
+		}
+	}
+
+	/** The city keeps a roof without walls as a block down to the ground: here it becomes a slab on posts. */
+	void AddCanopy(FShell& Out, FWork& Work, const std::vector<std::vector<FRun>>& Runs) const
+	{
+		constexpr double Thick = 45.0;
+		Work.RoofKind = Work.Real->RoofType > 10 ? 9.f : 11.f;
+		AddRoof(Out, Work);
+		// Seen from below
+		const FVec3 Down{ 0.0, 0.0, -1.0 };
+		for (size_t At = 0; At + 2 < Work.Real->Roof.size(); At += 3)
+		{
+			const int First = static_cast<int>(Out.Points.size());
+			for (size_t Side = 0; Side < 3; ++Side)
+			{
+				const FVec3& Point = Work.Points[Work.Real->Roof[At + Side]];
+				Corner(Out, { Point.X, Point.Y, Work.Base + Point.Z - Thick }, Down, Point.X / 100.0, Point.Y / 100.0, 10.0, 0.7, 0.0, 0.0, Work);
+			}
+			Face(Out, First, First + 1, First + 2, Down);
+		}
+		for (size_t Number = 0; Number < Work.Real->Walls.size(); ++Number)
+		{
+			const FRealWall& Wall = Work.Real->Walls[Number];
+			for (size_t At = 0; At + 1 < Wall.Top.size(); ++At)
+			{
+				const FVec3 &A = Work.Points[Wall.Top[At]], &B = Work.Points[Wall.Top[At + 1]];
+				const FOutside N = Outside(A, B);
+				const FVec3 Normal{ N.X, N.Y, 0.0 };
+				const double Length = std::hypot(B.X - A.X, B.Y - A.Y);
+				const int First = static_cast<int>(Out.Points.size());
+				for (const FVec3* Point : { &A, &B })
+				{
+					for (const double Z : { Point->Z - Thick, Point->Z })
+					{
+						Corner(Out, { Point->X, Point->Y, Work.Base + Z }, Normal, (Point == &A ? 0.0 : Length) / 100.0, Z / 100.0, 10.0, 1.0, 0.0, 0.0, Work);
+					}
+				}
+				Face(Out, First, First + 2, First + 3, Normal);
+				Face(Out, First, First + 3, First + 1, Normal);
+			}
+			for (const FRun& Run : Runs[Number])
+			{
+				const FVec3 &A = Work.Points[Wall.Top[Run.First]], &B = Work.Points[Wall.Top[Run.Last]];
+				const double Length = std::hypot(B.X - A.X, B.Y - A.Y);
+				if (Wall.Kind != ERealWall::Outer || Length < 300.0)
+				{
+					continue;
+				}
+				// From one end to the other, a little inside the edge
+				const FOutside N = Outside(A, B);
+				const double TX = (B.X - A.X) / Length, TY = (B.Y - A.Y) / Length;
+				const int Gaps = std::max(1, static_cast<int>(std::lround((Length - 100.0) / 900.0)));
+				for (int Post = 0; Post < Gaps; ++Post)
+				{
+					const double Along = 50.0 + (Length - 100.0) * Post / Gaps;
+					AddPost(Out, Work, A.X + TX * Along - N.X * 50.0, A.Y + TY * Along - N.Y * 50.0, N, Run.Eaves - Thick * 0.5);
+				}
+			}
+		}
+	}
+
 	static int CountModules(const FWork& Work, const FRun& Run) { return std::max(1, static_cast<int>(std::lround(Run.Length / Work.ModuleWidth))); }
 	static int CountFloors(const FWork& Work, const FRun& Run) { return std::max(1, static_cast<int>(std::lround(Run.Eaves / Work.FloorHeight))); }
 	/** Long and high enough for a module that is not squeezed. */
@@ -793,6 +873,15 @@ private:
 		if (Input.Replaced.count(Real.Id))
 		{
 			Placed.bReplaced = true;
+			Placed.Floors = std::max(1, static_cast<int>(std::lround(Highest / 300.0)));
+			Plan.Houses.push_back(Placed);
+			return;
+		}
+
+		if (Real.Kind == ERealKind::Roof && Highest > 250.0)
+		{
+			AddCanopy(Plan.Shell, Work, Runs);
+			++Plan.Modules.Houses;
 			Plan.Houses.push_back(Placed);
 			return;
 		}

@@ -12,7 +12,7 @@ struct BCSLIVINGWORLD_API FBcsOwnHouse
 {
 	GENERATED_BODY()
 
-	/** None: the house is only taken away. The model needs its origin on the ground in the middle of the house. */
+	/** None: the house is only taken away. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="House", meta=(DisplayName="Modell"))
 	TObjectPtr<UStaticMesh> Mesh;
 
@@ -22,6 +22,10 @@ struct BCSLIVINGWORLD_API FBcsOwnHouse
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="House", meta=(DisplayName="Größe", ClampMin="0.01", ClampMax="100"))
 	double Scale = 1.0;
+
+	/** Its middle stands on the middle of the house and its lowest point on the floor, wherever the model has its origin. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="House", meta=(DisplayName="Von selbst mittig"))
+	bool bCenter = true;
 
 	/** In cm: north, east, up. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="House", meta=(DisplayName="Verschiebung"))

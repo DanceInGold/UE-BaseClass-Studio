@@ -34,8 +34,10 @@ for (const [style, list] of Object.entries(countries)) for (const code of list.s
 
 const ports = read(portsFile).map((f) => f.geometry.coordinates);
 const near = (lat, lon) => ports.some(([x, y]) => Math.abs(y - lat) < 0.18 && Math.abs(x - lon) * Math.cos((lat * Math.PI) / 180) < 0.18);
+// Der Ort sucht sich das nächste Ufer. In Hamburg wäre das die Alster, der Hafen gehört an den Burchardkai
+const harbours = { Hamburg: [9.905, 53.538] };
 const places = read(placesFile).map(({ properties: p, geometry }) => {
-  const [lon, lat] = geometry.coordinates;
+  const [lon, lat] = harbours[p.name] ?? geometry.coordinates;
   let style = styleOf[p.adm0_a3] ?? styleOf[p.sov_a3] ?? 0;
   // Südfrankreich baut wie das Mittelmeer, der Norden wie der Norden. Bretagne und Normandie in Stein
   if (p.adm0_a3 === 'FRA' && lat > 46 && lat < 52) style = lon < -1 ? 1 : 0;

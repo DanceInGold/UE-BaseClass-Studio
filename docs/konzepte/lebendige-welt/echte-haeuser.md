@@ -4,7 +4,7 @@
 
 > **Die Idee:** In Hamburg steht jedes Haus dort, wo es wirklich steht, mit echtem Grundriss, echter Höhe und echter Dachform. Jedes davon kannst du durch ein eigenes Modell ersetzen.
 
-> Die Rechnung ist mit einem Probeviertel geprüft, der Weg aus Blender mit echtem Blender. In Unreal noch nicht ausprobiert.
+> Unter Windows mit Unreal 5.8 geprüft: rund 12.800 Häuser um das Schiff, aus der Ferne 0,3 bis 0,4 ms mehr je Bild. Beide Wege für eigene Modelle funktionieren. macOS noch nicht.
 
 ## Was woher kommt
 
@@ -28,7 +28,7 @@ flowchart LR
 |---|---|
 | Lage, Grundriss, Höhe, Dachform, Nutzung, Name bekannter Gebäude | Fenster, Türen, Farben, Material |
 
-Hafen, Kai, Kräne und Boote baut weiter der Planer. Erfundene Häuser stehen im Gebiet der echten keine mehr.
+Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Burchardkai. Erfundene Häuser stehen im Gebiet der echten keine mehr.
 
 ## Durch eigene Modelle ersetzen
 
@@ -76,10 +76,10 @@ flowchart TD
 
 | | Schritt | Was zu tun ist |
 |---|---|---|
-| 1 | Modell | Als Static Mesh im Projekt, Nullpunkt unten in der Mitte |
+| 1 | Modell | Als Static Mesh im Projekt. Wo sein Nullpunkt liegt, ist egal |
 | 2 | Pfad | Rechtsklick im Content Browser, *Copy Reference* |
 | 3 | Im Spiel | Haus ansehen, `bcs.Towns.Replace <Pfad>`. Dahinter wahlweise Grad und Größe |
-| 4 | Nachstellen | Asset `/Game/BuildingKits/Houses/<Kennung>`: Drehung, Größe, Verschiebung, *Ersetzt auch* |
+| 4 | Nachstellen | Asset `/Game/BuildingKits/Houses/<Kennung>`: Drehung, Größe, Verschiebung, *Ersetzt auch*. *Von selbst mittig* aus: Der Nullpunkt des Modells zählt |
 
 `bcs.Towns.Restore` holt das echte Haus bis zum Spielende zurück. Für immer: das Asset `/Game/BuildingKits/Houses/<Kennung>` im Content Browser löschen.
 
@@ -116,6 +116,8 @@ Vier Werte unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen)
 | Keine Vorlage in Blender | Unten im Panel das Unreal-Projekt wählen |
 | Modell steht falsch herum | Drehung im Asset ändern oder in Blender am Drahtgitter ausrichten |
 | Modell fehlt im gepackten Spiel | `/Game/BuildingKits` beim [Packen](../lebendige-welt.md#als-testbuild-packen) eintragen |
+
+**Noch nicht da:** Straßen und Plätze, zwischen den Häusern liegt Rasen. Am groben Ufer der Karte ragen einzelne Häuser der HafenCity ins Wasser. Beim Näherkommen ändern sich die Fenster sichtbar.
 
 ## Woher die Daten kommen
 

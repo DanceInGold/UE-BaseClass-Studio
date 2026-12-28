@@ -164,6 +164,22 @@ int main(int Count, char** Values)
 	const FRealPlan Without = FRealBuilder(Changed).Build();
 	CHECK(Without.Houses.size() == Houses.size() && Without.Houses[0].bReplaced && Without.Modules.Houses == static_cast<int>(Houses.size()) - 1 && Without.Modules.Parts.size() < Plan.Modules.Parts.size(), "ersetztes Haus steht noch");
 
+	// A roof without walls: open below, on posts
+	std::vector<FRealHouse> Open(Houses.begin(), Houses.begin() + 1);
+	Open[0].Kind = ERealKind::Roof;
+	FRealInput Canopy = Input;
+	Canopy.Houses = &Open;
+	const FRealPlan Posts = FRealBuilder(Canopy).Build();
+	CheckShell(Posts.Shell, "Vordach");
+	int Below = 0;
+	double Lowest = 1e9;
+	for (size_t At = 0; At < Posts.Shell.Points.size(); ++At)
+	{
+		Below += Posts.Shell.Normals[At].Z < -0.99;
+		Lowest = std::min(Lowest, Posts.Shell.Points[At].Z);
+	}
+	CHECK(Posts.Modules.Parts.empty() && Below == static_cast<int>(Open[0].Roof.size()) && Lowest < Posts.Houses[0].Z - 100.0, "Vordach: %d Ecken unten, Pfosten bis %.0f", Below, Lowest);
+
 	// Places for a base, harbours and open water
 	FRealInput Free = Input;
 	Free.KeepFree = { { Plan.Houses[0].X, Plan.Houses[0].Y, 300.0 } };
