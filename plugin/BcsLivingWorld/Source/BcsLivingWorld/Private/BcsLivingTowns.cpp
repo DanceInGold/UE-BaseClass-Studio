@@ -1455,13 +1455,13 @@ static FAutoConsoleCommandWithWorldAndArgs TownsHouseCommand(TEXT("bcs.Towns.Hou
 		});
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsCitiesCommand(TEXT("bcs.Towns.Cities"), TEXT("Writes the real houses of cities, what is built of them and all own models to the log. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsCitiesCommand(TEXT("bcs.Towns.Cities"), TEXT("Writes the large cities nearby with their single real houses, what is built of them and all own models to the log. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.LogCities(); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsWhichCommand(TEXT("bcs.Towns.Which"), TEXT("Which real house is in the middle of the screen? Writes its name and size to the log and draws a box around it. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsWhichCommand(TEXT("bcs.Towns.Which"), TEXT("Which house of a large city is in the middle of the screen? Writes its name and size to the log and draws a box around it. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System)
@@ -1471,13 +1471,13 @@ static FAutoConsoleCommandWithWorldAndArgs TownsWhichCommand(TEXT("bcs.Towns.Whi
 		});
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsTemplateCommand(TEXT("bcs.Towns.Template"), TEXT("Writes the real house in the middle of the screen as a template for the Blender add-on to BuildingKits/Templates of the project. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsTemplateCommand(TEXT("bcs.Towns.Template"), TEXT("Writes the house in the middle of the screen as a template for the Blender add-on to BuildingKits/Templates of the project. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.WriteTemplate(); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the real house in the middle of the screen: <path of the static mesh, - for none> [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the house in the middle of the screen: <path of the static mesh, - for none> [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 3, World, [&Args](UBcsLivingTowns& System)
@@ -1491,7 +1491,7 @@ static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.R
 		});
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsRestoreCommand(TEXT("bcs.Towns.Restore"), TEXT("The real house in the middle of the screen comes back instead of an own model. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsRestoreCommand(TEXT("bcs.Towns.Restore"), TEXT("The house in the middle of the screen comes back instead of an own model. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.RestoreHouseAhead(); });

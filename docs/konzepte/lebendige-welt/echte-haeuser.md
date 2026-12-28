@@ -2,24 +2,33 @@
 
 [Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md)
 
-> **Die Idee:** In Hamburg steht jedes Haus dort, wo es wirklich steht, mit echtem Grundriss, echter Höhe und echter Dachform. Jedes davon kannst du durch ein eigenes Modell ersetzen.
+> **Die Idee:** Hamburg ist eine erfundene [große Stadt](orte-und-haefen.md#große-städte), in der nur bekannte Gebäude echt sind. Jedes Haus darin, echt oder erfunden, kannst du durch ein eigenes Modell ersetzen.
 
-> Unter Windows mit Unreal 5.8 geprüft: rund 12.800 Häuser um das Schiff, aus der Ferne 0,3 bis 0,4 ms mehr je Bild. Beide Wege für eigene Modelle funktionieren. macOS noch nicht.
+## Was wo steht
+
+| | Standard | Mit *Alle echten Häuser* |
+|---|---|---|
+| Elbphilharmonie, Michel, Landungsbrücken und 12 weitere | echt | echt |
+| Eigene Modelle | ja | ja |
+| Alles andere | erfunden: Viertel, Straßen, Blöcke | 150.898 echte Häuser |
+
+Die Liste der bekannten Gebäude ist `Resources/cities/hamburg.json`: Kennung, Lage und Name je Zeile. Eine Zeile mehr, und das Haus steht echt im Spiel. `bcs.Towns.Which` nennt die Kennung, wenn *Alle echten Häuser* an ist.
 
 ## Was woher kommt
 
 ```mermaid
 flowchart LR
-    STADT[3D-Gebäudemodell<br/>der Stadt Hamburg] -->|umgerechnet,<br/>liegt dem Plugin bei| FORM[Grundriss, Höhe,<br/>Dachform, Name]
+    STADT[3D-Gebäudemodell<br/>der Stadt Hamburg] -->|bekannte Gebäude| FORM[Grundriss, Höhe,<br/>Dachform]
+    PLAN[Stadtplan<br/>des Spiels] -->|alle anderen| FORM
     FORM --> FERN[Weit weg:<br/>Form mit gemalten Fenstern]
     FORM --> NAH[Bis 350 m:<br/>Module vor jeder Außenwand]
     TEILE[Eingebaute Teile<br/>oder dein Bausatz] --> NAH
-    EIGEN[Dein Modell<br/>für ein Haus] --> STATT[Steht statt des<br/>echten Hauses]
+    EIGEN[Dein Modell<br/>für ein Haus] --> STATT[Steht statt<br/>dieses Hauses]
 
     classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class STADT,TEILE,EIGEN e
+    class STADT,PLAN,TEILE,EIGEN e
     class FORM s
     class FERN,NAH,STATT a
 ```
@@ -28,20 +37,20 @@ flowchart LR
 |---|---|
 | Lage, Grundriss, Höhe, Dachform, Nutzung, Name bekannter Gebäude | Fenster, Türen, Farben, Material |
 
-Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterminal Altenwerder. Erfundene Häuser stehen im Gebiet der echten keine mehr.
+Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterminal Altenwerder. Um echte Gebäude und eigene Modelle bleibt der Boden frei.
 
 ## Durch eigene Modelle ersetzen
 
 | Du willst | Weg | Aufwand |
 |---|---|---|
-| Alle Häuser im eigenen Stil | [Bausatz aus Blender](eigene-gebaeude.md) mit Region Nordeuropa oder *Nur in* `Hamburg`. Er füllt die echten Grundrisse von allein | Einmal rund 10 Module |
+| Alle Häuser im eigenen Stil | [Bausatz aus Blender](eigene-gebaeude.md) mit Region Nordeuropa oder *Nur in* `Hamburg`. Er füllt alle Grundrisse von allein | Einmal rund 10 Module |
 | Ein bestimmtes Haus neu bauen | [Vorlage in Blender](#ein-haus-in-blender-nachbauen) | Ein Modell |
 | Ein fertiges Modell hinstellen | [Direkt im Spiel](#ein-fertiges-modell-hinstellen) | Ein Befehl |
 | Ein Haus nur weghaben | Haus ansehen, `bcs.Towns.Replace -` | Ein Befehl |
 
 ```mermaid
 flowchart TD
-    HAUS[Ein echtes Haus] --> A{Eigenes Modell<br/>dafür?}
+    HAUS[Ein Haus] --> A{Eigenes Modell<br/>dafür?}
     A -->|ja| M[Dein Modell]
     A -->|nein| B{Passt ein Bausatz?<br/>Region, Art, Ort, Anteil}
     B -->|ja| K[Deine Module]
@@ -66,6 +75,7 @@ flowchart TD
 | Regel | Wert |
 |---|---|
 | Was mitkommt | Alles in der Sammlung, was auch gerendert wird. Es wird ein Mesh daraus |
+| Häuser im Grundriss | Steht ein zweites Haus im Grundriss des ersetzten, verschwindet es mit |
 | Lage | Wie es zum Drahtgitter steht, so steht es im Spiel. Boden ist die Höhe 0 des Drahtgitters |
 | Hang | Mauern 3 m unter den Boden ziehen, der Rohbau hat das schon |
 | Materialien | Wie beim [Bausatz](eigene-gebaeude.md#oberfläche): Oberfläche des Spiels oder eigenes Material |
@@ -81,15 +91,23 @@ flowchart TD
 | 3 | Im Spiel | Haus ansehen, `bcs.Towns.Replace <Pfad>`. Dahinter wahlweise Grad und Größe |
 | 4 | Nachstellen | Asset `/Game/BuildingKits/Houses/<Kennung>`: Drehung, Größe, Verschiebung, *Ersetzt auch*. *Von selbst mittig* aus: Der Nullpunkt des Modells zählt |
 
-`bcs.Towns.Restore` holt das echte Haus bis zum Spielende zurück. Für immer: das Asset `/Game/BuildingKits/Houses/<Kennung>` im Content Browser löschen.
+`bcs.Towns.Restore` holt das alte Haus bis zum Spielende zurück. Für immer: das Asset `/Game/BuildingKits/Houses/<Kennung>` im Content Browser löschen.
 
 ## Einstellen
 
-Vier Werte unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen): *Echte Häuser*, *Echte Häuser bis*, *Module an echten Häusern bis* und *Höhe der echten Häuser*.
+Unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen):
+
+| Wert | Wirkung |
+|---|---|
+| *Große Städte mit Straßen* | Viertel und Blöcke. Aus: nur Häuserreihen am Ufer wie in kleinen Orten |
+| *Einzelne echte Häuser* | Bekannte Gebäude und eigene Modelle |
+| *Alle echten Häuser* | Ganz Hamburg echt, praktisch zum Aussuchen |
+| *Große Städte bis*, *Module in großen Städten bis* | Reichweite und Leistung |
+| *Höhe der echten Häuser* | Vervielfacht die Höhe |
 
 | Frage | Antwort |
 |---|---|
-| Warum wirken die Häuser etwas flach? | Die Karte ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. *Höhe der echten Häuser* auf 1,7 gleicht das aus |
+| Warum wirken echte Häuser etwas flach? | Die Karte ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. *Höhe der echten Häuser* auf 1,7 gleicht das aus |
 | Sind meine Module dann auch breiter? | Nein, es passen mehr davon auf eine Wand |
 
 ## Aus Blueprint und zum Testen
@@ -101,23 +119,24 @@ Vier Werte unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen)
 
 | Befehl | Zeigt |
 |---|---|
-| `bcs.Towns.Cities` | Zahl der echten Häuser, was gerade gebaut ist, alle eigenen Modelle |
+| `bcs.Towns.Cities` | Große Städte in der Nähe, was gerade gebaut ist, alle eigenen Modelle |
 | `bcs.Towns.Which` | Kennung, Name und Maße des Hauses in der Bildmitte, mit Rahmen |
 | `bcs.Towns.Template` | Schreibt dieses Haus als Vorlage nach `<Projekt>/BuildingKits/Templates` |
 | `bcs.Towns.Replace <Pfad oder -> [Grad oder auto] [Größe]` | Eigenes Modell an diese Stelle |
-| `bcs.Towns.Restore` | Das echte Haus kommt zurück, bis das Spiel endet |
+| `bcs.Towns.Restore` | Das alte Haus kommt zurück, bis das Spiel endet |
 
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 |---|---|
-| In Hamburg stehen erfundene Häuser | `bcs.Towns.Cities`. Nennt es keine Stadt, fehlt `Resources/cities/hamburg.bcscity` im Plugin |
+| Bekannte Gebäude fehlen | `bcs.Towns.Cities`. Nennt es keine Datei, fehlt `Resources/cities/hamburg.bcscity` im Plugin |
+| Eigenes Modell steht noch nicht da | Läuft Play noch? Erst beenden, dann liest der Editor es ein |
 | Graue Häuser ohne Fenster | Projekt einmal im Editor öffnen, das Material `M_LW_City` fehlt |
 | Keine Vorlage in Blender | Unten im Panel das Unreal-Projekt wählen |
 | Modell steht falsch herum | Drehung im Asset ändern oder in Blender am Drahtgitter ausrichten |
 | Modell fehlt im gepackten Spiel | `/Game/BuildingKits` beim [Packen](../lebendige-welt.md#als-testbuild-packen) eintragen |
 
-**Noch nicht da:** Straßen und Plätze, zwischen den Häusern liegt Rasen. Am groben Ufer der Karte ragen einzelne Häuser der HafenCity ins Wasser. Beim Näherkommen ändern sich die Fenster sichtbar. Kräne und andere Bauwerke der Stadt sind graue Klötze, etwa drei vor der Elbphilharmonie.
+**Noch nicht da:** Straßenbelag, zwischen den Häusern liegt Rasen. Beim Näherkommen ändern sich die Fenster sichtbar. Mit *Alle echten Häuser* ragen am groben Ufer der Karte einzelne Häuser ins Wasser, und Kräne der Stadt sind graue Klötze.
 
 ## Woher die Daten kommen
 
@@ -139,8 +158,8 @@ Das ist keine Rechtsberatung.
 | Frage | So ist es jetzt | Ändern |
 |---|---|---|
 | Neuere Daten der Stadt? | Eigene Modelle finden ihr Haus über die Kennung, sonst über Breite und Länge | `CollectOwnHouses` in `BcsLivingRealHouses.cpp` |
-| Weitere Städte? | Nur Hamburg. Der Umrechner liest CityGML LoD2 in UTM 32 | `CITIES` in `scripts/world-buildings.mjs` |
+| Weitere Städte mit echten Gebäuden? | Nur Hamburg. Der Umrechner liest CityGML LoD2 in UTM 32 | `CITIES` in `scripts/world-buildings.mjs` |
 | Wie weit vom Wasser? | 3 km | `--distance` |
 | Wer behält recht, Blender oder das Asset? | Blender, jede Übergabe überschreibt Modell und Drehung im Asset | `kits.py` |
 
-**Im Code:** `scripts/world-buildings.mjs`, `scripts/lib/city-buildings.mjs`, `RealHouses.h`, `BcsLivingRealHouses.cpp`, `BcsOwnBuilding.h`, `blender/bcs_building_kit/houses.py`, `kits.py`. Tests: `scripts/test/city-buildings.test.mjs`, `building-kit.test.mjs`.
+**Im Code:** `CityPlanner.h`, `BcsLivingCities.cpp`, `scripts/world-buildings.mjs`, `scripts/lib/city-buildings.mjs`, `RealHouses.h`, `BcsLivingRealHouses.cpp`, `BcsOwnBuilding.h`, `blender/bcs_building_kit/houses.py`, `kits.py`. Tests: `scripts/test/city-plan.test.mjs`, `city-buildings.test.mjs`, `building-kit.test.mjs`.

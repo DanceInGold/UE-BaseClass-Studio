@@ -1,6 +1,6 @@
 # Eigene Gebäude aus Blender
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Echte Häuser](echte-haeuser.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Echte Häuser](echte-haeuser.md), [Eigene Texturen](texturen.md)
 
 > **Die Idee:** Du baust in Blender einzelne Teile, zum Beispiel eine Wand, ein Fenster und ein Dach. Ein Klick übergibt sie ans Spiel, und dort entstehen daraus ganze Straßenzüge.
 
@@ -53,6 +53,17 @@ Im 3D-Fenster von Blender die Taste **N** drücken, dann den Reiter **BCS** öff
 | 6 | Unreal | Der offene Editor liest den Bausatz nach ein paar Sekunden ein, nach Play erst, wenn es beendet ist |
 | 7 | Im Spiel | Play, dann `bcs.Towns.House Speicher_Beispiel`. Das Haus steht vor der Kamera auf dem nächsten Land |
 
+### Einen Bausatz des Spiels ändern
+
+| | Wo | Was zu tun ist |
+|---|---|---|
+| 1 | Reiter **BCS**, Liste ganz oben | Einen Bausatz wählen: deine eigenen aus dem Projekt oder *Eingebaut: Nordeuropa* bis *Modern* |
+| 2 | Ordner-Knopf daneben | **Bausatz öffnen**. Alle Module stehen in einer Reihe, ein Haus daraus dahinter |
+| 3 | Module | Ändern wie gewohnt. Oberflächen, Region und Größen sind schon eingestellt |
+| 4 | **Ans Spiel übergeben** | Der geänderte Bausatz steht dann statt der eingebauten Teile dieser Region |
+
+Die eingebauten Teile bleiben erhalten: Mit *Anteil* 0 oder ohne das Asset unter `/Game/BuildingKits` baut das Spiel wieder damit. Öffnest du sie noch einmal, bekommt der neue Bausatz einen eigenen Namen.
+
 **Eigener Bausatz:** *Neuer Bausatz*, Breite und Höhe eintragen, Mesh auswählen und im Feld *Modul* seinen Platz wählen.
 
 ## Welche Module es gibt
@@ -89,7 +100,7 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 
 | Auswahl am Material | Was du bekommst |
 |---|---|
-| **Oberfläche des Spiels**, z. B. Backstein, Fensterglas | Licht in den Fenstern bei Nacht, Nässe, Schnee und kleine Unterschiede je Haus. Keine Texturen nötig |
+| **Oberfläche des Spiels**, z. B. Backstein, Fensterglas | Licht in den Fenstern bei Nacht, Nässe, Schnee und kleine Unterschiede je Haus. Keine Texturen nötig, [eigene](texturen.md) gehen trotzdem |
 | **Eigenes Material** | Farbe, Rauheit, Metall, Leuchten und Normal Map aus dem *Principled BSDF*, jeweils Zahl oder Textur. Kein Schnee und keine Nässe |
 
 ## Was ein Bausatz kostet
@@ -101,7 +112,7 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 | Ein Haus | 64 Teile, 4.912 Dreiecke |
 | 200 Häuser | 1 Million Dreiecke, 15 Zeichenaufrufe |
 
-Gemessen in Hamburg mit 1.364 erfundenen Häusern aus dem Bausatz, vor den echten Grundrissen: höchstens etwa 0,2 ms mehr je Bild als mit den eingebauten Häusern. Der Vergleich ist grob, weil die Stadt ohne Bausatz etwas anders geplant wird.
+Gemessen in Hamburg mit 1.364 Häusern aus dem Bausatz, vor den großen Städten: höchstens etwa 0,2 ms mehr je Bild als mit den eingebauten Häusern. Der Vergleich ist grob, weil die Stadt ohne Bausatz etwas anders geplant wird.
 
 ## Wo der Bausatz steht
 
@@ -137,6 +148,7 @@ Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen 
 | Reiter **BCS** fehlt | *Edit › Preferences › Add-ons*, nach „BCS“ suchen und einschalten |
 | Modul kommt nicht mit | Im Feld *Modul* einen Platz wählen |
 | „Flächen zeigen nach innen“ | **Beheben** drücken |
+| Nach der Übergabe ändert sich nichts | Läuft Play noch? Erst beenden, dann liest der Editor ein |
 | Haus erscheint nicht im Spiel | `bcs.Towns.Kits` nennt den Grund. Region, Ort und Anteil prüfen |
 | Meldung „andere Version des Blender-Plugins“ | `pnpm blender` und das Update der lebendigen Welt vom selben Stand ausführen |
 | Fehlt im gepackten Spiel | `/Game/BuildingKits` beim [Packen](../lebendige-welt.md#als-testbuild-packen) eintragen |
@@ -145,13 +157,13 @@ Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen 
 
 ## Hamburg
 
-Dort stehen echte Häuser aus den Daten der Stadt, und dein Bausatz füllt ihre Grundrisse. Wie das geht und wie du einzelne Gebäude ganz ersetzt: **[Echte Häuser](echte-haeuser.md)**.
+Hamburg ist das Testgebiet: eine erfundene [große Stadt](orte-und-haefen.md#große-städte) mit einzelnen echten Gebäuden. Dein Bausatz füllt beide, einzelne Häuser ersetzt du ganz: **[Echte Häuser](echte-haeuser.md)**.
 
-| An echten Häusern | Gilt |
+| In großen Städten | Gilt |
 |---|---|
 | Modul breit und Stockwerk hoch | Werden etwas gestreckt oder gestaucht, damit die Wand aufgeht |
-| Module breit und tief | Zählen nicht, der Grundriss ist echt. Stockwerke, Region, Art, Ort und Anteil gelten |
-| Dach und Giebel | Nur auf einfachen Satteldächern. Alle anderen Dächer behalten ihre echte Form und bekommen das Material deines Dachs |
+| Module breit und tief | Zählen nicht, der Grundriss kommt vom Stadtplan. Stockwerke, Region, Art, Ort und Anteil gelten |
+| Dach und Giebel | Nur auf einfachen Satteldächern. Alle anderen Dächer behalten ihre Form und bekommen das Material deines Dachs |
 
 Satellitenbilder und Google 3D Tiles sind kein Ersatz: Ihre Bedingungen erlauben das Übernehmen in ein Spiel meist nicht.
 
@@ -166,4 +178,4 @@ Satellitenbilder und Google 3D Tiles sind kein Ersatz: Ihre Bedingungen erlauben
 | Wo steht das Beispiel? | Nur in Hamburg | *Wo es steht* |
 | Speicher am Hafen? | In den Reihen direkt am Kai | `BuildRows` in `TownPlanner.h` |
 
-**Im Code:** `blender/bcs_building_kit/`, `scripts/blender.mjs`, `Content/Python/bcs_living_world/kits.py`, `BcsBuildingKit.h`, `HouseLayout.h`. Tests: `scripts/test/building-kit.test.mjs`, mit echtem Blender über `BCS_BPY=<Python mit bpy>`.
+**Im Code:** `blender/bcs_building_kit/` (Öffnen: `library.py`), `scripts/lib/builtin-kits.mjs`, `scripts/blender.mjs`, `Content/Python/bcs_living_world/kits.py`, `BcsBuildingKit.h`, `HouseLayout.h`. Tests: `scripts/test/building-kit.test.mjs`, mit echtem Blender über `BCS_BPY=<Python mit bpy>`.

@@ -1023,7 +1023,7 @@ bool UBcsLivingTowns::LogHouseAhead(FBcsRealHouse& OutHouse) const
 	}
 	if (!FindRealHouseAhead(Eye, Look.Vector(), 300000.0, OutHouse))
 	{
-		UE_LOG(LogBcsLivingWorld, Warning, TEXT("No real house in the middle of the screen within 3 km."));
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("No house of a large city in the middle of the screen within 3 km."));
 		return false;
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s%s%s: %s, %.0f x %.0f m, %.1f m high, %d floors, front to %.0f degrees, %s"), *OutHouse.Building.ToString(), OutHouse.Name.IsEmpty() ? TEXT("") : TEXT(" "), *OutHouse.Name, *OutHouse.Kind, OutHouse.Size.X / 100.0, OutHouse.Size.Y / 100.0, OutHouse.Size.Z / 100.0, OutHouse.Floors, OutHouse.Yaw,
@@ -1167,11 +1167,11 @@ void UBcsLivingTowns::RestoreHouseAhead()
 	}
 	if (!Found.bReplaced)
 	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("It is still the real house."));
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("It is still the usual house."));
 		return;
 	}
 	const bool bAsset = OwnBuildings.ContainsByPredicate([&Found](const TObjectPtr<UBcsOwnBuilding>& Asset) { return Asset && Asset->Building == Found.Building; });
 	RemoveOwnHouse(Found.Building);
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("The real house comes back.%s"), bAsset ? *(TEXT(" For good only without /Game/BuildingKits/Houses/") + Found.Building.ToString() + TEXT(", delete it in the Content Browser.")) : TEXT(""));
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("The usual house comes back.%s"), bAsset ? *(TEXT(" For good only without /Game/BuildingKits/Houses/") + Found.Building.ToString() + TEXT(", delete it in the Content Browser.")) : TEXT(""));
 #endif
 }

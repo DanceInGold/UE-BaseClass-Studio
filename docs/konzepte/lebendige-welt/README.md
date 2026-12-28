@@ -14,7 +14,8 @@
 | 5b | [Bugwelle](bugwelle.md) | Ein Wasserband steigt am Bug hoch, und wo er in eine Welle schlägt, spritzt es |
 | 6 | [Orte und Häfen](orte-und-haefen.md) | Echte Orte werden beim Näherkommen auf dem Gelände geplant und aus Teilen gebaut |
 | 6b | [Eigene Gebäude aus Blender](eigene-gebaeude.md) | Eigene Wände, Fenster und Dächer werden zu Häusern in den Orten |
-| 6c | [Echte Häuser](echte-haeuser.md) | Hamburg mit echten Grundrissen, Höhen und Dächern, jedes Haus durch ein eigenes Modell ersetzbar |
+| 6c | [Echte Häuser](echte-haeuser.md) | Bekannte Gebäude in Hamburg stehen echt, jedes Haus ist durch ein eigenes Modell ersetzbar |
+| 6d | [Eigene Texturen für Häuser](texturen.md) | Backstein, Putz oder Dachziegel aus eigenen Bildern, auf Wunsch je Region |
 | 7 | [Wälder](waelder.md) | Jeder Platz auf der Erde hat seine feste Zufallszahl, darum steht der Wald immer gleich |
 | 8 | [Tiere](tiere.md) | Vögel, Delfine und Wale kommen zu Besuch, wenn Ort, Wetter und Tageszeit passen |
 | | [Technik](technik.md) | Wie Modelle und Materialien entstehen, warum weit weg vom Ursprung nichts zittert, was es kostet |

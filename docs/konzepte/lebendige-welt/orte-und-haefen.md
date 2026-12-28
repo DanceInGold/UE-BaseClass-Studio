@@ -26,7 +26,7 @@ flowchart LR
     class BAU a
 ```
 
-In Hamburg stehen stattdessen die **[echten Häuser](echte-haeuser.md)** der Stadt, der Planer baut dort nur den Hafen.
+Ab 100.000 Einwohnern wird daraus eine **[große Stadt](#große-städte)** mit Vierteln und Straßen. In Hamburg stehen darin [einzelne echte Gebäude](echte-haeuser.md).
 
 Dörfer haben 120 bis 1.620 Einwohner und den Stil des nächsten echten Ortes. In Polargebieten gibt es keine, an gemäßigten Küsten steht in zwei von drei Feldern eins.
 
@@ -71,6 +71,37 @@ Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, b
 | 500.000 | 2,6 km | 520 m | 1.500 | 370 m |
 
 Kleine Häfen haben kleine Kräne. Ab 120.000 Einwohnern kommen große Kräne, volle Containerreihen und Tanks dazu.
+
+## Große Städte
+
+Ab 100.000 Einwohnern baut der Planer oben nur noch den Hafen. Die Häuser kommen aus einem zweiten Plan, der die ganze Stadt in Viertel teilt.
+
+```mermaid
+flowchart LR
+    LAGE[Mitte und<br/>Einwohner] --> VIERTEL[Viertel<br/>etwa 720 m groß]
+    VIERTEL --> BLOCK[Straßen<br/>und Blöcke]
+    BLOCK --> HAUS[Grundstücke<br/>und Häuser]
+    HAUS --> NAH[Nah: Module]
+    HAUS --> FERN[Fern: Form mit<br/>gemalten Fenstern]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class LAGE e
+    class VIERTEL,BLOCK,HAUS s
+    class NAH,FERN a
+```
+
+| Viertel | Bebauung |
+|---|---|
+| Zentrum | Dichte, hohe Blöcke, je nach Stil Hochhäuser ab 700.000 Einwohnern |
+| Geschlossen | Blockrand mit Hof, in Nordeuropa, England und am Mittelmeer |
+| Offen, Zeilen | Einzelne Häuser und lange Riegel mit Abstand |
+| Gärten | Kleine Häuser am Rand |
+| Hallen | Flache große Gebäude |
+| Park | Frei, dort wächst Wald |
+
+Jedes Haus steht bei jedem Besuch wieder am selben Platz und hat eine feste Kennung. Darum lässt sich auch ein erfundenes Haus [durch ein eigenes Modell ersetzen](echte-haeuser.md#durch-eigene-modelle-ersetzen).
 
 ## Tiefes Wasser am Kai
 
@@ -240,7 +271,7 @@ flowchart LR
 
 ### Eigene Gebäude-Module
 
-Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur ein eingebautes Teil austauschen geht auch direkt:
+Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur andere Oberflächen: **[Eigene Texturen](texturen.md)**. Nur ein eingebautes Teil austauschen geht auch direkt:
 
 | Schritt | Was zu tun ist |
 |---|---|
@@ -262,11 +293,12 @@ Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und S
 | `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
 | `bcs.Towns.Kits` | Eigene Bausätze neu einlesen, mit Modulen und Problemen |
 | `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-2]` | Ein Probehaus vor der Kamera, ohne Angaben verschwindet es |
-| `bcs.Towns.Cities`, `Which`, `Template`, `Replace`, `Restore` | [Echte Häuser](echte-haeuser.md#aus-blueprint-und-zum-testen) ansehen und durch eigene Modelle ersetzen |
+| `bcs.Towns.Cities`, `Which`, `Template`, `Replace`, `Restore` | Häuser in großen Städten ansehen und [durch eigene Modelle ersetzen](echte-haeuser.md#aus-blueprint-und-zum-testen) |
+| `bcs.Towns.Textures [0\|1]` | Zahl der [eigenen Texturen](texturen.md), aus- und einschalten |
 | `bcs.Towns.Set HarbourDepth 20` | Häfen 20 m tief. `bcs.LivingWorld.List` nennt bei jedem Ort Tiefe und Rinne, `bcs.WorldSystem.Debug 1` zeigt sie blau |
 | `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |
 | `bcs.Towns.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |
 | `bcs.Towns.List` | Zustand, alle Werte und Hinweise ins Log, wie `LogSystem()` |
 | `bcs.Towns.Debug 1` | Dasselbe laufend auf dem Bildschirm |
 
-**Im Code:** `BcsLivingTowns.cpp`, `FTownPlanner` in `TownPlanner.h`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.
+**Im Code:** `BcsLivingTowns.cpp`, `FTownPlanner` in `TownPlanner.h`, große Städte in `BcsLivingCities.cpp` und `FCityPlanner` in `CityPlanner.h`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.
