@@ -76,11 +76,11 @@ flowchart LR
 | **Koordinaten und Schiff** `ws_core` | ✓ | `LatLonToWorld`, `WorldToLatLon`, `GetDistanceNm`, `GetBearing`, `GetPositionText`, `GetShortestOffset`, `GetNearestLocation`, `SetShip`, `MoveShipTo`, Ausgaben `Latitude`, `Longitude` |
 | **Umlauf bei 180 Grad** `ws_wrap` | ✓ | versetzt Schiff und bewegliche Objekte im selben Bild, `ShiftActor`, Event `OnWorldWrapped` ([mehr](details/umlauf.md)) |
 | **Kartendaten laden** `ws_tiles` | ✓ | `IsLandAt`, `IsMapLoaded`, für jedes Schiff `CheckSeaPlace` und `CheckSeaWay` ([mehr](../spawner/details/eigene-logik.md#freies-wasser-prüfen)), Ausgaben `bMapLoaded`, `bOverLand` ([mehr](details/kartendaten.md)) |
-| **Gelände und Küsten bauen** `ws_coast` | ✓ | Berge, Strände, Klippen, Kollision aus einfachen Blöcken, `GetGroundAt`, `RebuildCoast`, `SetCoastVisible`, `FindNearestCoast`, `GetCoastPatchCount` ([mehr](details/gelaende.md)). `SetDeepWater`, `RemoveDeepWater` machen Häfen tief ([mehr](details/gelaende.md#tiefes-wasser-für-häfen)) |
+| **Gelände und Küsten bauen** `ws_coast` | ✓ | Berge, Strände, Klippen, Kollision aus einfachen Blöcken, `GetGroundAt`, `RebuildCoast`, `SetCoastVisible`, `FindNearestCoast`, `GetCoastPatchCount`, `GetCoastLines` ([mehr](details/gelaende.md)). `SetDeepWater`, `RemoveDeepWater` machen Häfen tief ([mehr](details/gelaende.md#tiefes-wasser-für-häfen)) |
 | **Höhendaten laden** `ws_heights` | ✓ | Höhen aus dem Kartenpaket, `HasMapHeights`. Ohne ihn ist das Land überall etwa gleich hoch |
 | **Packeis im Norden und Süden** `ws_ice` | ✓ | sichtbare Grenze mit Kollision, `GetIceEdgeAt` |
 | **Ozean und Himmel mitnehmen** `ws_ocean` | ✓ | hält Water Body Ocean, Water Zone, Sky Atmosphere und Sky Light unter dem Schiff, `FindOceanActors` ([mehr](details/ozean-buoyancy.md)) |
-| **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)). `GetWeatherAt`, `GetBuildZones`, `FindBuildPlace` für [Zonen mit Typ](details/zonen-mit-typ.md) |
+| **Zonen (Freund und Feind)** `ws_zones` | ✓ | Events `OnZoneEntered`, `OnZoneLeft`, `GetZonesAt`, `GetSideAt`, `SetZoneSide`, `FindPlaceInZone`, `WatchActor`, Ausgaben `Zone`, `ZoneSide` ([mehr](details/zonen.md)). `GetWeatherAt`, `GetBuildZones`, `FindBuildPlace`, `IsPlaceInZone`, `GetZoneName`, `SetQuayZone` für [Zonen mit Typ](details/zonen-mit-typ.md) |
 | **Testkarte zum Teleportieren** `ws_map` | ✓ | Weltkarte über dem Bild, Klick versetzt das Schiff. `ToggleWorldMap`, `IsWorldMapOpen` ([mehr](details/testkarte.md)) |
 | **Debug und Konsolenbefehle** `ws_debug` | ✓ | `LogWorldSystem()`, Befehle unten, CVar `bcs.WorldSystem.Debug` |
 
@@ -119,6 +119,7 @@ flowchart LR
 | `bcs.WorldSystem.Zone <Id> <enemy\|friendly\|neutral> [Filter]` | Seite einer Zone ändern |
 | `bcs.WorldSystem.Zone reload` | Zonendatei neu lesen, nach dem Speichern in der App |
 | `bcs.WorldSystem.BuildPlace <Id> [Anzahl] [Filter]` | Bauplätze von 20 × 20 m in einer Zone suchen (Standard 5), Log und orange Linien |
+| `bcs.WorldSystem.QuayZone <Id> [Meter] [Filter]` | Gelände einer Zone für eine [Kaimauer](details/zonen-mit-typ.md#bauen) vorbereiten (Standard 3 m hoch), `0` beendet es |
 | `bcs.WorldSystem.Sea [Meter] [Küstenabstand] [Filter]` | Ist hier und in acht Richtungen (Standard 5000 m) Platz für ein Schiff mit Abstand zur Küste (500 m), und ist der Weg frei? Log und Linien: grün frei, rot nicht, gelb lädt noch |
 | `bcs.WorldSystem.Rebuild [Filter]` | Land neu bauen |
 | `bcs.WorldSystem.Ground [Filter]` | Boden an der Kamera und an der nächsten Küste: Höhe, Neigung, Abstand zum Wasser, Strand oder Klippe |

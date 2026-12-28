@@ -15,6 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const core = await import(pathToFileURL(join(root, 'packages', 'core', 'dist', 'index.js')).href);
 const nodeCore = await import(pathToFileURL(join(root, 'packages', 'core', 'dist', 'node.js')).href);
+const living = join(root, 'plugin', 'BcsLivingWorld', 'Source', 'BcsLivingWorld', 'Public');
 const mapFile = join(root, 'world', 'world-base.bcsmap');
 const work = mkdtempSync(join(tmpdir(), 'bcs-world-'));
 after(() => rmSync(work, { recursive: true, force: true }));
@@ -40,7 +41,7 @@ function build() {
       continue;
     }
     try {
-      execFileSync(cxx, ['-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-Wshadow', '-I', work, join(work, 'main.cpp'), '-o', exe], { stdio: 'pipe' });
+      execFileSync(cxx, ['-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-Wshadow', '-I', work, '-I', living, join(work, 'main.cpp'), '-o', exe], { stdio: 'pipe' });
       return exe;
     } catch (e) {
       errors.push(`${cxx}:\n${e.stderr}`);
@@ -338,6 +339,41 @@ test('Tiefes Wasser: Boden sinkt nur im Meer, rundum flach auslaufend, und kein 
     assert.ok(after.basinTop < -depth + 1400 / 2 && after.basinTop > -1e8, `Block im Becken nur ${after.basinTop} cm tief`);
   }
   assert.ok(looked >= 2, `${looked} Küsten geprüft`);
+});
+
+test('Kaimauer: kein Strand, tief direkt an der Uferlinie, flacher Boden dahinter, und nur in der Zone', { skip }, () => {
+  let looked = 0;
+  const top = 308;
+  for (const [lat, lon] of COASTS) {
+    const t = tileOf(lat, lon, 16);
+    const around = [-3, -2, -1, 0, 1, 2, 3].flatMap((c) => [-3, -2, -1, 0, 1, 2, 3].map((r) => ({ stage: 16, column: core.wrapColumn(t.column + c, 16), row: t.row + r })));
+    const cell = W / 2 ** 16 / 64;
+    const at = terrain(around, -1).findIndex((m) => m.shore && Math.abs(m.shore[32 * SIDE + 32]) < cell * 12);
+    if (at < 0) continue;
+    looked++;
+    const line = `terrain ${W} 16 ${around[at].column} ${around[at].row} -1 ${planesFor(16, around[at].column, around[at].row).args}`;
+    const half = 20.5 * cell;
+    const [before, , after, , again] = ask([line, `quay ${W} ${-32 * cell} ${32 * cell} ${half} ${top}`, line, `quay ${W} 0 0 0 0`, line]).map((a) => (a === 'ok' ? null : JSON.parse(a)));
+    assert.deepEqual([after.wrongWay, after.badIndex, after.badNormals, after.badBlocks], [0, 0, 0, 0]);
+    assert.deepEqual(again.height, before.height);
+    const count = [0, 0];
+    after.height.forEach((z, i) => {
+      if (Math.max(Math.abs(Math.floor(i / SIDE) - 32), Math.abs((i % SIDE) - 32)) > 20) return near(z, before.height[i], 1e-3, 'außerhalb bleibt alles');
+      const shore = after.shore[i];
+      if (shore <= 0) { count[0]++; assert.ok(z <= -400 && z <= Math.max(-3000, (shore - 100) * 4) + 1, `Wasser ${-shore} cm vor der Mauer nur ${-z} cm tief`); }
+      else if (shore < 8000) { count[1]++; near(z, Math.min((shore - 100) * 4, top), 1, `Boden ${shore} cm hinter der Mauer`); }
+    });
+    assert.ok(count[0] > 20 && count[1] > 20, `${count} Punkte vor und hinter der Mauer`);
+  }
+  assert.ok(looked >= 2, `${looked} Küsten geprüft`);
+});
+
+test('Küste: Das Land liegt links vom Weg, sonst stünden Kaimauern verkehrt herum', { skip }, () => {
+  const [right, wrong] = ask(COASTS.map(([lat, lon]) => `banks ${W} ${Object.values(tileOf(lat, lon, 16)).join(' ')}`)).map((a) => a.split(' ').map(Number)).reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+  assert.ok(right > 50 && wrong <= right * 0.02, `${right} richtig, ${wrong} falsch`);
+  // Und die Mauern des Bausatzes stehen mit der Vorderseite zum Wasser
+  const [good, bad] = ask(COASTS.map(([lat, lon]) => `walls ${W} ${Object.values(tileOf(lat, lon, 16)).join(' ')}`)).map((a) => a.split(' ').map(Number)).reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+  assert.ok(good > 500 && bad <= good * 0.05, `${good} Mauern richtig, ${bad} falsch herum`);
 });
 
 test('Gelände ohne Höhendaten und offenes Meer', { skip }, () => {

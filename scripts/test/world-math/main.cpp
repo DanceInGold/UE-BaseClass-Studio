@@ -1,6 +1,7 @@
 // Rechnet mit BcsWorldMath aus dem Baustein ws_core, was scripts/test/world-cpp.test.mjs auf der Standardeingabe fragt.
 #include "unreal-mini.h"
 #include "BcsWorldMath.h"
+#include "QuayLayout.h"
 #include "BcsTerrain.h"
 #include "BcsZoneMath.h"
 #include "DroneLaunch.h"
@@ -48,6 +49,7 @@ static double AreaOf(const FBcsLandTile& Land)
 
 /** Tiefes Wasser für alle folgenden Stücke, Lage zur Nordwestecke des Stücks. */
 static TArray<FBcsTerrainBasin> Basins;
+static TArray<FBcsTerrainQuay> Quays;
 
 /** Ein Stück Gelände wie im Spiel, mit den Kacheln ringsum. PlanesFile: entpackte Höhen, vom Test abgelegt. */
 static FBcsTerrainMesh BuildTerrain(std::ifstream& File, const FBcsMapIndex& Index, const FBcsMapTile& Tile, double Width, double CliffBias, const std::string& PlanesFile, const FBcsMapTile& HeightTile)
@@ -58,6 +60,7 @@ static FBcsTerrainMesh BuildTerrain(std::ifstream& File, const FBcsMapIndex& Ind
 	Job.Style.CliffBias = CliffBias;
 	Job.bCollision = true;
 	Job.Basins = Basins;
+	Job.Quays = Quays;
 	std::vector<uint64> Used;
 	for (int32 Number = 0; Number < 9; ++Number)
 	{
@@ -498,6 +501,103 @@ int main(int Count, char** Values)
 			std::cin >> Basin.North >> Basin.East >> Basin.Yaw >> Basin.HalfLength >> Basin.HalfWidth >> Basin.Depth;
 			Basins.Add(Basin);
 			std::printf("ok\n");
+		}
+		else if (Command == "quay")
+		{
+			// Ein Viereck um die Mitte des Stücks, gemessen von seiner Nordwestecke. Höhe 0: keine Kaimauer mehr
+			double North = 0.0;
+			double East = 0.0;
+			double Half = 0.0;
+			FBcsTerrainQuay Quay;
+			std::cin >> North >> East >> Half >> Quay.Top;
+			Quay.Min = FVector2D(North - Half, East - Half);
+			Quay.Max = FVector2D(North + Half, East + Half);
+			TArray<FVector2D> Ring;
+			Ring.Add(Quay.Min);
+			Ring.Add(FVector2D(Quay.Max.X, Quay.Min.Y));
+			Ring.Add(Quay.Max);
+			Ring.Add(FVector2D(Quay.Min.X, Quay.Max.Y));
+			TArray<TArray<FVector2D>> Rings;
+			Rings.Add(Ring);
+			Quay.Polygons.Add(Rings);
+			Quays = TArray<FBcsTerrainQuay>();
+			if (Quay.Top > 0.0)
+			{
+				Quays.Add(Quay);
+			}
+			std::printf("ok\n");
+		}
+		else if (Command == "banks")
+		{
+			// Liegt an jedem Stück Küste das Land links? Darauf verlassen sich die Kaimauern
+			FBcsMapTile Tile;
+			std::cin >> Tile.Stage >> Tile.Column >> Tile.Row;
+			const FBcsMapLookup Known = Index.Lookup(Tile);
+			int32 Right = 0;
+			int32 Wrong = 0;
+			if (!Known.bPlain)
+			{
+				const FBcsMapEntry* Entry = Known.Path[Known.PathNum - 1];
+				FBcsLandTile Land;
+				BcsWorldMath::ReadLand(ReadBytes(File, Entry->Offset, Entry->Size), Land);
+				for (int32 Piece = 0; Piece + 1 < Land.Coast.Num(); Piece += 2)
+				{
+					const FVector2f& A = Land.Points[Land.Coast[Piece]];
+					const FVector2f& B = Land.Points[Land.Coast[Piece + 1]];
+					const double X = B.X - A.X, Y = B.Y - A.Y;
+					const double Length = std::sqrt(X * X + Y * Y);
+					if (Length < 0.002)
+					{
+						continue;
+					}
+					// Osten X, Süden Y: links vom Weg liegt (Y, -X)
+					const double Step = 0.0002 / Length;
+					const bool bLeft = BcsWorldMath::IsLandInTile(Land, (A.X + B.X) * 0.5 + Y * Step, (A.Y + B.Y) * 0.5 - X * Step);
+					const bool bRight = BcsWorldMath::IsLandInTile(Land, (A.X + B.X) * 0.5 - Y * Step, (A.Y + B.Y) * 0.5 + X * Step);
+					Right += bLeft && !bRight ? 1 : 0;
+					Wrong += !bLeft && bRight ? 1 : 0;
+				}
+			}
+			std::printf("%d %d\n", Right, Wrong);
+		}
+		else if (Command == "walls")
+		{
+			// Kaimauern an echter Küste, so gedreht wie in LivingQuays.cpp: Steht vor jeder Mauer Wasser und dahinter Land?
+			FBcsMapTile Tile;
+			std::cin >> Tile.Stage >> Tile.Column >> Tile.Row;
+			const FBcsMapLookup Known = Index.Lookup(Tile);
+			int32 Good = 0;
+			int32 Bad = 0;
+			if (!Known.bPlain)
+			{
+				const FBcsMapEntry* Entry = Known.Path[Known.PathNum - 1];
+				FBcsLandTile Land;
+				BcsWorldMath::ReadLand(ReadBytes(File, Entry->Offset, Entry->Size), Land);
+				const double Size = BcsWorldMath::TileEdge(static_cast<int32>(Entry->Key >> 32), Width);
+				const auto Place = [&Land, Size](int32 Point) { return BcsLiving::FQuayPoint{ -Land.Points[Point].Y * Size, Land.Points[Point].X * Size }; };
+				std::vector<BcsLiving::FShorePiece> Shore;
+				for (int32 Piece = 0; Piece + 1 < Land.Coast.Num(); Piece += 2)
+				{
+					Shore.push_back({ Place(Land.Coast[Piece + 1]), Place(Land.Coast[Piece]) });
+				}
+				const BcsLiving::FKitRules Kit = BcsLiving::BuiltInQuay();
+				for (const BcsLiving::FShoreLine& Line : BcsLiving::ChainShore(Shore, 50.0))
+				{
+					for (const BcsLiving::FQuayPiece& Piece : BcsLiving::LayoutQuay(Kit, Line, 1, [](const BcsLiving::FQuayPoint&, const BcsLiving::FQuayPoint&) { return 3200.0; }))
+					{
+						if (Piece.Slot != BcsLiving::ESlot::QuayWall && Piece.Slot != BcsLiving::ESlot::QuayWallB)
+						{
+							continue;
+						}
+						const auto IsLandAt = [&](double Front)
+						{
+							return BcsWorldMath::IsLandInTile(Land, (Piece.Y + std::sin(Piece.Yaw) * Front) / Size, -(Piece.X + std::cos(Piece.Yaw) * Front) / Size);
+						};
+						(!IsLandAt(300.0) && IsLandAt(-300.0) ? Good : Bad) += 1;
+					}
+				}
+			}
+			std::printf("%d %d\n", Good, Bad);
 		}
 		else if (Command == "terrain")
 		{

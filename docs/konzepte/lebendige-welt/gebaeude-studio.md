@@ -1,6 +1,6 @@
 # Gebäude-Studio
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md), [Echte Häuser](echte-haeuser.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md), [Echte Häuser](echte-haeuser.md), [Kaimauern](kaimauern.md)
 
 > **Die Idee:** Eine App wie ein Ordnerfenster, nur mit einer 3D-Vorschau statt Ordnersymbolen. Von hier geht es mit einem Klick nach Blender und mit einem zweiten nach Unreal.
 

@@ -103,6 +103,7 @@ Das Plugin kennt die erzeugten Klassen nicht. Es sucht im Level nach einem Actor
 | Wo auf der Erde ist das? | `WorldToLatLon`, `LatLonToWorld`, `GetNearestLocation` |
 | Was ist hier für Boden? | `GetGroundAt`, `IsLandAt`, `FindNearestCoast` |
 | Welche Zonen gibt es hier? | `GetWeatherAt`, `GetBuildZones` |
+| Wo steht eine Kaimauer? | `SetQuayZone`, `IsPlaceInZone`, `GetZoneName`, `GetCoastLines` |
 | Welches Schiff? | `GetShip`, sonst das, worauf der Spieler steht |
 
 Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `DefaultLatitude` und `DefaultLongitude`, dann ohne Orte und Wälder.

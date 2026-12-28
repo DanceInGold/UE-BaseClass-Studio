@@ -357,6 +357,10 @@ void UBcsLivingTowns::ReloadBuildingKits()
 	bKitsRead = false;
 	ReadBuildingKits();
 	ClearTowns();
+	if (ABcsLivingWorldActor* Living = GetLivingWorld())
+	{
+		Living->RebuildQuays();
+	}
 }
 
 void UBcsLivingTowns::KeepFree(FName Source, FVector Location, double Radius)

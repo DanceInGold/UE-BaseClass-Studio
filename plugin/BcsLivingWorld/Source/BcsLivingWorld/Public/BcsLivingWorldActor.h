@@ -41,7 +41,14 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> NoDeepWater;
 	TWeakObjectPtr<UFunction> WeatherAt;
 	TWeakObjectPtr<UFunction> BuildZones;
+	TWeakObjectPtr<UFunction> QuayZone;
+	TWeakObjectPtr<UFunction> PlaceInZone;
+	TWeakObjectPtr<UFunction> ZoneName;
+	TWeakObjectPtr<UFunction> CoastLines;
 };
+
+/** What stands of a quay and what is still to come, LivingQuays.cpp. */
+struct FBcsQuay;
 
 /** A build zone of the world map near the ship and what stands there. */
 struct FBcsBuiltZone
@@ -55,6 +62,8 @@ struct FBcsBuiltZone
 	FString Problem;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+	/** Only with the use Quay. */
+	TSharedPtr<FBcsQuay> Quay;
 };
 
 /**
@@ -171,12 +180,20 @@ public:
 
 	// Zones of the world map
 
-	/** Weather zones bring their weather, build zones get a town, a harbour, a dock or a mole. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Living World|Zones", meta=(DisplayName="Zonen der Weltkarte", ToolTip="Wetterzonen bringen ihr Wetter mit, in Bauzonen entstehen Orte, Häfen, Docks und Molen. Die Zonen zeichnest du in der Weltkarte der App."))
+	/** Weather zones bring their weather, build zones get a town, a harbour, a dock, a mole or a quay. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Living World|Zones", meta=(DisplayName="Zonen der Weltkarte", ToolTip="Wetterzonen bringen ihr Wetter mit, in Bauzonen entstehen Orte, Häfen, Docks, Molen und Kaimauern. Die Zonen zeichnest du in der Weltkarte der App."))
 	bool bUseZones = true;
+
+	/** Quay walls of build zones stand this far around the ship. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Living World|Zones", meta=(ClampMin="0.5", ClampMax="10", Units="km", DisplayName="Kaimauern bis", ToolTip="So weit um das Schiff stehen die Mauern der Bauzonen „Kaimauer“. Weniger ist schneller. Das Gelände dahinter ist überall ohne Strand."))
+	float QuayRange = 3.f;
 
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void SetUseZones(bool bUse);
+
+	/** Builds all quay walls again, e.g. after a building kit was changed. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void RebuildQuays();
 
 	/** Removes everything the zones brought. If they are on, it comes back a moment later. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
@@ -264,6 +281,14 @@ public:
 	/** The weather zones at a place, the largest first. */
 	bool ReadWeatherZones(const FVector& Location, TArray<FName>& OutZones, TArray<FName>& OutWeathers, TArray<double>& OutWeights) const;
 	bool ReadBuildZones(const FVector& Location, double Range, TArray<FName>& OutZones, TArray<FName>& OutUses, TArray<FVector>& OutCenters, TArray<double>& OutRadii) const;
+	/** False with an older world system, then no quays are built. */
+	bool KnowsQuays() const { return KnowsZones() && Link.QuayZone.IsValid() && Link.PlaceInZone.IsValid() && Link.CoastLines.IsValid(); }
+	/** No beach in this zone, flat ground at Top above the sea. 0: again as the map says. */
+	bool SetQuayZone(FName Zone, double Top) const;
+	bool IsPlaceInZone(FName Zone, const FVector& Location) const;
+	FString GetZoneName(FName Zone) const;
+	/** The shore in the finest map tile at a place, two points per piece with the land on the left. False while the map loads. OutSize 0: the world system does not know it. */
+	bool ReadCoastLines(const FVector& Location, TArray<FVector>& OutPoints, FVector& OutCorner, double& OutSize) const;
 	/** How deep the ship reaches into the water in cm, calmed in waves. 0 without a ship. */
 	double GetShipDraft() const { return ShipDraft; }
 	double GetShipLatitude() const { return ShipLatitude; }
@@ -435,6 +460,14 @@ private:
 	/** A place at the shore inside the zone, as near to its middle as possible, and the way out to sea. */
 	bool FindZoneShore(const FBcsBuiltZone& Zone, FVector& OutShore, FVector& OutToSea) const;
 	void BuildMole(FName Zone, FBcsBuiltZone& Built, const FVector& Shore, const FVector& ToSea);
+
+	// Quay walls along the shore of a zone, LivingQuays.cpp
+	double NextQuays = 0.0;
+	void UpdateQuays();
+	void StartQuay(FName Zone, FBcsBuiltZone& Built);
+	void UpdateQuay(FName Zone, FBcsBuiltZone& Built);
+	void ClearQuay(FName Zone, FBcsBuiltZone& Built);
+	FString DescribeQuay(const FBcsBuiltZone& Built) const;
 
 	// Test panel, LivingDebug.cpp
 	/** What one part of the tick has cost since the last bcs.LivingWorld.Cost. */

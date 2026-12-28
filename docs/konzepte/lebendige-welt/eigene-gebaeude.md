@@ -1,6 +1,6 @@
 # Eigene Gebäude aus Blender
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Gebäude-Studio](gebaeude-studio.md), [Echte Häuser](echte-haeuser.md), [Eigene Texturen](texturen.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Gebäude-Studio](gebaeude-studio.md), [Echte Häuser](echte-haeuser.md), [Eigene Texturen](texturen.md), [Kaimauern](kaimauern.md)
 
 > **Die Idee:** Du baust in Blender einzelne Teile, zum Beispiel eine Wand, ein Fenster und ein Dach. Ein Klick übergibt sie ans Spiel, und dort entstehen daraus ganze Straßenzüge.
 

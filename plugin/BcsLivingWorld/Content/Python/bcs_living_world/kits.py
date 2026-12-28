@@ -248,7 +248,8 @@ def take_over(name, force=False):
     if not single:
         problems += [str(problem) for problem in made.find_problems()]
     if not problems:
-        unreal.log('BCS building kits: {} is ready. {}'.format(name, 'It stands in the game instead of the real house' if single else '{} modules. While playing: bcs.Towns.House {}'.format(len(meshes), name)))
+        quay = any(module.split('_')[0] == 'QuayWall' for module in text['modules'])
+        unreal.log('BCS building kits: {} is ready. {}'.format(name, 'It stands in the game instead of the real house' if single else '{} modules. It stands in build zones with the use quay, bcs.LivingWorld.Zones shows them'.format(len(meshes)) if quay else '{} modules. While playing: bcs.Towns.House {}'.format(len(meshes), name)))
     return problems
 
 

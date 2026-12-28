@@ -118,6 +118,32 @@ namespace BcsLivingLink
 		TArray<double> OutRadii;
 	};
 
+	struct FQuayZone
+	{
+		FName ZoneId;
+		double Top = 0.0;
+		bool bReturnValue = false;
+	};
+	struct FPlaceInZone
+	{
+		FName ZoneId;
+		FVector Location = FVector::ZeroVector;
+		bool bReturnValue = false;
+	};
+	struct FZoneName
+	{
+		FName ZoneId;
+		FString ReturnValue;
+	};
+	struct FCoastLines
+	{
+		FVector Location = FVector::ZeroVector;
+		TArray<FVector> OutPoints;
+		FVector OutCorner = FVector::ZeroVector;
+		double OutSize = 0.0;
+		bool bReturnValue = false;
+	};
+
 	/** The function with this name, if its parameters look as expected. */
 	template <typename ParametersType>
 	UFunction* FindMatching(const AActor* Actor, const TCHAR* Name)
@@ -473,6 +499,10 @@ void ABcsLivingWorldActor::FindWorldSystem()
 		Link.NoDeepWater = BcsLivingLink::FindMatching<BcsLivingLink::FNoDeepWater>(Actor, TEXT("RemoveDeepWater"));
 		Link.WeatherAt = BcsLivingLink::FindMatching<BcsLivingLink::FWeatherAt>(Actor, TEXT("GetWeatherAt"));
 		Link.BuildZones = BcsLivingLink::FindMatching<BcsLivingLink::FBuildZones>(Actor, TEXT("GetBuildZones"));
+		Link.QuayZone = BcsLivingLink::FindMatching<BcsLivingLink::FQuayZone>(Actor, TEXT("SetQuayZone"));
+		Link.PlaceInZone = BcsLivingLink::FindMatching<BcsLivingLink::FPlaceInZone>(Actor, TEXT("IsPlaceInZone"));
+		Link.ZoneName = BcsLivingLink::FindMatching<BcsLivingLink::FZoneName>(Actor, TEXT("GetZoneName"));
+		Link.CoastLines = BcsLivingLink::FindMatching<BcsLivingLink::FCoastLines>(Actor, TEXT("GetCoastLines"));
 		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
 		{
 			SeaLevel = Level->GetPropertyValue_InContainer(Actor);
@@ -703,6 +733,44 @@ bool ABcsLivingWorldActor::ReadBuildZones(const FVector& Location, double Range,
 	OutCenters = MoveTemp(Parameters.OutCenters);
 	OutRadii = MoveTemp(Parameters.OutRadii);
 	return true;
+}
+
+bool ABcsLivingWorldActor::SetQuayZone(FName Zone, double Top) const
+{
+	BcsLivingLink::FQuayZone Parameters;
+	Parameters.ZoneId = Zone;
+	Parameters.Top = Top;
+	return BcsLivingLink::Call(Link, Link.QuayZone, Parameters) && Parameters.bReturnValue;
+}
+
+bool ABcsLivingWorldActor::IsPlaceInZone(FName Zone, const FVector& Location) const
+{
+	BcsLivingLink::FPlaceInZone Parameters;
+	Parameters.ZoneId = Zone;
+	Parameters.Location = Location;
+	return BcsLivingLink::Call(Link, Link.PlaceInZone, Parameters) && Parameters.bReturnValue;
+}
+
+FString ABcsLivingWorldActor::GetZoneName(FName Zone) const
+{
+	BcsLivingLink::FZoneName Parameters;
+	Parameters.ZoneId = Zone;
+	return BcsLivingLink::Call(Link, Link.ZoneName, Parameters) ? Parameters.ReturnValue : FString();
+}
+
+bool ABcsLivingWorldActor::ReadCoastLines(const FVector& Location, TArray<FVector>& OutPoints, FVector& OutCorner, double& OutSize) const
+{
+	BcsLivingLink::FCoastLines Parameters;
+	Parameters.Location = Location;
+	if (!BcsLivingLink::Call(Link, Link.CoastLines, Parameters))
+	{
+		OutSize = 0.0;
+		return false;
+	}
+	OutPoints = MoveTemp(Parameters.OutPoints);
+	OutCorner = Parameters.OutCorner;
+	OutSize = Parameters.OutSize;
+	return Parameters.bReturnValue;
 }
 
 AActor* ABcsLivingWorldActor::AskForShip() const

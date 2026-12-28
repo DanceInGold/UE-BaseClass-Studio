@@ -21,10 +21,12 @@ export const ZONE_WEATHERS = ['Clear', 'Fair', 'Cloudy', 'Overcast', 'Drizzle', 
 export type ZoneWeather = (typeof ZONE_WEATHERS)[number];
 
 /** Was eine Bauzone füllt. `Custom` bleibt leer, für eigene Gebäude über `FindBuildPlace`. */
-export const ZONE_USES = ['Town', 'Harbour', 'Dock', 'Pier', 'Custom'] as const;
+export const ZONE_USES = ['Town', 'Harbour', 'Dock', 'Pier', 'Quay', 'Custom'] as const;
 export type ZoneUse = (typeof ZONE_USES)[number];
 /** Diese Bauzonen brauchen Ufer und freies Wasser bis ins offene Meer. */
 export const HARBOUR_USES: readonly ZoneUse[] = ['Harbour', 'Dock', 'Pier'];
+/** Diese Bauzonen brauchen Ufer. Eine Kaimauer darf auch an einem Kanal oder See stehen. */
+export const SHORE_USES: readonly ZoneUse[] = [...HARBOUR_USES, 'Quay'];
 
 /** Übliche Inhalte einer Spawnzone. Jeder andere Name geht auch, der Spawner fragt mit `ZoneContent` danach. */
 export const SPAWN_CONTENTS = ['ships', 'loot', 'rigs'] as const;
