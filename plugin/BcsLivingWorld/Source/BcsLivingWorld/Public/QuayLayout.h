@@ -53,7 +53,7 @@ constexpr double QuayDepth = 1600.0;
 /** On land narrower than twice this the paving reaches all the way across, so no bare tip is left on a pier or a headland. */
 constexpr double QuayReach = 3000.0;
 /** Width of a strip of paving where the depth of the land changes along a module. */
-constexpr double QuayStrip = 200.0;
+constexpr double QuayStrip = 100.0;
 /** A sharper bend than this gets a corner, everything else the wall follows in small steps. Radians. */
 constexpr double QuayCornerAngle = 0.4363;
 

@@ -6,7 +6,7 @@
 
 ![Die eingebaute Kaimauer im Gebäude-Studio](bilder/kaimauer.jpg)
 
-> Das Gelände ist an echten Küsten der Karte nachgerechnet, der Bausatz in App und Blender geprüft. In Unreal an der Elbphilharmonie angesehen. Boden, Enden und Landspitzen sind danach geändert und dort noch nicht wieder geprüft.
+> Das Gelände ist an echten Küsten der Karte nachgerechnet, der Bausatz in App und Blender geprüft. In Unreal an der Elbphilharmonie geprüft: Figuren stehen bis an die Kante sicher, Schiffe stoppen an der Mauer.
 
 ## So läuft es
 

@@ -6,7 +6,7 @@ const DEPTH = 1600;
 /** Schmaleres Land als das Doppelte ist ganz gepflastert. */
 const REACH = 3000;
 /** So breit ist ein Streifen Pflaster, wo das Land entlang eines Moduls schmaler wird. */
-const STRIP = 200;
+const STRIP = 100;
 /** Schärfere Knicke bekommen eine Mauerecke, alles andere geht die Mauer in kleinen Schritten mit. */
 const CORNER = 0.4363;
 
