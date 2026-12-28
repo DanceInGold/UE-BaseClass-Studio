@@ -599,6 +599,110 @@ int main(int Count, char** Values)
 			}
 			std::printf("%d %d\n", Good, Bad);
 		}
+		else if (Command == "paving")
+		{
+			// Pflaster an echter Küste: Wie viele Punkte Land dicht hinter der Mauer sind gepflastert, wie viele offen, wie viel Pflaster liegt über Wasser?
+			FBcsMapTile Tile;
+			std::cin >> Tile.Stage >> Tile.Column >> Tile.Row;
+			std::vector<BcsLiving::FShorePiece> Shore;
+			FBcsLandTile Land;
+			double Size = 0.0;
+			for (int32 Near = 0; Near < 9; ++Near)
+			{
+				FBcsMapTile Other = Tile;
+				Other.Column += Near % 3 - 1;
+				Other.Row += Near / 3 - 1;
+				const FBcsMapLookup Known = Index.Lookup(Other);
+				if (Known.bPlain)
+				{
+					continue;
+				}
+				const FBcsMapEntry* Entry = Known.Path[Known.PathNum - 1];
+				FBcsLandTile Read;
+				BcsWorldMath::ReadLand(ReadBytes(File, Entry->Offset, Entry->Size), Read);
+				Size = BcsWorldMath::TileEdge(static_cast<int32>(Entry->Key >> 32), Width);
+				const auto Place = [&](int32 Point) { return BcsLiving::FQuayPoint{ (Tile.Row - Other.Row - Read.Points[Point].Y) * Size, (Other.Column - Tile.Column + Read.Points[Point].X) * Size }; };
+				for (int32 Piece = 0; Piece + 1 < Read.Coast.Num(); Piece += 2)
+				{
+					Shore.push_back({ Place(Read.Coast[Piece + 1]), Place(Read.Coast[Piece]) });
+				}
+				if (Near == 4)
+				{
+					Land = Read;
+				}
+			}
+			const BcsLiving::FKitRules Kit = BcsLiving::BuiltInQuay();
+			const auto Room = [&Shore](const BcsLiving::FQuayPoint& From, const BcsLiving::FQuayPoint& Into) { return BcsLiving::LandBehind(Shore, From, Into, BcsLiving::QuayReach * 2.0); };
+			constexpr int32 Side = 700;
+			std::vector<char> Paved(Side * Side, 0);
+			const double Cell = Size / Side;
+			int32 Over = 0;
+			const auto IsLandAt = [&Land, Size](double X, double Y) { return BcsWorldMath::IsLandInTile(Land, Y / Size, -X / Size); };
+			for (const BcsLiving::FShoreLine& Line : BcsLiving::CutShore(Shore, Kit.Width, 0.0, 50.0, [](const BcsLiving::FQuayPoint&) { return true; }, [](const BcsLiving::FQuayPoint&) { return true; }))
+			{
+				for (const BcsLiving::FQuayPiece& Piece : BcsLiving::LayoutQuay(Kit, Line, 1, Room))
+				{
+					if (Piece.Slot != BcsLiving::ESlot::QuayDeck)
+					{
+						continue;
+					}
+					const double C = std::cos(Piece.Yaw), S = std::sin(Piece.Yaw), Deep = Piece.Depth * Kit.Width, Wide = Piece.Along * Kit.Width;
+					for (double Back = 25.0; Back < Deep; Back += 50.0)
+					{
+						for (double Aside = -Wide * 0.5 + 25.0; Aside < Wide * 0.5; Aside += 50.0)
+						{
+							const double X = Piece.X - C * Back - S * Aside, Y = Piece.Y - S * Back + C * Aside;
+							const int32 Row = static_cast<int32>(std::floor(-X / Cell)), Column = static_cast<int32>(std::floor(Y / Cell));
+							if (Row >= 0 && Row < Side && Column >= 0 && Column < Side)
+							{
+								Paved[static_cast<size_t>(Row * Side + Column)] = 1;
+							}
+						}
+					}
+				}
+			}
+			// Abstand zum Ufer, nur so weit wie nötig
+			std::vector<double> Ways(Side * Side, 1.0e9);
+			for (const BcsLiving::FShorePiece& Piece : Shore)
+			{
+				const auto Cells = [Cell](double A, double B) { return std::pair<int32, int32>{ std::max(0, static_cast<int32>((std::min(A, B) - 1500.0) / Cell)), std::min(Side - 1, static_cast<int32>((std::max(A, B) + 1500.0) / Cell)) }; };
+				const auto [Top, Bottom] = Cells(-Piece.A.X, -Piece.B.X);
+				const auto [Left, Right] = Cells(Piece.A.Y, Piece.B.Y);
+				const double DX = Piece.B.X - Piece.A.X, DY = Piece.B.Y - Piece.A.Y;
+				for (int32 Row = Top; Row <= Bottom; ++Row)
+				{
+					for (int32 Column = Left; Column <= Right; ++Column)
+					{
+						const double X = -(Row + 0.5) * Cell - Piece.A.X, Y = (Column + 0.5) * Cell - Piece.A.Y;
+						const double Part = std::clamp((X * DX + Y * DY) / std::max(DX * DX + DY * DY, 1.0e-9), 0.0, 1.0);
+						double& Way = Ways[static_cast<size_t>(Row * Side + Column)];
+						Way = std::min(Way, std::hypot(X - DX * Part, Y - DY * Part));
+					}
+				}
+			}
+			int32 Good = 0;
+			int32 Open = 0;
+			for (int32 Row = 0; Row < Side; ++Row)
+			{
+				for (int32 Column = 0; Column < Side; ++Column)
+				{
+					const double X = -(Row + 0.5) * Cell, Y = (Column + 0.5) * Cell;
+					const double Way = Ways[static_cast<size_t>(Row * Side + Column)];
+					if (Way > 1500.0)
+					{
+						continue;
+					}
+					const bool bPaved = Paved[static_cast<size_t>(Row * Side + Column)] != 0;
+					const bool bLand = IsLandAt(X, Y);
+					Over += bPaved && !bLand && Way > 100.0 ? 1 : 0;
+					if (bLand && Way > 100.0 && Way < 1400.0)
+					{
+						(bPaved ? Good : Open) += 1;
+					}
+				}
+			}
+			std::printf("%d %d %d\n", Good, Open, Over);
+		}
 		else if (Command == "terrain")
 		{
 			// Alles, was der Test über ein Stück Gelände wissen will, als JSON

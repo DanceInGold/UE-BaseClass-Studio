@@ -174,6 +174,7 @@ def half_size(house):
 # Quays: walls along the line between land and water, paving behind them
 
 QUAY_DEPTH = 1600.0
+QUAY_REACH = 3000.0
 QUAY_CORNER = 0.4363
 
 
@@ -193,10 +194,10 @@ def _bend(points, index, closed):
     return _turn(points[last - 1], points[0], points[1]) if closed else 0.0
 
 
-def layout_quay(kit, points, seed, room=None, closed=False):
+def layout_quay(kit, points, seed, room=None, closed=False, ends=(False, False)):
     """[(slot, x, y, z, yaw, scale along the wall, scale into the depth, pick)]. Walking along the points the water lies at (dy, -dx).
 
-    room(place, direction): free land in cm behind a place on the shore.
+    room(place, direction): free land in cm behind a place on the shore. ends: at which end a wall runs back into the land.
     """
     out, last = [], len(points) - 1
     if last < 1:
@@ -238,10 +239,10 @@ def layout_quay(kit, points, seed, room=None, closed=False):
             put('QuayTop', x, y, kit.height, yaw, 1.0, 1.0)
         if abs(before) > QUAY_CORNER:
             put('QuayCorner', a[0], a[1], kit.height, yaw - before * 0.5, 1.0, 1.0)
-        into, free = (-ty, tx), QUAY_DEPTH * 2.0
+        into, free = (-ty, tx), QUAY_REACH * 2.0
         for part in (0.1, 0.5, 0.9) if room else ():
             free = min(free, room((a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part), into))
-        deep = min(QUAY_DEPTH, free * 0.5 + 10.0)
+        deep = free * 0.5 + 10.0 if free < QUAY_REACH * 2.0 else QUAY_DEPTH
         rows = max(1, int(math.ceil(deep / kit.width - 0.25)))
         row = deep / rows
         for number in range(rows):
@@ -250,6 +251,13 @@ def layout_quay(kit, points, seed, room=None, closed=False):
             right = far * math.tan(min(-after, 1.5708) * 0.5) if after < 0.0 else 0.0
             shift = (right - left) * 0.5
             put('QuayDeck', x + tx * shift + into[0] * back, y + ty * shift + into[1] * back, kit.height - 1.0 - index % 4, yaw, (length + left + right) / kit.width, row / kit.width)
+        for at, side, here in ((a, -1.0, ends[0] and index == 0), (b, 1.0, ends[1] and index == len(nodes) - 2)):
+            walls = max(1, int(math.floor(deep / kit.width + 0.5))) if here else 0
+            for number in range(walls):
+                back = (number + 0.5) * deep / walls
+                put('QuayWall', at[0] + into[0] * back, at[1] + into[1] * back, kit.height, math.atan2(ty * side, tx * side), deep / walls / kit.width, 1.0)
+            if here:
+                put('QuayCorner', at[0], at[1], kit.height, math.atan2(ty * side - tx, tx * side + ty), 1.0, 1.0)
     return out
 
 
@@ -259,7 +267,7 @@ def sample_shore(width, wide):
     return [(-side, -half - side), (-side, -half), (0.0, -half), (0.0, half), (-side, half)]
 
 
-def build_quay(kit, points, seed, room=None, closed=False):
+def build_quay(kit, points, seed, room=None, closed=False, ends=(False, False)):
     """[(module, x, y, z, yaw, along, depth)]"""
-    found = [(pick_module(kit, slot, pick), x, y, z, yaw, along, depth) for slot, x, y, z, yaw, along, depth, pick in layout_quay(kit, points, seed, room, closed)]
+    found = [(pick_module(kit, slot, pick), x, y, z, yaw, along, depth) for slot, x, y, z, yaw, along, depth, pick in layout_quay(kit, points, seed, room, closed, ends)]
     return [piece for piece in found if piece[0]]

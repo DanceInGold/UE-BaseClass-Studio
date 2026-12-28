@@ -6,7 +6,7 @@
 
 ![Die eingebaute Kaimauer im Gebäude-Studio](bilder/kaimauer.jpg)
 
-> Das Gelände ist an echten Küsten der Karte nachgerechnet, der Bausatz in App und Blender geprüft. In Unreal noch nicht angesehen.
+> Das Gelände ist an echten Küsten der Karte nachgerechnet, der Bausatz in App und Blender geprüft. In Unreal an der Elbphilharmonie angesehen. Boden, Enden und Landspitzen sind danach geändert und dort noch nicht wieder geprüft.
 
 ## So läuft es
 
@@ -44,7 +44,7 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 | `QuayWall` Kaimauer | ja | am Ufer, eins neben dem anderen. Nullpunkt vorn auf der Oberkante, Vorderseite nach +X, reicht nach unten weit unter Wasser |
 | `QuayWallB` Kaimauer, zweite Art | nein | an etwa jeder fünften Stelle, zum Beispiel mit Leiter |
 | `QuayCorner` Mauerecke | nein | wo das Ufer um mehr als 25° abknickt |
-| `QuayDeck` Kaifläche | nein | hinter der Mauer, zwei Reihen. Reicht von der Kante nach −X, so tief wie das Modul breit ist |
+| `QuayDeck` Kaifläche | nein | hinter der Mauer, 16 m tief. Land, das schmaler als 60 m ist, wird ganz gepflastert. Reicht von der Kante nach −X, so tief wie das Modul breit ist |
 | `QuayTop` Kaiausstattung | nein | auf der Kante über jedem dritten Modul, zum Beispiel ein Poller |
 
 | Einstellung | Wirkung |
@@ -53,6 +53,14 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 | *Modul breit* | 8 m im eingebauten Bausatz. Zwischen zwei Ecken werden die Module etwas gestreckt, bis es passt |
 | *Kante über Wasser* | 3,2 m. So hoch liegt auch der Boden dahinter |
 | *Nur in diesen Zonen* | Name der Zone aus der Weltkarte, leer: überall |
+
+## Boden und Enden
+
+| | So ist es |
+|---|---|
+| **Boden** | Unter dem Pflaster liegen unsichtbare Klötze. Sie tragen Figuren bis an die Kante, Schiffe stoßen dagegen. Mit `show Collision` zu sehen |
+| **Ende am Zonenrand** | Die Mauer läuft dort so weit ins Land zurück, wie das Pflaster tief ist |
+| **Ufer verlässt die Zone kurz** | Bis 40 m geht die Mauer durch |
 
 **Eigene Mauer:** im [Gebäude-Studio](gebaeude-studio.md) die Kaimauer öffnen, *Eigenen Bausatz daraus machen*, dann *In Blender bearbeiten*. Von da an wie bei [Häusern](gebaeude-studio.md#einen-bausatz-bearbeiten).
 
@@ -72,6 +80,6 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 | *generate its class again* im Log | Weltsystem mit dem neuen Stand neu erzeugen und übersetzen |
 | Strand ist weg, aber keine Mauer da | Lebendige Welt im Projekt ist noch alt, `pnpm living-world` bringt die neuen Modelle |
 | Mauer endet mitten am Ufer | dort endet die Zone. Den Rand etwas weiter ziehen |
-| Mauer hat keine Kollision | noch nicht vorhanden. Schiffe stoßen an das Gelände darunter |
+| Figur fällt durch das Pflaster | Plugin *BCS Living World* im Projekt ist noch alt, neu einspielen und übersetzen |
 
-**Im Code:** `QuayLayout.h`, `LivingQuays.cpp`, im Weltsystem `SetQuayZone` (`ws_zones`), `SetQuayArea` und `GetCoastLines` (`ws_coast`). Modelle: `scripts/living-world/quays.mjs`.
+**Im Code:** `QuayLayout.h`, `LivingQuays.cpp`, `BcsQuayGround.h`, im Weltsystem `SetQuayZone` (`ws_zones`), `SetQuayArea` und `GetCoastLines` (`ws_coast`). Modelle: `scripts/living-world/quays.mjs`.

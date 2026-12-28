@@ -3,6 +3,8 @@ import { hash01, pickModule, type KitRules, type Part } from './layout.js';
 
 export type Point = [number, number];
 const DEPTH = 1600;
+/** Schmaleres Land als das Doppelte ist ganz gepflastert. */
+const REACH = 3000;
 /** Schärfere Knicke bekommen eine Mauerecke, alles andere geht die Mauer in kleinen Schritten mit. */
 const CORNER = 0.4363;
 
@@ -29,8 +31,8 @@ function bend(points: Point[], index: number, closed: boolean): number {
   return closed ? turn(points[last - 1]!, points[0]!, points[1]!) : 0;
 }
 
-/** Entlang der Punkte liegt das Wasser bei (dy, -dx). `room`: wie viel Land hinter einem Platz am Ufer liegt, in cm. */
-export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: (place: Point, into: Point) => number, closed = false): QuayPiece[] {
+/** Entlang der Punkte liegt das Wasser bei (dy, -dx). `room`: wie viel Land hinter einem Platz am Ufer liegt, in cm. `ends`: an welchem Ende eine Mauer ins Land zurückläuft. */
+export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: (place: Point, into: Point) => number, closed = false, ends = [false, false]): QuayPiece[] {
   const out: QuayPiece[] = [];
   const last = points.length - 1;
   if (last < 1) return out;
@@ -72,9 +74,9 @@ export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: 
     if (along > 0.6 && index % 3 === 1) put('QuayTop', x, y, kit.height, yaw, 1, 1);
     if (Math.abs(before) > CORNER) put('QuayCorner', a[0], a[1], kit.height, yaw - before * 0.5, 1, 1);
     const into: Point = [-ty, tx];
-    let free = DEPTH * 2;
+    let free = REACH * 2;
     if (room) for (const part of [0.1, 0.5, 0.9]) free = Math.min(free, room([a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part], into));
-    const deep = Math.min(DEPTH, free * 0.5 + 10);
+    const deep = free < REACH * 2 ? free * 0.5 + 10 : DEPTH;
     const rows = Math.max(1, Math.ceil(deep / kit.width - 0.25));
     const row = deep / rows;
     for (let number = 0; number < rows; number++) {
@@ -84,6 +86,16 @@ export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: 
       const shift = (right - left) * 0.5;
       put('QuayDeck', x + tx * shift + into[0] * back, y + ty * shift + into[1] * back, kit.height - 1 - (index % 4), yaw, (length + left + right) / kit.width, row / kit.width);
     }
+    const close = (at: Point, side: number) => {
+      const walls = Math.max(1, Math.floor(deep / kit.width + 0.5));
+      for (let number = 0; number < walls; number++) {
+        const back = ((number + 0.5) * deep) / walls;
+        put('QuayWall', at[0] + into[0] * back, at[1] + into[1] * back, kit.height, Math.atan2(ty * side, tx * side), deep / walls / kit.width, 1);
+      }
+      put('QuayCorner', at[0], at[1], kit.height, Math.atan2(ty * side - tx, tx * side + ty), 1, 1);
+    };
+    if (ends[0] && index === 0) close(a, -1);
+    if (ends[1] && index + 2 === nodes.length) close(b, 1);
   }
   return out;
 }

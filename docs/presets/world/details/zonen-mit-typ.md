@@ -67,7 +67,7 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 - **Baustil:** passend zur Landschaft, zum Beispiel nordisch oder mediterran.
 - **Warnung in der App:** kein Ufer in der Zone, oder von dort führt kein Wasser ins offene Meer.
 
-> Mole und Kai haben wie die Häfen der Orte noch keine Kollision. Auf einer Kaimauer trägt das Gelände, es liegt 12 cm unter dem Pflaster.
+> Mole und Kai haben wie die Häfen der Orte noch keine Kollision. Das Pflaster einer Kaimauer trägt bis an die Kante.
 
 ## Aus Blueprints
 

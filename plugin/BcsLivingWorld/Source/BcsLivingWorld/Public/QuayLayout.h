@@ -30,6 +30,9 @@ struct FShoreLine
 {
 	std::vector<FQuayPoint> Points;
 	bool bClosed = false;
+	/** The shore goes on here but the quay does not: a wall runs back into the land, otherwise one could look below the paving. */
+	bool bEndsAtStart = false;
+	bool bEndsAtEnd = false;
 };
 
 /** A part of a quay. Its front looks to +X, its upper edge lies at 0. Yaw in radians, scales along the wall and into the depth. */
@@ -47,6 +50,8 @@ struct FQuayPiece
 
 /** So far the paving reaches behind the wall. Wide enough for the slope of the terrain below, whose vertices are 9.6 m apart. */
 constexpr double QuayDepth = 1600.0;
+/** On land narrower than twice this the paving reaches all the way across, so no bare tip is left on a pier or a headland. */
+constexpr double QuayReach = 3000.0;
 /** A sharper bend than this gets a corner, everything else the wall follows in small steps. Radians. */
 constexpr double QuayCornerAngle = 0.4363;
 
@@ -103,10 +108,10 @@ inline double QuayTurn(const FQuayPoint& Before, const FQuayPoint& Here, const F
 	return std::atan2(InX * OutY - InY * OutX, InX * OutX + InY * OutY);
 }
 
-/** Leaves out points that lie closer than Tolerance to the line between their neighbors (Douglas and Peucker). */
+/** Leaves out points that lie closer than Tolerance to the line between their neighbors (Douglas and Peucker). 0 keeps all. */
 inline std::vector<FQuayPoint> StraightenShore(const std::vector<FQuayPoint>& Points, double Tolerance)
 {
-	if (Points.size() < 3)
+	if (Points.size() < 3 || Tolerance <= 0.0)
 	{
 		return Points;
 	}
@@ -252,6 +257,116 @@ inline std::vector<FShoreLine> ChainShore(const std::vector<FShorePiece>& Pieces
 	return Out;
 }
 
+using FShoreTest = std::function<bool(const FQuayPoint&)>;
+
+/**
+ * The parts of the shore that get a quay: inside the zone and on this map tile. Pieces also holds the shore of the tiles around it,
+ * so both sides of a tile border decide the same. Where the shore leaves the zone for less than Bridge, the quay goes on.
+ */
+inline std::vector<FShoreLine> CutShore(const std::vector<FShorePiece>& Pieces, double Step, double Bridge, double Tolerance, const FShoreTest& IsInside, const FShoreTest& IsHere)
+{
+	std::vector<FShoreLine> Out;
+	for (const FShoreLine& Shore : ChainShore(Pieces, 0.0))
+	{
+		struct FBit
+		{
+			FShorePiece Piece;
+			double Length = 0.0;
+			bool bInside = false;
+			bool bHere = false;
+		};
+		std::vector<FBit> Bits;
+		bool bAnyHere = false;
+		for (size_t Index = 0; Index + 1 < Shore.Points.size(); ++Index)
+		{
+			const FQuayPoint& A = Shore.Points[Index];
+			const FQuayPoint& B = Shore.Points[Index + 1];
+			const double Length = QuayWay(A, B);
+			const int Count = std::max(1, static_cast<int>(std::ceil(Length / Step)));
+			const auto At = [&](double Part) { return FQuayPoint{ A.X + (B.X - A.X) * Part, A.Y + (B.Y - A.Y) * Part }; };
+			for (int Number = 0; Number < Count; ++Number)
+			{
+				const FQuayPoint Middle = At((Number + 0.5) / Count);
+				Bits.push_back({ { At(static_cast<double>(Number) / Count), At(static_cast<double>(Number + 1) / Count) }, Length / Count, IsInside(Middle), IsHere(Middle) });
+				bAnyHere = bAnyHere || Bits.back().bHere;
+			}
+		}
+		if (!bAnyHere)
+		{
+			continue;
+		}
+		const size_t Count = Bits.size();
+		// Around a ring the first piece must not lie in the middle of a gap or of a wall
+		const auto TurnTo = [&Bits, Count](const auto& IsStart)
+		{
+			for (size_t Index = 0; Index < Count; ++Index)
+			{
+				if (IsStart(Bits[(Index + Count - 1) % Count], Bits[Index]))
+				{
+					std::rotate(Bits.begin(), Bits.begin() + static_cast<std::ptrdiff_t>(Index), Bits.end());
+					return;
+				}
+			}
+		};
+		if (Shore.bClosed)
+		{
+			TurnTo([](const FBit& Before, const FBit& Here) { return !Before.bInside && Here.bInside; });
+		}
+		for (size_t Index = 0; Index < Count;)
+		{
+			size_t End = Index;
+			double Length = 0.0;
+			while (End < Count && !Bits[End].bInside)
+			{
+				Length += Bits[End++].Length;
+			}
+			// Only between two walls
+			const bool bBetween = (Index > 0 && End < Count) || (Shore.bClosed && Bits[0].bInside);
+			for (size_t Gap = Index; bBetween && Length < Bridge && Gap < End; ++Gap)
+			{
+				Bits[Gap].bInside = true;
+			}
+			Index = std::max(End, Index + 1);
+		}
+		const auto IsWall = [](const FBit& Bit) { return Bit.bInside && Bit.bHere; };
+		if (Shore.bClosed)
+		{
+			TurnTo([&IsWall](const FBit& Before, const FBit& Here) { return !IsWall(Before) && IsWall(Here); });
+		}
+		for (size_t Index = 0; Index < Count; ++Index)
+		{
+			if (!IsWall(Bits[Index]))
+			{
+				continue;
+			}
+			const size_t First = Index;
+			std::vector<FShorePiece> Wall;
+			while (Index < Count && IsWall(Bits[Index]))
+			{
+				Wall.push_back(Bits[Index++].Piece);
+			}
+			if (Shore.bClosed && Wall.size() == Count)
+			{
+				const std::vector<FShoreLine> Ring = ChainShore(Wall, Tolerance);
+				Out.insert(Out.end(), Ring.begin(), Ring.end());
+				break;
+			}
+			FShoreLine Line;
+			Line.Points.push_back(Wall.front().A);
+			for (const FShorePiece& Piece : Wall)
+			{
+				Line.Points.push_back(Piece.B);
+			}
+			Line.Points = StraightenShore(Line.Points, Tolerance);
+			// At the border of the tile the neighbor goes on
+			Line.bEndsAtStart = (First > 0 || Shore.bClosed) && !Bits[(First + Count - 1) % Count].bInside;
+			Line.bEndsAtEnd = (Index < Count || Shore.bClosed) && !Bits[Index % Count].bInside;
+			Out.push_back(Line);
+		}
+	}
+	return Out;
+}
+
 /** How far the land reaches from a place on the shore until water comes again, at most Most. Into: direction into the land. */
 inline double LandBehind(const std::vector<FShorePiece>& Pieces, const FQuayPoint& From, const FQuayPoint& Into, double Most)
 {
@@ -373,13 +488,13 @@ inline std::vector<FQuayPiece> LayoutQuay(const FKitRules& Kit, const FShoreLine
 			Put(ESlot::QuayCorner, A.X, A.Y, Kit.Height, Yaw - Before * 0.5, 1.0, 1.0);
 		}
 		const FQuayPoint Into{ -TY, TX };
-		double Free = QuayDepth * 2.0;
+		double Free = QuayReach * 2.0;
 		for (const double Part : { 0.1, 0.5, 0.9 })
 		{
 			Free = std::min(Free, Room({ A.X + (B.X - A.X) * Part, A.Y + (B.Y - A.Y) * Part }, Into));
 		}
 		// Where water comes again behind it, the other side covers its own half
-		const double Deep = std::min(QuayDepth, Free * 0.5 + 10.0);
+		const double Deep = Free < QuayReach * 2.0 ? Free * 0.5 + 10.0 : QuayDepth;
 		const int Rows = std::max(1, static_cast<int>(std::ceil(Deep / Kit.Width - 0.25)));
 		const double Row = Deep / Rows;
 		for (int Number = 0; Number < Rows; ++Number)
@@ -392,6 +507,26 @@ inline std::vector<FQuayPiece> LayoutQuay(const FKitRules& Kit, const FShoreLine
 			const double Back = Number * Row;
 			// Paving that overlaps lies a little lower each time, otherwise it would flicker
 			Put(ESlot::QuayDeck, X + TX * Shift + Into.X * Back, Y + TY * Shift + Into.Y * Back, Kit.Height - 1.0 - Index % 4, Yaw, (Length + Left + Right) / Kit.Width, Row / Kit.Width);
+		}
+		// Where the quay ends, a wall runs back into the land as far as the paving
+		const auto Close = [&](const FQuayPoint& At, double Side)
+		{
+			const int Walls = std::max(1, static_cast<int>(std::floor(Deep / Kit.Width + 0.5)));
+			const double Long = Deep / Walls;
+			for (int Number = 0; Number < Walls; ++Number)
+			{
+				const double Back = (Number + 0.5) * Long;
+				Put(ESlot::QuayWall, At.X + Into.X * Back, At.Y + Into.Y * Back, Kit.Height, std::atan2(TY * Side, TX * Side), Long / Kit.Width, 1.0);
+			}
+			Put(ESlot::QuayCorner, At.X, At.Y, Kit.Height, std::atan2(TY * Side - TX, TX * Side + TY), 1.0, 1.0);
+		};
+		if (Line.bEndsAtStart && Index == 0)
+		{
+			Close(A, -1.0);
+		}
+		if (Line.bEndsAtEnd && Index == Count - 1)
+		{
+			Close(B, 1.0);
 		}
 	}
 	return Out;

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
+#include "CollisionQueryParams.h"
 
 class UMaterialInterface;
 
@@ -13,6 +14,7 @@ struct FBodyInstance
 class UPrimitiveComponent : public USceneComponent
 {
 public:
+	virtual class UBodySetup* GetBodySetup() { return nullptr; }
 	FBodyInstance BodyInstance;
 	static UClass* StaticClass() { return nullptr; }
 	uint8 bReceivesDecals : 1 = 1;

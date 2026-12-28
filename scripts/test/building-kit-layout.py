@@ -36,5 +36,5 @@ if len(sys.argv) > 2:
     out = []
     for number, (shore, closed) in enumerate(((layout.sample_shore(quay.width, 7), False), (ring, True), (wave, False))):
         room = (lambda place, into: abs(place[0]) * 0.5 + abs(into[1]) * 700.0) if number else None
-        out += ['{} {:.2f} {:.2f} {:.2f} {:.4f} {:.4f} {:.4f}'.format(*piece) for piece in layout.build_quay(quay, shore, number * 11, room, closed)]
+        out += ['{} {:.2f} {:.2f} {:.2f} {:.4f} {:.4f} {:.4f}'.format(*piece) for piece in layout.build_quay(quay, shore, number * 11, room, closed, (number == 2, number == 2))]
 print('\n'.join(out))

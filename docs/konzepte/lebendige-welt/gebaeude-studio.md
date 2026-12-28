@@ -6,7 +6,7 @@
 
 ![Alle Bausätze als 3D-Vorschau](bilder/studio-bibliothek.jpg)
 
-> Geprüft unter Linux, mit Blender 5.3 ohne Fenster. Unter Windows und macOS sowie mit offenem Blender-Fenster noch nicht ausprobiert.
+> Unter Windows geprüft: Bibliothek, Module in Blender 5.3 öffnen, geänderter Bausatz kommt in App und Spiel an. Unter macOS noch nicht ausprobiert.
 
 ## So läuft es
 

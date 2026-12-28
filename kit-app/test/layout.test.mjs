@@ -48,7 +48,7 @@ test.skipIf(!python)('baut dieselben Kaimauern wie Blender', () => {
   const ring = steps.map((index) => (-(index % 40) * 6.283185307179586) / 40).map((angle) => [Math.cos(angle) * 9000, Math.sin(angle) * 5000]);
   const wave = steps.map((index) => [index * 731, Math.sin(index * 0.9) * 1500]);
   const room = (place, into) => Math.abs(place[0]) * 0.5 + Math.abs(into[1]) * 700;
-  const found = [layoutQuay(quay, sampleShore(800, 7), 0), layoutQuay(quay, ring, 11, room, true), layoutQuay(quay, wave, 22, room)].flat();
+  const found = [layoutQuay(quay, sampleShore(800, 7), 0), layoutQuay(quay, ring, 11, room, true), layoutQuay(quay, wave, 22, room, false, [true, true])].flat();
   expect(found.length).toBe(wanted.length);
   found.forEach((part, index) => {
     const [name, ...numbers] = wanted[index];

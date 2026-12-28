@@ -402,6 +402,11 @@ test('Hafen: tief bis an die Kaimauer, dahinter flach, Nachbarn passen zusammen'
   const file = join(work, 'hamburg.bcsmap');
   writeFileSync(file, Buffer.concat([header, ...blobs, tail]));
 
+  // HafenCity mit der Elbphilharmonie: Kaimauern am echten Ufer, Pflaster ohne Lücken und nicht über dem Wasser
+  const middle = tileOf(53.5411, 9.9841, 15);
+  const paved = ask([[0, 0], [1, 0], [0, 1], [-1, 1]].map(([x, y]) => `paving ${W} 15 ${middle.column + x} ${middle.row + y}`), file).map((a) => a.split(' ').map(Number));
+  for (const [good, open, over] of paved) assert.ok(good > 10000 && open < good * 0.005 && over < 20, `${good} gepflastert, ${open} offen, ${over} über Wasser`);
+
   // Waltershofer Hafen, Köhlbrand, Landungsbrücken, Norderelbe
   for (const [lat, lon] of [[53.535, 9.905], [53.52, 9.939], [53.5445, 9.967], [53.535, 10.02]]) {
     const t = tileOf(lat, lon, 16);

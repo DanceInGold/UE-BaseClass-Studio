@@ -108,7 +108,7 @@ static void PrintQuays()
 	{
 		Kit.Modules[static_cast<size_t>(Slot)] = { std::string(SlotName(static_cast<ESlot>(Slot))) + "_A", std::string(SlotName(static_cast<ESlot>(Slot))) + "_B" };
 	}
-	std::vector<FShoreLine> Lines = { SampleShore(Kit.Width, 7), { {}, true }, { {}, false } };
+	std::vector<FShoreLine> Lines = { SampleShore(Kit.Width, 7), { {}, true }, { {}, false, true, true } };
 	for (int Index = 0; Index <= 40; ++Index)
 	{
 		const double Angle = -(Index % 40) * 6.283185307179586 / 40.0;
@@ -236,6 +236,20 @@ static double WayTo(const std::vector<FQuayPoint>& Line, double X, double Y)
 	return Best;
 }
 
+static bool IsPaved(const std::vector<FQuayPiece>& Parts, double Width, double X, double Y)
+{
+	for (const FQuayPiece& Part : Parts)
+	{
+		const double C = std::cos(Part.Yaw), S = std::sin(Part.Yaw), DX = X - Part.X, DY = Y - Part.Y;
+		const double Front = DX * C + DY * S, Side = DY * C - DX * S;
+		if (Part.Slot == ESlot::QuayDeck && Front <= 1.0 && Front >= -Part.Depth * Width - 1.0 && std::fabs(Side) <= Part.Along * Width * 0.5 + 1.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 static void CheckQuays()
 {
 	// Eine Insel von 60 x 24 m in Stücken, die durcheinander liegen: Wasser liegt außen, links herum gehört das Land hin
@@ -286,15 +300,39 @@ static void CheckQuays()
 	for (int Index = 0; Index < 400; ++Index)
 	{
 		const double X = -Hash01(Index, 1, 3) * 1590.0, Y = 4000.0 + Hash01(Index, 2, 3) * 1590.0;
-		bool bCovered = false;
-		for (const FQuayPiece& Part : Around)
-		{
-			const double C = std::cos(Part.Yaw), S = std::sin(Part.Yaw), DX = X - Part.X, DY = Y - Part.Y;
-			const double Front = DX * C + DY * S, Side = DY * C - DX * S;
-			bCovered = bCovered || (Part.Slot == ESlot::QuayDeck && Front <= 1.0 && Front >= -Part.Depth * Kit.Width - 1.0 && std::fabs(Side) <= Part.Along * Kit.Width * 0.5 + 1.0);
-		}
-		Check(bCovered, "Pflaster in der Bucht");
+		Check(IsPaved(Around, Kit.Width, X, Y), "Pflaster in der Bucht");
 	}
+
+	// Eine Landzunge, 50 m breit: ganz gepflastert, nichts über dem Wasser
+	const std::vector<FShorePiece> Pier = { { { -20000.0, 0.0 }, { 0.0, 0.0 } }, { { 0.0, 0.0 }, { 0.0, 5000.0 } }, { { 0.0, 5000.0 }, { -20000.0, 5000.0 } } };
+	const auto Wet = [&Pier](const FQuayPoint& From, const FQuayPoint& Into) { return LandBehind(Pier, From, Into, QuayReach * 2.0); };
+	const std::vector<FQuayPiece> Full = LayoutQuay(Kit, ChainShore(Pier, 50.0)[0], 0, Wet);
+	for (int Index = 0; Index < 400; ++Index)
+	{
+		Check(IsPaved(Full, Kit.Width, -Hash01(Index, 3, 3) * 15000.0, Hash01(Index, 4, 3) * 5000.0), "schmales Land ist ganz gepflastert");
+	}
+
+	// Am Rand der Zone läuft die Mauer ins Land zurück, kurze Lücken überbrückt sie, an der Grenze zweier Kacheln geht sie einfach weiter
+	const std::vector<FShorePiece> Long = { { { 0.0, 0.0 }, { 0.0, 30000.0 } }, { { 0.0, 30000.0 }, { 0.0, 60000.0 } } };
+	const auto Zone = [](const FQuayPoint& P) { return P.Y > 10000.0 && P.Y < 50000.0 && std::fabs(P.Y - 20000.0) > 1500.0 && std::fabs(P.Y - 40000.0) > 3000.0; };
+	const std::vector<FShoreLine> Left = CutShore(Long, 800.0, 4000.0, 50.0, Zone, [](const FQuayPoint& P) { return P.Y < 30000.0; });
+	const std::vector<FShoreLine> Right = CutShore(Long, 800.0, 4000.0, 50.0, Zone, [](const FQuayPoint& P) { return P.Y >= 30000.0; });
+	Check(Left.size() == 1 && Left[0].bEndsAtStart && !Left[0].bEndsAtEnd && std::fabs(Left[0].Points.back().Y - 30000.0) < 1.0, "überbrückt die kurze Lücke und geht an der Kachelgrenze weiter", static_cast<double>(Left.size()));
+	Check(Right.size() == 2 && !Right[0].bEndsAtStart && Right[0].bEndsAtEnd && Right[1].bEndsAtStart && Right[1].bEndsAtEnd, "lange Lücke bleibt offen und bekommt Enden", static_cast<double>(Right.size()));
+	double Back = 0.0;
+	for (const FQuayPiece& Part : LayoutQuay(Kit, Left[0], 0, [](const FQuayPoint&, const FQuayPoint&) { return 1e9; }))
+	{
+		const bool bSide = (Part.Slot == ESlot::QuayWall || Part.Slot == ESlot::QuayWallB) && std::fabs(Part.X) > 1.0;
+		Back += bSide ? Part.Along * Kit.Width : 0.0;
+		Check(!bSide || (std::fabs(Part.Y - Left[0].Points.front().Y) < 1.0 && std::sin(Part.Yaw) < -0.99 && Part.X < 0.0), "Seitenmauer steht am Ende und zeigt nach außen", Part.Y);
+	}
+	Check(std::fabs(Back - QuayDepth) < 1.0, "Seitenmauer so lang wie das Pflaster tief ist", Back);
+	// Rund um eine Insel, von der nur ein Teil in der Zone liegt, und eine, die ganz darin liegt
+	const auto All = [](const FQuayPoint&) { return true; };
+	const std::vector<FShoreLine> Part = CutShore(Pieces, 800.0, 100.0, 40.0, [](const FQuayPoint& P) { return P.Y < 3000.0; }, All);
+	Check(Part.size() == 1 && !Part[0].bClosed && Part[0].bEndsAtStart && Part[0].bEndsAtEnd, "halbe Insel ist ein Stück mit zwei Enden", static_cast<double>(Part.size()));
+	const std::vector<FShoreLine> Whole = CutShore(Pieces, 800.0, 100.0, 40.0, All, All);
+	Check(Whole.size() == 1 && Whole[0].bClosed && Whole[0].Points.size() == 5, "ganze Insel bleibt ein Ring", static_cast<double>(Whole.size()));
 
 	// Eigene Bausätze: Region und Anteil entscheiden, Häuser zählen nicht
 	std::vector<FKitRules> Kits = { MakeKit("Haus", false), Kit };
