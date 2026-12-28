@@ -12,7 +12,7 @@ SIZES = {1: 'CMOT_FLOAT1', 2: 'CMOT_FLOAT2', 3: 'CMOT_FLOAT3', 4: 'CMOT_FLOAT4'}
 
 
 class Pin(object):
-    """Output of a node and how many numbers it carries ('t2', 't3' for textures)."""
+    """Output of a node and how many numbers it carries ('t2', 't3', 't2a' for textures)."""
 
     def __init__(self, node, output='', size=1):
         self.node, self.output, self.size = node, output, size
@@ -122,12 +122,12 @@ class Graph(object):
             return Pin(node, '', 't3' if volume else 't2')
         return self.once(name, make)
 
-    def texture_parameter(self, name, default):
+    def texture_parameter(self, name, default, size='t2', sampler=None):
         def make():
             node = self.node('TextureObjectParameter', parameter_name=name)
             self.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset('{}/{}'.format(self.textures, default)))
-            self.setp(node, 'sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-            return Pin(node, '', 't2')
+            self.setp(node, 'sampler_type', sampler or unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+            return Pin(node, '', size)
         return self.once(name, make)
 
     def data(self, count, pixel):
@@ -172,6 +172,20 @@ class Graph(object):
             self.wire(Pin(minus, '', 3), small, ['Input', ''])
             return Pin(small, '', 3)
         return self.once('near' + kind, make)
+
+    def repeating(self, size):
+        """Place in the world in a pattern that repeats after size cm, so that large numbers of the world never reach the shader code."""
+        def make():
+            world = self.node('WorldPosition')
+            self.setp(world, 'world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+            divide = self.node('Divide', const_b=size)
+            self.wire(Pin(world, '', 3), divide, 'A')
+            part = self.node('Frac')
+            self.wire(Pin(divide, '', 3), part, ['', 'Input'])
+            whole = self.node('Multiply', const_b=size)
+            self.wire(Pin(part, '', 3), whole, 'A')
+            return Pin(whole, '', 3)
+        return self.once('repeating%g' % size, make)
 
     def surface(self):
         """Place on the surface before the waves move it."""
@@ -236,10 +250,20 @@ def _model_inputs(g):
 
 
 def _house(g, files, data, more=()):
+    more, replace = list(more), {}
+    # The other way does without own textures, houses matter more
+    if g.variant == 0:
+        with open(os.path.join(HLSL, 'surface.hlsl'), 'r', encoding='utf-8') as file:
+            replace['//SURFACE'] = file.read().replace('\r\n', '\n')
+        color = _enum('MaterialSamplerType', 'SAMPLERTYPE_COLOR')
+        more += [
+            ('World', g.repeating(100000.0)), ('SurfaceColor', g.texture_parameter('SurfaceColor', 'TA_LW_SurfaceColor', 't2a', color)),
+            ('SurfaceDetail', g.texture_parameter('SurfaceDetail', 'TA_LW_SurfaceDetail', 't2a')), ('SurfaceList', g.texture_parameter('SurfaceList', 'TL_LW_SurfaceList')), ('OwnTextures', g.scalar('OwnTextures', 1.0)),
+        ]
     made = g.custom(files, _model_inputs(g) + [
         ('Data', data), ('VertexNormal', g.simple('VertexNormalWS', 3)), ('Depth', g.simple('PixelDepth', 1)),
         ('Wetness', g.scalar('Wetness')), ('Snow', g.scalar('SnowCover')), ('Night', g.scalar('Night')), ('Awake', g.scalar('Awake', 0.5)), ('SunLight', g.scalar('SunLight', 10.0)),
-    ] + list(more), 3, [('Rough', 1), ('Metal', 1), ('Glow', 3), ('WorldNormal', 3), ('Shade', 1)])
+    ] + list(more), 3, [('Rough', 1), ('Metal', 1), ('Glow', 3), ('WorldNormal', 3), ('Shade', 1)], replace=replace)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Rough'], 'MP_ROUGHNESS')
     g.out(made['Metal'], 'MP_METALLIC')
@@ -256,7 +280,7 @@ def building(g):
 def city(g):
     """Real houses: many in one mesh, so house, light and wear come as the color of the corners instead of custom data."""
     g.settings(tangent_space_normal=False)
-    _house(g, ['facade', 'building'], Pin(g.node('VertexColor'), '', 3), [('Panel', g.uv(3))])
+    _house(g, ['facade', 'building'], Pin(g.node('VertexColor'), '', 3), [('Panel', g.uv(3)), ('Place', Pin(g.node('VertexColor'), 'A', 1))])
 
 
 def module(g):

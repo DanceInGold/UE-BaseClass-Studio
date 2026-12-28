@@ -1,5 +1,5 @@
-// Houses, harbour and boats. Everything is calculated from the kind of the surface, no texture is needed.
-// In: Uv, Info (kind, weight), Part (random, shade), Data (house, light, wear), VertexNormal, Depth (cm), Wetness, Snow, Night, Awake, SunLight
+// Houses, harbour and boats. Everything is calculated from the kind of the surface, no texture is needed. Own ones go in front, see surface.hlsl.
+// In: Uv, Info (kind, weight), Part (random, shade), Data (house, light, region + wear), VertexNormal, Depth (cm), Wetness, Snow, Night, Awake, SunLight
 // Out: base color, Rough, Metal, Glow, WorldNormal, Shade
 struct FWall
 {
@@ -44,7 +44,8 @@ FWall Wall;
 Wall.Lw = Lw;
 int Kind = (int)round(Info.x);
 Wall.Kind = Kind;
-float House = Data.x, Light = Data.y, Wear = Data.z;
+// Before the comma the region: 0 is none, for boats and everything else that moves
+float House = Data.x, Light = Data.y, Region = floor(Data.z), Wear = frac(Data.z);
 float3 N = normalize(VertexNormal);
 float3 Along = abs(N.z) > 0.97 ? float3(1, 0, 0) : normalize(cross(float3(0, 0, 1), N));
 float3 Upward = cross(N, Along);
@@ -119,6 +120,7 @@ else if (Kind == 15)
 }
 else if (Kind == 21) { Color = float3(0.8, 0.6, 0.4); Emit = float3(1.0, 0.55, 0.22) * Night * 5.0; }
 
+//SURFACE
 bool bClean = Kind == 5 || Kind == 14 || Kind == 15 || Kind == 21;
 if (!bClean)
 {

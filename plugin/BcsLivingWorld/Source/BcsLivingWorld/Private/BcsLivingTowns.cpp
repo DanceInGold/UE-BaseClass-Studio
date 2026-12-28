@@ -14,6 +14,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2DArray.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -913,7 +914,7 @@ void UBcsLivingTowns::PrepareSpawn(FBcsTown& Town)
 	for (const BcsLiving::FPart& Part : Town.Result->Parts)
 	{
 		Town.Transforms[Part.Name].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Part.Yaw), 0.0), FVector(Part.X - Town.Input.X, Part.Y - Town.Input.Y, Part.Z), FVector(Part.Scale, Part.Scale * Part.ScaleY, Part.Scale * Part.ScaleZ));
-		Town.Data[Part.Name].Append({ Part.House, Part.Light, Part.Wear });
+		Town.Data[Part.Name].Append({ Part.House, Part.Light, BcsLiving::PackRegion(Town.Input.Style, Part.Wear) });
 	}
 	Town.Cursor = 0;
 	Town.Stage = FBcsTown::EStage::Spawn;
@@ -1255,6 +1256,36 @@ void UBcsLivingTowns::LogTowns() const
 #endif
 }
 
+void UBcsLivingTowns::ShowOwnTextures(bool bShow)
+{
+	for (UMaterialInstanceDynamic* Material : { BuildingMaterial.Get(), CityMaterial.Get() })
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("OwnTextures"), bShow ? 1.f : 0.f);
+		}
+	}
+}
+
+void UBcsLivingTowns::LogOwnTextures() const
+{
+#if !UE_BUILD_SHIPPING
+	const UTexture2DArray* Sets = BuildingMaterial ? Cast<UTexture2DArray>(BuildingMaterial->K2_GetTextureParameterValue(TEXT("SurfaceColor"))) : nullptr;
+	if (!Sets)
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("M_LW_Building knows no own textures, it was built in the simple way. The log of the editor start says why."));
+		return;
+	}
+	if (Sets->GetSizeX() < 8)
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("No own textures. They belong into BuildingKits/Textures of the project, the menu Tools of the editor opens the folder."));
+		return;
+	}
+	const bool bShown = BuildingMaterial->K2_GetScalarParameterValue(TEXT("OwnTextures")) > 0.5f;
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("Own textures: %d sets with %d pixels, %s. The log of the editor start has their names."), Sets->GetArraySize(), Sets->GetSizeX(), bShown ? TEXT("shown") : TEXT("switched off"));
+#endif
+}
+
 void UBcsLivingTowns::LogParts() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1386,6 +1417,19 @@ static FAutoConsoleCommandWithWorldAndArgs TownsKitsCommand(TEXT("bcs.Towns.Kits
 			{
 				Kit->LogKit();
 			}
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsTexturesCommand(TEXT("bcs.Towns.Textures"), TEXT("Own textures of the houses from BuildingKits/Textures: writes to the log how many there are. 0 shows the calculated surfaces instead, 1 the own ones again. [0 or 1] [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 1, World, [&Args](UBcsLivingTowns& System)
+		{
+			if (Args.Num() > 0)
+			{
+				System.ShowOwnTextures(FCString::Atoi(*Args[0]) != 0);
+			}
+			System.LogOwnTextures();
 		});
 	}));
 

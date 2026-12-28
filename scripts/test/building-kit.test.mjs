@@ -83,6 +83,22 @@ test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Üb
   assert.match(stdout, /BCS_OK/, stderr);
 });
 
+test('Eigene Texturen: Oberfläche und Region aus den Ordnern, die Liste für das Material findet die richtigen', (t) => {
+  if (!python3) return t.skip('kein Python');
+  const script = join(here, 'house-textures.py');
+  const run = (...more) => spawnSync(python3, [script, python, join(work, 'textures'), ...more], { encoding: 'utf8' });
+  const { stdout, stderr } = run();
+  assert.match(stdout, /BCS_OK/, stderr);
+  const { surfaces, regions, width, listed } = JSON.parse(run('names').stdout);
+  // Dieselben Nummern wie im Material, dieselben Regionen wie in Blender (ohne den Stil Modern) in der Reihenfolge des Spiels
+  const kinds = new Set(Object.values(KIND));
+  for (const [name, kind] of Object.entries(surfaces)) assert.ok(kinds.has(kind), name);
+  assert.deepEqual(regions, rules.regions.slice(0, 8).map((r) => r.label));
+  const shader = readFileSync(join(python, 'hlsl', 'surface.hlsl'), 'utf8');
+  assert.ok(shader.includes(`int3(Pick % ${width}, ${listed} + Pick / ${width}, 0)`) && shader.includes(`int3(Set, ${listed - 1}, 0)`));
+  assert.match(readFileSync(join(python, 'hlsl', 'building.hlsl'), 'utf8'), /\n\/\/SURFACE\n/);
+});
+
 test('pnpm blender: findet Blender unter Windows und macOS, das Plugin ist vollständig', () => {
   assert.deepEqual(newestFirst(['Blender 4.2', 'Blender 5.1', 'Blender 4.10']), ['Blender 5.1', 'Blender 4.10', 'Blender 4.2']);
   const folder = join(work, 'Programme');

@@ -35,7 +35,7 @@ namespace BcsLivingCityParts
 	constexpr int32 MostWork = 3;
 	constexpr int32 PartsPerStep = 4000;
 
-	void AddShell(FBcsCityPlan& Plan, const BcsLiving::FShell& Shell, int32 Kit)
+	void AddShell(FBcsCityPlan& Plan, const BcsLiving::FShell& Shell, int32 Kit, int32 Style)
 	{
 		if (Shell.Triangles.empty())
 		{
@@ -59,7 +59,7 @@ namespace BcsLivingCityParts
 			Mesh.Info.Emplace(Shell.Info[Index][0], Shell.Info[Index][1]);
 			Mesh.Part.Emplace(Shell.Part[Index][0], Shell.Part[Index][1]);
 			Mesh.Panel.Emplace(Shell.Panel[Index][0], Shell.Panel[Index][1]);
-			Mesh.Data.Emplace(Shell.Data[Index][0], Shell.Data[Index][1], Shell.Data[Index][2], 1.f);
+			Mesh.Data.Emplace(Shell.Data[Index][0], Shell.Data[Index][1], Shell.Data[Index][2], static_cast<float>(Style + 1) / 255.f);
 		}
 		Mesh.Triangles.Append(Shell.Triangles.data(), static_cast<int32>(Shell.Triangles.size()));
 	}
@@ -70,10 +70,10 @@ namespace BcsLivingCityParts
 		const TSharedPtr<FBcsCityPlan> Plan = MakeShared<FBcsCityPlan>();
 		Plan->Houses = Houses;
 		Plan->Real = BcsLiving::FRealBuilder(Input).Build();
-		AddShell(*Plan, Plan->Real.Shell, -1);
+		AddShell(*Plan, Plan->Real.Shell, -1, Input.Style);
 		for (size_t Kit = 0; Kit < Plan->Real.Roofs.size(); ++Kit)
 		{
-			AddShell(*Plan, Plan->Real.Roofs[Kit], static_cast<int32>(Kit));
+			AddShell(*Plan, Plan->Real.Roofs[Kit], static_cast<int32>(Kit), Input.Style);
 		}
 		BcsLiving::FTownPlan& Modules = Plan->Real.Modules;
 		Plan->Transforms.SetNum(static_cast<int32>(Modules.Names.size()));
@@ -81,7 +81,7 @@ namespace BcsLivingCityParts
 		for (const BcsLiving::FPart& Part : Modules.Parts)
 		{
 			Plan->Transforms[Part.Name].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Part.Yaw), 0.0), FVector(Part.X - Input.X, Part.Y - Input.Y, Part.Z), FVector(Part.Scale, Part.Scale * Part.ScaleY, Part.Scale * Part.ScaleZ));
-			Plan->Data[Part.Name].Append({ Part.House, Part.Light, Part.Wear });
+			Plan->Data[Part.Name].Append({ Part.House, Part.Light, BcsLiving::PackRegion(Input.Style, Part.Wear) });
 		}
 		// Only what is asked for later stays
 		Plan->Real.Shell = BcsLiving::FShell();
@@ -815,7 +815,7 @@ void UBcsLivingTowns::ShowCityTile(FBcsCityTile& Tile)
 		const FBoxSphereBounds Bounds = Own->Mesh->GetBounds();
 		const FVector Center = Own->bCenter ? Turn.Quaternion().RotateVector(FVector(Bounds.Origin.X, Bounds.Origin.Y, Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale) : FVector::ZeroVector;
 		const TArray<FTransform> Where = { FTransform(Turn, FVector(Placed.X - Tile.Corner.X, Placed.Y - Tile.Corner.Y, Placed.Z) + Own->Offset - Center, FVector(Scale)) };
-		const TArray<float> Data = { static_cast<float>(BcsLiving::Hash01(Placed.Index, Tile.Index, 61)), 0.5f, 0.4f };
+		const TArray<float> Data = { static_cast<float>(BcsLiving::Hash01(Placed.Index, Tile.Index, 61)), 0.5f, BcsLiving::PackRegion(Tile.City->Area.Style, 0.4f) };
 		if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(FString(), BuildingMaterial, Tile.Corner, Where, &Data, 3, nullptr, Own->Mesh))
 		{
 			Mesh->RegisterComponent();

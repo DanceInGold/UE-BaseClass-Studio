@@ -424,6 +424,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
 	void LogParts() const;
 
+	/** Whether surfaces use the own textures from BuildingKits/Textures. Without them every surface is calculated. */
+	UFUNCTION(BlueprintCallable, Category = "BCS|Living World|Towns")
+	void ShowOwnTextures(bool bShow);
+
+	/** Writes to the log how many sets of own textures the houses can pick from. */
+	UFUNCTION(BlueprintCallable, Category = "BCS|Living World|Debug")
+	void LogOwnTextures() const;
+
 	virtual void ApplySwitch() override;
 	virtual TConstArrayView<FBcsLivingSetting> GetSettings() const override;
 	virtual FString GetSystemLabel() const override;

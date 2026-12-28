@@ -7,6 +7,6 @@ public class BcsLivingWorldEditor : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "Json", "MeshDescription", "Projects", "StaticMeshDescription", "UnrealEd" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "ImageCore", "Json", "MeshDescription", "Projects", "StaticMeshDescription", "UnrealEd" });
 	}
 }

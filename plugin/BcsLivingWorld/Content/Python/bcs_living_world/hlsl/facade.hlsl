@@ -1,5 +1,6 @@
 // Windows on the walls of real houses far away, drawn before building.hlsl looks at the kind of the surface.
-// In: Panel (modules along the wall, floors down from the eaves). Info.x is the wall, with 32 more for narrow and 64 more for wide windows
+// In: Panel (modules along the wall, floors down from the eaves), Place (region out of 255). Info.x is the wall, with 32 more for narrow and 64 more for wide windows
+Data.z = clamp(Data.z, 0.01, 0.99) + round(Place * 255.0);
 float Front = floor(Info.x / 32.0 + 0.02);
 Info.x -= Front * 32.0;
 if (Front > 0.5)

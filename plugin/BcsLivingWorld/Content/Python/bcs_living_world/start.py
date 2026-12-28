@@ -1,16 +1,17 @@
 """Waits until the editor is ready, then builds what is new. Adds the entry to the Tools menu."""
 import unreal
 
-from . import build, kits, watch
+from . import build, kits, textures, watch
 
 _handle = None
 _ticks = 0
 _watch = None
 _kits = None
+_textures = None
 
 
 def _tick(_delta):
-    global _handle, _ticks, _watch, _kits
+    global _handle, _ticks, _watch, _kits, _textures
     _ticks += 1
     if _ticks < 20 or unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
         return
@@ -24,11 +25,14 @@ def _tick(_delta):
         unreal.log_warning('BCS Living World: does not watch the log ({})'.format(error))
     try:
         build.run(force=False)
+        textures.run()
     except Exception as error:
         unreal.log_error('BCS Living World: {}'.format(error))
     # After the build, because the kits need its materials
     _kits = kits.Watch()
     unreal.register_slate_post_tick_callback(_look_for_kits)
+    _textures = textures.Watch(kits.playing)
+    unreal.register_slate_post_tick_callback(_look_for_textures)
 
 
 def _look_for_kits(delta):
@@ -40,6 +44,17 @@ def _look_for_kits(delta):
     except Exception as error:
         _kits = None
         unreal.log_warning('BCS building kits: does not look for new kits any more ({})'.format(error))
+
+
+def _look_for_textures(delta):
+    global _textures
+    if not _textures:
+        return
+    try:
+        _textures.tick(delta)
+    except Exception as error:
+        _textures = None
+        unreal.log_warning('BCS house textures: does not look for new ones any more ({})'.format(error))
 
 
 def _look(delta):
@@ -74,6 +89,11 @@ def _menu():
     again.set_tool_tip('Liest alle Bausätze im Ordner BuildingKits des Projekts noch einmal ein. Neue kommen sonst von allein.')
     again.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, '', 'from bcs_living_world import kits; kits.run(force=True)')
     tools.add_menu_entry('BcsLivingWorld', again)
+    own = unreal.ToolMenuEntry(name='BcsHouseTextures', type=unreal.MultiBlockType.MENU_ENTRY)
+    own.set_label('Eigene Texturen für Häuser')
+    own.set_tool_tip('Öffnet den Ordner mit einem Unterordner je Oberfläche. Was du dort ablegst, benutzen die Häuser von allein, auf Wunsch nur in einer Region.')
+    own.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, '', 'from bcs_living_world import textures; textures.open_folder()')
+    tools.add_menu_entry('BcsLivingWorld', own)
     menus.refresh_all_widgets()
 
 

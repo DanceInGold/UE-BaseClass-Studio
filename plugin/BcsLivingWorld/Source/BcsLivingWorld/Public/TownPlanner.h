@@ -36,6 +36,11 @@ inline const char* StyleName(int Style)
 	return Names[std::max(0, std::min(Style, static_cast<int>(EStyle::Count) - 1))];
 }
 /** Height of a floor in cm, the same numbers as in scripts/living-world/buildings.mjs. */
+/** Region and wear in one number, the way hlsl/building.hlsl takes them apart: the region counts from 1, 0 is for things without one. */
+inline float PackRegion(int Style, float Wear)
+{
+	return static_cast<float>(std::max(0, std::min(Style, 8)) + 1) + std::max(0.01f, std::min(Wear, 0.99f));
+}
 inline double StyleHeight(int Style)
 {
 	static const double Heights[] = { 310.0, 300.0, 320.0, 290.0, 300.0, 330.0, 290.0, 300.0, 320.0 };

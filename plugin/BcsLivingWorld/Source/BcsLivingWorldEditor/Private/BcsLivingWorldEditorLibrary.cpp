@@ -8,7 +8,10 @@
 #include "Engine/StaticMeshSourceData.h"
 #endif
 #include "Engine/Texture2D.h"
+#include "Engine/Texture2DArray.h"
 #include "Engine/VolumeTexture.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "Interfaces/IPluginManager.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
@@ -146,6 +149,43 @@ namespace BcsLivingEditor
 		T* Created = NewObject<T>(Package, FName(*Name), RF_Public | RF_Standalone);
 		FAssetRegistryModule::AssetCreated(Created);
 		return Created;
+	}
+
+	/** One map of a set as Size x Size pixels, the numbers as they are in the file. False if the file can not be read. */
+	static bool ReadMap(const FString& Path, int32 Size, FImage& Out)
+	{
+		FImage Now;
+		if (!FImageUtils::LoadImage(*Path, Now) || Now.SizeX < 1 || Now.SizeY < 1)
+		{
+			return false;
+		}
+		// Linear on both sides means that no number changes, neither of a color nor of a normal
+		Now.GammaSpace = EGammaSpace::Linear;
+		while (Now.SizeX >= Size * 2 && Now.SizeY >= Size * 2)
+		{
+			// Half by half, so that every pixel counts
+			FImage Half;
+			Now.ResizeTo(Half, Now.SizeX / 2, Now.SizeY / 2, ERawImageFormat::BGRA8, EGammaSpace::Linear);
+			Now = MoveTemp(Half);
+		}
+		Now.ResizeTo(Out, Size, Size, ERawImageFormat::BGRA8, EGammaSpace::Linear);
+		return Out.RawData.Num() == static_cast<int64>(Size) * Size * 4;
+	}
+
+	static UTexture2DArray* FillArray(const FString& Folder, const FString& Name, int32 Size, int32 Slices, const TArray64<uint8>& Pixels, bool bColor)
+	{
+		UTexture2DArray* Texture = FindOrCreate<UTexture2DArray>(Folder, Name);
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(Size, Size, Slices, 1, TSF_BGRA8, Pixels.GetData());
+		Texture->SRGB = bColor;
+		Texture->CompressionSettings = bColor ? TC_Default : TC_BC7;
+		Texture->MipGenSettings = TMGS_SimpleAverage;
+		Texture->LODGroup = TEXTUREGROUP_World;
+		Texture->AddressX = TA_Wrap;
+		Texture->AddressY = TA_Wrap;
+		Texture->PostEditChange();
+		Texture->MarkPackageDirty();
+		return Texture;
 	}
 
 	/** Triangles in a row that share a material. */
@@ -442,6 +482,106 @@ TArray<FString> UBcsLivingWorldEditorLibrary::BuildTextures(const TArray<FString
 		Result.Add(Texture->GetPathName());
 	}
 	return Result;
+}
+
+TArray<FString> UBcsLivingWorldEditorLibrary::BuildSurfaceTextures(const TArray<FString>& Colors, const TArray<FString>& Normals, const TArray<FString>& Roughness, const TArray<FString>& Metallic, const TArray<bool>& NormalsUp, int32 Size, const FString& Folder, const FString& ColorName, const FString& DetailName)
+{
+	TArray<FString> Broken;
+	const int32 Sets = Colors.Num();
+	if (Normals.Num() != Sets || Roughness.Num() != Sets || Metallic.Num() != Sets || NormalsUp.Num() != Sets)
+	{
+		UE_LOG(LogBcsLivingWorldEditor, Error, TEXT("Surface textures: every set needs an entry in all lists."));
+		return Colors;
+	}
+	// Without sets a small empty slice, so that the materials have something to hold on to
+	const int32 Slices = FMath::Max(1, Sets);
+	const int32 Side = Sets > 0 ? FMath::RoundUpToPowerOfTwo(FMath::Clamp(Size, 64, 4096)) : 4;
+	const int64 SliceBytes = static_cast<int64>(Side) * Side * 4;
+	TArray64<uint8> Color;
+	TArray64<uint8> Detail;
+	Color.Init(128, SliceBytes * Slices);
+	Detail.SetNumUninitialized(SliceBytes * Slices);
+	for (int32 Set = 0; Set < Slices; ++Set)
+	{
+		uint8* ColorTo = Color.GetData() + SliceBytes * Set;
+		uint8* DetailTo = Detail.GetData() + SliceBytes * Set;
+		for (int64 At = 0; At < SliceBytes; At += 4)
+		{
+			// Blue roughness, green and red the normal, alpha metallic
+			DetailTo[At] = 204;
+			DetailTo[At + 1] = 128;
+			DetailTo[At + 2] = 128;
+			DetailTo[At + 3] = 0;
+		}
+		if (Sets == 0)
+		{
+			break;
+		}
+		const auto Read = [&Broken, Side](const FString& Path, FImage& Out)
+		{
+			if (Path.IsEmpty())
+			{
+				return false;
+			}
+			if (!BcsLivingEditor::ReadMap(Path, Side, Out))
+			{
+				Broken.Add(Path);
+				return false;
+			}
+			return true;
+		};
+		FImage Map;
+		if (Read(Colors[Set], Map))
+		{
+			FMemory::Memcpy(ColorTo, Map.RawData.GetData(), SliceBytes);
+		}
+		if (Read(Normals[Set], Map))
+		{
+			for (int64 At = 0; At < SliceBytes; At += 4)
+			{
+				const uint8 Green = Map.RawData[At + 1];
+				DetailTo[At + 1] = NormalsUp[Set] ? static_cast<uint8>(255 - Green) : Green;
+				DetailTo[At + 2] = Map.RawData[At + 2];
+			}
+		}
+		if (Read(Roughness[Set], Map))
+		{
+			for (int64 At = 0; At < SliceBytes; At += 4)
+			{
+				DetailTo[At] = Map.RawData[At + 2];
+			}
+		}
+		if (Read(Metallic[Set], Map))
+		{
+			for (int64 At = 0; At < SliceBytes; At += 4)
+			{
+				DetailTo[At + 3] = Map.RawData[At + 2];
+			}
+		}
+	}
+	BcsLivingEditor::FillArray(Folder, ColorName, Side, Slices, Color, true);
+	BcsLivingEditor::FillArray(Folder, DetailName, Side, Slices, Detail, false);
+	return Broken;
+}
+
+bool UBcsLivingWorldEditorLibrary::BuildSurfaceList(const TArray<uint8>& Pixels, int32 Width, int32 Height, const FString& Folder, const FString& Name)
+{
+	if (Width < 1 || Height < 1 || Pixels.Num() != Width * Height * 4)
+	{
+		return false;
+	}
+	UTexture2D* Texture = BcsLivingEditor::FindOrCreate<UTexture2D>(Folder, Name);
+	Texture->PreEditChange(nullptr);
+	Texture->Source.Init(Width, Height, 1, 1, TSF_BGRA8, Pixels.GetData());
+	Texture->SRGB = false;
+	Texture->CompressionSettings = TC_VectorDisplacementmap;
+	Texture->MipGenSettings = TMGS_NoMipmaps;
+	Texture->Filter = TF_Nearest;
+	Texture->LODGroup = TEXTUREGROUP_World;
+	Texture->NeverStream = true;
+	Texture->PostEditChange();
+	Texture->MarkPackageDirty();
+	return true;
 }
 
 void UBcsLivingWorldEditorLibrary::Finish()
