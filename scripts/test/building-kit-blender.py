@@ -206,7 +206,7 @@ expect(material['name'] == own['name'] and abs(material['roughness'] - own['roug
 expect(open(os.path.join(kit_folder, 'textures', material['textures']['color']), 'rb').read() == picture, 'the texture comes back unchanged')
 builtin = [key for key in choices if key.startswith('BUILTIN:')]
 if os.environ.get('BCS_BUILTIN'):
-    expect(len(builtin) == 9, 'all regions are on the list')
+    expect(sorted(builtin) == sorted('BUILTIN:' + name for name in os.listdir(library.BUILTIN)), 'all regions and kinds of buildings are on the list')
 for key in builtin:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.bcs.open_kit(kit=key, project=project)
@@ -218,6 +218,8 @@ for key in builtin:
     before = triangles(os.path.join(library.folder_of(project, key), 'modules.bin'))
     assert bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}
     after = triangles(os.path.join(project, 'BuildingKits', collection.name, 'modules.bin'))
+    sides = [json.load(open(os.path.join(folder, 'kit.json'), encoding='utf-8')) for folder in (library.folder_of(project, key), os.path.join(project, 'BuildingKits', collection.name))]
+    assert all(sides[0][what] == sides[1][what] for what in ('regions', 'kinds')), (key, [(side['regions'], side['kinds']) for side in sides])
     for name in before:
         # Blender may cut a face the other way, so not the triangles count but their corners and the area
         for slot in {face[0] for face in before[name]}:
