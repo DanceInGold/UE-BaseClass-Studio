@@ -1,10 +1,10 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 1,
+  "version": 2,
   "id": "sp_zone",
   "label": "Spawner: Auslöser Zone",
-  "beschreibung": "Startet, wenn das Schiff des Spielers eine Zone der Weltkarte betritt, und hört beim Verlassen auf. Wählbar nach Seite (feindlich, freundlich, neutral) oder nach einzelnen Zonen. Auf Wunsch erscheinen Actors nur innerhalb der Zone. Wechselt eine Zone im Spiel die Seite, reagiert der Spawner sofort.",
+  "beschreibung": "Startet, wenn das Schiff des Spielers eine Zone der Weltkarte betritt, und hört beim Verlassen auf. Wählbar nach Seite (feindlich, freundlich, neutral) oder nach einzelnen Zonen. Dazu Spawnzonen mit eigenem Inhalt und Schwierigkeit von 1 bis 5, die Schiffstypen, Anzahl und Verhalten bestimmt. Auf Wunsch erscheinen Actors nur innerhalb der Zone. Wechselt eine Zone im Spiel die Seite, reagiert der Spawner sofort.",
   "gruppe": "thema",
   "grundtypen": [
     "Actor"
@@ -41,6 +41,12 @@
       "label": "Nur innerhalb der Zone spawnen",
       "typ": "bool",
       "standard": true
+    },
+    {
+      "key": "content",
+      "label": "Inhalt der Spawnzonen",
+      "typ": "string",
+      "standard": "ships"
     }
   ],
   "ausgaben": [
@@ -55,7 +61,10 @@
     "publicProperties": [
       "/** The ship in a zone of one of these sides starts the spawner. Where zones overlap, the smallest decides. Empty: every side. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Zone\")\nTArray<EBcsZoneSide> ZoneSides;",
       "/** Only these zones, by the id the world map of the app shows. Empty: all. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Zone\")\nTArray<FName> ZoneIds;",
-      "/** While a zone is the reason, places outside of matching zones do not count. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Zone\")\nbool bOnlyInsideZone = {{param.inside}};"
+      "/** While a zone is the reason, places outside of matching zones do not count. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Zone\")\nbool bOnlyInsideZone = {{param.inside}};",
+      "/** Reacts to spawn zones with this content from the world map of the app, e.g. ships, loot or rigs. With ships also to the waters of a side, like without spawn zones. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Zone\")\nFName ZoneContent = TEXT(\"{{param.content}}\");",
+      "/** Min Count and Max Count times this, by the difficulty of the spawn zone from 1 to 5. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Difficulty\")\nTArray<float> LevelAmounts = { 0.5f, 1.f, 1.5f, 2.f, 3.f };",
+      "/** Behavior of the ship AI by the difficulty from 1 to 5: Attacker, Cautious, Timid or Patrol. None leaves it as it is set in the class. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Spawner|Difficulty\")\nTArray<FName> LevelProfiles = { FName(TEXT(\"Timid\")), FName(TEXT(\"Cautious\")), FName(), FName(TEXT(\"Attacker\")), FName(TEXT(\"Attacker\")) };"
     ],
     "publicFunctions": [
       "/** Id of the matching zone at a place, None outside. */\nUFUNCTION(BlueprintCallable, Category=\"Spawner|Zone\")\nFName FindZoneAt(FVector Location) const;"
@@ -66,14 +75,18 @@
       "/** StopSpawning was called in this zone. */\nbool bZoneMuted = false;"
     ],
     "protectedFunctions": [
-      "void UpdateZone();"
+      "void UpdateZone();",
+      "/** The matching zone at a place, null outside. Only good until the zones are read again. */\nconst FBcsWorldZone* FindMatchingZone(const FVector& Location) const;",
+      "/** Tells the AI of a new ship how to behave. */\nvoid ApplyLevel(AActor* Actor) const;"
     ],
     "ctor": [
       "for (const TPair<EBcsZoneSide, bool>& Side : { TPair<EBcsZoneSide, bool>(EBcsZoneSide::Enemy, {{param.enemy}}), TPair<EBcsZoneSide, bool>(EBcsZoneSide::Friendly, {{param.friendly}}), TPair<EBcsZoneSide, bool>(EBcsZoneSide::Neutral, {{param.neutral}}) })\n{\n\tif (Side.Value)\n\t{\n\t\tZoneSides.Add(Side.Key);\n\t}\n}"
     ],
     "definitions": [
-      "FName {{Class}}::FindZoneAt(FVector Location) const\n{\n\tconst IBcsWorldService* Service = FindWorldService();\n\tconst TArray<FBcsWorldZone>* Zones = Service ? Service->GetBcsZones() : nullptr;\n\tif (!Zones)\n\t{\n\t\treturn FName();\n\t}\n\t// The smallest first, like GetSideAt of the world system\n\tfor (const FBcsWorldZone& Zone : *Zones)\n\t{\n\t\tif ((ZoneIds.Num() == 0 || ZoneIds.Contains(Zone.Id)) && Service->IsInBcsZone(Zone, Location))\n\t\t{\n\t\t\treturn ZoneSides.Num() == 0 || ZoneSides.Contains(Zone.Side) ? Zone.Id : FName();\n\t\t}\n\t}\n\treturn FName();\n}",
-      "void {{Class}}::UpdateZone()\n{\n\tFVector Ship = FVector::ZeroVector;\n\tconst FName Zone = FindShipPlace(Ship) ? FindZoneAt(Ship) : FName();\n\tif (Zone == SpawnZone)\n\t{\n\t\treturn;\n\t}\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: zone %s, before %s\"), *GetName(), *Zone.ToString(), *SpawnZone.ToString());\n#endif\n\tSpawnZone = Zone;\n\tbInZone = !Zone.IsNone();\n\tbZoneMuted = bZoneMuted && bInZone;\n}"
+      "const FBcsWorldZone* {{Class}}::FindMatchingZone(const FVector& Location) const\n{\n\tconst IBcsWorldService* Service = FindWorldService();\n\tconst TArray<FBcsWorldZone>* Zones = Service ? Service->GetBcsZones() : nullptr;\n\tif (!Zones)\n\t{\n\t\treturn nullptr;\n\t}\n\tstatic const FName Ships(TEXT(\"ships\"));\n\t// The smallest first, like GetSideAt of the world system\n\tfor (const FBcsWorldZone& Zone : *Zones)\n\t{\n\t\tconst bool bCounts = Zone.Kind == EBcsZoneKind::Spawn ? Zone.Content == ZoneContent : Zone.Kind == EBcsZoneKind::Territory && ZoneContent == Ships;\n\t\tif (bCounts && (ZoneIds.Num() == 0 || ZoneIds.Contains(Zone.Id)) && Service->IsInBcsZone(Zone, Location))\n\t\t{\n\t\t\t// Loot and the like belongs to nobody, there the content alone decides\n\t\t\tconst bool bSide = ZoneContent != Ships || ZoneSides.Num() == 0 || ZoneSides.Contains(Zone.Side);\n\t\t\treturn bSide ? &Zone : nullptr;\n\t\t}\n\t}\n\treturn nullptr;\n}",
+      "FName {{Class}}::FindZoneAt(FVector Location) const\n{\n\tconst FBcsWorldZone* Zone = FindMatchingZone(Location);\n\treturn Zone ? Zone->Id : FName();\n}",
+      "void {{Class}}::UpdateZone()\n{\n\tFVector Ship = FVector::ZeroVector;\n\tconst FBcsWorldZone* Found = FindShipPlace(Ship) ? FindMatchingZone(Ship) : nullptr;\n\tconst FName Zone = Found ? Found->Id : FName();\n\tSpawnLevel = Found ? Found->Level : 0;\n\tif (Zone == SpawnZone)\n\t{\n\t\treturn;\n\t}\n#if !UE_BUILD_SHIPPING\n\tUE_LOG(LogTemp, Display, TEXT(\"%s: zone %s, difficulty %d, before %s\"), *GetName(), *Zone.ToString(), SpawnLevel, *SpawnZone.ToString());\n#endif\n\tSpawnZone = Zone;\n\tbInZone = !Zone.IsNone();\n\tbZoneMuted = bZoneMuted && bInZone;\n}",
+      "void {{Class}}::ApplyLevel(AActor* Actor) const\n{\n\tconst FName Wanted = LevelProfiles.IsValidIndex(SpawnLevel - 1) ? LevelProfiles[SpawnLevel - 1] : FName();\n\tif (Wanted.IsNone())\n\t{\n\t\treturn;\n\t}\n\t// Found by name, so the spawner works without the AI\n\tfor (UObject* Source : BcsTerminal::GetSources(Actor))\n\t{\n\t\tUFunction* Function = Source->FindFunction(TEXT(\"SetProfile\"));\n\t\tif (!Function || Function->ParmsSize != 1)\n\t\t{\n\t\t\tcontinue;\n\t\t}\n\t\tfor (TFieldIterator<FProperty> It(Function); It; ++It)\n\t\t{\n\t\t\tconst FEnumProperty* Parameter = CastField<FEnumProperty>(*It);\n\t\t\tconst UEnum* Enum = Parameter ? Parameter->GetEnum() : nullptr;\n\t\t\tconst int64 Value = Enum ? Enum->GetValueByNameString(Wanted.ToString()) : static_cast<int64>(INDEX_NONE);\n\t\t\tif (Value != INDEX_NONE)\n\t\t\t{\n\t\t\t\tuint8 Profile = static_cast<uint8>(Value);\n\t\t\t\tSource->ProcessEvent(Function, &Profile);\n\t\t\t}\n\t\t}\n\t}\n}"
     ]
   }
 }

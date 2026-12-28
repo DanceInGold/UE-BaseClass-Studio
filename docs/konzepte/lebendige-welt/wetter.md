@@ -153,7 +153,7 @@ Ein eigenes System: die Komponente **Weather** am `BcsLivingWorldActor`. *System
 
 ## Verbinden mit anderen Systemen
 
-Eine Zone mit eigenem Wetter ruft `SetWeatherOverride` mit ihrem Namen auf. Je näher das Schiff kommt, desto größer das Gewicht, so gibt es keine sichtbare Grenze.
+[Wetterzonen der Weltkarte](../../presets/world/details/zonen-mit-typ.md#wetter) wirken von selbst, solange `bUseZones` am `BcsLivingWorldActor` an ist. Eigene Klassen rufen `SetWeatherOverride` mit ihrem Namen auf: Je größer das Gewicht, desto mehr gilt ihr Wetter.
 
 ```mermaid
 flowchart LR
@@ -189,6 +189,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`.
 |---|---|
 | `bcs.Weather.Kind Storm` | Feste Art, `Auto` geht zurück |
 | `bcs.Weather.Override 0.5 Fog` | Probiert eine Zone mit halbem Nebel aus, ohne Zahlen endet sie |
+| `bcs.LivingWorld.Zones [0\|1\|rebuild]` | Wetter und Bauten aus Zonen der Weltkarte, aus, an oder neu bauen |
 | `bcs.Weather.Set WindAmount 1.8` | Dasselbe Wetter mit mehr Wind |
 | `bcs.Weather.Enable <0\|1>` | Nur dieses System aus oder an |
 | `bcs.Weather.Set <Name> <Zahl>` | Jeden Wert aus der Tabelle oben, ohne Namen eine Liste |

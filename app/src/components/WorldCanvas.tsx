@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatLatitude, formatLongitude, geoToUnit, TILE_EXTENT, unitToGeo, type LandTile, type LonLat, type MapPack, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide } from '@bcs/core';
-import { appendPoint, clampView, copiesInView, isEditable, minWorld, nauticalMiles, round, tilesInView, toScreen, toUnit, unitBounds, withRing, zoomAt, type MapView, type Size, type UnitBounds } from '../worldMap';
+import { formatLatitude, formatLongitude, geoToUnit, isCoverZone, kindOf, StreamedMap, TILE_EXTENT, unitToGeo, type LandMap, type LandTile, type LonLat, type SeaArea, type WorldZone, type ZoneKind, type ZonePolygon, type ZoneSide } from '@bcs/core';
+import { appendPoint, clampView, copiesInView, isEditable, minWorld, nauticalMiles, round, tilesInView, tileToDraw, toScreen, toUnit, unitBounds, withRing, zoomAt, type MapView, type Size, type UnitBounds } from '../worldMap';
 
 const WATER = '#13202e';
 const LAND = '#3a4238';
 const COAST = '#8d9a84';
 export const SIDE_COLOR: Record<ZoneSide, string> = { friendly: '#3ecf8e', neutral: '#b9c0ca', enemy: '#ff6b6b' };
+const KIND_COLOR: Partial<Record<ZoneKind, string>> = { weather: '#5aa9ff', build: '#f2b84b' };
+/** Gebiete und Spawnzonen in der Farbe ihrer Seite, Wetter blau, Bauen orange. */
+export const zoneColor = (zone: WorldZone): string => KIND_COLOR[kindOf(zone)] ?? SIDE_COLOR[zone.side];
 /** Ab hier Packeis im Spiel (Standardwert von `ws_ice`). */
 const ICE_LATITUDE = 80;
 
@@ -47,8 +50,20 @@ function pathsOf(t: LandTile) {
   return p;
 }
 
+const ids = new WeakMap<LandTile, number>();
+let nextId = 0;
+const pathId = (t: LandTile): number => {
+  if (!ids.has(t)) ids.set(t, nextId++);
+  return ids.get(t)!;
+};
+
 export interface WorldCanvasProps {
-  pack: MapPack;
+  /** Karte mit den genauesten Küsten, die es gibt. */
+  map: LandMap;
+  /** Mitgelieferte Grundkarte, bis die Kacheln der genauen da sind. */
+  base: LandMap;
+  /** Zählt hoch, wenn neue Kacheln geladen sind. */
+  mapVersion: number;
   areas: SeaArea[];
   zones: WorldZone[];
   selected: WorldZone | null;
@@ -71,7 +86,7 @@ type Drag = { kind: 'pan'; x: number; y: number; view: MapView; moved: boolean }
 
 /** Die Karte selbst: Land, Zonen, Seegebiete. Ziehen verschiebt, das Mausrad vergrößert. */
 export function WorldCanvas(props: WorldCanvasProps) {
-  const { pack, areas, zones, selected, picked, highlight, view, draft } = props;
+  const { map, base, mapVersion, areas, zones, selected, picked, highlight, view, draft } = props;
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
@@ -149,68 +164,8 @@ export function WorldCanvas(props: WorldCanvasProps) {
     g.fillStyle = WATER;
     g.fillRect(0, 0, size.width, size.height);
 
-    // Land: ein Pfad für alle Kacheln, sonst blieben an den Rändern feine Linien stehen.
-    const land = new Path2D();
-    const coast = new Path2D();
-    const drawn = new Set<string>();
-    for (const t of tilesInView(view, size, pack.maxStage)) {
-      const edge = view.world / 2 ** t.stage;
-      const found = pack.lookup(t.stage, t.wrapped, t.row);
-      const [x, y] = toScreen(view, size, t.column / 2 ** t.stage, t.row / 2 ** t.stage);
-      if (!found.entry) {
-        if (found.land) land.rect(x, y, edge, edge);
-        continue;
-      }
-      const tile = pack.tile(found.entry);
-      if (!tile) continue;
-      const up = 2 ** (t.stage - found.entry.stage);
-      const scale = (edge * up) / TILE_EXTENT;
-      const m = new DOMMatrix([scale, 0, 0, scale, x - (t.wrapped % up) * edge, y - (t.row % up) * edge]);
-      if (up > 1) {
-        // Gröbere Kachel gilt für mehrere: nur einmal je Bild der Welt nehmen.
-        const key = `${found.entry.stage}/${found.entry.column + Math.floor(t.column / 2 ** t.stage) * 2 ** found.entry.stage}/${found.entry.row}`;
-        if (drawn.has(key)) continue;
-        drawn.add(key);
-      }
-      const p = pathsOf(tile);
-      land.addPath(p.land, m);
-      coast.addPath(p.coast, m);
-    }
-    g.fillStyle = LAND;
-    g.fill(land);
-    g.strokeStyle = COAST;
-    g.lineWidth = 1;
-    g.stroke(coast);
-
-    // Gradnetz, Packeis und die Naht bei 180°
-    const step = [30, 15, 10, 5, 2, 1, 0.5, 0.25, 0.1].find((s) => (s / 360) * view.world < 220) ?? 0.1;
     const [u0, v0] = toUnit(view, size, 0, 0);
     const [u1, v1] = toUnit(view, size, size.width, size.height);
-    g.font = '11px system-ui, sans-serif';
-    g.lineWidth = 1;
-    for (let lon = Math.ceil(((u0 - 0.5) * 360) / step) * step; lon <= (u1 - 0.5) * 360; lon += step) {
-      const x = Math.round(toScreen(view, size, lon / 360 + 0.5, 0)[0]) + 0.5;
-      const seam = Math.abs(Math.abs(lon - 360 * Math.round(lon / 360)) - 180) < 1e-6;
-      g.strokeStyle = seam ? 'rgba(242, 184, 75, 0.5)' : 'rgba(160, 190, 220, 0.10)';
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x, size.height);
-      g.stroke();
-    }
-    for (let lat = Math.ceil(unitToGeo(0, v1).latitude / step) * step; lat <= unitToGeo(0, v0).latitude; lat += step) {
-      const y = Math.round(toScreen(view, size, 0, geoToUnit(0, lat)[1])[1]) + 0.5;
-      g.strokeStyle = 'rgba(160, 190, 220, 0.10)';
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(size.width, y);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(220, 235, 245, 0.16)';
-    const north = toScreen(view, size, 0, geoToUnit(0, ICE_LATITUDE)[1])[1];
-    const south = toScreen(view, size, 0, geoToUnit(0, -ICE_LATITUDE)[1])[1];
-    if (north > 0) g.fillRect(0, 0, size.width, north);
-    if (south < size.height) g.fillRect(0, south, size.width, size.height - south);
-
     const areaPath = (polygons: ZonePolygon[]): Path2D | null => {
       const s = shapeOf(polygons);
       if (s.bounds.south < v0 || s.bounds.north > v1) return null;
@@ -238,8 +193,91 @@ export function WorldCanvas(props: WorldCanvasProps) {
       g.stroke(path);
       g.setLineDash([]);
     };
-    for (const z of zones) if (z !== selected) paint(z.polygons, SIDE_COLOR[z.side], 0.2, 1.2);
-    if (selected) paint(selected.polygons, SIDE_COLOR[selected.side], 0.32, 2.5);
+    // Gestrichelt: keine Gebiete
+    const dashOf = (z: WorldZone) => (kindOf(z) === 'territory' ? [] : [8, 5]);
+    const paintZone = (z: WorldZone, active = false) => {
+      if (active) paint(z.polygons, zoneColor(z), 0.32, 2.5, dashOf(z));
+      else if (z !== selected) paint(z.polygons, zoneColor(z), kindOf(z) === 'territory' ? 0.2 : 0.12, 1.2, dashOf(z));
+    };
+    // Zonen über das ganze Wasser liegen unter dem Land, so enden sie genau an der Küste
+    for (const z of zones) if (isCoverZone(z)) paintZone(z);
+    if (selected && isCoverZone(selected)) paintZone(selected, true);
+
+    // Land: ein Pfad für alle Kacheln, sonst blieben an den Rändern feine Linien stehen.
+    const land = new Path2D();
+    const coast = new Path2D();
+    /** Gröbere Kacheln gelten nur dort, wo es nichts Feineres gibt: je Kachel ein Ausschnitt aus allen Feldern, die sie füllt. */
+    const coarse = new Map<string, { m: DOMMatrix; tile: LandTile; clip: Path2D }>();
+    if (map instanceof StreamedMap) map.forgetWanted();
+    for (const t of tilesInView(view, size, map.maxStage)) {
+      const edge = view.world / 2 ** t.stage;
+      const [x, y] = toScreen(view, size, t.column / 2 ** t.stage, t.row / 2 ** t.stage);
+      const found = tileToDraw(map, base, t.stage, t.wrapped, t.row);
+      if ('land' in found) {
+        if (found.land) land.rect(x, y, edge, edge);
+        continue;
+      }
+      const up = 2 ** (t.stage - found.entry.stage);
+      const scale = (edge * up) / TILE_EXTENT;
+      const m = new DOMMatrix([scale, 0, 0, scale, x - (t.wrapped % up) * edge, y - (t.row % up) * edge]);
+      if (up > 1) {
+        const world = Math.floor(t.column / 2 ** t.stage);
+        const key = `${pathId(found.tile)}/${world}`;
+        const part = coarse.get(key) ?? { m, tile: found.tile, clip: new Path2D() };
+        part.clip.rect(x - 0.5, y - 0.5, edge + 1, edge + 1);
+        coarse.set(key, part);
+        continue;
+      }
+      const p = pathsOf(found.tile);
+      land.addPath(p.land, m);
+      coast.addPath(p.coast, m);
+    }
+    g.fillStyle = LAND;
+    g.strokeStyle = COAST;
+    g.lineWidth = 1;
+    for (const { m, tile, clip } of coarse.values()) {
+      const p = pathsOf(tile);
+      const [partLand, partCoast] = [new Path2D(), new Path2D()];
+      partLand.addPath(p.land, m);
+      partCoast.addPath(p.coast, m);
+      g.save();
+      g.clip(clip);
+      g.fill(partLand);
+      g.stroke(partCoast);
+      g.restore();
+    }
+    g.fill(land);
+    g.stroke(coast);
+
+    // Gradnetz, Packeis und die Naht bei 180°
+    const step = [30, 15, 10, 5, 2, 1, 0.5, 0.25, 0.1].find((s) => (s / 360) * view.world < 220) ?? 0.1;
+    g.font = '11px system-ui, sans-serif';
+    g.lineWidth = 1;
+    for (let lon = Math.ceil(((u0 - 0.5) * 360) / step) * step; lon <= (u1 - 0.5) * 360; lon += step) {
+      const x = Math.round(toScreen(view, size, lon / 360 + 0.5, 0)[0]) + 0.5;
+      const seam = Math.abs(Math.abs(lon - 360 * Math.round(lon / 360)) - 180) < 1e-6;
+      g.strokeStyle = seam ? 'rgba(242, 184, 75, 0.5)' : 'rgba(160, 190, 220, 0.10)';
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, size.height);
+      g.stroke();
+    }
+    for (let lat = Math.ceil(unitToGeo(0, v1).latitude / step) * step; lat <= unitToGeo(0, v0).latitude; lat += step) {
+      const y = Math.round(toScreen(view, size, 0, geoToUnit(0, lat)[1])[1]) + 0.5;
+      g.strokeStyle = 'rgba(160, 190, 220, 0.10)';
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(size.width, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(220, 235, 245, 0.16)';
+    const north = toScreen(view, size, 0, geoToUnit(0, ICE_LATITUDE)[1])[1];
+    const south = toScreen(view, size, 0, geoToUnit(0, -ICE_LATITUDE)[1])[1];
+    if (north > 0) g.fillRect(0, 0, size.width, north);
+    if (south < size.height) g.fillRect(0, south, size.width, size.height - south);
+
+    for (const z of zones) if (!isCoverZone(z)) paintZone(z);
+    if (selected && !isCoverZone(selected)) paintZone(selected, true);
     if (highlight) paint(highlight, '#4f9cff', 0.16, 1.5, [6, 4]);
 
     // Namen der Seegebiete, wenn sie hineinpassen, große zuerst
@@ -284,9 +322,9 @@ export function WorldCanvas(props: WorldCanvasProps) {
       const points = ring.map((p) => project(p, near));
       points.forEach(([x, y], i) => {
         const [qx, qy] = points[(i + 1) % points.length]!;
-        if (Math.hypot(x - qx, y - qy) > 30) dot((x + qx) / 2, (y + qy) / 2, 3.5, '#161a20', SIDE_COLOR[editable.side]);
+        if (Math.hypot(x - qx, y - qy) > 30) dot((x + qx) / 2, (y + qy) / 2, 3.5, '#161a20', zoneColor(editable));
       });
-      for (const [x, y] of points) dot(x, y, 5.5, '#ffffff', SIDE_COLOR[editable.side]);
+      for (const [x, y] of points) dot(x, y, 5.5, '#ffffff', zoneColor(editable));
     }
     if (picked && !draft) {
       const [x, y] = project(picked, geoToUnit(...picked)[0]);
@@ -313,7 +351,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       points.forEach(([x, y], i) => dot(x, y, i === 0 ? 6.5 : 4.5, i === 0 && points.length > 2 ? '#4f9cff' : '#ffffff', '#4f9cff'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, pack, areas, zones, selected, picked, highlight, draft, draft ? mouse : null, project]);
+  }, [view, size, map, base, mapVersion, areas, zones, selected, picked, highlight, draft, draft ? mouse : null, project]);
 
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();

@@ -102,6 +102,7 @@ Das Plugin kennt die erzeugten Klassen nicht. Es sucht im Level nach einem Actor
 |---|---|
 | Wo auf der Erde ist das? | `WorldToLatLon`, `LatLonToWorld`, `GetNearestLocation` |
 | Was ist hier für Boden? | `GetGroundAt`, `IsLandAt`, `FindNearestCoast` |
+| Welche Zonen gibt es hier? | `GetWeatherAt`, `GetBuildZones` |
 | Welches Schiff? | `GetShip`, sonst das, worauf der Spieler steht |
 
 Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `DefaultLatitude` und `DefaultLongitude`, dann ohne Orte und Wälder.
@@ -111,7 +112,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingDebug`, `LivingShots` |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingZones` (Wetter- und Bauzonen der Weltkarte), `LivingDebug`, `LivingShots` |
 | dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Stadtplan, Wald |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
@@ -127,6 +128,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 |---|---|
 | `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
 | `bcs.LivingWorld.List` | Zustand jedes Teils im Log |
+| `bcs.LivingWorld.Zones` | Wetter und Bauten aus Zonen der Weltkarte |
 | `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils |
 | `bcs.LivingWorld.Shots <Ordner>` | Bilder bei zwölf Lichtstimmungen zum Vergleichen |
 

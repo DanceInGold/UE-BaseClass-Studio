@@ -69,7 +69,7 @@ flowchart LR
 | **Fahren, Zustände und Befehle** `ai_core` | ✓ | `MoveTo`, `CancelMove`, `SetHome`, `ForceState`, `ReleaseState`, `GetAIState`, Events `OnAIStateChanged`, `OnArrived`, Ausgaben `AIState`, `WantedCourse` |
 | **Nicht auf Grund laufen** `ai_land` | ✓ | Seekarte rund um das Schiff, Weg um Land herum |
 | **Anderen Schiffen ausweichen** `ai_traffic` | ✓ | Abstand zu jeder Schiffsbewegung im Level, auch zum Spieler |
-| **Patrouille** `ai_patrol` | ✓ | wechselnde Orte rund um den Startort, bleibt in seiner Zone |
+| **Patrouille** `ai_patrol` | ✓ | wechselnde Orte rund um den Startort, bleibt in seinem Gebiet oder seiner Spawnzone. Wetter- und Bauzonen zählen nicht |
 | **Ziel und Verhalten** `ai_fight` | ✓ | Profile, `SetProfile`, `SetTarget`, `ClearTarget`, `GetTarget`, `GetTargetDistance`, `GetFightDistance`, Event `OnAITargetChanged`, Ausgaben `bHasTarget`, `TargetActor`, `TargetDistance`, `bTargetInSight`, `bFleeing` |
 | **Debug und Konsolenbefehle** `ai_debug` | ✓ | `LogShipAI()`, Befehle unten, CVar `bcs.ShipAI.Debug` |
 

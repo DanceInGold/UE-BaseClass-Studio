@@ -10,8 +10,9 @@
 
 ## Was es macht
 
-- **Auslöser:** Zone der Weltkarte betreten, Spielstart, eigenes Event oder Konsole.
+- **Auslöser:** Gebiet oder [Spawnzone](../world/details/zonen-mit-typ.md#spawnen) der Weltkarte betreten, Spielstart, eigenes Event oder Konsole.
 - **Menge:** zwischen `MinCount` und `MaxCount` gleichzeitig. Sind es zu wenige, kommen nach einer Pause neue.
+- **Schwierigkeit:** eine Spawnzone mit Stufe 1 bis 5 ändert Menge, Klassen und Verhalten ([mehr](details/einrichten.md#schwierigkeit)).
 - **Ort:** zwischen Mindest- und Höchstentfernung, mit Abstand zur Küste passend zur Größe des Schiffs.
 - **Aufräumen:** entfernt, was zu weit weg ist, und den Rest nach dem Verlassen der Zone.
 - **Wofür:** gegnerische Schiffe, Handelsschiffe, Patrouillen vor einem Hafen. Mehrere Spawner im Level sind erlaubt.
@@ -66,7 +67,7 @@ flowchart LR
 |---|:-:|---|
 | **Klassen, Anzahl und Entfernung** `sp_core` | ✓ | `StartSpawning`, `StopSpawning`, `SpawnNow`, `ClearSpawned`, `IsSpawning`, `GetSpawnedActors`, Events `OnActorSpawned`, `OnAllGone`, Ausgaben `AliveCount`, `WaitingCount`, `bSpawning` |
 | **Sichere Orte auf See** `sp_sea` | ✓ | Abstand zur Küste, freier Weg, wartet auf die Karte |
-| **Auslöser Zone** `sp_zone` | ✓ | nach Seite oder einzelnen Zonen, `FindZoneAt`, Ausgabe `SpawnZone` |
+| **Auslöser Zone** `sp_zone` | ✓ | nach Inhalt, Seite oder einzelnen Zonen, Schwierigkeit, `FindZoneAt`, Ausgabe `SpawnZone` |
 | **Aufräumen** `sp_remove` | ✓ | nach Entfernung und nach dem Stopp, auch Wracks |
 | **Debug und Konsolenbefehle** `sp_debug` | ✓ | `LogSpawner()`, Befehle unten, CVar `bcs.Spawner.Debug` |
 
@@ -89,8 +90,12 @@ flowchart LR
 | mehr Abstand zur Küste | `ShoreDistance` (50.000 cm = 500 m, dazu die Größe des Schiffs) | *Spawner › Sea* |
 | auch hinter Inseln | `bNeedFreeWay` (an) aus | *Spawner › Sea* |
 | andere Seiten | `ZoneSides` (*Enemy*), leer = alle | *Spawner › Zone* |
+| etwas anderes als Schiffe, z. B. Beute | `ZoneContent` (`ships`) auf den Inhalt der Spawnzone | *Spawner › Zone* |
 | nur bestimmte Zonen | `ZoneIds` (leer = alle), die Id zeigt die App | *Spawner › Zone* |
 | auch außerhalb der Zone | `bOnlyInsideZone` (an) aus | *Spawner › Zone* |
+| Menge je Schwierigkeit | `LevelAmounts` (0.5, 1, 1.5, 2, 3) | *Spawner › Difficulty* |
+| Verhalten je Schwierigkeit | `LevelProfiles` (*Timid*, *Cautious*, –, *Attacker*, *Attacker*) | *Spawner › Difficulty* |
+| starke Schiffe erst in schweren Zonen | `MinLevel` (1), `MaxLevel` (5) am Eintrag in `SpawnClasses` | *Spawner* |
 | ganz ohne Zone | `bSpawnAtStart` (aus) an oder `StartSpawning` | *Spawner* |
 | später aufräumen | `RemoveDistance` (3.000.000 cm = 30 km), `RemoveDelay` (30 s), `KeepDistance` (300.000 cm = 3 km) | *Spawner › Remove* |
 
@@ -98,7 +103,7 @@ flowchart LR
 
 | Befehl | Wirkung |
 |---|---|
-| `bcs.Spawner.List [Filter]` | Zustand, Zone, Lebende mit Entfernung und warum Orte abgelehnt wurden |
+| `bcs.Spawner.List [Filter]` | Zustand, Inhalt, Schwierigkeit, Zone, Lebende mit Entfernung und warum Orte abgelehnt wurden |
 | `bcs.Spawner.Spawn [Anzahl] [Filter]` | sofort so viele, auch ohne Zone und über `MaxCount` hinaus |
 | `bcs.Spawner.Start [Filter]`, `bcs.Spawner.Stop [Filter]` | ein- und ausschalten |
 | `bcs.Spawner.Clear [Filter]` | alles Gespawnte entfernen |
@@ -113,10 +118,3 @@ Pro Instanz `bDrawDebug`, aus Blueprints `LogSpawner()`. Alles nicht in Shipping
 | [Einrichten und testen](details/einrichten.md) | vom Preset zum ersten Schiff, Prüfliste, Fehlersuche |
 | [Eigene Logik anschließen](details/eigene-logik.md) | Gegnern Befehle geben, freie Wege prüfen |
 | [Zonen](../world/details/zonen.md) | Zonen in der App anlegen |
-
-<details>
-<summary>💡 Ideen für später</summary>
-
-- Zonen nur zum Spawnen, die die Seekarte nicht zeigt, z. B. für Schiffe mit Beute
-
-</details>

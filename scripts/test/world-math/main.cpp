@@ -2,6 +2,7 @@
 #include "unreal-mini.h"
 #include "BcsWorldMath.h"
 #include "BcsTerrain.h"
+#include "BcsZoneMath.h"
 #include "DroneLaunch.h"
 
 /** Zählwerk des Spawners: UpdateAmount aus dem Baustein sp_core, drumherum nur das Nötigste. Jeder Actor findet sofort Platz. */
@@ -13,6 +14,7 @@ struct FSpawnerAmount
 	double RefillPause = 0.0, RefillAt = 0.0, StoppedSince = -1.0;
 	TArray<int32> SpawnedActors;
 	bool IsSpawning() const { return bOn; }
+	int32 GetLevelCount(int32 Count) const { return Count; }
 	void UpdateAmount(double Now);
 };
 #include "SpawnerAmount.h"
@@ -193,6 +195,29 @@ int main(int Count, char** Values)
 			const double CutEdge = BcsWorldMath::TileEdge(Tile.Stage, Width);
 			std::printf("%d entry %d %.9g %d\n", BcsWorldMath::IsLandInTile(Land, (A.Y - Corner.Y) / Edge, (Corner.X - A.X) / Edge) ? 1 : 0, Source.Stage, AreaOf(Cut),
 				BcsWorldMath::IsLandInTile(Cut, (A.Y - CutCorner.Y) / CutEdge, (CutCorner.X - A.X) / CutEdge) ? 1 : 0);
+		}
+		else if (Command == "zone")
+		{
+			// Übergang und Ort, dann eine Zone als Quadrat von -100 bis 100 mit Loch von -10 bis 10
+			double Blend = 0.0, X = 0.0, Y = 0.0;
+			std::cin >> Blend >> X >> Y;
+			const auto Square = [](double Half)
+			{
+				TArray<FVector2D> Ring;
+				Ring.Add(FVector2D(-Half, -Half));
+				Ring.Add(FVector2D(Half, -Half));
+				Ring.Add(FVector2D(Half, Half));
+				Ring.Add(FVector2D(-Half, Half));
+				return Ring;
+			};
+			TArray<TArray<TArray<FVector2D>>> Polygons;
+			Polygons.SetNum(1);
+			Polygons[0].Add(Square(100.0));
+			Polygons[0].Add(Square(10.0));
+			const double Edge = BcsZoneMath::DistanceToEdge(Polygons, X, Y);
+			uint32 State = 7;
+			const double First = BcsZoneMath::NextRandom(State);
+			std::printf("%.6f %.6f %.9f %.9f\n", Edge, BcsZoneMath::WeightInside(Edge, Blend), First, BcsZoneMath::NextRandom(State));
 		}
 		else if (Command == "spawner")
 		{

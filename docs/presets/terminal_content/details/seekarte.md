@@ -23,12 +23,14 @@ Ohne Weltsystem im Level bleibt es die normale Kontaktkarte, statt des Messberei
 | Schicht, von unten | Einstellung | Kategorie |
 |---|---|---|
 | Land, Küstenlinie, Packeis | `bShowChart` (an), `LandColor`, `CoastColor`, `IceColor`, `CoastLineWidth` (1,5) | *Map › Chart* |
-| Zonen als Umriss: rot feindlich, grün freundlich, grau neutral | `bShowZones` (an), `EnemyZoneColor`, `FriendlyZoneColor`, `NeutralZoneColor` | *Map › Chart* |
+| Zonen als Umriss: rot feindlich, grün freundlich, grau neutral, blau Wetter, orange Bauen | `bShowZones` (an), `EnemyZoneColor`, `FriendlyZoneColor`, `NeutralZoneColor`, `WeatherZoneColor`, `BuildZoneColor` | *Map › Chart* |
 | Echos der Küste | `bShowEchoes` (an), `EchoColor`, `EchoDepth` (0,02) | *Map › Echoes* |
 | Land verdeckt, was dahinter liegt | `bEchoShadow` (an) | *Map › Echoes* |
 | Rauschen und falsche Punkte | `EchoNoise` (0,3), `0` sauber | *Map › Echoes* |
 | umlaufender Strahl, Echos glimmen nach | `bSweep` (an), `SweepTime` (2,5 s) | *Map › Echoes* |
 | Kontakte, Schiff, Ringe | wie bisher, siehe [Kontaktkarte](kontaktkarte.md) | *Map* |
+
+Welche Zonen erscheinen, entscheidet der Haken *Auf den Karten im Spiel zeigen* in der [Weltkarte der App](../../world/details/zonen-mit-typ.md#wenn-zonen-übereinander-liegen).
 
 Die Karte liegt damit immer **unter** den Echos und lässt sich mit `SetChartVisible` im Spiel an- und ausschalten.
 

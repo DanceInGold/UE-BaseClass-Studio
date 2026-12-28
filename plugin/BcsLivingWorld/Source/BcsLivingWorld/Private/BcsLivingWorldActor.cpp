@@ -100,6 +100,22 @@ namespace BcsLivingLink
 	{
 		FName Source;
 	};
+	struct FWeatherAt
+	{
+		FVector Location = FVector::ZeroVector;
+		TArray<FName> OutZones;
+		TArray<FName> OutWeathers;
+		TArray<double> OutWeights;
+	};
+	struct FBuildZones
+	{
+		FVector Location = FVector::ZeroVector;
+		double Range = 0.0;
+		TArray<FName> OutZones;
+		TArray<FName> OutUses;
+		TArray<FVector> OutCenters;
+		TArray<double> OutRadii;
+	};
 
 	/** The function with this name, if its parameters look as expected. */
 	template <typename ParametersType>
@@ -342,6 +358,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	ShipWater->StopShipWater();
 	AirSystem->StopAir();
 	Sea->StopSea();
+	ClearZones();
 	TownSystem->ClearTowns();
 	ForestSystem->ClearForests();
 	AnimalSystem->ClearAnimals();
@@ -384,6 +401,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 #endif
 	const bool bSky = SkySystem->IsSystemOn();
 	Part(TEXT("Time"), [&]() { SkySystem->UpdateTime(DeltaSeconds); });
+	Part(TEXT("Zones"), [&]() { UpdateZones(); });
 	Part(TEXT("Weather"), [&]() { WeatherSystem->UpdateWeather(DeltaSeconds); });
 	Part(TEXT("Lights"), [&]()
 	{
@@ -452,6 +470,8 @@ void ABcsLivingWorldActor::FindWorldSystem()
 		Link.Coast = BcsLivingLink::FindMatching<BcsLivingLink::FCoast>(Actor, TEXT("FindNearestCoast"));
 		Link.DeepWater = BcsLivingLink::FindMatching<BcsLivingLink::FDeepWater>(Actor, TEXT("SetDeepWater"));
 		Link.NoDeepWater = BcsLivingLink::FindMatching<BcsLivingLink::FNoDeepWater>(Actor, TEXT("RemoveDeepWater"));
+		Link.WeatherAt = BcsLivingLink::FindMatching<BcsLivingLink::FWeatherAt>(Actor, TEXT("GetWeatherAt"));
+		Link.BuildZones = BcsLivingLink::FindMatching<BcsLivingLink::FBuildZones>(Actor, TEXT("GetBuildZones"));
 		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
 		{
 			SeaLevel = Level->GetPropertyValue_InContainer(Actor);
@@ -652,6 +672,36 @@ void ABcsLivingWorldActor::RemoveDeepWater(FName Source) const
 	BcsLivingLink::FNoDeepWater Parameters;
 	Parameters.Source = Source;
 	BcsLivingLink::Call(Link, Link.NoDeepWater, Parameters);
+}
+
+bool ABcsLivingWorldActor::ReadWeatherZones(const FVector& Location, TArray<FName>& OutZones, TArray<FName>& OutWeathers, TArray<double>& OutWeights) const
+{
+	BcsLivingLink::FWeatherAt Parameters;
+	Parameters.Location = Location;
+	if (!BcsLivingLink::Call(Link, Link.WeatherAt, Parameters))
+	{
+		return false;
+	}
+	OutZones = MoveTemp(Parameters.OutZones);
+	OutWeathers = MoveTemp(Parameters.OutWeathers);
+	OutWeights = MoveTemp(Parameters.OutWeights);
+	return true;
+}
+
+bool ABcsLivingWorldActor::ReadBuildZones(const FVector& Location, double Range, TArray<FName>& OutZones, TArray<FName>& OutUses, TArray<FVector>& OutCenters, TArray<double>& OutRadii) const
+{
+	BcsLivingLink::FBuildZones Parameters;
+	Parameters.Location = Location;
+	Parameters.Range = Range;
+	if (!BcsLivingLink::Call(Link, Link.BuildZones, Parameters))
+	{
+		return false;
+	}
+	OutZones = MoveTemp(Parameters.OutZones);
+	OutUses = MoveTemp(Parameters.OutUses);
+	OutCenters = MoveTemp(Parameters.OutCenters);
+	OutRadii = MoveTemp(Parameters.OutRadii);
+	return true;
 }
 
 AActor* ABcsLivingWorldActor::AskForShip() const

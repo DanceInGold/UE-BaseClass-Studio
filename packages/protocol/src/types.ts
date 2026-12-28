@@ -54,7 +54,9 @@ export type Capability =
   /** `generate.plan` versteht `replacements`: vorhandene Klassen sichern, entfernen und per Core Redirect umleiten. */
   | 'generate.replace'
   /** Zonen der Weltkarte (`Content/WorldMap/WorldZones.json`) lesen und schreiben. */
-  | 'world.zones';
+  | 'world.zones'
+  /** Kartenpaket des Projekts stückweise lesen. */
+  | 'world.map';
 
 export interface HelloParams {
   token: string;
@@ -137,6 +139,21 @@ export interface ZonesSaveParams {
   content: string;
 }
 
+export interface MapReadParams {
+  /** Ausschnitte der Datei in Byte. Leer: nur Größe und Stand. Zusammen höchstens `MAX_MAP_READ`. */
+  ranges: { at: number; length: number }[];
+}
+
+/** Ausschnitte aus dem Kartenpaket des Projekts. */
+export interface MapReadResult {
+  /** Größe in Byte. 0: Im Projekt liegt kein Paket. */
+  size: number;
+  /** Zeitpunkt der letzten Änderung. Wechselt er, gelten schon gelesene Stücke nicht mehr. */
+  modified: number;
+  /** Je Ausschnitt der Inhalt in Base64. */
+  data: string[];
+}
+
 export interface ProjectSaveParams {
   /** Der Arbeitsstand als JSON-Text, so wie er in der Datei stehen soll. */
   content: string;
@@ -156,6 +173,7 @@ export interface Methods {
   'project.save': { params: ProjectSaveParams; result: { path: string } };
   'world.loadZones': { params: Record<string, never>; result: ZonesResult };
   'world.saveZones': { params: ZonesSaveParams; result: { path: string } };
+  'world.readMap': { params: MapReadParams; result: MapReadResult };
 }
 export type MethodName = keyof Methods;
 
@@ -172,7 +190,7 @@ export type EventName = keyof Events;
  * (workspace.getBlueprint, workspace.getLevel, workspace.validate, editor.focusAsset,
  * actions.completed) kommen mit Meilenstein 3.
  */
-export const METHODS: readonly MethodName[] = ['session.hello', 'session.ping', 'workspace.getSnapshot', 'generate.plan', 'generate.apply', 'editor.requestRestart', 'editor.liveCoding', 'project.load', 'project.save', 'world.loadZones', 'world.saveZones'];
+export const METHODS: readonly MethodName[] = ['session.hello', 'session.ping', 'workspace.getSnapshot', 'generate.plan', 'generate.apply', 'editor.requestRestart', 'editor.liveCoding', 'project.load', 'project.save', 'world.loadZones', 'world.saveZones', 'world.readMap'];
 export const EVENTS: readonly EventName[] = ['workspace.changed', 'workspace.scanProgress', 'editor.closing'];
 
 export interface RpcRequest<M extends MethodName = MethodName> {
