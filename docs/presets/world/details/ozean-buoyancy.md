@@ -51,6 +51,7 @@ Das *Sky Light* nimmt den Himmel von seinem eigenen Ort auf. Mit *Real Time Capt
 | Meldung, dass der Ozean ein Landscape braucht, oder nur der Spline ist zu sehen | *Affects Landscape* aus, dann *Fill Water Zone With Ocean* |
 | Loch im Wasser | der Ring aus dem Spline. Kleiner ziehen |
 | kurzer Ruck alle paar Kilometer | `OceanStep` vergrößern, aber kleiner als die Hälfte der Water Zone lassen |
+| Gepacktes Spiel hängt manchmal im Ladebildschirm, wenn der Spielstand weit vom Startpunkt liegt | Weltsystem vor Version 7: Klasse in der App neu erzeugen. Bis dahin das Spiel mit `-nocrashreports` starten |
 | Ozean bleibt stehen | `bcs.WorldSystem.List` zeigt *ocean actors 0*: eigene Klasse in `OceanClasses` eintragen |
 | Kamerasicht im Terminal zeigt kein oder falsches Wasser | bekannter Fehler im Water-Plugin mit *Local Tessellation* und Scene Captures ([Forum](https://forums.unrealengine.com/t/waterzone/2719663)) |
 | du willst den Ozean selbst verwalten | `bFollowWithOcean` aus |
