@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatLatitude, formatLongitude, geoToUnit, isCoverZone, kindOf, TILE_EXTENT, unitToGeo, type LandTile, type LonLat, type MapPack, type SeaArea, type WorldZone, type ZoneKind, type ZonePolygon, type ZoneSide } from '@bcs/core';
-import { appendPoint, clampView, copiesInView, isEditable, minWorld, nauticalMiles, round, tilesInView, toScreen, toUnit, unitBounds, withRing, zoomAt, type MapView, type Size, type UnitBounds } from '../worldMap';
+import { formatLatitude, formatLongitude, geoToUnit, isCoverZone, kindOf, StreamedMap, TILE_EXTENT, unitToGeo, type LandMap, type LandTile, type LonLat, type SeaArea, type WorldZone, type ZoneKind, type ZonePolygon, type ZoneSide } from '@bcs/core';
+import { appendPoint, clampView, copiesInView, isEditable, minWorld, nauticalMiles, round, tilesInView, tileToDraw, toScreen, toUnit, unitBounds, withRing, zoomAt, type MapView, type Size, type UnitBounds } from '../worldMap';
 
 const WATER = '#13202e';
 const LAND = '#3a4238';
@@ -50,8 +50,20 @@ function pathsOf(t: LandTile) {
   return p;
 }
 
+const ids = new WeakMap<LandTile, number>();
+let nextId = 0;
+const pathId = (t: LandTile): number => {
+  if (!ids.has(t)) ids.set(t, nextId++);
+  return ids.get(t)!;
+};
+
 export interface WorldCanvasProps {
-  pack: MapPack;
+  /** Karte mit den genauesten Küsten, die es gibt. */
+  map: LandMap;
+  /** Mitgelieferte Grundkarte, bis die Kacheln der genauen da sind. */
+  base: LandMap;
+  /** Zählt hoch, wenn neue Kacheln geladen sind. */
+  mapVersion: number;
   areas: SeaArea[];
   zones: WorldZone[];
   selected: WorldZone | null;
@@ -74,7 +86,7 @@ type Drag = { kind: 'pan'; x: number; y: number; view: MapView; moved: boolean }
 
 /** Die Karte selbst: Land, Zonen, Seegebiete. Ziehen verschiebt, das Mausrad vergrößert. */
 export function WorldCanvas(props: WorldCanvasProps) {
-  const { pack, areas, zones, selected, picked, highlight, view, draft } = props;
+  const { map, base, mapVersion, areas, zones, selected, picked, highlight, view, draft } = props;
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
@@ -194,34 +206,47 @@ export function WorldCanvas(props: WorldCanvasProps) {
     // Land: ein Pfad für alle Kacheln, sonst blieben an den Rändern feine Linien stehen.
     const land = new Path2D();
     const coast = new Path2D();
-    const drawn = new Set<string>();
-    for (const t of tilesInView(view, size, pack.maxStage)) {
+    /** Gröbere Kacheln gelten nur dort, wo es nichts Feineres gibt: je Kachel ein Ausschnitt aus allen Feldern, die sie füllt. */
+    const coarse = new Map<string, { m: DOMMatrix; tile: LandTile; clip: Path2D }>();
+    if (map instanceof StreamedMap) map.forgetWanted();
+    for (const t of tilesInView(view, size, map.maxStage)) {
       const edge = view.world / 2 ** t.stage;
-      const found = pack.lookup(t.stage, t.wrapped, t.row);
       const [x, y] = toScreen(view, size, t.column / 2 ** t.stage, t.row / 2 ** t.stage);
-      if (!found.entry) {
+      const found = tileToDraw(map, base, t.stage, t.wrapped, t.row);
+      if ('land' in found) {
         if (found.land) land.rect(x, y, edge, edge);
         continue;
       }
-      const tile = pack.tile(found.entry);
-      if (!tile) continue;
       const up = 2 ** (t.stage - found.entry.stage);
       const scale = (edge * up) / TILE_EXTENT;
       const m = new DOMMatrix([scale, 0, 0, scale, x - (t.wrapped % up) * edge, y - (t.row % up) * edge]);
       if (up > 1) {
-        // Gröbere Kachel gilt für mehrere: nur einmal je Bild der Welt nehmen.
-        const key = `${found.entry.stage}/${found.entry.column + Math.floor(t.column / 2 ** t.stage) * 2 ** found.entry.stage}/${found.entry.row}`;
-        if (drawn.has(key)) continue;
-        drawn.add(key);
+        const world = Math.floor(t.column / 2 ** t.stage);
+        const key = `${pathId(found.tile)}/${world}`;
+        const part = coarse.get(key) ?? { m, tile: found.tile, clip: new Path2D() };
+        part.clip.rect(x - 0.5, y - 0.5, edge + 1, edge + 1);
+        coarse.set(key, part);
+        continue;
       }
-      const p = pathsOf(tile);
+      const p = pathsOf(found.tile);
       land.addPath(p.land, m);
       coast.addPath(p.coast, m);
     }
     g.fillStyle = LAND;
-    g.fill(land);
     g.strokeStyle = COAST;
     g.lineWidth = 1;
+    for (const { m, tile, clip } of coarse.values()) {
+      const p = pathsOf(tile);
+      const [partLand, partCoast] = [new Path2D(), new Path2D()];
+      partLand.addPath(p.land, m);
+      partCoast.addPath(p.coast, m);
+      g.save();
+      g.clip(clip);
+      g.fill(partLand);
+      g.stroke(partCoast);
+      g.restore();
+    }
+    g.fill(land);
     g.stroke(coast);
 
     // Gradnetz, Packeis und die Naht bei 180°
@@ -326,7 +351,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
       points.forEach(([x, y], i) => dot(x, y, i === 0 ? 6.5 : 4.5, i === 0 && points.length > 2 ? '#4f9cff' : '#ffffff', '#4f9cff'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, pack, areas, zones, selected, picked, highlight, draft, draft ? mouse : null, project]);
+  }, [view, size, map, base, mapVersion, areas, zones, selected, picked, highlight, draft, draft ? mouse : null, project]);
 
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();

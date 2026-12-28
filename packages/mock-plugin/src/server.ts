@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { addRedirects, backupDir, parseZones, planWrite, targetDir, WORLD_MAP_DIR, ZONES_FILE, type PlanAction, type Workspace } from '@bcs/core';
+import { addRedirects, backupDir, MAX_MAP_READ, parseZones, planWrite, targetDir, WORLD_MAP_DIR, ZONES_FILE, type PlanAction, type Workspace } from '@bcs/core';
 import {
   APP_ORIGINS,
   DEFAULT_PORT,
@@ -120,7 +120,7 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
         modules: options.workspace.modules,
         pluginVersion: PLUGIN_VERSION,
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: ['workspace.fast', 'generate', 'restart', 'liveCoding', 'project.store', 'generate.replace', 'world.zones'],
+        capabilities: ['workspace.fast', 'generate', 'restart', 'liveCoding', 'project.store', 'generate.replace', 'world.zones', 'world.map'],
       };
       return hello;
     },
@@ -219,6 +219,27 @@ export async function startMockPlugin(options: MockOptions): Promise<MockPlugin>
       writeFileSync(abs, params.content, 'utf8');
       log(`Zonen gespeichert: ${zonesFile}`);
       return { path: zonesFile };
+    },
+    'world.readMap': ({ ranges }) => {
+      const dir = inProject(WORLD_MAP_DIR);
+      const maps = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.bcsmap')) : [];
+      const name = maps.find((f) => f === 'World.bcsmap') ?? maps[0];
+      if (!name) return { size: 0, modified: 0, data: [] };
+      const { size, mtimeMs } = statSync(join(dir, name));
+      if (!Array.isArray(ranges) || ranges.some((r) => !(r.at >= 0 && r.length >= 0 && r.at + r.length <= size)) || ranges.reduce((n, r) => n + r.length, 0) > MAX_MAP_READ) {
+        throw new RpcError(ErrorCode.InvalidParams, 'Ausschnitt liegt außerhalb der Karte oder ist zu groß.');
+      }
+      const file = openSync(join(dir, name), 'r');
+      try {
+        const data = ranges.map(({ at, length }) => {
+          const part = Buffer.alloc(length);
+          readSync(file, part, 0, length, at);
+          return part.toString('base64');
+        });
+        return { size, modified: Math.floor(mtimeMs / 1000), data };
+      } finally {
+        closeSync(file);
+      }
     },
     'editor.liveCoding': () => {
       // Der Mock kompiliert nichts. Er bestätigt nur, wie das Plugin unter Windows.

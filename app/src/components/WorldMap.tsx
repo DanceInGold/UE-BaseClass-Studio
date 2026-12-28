@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPack, parseZones, coverZones, isRandomZone, DEFAULT_BLEND_NM, HARBOUR_USES, harbourAccess, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather } from '@bcs/core';
+import { MapPack, parseZones, coverZones, isRandomZone, DEFAULT_BLEND_NM, HARBOUR_USES, harbourAccess, landProbe, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather, type HarbourAccess } from '@bcs/core';
 import { useStudio } from '../context';
 import { download } from '../util';
 import { areasAt, clampView, crossesItself, fitView, CONTENT_LABEL, isEditable, KIND_LABEL, keepZone, RANDOM_MODES, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, USE_LABEL, WEATHER_LABEL, zoneSourceOf, zoneSummary, type MapView, type RandomMode, type RandomSize, type Size } from '../worldMap';
+import { useFineMap } from '../projectMap';
 import { useZones, zonesText } from '../worldZones';
 import { SIDE_COLOR, WorldCanvas, zoneColor } from './WorldCanvas';
 import mapUrl from '../../../world/world-base.bcsmap?url';
 import areasUrl from '../../../world/sea-areas.json?url';
-
-/** Größere Pakete passen nicht sinnvoll in den Speicher der App. */
-const MAX_PACK_MB = 400;
 
 interface MapData {
   pack: MapPack;
@@ -44,6 +42,7 @@ export function WorldMapView() {
   const { dispatch } = useStudio();
   const store = useZones();
   const { zones, change } = store;
+  const fine = useFineMap();
   const [data, setData] = useState<MapData | null>(null);
   const [error, setError] = useState('');
   const [view, setView] = useState<MapView | null>(lastView);
@@ -80,10 +79,19 @@ export function WorldMapView() {
   const selected = zones.find((z) => z.id === selectedId) ?? null;
   const areas = data?.areas ?? [];
   const here = useMemo(() => (picked ? { zones: areasAt(zones, picked), areas: areasAt(areas, picked) } : null), [picked, zones, areas]);
-  const access = useMemo(
-    () => (data && selected && selected.use && kindOf(selected) === 'build' && HARBOUR_USES.includes(selected.use) ? harbourAccess(selected, (u, v) => data.pack.isLand(u, v)) : 'ok'),
-    [data, selected],
-  );
+  const map = fine.map ?? data?.pack;
+  const [access, setAccess] = useState<HarbourAccess>('ok');
+  const { map: fineMap, version: mapVersion } = fine;
+  useEffect(() => {
+    if (!map || !selected?.use || kindOf(selected) !== 'build' || !HARBOUR_USES.includes(selected.use)) return setAccess('ok');
+    // Beim Ziehen eines Punkts nicht bei jeder Bewegung rechnen
+    const timer = setTimeout(() => {
+      const next = harbourAccess(selected, landProbe(map));
+      // Fehlen noch Kacheln, kommt mit ihnen der nächste Durchlauf
+      if (!fineMap?.pending) setAccess(next);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [map, fineMap, mapVersion, selected]);
   const highlight = hovered ?? (picked && !selected && here?.areas[0] ? here.areas[0].polygons : null);
 
   const show = (polygons: ZonePolygon[]) => size.current.width && updateView(fitView(unitBounds(polygons), size.current));
@@ -217,7 +225,7 @@ export function WorldMapView() {
     <div className="world">
       {error ? <div className="empty-state">Die Weltkarte lässt sich nicht laden: {error}</div> : !data ? <div className="empty-state">Weltkarte wird geladen …</div> : (
         <WorldCanvas
-          pack={data.pack} areas={areas} zones={zones} selected={selected} picked={picked} highlight={highlight}
+          map={fine.map ?? data.pack} base={data.pack} mapVersion={fine.version} areas={areas} zones={zones} selected={selected} picked={picked} highlight={highlight}
           view={view} onView={updateView} onSize={onSize}
           draft={draft} onDraft={setDraft} onDraftDone={finishDraft} onPick={pick}
           onEdit={(zone, step) => change(zones.map((z) => (z.id === zone.id ? zone : z)), step)}
@@ -305,7 +313,7 @@ export function WorldMapView() {
             {access !== 'ok' && (
               <div className="issue warning">
                 {access === 'noShore' ? 'Hier ist kein Ufer. Zieh die Zone so, dass Land und Wasser darin liegen.' : 'Von hier führt kein Wasser ins offene Meer, ein Schiff kommt nicht hin.'}
-                {' '}Bei kleinen Häfen hilft <strong>Genauere Karte</strong>.
+                {!fine.map && <> Bei kleinen Häfen hilft eine <strong>genauere Karte</strong>, siehe unten.</>}
               </div>
             )}
             <label className="zone-check"><input type="checkbox" checked={!selected.hidden} onChange={(e) => edit(({ hidden: _, ...z }) => (e.target.checked ? z : { ...z, hidden: true }))} /> Auf den Karten im Spiel zeigen</label>
@@ -387,9 +395,15 @@ export function WorldMapView() {
           <div className="world-actions">
             <button className="ghost small" onClick={() => zonesInput.current?.click()}>Datei öffnen</button>
             <button className="ghost small" disabled={!zones.length} onClick={() => download('WorldZones.json', zonesText(zones), 'application/json')}>Als Datei speichern</button>
-            <button className="ghost small" onClick={() => packInput.current?.click()} title="Eigenes Kartenpaket (*.bcsmap) mit genaueren Küsten nur zum Zeichnen anzeigen">Genauere Karte</button>
+            <button className="ghost small" onClick={() => packInput.current?.click()} title="Kartenpaket (*.bcsmap) zum Zeichnen anzeigen, z. B. Content/WorldMap/World.bcsmap aus dem Projekt. Jede Größe geht">Kartenpaket öffnen</button>
           </div>
-          <p className="muted world-credit">{(data?.pack.info.sources ?? []).map((s) => s.attribution).join(', ')}</p>
+          <p className="muted">
+            {fine.opening ? 'Die genaue Karte aus dem Projekt wird geladen …'
+              : fine.map ? `Küsten wie im Spiel: ${fine.name}.`
+              : fine.outdated ? 'Grobe Karte. Für die Küsten wie im Spiel das Plugin BaseClassStudio im Projekt aktualisieren oder das Kartenpaket von Hand öffnen.'
+              : 'Grobe Karte. Mit Verbindung zum Editor kommt die genaue von selbst aus dem Projekt.'}
+          </p>
+          <p className="muted world-credit">{(map?.info.sources ?? []).map((s) => s.attribution).join(', ')}</p>
         </div>
         <input ref={zonesInput} type="file" accept=".json" hidden onChange={async (e) => {
           const file = e.target.files?.[0];
@@ -405,12 +419,10 @@ export function WorldMapView() {
         <input ref={packInput} type="file" accept=".bcsmap" hidden onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
-          if (!file || !data) return;
+          if (!file) return;
           try {
-            if (file.size > MAX_PACK_MB * 2 ** 20) throw new Error(`${file.name} ist größer als ${MAX_PACK_MB} MB. Bau für das Gebiet ein kleineres Paket (pnpm world:map build --region …).`);
-            const pack = new MapPack(new Uint8Array(await file.arrayBuffer()));
-            setData({ ...data, pack });
-            dispatch({ type: 'toast', kind: 'info', text: `${file.name} geladen, Küsten bis Stufe ${pack.maxStage}.` });
+            const opened = await fine.openFile(file);
+            dispatch({ type: 'toast', kind: 'info', text: `${file.name} geöffnet, Küsten bis Stufe ${opened.maxStage}.` });
           } catch (err) { fail(err); }
         }} />
       </aside>

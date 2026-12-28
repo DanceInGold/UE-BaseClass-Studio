@@ -12,7 +12,7 @@ flowchart LR
     WW[(Wasserwege<br/>Elbe und Hafen, liegt bei)] --> B
     B --> P[("World.bcsmap<br/>im Projekt")]
     P --> W[🌍 Weltsystem]
-    P -. "Genauere Karte" .-> A[App › Weltkarte]
+    P -. "zum Einzeichnen" .-> A[App › Weltkarte]
 
     classDef self fill:#2563eb,stroke:#1e40af,color:#ffffff
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a

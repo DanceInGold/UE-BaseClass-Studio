@@ -4,6 +4,9 @@ import {
   geoToUnit,
   geoToWorld,
   kindOf,
+  type LandMap,
+  type LandTile,
+  type MapEntry,
   isRandomZone,
   RANDOM_COVER_SOURCE,
   unitToGeo,
@@ -89,6 +92,28 @@ export function tilesInView(view: MapView, size: Size, maxStage: number): { stag
     for (let column = Math.floor(u0 * n); column <= Math.floor(u1 * n); column++) out.push({ stage, column, wrapped: ((column % n) + n) % n, row });
   }
   return out;
+}
+
+/** Was für eine Kachel zu zeichnen ist: ganz Land, ganz Wasser oder der Inhalt von `entry`, der auch gröber sein kann. */
+export type TileToDraw = { land: boolean } | { entry: MapEntry; tile: LandTile };
+
+/**
+ * Sucht den Inhalt einer Kachel. Lädt die genaue Karte ihn noch, gilt so lange eine gröbere Kachel, die schon da ist,
+ * oder die Grundkarte.
+ */
+export function tileToDraw(map: LandMap & { peek?: (entry: MapEntry) => LandTile | null | undefined }, base: LandMap, stage: number, column: number, row: number): TileToDraw {
+  const found = map.lookup(stage, column, row);
+  if (!found.entry) return { land: found.land };
+  const tile = map.tile(found.entry);
+  if (tile) return { entry: found.entry, tile };
+  for (let s = found.entry.stage - 1; s >= 0 && map.peek; s--) {
+    const coarse = map.lookup(s, column >> (stage - s), row >> (stage - s)).entry;
+    const ready = coarse && map.peek(coarse);
+    if (ready) return { entry: coarse, tile: ready };
+  }
+  const rough = base.lookup(stage, column, row);
+  const known = rough.entry && base.tile(rough.entry);
+  return known ? { entry: rough.entry!, tile: known } : { land: rough.land };
 }
 
 /** Um wie viele ganze Welten eine Fläche versetzt im Ausschnitt liegt, z. B. `[0, 1]` an der Naht bei 180°. */

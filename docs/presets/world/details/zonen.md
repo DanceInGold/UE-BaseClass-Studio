@@ -17,10 +17,22 @@ Eine Zone kann auch Wetter bringen, etwas spawnen oder Orte und Häfen bauen: [Z
 | Zonen zufällig verteilen | unter **Zufällig verteilen** *Einzelne Zonen* oder *Ganze Karte* und die Zahl je Seite wählen, **Verteilen** ([mehr](#zufällig-verteilen)) |
 | Ecken ändern | Zone wählen, weiße Punkte ziehen, kleine Punkte fügen neue ein, Doppelklick entfernt |
 | übereinander liegende Zonen wählen | mehrmals auf dieselbe Stelle klicken |
-| in Häfen genau zeichnen | **Genauere Karte**: eigenes [Kartenpaket](kartendaten.md) nur zum Anzeigen laden |
+| in Häfen genau zeichnen | mit dem Editor verbinden, dann zeigt die App dieselben Küsten wie das Spiel ([mehr](#genaue-küsten)) |
 | speichern | **Im Projekt speichern**, landet in `Content/WorldMap/WorldZones.json` |
 
 Im laufenden Spiel übernimmt `bcs.WorldSystem.Zone reload` den neuen Stand.
+
+## Genaue Küsten
+
+Die App zeichnet mit derselben Karte wie das Spiel, bis zu einzelnen Hafenbecken. Sie lädt nur, was gerade zu sehen ist.
+
+| Lage | Karte in der App |
+|---|---|
+| mit dem Editor verbunden, [Karte installiert](kartendaten.md) | `World.bcsmap` aus dem Projekt, von selbst |
+| ohne Verbindung | die grobe. **Kartenpaket öffnen** nimmt `Content/WorldMap/World.bcsmap` von Hand, jede Größe |
+| Plugin im Projekt ist älter | die grobe, unten steht ein Hinweis. Plugin `BaseClassStudio` aktualisieren |
+
+Unten in der Seitenleiste steht, welche Karte gilt.
 
 ## Zufällig verteilen
 

@@ -16,7 +16,8 @@
     "project.load": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ProjectFile" } },
     "project.save": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } },
     "world.loadZones": { "params": { "$ref": "#/$defs/Empty" }, "result": { "$ref": "#/$defs/ZonesResult" } },
-    "world.saveZones": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } }
+    "world.saveZones": { "params": { "$ref": "#/$defs/ProjectSaveParams" }, "result": { "$ref": "#/$defs/ProjectSaveResult" } },
+    "world.readMap": { "params": { "$ref": "#/$defs/MapReadParams" }, "result": { "$ref": "#/$defs/MapReadResult" } }
   },
   "events": {
     "workspace.changed": { "params": { "$ref": "#/$defs/WorkspaceChanged" } },
@@ -62,7 +63,7 @@
         "protocolVersion": { "type": "integer" },
         "capabilities": {
           "type": "array",
-          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store", "generate.replace", "world.zones"] }
+          "items": { "enum": ["workspace.fast", "workspace.deep", "generate", "restart", "liveCoding", "blueprint.attach", "project.store", "generate.replace", "world.zones", "world.map"] }
         }
       }
     },
@@ -300,6 +301,37 @@
         "path": { "type": "string", "minLength": 1 },
         "content": { "type": ["string", "null"] },
         "map": { "type": "boolean" }
+      }
+    },
+    "MapReadParams": {
+      "description": "Ausschnitte des Kartenpakets in Byte. Leer: nur Größe und Stand.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ranges"],
+      "properties": {
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "length"],
+            "properties": {
+              "at": { "type": "integer", "minimum": 0 },
+              "length": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "MapReadResult": {
+      "description": "size 0: Im Projekt liegt kein Kartenpaket. data: je Ausschnitt der Inhalt in Base64.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "modified", "data"],
+      "properties": {
+        "size": { "type": "integer", "minimum": 0 },
+        "modified": { "type": "integer" },
+        "data": { "type": "array", "items": { "type": "string" } }
       }
     },
     "ProjectSaveParams": {
