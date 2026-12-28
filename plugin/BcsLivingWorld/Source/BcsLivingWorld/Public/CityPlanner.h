@@ -1271,7 +1271,9 @@ private:
 					const uint16_t K0 = Point(NL, NF, Knee), K1 = Point(NR, NF, Knee), K2 = Point(NR, NB, Knee), K3 = Point(NL, NB, Knee);
 					Quad(P0, P1, K1, K0);
 					Quad(P2, P3, K3, K2);
-					const uint16_t A = Point(NR, (F + B) * 0.5, Top), C = Point(NL, (F + B) * 0.5, Top);
+					// Free ends lean back up to the ridge, an upright piece would have no upper side
+					const double Lean = std::min(0.8, (NR - NL) * 0.35);
+					const uint16_t A = Point(Body.Shared & 2u ? NR : NR - Lean, (F + B) * 0.5, Top), C = Point(Body.Shared & 8u ? NL : NL + Lean, (F + B) * 0.5, Top);
 					Quad(K0, K1, A, C);
 					Quad(K2, K3, C, A);
 					if (Body.Shared & 2u)

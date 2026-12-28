@@ -78,6 +78,9 @@ static void CheckRoof(const FRealHouse& House)
 		const FVec3 &A = House.Points[House.Roof[At]], &B = House.Points[House.Roof[At + 1]], &C = House.Points[House.Roof[At + 2]];
 		const double Area = ((B.X - A.X) * (C.Y - A.Y) - (B.Y - A.Y) * (C.X - A.X)) * 0.5;
 		CHECK(Area >= -1.0, "%s: Dach schaut nach unten", House.Id.c_str());
+		// An upright piece has no upper side. The game shows it from one side only, often the wrong one, and that looks like a hole
+		const double UX = B.X - A.X, UY = B.Y - A.Y, UZ = B.Z - A.Z, VX = C.X - A.X, VY = C.Y - A.Y, VZ = C.Z - A.Z;
+		CHECK(Area > 0.05 * 0.5 * std::sqrt(std::pow(UY * VZ - UZ * VY, 2) + std::pow(UZ * VX - UX * VZ, 2) + std::pow(UX * VY - UY * VX, 2)), "%s: Dachfläche steht senkrecht", House.Id.c_str());
 		Roof += Area;
 	}
 	for (const FRealWall& Wall : House.Walls)
