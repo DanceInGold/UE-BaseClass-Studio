@@ -163,6 +163,7 @@ Hamburg ist das Testgebiet: eine erfundene [große Stadt](orte-und-haefen.md#gro
 |---|---|
 | Modul breit und Stockwerk hoch | Werden etwas gestreckt oder gestaucht, damit die Wand aufgeht |
 | Module breit und tief | Zählen nicht, der Grundriss kommt vom Stadtplan. Stockwerke, Region, Art, Ort und Anteil gelten |
+| Weiter weg als 350 m | Wände und Dächer zeigen die Oberfläche, die in deinem Bausatz am meisten vorkommt |
 | Dach und Giebel | Nur auf einfachen Satteldächern. Alle anderen Dächer behalten ihre Form und bekommen das Material deines Dachs |
 
 Satellitenbilder und Google 3D Tiles sind kein Ersatz: Ihre Bedingungen erlauben das Übernehmen in ein Spiel meist nicht.

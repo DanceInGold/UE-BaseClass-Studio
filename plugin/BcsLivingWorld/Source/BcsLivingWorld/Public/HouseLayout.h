@@ -60,6 +60,9 @@ struct FKitRules
 	/** Height of a floor. */
 	double Height = 300.0;
 	bool bFlat = false;
+	/** Surface that covers most of its walls and of its roofs, so that its houses look the same from far away. -1: unknown or an own material. */
+	int WallKind = -1;
+	int RoofKind = -1;
 	/** How many of the houses it fits are built from it, 0 to 1. */
 	double Share = 1.0;
 	/** One bit per style and per kind. */

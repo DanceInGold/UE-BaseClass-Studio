@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 
 import unreal
 
@@ -17,8 +18,8 @@ from . import build
 
 FORMAT = 1
 TARGET = '/Game/BuildingKits'
-# A new number builds all kits again
-VERSION = '1'
+# A new number builds all kits again, houses have their own
+VERSION, HOUSE_VERSION = '2', '1'
 STAMP = 'BcsHandover'
 STEP = 2.0
 HOUSES = 'Houses'
@@ -62,7 +63,7 @@ def handed_over(folder):
 
 
 def fingerprint(folder):
-    result = hashlib.sha256(VERSION.encode('ascii'))
+    result = hashlib.sha256((HOUSE_VERSION if os.path.basename(os.path.dirname(folder)) == HOUSES else VERSION).encode('ascii'))
     files = [_marker(folder), os.path.join(folder, 'modules.bin')]
     textures = os.path.join(folder, 'textures')
     if os.path.isdir(textures):
@@ -127,7 +128,34 @@ def _material(files, entry, folder, problems):
     return made
 
 
-def _kit(name, text, folder, meshes):
+def surface_of(path, slots, facing):
+    """Number of the surface that covers the most area of these modules, -1 if that is an own material.
+
+    facing: index of the axis whose side counts, 0 for the front of a wall, 2 for a roof from above.
+    """
+    with open(path, 'rb') as file:
+        data = file.read()
+    length = struct.unpack_from('<I', data, 8)[0]
+    areas = {}
+    for mesh in json.loads(data[12:12 + length].decode('utf-8'))['meshes']:
+        if mesh['name'].split('_')[0] not in slots:
+            continue
+        start = 12 + length + mesh['offset']
+        first = start + mesh['vertices'] * 48
+        for section in mesh['sections']:
+            for triangle in range(section['triangles']):
+                a, b, c = (struct.unpack_from('<12f', data, start + index * 48) for index in struct.unpack_from('<3I', data, first + triangle * 12))
+                if a[3 + facing] < 0.2:
+                    continue
+                u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+                size = ((u[1] * v[2] - u[2] * v[1]) ** 2 + (u[2] * v[0] - u[0] * v[2]) ** 2 + (u[0] * v[1] - u[1] * v[0]) ** 2) ** 0.5
+                kind = int(round(a[8])) if section['slot'] == SURFACE_SLOT else -1
+                areas[kind] = areas.get(kind, 0.0) + size
+            first += section['triangles'] * 12
+    return max(sorted(areas), key=areas.get) if areas else -1
+
+
+def _kit(name, text, folder, meshes, files):
     factory = unreal.DataAssetFactory()
     factory.set_editor_property('data_asset_class', unreal.BcsBuildingKit)
     kit = _create(name, folder, unreal.BcsBuildingKit, factory)
@@ -138,6 +166,9 @@ def _kit(name, text, folder, meshes):
         'towns': [str(value) for value in text['towns']],
         'share': float(text['share']), 'module_width': float(text['width']), 'floor_height': float(text['height']), 'flat_roof': bool(text['flat']),
     }
+    path = os.path.join(files, 'modules.bin')
+    values['wall_surface'] = surface_of(path, ('Wall',), 0)
+    values['roof_surface'] = surface_of(path, ('Roof2', 'Roof3', 'Roof4', 'Flat'), 2)
     values.update({key: unreal.IntPoint(int(text[key][0]), int(text[key][1])) for key in ('wide', 'deep', 'floors')})
     for key, value in values.items():
         kit.set_editor_property(key, value)
@@ -205,7 +236,7 @@ def take_over(name, force=False):
     with unreal.ScopedSlowTask(len(text['materials']) + 4, '{} {} aus Blender'.format('Haus' if single else 'Bausatz', short)) as task:
         task.make_dialog(False)
         meshes = _meshes(files, text, folder, problems, task)
-        made = _house(short, text, meshes) if single else _kit(short, text, folder, meshes)
+        made = _house(short, text, meshes) if single else _kit(short, text, folder, meshes, files)
         task.enter_progress_frame(1, 'Speichern')
         if not problems:
             library.set_metadata_tag(made, STAMP, stamp)

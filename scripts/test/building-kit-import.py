@@ -108,6 +108,10 @@ sys.modules['unreal'] = unreal
 sys.path.insert(0, os.path.dirname(sys.argv[1]))
 from bcs_living_world import kits  # noqa: E402
 
+if len(sys.argv) > 3:
+    print(kits.surface_of(sys.argv[2], ('Wall',), 0), kits.surface_of(sys.argv[2], ('Roof2', 'Roof3', 'Roof4', 'Flat'), 2))
+    sys.exit()
+
 for name in ('M_LW_Building', 'M_LW_Module'):
     assets[kits.build.FOLDERS['materials'] + '/' + name] = Asset(kits.build.FOLDERS['materials'] + '/' + name, 'Material')
 
@@ -135,7 +139,7 @@ assert kits.take_over('Probe') is None and not imported
 with open(os.path.join(files, 'kit.json'), encoding='utf-8') as opened:
     text = json.load(opened)
 text['modules'].remove('Door_A')
-entries = json.dumps({'meshes': [{'name': name} for name in text['modules']]}).encode('utf-8')
+entries = json.dumps({'meshes': [{'name': name, 'vertices': 0, 'offset': 0, 'sections': []} for name in text['modules']]}).encode('utf-8')
 with open(os.path.join(files, 'modules.bin'), 'wb') as opened:
     opened.write(b'BCSLW001' + len(entries).to_bytes(4, 'little') + entries)
 with open(os.path.join(files, 'kit.json'), 'w', encoding='utf-8') as opened:

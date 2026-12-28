@@ -11,6 +11,8 @@ BcsLiving::FKitRules UBcsBuildingKit::MakeRules() const
 	Rules.Width = FMath::Clamp(ModuleWidth, 50.0, 2000.0);
 	Rules.Height = FMath::Clamp(FloorHeight, 50.0, 2000.0);
 	Rules.bFlat = bFlatRoof;
+	Rules.WallKind = WallSurface;
+	Rules.RoofKind = RoofSurface;
 	Rules.Share = Share;
 	Rules.MinWide = FMath::Clamp(Wide.X, 1, 40);
 	Rules.MaxWide = FMath::Clamp(Wide.Y, Rules.MinWide, 40);
@@ -104,7 +106,7 @@ void UBcsBuildingKit::LogKit() const
 {
 #if !UE_BUILD_SHIPPING
 	const BcsLiving::FKitRules Rules = MakeRules();
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules of %.0f x %.0f cm, houses %d-%d wide, %d-%d deep, %d-%d floors, share %.2f"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.MinWide, Rules.MaxWide, Rules.MinDeep, Rules.MaxDeep, Rules.MinFloors, Rules.MaxFloors, Rules.Share);
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules of %.0f x %.0f cm, houses %d-%d wide, %d-%d deep, %d-%d floors, share %.2f, from far away walls of surface %d and roofs of %d"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.MinWide, Rules.MaxWide, Rules.MinDeep, Rules.MaxDeep, Rules.MinFloors, Rules.MaxFloors, Rules.Share, WallSurface, RoofSurface);
 	for (int32 Index = 0; Index < BcsLiving::SlotCount; ++Index)
 	{
 		for (const std::string& Module : Rules.Modules[static_cast<size_t>(Index)])

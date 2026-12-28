@@ -990,6 +990,11 @@ private:
 		static const float StyleWalls[] = { 26.f, 26.f, 0.f, 3.f, 0.f, 0.f, 3.f, 3.f, 10.f };
 		Work.WallKind = StyleWalls[std::max(0, std::min(Style, 8))];
 		Work.RoofKind = !bPitched ? 11.f : Real.Kind == ERealKind::Church ? 24.f : Real.Kind == ERealKind::Warehouse || Real.Kind == ERealKind::Tower ? 9.f : Random(5) < 0.7 ? 7.f : 8.f;
+		if (Work.Kit)
+		{
+			Work.WallKind = Work.Kit->WallKind >= 0 ? static_cast<float>(Work.Kit->WallKind) : Work.WallKind;
+			Work.RoofKind = bPitched && Work.Kit->RoofKind >= 0 ? static_cast<float>(Work.Kit->RoofKind) : Work.RoofKind;
+		}
 		if (bLiving && PlainFloors > 16)
 		{
 			Work.WallKind = 15.f;

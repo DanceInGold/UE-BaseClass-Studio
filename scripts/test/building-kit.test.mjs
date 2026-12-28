@@ -74,7 +74,7 @@ test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Üb
   const kit = join(project, 'BuildingKits', 'Probe');
   mkdirSync(join(kit, 'textures'), { recursive: true });
   const modules = ['Door_A', 'Wall_A', 'Window_A'];
-  const text = Buffer.from(JSON.stringify({ meshes: modules.map((name) => ({ name })) }));
+  const text = Buffer.from(JSON.stringify({ meshes: modules.map((name) => ({ name, vertices: 0, offset: 0, sections: [] })) }));
   const length = Buffer.alloc(4);
   length.writeUInt32LE(text.length);
   writeFileSync(join(kit, 'modules.bin'), Buffer.concat([Buffer.from('BCSLW001'), length, text]));
@@ -85,6 +85,15 @@ test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Üb
   }));
   const { stdout, stderr } = spawnSync(python3, [join(here, 'building-kit-import.py'), python, project], { encoding: 'utf8' });
   assert.match(stdout, /BCS_OK/, stderr);
+  // Von fern zeigt ein Haus die Oberfläche, die nah die größte Fläche hat
+  for (const { path, content } of builtinKits()) {
+    if (!path.endsWith('.bin')) continue;
+    const region = path.split('/')[1];
+    writeFileSync(join(work, 'surface.bin'), content);
+    const found = spawnSync(python3, [join(here, 'building-kit-import.py'), python, join(work, 'surface.bin'), 'surface'], { encoding: 'utf8' });
+    assert.equal(Number(found.stdout.split(' ')[0]), STYLE_WALL[region], `${region} ${found.stdout} ${found.stderr}`);
+    assert.ok([KIND.tile, KIND.slate, KIND.glazed, KIND.metal, KIND.flat, KIND.concrete].includes(Number(found.stdout.split(' ')[1])), `${region}: Dach ${found.stdout}`);
+  }
 });
 
 test('Eigene Texturen: Oberfläche und Region aus den Ordnern, die Liste für das Material findet die richtigen', (t) => {
