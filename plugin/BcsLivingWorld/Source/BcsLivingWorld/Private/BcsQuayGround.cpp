@@ -24,6 +24,8 @@ void UBcsQuayGround::SetBoxes(const TArray<FTransform>& Boxes)
 	SetGenerateOverlapEvents(false);
 	SetCanEverAffectNavigation(false);
 	SetCastShadow(false);
+	// Tells the world system that nobody who stands here is on a ship
+	ComponentTags.AddUnique(TEXT("BcsGround"));
 }
 
 UBodySetup* UBcsQuayGround::GetBodySetup()

@@ -5,6 +5,8 @@ export type Point = [number, number];
 const DEPTH = 1600;
 /** Schmaleres Land als das Doppelte ist ganz gepflastert. */
 const REACH = 3000;
+/** So breit ist ein Streifen Pflaster, wo das Land entlang eines Moduls schmaler wird. */
+const STRIP = 200;
 /** Schärfere Knicke bekommen eine Mauerecke, alles andere geht die Mauer in kleinen Schritten mit. */
 const CORNER = 0.4363;
 
@@ -30,6 +32,9 @@ function bend(points: Point[], index: number, closed: boolean): number {
   if (index > 0 && index < last) return turn(points[index - 1]!, points[index]!, points[index + 1]!);
   return closed ? turn(points[last - 1]!, points[0]!, points[1]!) : 0;
 }
+
+/** Wo hinter dem Pflaster wieder Wasser kommt, deckt die andere Seite ihre Hälfte ab. */
+const deckDepth = (low: number, high: number) => (low < REACH * 2 ? Math.max(low * 0.5 + 10, Math.min(high < REACH * 2 ? high * 0.5 + 10 : DEPTH, low + 30)) : DEPTH);
 
 /** Entlang der Punkte liegt das Wasser bei (dy, -dx). `room`: wie viel Land hinter einem Platz am Ufer liegt, in cm. `ends`: an welchem Ende eine Mauer ins Land zurückläuft. */
 export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: (place: Point, into: Point) => number, closed = false, ends = [false, false]): QuayPiece[] {
@@ -74,19 +79,31 @@ export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: 
     if (along > 0.6 && index % 3 === 1) put('QuayTop', x, y, kit.height, yaw, 1, 1);
     if (Math.abs(before) > CORNER) put('QuayCorner', a[0], a[1], kit.height, yaw - before * 0.5, 1, 1);
     const into: Point = [-ty, tx];
-    let free = REACH * 2;
-    if (room) for (const part of [0.1, 0.5, 0.9]) free = Math.min(free, room([a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part], into));
-    const deep = free < REACH * 2 ? free * 0.5 + 10 : DEPTH;
-    const rows = Math.max(1, Math.ceil(deep / kit.width - 0.25));
-    const row = deep / rows;
-    for (let number = 0; number < rows; number++) {
-      const [far, back] = [(number + 1) * row, number * row];
-      const left = before < 0 ? far * Math.tan(Math.min(-before, 1.5708) * 0.5) : 0;
-      const right = after < 0 ? far * Math.tan(Math.min(-after, 1.5708) * 0.5) : 0;
-      const shift = (right - left) * 0.5;
-      put('QuayDeck', x + tx * shift + into[0] * back, y + ty * shift + into[1] * back, kit.height - 1 - (index % 4), yaw, (length + left + right) / kit.width, row / kit.width);
+    const strips = Math.max(1, Math.ceil(length / STRIP));
+    const free = Array.from({ length: strips + 1 }, (_, number) => {
+      const place = length * Math.min(Math.max(number / strips, 0.01), 0.99);
+      const here = room ? Math.min(REACH * 2, room([a[0] + tx * place, a[1] + ty * place], into)) : REACH * 2;
+      const fromA = before > 1.5708 ? place * Math.tan(3.14159265 - before) : 1000;
+      const fromB = after > 1.5708 ? (length - place) * Math.tan(3.14159265 - after) : 1000;
+      return Math.min(here, ...[fromA, fromB].filter((near) => near < 150));
+    });
+    const depths = Array.from({ length: strips }, (_, number) => deckDepth(Math.min(free[number]!, free[number + 1]!), Math.max(free[number]!, free[number + 1]!)));
+    for (let first = 0; first < strips; ) {
+      let [least, deep, next] = [depths[first]!, depths[first]!, first + 1];
+      for (; next < strips && Math.max(deep, depths[next]!) <= Math.min(least, depths[next]!) * 1.1; next++) [least, deep] = [Math.min(least, depths[next]!), Math.max(deep, depths[next]!)];
+      const [wide, middle] = [(length * (next - first)) / strips, ((length * (next + first)) / strips) * 0.5];
+      const rows = Math.max(1, Math.ceil(deep / kit.width - 0.25));
+      const row = deep / rows;
+      for (let number = 0; number < rows; number++) {
+        const [far, back] = [(number + 1) * row, number * row];
+        const left = before < 0 && first === 0 ? far * Math.tan(Math.min(-before, 1.5708) * 0.5) : 0;
+        const right = after < 0 && next === strips ? far * Math.tan(Math.min(-after, 1.5708) * 0.5) : 0;
+        const shift = middle + (right - left) * 0.5;
+        put('QuayDeck', a[0] + tx * shift + into[0] * back, a[1] + ty * shift + into[1] * back, kit.height - 1 - (index % 4), yaw, (wide + left + right) / kit.width, row / kit.width);
+      }
+      first = next;
     }
-    const close = (at: Point, side: number) => {
+    const close = (at: Point, side: number, deep: number) => {
       const walls = Math.max(1, Math.floor(deep / kit.width + 0.5));
       for (let number = 0; number < walls; number++) {
         const back = ((number + 0.5) * deep) / walls;
@@ -94,8 +111,8 @@ export function layoutQuay(kit: KitRules, points: Point[], seed: number, room?: 
       }
       put('QuayCorner', at[0], at[1], kit.height, Math.atan2(ty * side - tx, tx * side + ty), 1, 1);
     };
-    if (ends[0] && index === 0) close(a, -1);
-    if (ends[1] && index + 2 === nodes.length) close(b, 1);
+    if (ends[0] && index === 0) close(a, -1, depths[0]!);
+    if (ends[1] && index + 2 === nodes.length) close(b, 1, depths.at(-1)!);
   }
   return out;
 }

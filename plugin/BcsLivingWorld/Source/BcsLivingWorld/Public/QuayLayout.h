@@ -52,6 +52,8 @@ struct FQuayPiece
 constexpr double QuayDepth = 1600.0;
 /** On land narrower than twice this the paving reaches all the way across, so no bare tip is left on a pier or a headland. */
 constexpr double QuayReach = 3000.0;
+/** Width of a strip of paving where the depth of the land changes along a module. */
+constexpr double QuayStrip = 200.0;
 /** A sharper bend than this gets a corner, everything else the wall follows in small steps. Radians. */
 constexpr double QuayCornerAngle = 0.4363;
 
@@ -488,28 +490,61 @@ inline std::vector<FQuayPiece> LayoutQuay(const FKitRules& Kit, const FShoreLine
 			Put(ESlot::QuayCorner, A.X, A.Y, Kit.Height, Yaw - Before * 0.5, 1.0, 1.0);
 		}
 		const FQuayPoint Into{ -TY, TX };
-		double Free = QuayReach * 2.0;
-		for (const double Part : { 0.1, 0.5, 0.9 })
+		// On a pointed headland the land is narrower at one end of a module than at the other, so it is looked at in strips
+		const int Strips = std::max(1, static_cast<int>(std::ceil(Length / QuayStrip)));
+		std::vector<double> Free;
+		for (int Number = 0; Number <= Strips; ++Number)
 		{
-			Free = std::min(Free, Room({ A.X + (B.X - A.X) * Part, A.Y + (B.Y - A.Y) * Part }, Into));
+			const double Place = Length * std::clamp(static_cast<double>(Number) / Strips, 0.01, 0.99);
+			double Here = std::min(QuayReach * 2.0, Room({ A.X + TX * Place, A.Y + TY * Place }, Into));
+			// Right at a sharp tip the other wall is too close for Room
+			const double FromA = Before > 1.5708 ? Place * std::tan(3.14159265 - Before) : 1000.0;
+			const double FromB = After > 1.5708 ? (Length - Place) * std::tan(3.14159265 - After) : 1000.0;
+			Here = FromA < 150.0 ? std::min(Here, FromA) : Here;
+			Here = FromB < 150.0 ? std::min(Here, FromB) : Here;
+			Free.push_back(Here);
 		}
 		// Where water comes again behind it, the other side covers its own half
-		const double Deep = Free < QuayReach * 2.0 ? Free * 0.5 + 10.0 : QuayDepth;
-		const int Rows = std::max(1, static_cast<int>(std::ceil(Deep / Kit.Width - 0.25)));
-		const double Row = Deep / Rows;
-		for (int Number = 0; Number < Rows; ++Number)
+		const auto DepthOf = [&Free](int Number)
 		{
-			// In a bay the paving of two walls drifts apart towards the land, there it is wider
-			const double Far = (Number + 1) * Row;
-			const double Left = Before < 0.0 ? Far * std::tan(std::min(-Before, 1.5708) * 0.5) : 0.0;
-			const double Right = After < 0.0 ? Far * std::tan(std::min(-After, 1.5708) * 0.5) : 0.0;
-			const double Shift = (Right - Left) * 0.5;
-			const double Back = Number * Row;
-			// Paving that overlaps lies a little lower each time, otherwise it would flicker
-			Put(ESlot::QuayDeck, X + TX * Shift + Into.X * Back, Y + TY * Shift + Into.Y * Back, Kit.Height - 1.0 - Index % 4, Yaw, (Length + Left + Right) / Kit.Width, Row / Kit.Width);
+			const double Low = std::min(Free[static_cast<size_t>(Number)], Free[static_cast<size_t>(Number + 1)]);
+			const double High = std::max(Free[static_cast<size_t>(Number)], Free[static_cast<size_t>(Number + 1)]);
+			const double Wanted = High < QuayReach * 2.0 ? High * 0.5 + 10.0 : QuayDepth;
+			return Low < QuayReach * 2.0 ? std::max(Low * 0.5 + 10.0, std::min(Wanted, Low + 30.0)) : QuayDepth;
+		};
+		const double DeepAtA = DepthOf(0), DeepAtB = DepthOf(Strips - 1);
+		for (int First = 0; First < Strips;)
+		{
+			double Least = DepthOf(First), Deep = Least;
+			int Next = First + 1;
+			for (; Next < Strips; ++Next)
+			{
+				const double Here = DepthOf(Next);
+				if (std::max(Deep, Here) > std::min(Least, Here) * 1.1)
+				{
+					break;
+				}
+				Least = std::min(Least, Here);
+				Deep = std::max(Deep, Here);
+			}
+			const double Wide = Length * (Next - First) / Strips, Middle = Length * (Next + First) / Strips * 0.5;
+			const int Rows = std::max(1, static_cast<int>(std::ceil(Deep / Kit.Width - 0.25)));
+			const double Row = Deep / Rows;
+			for (int Number = 0; Number < Rows; ++Number)
+			{
+				// In a bay the paving of two walls drifts apart towards the land, there it is wider
+				const double Far = (Number + 1) * Row;
+				const double Left = Before < 0.0 && First == 0 ? Far * std::tan(std::min(-Before, 1.5708) * 0.5) : 0.0;
+				const double Right = After < 0.0 && Next == Strips ? Far * std::tan(std::min(-After, 1.5708) * 0.5) : 0.0;
+				const double Shift = Middle + (Right - Left) * 0.5;
+				const double Back = Number * Row;
+				// Paving that overlaps lies a little lower each time, otherwise it would flicker
+				Put(ESlot::QuayDeck, A.X + TX * Shift + Into.X * Back, A.Y + TY * Shift + Into.Y * Back, Kit.Height - 1.0 - Index % 4, Yaw, (Wide + Left + Right) / Kit.Width, Row / Kit.Width);
+			}
+			First = Next;
 		}
 		// Where the quay ends, a wall runs back into the land as far as the paving
-		const auto Close = [&](const FQuayPoint& At, double Side)
+		const auto Close = [&](const FQuayPoint& At, double Side, double Deep)
 		{
 			const int Walls = std::max(1, static_cast<int>(std::floor(Deep / Kit.Width + 0.5)));
 			const double Long = Deep / Walls;
@@ -522,11 +557,11 @@ inline std::vector<FQuayPiece> LayoutQuay(const FKitRules& Kit, const FShoreLine
 		};
 		if (Line.bEndsAtStart && Index == 0)
 		{
-			Close(A, -1.0);
+			Close(A, -1.0, DeepAtA);
 		}
 		if (Line.bEndsAtEnd && Index == Count - 1)
 		{
-			Close(B, 1.0);
+			Close(B, 1.0, DeepAtB);
 		}
 	}
 	return Out;

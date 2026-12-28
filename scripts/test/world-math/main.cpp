@@ -633,10 +633,9 @@ int main(int Count, char** Values)
 			}
 			const BcsLiving::FKitRules Kit = BcsLiving::BuiltInQuay();
 			const auto Room = [&Shore](const BcsLiving::FQuayPoint& From, const BcsLiving::FQuayPoint& Into) { return BcsLiving::LandBehind(Shore, From, Into, BcsLiving::QuayReach * 2.0); };
-			constexpr int32 Side = 700;
+			constexpr int32 Side = 1400;
 			std::vector<char> Paved(Side * Side, 0);
 			const double Cell = Size / Side;
-			int32 Over = 0;
 			const auto IsLandAt = [&Land, Size](double X, double Y) { return BcsWorldMath::IsLandInTile(Land, Y / Size, -X / Size); };
 			for (const BcsLiving::FShoreLine& Line : BcsLiving::CutShore(Shore, Kit.Width, 0.0, 50.0, [](const BcsLiving::FQuayPoint&) { return true; }, [](const BcsLiving::FQuayPoint&) { return true; }))
 			{
@@ -647,13 +646,15 @@ int main(int Count, char** Values)
 						continue;
 					}
 					const double C = std::cos(Piece.Yaw), S = std::sin(Piece.Yaw), Deep = Piece.Depth * Kit.Width, Wide = Piece.Along * Kit.Width;
-					for (double Back = 25.0; Back < Deep; Back += 50.0)
+					// Nur Punkte, die wirklich darunter liegen, sonst fallen kleine Löcher nicht auf
+					const double MiddleX = Piece.X - C * Deep * 0.5, MiddleY = Piece.Y - S * Deep * 0.5, Around = (Deep + Wide) * 0.5;
+					for (int32 Row = std::max(0, static_cast<int32>((-MiddleX - Around) / Cell)); Row < Side && Row * Cell < -MiddleX + Around; ++Row)
 					{
-						for (double Aside = -Wide * 0.5 + 25.0; Aside < Wide * 0.5; Aside += 50.0)
+						for (int32 Column = std::max(0, static_cast<int32>((MiddleY - Around) / Cell)); Column < Side && Column * Cell < MiddleY + Around; ++Column)
 						{
-							const double X = Piece.X - C * Back - S * Aside, Y = Piece.Y - S * Back + C * Aside;
-							const int32 Row = static_cast<int32>(std::floor(-X / Cell)), Column = static_cast<int32>(std::floor(Y / Cell));
-							if (Row >= 0 && Row < Side && Column >= 0 && Column < Side)
+							const double X = -(Row + 0.5) * Cell - Piece.X, Y = (Column + 0.5) * Cell - Piece.Y;
+							const double Front = X * C + Y * S, Aside = Y * C - X * S;
+							if (Front <= 1.0 && Front >= -Deep - 1.0 && std::fabs(Aside) <= Wide * 0.5 + 1.0)
 							{
 								Paved[static_cast<size_t>(Row * Side + Column)] = 1;
 							}
@@ -661,10 +662,16 @@ int main(int Count, char** Values)
 					}
 				}
 			}
+			int32 Over = 0;
 			// Abstand zum Ufer, nur so weit wie nötig
 			std::vector<double> Ways(Side * Side, 1.0e9);
 			for (const BcsLiving::FShorePiece& Piece : Shore)
 			{
+				if (BcsLiving::QuayWay(Piece.A, Piece.B) < 1.0)
+				{
+					// Punkte an der Ecke einer Kachel, dort ist kein Ufer
+					continue;
+				}
 				const auto Cells = [Cell](double A, double B) { return std::pair<int32, int32>{ std::max(0, static_cast<int32>((std::min(A, B) - 1500.0) / Cell)), std::min(Side - 1, static_cast<int32>((std::max(A, B) + 1500.0) / Cell)) }; };
 				const auto [Top, Bottom] = Cells(-Piece.A.X, -Piece.B.X);
 				const auto [Left, Right] = Cells(Piece.A.Y, Piece.B.Y);

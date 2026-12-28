@@ -1,5 +1,5 @@
 // Invisible boxes below the paving of a quay: feet, ships and line traces meet the edge exactly where it is seen. The terrain
-// alone cannot carry there, its vertices are too far apart. show Collision makes them visible.
+// alone cannot carry there, its vertices are too far apart.
 #pragma once
 
 #include "Components/PrimitiveComponent.h"

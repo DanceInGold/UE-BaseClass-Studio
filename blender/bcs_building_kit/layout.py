@@ -175,6 +175,7 @@ def half_size(house):
 
 QUAY_DEPTH = 1600.0
 QUAY_REACH = 3000.0
+QUAY_STRIP = 200.0
 QUAY_CORNER = 0.4363
 
 
@@ -192,6 +193,12 @@ def _bend(points, index, closed):
     if 0 < index < last:
         return _turn(points[index - 1], points[index], points[index + 1])
     return _turn(points[last - 1], points[0], points[1]) if closed else 0.0
+
+
+def _quay_depth(low, high):
+    if low >= QUAY_REACH * 2.0:
+        return QUAY_DEPTH
+    return max(low * 0.5 + 10.0, min(high * 0.5 + 10.0 if high < QUAY_REACH * 2.0 else QUAY_DEPTH, low + 30.0))
 
 
 def layout_quay(kit, points, seed, room=None, closed=False, ends=(False, False)):
@@ -239,19 +246,30 @@ def layout_quay(kit, points, seed, room=None, closed=False, ends=(False, False))
             put('QuayTop', x, y, kit.height, yaw, 1.0, 1.0)
         if abs(before) > QUAY_CORNER:
             put('QuayCorner', a[0], a[1], kit.height, yaw - before * 0.5, 1.0, 1.0)
-        into, free = (-ty, tx), QUAY_REACH * 2.0
-        for part in (0.1, 0.5, 0.9) if room else ():
-            free = min(free, room((a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part), into))
-        deep = free * 0.5 + 10.0 if free < QUAY_REACH * 2.0 else QUAY_DEPTH
-        rows = max(1, int(math.ceil(deep / kit.width - 0.25)))
-        row = deep / rows
-        for number in range(rows):
-            far, back = (number + 1) * row, number * row
-            left = far * math.tan(min(-before, 1.5708) * 0.5) if before < 0.0 else 0.0
-            right = far * math.tan(min(-after, 1.5708) * 0.5) if after < 0.0 else 0.0
-            shift = (right - left) * 0.5
-            put('QuayDeck', x + tx * shift + into[0] * back, y + ty * shift + into[1] * back, kit.height - 1.0 - index % 4, yaw, (length + left + right) / kit.width, row / kit.width)
-        for at, side, here in ((a, -1.0, ends[0] and index == 0), (b, 1.0, ends[1] and index == len(nodes) - 2)):
+        into, strips, free = (-ty, tx), max(1, int(math.ceil(length / QUAY_STRIP))), []
+        for number in range(strips + 1):
+            place = length * min(max(number / strips, 0.01), 0.99)
+            here = min(QUAY_REACH * 2.0, room((a[0] + tx * place, a[1] + ty * place), into)) if room else QUAY_REACH * 2.0
+            from_a = place * math.tan(3.14159265 - before) if before > 1.5708 else 1000.0
+            from_b = (length - place) * math.tan(3.14159265 - after) if after > 1.5708 else 1000.0
+            free.append(min([here] + [near for near in (from_a, from_b) if near < 150.0]))
+        depths = [_quay_depth(min(free[number:number + 2]), max(free[number:number + 2])) for number in range(strips)]
+        first = 0
+        while first < strips:
+            least, deep, after_it = depths[first], depths[first], first + 1
+            while after_it < strips and max(deep, depths[after_it]) <= min(least, depths[after_it]) * 1.1:
+                least, deep, after_it = min(least, depths[after_it]), max(deep, depths[after_it]), after_it + 1
+            broad, middle = length * (after_it - first) / strips, length * (after_it + first) / strips * 0.5
+            rows = max(1, int(math.ceil(deep / kit.width - 0.25)))
+            row = deep / rows
+            for number in range(rows):
+                far, back = (number + 1) * row, number * row
+                left = far * math.tan(min(-before, 1.5708) * 0.5) if before < 0.0 and first == 0 else 0.0
+                right = far * math.tan(min(-after, 1.5708) * 0.5) if after < 0.0 and after_it == strips else 0.0
+                shift = middle + (right - left) * 0.5
+                put('QuayDeck', a[0] + tx * shift + into[0] * back, a[1] + ty * shift + into[1] * back, kit.height - 1.0 - index % 4, yaw, (broad + left + right) / kit.width, row / kit.width)
+            first = after_it
+        for at, side, deep, here in ((a, -1.0, depths[0], ends[0] and index == 0), (b, 1.0, depths[-1], ends[1] and index == len(nodes) - 2)):
             walls = max(1, int(math.floor(deep / kit.width + 0.5))) if here else 0
             for number in range(walls):
                 back = (number + 0.5) * deep / walls

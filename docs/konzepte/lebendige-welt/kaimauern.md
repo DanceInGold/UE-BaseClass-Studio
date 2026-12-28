@@ -58,7 +58,7 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 
 | | So ist es |
 |---|---|
-| **Boden** | Unter dem Pflaster liegen unsichtbare Klötze. Sie tragen Figuren bis an die Kante, Schiffe stoßen dagegen. Mit `show Collision` zu sehen |
+| **Boden** | Unter dem Pflaster liegen unsichtbare Klötze. Sie tragen Figuren bis an die Kante, Schiffe stoßen dagegen. Das Tag `BcsGround` sagt dem Weltsystem, dass hier niemand auf einem Schiff steht |
 | **Ende am Zonenrand** | Die Mauer läuft dort so weit ins Land zurück, wie das Pflaster tief ist |
 | **Ufer verlässt die Zone kurz** | Bis 40 m geht die Mauer durch |
 
