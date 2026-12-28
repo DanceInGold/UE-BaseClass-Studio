@@ -1,5 +1,5 @@
 /**
- * Zonen auf der Weltkarte: Gebiete, die einer Seite gehören. Die App legt sie an, das Spiel liest sie über den
+ * Zonen auf der Weltkarte: Gebiete, die einer Seite gehören, eigenes Wetter haben, etwas spawnen oder bebaut werden. Die App legt sie an, das Spiel liest sie über den
  * Baustein `ws_zones` und meldet, wenn das Schiff eine Zone betritt oder verlässt (für Spawns).
  *
  * Datei `Content/WorldMap/WorldZones.json`, Punkte als Länge und Breite in Grad. Eine Zone über die Naht bei 180°
@@ -12,6 +12,24 @@ export const WORLD_MAP_DIR = 'Content/WorldMap';
 export type ZoneSide = 'enemy' | 'friendly' | 'neutral';
 export const ZONE_SIDES: readonly ZoneSide[] = ['enemy', 'friendly', 'neutral'];
 
+/** Wofür eine Zone da ist. Zonen verschiedener Arten stören sich nicht: Eine Wetterzone ändert nichts daran, wem das Gebiet gehört. */
+export type ZoneKind = 'territory' | 'weather' | 'spawn' | 'build';
+export const ZONE_KINDS: readonly ZoneKind[] = ['territory', 'weather', 'spawn', 'build'];
+
+/** Wetterarten der lebendigen Welt (`EBcsLivingWeather`), ohne *Auto*. */
+export const ZONE_WEATHERS = ['Clear', 'Fair', 'Cloudy', 'Overcast', 'Drizzle', 'Rain', 'Thunder', 'Storm', 'Fog', 'Snow', 'Dust'] as const;
+export type ZoneWeather = (typeof ZONE_WEATHERS)[number];
+
+/** Was eine Bauzone füllt. `Custom` bleibt leer, für eigene Gebäude über `FindBuildPlace`. */
+export const ZONE_USES = ['Town', 'Harbour', 'Dock', 'Pier', 'Custom'] as const;
+export type ZoneUse = (typeof ZONE_USES)[number];
+/** Diese Bauzonen brauchen Ufer und freies Wasser bis ins offene Meer. */
+export const HARBOUR_USES: readonly ZoneUse[] = ['Harbour', 'Dock', 'Pier'];
+
+/** Übliche Inhalte einer Spawnzone. Jeder andere Name geht auch, der Spawner fragt mit `ZoneContent` danach. */
+export const SPAWN_CONTENTS = ['ships', 'loot', 'rigs'] as const;
+export const DEFAULT_BLEND_NM = 5;
+
 export type LonLat = [number, number];
 /** Erster Ring außen, weitere sind Löcher. Der letzte Punkt wiederholt den ersten nicht. */
 export type ZonePolygon = LonLat[][];
@@ -23,6 +41,20 @@ export interface WorldZone {
   side: ZoneSide;
   /** `sea:<id>` für ein Seegebiet aus der Liste, sonst selbst gezeichnet. */
   source?: string;
+  /** Fehlt bei Gebieten einer Seite. */
+  kind?: ZoneKind;
+  /** Karten im Spiel zeigen die Zone nicht. */
+  hidden?: boolean;
+  /** Nur Wetterzonen. */
+  weather?: ZoneWeather;
+  /** Nur Wetterzonen: Breite des Übergangs am Rand in Seemeilen. */
+  blend?: number;
+  /** Nur Spawnzonen: was erscheint. */
+  content?: string;
+  /** Nur Spawnzonen: Schwierigkeit 1 bis 5. */
+  level?: number;
+  /** Nur Bauzonen. */
+  use?: ZoneUse;
   polygons: ZonePolygon[];
 }
 
@@ -30,6 +62,21 @@ export interface ZonesFile {
   format: 'bcs-zones';
   version: 1;
   zones: WorldZone[];
+}
+
+export const kindOf = (zone: WorldZone): ZoneKind => zone.kind ?? 'territory';
+
+/**
+ * Macht aus der Zone eine andere Art, mit üblichen Werten und ohne die der alten Art. Alles außer Gebieten ist zuerst
+ * auf den Karten im Spiel versteckt.
+ */
+export function withKind(zone: WorldZone, kind: ZoneKind): WorldZone {
+  const { id, name, side, source, polygons } = zone;
+  const base = { id, name, side: kind === 'weather' || kind === 'build' ? ('neutral' as const) : side, ...(source ? { source } : {}) };
+  if (kind === 'weather') return { ...base, kind, hidden: true, weather: 'Storm', blend: DEFAULT_BLEND_NM, polygons };
+  if (kind === 'spawn') return { ...base, kind, hidden: true, content: 'ships', level: 2, polygons };
+  if (kind === 'build') return { ...base, kind, hidden: true, use: 'Harbour', polygons };
+  return { ...base, polygons };
 }
 
 /** Ein Seegebiet aus Natural Earth, z. B. Nordsee. */
@@ -65,6 +112,13 @@ export function parseZones(text: string): ZonesFile {
     ids.add(z.id);
     if (typeof z.name !== 'string') throw new Error(`Zone „${z.id}“ hat keinen Namen.`);
     if (!ZONE_SIDES.includes(z.side)) throw new Error(`Zone „${z.name}“: Seite „${String(z.side)}“ gibt es nicht (${ZONE_SIDES.join(', ')}).`);
+    const wrong = (what: string, value: unknown, known: readonly string[]) => new Error(`Zone „${z.name}“: ${what} „${String(value)}“ gibt es nicht (${known.join(', ')}).`);
+    if (z.kind !== undefined && !ZONE_KINDS.includes(z.kind)) throw wrong('Art', z.kind, ZONE_KINDS);
+    if (z.kind === 'weather' && !ZONE_WEATHERS.includes(z.weather!)) throw wrong('Wetter', z.weather, ZONE_WEATHERS);
+    if (z.kind === 'build' && !ZONE_USES.includes(z.use!)) throw wrong('Nutzung', z.use, ZONE_USES);
+    if (z.kind === 'spawn' && (typeof z.content !== 'string' || !z.content)) throw new Error(`Spawnzone „${z.name}“ hat keinen Inhalt (z. B. ${SPAWN_CONTENTS.join(', ')}).`);
+    if (z.level !== undefined && !(Number.isInteger(z.level) && z.level >= 1 && z.level <= 5)) throw new Error(`Zone „${z.name}“: Schwierigkeit geht von 1 bis 5, nicht ${String(z.level)}.`);
+    if (z.blend !== undefined && !(Number.isFinite(z.blend) && z.blend >= 0)) throw new Error(`Zone „${z.name}“: Der Übergang muss 0 oder mehr Seemeilen breit sein.`);
     const ok = Array.isArray(z.polygons) && z.polygons.length > 0 && z.polygons.every((p) => Array.isArray(p) && p.length > 0
       && p.every((r) => Array.isArray(r) && r.length >= 3 && r.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && Math.abs(c[1]) <= 90)));
     if (!ok) throw new Error(`Zone „${z.name}“ hat keine gültige Fläche (mindestens drei Punkte je Ring).`);

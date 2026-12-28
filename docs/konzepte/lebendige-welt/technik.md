@@ -102,6 +102,7 @@ Das Plugin kennt die erzeugten Klassen nicht. Es sucht im Level nach einem Actor
 |---|---|
 | Wo auf der Erde ist das? | `WorldToLatLon`, `LatLonToWorld`, `GetNearestLocation` |
 | Was ist hier für Boden? | `GetGroundAt`, `IsLandAt`, `FindNearestCoast` |
+| Welche Zonen gibt es hier? | `GetWeatherAt`, `GetBuildZones` |
 | Welches Schiff? | `GetShip`, sonst das, worauf der Spieler steht |
 
 Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `DefaultLatitude` und `DefaultLongitude`, dann ohne Orte und Wälder.
@@ -111,11 +112,11 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingDebug`, `LivingShots` |
-| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h`, `HouseLayout.h`, `RealHouses.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Stadtplan, Wald, Häuser aus Modulen, echte Häuser |
-| `plugin/BcsLivingWorld/Resources/cities/` | Echte Häuser je Stadt, geschrieben von `pnpm world:buildings` |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingZones` (Wetter- und Bauzonen der Weltkarte), `LivingDebug`, `LivingShots` |
+| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h`, `CityPlanner.h`, `HouseLayout.h`, `RealHouses.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Hafenorte, große Städte, Wald, Häuser aus Modulen, Häuser auf festem Grundriss |
+| `plugin/BcsLivingWorld/Resources/cities/` | `<stadt>.bcscity`: echte Häuser, geschrieben von `pnpm world:buildings`. `<stadt>.json`: welche davon im Spiel stehen |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
-| `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
+| `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/`. Liest Bausätze (`kits.py`) und eigene Texturen (`textures.py`) ein |
 
 ## Was geprüft wird
 
@@ -123,12 +124,14 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 |---|---|
 | `scripts/test/living-world.test.mjs` | Sonne, Mond, Wetter, Wellen, Orte, Modelle, Installation |
 | `scripts/test/city-buildings.test.mjs` | Echte Häuser: Umrechner, Datei, Wände, Dächer und Module |
+| `scripts/test/city-plan.test.mjs` | Große Städte: Viertel, Straßen, Baulücken, gleiche Häuser aus der Nähe und von fern |
 | `scripts/check-living-world-cpp.mjs` | Übersetzt das Laufzeit-Modul gegen Stubs, Teil von `pnpm check:cpp` |
 
 | Im Spiel | Zeigt |
 |---|---|
 | `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
 | `bcs.LivingWorld.List` | Zustand jedes Teils im Log |
+| `bcs.LivingWorld.Zones` | Wetter und Bauten aus Zonen der Weltkarte |
 | `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils |
 | `bcs.LivingWorld.Shots <Ordner>` | Bilder bei zwölf Lichtstimmungen zum Vergleichen |
 

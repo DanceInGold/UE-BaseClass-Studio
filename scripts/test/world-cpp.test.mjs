@@ -20,7 +20,7 @@ const work = mkdtempSync(join(tmpdir(), 'bcs-world-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
 function build() {
-  for (const [id, key] of [['ws_core', 'BcsWorldMath'], ['ws_coast', 'BcsTerrain'], ['ai_core', 'BcsShipMotion'], ['ai_core', 'BcsShipPilot']]) {
+  for (const [id, key] of [['ws_core', 'BcsWorldMath'], ['ws_coast', 'BcsTerrain'], ['ws_zones', 'BcsZoneMath'], ['ai_core', 'BcsShipMotion'], ['ai_core', 'BcsShipPilot']]) {
     const feature = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', `${id}.baustein.json`), 'utf8'));
     const shared = feature.slots.sharedTypes.find((s) => s.key === key);
     writeFileSync(join(work, `${key}.h`), `#pragma once\n${shared.code}\n`);
@@ -125,6 +125,19 @@ test('Kartenpaket: Land und Wasser wie in der App, Ersatz aus gröberen Kacheln 
   });
   assert.ok(land > 200 && land < 900, `${land} Orte an Land`);
   assert.ok(cut > 50, `${cut} ausgeschnittene Kacheln`);
+});
+
+test('Wetterzonen: am Rand nichts, innen alles, Löcher zählen als Rand', { skip }, () => {
+  const [edge, half, full, hole, hard] = ask(['40 100 0', '40 80 0', '40 55 0', '40 20 0', '0 99 0'].map((z) => `zone ${W} ${z}`)).map((l) => l.split(' ').map(Number));
+  assert.deepEqual(edge.slice(0, 2), [0, 0]);
+  assert.deepEqual(half.slice(0, 2), [20, 0.5]);
+  assert.deepEqual(full.slice(0, 2), [45, 1]);
+  near(hole[0], 10, 1e-6, 'Abstand zum Loch');
+  assert.deepEqual(hard.slice(0, 2), [1, 1]);
+  // Bauplätze: gleicher Startwert, gleiche Folge wie seededRandom der App
+  const next = core.seededRandom(7);
+  near(edge[2], next(), 1e-8, 'erste Zufallszahl');
+  near(edge[3], next(), 1e-8, 'zweite Zufallszahl');
 });
 
 /** Sucht Land rund um einen Weg, Punkt für Punkt mit der Rechnung der App. Findet nur, was größer als der Punktabstand ist. */

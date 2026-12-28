@@ -72,6 +72,7 @@ Event vom Plugin (ohne `id`):
 | `project.save` | App → Plugin | Arbeitsstand dorthin schreiben. Der Pfad steht fest, die App schickt nur den Inhalt | FR-P11 |
 | `world.loadZones` | App → Plugin | Zonen der Weltkarte aus `Content/WorldMap/WorldZones.json` lesen. `content` ist `null`, solange es die Datei nicht gibt. `map`: liegt dort ein Kartenpaket? | |
 | `world.saveZones` | App → Plugin | Zonen dorthin schreiben, legt den Ordner an. Der Pfad steht fest | |
+| `world.readMap` | App → Plugin | Ausschnitte des Kartenpakets `Content/WorldMap/World.bcsmap` lesen (`ranges` in Byte, Antwort in Base64). `size` ist 0, wenn es keins gibt | |
 | `editor.liveCoding` | App → Plugin | Live Coding auslösen, wenn kein voller Build nötig ist | FR-E02 |
 | `editor.focusAsset` | App → Plugin | Asset im Content Browser zeigen oder Blueprint öffnen | |
 | `workspace.changed` | Plugin → App | Event: Teile des Workspace haben sich geändert | FR-W07 |
@@ -95,10 +96,11 @@ Protokollversion 1 enthält, was Meilenstein 2 braucht:
 | `workspace.changed`, `editor.closing` | Client, Mock, Plugin | `editor.closing` trägt `restart: true`, wenn der Editor gleich wiederkommt. Das Plugin meldet `workspace.changed` höchstens alle zwei Sekunden und ohne Liste der geänderten Teile, die App lädt dann den Schnappschuss neu |
 | `project.load`, `project.save` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen. Ein Plugin, das sie kann, meldet die Fähigkeit `project.store`. Gespeichert wird nur, was gültiges JSON mit `format: "bcsproj"` ist |
 | `world.loadZones`, `world.saveZones` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen, Fähigkeit `world.zones`. Gespeichert wird nur gültiges JSON mit `format: "bcs-zones"` ([Zonen](presets/world/details/zonen.md)) |
+| `world.readMap` | Client, Mock, Plugin | nachträglich zu Protokollversion 1 hinzugekommen, Fähigkeit `world.map`. Höchstens 4 MB je Anfrage. Die App liest erst das Verzeichnis, dann nur die Kacheln im Bild |
 | `workspace.scanProgress` | Client, Mock | im Plugin mit dem tiefen Scan (M3) |
 | `workspace.getBlueprint`, `workspace.getLevel`, `workspace.validate`, `editor.focusAsset`, `actions.completed` | noch nicht | kommen mit Meilenstein 3 |
 
-Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`, `generate.replace`, `world.zones`). Die App zeigt nur an, was das Plugin kann. Ohne `generate.replace` schickt die App keine Ersetzungen und sagt, dass das Plugin aktualisiert werden muss.
+Was ein Plugin kann, meldet es in `capabilities` bei `session.hello` (`workspace.fast`, `workspace.deep`, `generate`, `restart`, `liveCoding`, `blueprint.attach`, `project.store`, `generate.replace`, `world.zones`, `world.map`). Die App zeigt nur an, was das Plugin kann. Ohne `generate.replace` schickt die App keine Ersetzungen und sagt, dass das Plugin aktualisiert werden muss.
 
 ## Plan und Ausführung
 

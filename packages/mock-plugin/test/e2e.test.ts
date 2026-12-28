@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { emptyZones, generateProject, inspectContent, serializeZones, type Project, type Workspace } from '@bcs/core';
+import { emptyZones, generateProject, inspectContent, MapPack, MAX_MAP_READ, serializeZones, StreamedMap, type Project, type Workspace } from '@bcs/core';
 import { loadCatalogFromDirs } from '@bcs/core/node';
 import { BridgeClient, BridgeError, ErrorCode, EVENTS, METHODS, PROTOCOL_VERSION, type BridgeStatus, type SessionFile } from '@bcs/protocol';
 import { startMockPlugin, type MockPlugin } from '../src/server.js';
@@ -384,5 +384,36 @@ describe('Zonen der Weltkarte', () => {
     expect((await c.request('world.loadZones', {})).content).toBe(text);
     await expect(c.request('world.saveZones', { content: '{"format":"bcsproj"}' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
     await expect(c.request('world.saveZones', { content: '{ kaputt' })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+  });
+
+  it('gibt das Kartenpaket des Projekts stückweise heraus', async () => {
+    const c = client();
+    await c.connect();
+    expect(c.hello?.capabilities).toContain('world.map');
+    expect(await c.request('world.readMap', { ranges: [] })).toEqual({ size: 0, modified: 0, data: [] });
+    const base = readFileSync(new URL('../../../world/world-base.bcsmap', import.meta.url));
+    mkdirSync(join(dir, 'Content', 'WorldMap'), { recursive: true });
+    writeFileSync(join(dir, 'Content', 'WorldMap', 'World.bcsmap'), base);
+    const part = await c.request('world.readMap', { ranges: [{ at: 0, length: 8 }, { at: 100, length: 5 }] });
+    expect(valid('MapReadResult', part)).toEqual([]);
+    expect(part.size).toBe(base.length);
+    expect(part.data.map((d) => Buffer.from(d, 'base64'))).toEqual([base.subarray(0, 8), base.subarray(100, 105)]);
+    for (const range of [{ at: base.length - 1, length: 2 }, { at: 0, length: MAX_MAP_READ + 1 }]) {
+      await expect(c.request('world.readMap', { ranges: [range] })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+    }
+
+    const map = await StreamedMap.open({
+      size: part.size,
+      read: async (ranges) => (await c.request('world.readMap', { ranges })).data.map((d) => new Uint8Array(Buffer.from(d, 'base64'))),
+    });
+    const whole = new MapPack(new Uint8Array(base));
+    expect(map.maxStage).toBe(whole.maxStage);
+    const [found, same] = [map.lookup(6, 33, 20), whole.lookup(6, 33, 20)];
+    expect(found.entry).toEqual(same.entry);
+    expect(map.tile(found.entry!)).toBeUndefined();
+    expect(map.pending).toBe(1);
+    await new Promise<void>((done) => { map.onChange = done; });
+    expect(map.pending).toBe(0);
+    expect(map.tile(found.entry!)).toEqual(whole.tile(same.entry!));
   });
 });

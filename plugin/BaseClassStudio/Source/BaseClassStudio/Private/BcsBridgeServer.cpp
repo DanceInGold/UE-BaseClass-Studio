@@ -18,6 +18,7 @@
 #include "IWebSocketServer.h"
 #include "Interfaces/IMainFrameModule.h"
 #include "Misc/App.h"
+#include "Misc/Base64.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
@@ -39,6 +40,9 @@ namespace
 	const TCHAR* PluginVersion = TEXT("0.1.0");
 	/** Zonen der Weltkarte, relativ zum Projektordner. Muss zu packages/core/src/world/zones.ts passen. */
 	const TCHAR* ZonesFileName = TEXT("Content/WorldMap/WorldZones.json");
+	const TCHAR* WorldMapDir = TEXT("Content/WorldMap");
+	/** So viel gibt world.readMap je Anfrage hoechstens heraus. Muss zu MAX_MAP_READ in packages/core/src/world/streamed-map.ts passen. */
+	const int64 MaxMapRead = 4 * 1024 * 1024;
 	/** Groesste Nachricht, die der Server annimmt. generate.plan traegt alle Dateien eines Arbeitsstands. */
 	const int32 MaxMessageBytes = 64 * 1024 * 1024;
 	/** Fruehestens so oft meldet der Server Aenderungen am Workspace. */
@@ -468,6 +472,10 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::Dispatch(FClient& Client, const FStrin
 	{
 		return HandleSaveZones(Params, OutError);
 	}
+	if (Method == TEXT("world.readMap"))
+	{
+		return HandleReadMap(Params, OutError);
+	}
 	OutError.Code = ErrMethodNotFound;
 	OutError.Message = FString::Printf(TEXT("Unbekannte Methode: %s"), *Method);
 	return nullptr;
@@ -508,7 +516,7 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleHello(FClient& Client, const TSh
 	Result->SetArrayField(TEXT("modules"), BcsJson::ToJsonArray(BcsWorkspace::ProjectModules()));
 	Result->SetStringField(TEXT("pluginVersion"), PluginVersion);
 	Result->SetNumberField(TEXT("protocolVersion"), ProtocolVersion);
-	TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")), FString(TEXT("world.zones")) };
+	TArray<FString> Capabilities = { FString(TEXT("workspace.fast")), FString(TEXT("generate")), FString(TEXT("restart")), FString(TEXT("project.store")), FString(TEXT("generate.replace")), FString(TEXT("world.zones")), FString(TEXT("world.map")) };
 #if WITH_LIVE_CODING
 	Capabilities.Add(TEXT("liveCoding"));
 #endif
@@ -849,6 +857,76 @@ TSharedPtr<FJsonObject> FBcsBridgeServer::HandleSaveZones(const TSharedRef<FJson
 	UE_LOG(LogBaseClassStudio, Log, TEXT("Zonen gespeichert: %s. Im laufenden Spiel laedt bcs.<Kurzname>.Zone reload sie neu."), *Absolute);
 	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
 	Result->SetStringField(TEXT("path"), ZonesFileName);
+	return Result;
+}
+
+TSharedPtr<FJsonObject> FBcsBridgeServer::HandleReadMap(const TSharedRef<FJsonObject>& Params, FRpcError& OutError)
+{
+	const TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+	TArray<TSharedPtr<FJsonValue>> Data;
+
+	// Dieselbe Datei wie das Spiel. Der Ordner steht fest, die App kann keinen anderen waehlen.
+	const FString Folder = FPaths::Combine(ProjectDir(), WorldMapDir);
+	TArray<FString> Maps;
+	IFileManager::Get().FindFiles(Maps, *FPaths::Combine(Folder, TEXT("*.bcsmap")), true, false);
+	if (Maps.Num() == 0)
+	{
+		Result->SetNumberField(TEXT("size"), 0);
+		Result->SetNumberField(TEXT("modified"), 0);
+		Result->SetArrayField(TEXT("data"), Data);
+		return Result;
+	}
+	const FString Absolute = FPaths::Combine(Folder, Maps.Contains(TEXT("World.bcsmap")) ? FString(TEXT("World.bcsmap")) : Maps[0]);
+
+	// Das Spiel darf die Datei gleichzeitig offen haben.
+	const TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Absolute, FILEREAD_AllowWrite | FILEREAD_Silent));
+	const TArray<TSharedPtr<FJsonValue>>* Ranges = nullptr;
+	if (!File.IsValid())
+	{
+		OutError.Code = ErrInternal;
+		OutError.Message = FString::Printf(TEXT("Karte l\u00e4sst sich nicht lesen: %s"), *Absolute);
+		return nullptr;
+	}
+	if (!Params->TryGetArrayField(TEXT("ranges"), Ranges) || !Ranges)
+	{
+		OutError.Code = ErrInvalidParams;
+		OutError.Message = TEXT("world.readMap braucht ranges.");
+		return nullptr;
+	}
+
+	const int64 FileSize = File->TotalSize();
+	int64 Total = 0;
+	for (const TSharedPtr<FJsonValue>& Value : *Ranges)
+	{
+		const TSharedPtr<FJsonObject>* Range = nullptr;
+		double At = -1.0;
+		double Length = -1.0;
+		const bool bValid = Value.IsValid() && Value->TryGetObject(Range) && Range && Range->IsValid()
+			&& (*Range)->TryGetNumberField(TEXT("at"), At) && (*Range)->TryGetNumberField(TEXT("length"), Length)
+			&& At >= 0.0 && Length >= 0.0 && At + Length <= static_cast<double>(FileSize)
+			&& static_cast<double>(Total) + Length <= static_cast<double>(MaxMapRead);
+		if (!bValid)
+		{
+			OutError.Code = ErrInvalidParams;
+			OutError.Message = TEXT("Ausschnitt liegt au\u00dferhalb der Karte oder ist zu gro\u00df.");
+			return nullptr;
+		}
+		Total += static_cast<int64>(Length);
+		TArray<uint8> Part;
+		Part.SetNumUninitialized(static_cast<int32>(Length));
+		File->Seek(static_cast<int64>(At));
+		File->Serialize(Part.GetData(), Part.Num());
+		if (File->IsError())
+		{
+			OutError.Code = ErrInternal;
+			OutError.Message = FString::Printf(TEXT("Karte l\u00e4sst sich nicht lesen: %s"), *Absolute);
+			return nullptr;
+		}
+		Data.Add(MakeShared<FJsonValueString>(FBase64::Encode(Part)));
+	}
+	Result->SetNumberField(TEXT("size"), static_cast<double>(FileSize));
+	Result->SetNumberField(TEXT("modified"), static_cast<double>(IFileManager::Get().GetTimeStamp(*Absolute).ToUnixTimestamp()));
+	Result->SetArrayField(TEXT("data"), Data);
 	return Result;
 }
 

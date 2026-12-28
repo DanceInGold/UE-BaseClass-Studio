@@ -476,6 +476,11 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .world-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .world-help { flex-basis: 100%; }
 .world-id { font-size: 12px; overflow-wrap: anywhere; }
+.zone-field { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.zone-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.world-side .zone-check input { width: auto; }
+.random-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.random-counts label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .world-credit { font-size: 11px !important; }
 .world-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .side-buttons { display: inline-flex; gap: 0; flex: none; }

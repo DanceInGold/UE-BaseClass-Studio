@@ -1,15 +1,25 @@
 import {
+  COVER_SOURCE,
   distance,
   geoToUnit,
   geoToWorld,
+  kindOf,
+  type LandMap,
+  type LandTile,
+  type MapEntry,
+  isRandomZone,
+  RANDOM_COVER_SOURCE,
   unitToGeo,
   zoneArea,
   zoneContains,
   type LonLat,
   type SeaArea,
   type WorldZone,
+  type ZoneKind,
   type ZonePolygon,
   type ZoneSide,
+  type ZoneUse,
+  type ZoneWeather,
 } from '@bcs/core';
 
 /**
@@ -32,6 +42,22 @@ export interface Size {
 export const MAX_WORLD_PIXELS = 2 ** 25;
 
 export const SIDE_LABEL: Record<ZoneSide, string> = { friendly: 'Freundlich', neutral: 'Neutral', enemy: 'Feindlich' };
+export const KIND_LABEL: Record<ZoneKind, string> = { territory: 'Gebiet', weather: 'Wetter', spawn: 'Spawnen', build: 'Bauen' };
+export const WEATHER_LABEL: Record<ZoneWeather, string> = {
+  Clear: 'Klar', Fair: 'Heiter', Cloudy: 'Wolkig', Overcast: 'Bedeckt', Drizzle: 'Niesel', Rain: 'Regen', Thunder: 'Gewitter', Storm: 'Sturm', Fog: 'Nebel', Snow: 'Schnee', Dust: 'Staub',
+};
+export const USE_LABEL: Record<ZoneUse, string> = { Town: 'Ort', Harbour: 'Hafenstadt', Dock: 'Dock mit Kran', Pier: 'Mole', Custom: 'Eigene Gebäude' };
+export const CONTENT_LABEL: Record<string, string> = { ships: 'Schiffe', loot: 'Beute', rigs: 'Ölbohrinseln' };
+
+/** Kurz, was die Zone tut, für die Liste. */
+export function zoneSummary(zone: WorldZone): string {
+  const kind = kindOf(zone);
+  if (kind === 'weather') return WEATHER_LABEL[zone.weather!];
+  if (kind === 'build') return USE_LABEL[zone.use!];
+  if (kind === 'spawn') return `${CONTENT_LABEL[zone.content!] ?? zone.content} · ${zone.level ?? '–'}`;
+  return SIDE_LABEL[zone.side];
+}
+
 /** Reihenfolge der Knöpfe. */
 export const SIDES: ZoneSide[] = ['friendly', 'neutral', 'enemy'];
 
@@ -66,6 +92,28 @@ export function tilesInView(view: MapView, size: Size, maxStage: number): { stag
     for (let column = Math.floor(u0 * n); column <= Math.floor(u1 * n); column++) out.push({ stage, column, wrapped: ((column % n) + n) % n, row });
   }
   return out;
+}
+
+/** Was für eine Kachel zu zeichnen ist: ganz Land, ganz Wasser oder der Inhalt von `entry`, der auch gröber sein kann. */
+export type TileToDraw = { land: boolean } | { entry: MapEntry; tile: LandTile };
+
+/**
+ * Sucht den Inhalt einer Kachel. Lädt die genaue Karte ihn noch, gilt so lange eine gröbere Kachel, die schon da ist,
+ * oder die Grundkarte.
+ */
+export function tileToDraw(map: LandMap & { peek?: (entry: MapEntry) => LandTile | null | undefined }, base: LandMap, stage: number, column: number, row: number): TileToDraw {
+  const found = map.lookup(stage, column, row);
+  if (!found.entry) return { land: found.land };
+  const tile = map.tile(found.entry);
+  if (tile) return { entry: found.entry, tile };
+  for (let s = found.entry.stage - 1; s >= 0 && map.peek; s--) {
+    const coarse = map.lookup(s, column >> (stage - s), row >> (stage - s)).entry;
+    const ready = coarse && map.peek(coarse);
+    if (ready) return { entry: coarse, tile: ready };
+  }
+  const rough = base.lookup(stage, column, row);
+  const known = rough.entry && base.tile(rough.entry);
+  return known ? { entry: rough.entry!, tile: known } : { land: rough.land };
 }
 
 /** Um wie viele ganze Welten eine Fläche versetzt im Ausschnitt liegt, z. B. `[0, 1]` an der Naht bei 180°. */
@@ -150,9 +198,36 @@ export function crossesItself(ring: LonLat[]): boolean {
   return false;
 }
 
-/** Punkte einer selbst gezeichneten Zone lassen sich ziehen, die eines Seegebiets nicht. */
-export const isEditable = (zone: WorldZone): boolean => !zone.source && zone.polygons.length === 1 && zone.polygons[0]!.length === 1;
+/** Punkte einer eigenen oder zufälligen Zone lassen sich ziehen, die eines Seegebiets nicht. */
+export const isEditable = (zone: WorldZone): boolean => !zone.source?.startsWith('sea:') && zone.polygons.length === 1 && zone.polygons[0]!.length === 1;
+
+/** Eine zufällige Zone, die jemand ändert, gehört ab dann ihm: Neues Verteilen ersetzt sie nicht mehr. */
+export function keepZone(zone: WorldZone): WorldZone {
+  if (!isRandomZone(zone)) return zone;
+  if (zone.source === RANDOM_COVER_SOURCE) return { ...zone, source: COVER_SOURCE };
+  const { source: _, ...own } = zone;
+  return own;
+}
 
 export function withRing(zone: WorldZone, ring: LonLat[]): WorldZone {
-  return { ...zone, polygons: [[ring]] };
+  return { ...keepZone(zone), polygons: [[ring]] };
+}
+
+/** Größe der Zufallszonen: Radius als Anteil der kürzeren Seite des Ausschnitts. */
+export const RANDOM_SIZES = {
+  small: { label: 'Klein', radius: [0.02, 0.04] },
+  medium: { label: 'Mittel', radius: [0.04, 0.08] },
+  large: { label: 'Groß', radius: [0.08, 0.14] },
+} as const satisfies Record<string, { label: string; radius: readonly [number, number] }>;
+export type RandomSize = keyof typeof RANDOM_SIZES;
+
+/** Einzelne Zonen im Ausschnitt oder alles Wasser der Welt lückenlos. */
+export const RANDOM_MODES = { free: 'Einzelne Zonen', cover: 'Ganze Karte' } as const;
+export type RandomMode = keyof typeof RANDOM_MODES;
+
+/** Der sichtbare Teil der Karte. */
+export function regionInView(view: MapView, size: Size): UnitBounds {
+  const [west, north] = toUnit(view, size, 0, 0);
+  const [east, south] = toUnit(view, size, size.width, size.height);
+  return { west, east: Math.min(east, west + 1), north, south };
 }

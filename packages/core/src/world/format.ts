@@ -192,45 +192,54 @@ export interface MapIndex {
   heights: MapEntry[];
 }
 
-/** Liest Kopf, Beschreibung und Verzeichnis. `read` holt einen Ausschnitt der Datei. */
-export function readMapIndex(read: (at: number, length: number) => Uint8Array, fileSize: number): MapIndex {
-  const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (fileSize < MAP_HEADER_SIZE) throw new Error('Keine Kartendatei (.bcsmap).');
-  const header = read(0, MAP_HEADER_SIZE);
-  if (String.fromCharCode(...header.subarray(0, 8)) !== MAP_MAGIC) throw new Error('Keine Kartendatei (.bcsmap).');
+const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+
+/** Prüft den Kopf und sagt, wo Beschreibung und Verzeichnisse liegen. */
+export function readMapHeader(header: Uint8Array, fileSize: number) {
+  if (header.byteLength < MAP_HEADER_SIZE || String.fromCharCode(...header.subarray(0, 8)) !== MAP_MAGIC) throw new Error('Keine Kartendatei (.bcsmap).');
   const h = viewOf(header);
   const version = h.getUint32(8, true);
   if (version !== MAP_VERSION) throw new Error(`Kartendatei hat Version ${version}, erwartet ist ${MAP_VERSION}.`);
-  const count = h.getUint32(16, true);
-  const metaSize = h.getUint32(20, true);
-  const metaAt = Number(h.getBigUint64(24, true));
-  const indexAt = Number(h.getBigUint64(32, true));
-  if (metaAt + metaSize > fileSize || indexAt + count * MAP_ENTRY_SIZE > fileSize) throw new Error('Kartendatei ist unvollständig.');
-  const info = JSON.parse(new TextDecoder().decode(read(metaAt, metaSize))) as MapInfo;
   const heightsAt = Number(h.getBigUint64(40, true));
-  const heightCount = heightsAt ? h.getUint32(48, true) : 0;
-  if (heightsAt + heightCount * MAP_ENTRY_SIZE > fileSize) throw new Error('Kartendatei ist unvollständig.');
+  const out = {
+    maxStage: h.getUint32(12, true),
+    count: h.getUint32(16, true),
+    metaSize: h.getUint32(20, true),
+    metaAt: Number(h.getBigUint64(24, true)),
+    indexAt: Number(h.getBigUint64(32, true)),
+    heightsAt,
+    heightCount: heightsAt ? h.getUint32(48, true) : 0,
+  };
+  if (out.metaAt + out.metaSize > fileSize || out.indexAt + out.count * MAP_ENTRY_SIZE > fileSize || heightsAt + out.heightCount * MAP_ENTRY_SIZE > fileSize) throw new Error('Kartendatei ist unvollständig.');
+  return out;
+}
+
+/** Liest Kopf, Beschreibung und Verzeichnis. `read` holt einen Ausschnitt der Datei. */
+export function readMapIndex(read: (at: number, length: number) => Uint8Array, fileSize: number): MapIndex {
+  const { maxStage, count, metaSize, metaAt, indexAt, heightsAt, heightCount } = readMapHeader(read(0, Math.min(MAP_HEADER_SIZE, fileSize)), fileSize);
+  const info = JSON.parse(new TextDecoder().decode(read(metaAt, metaSize))) as MapInfo;
   const entries = readEntries(viewOf(read(indexAt, count * MAP_ENTRY_SIZE)), count);
   const heights = heightCount ? readEntries(viewOf(read(heightsAt, heightCount * MAP_ENTRY_SIZE)), heightCount) : [];
-  return { info, maxStage: h.getUint32(12, true), entries, heights };
+  return { info, maxStage, entries, heights };
 }
 
 function readEntries(view: DataView, count: number): MapEntry[] {
-  const entries: MapEntry[] = [];
-  for (let i = 0; i < count; i++) {
-    const at = i * MAP_ENTRY_SIZE;
-    const c = view.getUint8(at + 1);
-    entries.push({
-      stage: view.getUint8(at),
-      children: [c & 3, (c >> 2) & 3, (c >> 4) & 3, (c >> 6) & 3],
-      own: view.getUint8(at + 2),
-      column: view.getUint16(at + 4, true),
-      row: view.getUint16(at + 6, true),
-      size: view.getUint32(at + 8, true),
-      offset: Number(view.getBigUint64(at + 16, true)),
-    });
-  }
-  return entries;
+  return Array.from({ length: count }, (_, i) => readEntry(view, i));
+}
+
+/** Der i-te Eintrag eines Verzeichnisses. */
+export function readEntry(view: DataView, i: number): MapEntry {
+  const at = i * MAP_ENTRY_SIZE;
+  const c = view.getUint8(at + 1);
+  return {
+    stage: view.getUint8(at),
+    children: [c & 3, (c >> 2) & 3, (c >> 4) & 3, (c >> 6) & 3],
+    own: view.getUint8(at + 2),
+    column: view.getUint16(at + 4, true),
+    row: view.getUint16(at + 6, true),
+    size: view.getUint32(at + 8, true),
+    offset: Number(view.getBigUint64(at + 16, true)),
+  };
 }
 
 export interface TileLookup {
@@ -240,7 +249,7 @@ export interface TileLookup {
 }
 
 /** Was für eine Kachel gilt. `entries` nach `tileKey`. */
-export function lookupTile(entries: ReadonlyMap<number, MapEntry>, stage: number, column: number, row: number): TileLookup {
+export function lookupTile(entries: { get(key: number): MapEntry | undefined }, stage: number, column: number, row: number): TileLookup {
   let best: MapEntry | null = null;
   let land = false;
   for (let s = 0; s <= stage; s++) {
@@ -261,8 +270,17 @@ export function lookupTile(entries: ReadonlyMap<number, MapEntry>, stage: number
   return { entry: best, land };
 }
 
+/** Was die App zum Zeichnen braucht, egal ob das Paket im Speicher liegt oder stückweise kommt. */
+export interface LandMap {
+  readonly info: MapInfo;
+  readonly maxStage: number;
+  lookup(stage: number, column: number, row: number): TileLookup;
+  /** `undefined`: wird noch geladen. */
+  tile(entry: MapEntry): LandTile | null | undefined;
+}
+
 /** Liest ein Kartenpaket, das ganz im Speicher liegt (App, Tests, Pipeline). */
-export class MapPack {
+export class MapPack implements LandMap {
   readonly info: MapInfo;
   readonly maxStage: number;
   readonly heights: MapEntry[];

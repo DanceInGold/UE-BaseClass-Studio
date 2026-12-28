@@ -84,6 +84,7 @@ private:
 	TSharedPtr<FJsonObject> HandleProjectSave(const TSharedRef<FJsonObject>& Params, FRpcError& OutError);
 	TSharedPtr<FJsonObject> HandleLoadZones();
 	TSharedPtr<FJsonObject> HandleSaveZones(const TSharedRef<FJsonObject>& Params, FRpcError& OutError);
+	TSharedPtr<FJsonObject> HandleReadMap(const TSharedRef<FJsonObject>& Params, FRpcError& OutError);
 
 	void Send(FClient& Client, const TSharedRef<FJsonObject>& Message);
 	void SendError(FClient& Client, const TSharedPtr<FJsonValue>& Id, int32 Code, const FString& Message);

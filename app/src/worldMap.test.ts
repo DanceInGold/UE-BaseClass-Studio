@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { geoToUnit, MapPack, zoneContains, type SeaArea } from '@bcs/core';
-import { appendPoint, areasAt, clampView, copiesInView, crossesItself, fitView, nauticalMiles, tilesInView, toScreen, toUnit, unitBounds, zoomAt } from './worldMap';
+import { geoToUnit, isCoverZone, isRandomZone, MapPack, randomZones, zoneContains, type SeaArea } from '@bcs/core';
+import { regionInView, keepZone, isEditable, appendPoint, areasAt, clampView, copiesInView, crossesItself, fitView, nauticalMiles, tilesInView, toScreen, toUnit, unitBounds, zoomAt } from './worldMap';
 
 const world = (name: string) => fileURLToPath(new URL(`../../world/${name}`, import.meta.url));
 const size = { width: 800, height: 600 };
@@ -88,5 +88,29 @@ describe('Mitgelieferte Karte', () => {
     const pack = new MapPack(readFileSync(world('world-base.bcsmap')));
     expect(pack.isLand(...geoToUnit(10, 51))).toBe(true);
     expect(pack.isLand(...geoToUnit(4, 56))).toBe(false);
+  });
+});
+
+describe('Zufallszonen in der App', () => {
+  const pack = new MapPack(new Uint8Array(readFileSync(world('world-base.bcsmap'))));
+
+  it('verteilt auf der echten Karte in der Nordsee, Mitte immer auf See', () => {
+    const view = fitView(unitBounds(areas.find((a) => a.id === 'north-sea')!.polygons), size);
+    const region = regionInView(view, size);
+    const zones = randomZones([], { counts: { enemy: 3, friendly: 3, neutral: 3 }, region, radius: [0.04, 0.08], seed: 1, isLand: (u, v) => pack.isLand(u, v), nameOf: (s, n) => `${s} ${n}` });
+    expect(zones).toHaveLength(9);
+    for (const z of zones) {
+      const b = unitBounds(z.polygons);
+      expect(b.west).toBeGreaterThanOrEqual(region.west - 1e-6);
+      expect(b.south).toBeLessThanOrEqual(region.south + 1e-6);
+      expect(isEditable(z)).toBe(true);
+      expect(keepZone(z).source).toBeUndefined();
+    }
+  });
+
+  it('eine geänderte Zone der ganzen Karte bleibt stehen und endet weiter an der Küste', () => {
+    const zone = { id: 'a', name: 'A', side: 'enemy' as const, source: 'random:cover', polygons: [[[[0, 0], [1, 0], [1, 1]]]] as [number, number][][][] };
+    expect([isRandomZone(zone), isCoverZone(zone)]).toEqual([true, true]);
+    expect([isRandomZone(keepZone(zone)), isCoverZone(keepZone(zone))]).toEqual([false, true]);
   });
 });
