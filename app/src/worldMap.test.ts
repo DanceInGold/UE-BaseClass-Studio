@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { geoToUnit, MapPack, randomZones, zoneContains, type SeaArea } from '@bcs/core';
+import { geoToUnit, isCoverZone, isRandomZone, MapPack, randomZones, zoneContains, type SeaArea } from '@bcs/core';
 import { regionInView, keepZone, isEditable, appendPoint, areasAt, clampView, copiesInView, crossesItself, fitView, nauticalMiles, tilesInView, toScreen, toUnit, unitBounds, zoomAt } from './worldMap';
 
 const world = (name: string) => fileURLToPath(new URL(`../../world/${name}`, import.meta.url));
@@ -106,5 +106,11 @@ describe('Zufallszonen in der App', () => {
       expect(isEditable(z)).toBe(true);
       expect(keepZone(z).source).toBeUndefined();
     }
+  });
+
+  it('eine geänderte Zone der ganzen Karte bleibt stehen und endet weiter an der Küste', () => {
+    const zone = { id: 'a', name: 'A', side: 'enemy' as const, source: 'random:cover', polygons: [[[[0, 0], [1, 0], [1, 1]]]] as [number, number][][][] };
+    expect([isRandomZone(zone), isCoverZone(zone)]).toEqual([true, true]);
+    expect([isRandomZone(keepZone(zone)), isCoverZone(keepZone(zone))]).toEqual([false, true]);
   });
 });

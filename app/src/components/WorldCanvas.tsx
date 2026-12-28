@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatLatitude, formatLongitude, geoToUnit, kindOf, TILE_EXTENT, unitToGeo, type LandTile, type LonLat, type MapPack, type SeaArea, type WorldZone, type ZoneKind, type ZonePolygon, type ZoneSide } from '@bcs/core';
+import { formatLatitude, formatLongitude, geoToUnit, isCoverZone, kindOf, TILE_EXTENT, unitToGeo, type LandTile, type LonLat, type MapPack, type SeaArea, type WorldZone, type ZoneKind, type ZonePolygon, type ZoneSide } from '@bcs/core';
 import { appendPoint, clampView, copiesInView, isEditable, minWorld, nauticalMiles, round, tilesInView, toScreen, toUnit, unitBounds, withRing, zoomAt, type MapView, type Size, type UnitBounds } from '../worldMap';
 
 const WATER = '#13202e';
@@ -152,6 +152,45 @@ export function WorldCanvas(props: WorldCanvasProps) {
     g.fillStyle = WATER;
     g.fillRect(0, 0, size.width, size.height);
 
+    const [u0, v0] = toUnit(view, size, 0, 0);
+    const [u1, v1] = toUnit(view, size, size.width, size.height);
+    const areaPath = (polygons: ZonePolygon[]): Path2D | null => {
+      const s = shapeOf(polygons);
+      if (s.bounds.south < v0 || s.bounds.north > v1) return null;
+      const copies = copiesInView(view, size, s.bounds.west, s.bounds.east);
+      if (!copies.length) return null;
+      const path = new Path2D();
+      for (const k of copies) {
+        for (const r of s.rings) {
+          r.forEach(([u, v], i) => (i ? path.lineTo(...toScreen(view, size, u + k, v)) : path.moveTo(...toScreen(view, size, u + k, v))));
+          path.closePath();
+        }
+      }
+      return path;
+    };
+    const paint = (polygons: ZonePolygon[], color: string, fill: number, width: number, dash: number[] = []) => {
+      const path = areaPath(polygons);
+      if (!path) return;
+      g.fillStyle = color;
+      g.globalAlpha = fill;
+      g.fill(path, 'evenodd');
+      g.globalAlpha = 1;
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.setLineDash(dash);
+      g.stroke(path);
+      g.setLineDash([]);
+    };
+    // Gestrichelt: keine Gebiete
+    const dashOf = (z: WorldZone) => (kindOf(z) === 'territory' ? [] : [8, 5]);
+    const paintZone = (z: WorldZone, active = false) => {
+      if (active) paint(z.polygons, zoneColor(z), 0.32, 2.5, dashOf(z));
+      else if (z !== selected) paint(z.polygons, zoneColor(z), kindOf(z) === 'territory' ? 0.2 : 0.12, 1.2, dashOf(z));
+    };
+    // Zonen über das ganze Wasser liegen unter dem Land, so enden sie genau an der Küste
+    for (const z of zones) if (isCoverZone(z)) paintZone(z);
+    if (selected && isCoverZone(selected)) paintZone(selected, true);
+
     // Land: ein Pfad für alle Kacheln, sonst blieben an den Rändern feine Linien stehen.
     const land = new Path2D();
     const coast = new Path2D();
@@ -187,8 +226,6 @@ export function WorldCanvas(props: WorldCanvasProps) {
 
     // Gradnetz, Packeis und die Naht bei 180°
     const step = [30, 15, 10, 5, 2, 1, 0.5, 0.25, 0.1].find((s) => (s / 360) * view.world < 220) ?? 0.1;
-    const [u0, v0] = toUnit(view, size, 0, 0);
-    const [u1, v1] = toUnit(view, size, size.width, size.height);
     g.font = '11px system-ui, sans-serif';
     g.lineWidth = 1;
     for (let lon = Math.ceil(((u0 - 0.5) * 360) / step) * step; lon <= (u1 - 0.5) * 360; lon += step) {
@@ -214,37 +251,8 @@ export function WorldCanvas(props: WorldCanvasProps) {
     if (north > 0) g.fillRect(0, 0, size.width, north);
     if (south < size.height) g.fillRect(0, south, size.width, size.height - south);
 
-    const areaPath = (polygons: ZonePolygon[]): Path2D | null => {
-      const s = shapeOf(polygons);
-      if (s.bounds.south < v0 || s.bounds.north > v1) return null;
-      const copies = copiesInView(view, size, s.bounds.west, s.bounds.east);
-      if (!copies.length) return null;
-      const path = new Path2D();
-      for (const k of copies) {
-        for (const r of s.rings) {
-          r.forEach(([u, v], i) => (i ? path.lineTo(...toScreen(view, size, u + k, v)) : path.moveTo(...toScreen(view, size, u + k, v))));
-          path.closePath();
-        }
-      }
-      return path;
-    };
-    const paint = (polygons: ZonePolygon[], color: string, fill: number, width: number, dash: number[] = []) => {
-      const path = areaPath(polygons);
-      if (!path) return;
-      g.fillStyle = color;
-      g.globalAlpha = fill;
-      g.fill(path, 'evenodd');
-      g.globalAlpha = 1;
-      g.strokeStyle = color;
-      g.lineWidth = width;
-      g.setLineDash(dash);
-      g.stroke(path);
-      g.setLineDash([]);
-    };
-    // Gestrichelt: keine Gebiete
-    const dashOf = (z: WorldZone) => (kindOf(z) === 'territory' ? [] : [8, 5]);
-    for (const z of zones) if (z !== selected) paint(z.polygons, zoneColor(z), kindOf(z) === 'territory' ? 0.2 : 0.12, 1.2, dashOf(z));
-    if (selected) paint(selected.polygons, zoneColor(selected), 0.32, 2.5, dashOf(selected));
+    for (const z of zones) if (!isCoverZone(z)) paintZone(z);
+    if (selected && !isCoverZone(selected)) paintZone(selected, true);
     if (highlight) paint(highlight, '#4f9cff', 0.16, 1.5, [6, 4]);
 
     // Namen der Seegebiete, wenn sie hineinpassen, große zuerst

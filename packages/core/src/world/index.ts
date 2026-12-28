@@ -4,3 +4,4 @@ export * from './format.js';
 export * from './zones.js';
 export * from './random-zones.js';
 export * from './zone-shore.js';
+export * from './cover-zones.js';

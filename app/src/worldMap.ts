@@ -1,9 +1,11 @@
 import {
+  COVER_SOURCE,
   distance,
   geoToUnit,
   geoToWorld,
   kindOf,
-  RANDOM_SOURCE,
+  isRandomZone,
+  RANDOM_COVER_SOURCE,
   unitToGeo,
   zoneArea,
   zoneContains,
@@ -176,7 +178,8 @@ export const isEditable = (zone: WorldZone): boolean => !zone.source?.startsWith
 
 /** Eine zufällige Zone, die jemand ändert, gehört ab dann ihm: Neues Verteilen ersetzt sie nicht mehr. */
 export function keepZone(zone: WorldZone): WorldZone {
-  if (zone.source !== RANDOM_SOURCE) return zone;
+  if (!isRandomZone(zone)) return zone;
+  if (zone.source === RANDOM_COVER_SOURCE) return { ...zone, source: COVER_SOURCE };
   const { source: _, ...own } = zone;
   return own;
 }
@@ -192,6 +195,10 @@ export const RANDOM_SIZES = {
   large: { label: 'Groß', radius: [0.08, 0.14] },
 } as const satisfies Record<string, { label: string; radius: readonly [number, number] }>;
 export type RandomSize = keyof typeof RANDOM_SIZES;
+
+/** Einzelne Zonen im Ausschnitt oder alles Wasser der Welt lückenlos. */
+export const RANDOM_MODES = { free: 'Einzelne Zonen', cover: 'Ganze Karte' } as const;
+export type RandomMode = keyof typeof RANDOM_MODES;
 
 /** Der sichtbare Teil der Karte. */
 export function regionInView(view: MapView, size: Size): UnitBounds {

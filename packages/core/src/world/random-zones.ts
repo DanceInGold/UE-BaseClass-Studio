@@ -3,6 +3,14 @@ import { zoneContains, zoneId, type LonLat, type WorldZone, type ZoneSide } from
 
 /** `source` einer zufällig verteilten Zone. Ein neuer Lauf darf sie ersetzen. */
 export const RANDOM_SOURCE = 'random';
+/** `source` einer Zufallszone, die mit den anderen alles Wasser bedeckt. */
+export const RANDOM_COVER_SOURCE = 'random:cover';
+/** `source` einer solchen Zone, die jemand geändert hat. Ein neuer Lauf lässt sie stehen. */
+export const COVER_SOURCE = 'cover';
+
+export const isRandomZone = (zone: WorldZone): boolean => zone.source === RANDOM_SOURCE || zone.source === RANDOM_COVER_SOURCE;
+/** Reicht unter das Land, die Küste ist die sichtbare Grenze. */
+export const isCoverZone = (zone: WorldZone): boolean => zone.source === RANDOM_COVER_SOURCE || zone.source === COVER_SOURCE;
 
 /** Ausschnitt in Weltanteilen (u nach Osten, v nach Süden). `east` darf über 1 hinausgehen. */
 export interface ZoneRegion {

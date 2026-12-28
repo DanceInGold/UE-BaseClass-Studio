@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPack, parseZones, RANDOM_SOURCE, DEFAULT_BLEND_NM, HARBOUR_USES, harbourAccess, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather } from '@bcs/core';
+import { MapPack, parseZones, coverZones, isRandomZone, DEFAULT_BLEND_NM, HARBOUR_USES, harbourAccess, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather } from '@bcs/core';
 import { useStudio } from '../context';
 import { download } from '../util';
-import { areasAt, clampView, crossesItself, fitView, CONTENT_LABEL, isEditable, KIND_LABEL, keepZone, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, USE_LABEL, WEATHER_LABEL, zoneSourceOf, zoneSummary, type MapView, type RandomSize, type Size } from '../worldMap';
+import { areasAt, clampView, crossesItself, fitView, CONTENT_LABEL, isEditable, KIND_LABEL, keepZone, RANDOM_MODES, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, USE_LABEL, WEATHER_LABEL, zoneSourceOf, zoneSummary, type MapView, type RandomMode, type RandomSize, type Size } from '../worldMap';
 import { useZones, zonesText } from '../worldZones';
 import { SIDE_COLOR, WorldCanvas, zoneColor } from './WorldCanvas';
 import mapUrl from '../../../world/world-base.bcsmap?url';
@@ -54,6 +54,8 @@ export function WorldMapView() {
   const [draft, setDraft] = useState<LonLat[] | null>(null);
   const [filter, setFilter] = useState('');
   const [counts, setCounts] = useState<Record<ZoneSide, number>>({ friendly: 4, neutral: 4, enemy: 4 });
+  const [randomMode, setRandomMode] = useState<RandomMode>('free');
+  const [scattering, setScattering] = useState(false);
   const [randomSize, setRandomSize] = useState<RandomSize>('medium');
   const zonesInput = useRef<HTMLInputElement>(null);
   const packInput = useRef<HTMLInputElement>(null);
@@ -130,29 +132,40 @@ export function WorldMapView() {
   };
 
   const wanted = SIDES.reduce((n, s) => n + counts[s], 0);
-  const randomCount = zones.filter((z) => z.source === RANDOM_SOURCE).length;
+  const randomCount = zones.filter(isRandomZone).length;
   /** Ersetzt die Zufallszonen des vorigen Laufs, alles andere bleibt. */
-  const scatter = () => {
+  const scatter = async () => {
     if (!data || !view) return;
-    const kept = zones.filter((z) => z.source !== RANDOM_SOURCE);
-    const added = randomZones(kept, {
+    const kept = zones.filter((z) => !isRandomZone(z));
+    const common = {
       counts,
+      seed: Math.floor(Math.random() * 2 ** 32),
+      isLand: (u: number, v: number) => data.pack.isLand(u, v),
+      nameOf: (side: ZoneSide, n: number) => `${SIDE_ZONE[side]} ${n}`,
+    };
+    const cover = randomMode === 'cover';
+    if (cover) {
+      // Dauert ein bis zwei Sekunden: erst den Knopf zeichnen, dann rechnen
+      setScattering(true);
+      await new Promise((done) => setTimeout(done, 30));
+      setScattering(false);
+    }
+    const added = cover ? coverZones(kept, common) : randomZones(kept, {
+      ...common,
       region: regionInView(view, size.current),
       radius: [...RANDOM_SIZES[randomSize].radius],
-      seed: Math.floor(Math.random() * 2 ** 32),
-      isLand: (u, v) => data.pack.isLand(u, v),
-      nameOf: (side, n) => `${SIDE_ZONE[side]} ${n}`,
     });
     if (!added.length) {
-      dispatch({ type: 'toast', kind: 'warn', text: 'Hier ist kein Platz auf See. Zeig einen Ausschnitt mit mehr Wasser oder nimm kleinere Zonen.' });
+      dispatch({ type: 'toast', kind: 'warn', text: cover ? 'Alles Wasser gehört schon zu eigenen Zonen.' : 'Hier ist kein Platz auf See. Zeig einen Ausschnitt mit mehr Wasser oder nimm kleinere Zonen.' });
       return;
     }
     change([...kept, ...added]);
     select(null);
     setPicked(null);
-    dispatch(added.length < wanted
+    if (cover) updateView(clampView({ u: 0.5, v: 0.45, world: 0 }, size.current));
+    dispatch(added.length < wanted && !cover
       ? { type: 'toast', kind: 'warn', text: `Nur ${added.length} von ${wanted} Zonen hatten Platz. Kleinere Zonen oder ein größerer Ausschnitt helfen.` }
-      : { type: 'toast', kind: 'info', text: `${added.length} Zonen verteilt. Rückgängig nimmt sie wieder weg.` });
+      : { type: 'toast', kind: 'info', text: `${added.length} Zonen ${cover ? 'bedecken alles Wasser' : 'verteilt'}. Rückgängig nimmt sie wieder weg.` });
   };
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -321,6 +334,11 @@ export function WorldMapView() {
         {!draft && (
           <section className="world-random">
             <div className="section-title">Zufällig verteilen</div>
+            <span className="side-buttons" role="group" aria-label="Wo Zufallszonen liegen">
+              {(Object.keys(RANDOM_MODES) as RandomMode[]).map((m) => (
+                <button key={m} className={randomMode === m ? 'active' : ''} aria-pressed={randomMode === m} onClick={() => setRandomMode(m)}>{RANDOM_MODES[m]}</button>
+              ))}
+            </span>
             <div className="random-counts">
               {SIDES.map((s) => (
                 <label key={s}>
@@ -329,16 +347,16 @@ export function WorldMapView() {
                 </label>
               ))}
             </div>
-            <span className="side-buttons" role="group" aria-label="Größe der Zufallszonen">
+            {randomMode === 'free' && <span className="side-buttons" role="group" aria-label="Größe der Zufallszonen">
               {(Object.keys(RANDOM_SIZES) as RandomSize[]).map((k) => (
                 <button key={k} className={randomSize === k ? 'active' : ''} aria-pressed={randomSize === k} onClick={() => setRandomSize(k)}>{RANDOM_SIZES[k].label}</button>
               ))}
-            </span>
+            </span>}
             <div className="world-actions">
-              <button className="small" disabled={!data || !wanted} onClick={scatter}>{randomCount ? 'Neu verteilen' : 'Verteilen'}</button>
-              {randomCount > 0 && <button className="ghost small danger" onClick={() => { change(zones.filter((z) => z.source !== RANDOM_SOURCE)); select(null); }}>Zufallszonen entfernen</button>}
+              <button className="small" disabled={!data || !wanted || scattering} onClick={() => void scatter()}>{scattering ? 'Wird berechnet …' : randomCount ? 'Neu verteilen' : 'Verteilen'}</button>
+              {randomCount > 0 && <button className="ghost small danger" onClick={() => { change(zones.filter((z) => !isRandomZone(z))); select(null); }}>Zufallszonen entfernen</button>}
             </div>
-            <p className="muted">Im sichtbaren Ausschnitt, nur auf See. {randomCount ? 'Neu verteilen ersetzt nur Zufallszonen, die du nicht geändert hast.' : 'Eigene Zonen bleiben frei.'}</p>
+            <p className="muted">{randomMode === 'cover' ? 'Alle Zonen zusammen bedecken das ganze Wasser der Welt und schließen aneinander an. Neutral ist, was weder freundlich noch feindlich ist.' : 'Im sichtbaren Ausschnitt, nur auf See.'} {randomCount ? 'Neu verteilen ersetzt nur Zufallszonen, die du nicht geändert hast.' : 'Eigene Zonen bleiben frei.'}</p>
           </section>
         )}
 

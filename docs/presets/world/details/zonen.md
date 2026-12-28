@@ -14,7 +14,7 @@ Eine Zone kann auch Wetter bringen, etwas spawnen oder Orte und Häfen bauen: [Z
 |---|---|
 | ein echtes Seegebiet nehmen, z. B. Nordsee | auf der Karte anklicken oder suchen, dann *Freundlich*, *Neutral* oder *Feindlich*. Noch einmal dieselbe Seite nimmt es wieder heraus |
 | ein eigenes Gebiet | **Eigene Zone zeichnen**, Punkte klicken, mit Enter oder Klick auf den ersten Punkt schließen |
-| Zonen zufällig verteilen | Ausschnitt auf der Karte zeigen, unter **Zufällig verteilen** Zahl je Seite und Größe wählen, **Verteilen** ([mehr](#zufällig-verteilen)) |
+| Zonen zufällig verteilen | unter **Zufällig verteilen** *Einzelne Zonen* oder *Ganze Karte* und die Zahl je Seite wählen, **Verteilen** ([mehr](#zufällig-verteilen)) |
 | Ecken ändern | Zone wählen, weiße Punkte ziehen, kleine Punkte fügen neue ein, Doppelklick entfernt |
 | übereinander liegende Zonen wählen | mehrmals auf dieselbe Stelle klicken |
 | in Häfen genau zeichnen | **Genauere Karte**: eigenes [Kartenpaket](kartendaten.md) nur zum Anzeigen laden |
@@ -24,15 +24,34 @@ Im laufenden Spiel übernimmt `bcs.WorldSystem.Zone reload` den neuen Stand.
 
 ## Zufällig verteilen
 
-Füllt den sichtbaren Ausschnitt mit freundlichen, neutralen und feindlichen Zonen, zum Beispiel zum Ausprobieren.
+Legt freundliche, neutrale und feindliche Zonen an, zum Beispiel zum Ausprobieren. Umschalten zwischen zwei Arten:
+
+| | *Einzelne Zonen* | *Ganze Karte* |
+|---|---|---|
+| Wo | im sichtbaren Ausschnitt | alles Wasser der Welt bis 80° Nord und Süd |
+| Dazwischen | bleibt frei, das zählt als neutral | nichts frei, die Zonen schließen aneinander an |
+| Neutral | eigene Zonen, die Lücken sind es auch | alles, was weder freundlich noch feindlich ist |
+| Größe | *Klein*, *Mittel*, *Groß* | ergibt sich aus der Zahl der Zonen |
+
+**Neu verteilen** ersetzt in beiden Arten nur Zufallszonen. Sobald du eine umbenennst, verschiebst oder ihre Seite änderst, bleibt sie.
+
+**Einzelne Zonen**
 
 | Regel | |
 |---|---|
-| Wo | im sichtbaren Ausschnitt, höchstens bis 75° Nord und Süd |
+| Grenze | höchstens bis 75° Nord und Süd |
 | Auf See | die Mitte immer, vom Rest mindestens 60 % |
 | Überschneidung | nie untereinander und nie mit eigenen Zonen. Seegebiete dürfen darunter liegen, dort gilt die kleinere Zone |
 | Größe | *Klein*, *Mittel*, *Groß* im Verhältnis zum Ausschnitt: weiter hineinzoomen macht die Zonen kleiner |
-| **Neu verteilen** | ersetzt nur Zufallszonen. Sobald du eine umbenennst, verschiebst oder ihre Seite änderst, bleibt sie |
+
+**Ganze Karte**
+
+| Regel | |
+|---|---|
+| Küste | auf der Karte endet jede Zone am Ufer. Gespeichert ist sie etwas ins Land hinein, damit auch Buchten, Häfen und Flüsse wie die Elbe dazugehören |
+| Verteilung | gleiche Seiten liegen möglichst nicht nebeneinander |
+| Eigene Gebiete und Seegebiete | behalten ihren Platz, die neuen Zonen schließen an sie an |
+| Im Spiel | nichts neu zu bauen: speichern, dann `bcs.WorldSystem.Zone reload` |
 
 ## Events im Blueprint anschließen
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHART_RANGES_NM, CM_PER_NAUTICAL_MILE, DEFAULT_CELL_SIZE, DEFAULT_WORLD_WIDTH, GRID_STAGE, MAP_HEADER_SIZE, MapPack, TILE_EXTENT, TileState,
   bearing, decodeLandTile, distance, encodeIndex, encodeLandTile, formatLatitude, formatLongitude, geoToUnit, geoToWorld, parseZones, serializeZones,
-  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, harbourAccess, kindOf, randomZones, withKind, zoneContains,
+  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, harbourAccess, kindOf, randomZones, coverZones, isRandomZone, seededRandom, unitToGeo, withKind, zoneContains,
   type LandTile, type SeaArea, type RandomZoneOptions, type WorldZone,
 } from '../src/index.js';
 import { buildPyramid, prepareRing, readGeoJsonLand, type Polygon } from '../src/node.js';
@@ -296,6 +296,55 @@ describe('Zufallszonen', () => {
     const zones = randomZones([], { ...options, counts: { enemy: 50, friendly: 50, neutral: 50 }, radius: [0.2, 0.3] });
     expect(zones.length).toBeGreaterThan(3);
     expect(zones.length).toBeLessThan(150);
+  });
+});
+
+describe('Zufallszonen über die ganze Karte', () => {
+  // Zwei Kontinente mit einem kleinen See, dazwischen Meer rund um die Erde
+  const isLand = (u: number, v: number) => (Math.abs(u - 0.3) < 0.08 && Math.abs(v - 0.45) < 0.2 && Math.hypot(u - 0.3, v - 0.45) > 0.004) || (Math.abs(u - 0.75) < 0.1 && Math.abs(v - 0.5) < 0.15);
+  const options = { counts: { enemy: 4, friendly: 4, neutral: 4 }, seed: 3, isLand, nameOf: (side: string, n: number) => `${side} ${n}` };
+  /** Wie viele Zonen an vielen Stellen auf See liegen. */
+  const hits = (zones: WorldZone[]) => {
+    const random = seededRandom(99);
+    const out: { count: number; at: [number, number] }[] = [];
+    while (out.length < 3000) {
+      const [u, v] = [random(), 0.13 + random() * 0.74];
+      if (isLand(u, v) || Math.hypot(u - 0.3, v - 0.45) < 0.01) continue;
+      const g = unitToGeo(u, v);
+      out.push({ count: zones.filter((z) => zoneContains(z.polygons, g.longitude, g.latitude)).length, at: [u, v] });
+    }
+    return out;
+  };
+
+  it('jede Stelle auf See liegt in genau einer Zone', () => {
+    for (const counts of [options.counts, { enemy: 1, friendly: 0, neutral: 0 }, { enemy: 1, friendly: 1, neutral: 1 }, { enemy: 20, friendly: 5, neutral: 30 }]) {
+      const zones = coverZones([], { ...options, counts });
+      for (const side of ['enemy', 'friendly', 'neutral'] as const) expect(zones.filter((z) => z.side === side)).toHaveLength(counts[side]);
+      expect(hits(zones).filter((h) => h.count !== 1)).toEqual([]);
+      expect(zones.every(isRandomZone)).toBe(true);
+      expect(parseZones(serializeZones({ ...emptyZones(), zones })).zones).toEqual(zones);
+    }
+  });
+
+  it('gleicher Startwert gibt dasselbe, weit im Land liegt nichts', () => {
+    const zones = coverZones([], options);
+    expect(coverZones([], options)).toEqual(zones);
+    expect(coverZones([], { ...options, seed: 4 })).not.toEqual(zones);
+    const inland = unitToGeo(0.75, 0.5);
+    expect(zonesAt(zones, inland.longitude, inland.latitude)).toEqual([]);
+    expect(coverZones([], { ...options, isLand: () => true })).toEqual([]);
+    expect(coverZones([], { ...options, counts: { enemy: 0, friendly: 0, neutral: 0 } })).toEqual([]);
+  });
+
+  it('lässt geänderte Zonen stehen und schließt ohne Lücke an sie an', () => {
+    const first = coverZones([], options);
+    const kept: WorldZone[] = [first[2]!, first[7]!].map((z) => ({ ...z, name: `Meine ${z.id}`, source: 'cover' }));
+    const next = coverZones(kept, { ...options, seed: 11 });
+    expect(new Set([...kept, ...next].map((z) => z.id)).size).toBe(kept.length + next.length);
+    const all = hits([...kept, ...next]);
+    expect(all.filter((h) => h.count === 0)).toEqual([]);
+    // Nur an der Grenze liegt ein schmaler Streifen doppelt
+    expect(all.filter((h) => h.count > 1).length).toBeLessThan(60);
   });
 });
 
