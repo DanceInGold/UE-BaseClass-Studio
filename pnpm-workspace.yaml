@@ -1,5 +1,6 @@
 packages:
   - app
+  - kit-app
   - packages/*
 
 # Native Pakete (rolldown für Vite, lightningcss, Tauri-CLI) bringen pro Prozessor ein eigenes Paket mit.

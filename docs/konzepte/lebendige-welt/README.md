@@ -13,6 +13,7 @@
 | 5 | [Schiff im Wasser](schiff-im-wasser.md) | Die gemessene Form des Rumpfs treibt Bugwelle, Strömung und Schaum an |
 | 5b | [Bugwelle](bugwelle.md) | Ein Wasserband steigt am Bug hoch, und wo er in eine Welle schlägt, spritzt es |
 | 6 | [Orte und Häfen](orte-und-haefen.md) | Echte Orte werden beim Näherkommen auf dem Gelände geplant und aus Teilen gebaut |
+| 6a | [Gebäude-Studio](gebaeude-studio.md) | App mit allen Bausätzen in 3D, Weg nach Blender und Unreal |
 | 6b | [Eigene Gebäude aus Blender](eigene-gebaeude.md) | Eigene Wände, Fenster und Dächer werden zu Häusern in den Orten |
 | 6c | [Echte Häuser](echte-haeuser.md) | Bekannte Gebäude in Hamburg stehen echt, jedes Haus ist durch ein eigenes Modell ersetzbar |
 | 6d | [Eigene Texturen für Häuser](texturen.md) | Backstein, Putz oder Dachziegel aus eigenen Bildern, auf Wunsch je Region |

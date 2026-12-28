@@ -1,6 +1,6 @@
 # Eigene Gebäude aus Blender
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Echte Häuser](echte-haeuser.md), [Eigene Texturen](texturen.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Gebäude-Studio](gebaeude-studio.md), [Echte Häuser](echte-haeuser.md), [Eigene Texturen](texturen.md)
 
 > **Die Idee:** Du baust in Blender einzelne Teile, zum Beispiel eine Wand, ein Fenster und ein Dach. Ein Klick übergibt sie ans Spiel, und dort entstehen daraus ganze Straßenzüge.
 
@@ -9,6 +9,8 @@
 Der Backstein-Speicher aus dem Beispiel: 15 Module, daraus baut das Spiel jedes Haus anders.
 
 > Unter Windows mit Unreal 5.8 geprüft: Der Bausatz kommt an, Hamburg wird daraus gebaut. Mit Klicks in der Oberfläche von Blender und unter macOS noch nicht ausprobiert.
+
+> **Bequemer mit Übersicht:** Das [Gebäude-Studio](gebaeude-studio.md) zeigt alle Bausätze in 3D, öffnet Blender mit den gewählten Modulen und übergibt an Unreal. Diese Seite beschreibt, was in Blender passiert, und den direkten Weg ohne die App.
 
 ## So läuft es
 
@@ -49,7 +51,7 @@ Im 3D-Fenster von Blender die Taste **N** drücken, dann den Reiter **BCS** öff
 | 2 | Etwas ändern | Ein Modul der Reihe bearbeiten, zum Beispiel das Fenster. Die Vorschau zieht nach |
 | 3 | Vorschau | *Haus* mit Breite, Tiefe und Stockwerken oder *Straße* mit Region. Der Knopf neben der Zahl würfelt ein anderes Haus |
 | 4 | **Prüfen** | Jedes Problem steht in der Liste. **Zeigen** springt an die Stelle, **Beheben** löst, was sich von allein lösen lässt |
-| 5 | **Ans Spiel übergeben** | Beim ersten Mal das Unreal-Projekt wählen, falls es noch nicht eingetragen ist |
+| 5 | **Direkt ans Spiel übergeben** | Beim ersten Mal das Unreal-Projekt wählen, falls es noch nicht eingetragen ist |
 | 6 | Unreal | Der offene Editor liest den Bausatz nach ein paar Sekunden ein, nach Play erst, wenn es beendet ist |
 | 7 | Im Spiel | Play, dann `bcs.Towns.House Speicher_Beispiel`. Das Haus steht vor der Kamera auf dem nächsten Land |
 
@@ -60,7 +62,7 @@ Im 3D-Fenster von Blender die Taste **N** drücken, dann den Reiter **BCS** öff
 | 1 | Reiter **BCS**, Liste ganz oben | Einen Bausatz wählen: deine eigenen aus dem Projekt oder *Eingebaut: Nordeuropa* bis *Modern*, dazu *Fabrik*, *Halle* und *Wohnblock* |
 | 2 | Ordner-Knopf daneben | **Bausatz öffnen**. Alle Module stehen in einer Reihe, ein Haus daraus dahinter |
 | 3 | Module | Ändern wie gewohnt. Oberflächen, Region und Größen sind schon eingestellt |
-| 4 | **Ans Spiel übergeben** | Der geänderte Bausatz steht dann statt der eingebauten Teile dieser Region |
+| 4 | **Direkt ans Spiel übergeben** | Der geänderte Bausatz steht dann statt der eingebauten Teile dieser Region |
 
 Die eingebauten Teile bleiben erhalten: Mit *Anteil* 0 oder ohne das Asset unter `/Game/BuildingKits` baut das Spiel wieder damit. Öffnest du sie noch einmal, bekommt der neue Bausatz einen eigenen Namen.
 

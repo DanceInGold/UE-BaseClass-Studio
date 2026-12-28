@@ -60,3 +60,7 @@ tests/matrix/build.log
 plugin/BcsLivingWorld/Resources/models.bin
 plugin/BcsLivingWorld/Resources/textures.bin
 __pycache__/
+
+# ---------- Gebäude-Studio: legt kit-app/scripts/prepare.mjs an ----------
+kit-app/public/builtin/
+kit-app/src-tauri/resources/

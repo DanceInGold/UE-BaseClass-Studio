@@ -1,0 +1,3 @@
+# Derselbe Ordner wie bei der großen App: Beide brauchen dieselben Pakete, so baut cargo sie nur einmal.
+[build]
+target-dir = "../../app/src-tauri/target"

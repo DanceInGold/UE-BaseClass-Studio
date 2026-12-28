@@ -250,12 +250,29 @@ def write_folder(folder, marker, modules, text):
     return notes
 
 
-def hand_over(collection, project):
-    """Writes the kit. Returns (folder, notes)."""
-    kit = scene.read_kit(collection)
-    folder = os.path.join(project, FOLDER, kit.name)
-    return folder, write_folder(folder, 'kit.json', [module for module in scene.read_modules(collection) if module.triangles], {
-        'name': kit.name, 'width': kit.width, 'height': kit.height, 'flat': kit.flat, 'share': kit.share,
+SETTINGS = ('name', 'width', 'height', 'flat', 'share', 'wide', 'deep', 'floors', 'regions', 'kinds', 'towns')
+
+
+def settings(kit):
+    """The part of kit.json that does not come from the modules."""
+    # Blender keeps numbers with 7 digits, 340.0000095 cm are 340
+    return {
+        'name': kit.name, 'width': round(kit.width, 3), 'height': round(kit.height, 3), 'flat': kit.flat, 'share': round(kit.share, 4),
         'wide': list(kit.wide), 'deep': list(kit.deep), 'floors': list(kit.floors),
         'regions': kit.regions, 'kinds': kit.kinds, 'towns': kit.towns,
-    })
+    }
+
+
+def settings_of(text):
+    return {key: text[key] for key in SETTINGS if key in text}
+
+
+def solid_modules(collection):
+    return [module for module in scene.read_modules(collection) if module.triangles]
+
+
+def hand_over(collection, project):
+    """Writes the kit for Unreal. Returns (folder, notes)."""
+    kit = scene.read_kit(collection)
+    folder = os.path.join(project, FOLDER, kit.name)
+    return folder, write_folder(folder, 'kit.json', solid_modules(collection), settings(kit))

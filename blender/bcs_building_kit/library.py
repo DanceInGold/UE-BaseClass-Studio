@@ -12,6 +12,8 @@ from mathutils import Vector
 
 from . import example, export, layout, scene
 
+# The library of the app, see studio.py
+LIBRARY = 'BuildingLibrary'
 BUILTIN = os.path.join(export.HERE, 'builtin')
 SURFACE_OF = {surface['kind']: surface['id'] for surface in layout.RULES['surfaces']}
 # Random number and shade of every corner of the built-in parts, so that a kit comes back as it was
@@ -49,7 +51,18 @@ def kits(project):
 
 def folder_of(project, key):
     place, name = key.split(':', 1)
-    return os.path.join(BUILTIN, name) if place == 'BUILTIN' else os.path.join(project, export.FOLDER, name)
+    return os.path.join(BUILTIN, name) if place == 'BUILTIN' else os.path.join(project, LIBRARY if place == 'LIBRARY' else export.FOLDER, name)
+
+
+def apply_settings(collection, text):
+    """Settings of a kit.json into the panel. What is changed here afterwards can be told apart."""
+    kit = collection.bcs_kit
+    kit.width, kit.height, kit.flat, kit.share = text['width'] / 100.0, text['height'] / 100.0, text['flat'], text['share']
+    kit.regions, kit.kinds, kit.towns = set(text['regions']), set(text['kinds']), ', '.join(text['towns'])
+    for name in ('wide', 'deep', 'floors'):
+        setattr(kit, name + '_min', text[name][0])
+        setattr(kit, name + '_max', text[name][1])
+    collection['bcs_synced'] = json.dumps(export.settings(scene.read_kit(collection)))
 
 
 def read_file(path):
@@ -207,13 +220,8 @@ def open_kit(context, project, key):
         bpy.data.collections.remove(old)
     collection = bpy.data.collections.new(text['name'])
     context.scene.collection.children.link(collection)
-    kit = collection.bcs_kit
-    kit.width, kit.height, kit.flat, kit.share = text['width'] / 100.0, text['height'] / 100.0, text['flat'], text['share']
-    kit.regions, kit.kinds, kit.towns = set(text['regions']), set(text['kinds']), ', '.join(text['towns'])
-    for name in ('wide', 'deep', 'floors'):
-        setattr(kit, name + '_min', text[name][0])
-        setattr(kit, name + '_max', text[name][1])
-    kit.is_kit = True
+    collection.bcs_kit.is_kit = True
+    apply_settings(collection, text)
     order = {slot['id']: number for number, slot in enumerate(layout.RULES['slots'])}
     along = 0.0
     # Beside the kits that are already there

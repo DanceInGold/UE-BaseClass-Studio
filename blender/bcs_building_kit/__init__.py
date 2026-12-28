@@ -5,7 +5,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 from mathutils import Matrix, Vector
 
-from . import checks, example, export, houses, layout, library, preview, scene
+from . import checks, example, export, houses, layout, library, preview, scene, studio
 
 ICONS = {checks.ERROR: 'CANCEL', checks.WARNING: 'ERROR', checks.HINT: 'INFO'}
 _waiting = False
@@ -425,8 +425,8 @@ def _move_origin(obj, kit):
 
 class BCS_OT_hand_over(bpy.types.Operator):
     bl_idname = 'bcs.hand_over'
-    bl_label = 'Ans Spiel übergeben'
-    bl_description = 'Prüft den Bausatz und schreibt ihn in das Unreal-Projekt. Ist der Editor offen, liest er ihn von selbst ein'
+    bl_label = 'Direkt ans Spiel übergeben'
+    bl_description = 'Ohne den Weg über die App: prüft den Bausatz und schreibt ihn in das Unreal-Projekt. Ist der Editor offen, liest er ihn von selbst ein'
     project: StringProperty(name='Unreal-Projekt', subtype='DIR_PATH', options={'SKIP_SAVE'})
     anyway: BoolProperty(name='Trotz Fehlern', options={'SKIP_SAVE'})
 
@@ -439,10 +439,25 @@ class BCS_OT_hand_over(bpy.types.Operator):
         if not project:
             self.report({'ERROR'}, 'Bitte unten den Ordner mit der .uproject-Datei wählen')
             return {'CANCELLED'}
-        return _hand_over(self, context, kit, export.hand_over, project)
+        return _hand_over(self, context, kit, studio.hand_over_directly, project)
 
 
-def _hand_over(operator, context, collection, write, project):
+class BCS_OT_to_studio(bpy.types.Operator):
+    bl_idname = 'bcs.to_studio'
+    bl_label = 'In die App übernehmen'
+    bl_description = 'Prüft den Bausatz und legt ihn in die Bibliothek des Gebäude-Studios. Von dort geht er ins Spiel'
+    project: StringProperty(name='Unreal-Projekt', subtype='DIR_PATH', options={'SKIP_SAVE'})
+    anyway: BoolProperty(name='Trotz Fehlern', options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        kit, project = scene.active_collection(context), _project(context, self.project)
+        if not kit or not project:
+            self.report({'ERROR'}, 'Bitte unten den Ordner mit der .uproject-Datei wählen' if kit else 'In dieser Datei ist kein Bausatz')
+            return {'CANCELLED'}
+        return _hand_over(self, context, kit, studio.hand_over, project, 'In der App: {}')
+
+
+def _hand_over(operator, context, collection, write, project, done='Übergeben: {}. Läuft in Unreal gerade Play, zuerst beenden, dann kommt es an'):
     if context.object and context.object.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     errors = [problem for problem in run_check(context, collection) if problem.level == checks.ERROR]
@@ -456,8 +471,7 @@ def _hand_over(operator, context, collection, write, project):
         return {'CANCELLED'}
     for note in notes:
         operator.report({'WARNING'}, note)
-    # Unreal takes nothing over while the game runs
-    operator.report({'INFO'}, 'Übergeben: {}. Läuft in Unreal gerade Play, zuerst beenden, dann kommt es an'.format(folder))
+    operator.report({'INFO'}, done.format(folder))
     return {'FINISHED'}
 
 
@@ -664,7 +678,8 @@ class BCS_PT_check(_Panel, bpy.types.Panel):
         known = _preferences(context)
         if known:
             column.prop(known, 'project')
-        column.operator('bcs.hand_over', icon='EXPORT')
+        column.operator('bcs.to_studio', icon='EXPORT')
+        column.operator('bcs.hand_over')
 
 
 class BCS_PT_house(_Panel, bpy.types.Panel):
@@ -727,7 +742,7 @@ def _lines(text, width):
 
 CLASSES = (
     BcsKitSettings, BcsModuleSettings, BcsHouseSettings, BcsHouseChoice, BcsKitChoice, BcsPreviewSettings, BcsProblem, BcsResult, BcsPreferences,
-    BCS_OT_new_kit, BCS_OT_example, BCS_OT_open_kit, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_hand_over,
+    BCS_OT_new_kit, BCS_OT_example, BCS_OT_open_kit, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_to_studio, BCS_OT_hand_over,
     BCS_OT_load_house, BCS_OT_start_house, BCS_OT_check_house, BCS_OT_hand_over_house,
     BCS_PT_kit, BCS_PT_where, BCS_PT_module, BCS_PT_preview, BCS_PT_check, BCS_PT_house,
 )
@@ -747,6 +762,7 @@ def register():
 
 
 def unregister():
+    studio.stop()
     if bpy.app.timers.is_registered(_rebuild):
         bpy.app.timers.unregister(_rebuild)
     for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Collection, 'bcs_house'), (bpy.types.Scene, 'bcs_house_choice'), (bpy.types.Scene, 'bcs_kit_choice'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
