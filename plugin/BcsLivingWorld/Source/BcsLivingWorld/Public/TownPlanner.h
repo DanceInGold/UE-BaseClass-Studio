@@ -94,6 +94,49 @@ struct FGroundGrid
 	}
 };
 
+/** Distance to the shore at one place, as a town was planned with it. */
+struct FCoastCheck
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Shore = 0.0;
+	/** No land was built there yet. */
+	bool bKnown = false;
+};
+
+/** Remembers the coast around the middle of a town, where its harbour stands or would stand. */
+inline std::vector<FCoastCheck> TakeCoastChecks(const FGroundGrid& Ground, double X, double Y)
+{
+	constexpr int Side = 4;
+	constexpr double Spacing = 6000.0;
+	std::vector<FCoastCheck> Checks;
+	for (int IX = -Side; IX <= Side; ++IX)
+	{
+		for (int IY = -Side; IY <= Side; ++IY)
+		{
+			FCoastCheck Check;
+			Check.X = X + IX * Spacing;
+			Check.Y = Y + IY * Spacing;
+			double Height = 0.0;
+			Check.bKnown = Ground.Read(Check.X, Check.Y, Height, Check.Shore);
+			Checks.push_back(Check);
+		}
+	}
+	return Checks;
+}
+
+/** Has finer land moved the coast, so that the harbour belongs somewhere else? ReadShore gives the distance to the shore now, false where nothing is known. */
+inline bool HasCoastChanged(const std::vector<FCoastCheck>& Checks, const std::function<bool(double, double, double&)>& ReadShore)
+{
+	size_t Changed = 0;
+	for (const FCoastCheck& Check : Checks)
+	{
+		double Shore = 0.0;
+		Changed += ReadShore(Check.X, Check.Y, Shore) && (!Check.bKnown || std::fabs(Shore - Check.Shore) > 1000.0) ? 1 : 0;
+	}
+	return Changed * 5 > Checks.size();
+}
+
 /** One part of a building or harbour. */
 struct FPart
 {

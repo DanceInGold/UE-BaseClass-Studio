@@ -466,6 +466,13 @@ test('Umlauf: der Ozean wandert nur mit UpdateOcean, sonst wird das Wasser nicht
   assert.ok(skipOcean > 0 && skipOcean < gather.indexOf('ShiftActor(Actor'), 'GatherActors muss die Actors des Ozeans auslassen');
 });
 
+test('Ozean: wird vor dem Anmelden vorbereitet, sonst kann ein gepacktes Spiel beim Laden hängen bleiben', () => {
+  // SetMobility meldet das Wasser neu an. Ohne PrecachePSOs dazwischen folgt eine Ensure, und deren Speicherabbild kann das Spiel blockieren
+  const move = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_ocean.baustein.json'), 'utf8')).slots.definitions.find((d) => d.includes('::UpdateOcean('));
+  const order = ['Drawn->UnregisterComponent()', 'Root->SetMobility(', 'Drawn->PrecachePSOs()', 'Drawn->RegisterComponent()'].map((call) => move.indexOf(call));
+  assert.ok(order.every((at, index) => at > (index ? order[index - 1] : 0)), 'Reihenfolge: abmelden, Mobility, vorbereiten, anmelden');
+});
+
 test('Himmelslicht: wandert mit der Atmosphäre und wird neu aufgenommen, sonst fehlt es weit weg vom Ursprung', () => {
   const slots = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_ocean.baustein.json'), 'utf8')).slots;
   const add = slots.definitions.find((d) => d.includes('::AddSky('));

@@ -595,7 +595,7 @@ void UBcsLivingTowns::UpdateTowns()
 		// Another ship may need more water. Waves move the draft a little, that is no reason
 		const double Needed = GetNeededDepth();
 		const bool bShallow = Town->Result.IsValid() && !Town->Result->Basins.empty() && (Needed > Town->Result->HarbourDepth + 50.0 || Needed < Town->Result->HarbourDepth - 300.0);
-		if (Off * 4 > Town->Checks.Num() || bShallow)
+		if (Off * 4 > Town->Checks.Num() || bShallow || HasTownCoastChanged(*Town))
 		{
 			Town->Stage = FBcsTown::EStage::FindShore;
 			Town->RetryAt = 0.0;
@@ -734,6 +734,25 @@ void UBcsLivingTowns::CollectTowns()
 	}
 }
 
+bool UBcsLivingTowns::HasTownCoastChanged(const FBcsTown& Town) const
+{
+	// Farther away the land gets coarser again, that is no reason to move a harbour
+	if (Town.Building.IsValid() || FVector::Dist2D(GetLivingWorld()->ToNearest(Town.Center), ShipLocation) > Town.PlannedFrom + 50000.0)
+	{
+		return false;
+	}
+	FVector Shore;
+	if (FindTownShore(Town.Center, Shore) && FVector::Dist2D(Shore, FVector(Town.Input.X, Town.Input.Y, Shore.Z)) > 3000.0)
+	{
+		return true;
+	}
+	return BcsLiving::HasCoastChanged(Town.CoastChecks, [this](double X, double Y, double& OutShore)
+	{
+		double Height = 0.0;
+		return GetLivingWorld()->ReadGround(FVector(X, Y, SeaLevel), Height, OutShore);
+	});
+}
+
 bool UBcsLivingTowns::FindTownShore(const FVector& Start, FVector& OutShore) const
 {
 	const auto Descend = [this](FVector At, FVector& OutPlace)
@@ -851,6 +870,8 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 				return;
 			}
 		}
+		Town.CoastChecks = BcsLiving::TakeCoastChecks(Grid, Town.Input.X, Town.Input.Y);
+		Town.PlannedFrom = FVector::Dist2D(GetLivingWorld()->ToNearest(Town.Center), ShipLocation);
 		Town.Input.HarbourDepth = GetNeededDepth();
 		const FBcsShipView View = GetLivingWorld()->GetShipView();
 		Town.Input.ShipHalfLength = View.HalfLength;
