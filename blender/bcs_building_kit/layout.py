@@ -13,6 +13,8 @@ SLOTS = [slot['id'] for slot in RULES['slots']]
 SLOT = {slot['id']: slot for slot in RULES['slots']}
 REGIONS = [region['id'] for region in RULES['regions']]
 KINDS = [kind['id'] for kind in RULES['kinds']]
+# A kit without kinds is for all but these: a house in the style of its region is no factory
+CHOSEN = {kind['id'] for kind in RULES['kinds'] if kind.get('chosen')}
 STAND_IN = {slot['id']: slot['stand_in'] for slot in RULES['slots'] if 'stand_in' in slot}
 
 _MASK = (1 << 64) - 1
@@ -73,7 +75,7 @@ def size_house(kit, random_wide, random_deep, floors, shop, seed):
 def pick_kit(kits, region, kind, random):
     """The kit for a house in this region, None: the built-in parts."""
     def weight(kit):
-        fits = (not kit.regions or region in kit.regions) and (not kit.kinds or kind in kit.kinds) and kit.depths()
+        fits = (not kit.regions or region in kit.regions) and (kind in kit.kinds if kit.kinds else kind not in CHOSEN) and kit.depths()
         return min(max(kit.share, 0.0), 1.0) if fits else 0.0
     left = random * max(sum(weight(kit) for kit in kits), 1.0)
     for kit in kits:

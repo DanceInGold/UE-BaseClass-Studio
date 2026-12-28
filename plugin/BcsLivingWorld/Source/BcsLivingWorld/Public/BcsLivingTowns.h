@@ -96,6 +96,13 @@ struct FBcsSettlement
 	double HarbourLongitude = 0.0;
 };
 
+/** An own model in the level, so that it is also found where it is larger than the house it replaces. */
+struct FBcsPlacedModel
+{
+	FName Building;
+	FBox Bounds = FBox(ForceInit);
+};
+
 /** A town while it is being built and afterwards. */
 struct FBcsTown
 {
@@ -123,6 +130,7 @@ struct FBcsTown
 	TArray<TArray<float>> Data;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> OldMeshes;
+	TArray<FBcsPlacedModel> Models;
 	/** Ground heights at some places, to notice when finer land arrives. */
 	TArray<FVector> Checks;
 	/** What the world system knows the deep water of this harbour by. */
@@ -135,7 +143,7 @@ struct FBcsTown
 	bool bRenew = false;
 };
 
-/** A real house of a city, for own blueprints and the console. */
+/** A house of a city, a town or a harbour, for own blueprints and the console. */
 USTRUCT(BlueprintType)
 struct BCSLIVINGWORLD_API FBcsRealHouse
 {
@@ -282,7 +290,10 @@ struct FBcsCityTile
 	TArray<TWeakObjectPtr<UProceduralMeshComponent>> Near;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Modules;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Models;
+	TArray<FBcsPlacedModel> PlacedModels;
 	int32 ModuleCount = 0;
+	/** With bRenew: a block now keeps its single houses from far away, or no longer. */
+	bool bReplan = false;
 };
 
 /** A boat that rides the waves. */
@@ -348,23 +359,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Höhe der echten Häuser", ToolTip="Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder.\n\nÄndert sich mit: Höhe und Zahl der Stockwerke\nBleibt gleich: Grundriss und Lage; Eigene Modelle für einzelne Häuser", ClampMin="0.5", ClampMax="3", UIMin="0.5", UIMax="3"))
 	double RealHouseHeight = 1.0;
 
-	/** Own models instead of single real houses, by the name from bcs.Towns.Which. Comes before the assets below /Game/BuildingKits. */
+	/** Own models instead of single houses, by the name from bcs.Towns.Which. Comes before the assets below /Game/BuildingKits. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Towns|Parts", meta=(DisplayName="Eigene Häuser"))
 	TMap<FName, FBcsOwnHouse> OwnHouses;
 
-	/** Puts an own model in the place of a real house, at once and until the game ends. */
+	/** Puts an own model in the place of a house, at once and until the game ends. */
 	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
 	void SetOwnHouse(FName Building, const FBcsOwnHouse& House);
 
-	/** The real house comes back. */
+	/** The usual house comes back. */
 	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
 	void RemoveOwnHouse(FName Building);
 
-	/** The real house at a place, whatever its height. False: none stands there or it is not built yet. */
+	/** The house at a place, real or made up, whatever its height. False: none stands there or it is not built yet. */
 	UFUNCTION(BlueprintCallable, Category="Towns|Real houses")
 	bool FindRealHouse(FVector Location, FBcsRealHouse& OutHouse) const;
 
-	/** The real house that a line from Start towards Direction meets first, up to Range in cm. */
+	/** The house that a line from Start towards Direction meets first, real, made up or an own model, up to Range in cm. */
 	UFUNCTION(BlueprintCallable, Category="Towns|Real houses")
 	bool FindRealHouseAhead(FVector Start, FVector Direction, double Range, FBcsRealHouse& OutHouse) const;
 
@@ -460,7 +471,15 @@ public:
 	void LogCities() const;
 	/** For bcs.Towns.Which, Template, Replace and Restore: the house before the camera. */
 	bool LogHouseAhead(FBcsRealHouse& OutHouse) const;
-	void WriteTemplate() const;
+	/** True: the template is written. */
+	bool WriteTemplate() const;
+	/** For bcs.Towns.Replace without a model: the one that is selected in the Content Browser, otherwise the template for Blender. */
+	void EditHouseAhead();
+#if WITH_EDITOR
+	/** Set by the editor module: the free camera after F8 (false: there is none), and the static mesh selected in the Content Browser. */
+	static TFunction<bool(FVector&, FRotator&)> GetFreeCamera;
+	static TFunction<UStaticMesh*()> GetSelectedMesh;
+#endif
 	void ReplaceHouseAhead(const FString& MeshPath, double Yaw, double Scale);
 	void RestoreHouseAhead();
 	/** For bcs.Towns.House: on the first land before the camera. */
@@ -533,8 +552,10 @@ private:
 	/** The switches the cities were built with. */
 	int32 SeenCities = 0;
 	uint64 LastCity = 0;
-	/** Ground of single real houses and own models, in cells of FTownPlan. */
+	/** Ground of single real houses and their own models, in cells of FTownPlan. */
 	TSharedPtr<std::unordered_set<uint64>> SingleGround;
+	/** Ground of own models in made up cities. There they may touch their neighbours. */
+	TSharedPtr<std::vector<BcsLiving::FModelGround>> ModelGround;
 	bool bSinglesFound = false;
 	/** The values the tiles were built with. */
 	double SeenRealHeight = 1.0;
@@ -580,6 +601,32 @@ private:
 	/** Tells towns in the background where real houses stand. */
 	TFunction<bool(double, double)> GetCityArea() const;
 	void FillHouse(const FBcsCityTile& Tile, const BcsLiving::FPlacedHouse& Placed, FBcsRealHouse& OutHouse) const;
+	void FillHouse(const FBcsTown& Town, const BcsLiving::FTownHouse& Known, FBcsRealHouse& OutHouse) const;
+	/** The same as FindRealHouse, but far away the houses of a street are still one. OutTile: such a tile. */
+	bool FindHouseAt(const FVector& Location, FBcsRealHouse& OutHouse, const FBcsCityTile*& OutTile) const;
+	/** From far away a side of a block is one house. Puts the single one at this place into OutHouse. */
+	void FindSingleHouse(const FBcsCityTile& Tile, const FVector& Location, FBcsRealHouse& OutHouse) const;
+	/** The single houses of a tile of a made up city, also where it is far away. */
+	TSharedPtr<std::vector<BcsLiving::FRealHouse>> PlanSingleHouses(const FBcsCityTile& Tile) const;
+	/** The house nearest to the line, for looks that go just past one. */
+	bool FindHouseBeside(const FVector& Start, const FVector& Direction, double Range, FBcsRealHouse& OutHouse) const;
+	bool FindHouseByName(FName Building, FBcsRealHouse& OutHouse) const;
+	/** The house once more as it was before it was replaced, for the template. Metres around its middle. */
+	FString DescribeShape(const FBcsRealHouse& House) const;
+	/** Own models that stand in this town, by the place they stand for. */
+	struct FTownModel
+	{
+		FName Building;
+		FVector2D Place = FVector2D::ZeroVector;
+		FBcsOwnHouse House;
+	};
+	TArray<FTownModel> CollectTownModels(const FBcsTown& Town) const;
+	static FString GetTownPrefix(const FBcsTown& Town);
+	static FName GetTownHouseName(const FBcsTown& Town, const BcsLiving::FTownHouse& Known);
+	/** Whether the name belongs to a house of this town, and where that stands. */
+	static bool ReadTownHouseName(const FBcsTown& Town, FName Building, FVector2D& OutPlace);
+	/** Tiles and towns where this house stands or has stood are built once more. */
+	void RenewHouse(FName Building, const TArray<FName>& Others);
 	/** Own models by the name of the house as the tile has it. */
 	TMap<FName, FBcsOwnHouse> CollectOwnHouses(const FBcsCityTile& Tile) const;
 	void CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAreas);

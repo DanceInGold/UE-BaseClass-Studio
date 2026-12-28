@@ -860,6 +860,35 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		CollectFreeAreas(Input.KeepFree);
 		Input.IsReal = GetCityArea();
 		Input.bRows = !IsMadeCity(Input.X, Input.Y);
+		for (const FTownModel& Model : CollectTownModels(Town))
+		{
+			BcsLiving::FGoneHouse Gone;
+			Gone.X = Model.Place.X;
+			Gone.Y = Model.Place.Y;
+			if (Model.House.Mesh)
+			{
+				const FBoxSphereBounds Bounds = Model.House.Mesh->GetBounds();
+				const double Scale = FMath::Clamp(Model.House.Scale, 0.01, 100.0);
+				const FVector Middle = Model.House.Offset + FRotator(0.0, Model.House.Yaw, 0.0).RotateVector(Model.House.bCenter ? FVector::ZeroVector : Bounds.Origin * Scale);
+				Gone.ModelX = Gone.X + Middle.X;
+				Gone.ModelY = Gone.Y + Middle.Y;
+				Gone.ModelYaw = FMath::DegreesToRadians(Model.House.Yaw);
+				Gone.HalfX = Bounds.BoxExtent.X * Scale;
+				Gone.HalfY = Bounds.BoxExtent.Y * Scale;
+			}
+			Input.Gone.push_back(Gone);
+			for (const FName Other : Model.House.Others)
+			{
+				FVector2D Place;
+				if (ReadTownHouseName(Town, Other, Place))
+				{
+					BcsLiving::FGoneHouse Also;
+					Also.X = Place.X;
+					Also.Y = Place.Y;
+					Input.Gone.push_back(Also);
+				}
+			}
+		}
 		for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
 		{
 			if (Kit && Kit->FitsTown(Town.Name))
@@ -945,6 +974,30 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 	if (Town.Cursor < Town.Transforms.Num())
 	{
 		return;
+	}
+	Town.Models.Reset();
+	for (const FTownModel& Model : CollectTownModels(Town))
+	{
+		for (const BcsLiving::FTownHouse& Known : Town.Result->Built)
+		{
+			if (!Model.House.Mesh || !Known.bReplaced || !Known.Contains(Model.Place.X, Model.Place.Y))
+			{
+				continue;
+			}
+			const double Scale = FMath::Clamp(Model.House.Scale, 0.01, 100.0);
+			const FRotator Turn(0.0, Model.House.Yaw, 0.0);
+			const FBoxSphereBounds Bounds = Model.House.Mesh->GetBounds();
+			const FVector Center = Model.House.bCenter ? Turn.RotateVector(FVector(Bounds.Origin.X, Bounds.Origin.Y, Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale) : FVector::ZeroVector;
+			const TArray<FTransform> Where = { FTransform(Turn, FVector(Known.X - Town.Input.X, Known.Y - Town.Input.Y, Known.Z) + Model.House.Offset - Center, FVector(Scale)) };
+			const TArray<float> Data = { static_cast<float>(BcsLiving::Hash01(static_cast<int64>(Known.X), static_cast<int64>(Known.Y), 61)), 0.5f, BcsLiving::PackRegion(Town.Input.Style, 0.4f) };
+			if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(FString(), BuildingMaterial, Corner, Where, &Data, 3, nullptr, Model.House.Mesh))
+			{
+				Mesh->RegisterComponent();
+				Town.Meshes.Add(Mesh);
+				Town.Models.Add(FBcsPlacedModel{ Model.Building, Bounds.GetBox().TransformBy(Where[0]).ShiftBy(Corner) });
+			}
+			break;
+		}
 	}
 	BcsLivingLand::DestroyAll(Town.OldMeshes);
 	Town.Transforms.Reset();
@@ -1433,7 +1486,7 @@ static FAutoConsoleCommandWithWorldAndArgs TownsTexturesCommand(TEXT("bcs.Towns.
 		});
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsHouseCommand(TEXT("bcs.Towns.House"), TEXT("Tries a single house before the camera: <kit or -> [modules wide] [deep] [floors] [0 home, 1 shop, 2 warehouse]. Without arguments it goes away [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsHouseCommand(TEXT("bcs.Towns.House"), TEXT("Tries a single house before the camera: <kit or -> [modules wide] [deep] [floors] [0 home, 1 shop, 2 warehouse, 3 flats, 4 factory, 5 hall]. Without arguments it goes away [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 5, World, [&Args](UBcsLivingTowns& System)
@@ -1450,7 +1503,7 @@ static FAutoConsoleCommandWithWorldAndArgs TownsHouseCommand(TEXT("bcs.Towns.Hou
 			Order.Wide = Number(1, 40);
 			Order.Deep = Number(2, 40);
 			Order.Floors = Number(3, 40);
-			Order.Kind = static_cast<EBcsBuildingKind>(Number(4, 2));
+			Order.Kind = static_cast<EBcsBuildingKind>(Number(4, 5));
 			System.PlaceTestBuilding(Test, Order);
 		});
 	}));
@@ -1461,7 +1514,7 @@ static FAutoConsoleCommandWithWorldAndArgs TownsCitiesCommand(TEXT("bcs.Towns.Ci
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.LogCities(); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsWhichCommand(TEXT("bcs.Towns.Which"), TEXT("Which house of a large city is in the middle of the screen? Writes its name and size to the log and draws a box around it. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsWhichCommand(TEXT("bcs.Towns.Which"), TEXT("Which house is in the middle of the screen? Writes its name and size to the log and draws a box around it. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System)
@@ -1477,14 +1530,14 @@ static FAutoConsoleCommandWithWorldAndArgs TownsTemplateCommand(TEXT("bcs.Towns.
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.WriteTemplate(); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the house in the middle of the screen: <path of the static mesh, - for none> [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the house in the middle of the screen: [path of the static mesh, - for none. Without: the mesh selected in the Content Browser, or a template for Blender] [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 3, World, [&Args](UBcsLivingTowns& System)
 		{
 			if (Args.Num() == 0)
 			{
-				UE_LOG(LogBcsLivingWorld, Warning, TEXT("Which model? bcs.Towns.Replace /Game/Folder/SM_House"));
+				System.EditHouseAhead();
 				return;
 			}
 			System.ReplaceHouseAhead(Args[0], Args.Num() > 1 && Args[1] != TEXT("auto") ? FCString::Atod(*Args[1]) : -1.0e9, Args.Num() > 2 ? FCString::Atod(*Args[2]) : 1.0);

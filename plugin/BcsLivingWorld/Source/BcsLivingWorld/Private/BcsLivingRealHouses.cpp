@@ -6,10 +6,8 @@
 #include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "DrawDebugHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "Interfaces/IPluginManager.h"
@@ -17,15 +15,8 @@
 #include "LivingLandParts.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
-#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
-#include "UObject/UObjectGlobals.h"
-#if WITH_EDITOR
-#include "AssetRegistry/AssetRegistryModule.h"
-#include "UObject/Package.h"
-#include "UObject/SavePackage.h"
-#endif
 
 #include <algorithm>
 
@@ -179,9 +170,13 @@ TFunction<bool(double, double)> UBcsLivingTowns::GetCityArea() const
 			Place.Offset = City->Offset;
 		}
 	}
-	return [Places, Single = SingleGround](double X, double Y)
+	return [Places, Single = SingleGround, Models = ModelGround](double X, double Y)
 	{
 		if (Single.IsValid() && Single->count(BcsLiving::FTownPlan::Cell(X, Y)) > 0)
+		{
+			return true;
+		}
+		if (Models.IsValid() && std::any_of(Models->begin(), Models->end(), [X, Y](const BcsLiving::FModelGround& Model) { return Model.Contains(X, Y); }))
 		{
 			return true;
 		}
@@ -258,70 +253,6 @@ void UBcsLivingTowns::CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAre
 		UBcsBuildingKit* Kit = nullptr;
 		const BcsLiving::FBuildingInput House = MakeBuilding(Named.Source, Named.Order, Kit);
 		OutAreas.push_back({ Middle.X, Middle.Y, GetBuildingRadius(House, Kit) });
-	}
-}
-
-// Own models
-
-TMap<FName, FBcsOwnHouse> UBcsLivingTowns::CollectOwnHouses(const FBcsCityTile& Tile) const
-{
-	TMap<FName, FBcsOwnHouse> Own;
-	const bool bMade = Tile.City->bMade;
-	for (const TObjectPtr<UBcsOwnBuilding>& Asset : OwnBuildings)
-	{
-		const std::string Key = Asset ? BcsLivingCityParts::ToKey(Asset->Building) : std::string();
-		// Real houses belong to the file, all others to the made up city
-		if (!Asset || BcsLivingCityParts::IsMadeUp(Key) != bMade)
-		{
-			continue;
-		}
-		FName Building = Asset->Building;
-		FVector Place;
-		// Newer data may have given the house another name. Then the one that stands there now is meant
-		if (!Tile.bCoarse && (Asset->Latitude != 0.0 || Asset->Longitude != 0.0) && Tile.Houses.IsValid() && GetLivingWorld()->ToWorld(Asset->Latitude, Asset->Longitude, Place))
-		{
-			Place = GetLivingWorld()->ToNearest(Place);
-			const bool bKnown = GetTileDistance(Tile, Place, false) > 15000.0 || std::any_of(Tile.Houses->begin(), Tile.Houses->end(), [&Key](const BcsLiving::FRealHouse& Real) { return Real.Id == Key; });
-			for (const BcsLiving::FRealHouse& Real : *Tile.Houses)
-			{
-				if (!bKnown && Real.Contains((Place.X - Tile.Corner.X) / Tile.City->Stretch, (Place.Y - Tile.Corner.Y) / Tile.City->Stretch))
-				{
-					Building = FName(*BcsLivingCityParts::FromUtf8(Real.Id));
-				}
-			}
-		}
-		Own.Add(Building, Asset->House);
-	}
-	for (const TPair<FName, FBcsOwnHouse>& Pair : OwnHouses)
-	{
-		if (BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Pair.Key)) == bMade)
-		{
-			Own.Add(Pair.Key, Pair.Value);
-		}
-	}
-	return Own;
-}
-
-void UBcsLivingTowns::SetOwnHouse(FName Building, const FBcsOwnHouse& House)
-{
-	OwnHouses.Add(Building, House);
-	bSinglesFound = false;
-	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
-	{
-		// The covered houses may stand in the next tile
-		Tile->bRenew = Tile->bRenew || House.Others.Num() > 0 || (Tile->Houses.IsValid() && std::any_of(Tile->Houses->begin(), Tile->Houses->end(), [Building](const BcsLiving::FRealHouse& Real) { return BcsLivingCityParts::FromUtf8(Real.Id) == Building.ToString(); }));
-	}
-}
-
-void UBcsLivingTowns::RemoveOwnHouse(FName Building)
-{
-	// An asset would bring the model back at once, an empty entry would take the house away
-	OwnBuildings.RemoveAll([Building](const TObjectPtr<UBcsOwnBuilding>& Asset) { return Asset && Asset->Building == Building; });
-	OwnHouses.Remove(Building);
-	bSinglesFound = false;
-	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
-	{
-		Tile->bRenew = true;
 	}
 }
 
@@ -526,6 +457,19 @@ TSharedPtr<BcsLiving::FRealInput> UBcsLivingTowns::MakeCityInput(const FBcsCityT
 		}
 		return false;
 	};
+	if (Input->bMade && ModelGround.IsValid())
+	{
+		const double Size = Tile.City->File.TileSize * Tile.City->Stretch;
+		const FVector Middle = Tile.Corner + FVector(Size, Size, 0.0) * 0.5;
+		for (const BcsLiving::FModelGround& Model : *ModelGround)
+		{
+			// A block belongs to the tile of its middle and reaches over the edge
+			if (FVector2D::Distance(FVector2D(Model.X, Model.Y), FVector2D(Middle.X, Middle.Y)) < Size + Model.HalfX + Model.HalfY)
+			{
+				Input->Models.push_back(Model);
+			}
+		}
+	}
 	for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
 	{
 		if (Kit && Kit->FitsTown(Tile.City->Name))
@@ -590,6 +534,11 @@ void UBcsLivingTowns::UpdateCities()
 			Tile->Stage = FBcsCityTile::EStage::Sample;
 			Tile->Cursor = 0;
 			Tile->Grid.Reset();
+			if (Tile->bReplan)
+			{
+				Tile->bReplan = false;
+				Tile->Houses.Reset();
+			}
 		}
 		if (Tile->Stage != FBcsCityTile::EStage::Done)
 		{
@@ -807,6 +756,7 @@ void UBcsLivingTowns::ShowCityTile(FBcsCityTile& Tile)
 	BcsLivingLand::DestroyAll(Tile.Models);
 	Tile.Far = AddShells(Tile, *Tile.Plan, true);
 	Tile.Plan->Shells.Empty();
+	Tile.PlacedModels.Reset();
 	const TMap<FName, FBcsOwnHouse> OwnModels = CollectOwnHouses(Tile);
 	for (const BcsLiving::FPlacedHouse& Placed : Tile.Plan->Real.Houses)
 	{
@@ -830,6 +780,7 @@ void UBcsLivingTowns::ShowCityTile(FBcsCityTile& Tile)
 		{
 			Mesh->RegisterComponent();
 			Tile.Models.Add(Mesh);
+			Tile.PlacedModels.Add(FBcsPlacedModel{ FName(*BcsLivingCityParts::FromUtf8(Id)), Bounds.GetBox().TransformBy(Where[0]).ShiftBy(Tile.Corner) });
 		}
 	}
 	const double Size = Tile.City->File.TileSize * Tile.City->Stretch;
@@ -906,66 +857,6 @@ void UBcsLivingTowns::StepCityDetail(FBcsCityTile& Tile, bool bWanted)
 	Tile.Detail = FBcsCityTile::EDetail::Done;
 }
 
-// Asking for houses
-
-void UBcsLivingTowns::FillHouse(const FBcsCityTile& Tile, const BcsLiving::FPlacedHouse& Placed, FBcsRealHouse& OutHouse) const
-{
-	const BcsLiving::FRealHouse& Real = (*Tile.Plan->Houses)[static_cast<size_t>(Placed.Index)];
-	OutHouse.Building = FName(*BcsLivingCityParts::FromUtf8(Real.Id));
-	OutHouse.Name = BcsLivingCityParts::FromUtf8(Real.Name);
-	OutHouse.Kind = FString(ANSI_TO_TCHAR(BcsLiving::RealKindName(Real.Kind)));
-	OutHouse.Location = FVector(Placed.X, Placed.Y, SeaLevel + Placed.Z);
-	OutHouse.Size = FVector(Placed.HalfX * 2.0, Placed.HalfY * 2.0, Placed.Height);
-	OutHouse.Yaw = FMath::RadiansToDegrees(Placed.Yaw);
-	OutHouse.Floors = Placed.Floors;
-	OutHouse.bReplaced = Placed.bReplaced;
-	OutHouse.Kit = NAME_None;
-	int32 Kit = 0;
-	for (const TObjectPtr<UBcsBuildingKit>& Known : BuildingKits)
-	{
-		if (Known && Known->FitsTown(Tile.City->Name) && Kit++ == Placed.Kit)
-		{
-			OutHouse.Kit = Known->GetFName();
-		}
-	}
-}
-
-bool UBcsLivingTowns::FindRealHouse(FVector Location, FBcsRealHouse& OutHouse) const
-{
-	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
-	{
-		if (!Tile->Plan.IsValid() || GetTileDistance(*Tile, Location, false) > 15000.0)
-		{
-			continue;
-		}
-		const double X = (Location.X - Tile->Corner.X) / Tile->City->Stretch;
-		const double Y = (Location.Y - Tile->Corner.Y) / Tile->City->Stretch;
-		for (const BcsLiving::FPlacedHouse& Placed : Tile->Plan->Real.Houses)
-		{
-			if ((*Tile->Plan->Houses)[static_cast<size_t>(Placed.Index)].Contains(X, Y))
-			{
-				FillHouse(*Tile, Placed, OutHouse);
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-bool UBcsLivingTowns::FindRealHouseAhead(FVector Start, FVector Direction, double Range, FBcsRealHouse& OutHouse) const
-{
-	const FVector Ahead = Direction.GetSafeNormal();
-	for (double Way = 0.0; Way < Range; Way += 200.0)
-	{
-		const FVector Place = Start + Ahead * Way;
-		if (FindRealHouse(Place, OutHouse) && Place.Z < OutHouse.Location.Z + OutHouse.Size.Z && Place.Z > OutHouse.Location.Z - 1000.0)
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
 // For the console
 
 void UBcsLivingTowns::LogCities() const
@@ -1019,169 +910,5 @@ void UBcsLivingTowns::LogCities() const
 			Asset->LogBuilding();
 		}
 	}
-#endif
-}
-
-bool UBcsLivingTowns::LogHouseAhead(FBcsRealHouse& OutHouse) const
-{
-#if !UE_BUILD_SHIPPING
-	FVector Eye = CameraLocation;
-	FRotator Look = FRotator::ZeroRotator;
-	if (const APlayerController* Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
-	{
-		Player->GetPlayerViewPoint(Eye, Look);
-	}
-	if (!FindRealHouseAhead(Eye, Look.Vector(), 300000.0, OutHouse))
-	{
-		UE_LOG(LogBcsLivingWorld, Warning, TEXT("No house of a large city in the middle of the screen within 3 km."));
-		return false;
-	}
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s%s%s: %s, %.0f x %.0f m, %.1f m high, %d floors, front to %.0f degrees, %s"), *OutHouse.Building.ToString(), OutHouse.Name.IsEmpty() ? TEXT("") : TEXT(" "), *OutHouse.Name, *OutHouse.Kind, OutHouse.Size.X / 100.0, OutHouse.Size.Y / 100.0, OutHouse.Size.Z / 100.0, OutHouse.Floors, OutHouse.Yaw,
-		OutHouse.bReplaced ? TEXT("own model") : OutHouse.Kit != NAME_None ? *(TEXT("kit ") + OutHouse.Kit.ToString()) : TEXT("built-in parts"));
-	DrawDebugBox(GetWorld(), OutHouse.Location + FVector(0.0, 0.0, OutHouse.Size.Z * 0.5), OutHouse.Size * 0.5, FQuat::Identity, FColor(255, 190, 60), false, 15.f, 0, 25.f);
-	DrawDebugString(GetWorld(), OutHouse.Location + FVector(0.0, 0.0, OutHouse.Size.Z + 500.0), OutHouse.Name.IsEmpty() ? OutHouse.Building.ToString() : OutHouse.Name, nullptr, FColor::White, 15.f);
-	return true;
-#else
-	return false;
-#endif
-}
-
-void UBcsLivingTowns::WriteTemplate() const
-{
-#if !UE_BUILD_SHIPPING
-	FBcsRealHouse House;
-	if (!LogHouseAhead(House))
-	{
-		return;
-	}
-	const FString Building = House.Building.ToString();
-	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
-	{
-		if (!Tile->Plan.IsValid())
-		{
-			continue;
-		}
-		for (const BcsLiving::FPlacedHouse& Placed : Tile->Plan->Real.Houses)
-		{
-			const BcsLiving::FRealHouse& Real = (*Tile->Plan->Houses)[static_cast<size_t>(Placed.Index)];
-			if (BcsLivingCityParts::FromUtf8(Real.Id) != Building)
-			{
-				continue;
-			}
-			double Latitude = 0.0;
-			double Longitude = 0.0;
-			GetLivingWorld()->ToLatLon(House.Location, Latitude, Longitude);
-			// Metres in the size of the game, around the middle of the house: north, east, up
-			TArray<FString> Points;
-			for (const BcsLiving::FVec3& Point : Real.Points)
-			{
-				Points.Add(FString::Printf(TEXT("[%.3f,%.3f,%.3f]"), (Tile->Corner.X + Point.X * Tile->City->Stretch - Placed.X) / 100.0, (Tile->Corner.Y + Point.Y * Tile->City->Stretch - Placed.Y) / 100.0, Point.Z * SeenRealHeight / 100.0));
-			}
-			TArray<FString> Walls;
-			for (const BcsLiving::FRealWall& Wall : Real.Walls)
-			{
-				TArray<FString> Top;
-				for (const uint16 Point : Wall.Top)
-				{
-					Top.Add(FString::FromInt(Point));
-				}
-				Walls.Add(FString::Printf(TEXT("{\"kind\":%d,\"top\":[%s]}"), static_cast<int32>(Wall.Kind), *FString::Join(Top, TEXT(","))));
-			}
-			TArray<FString> Roof;
-			for (size_t Index = 0; Index + 2 < Real.Roof.size(); Index += 3)
-			{
-				Roof.Add(FString::Printf(TEXT("[%d,%d,%d]"), Real.Roof[Index], Real.Roof[Index + 1], Real.Roof[Index + 2]));
-			}
-			const FString Text = FString::Printf(TEXT("{\"format\":1,\"building\":\"%s\",\"name\":\"%s\",\"kind\":\"%s\",\"latitude\":%.7f,\"longitude\":%.7f,\"floors\":%d,\"yaw\":%.3f,\n\"points\":[%s],\n\"walls\":[%s],\n\"roof\":[%s]}\n"),
-				*Building, *House.Name.Replace(TEXT("\\"), TEXT("/")).Replace(TEXT("\""), TEXT("'")), *House.Kind, Latitude, Longitude, House.Floors, House.Yaw, *FString::Join(Points, TEXT(",")), *FString::Join(Walls, TEXT(",")), *FString::Join(Roof, TEXT(",")));
-			const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("BuildingKits"), TEXT("Templates"), Building + TEXT(".json")));
-			if (FFileHelper::SaveStringToFile(Text, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
-			{
-				UE_LOG(LogBcsLivingWorld, Display, TEXT("Template for Blender: %s"), *File);
-			}
-			else
-			{
-				UE_LOG(LogBcsLivingWorld, Warning, TEXT("Cannot write %s"), *File);
-			}
-			return;
-		}
-	}
-#endif
-}
-
-void UBcsLivingTowns::ReplaceHouseAhead(const FString& MeshPath, double Yaw, double Scale)
-{
-#if !UE_BUILD_SHIPPING
-	FBcsRealHouse Found;
-	if (!LogHouseAhead(Found))
-	{
-		return;
-	}
-	FBcsOwnHouse House;
-	if (MeshPath != TEXT("-"))
-	{
-		// Copy Reference in the Content Browser also writes the class before the path
-		const FString Path = FPackageName::ExportTextPathToObjectPath(MeshPath);
-		House.Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
-		if (!House.Mesh)
-		{
-			UE_LOG(LogBcsLivingWorld, Warning, TEXT("There is no static mesh %s. Right click in the Content Browser, Copy Reference gives the path."), *Path);
-			return;
-		}
-		const FVector Size = House.Mesh->GetBounds().BoxExtent;
-		// The long side of the model comes along the longest wall
-		House.Yaw = Yaw > -1.0e8 ? Yaw : Found.Yaw + (Size.X > Size.Y ? 90.0 : 0.0);
-		House.Scale = FMath::Clamp(Scale, 0.01, 100.0);
-	}
-	SetOwnHouse(Found.Building, House);
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s is replaced by %s."), *Found.Building.ToString(), House.Mesh ? *House.Mesh->GetName() : TEXT("nothing"));
-#if WITH_EDITOR
-	const FString PackageName = TEXT("/Game/BuildingKits/Houses/") + Found.Building.ToString();
-	UBcsOwnBuilding* Asset = LoadObject<UBcsOwnBuilding>(nullptr, *(PackageName + TEXT(".") + Found.Building.ToString()), nullptr, LOAD_NoWarn | LOAD_Quiet);
-	const bool bNew = Asset == nullptr;
-	UPackage* Package = CreatePackage(*PackageName);
-	if (bNew)
-	{
-		Asset = NewObject<UBcsOwnBuilding>(Package, Found.Building, RF_Public | RF_Standalone);
-	}
-	Asset->Building = Found.Building;
-	Asset->House = House;
-	GetLivingWorld()->ToLatLon(Found.Location, Asset->Latitude, Asset->Longitude);
-	if (bNew)
-	{
-		FAssetRegistryModule::AssetCreated(Asset);
-	}
-	OwnBuildings.AddUnique(Asset);
-	Package->MarkPackageDirty();
-	FSavePackageArgs Arguments;
-	Arguments.TopLevelFlags = RF_Public | RF_Standalone;
-	if (UPackage::SavePackage(Package, Asset, *FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension()), Arguments))
-	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("Saved as %s, so it also stands there next time."), *PackageName);
-	}
-	else
-	{
-		UE_LOG(LogBcsLivingWorld, Warning, TEXT("%s cannot be saved, the model stands there until the game ends."), *PackageName);
-	}
-#endif
-#endif
-}
-
-void UBcsLivingTowns::RestoreHouseAhead()
-{
-#if !UE_BUILD_SHIPPING
-	FBcsRealHouse Found;
-	if (!LogHouseAhead(Found))
-	{
-		return;
-	}
-	if (!Found.bReplaced)
-	{
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("It is still the usual house."));
-		return;
-	}
-	const bool bAsset = OwnBuildings.ContainsByPredicate([&Found](const TObjectPtr<UBcsOwnBuilding>& Asset) { return Asset && Asset->Building == Found.Building; });
-	RemoveOwnHouse(Found.Building);
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("The usual house comes back.%s"), bAsset ? *(TEXT(" For good only without /Game/BuildingKits/Houses/") + Found.Building.ToString() + TEXT(", delete it in the Content Browser.")) : TEXT(""));
 #endif
 }

@@ -37,10 +37,14 @@ def _titles(folder):
 def kits(project):
     """(key, name, what it is) for everything that can be opened."""
     own = _titles(os.path.join(project, export.FOLDER) if project else '')
-    regions = {region['id']: region['label'] for region in layout.RULES['regions']}
-    return [('PROJECT:' + name, title, 'Bausatz aus deinem Unreal-Projekt') for name, title in own.items()] + [
-        ('BUILTIN:' + region['id'], 'Eingebaut: ' + regions[region['id']], 'Die Teile, aus denen das Spiel dort baut, solange kein eigener Bausatz passt')
-        for region in layout.RULES['regions'] if os.path.isfile(os.path.join(BUILTIN, region['id'], 'kit.json'))]
+    found = [('PROJECT:' + name, title, 'Bausatz aus deinem Unreal-Projekt') for name, title in own.items()]
+    builtin = _titles(BUILTIN)
+    for region in layout.RULES['regions']:
+        if region['id'] in builtin:
+            del builtin[region['id']]
+            found.append(('BUILTIN:' + region['id'], 'Eingebaut: ' + region['label'], 'Die Teile, aus denen das Spiel dort baut, solange kein eigener Bausatz passt'))
+    # What is left are kinds of buildings that look the same in every region
+    return found + [('BUILTIN:' + name, 'Eingebaut: ' + title, 'Die Teile für diese Gebäudeart, in jeder Region gleich') for name, title in builtin.items()]
 
 
 def folder_of(project, key):

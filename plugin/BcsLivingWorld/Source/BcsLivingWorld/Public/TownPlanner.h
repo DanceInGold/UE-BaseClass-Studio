@@ -134,6 +134,44 @@ struct FBasin
 	double HalfWidth = 0.0;
 };
 
+/** A house of a town while and after it is built, so that it can be found and replaced. X looks out of its front. */
+struct FTownHouse
+{
+	const char* Kind = "Home";
+	double X = 0.0;
+	double Y = 0.0;
+	double Z = 0.0;
+	double Yaw = 0.0;
+	double HalfX = 0.0;
+	double HalfY = 0.0;
+	/** Upper edge of its walls and of the whole house. */
+	double Eaves = 0.0;
+	double Height = 0.0;
+	int Floors = 0;
+	bool bReplaced = false;
+	/** Its parts in FTownPlan::Parts while the plan is made. */
+	size_t First = 0;
+	size_t Last = 0;
+
+	bool Contains(double PX, double PY, double More = 0.0) const
+	{
+		const double C = std::cos(Yaw), S = std::sin(Yaw), DX = PX - X, DY = PY - Y;
+		return std::fabs(DX * C + DY * S) <= HalfX + More && std::fabs(DY * C - DX * S) <= HalfY + More;
+	}
+};
+
+/** A house that an own model replaces: a place inside of it, and the ground of the model. Half sizes 0: only the house goes away. */
+struct FGoneHouse
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double ModelX = 0.0;
+	double ModelY = 0.0;
+	double ModelYaw = 0.0;
+	double HalfX = 0.0;
+	double HalfY = 0.0;
+};
+
 struct FTownPlan
 {
 	std::vector<std::string> Names;
@@ -143,6 +181,7 @@ struct FTownPlan
 	std::vector<FBasin> Basins;
 	double HarbourDepth = 0.0;
 	int Houses = 0;
+	std::vector<FTownHouse> Built;
 	/** Cells of 5 m where nothing may grow. */
 	std::unordered_set<uint64_t> Taken;
 
@@ -181,6 +220,8 @@ struct FTownInput
 	std::function<bool(double, double)> IsReal;
 	/** False: streets and blocks from CityPlanner.h stand here, only harbour, shore and landmarks are missing. */
 	bool bRows = true;
+	/** Own models stand here instead. All other houses stay where they are. */
+	std::vector<FGoneHouse> Gone;
 };
 
 /** A single house on a place that somebody else has chosen. */
@@ -254,6 +295,7 @@ public:
 			BuildRows(Extent);
 		}
 		BuildShoreline(Extent);
+		TakeAway();
 		return std::move(Plan);
 	}
 
@@ -407,6 +449,91 @@ private:
 		double X, Y, Z, Yaw;
 		float House, Wear;
 	};
+
+	static FFrame Moved(const FFrame& F, double LX, double LY)
+	{
+		FFrame Out = F;
+		Out.X += LX * std::cos(F.Yaw) - LY * std::sin(F.Yaw);
+		Out.Y += LX * std::sin(F.Yaw) + LY * std::cos(F.Yaw);
+		return Out;
+	}
+
+	/** Remembers a house whose parts begin at First. */
+	void Remember(const char* Kind, size_t First, const FFrame& F, double HalfX, double HalfY, double Eaves, double Height, int Floors)
+	{
+		FTownHouse House;
+		House.Kind = Kind;
+		House.X = F.X;
+		House.Y = F.Y;
+		House.Z = F.Z;
+		House.Yaw = F.Yaw;
+		House.HalfX = HalfX;
+		House.HalfY = HalfY;
+		House.Eaves = Eaves;
+		House.Height = Height;
+		House.Floors = Floors;
+		House.First = First;
+		House.Last = Plan.Parts.size();
+		Plan.Built.push_back(House);
+	}
+
+	/** Last of all, so that no other house gets other random numbers when one is replaced. */
+	void TakeAway()
+	{
+		if (Input.Gone.empty())
+		{
+			return;
+		}
+		std::vector<FTownHouse> Kept;
+		std::vector<bool> bDrop(Plan.Parts.size(), false);
+		for (FTownHouse& House : Plan.Built)
+		{
+			bool bCovered = false;
+			for (const FGoneHouse& Gone : Input.Gone)
+			{
+				House.bReplaced = House.bReplaced || House.Contains(Gone.X, Gone.Y);
+				FTownHouse Model;
+				Model.X = Gone.ModelX;
+				Model.Y = Gone.ModelY;
+				Model.Yaw = Gone.ModelYaw;
+				Model.HalfX = Gone.HalfX;
+				Model.HalfY = Gone.HalfY;
+				const double C = std::cos(House.Yaw), S = std::sin(House.Yaw);
+				for (int Look = 0; Look < 25 && !bCovered && Gone.HalfX > 0.0; ++Look)
+				{
+					// A shared wall is no reason to leave
+					const double LX = House.HalfX * 0.85 * (Look % 5 - 2) * 0.5, LY = House.HalfY * 0.85 * (Look / 5 - 2) * 0.5;
+					bCovered = Model.Contains(House.X + LX * C - LY * S, House.Y + LX * S + LY * C);
+				}
+			}
+			if (House.bReplaced || bCovered)
+			{
+				std::fill(bDrop.begin() + static_cast<std::ptrdiff_t>(House.First), bDrop.begin() + static_cast<std::ptrdiff_t>(House.Last), true);
+			}
+			if (House.bReplaced || !bCovered)
+			{
+				Kept.push_back(House);
+			}
+		}
+		std::vector<FPart> Parts;
+		Parts.reserve(Plan.Parts.size());
+		for (size_t Index = 0; Index < Plan.Parts.size(); ++Index)
+		{
+			if (!bDrop[Index])
+			{
+				Parts.push_back(Plan.Parts[Index]);
+			}
+		}
+		Plan.Parts = std::move(Parts);
+		Plan.Built = std::move(Kept);
+		for (const FGoneHouse& Gone : Input.Gone)
+		{
+			if (Gone.HalfX > 0.0)
+			{
+				Take(Gone.ModelX, Gone.ModelY, Gone.ModelYaw, Gone.HalfX, Gone.HalfY);
+			}
+		}
+	}
 	void Put(const FFrame& F, const std::string& Name, double LX, double LY, double LZ, double LocalYaw = 0.0, double Scale = 1.0)
 	{
 		const double C = std::cos(F.Yaw), S = std::sin(F.Yaw);
@@ -431,6 +558,7 @@ private:
 	void AddHouse(int Style, const FFrame& F, int Wide, int Deep, int Floors, bool bShop)
 	{
 		const std::string P = std::string("SM_LW_") + StyleName(Style) + "_";
+		const size_t First = Plan.Parts.size();
 		FHouseSpec Spec;
 		Spec.Height = StyleHeight(Style);
 		Spec.bFlat = StyleIsFlat(Style);
@@ -449,6 +577,7 @@ private:
 		{
 			Put(F, P + "Top", 40.0, (Random() - 0.5) * (Wide * 300.0 - 260.0), Floors * Spec.Height);
 		}
+		Remember(bShop ? "Shop" : "Home", First, F, Deep * 150.0, Wide * 150.0, Floors * Spec.Height, Floors * Spec.Height + (Spec.bFlat ? 70.0 : Deep * 110.0), Floors);
 		++Plan.Houses;
 	}
 
@@ -456,6 +585,7 @@ private:
 	void AddKitHouse(const FKitRules& Kit, const FFrame& F, const FHouseSpec& Spec)
 	{
 		const std::string P = "Kit/" + Kit.Name + "/";
+		const size_t First = Plan.Parts.size();
 		const auto PutPiece = [&](const FHousePiece& Piece)
 		{
 			const std::string Module = PickModule(Kit, Piece.Slot, Piece.Pick);
@@ -473,17 +603,20 @@ private:
 		{
 			PutPiece(Top);
 		}
+		Remember(Spec.bShop ? "Shop" : "Home", First, F, Spec.Deep * Spec.Width * 0.5, Spec.Wide * Spec.Width * 0.5, Spec.Floors * Spec.Height, Spec.Floors * Spec.Height + (Spec.bFlat ? 70.0 : Spec.Deep * Spec.Width * 0.37), Spec.Floors);
 		++Plan.Houses;
 	}
 
 	void AddTower(const FFrame& F, int Kind, int Segments)
 	{
 		static const char* const Names[] = { "SM_LW_TowerGlass", "SM_LW_TowerOffice", "SM_LW_TowerFlats" };
+		const size_t First = Plan.Parts.size();
 		for (int Index = 0; Index < Segments; ++Index)
 		{
 			Put(F, Names[Kind], 0.0, 0.0, Index * 1400.0);
 		}
 		Put(F, std::string(Names[Kind]) + "Top", 0.0, 0.0, Segments * 1400.0);
+		Remember("Office", First, F, 1250.0, 1250.0, Segments * 1400.0, Segments * 1400.0 + 70.0, Segments * 4);
 		++Plan.Houses;
 	}
 
@@ -627,7 +760,12 @@ private:
 				double High = 0.0, Lowest = 0.0;
 				if (Fits(X, Y, Yaw, 1900.0, 1000.0, 900.0, 1500.0, High, Lowest))
 				{
-					Put(Frame(X, Y, High - 10.0, Yaw), std::string("SM_LW_Landmark_") + StyleName(Style), 900.0, 0.0, 0.0);
+					const FFrame F = Frame(X, Y, High - 10.0, Yaw);
+					Put(F, std::string("SM_LW_Landmark_") + StyleName(Style), 900.0, 0.0, 0.0);
+					// Size of the models in scripts/living-world/buildings.mjs: back, front, half of the width and height
+					static const double Sizes[][4] = { { -2720, 400, 600, 6300 }, { -2320, 370, 510, 2660 }, { -2320, 50, 1130, 3150 }, { -1520, 230, 410, 2550 }, { -625, 625, 625, 2715 }, { -900, 925, 1210, 3420 }, { -1520, 140, 470, 1520 }, { -1920, 255, 520, 3300 } };
+					const double* Size = Sizes[Style];
+					Remember("Church", Plan.Parts.size() - 1, Moved(F, 900.0 + (Size[0] + Size[1]) * 0.5, 0.0), (Size[1] - Size[0]) * 0.5, Size[2], Size[3], Size[3], 1);
 					Take(X, Y, Yaw, 2300.0, 1300.0);
 					break;
 				}
@@ -755,7 +893,9 @@ private:
 				{
 					FFrame F = Hall;
 					F.Z = std::max(Top, H);
-					Put(F, Random() < 0.8 ? "SM_LW_Warehouse" : "SM_LW_Silo", 0.0, 0.0, 0.0);
+					const bool bHall = Random() < 0.8;
+					Put(F, bHall ? "SM_LW_Warehouse" : "SM_LW_Silo", 0.0, 0.0, 0.0);
+					Remember(bHall ? "Warehouse" : "Tower", Plan.Parts.size() - 1, bHall ? F : Moved(F, -415.0, 325.0), bHall ? 1060.0 : 825.0, bHall ? 1840.0 : 1975.0, bHall ? 700.0 : 4300.0, bHall ? 1040.0 : 4300.0, 1);
 					Take(F.X, F.Y, Yaw, 1100.0, 1900.0);
 				}
 			}
@@ -766,6 +906,7 @@ private:
 				{
 					F.Z = std::max(Top, H);
 					Put(F, "SM_LW_Tank", 0.0, 0.0, 0.0);
+					Remember("Tower", Plan.Parts.size() - 1, F, 940.0, 940.0, 1450.0, 1450.0, 1);
 					Take(F.X, F.Y, Yaw, 1100.0, 1100.0);
 				}
 			}

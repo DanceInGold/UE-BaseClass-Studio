@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <tuple>
 
 using namespace BcsLiving;
 
@@ -39,7 +40,7 @@ struct FBuilt
 	FRealPlan Plan;
 };
 
-static FBuilt BuildTile(FCityPlanInput& Input, int North, int East, bool bDetail, double Slope = 0.0)
+static FBuilt BuildTile(FCityPlanInput& Input, int North, int East, bool bDetail, double Slope = 0.0, const std::string& Replaced = "", const std::vector<FModelGround>& Models = {})
 {
 	FBuilt Out;
 	Out.Houses = Plan(Input, North, East);
@@ -59,8 +60,36 @@ static FBuilt BuildTile(FCityPlanInput& Input, int North, int East, bool bDetail
 	Real.Ground = &Ground;
 	Real.bMade = true;
 	Real.bDetail = bDetail;
+	Real.Models = Models;
+	if (!Replaced.empty())
+	{
+		Real.Replaced.insert(Replaced);
+	}
 	Out.Plan = FRealBuilder(Real).Build();
 	return Out;
+}
+
+/** The roof covers the ground of the house once and looks up everywhere. */
+static void CheckRoof(const FRealHouse& House)
+{
+	double Roof = 0.0, Ground = 0.0;
+	for (size_t At = 0; At < House.Roof.size(); At += 3)
+	{
+		const FVec3 &A = House.Points[House.Roof[At]], &B = House.Points[House.Roof[At + 1]], &C = House.Points[House.Roof[At + 2]];
+		const double Area = ((B.X - A.X) * (C.Y - A.Y) - (B.Y - A.Y) * (C.X - A.X)) * 0.5;
+		CHECK(Area >= -1.0, "%s: Dach schaut nach unten", House.Id.c_str());
+		// An upright piece has no upper side. The game shows it from one side only, often the wrong one, and that looks like a hole
+		const double UX = B.X - A.X, UY = B.Y - A.Y, UZ = B.Z - A.Z, VX = C.X - A.X, VY = C.Y - A.Y, VZ = C.Z - A.Z;
+		CHECK(Area > 0.05 * 0.5 * std::sqrt(std::pow(UY * VZ - UZ * VY, 2) + std::pow(UZ * VX - UX * VZ, 2) + std::pow(UX * VY - UY * VX, 2)), "%s: Dachfläche steht senkrecht", House.Id.c_str());
+		Roof += Area;
+	}
+	for (const FRealWall& Wall : House.Walls)
+	{
+		const FVec3 &A = House.Points[Wall.Top.front()], &B = House.Points[Wall.Top.back()];
+		Ground += Wall.Kind == ERealWall::Glass ? 0.0 : (B.X * A.Y - A.X * B.Y) * 0.5;
+	}
+	// Roofs that run into another one lie on top of it for a bit
+	CHECK(Roof > std::fabs(Ground) * 0.999 && Roof < std::fabs(Ground) * 1.25, "%s: %.0f m² Dach über %.0f m² Grund", House.Id.c_str(), Roof / 1e4, std::fabs(Ground) / 1e4);
 }
 
 /** Names once, walls out, no house inside another one, also across the tiles. */
@@ -70,6 +99,8 @@ static void CheckHouses(int Style)
 	std::set<std::string> Ids;
 	std::map<std::pair<int, int>, std::string> Ground;
 	std::set<ERealKind> Kinds;
+	std::set<EPartSet> Sets;
+	std::set<std::tuple<EPartSet, int, size_t>> Shapes;
 	int Count = 0, Shared = 0, Wet = 0;
 	for (int North = -2; North <= 2; ++North)
 	{
@@ -83,13 +114,16 @@ static void CheckHouses(int Style)
 				Kinds.insert(House.Kind);
 				CHECK(Ids.insert(House.Id).second, "%s gibt es zweimal", House.Id.c_str());
 				CHECK(std::count(House.Id.begin(), House.Id.end(), '_') == 5, "%s ist keine Kennung", House.Id.c_str());
-				CHECK(House.Walls.size() == 4 && House.High.Z > 200.0 && House.High.Z < 16000.0, "%s: %.0f cm hoch", House.Id.c_str(), House.High.Z);
-				const double MX = (House.Low.X + House.High.X) * 0.5, MY = (House.Low.Y + House.High.Y) * 0.5;
+				CHECK(House.Walls.size() >= 4 && House.High.Z > 200.0 && House.High.Z < 16000.0, "%s: %.0f cm hoch", House.Id.c_str(), House.High.Z);
+				const double MY = (House.Low.Y + House.High.Y) * 0.5;
 				for (const FRealWall& Wall : House.Walls)
 				{
+					// One step in from the middle of a wall is the house. Only the glass on a roof has the house on both sides
 					const FVec3 &A = House.Points[Wall.Top.front()], &B = House.Points[Wall.Top.back()];
-					CHECK(-(B.Y - A.Y) * ((A.X + B.X) * 0.5 - MX) + (B.X - A.X) * ((A.Y + B.Y) * 0.5 - MY) > 0.0, "%s: Wand schaut nach innen", House.Id.c_str());
+					const double L = std::hypot(B.X - A.X, B.Y - A.Y), NX = -(B.Y - A.Y) / L, NY = (B.X - A.X) / L;
+					CHECK(L > 50.0 && House.Contains((A.X + B.X) * 0.5 - NX * 30.0, (A.Y + B.Y) * 0.5 - NY * 30.0), "%s: Wand schaut nach innen", House.Id.c_str());
 				}
+				CheckRoof(House);
 				Wet += ShoreOf(East * CityTileSize + MY) < 1200.0;
 				for (double X = House.Low.X; X < House.High.X; X += 100.0)
 				{
@@ -112,7 +146,22 @@ static void CheckHouses(int Style)
 	CHECK(Shared < static_cast<int>(Ground.size()) / 40, "Baustil %d: %d von %zu m² doppelt bebaut", Style, Shared, Ground.size());
 	CHECK(Wet == 0, "Baustil %d: %d Häuser im Wasser", Style, Wet);
 	CHECK(Kinds.count(ERealKind::Home) && Kinds.count(ERealKind::Shop) && Kinds.count(ERealKind::Office), "Baustil %d: Arten fehlen", Style);
-	std::printf("%s %d  ", StyleName(Style), Count);
+	// Factories and gardens lie further out
+	for (int North = -16; North <= 16; North += 2)
+	{
+		for (int East = -16; East <= 16; East += 2)
+		{
+			for (const FRealHouse& House : Plan(Input, North, East))
+			{
+				CheckRoof(House);
+				Sets.insert(House.Set);
+				Shapes.insert({ House.Set, House.RoofType, House.Walls.size() });
+			}
+		}
+	}
+	CHECK(Sets.size() == 4, "Baustil %d: %zu Arten von Teilen", Style, Sets.size());
+	CHECK(Shapes.size() >= 8, "Baustil %d: nur %zu verschiedene Formen", Style, Shapes.size());
+	std::printf("%s %d, %zu Formen  ", StyleName(Style), Count, Shapes.size());
 }
 
 int main()
@@ -158,6 +207,34 @@ int main()
 		}
 	}
 	CHECK(!Wanted.empty() && Wanted == Kept, "Block mit eigenem Modell: %zu statt %zu Häuser", Kept.size(), Wanted.size());
+
+	// An own model as large as the house takes nobody else away, a large one takes what stands in it
+	int Tried = 0;
+	const auto Stands = [](const FBuilt& Built, const std::string& Id)
+	{
+		return std::count_if(Built.Plan.Houses.begin(), Built.Plan.Houses.end(), [&](const FPlacedHouse& Placed) { return Built.Houses[static_cast<size_t>(Placed.Index)].Id == Id; }) == 1;
+	};
+	for (size_t Index = 0; Index < Near.Plan.Houses.size() && Tried < 12; Index += 13)
+	{
+		const FPlacedHouse& Old = Near.Plan.Houses[Index];
+		const std::string& Id = Near.Houses[static_cast<size_t>(Old.Index)].Id;
+		++Tried;
+		// Along its longest wall, like bcs.Towns.Replace puts it
+		double Deep = 0.0, Wide = 0.0;
+		for (const FVec3& Point : Near.Houses[static_cast<size_t>(Old.Index)].Points)
+		{
+			const double DX = Point.X - Old.X, DY = Point.Y - Old.Y;
+			Deep = std::max(Deep, std::fabs(DX * std::cos(Old.Yaw) + DY * std::sin(Old.Yaw)));
+			Wide = std::max(Wide, std::fabs(DY * std::cos(Old.Yaw) - DX * std::sin(Old.Yaw)));
+		}
+		const FBuilt Small = BuildTile(Input, 0, 0, true, 0.0, Id, { { Old.X, Old.Y, Old.Yaw, 500.0, 500.0 } });
+		CHECK(Small.Plan.Houses.size() == Near.Plan.Houses.size() && Stands(Small, Id), "%s ersetzt: %zu statt %zu Häuser", Id.c_str(), Small.Plan.Houses.size(), Near.Plan.Houses.size());
+		const FBuilt Same = BuildTile(Input, 0, 0, true, 0.0, Id, { { Old.X, Old.Y, Old.Yaw, Deep, Wide } });
+		const FBuilt Big = BuildTile(Input, 0, 0, true, 0.0, Id, { { Old.X, Old.Y, Old.Yaw, 6000.0, 6000.0 } });
+		CHECK(Near.Plan.Houses.size() - Same.Plan.Houses.size() <= 2, "%s: Modell im selben Grundriss nimmt %zu Nachbarn mit", Id.c_str(), Near.Plan.Houses.size() - Same.Plan.Houses.size());
+		CHECK(Big.Plan.Houses.size() < Near.Plan.Houses.size() && Stands(Big, Id), "%s: großes Modell steht in anderen Häusern", Id.c_str());
+	}
+	CHECK(Tried > 5, "nur %d Häuser ersetzt", Tried);
 
 	// Steep ground stays free, the city ends, and a second city takes its own part
 	CHECK(BuildTile(Input, 0, 0, false, 0.9).Plan.Houses.size() < Near.Plan.Houses.size() / 4, "Häuser am Steilhang");

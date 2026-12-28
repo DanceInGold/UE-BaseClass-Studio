@@ -25,7 +25,7 @@ STEP = 2.0
 HOUSES = 'Houses'
 SURFACE_SLOT = 'BCS_Surface'
 STYLES = {'North': 'NORTH', 'British': 'BRITISH', 'Med': 'MED', 'Nordic': 'NORDIC', 'Asia': 'ASIA', 'Orient': 'ORIENT', 'Tropic': 'TROPIC', 'America': 'AMERICA', 'Modern': 'MODERN'}
-KINDS = {'Home': 'HOME', 'Shop': 'SHOP', 'Warehouse': 'WAREHOUSE'}
+KINDS = {'Home': 'HOME', 'Shop': 'SHOP', 'Warehouse': 'WAREHOUSE', 'Flats': 'FLATS', 'Factory': 'FACTORY', 'Hall': 'HALL'}
 # (key in kit.json, letter behind the name of the asset, sRGB, compression)
 MAPS = {
     'color': ('Color', 'C', True, 'TC_DEFAULT'),

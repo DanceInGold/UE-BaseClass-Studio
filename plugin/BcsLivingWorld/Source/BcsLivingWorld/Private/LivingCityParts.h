@@ -26,6 +26,18 @@ namespace BcsLivingCityParts
 		return std::count(Key.begin(), Key.end(), '_') == 5;
 	}
 
+	/** Names of houses from TownPlanner.h: town, T and the way from its middle in metres to the north and east. */
+	inline bool IsInTown(const std::string& Key)
+	{
+		return std::count(Key.begin(), Key.end(), '_') == 3 && Key.find("_T_") != std::string::npos;
+	}
+
+	/** Names from a file of real houses. */
+	inline bool IsReal(const std::string& Key)
+	{
+		return !IsMadeUp(Key) && !IsInTown(Key);
+	}
+
 	/** A place in the units of the file. */
 	inline void ToFile(const FBcsCity& City, double X, double Y, double& OutNorth, double& OutEast)
 	{

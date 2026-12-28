@@ -423,7 +423,7 @@ void UBcsLivingTowns::FindSingles()
 		}
 		for (const TObjectPtr<UBcsOwnBuilding>& Asset : OwnBuildings)
 		{
-			if (Asset && !BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Asset->Building)))
+			if (Asset && BcsLivingCityParts::IsReal(BcsLivingCityParts::ToKey(Asset->Building)))
 			{
 				const bool bPlace = World(Asset->Latitude, Asset->Longitude, Place);
 				Find(Asset->Building, bPlace, Place, &Asset->House);
@@ -431,7 +431,7 @@ void UBcsLivingTowns::FindSingles()
 		}
 		for (const TPair<FName, FBcsOwnHouse>& Pair : OwnHouses)
 		{
-			if (!BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Pair.Key)))
+			if (BcsLivingCityParts::IsReal(BcsLivingCityParts::ToKey(Pair.Key)))
 			{
 				Find(Pair.Key, false, Place, &Pair.Value);
 			}
@@ -439,12 +439,30 @@ void UBcsLivingTowns::FindSingles()
 	}
 
 	// Models in a made up city are often larger than the house they replace
+	const TSharedPtr<std::vector<BcsLiving::FModelGround>> Models = MakeShared<std::vector<BcsLiving::FModelGround>>();
+	const auto AddModel = [&Models](const FBcsOwnHouse& Own, const FVector& Place)
+	{
+		if (!Own.Mesh)
+		{
+			return;
+		}
+		const FBoxSphereBounds Bounds = Own.Mesh->GetBounds();
+		const double Scale = FMath::Clamp(Own.Scale, 0.01, 100.0);
+		const FVector Middle = Place + Own.Offset + FRotator(0.0, Own.Yaw, 0.0).Quaternion().RotateVector(Own.bCenter ? FVector::ZeroVector : Bounds.Origin * Scale);
+		BcsLiving::FModelGround Model;
+		Model.X = Middle.X;
+		Model.Y = Middle.Y;
+		Model.Yaw = FMath::DegreesToRadians(Own.Yaw);
+		Model.HalfX = Bounds.BoxExtent.X * Scale;
+		Model.HalfY = Bounds.BoxExtent.Y * Scale;
+		Models->push_back(Model);
+	};
 	for (const TObjectPtr<UBcsOwnBuilding>& Asset : OwnBuildings)
 	{
 		FVector Place = FVector::ZeroVector;
 		if (Asset && BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Asset->Building)) && World(Asset->Latitude, Asset->Longitude, Place))
 		{
-			CoverModel(Asset->House, Place);
+			AddModel(Asset->House, Place);
 		}
 	}
 	for (const TPair<FName, FBcsOwnHouse>& Pair : OwnHouses)
@@ -452,20 +470,54 @@ void UBcsLivingTowns::FindSingles()
 		FVector Place = FVector::ZeroVector;
 		if (BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Pair.Key)) && FindHousePlace(Pair.Key, Place))
 		{
-			CoverModel(Pair.Value, Place);
+			AddModel(Pair.Value, Place);
 		}
 	}
-	const bool bChanged = SingleGround.IsValid() ? *SingleGround != *Ground : !Ground->empty();
-	SingleGround = Ground;
-	if (bChanged)
+	// Only what stands near a change is built once more
+	FBox Changed(ForceInit);
+	const auto Compare = [&Changed](const std::unordered_set<uint64>& One, const std::unordered_set<uint64>* Other)
 	{
-		for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
+		for (const uint64 Cell : One)
 		{
-			Tile->bRenew = true;
+			if (!Other || !Other->count(Cell))
+			{
+				Changed += FVector(static_cast<int32>(static_cast<uint32>(Cell >> 32)) * 500.0 + 250.0, static_cast<int32>(static_cast<uint32>(Cell)) * 500.0 + 250.0, 0.0);
+			}
 		}
+	};
+	Compare(*Ground, SingleGround.Get());
+	if (SingleGround.IsValid())
+	{
+		Compare(*SingleGround, Ground.Get());
+	}
+	SingleGround = Ground;
+	const auto CompareModels = [&Changed](const std::vector<BcsLiving::FModelGround>& One, const std::vector<BcsLiving::FModelGround>* Other)
+	{
+		for (const BcsLiving::FModelGround& Model : One)
+		{
+			const auto Same = [&Model](const BcsLiving::FModelGround& Old)
+			{
+				return FMath::Abs(Old.X - Model.X) + FMath::Abs(Old.Y - Model.Y) + FMath::Abs(Old.HalfX - Model.HalfX) + FMath::Abs(Old.HalfY - Model.HalfY) < 10.0 && FMath::Abs(Old.Yaw - Model.Yaw) < 0.001;
+			};
+			if (!Other || std::none_of(Other->begin(), Other->end(), Same))
+			{
+				const FVector Reach(Model.HalfX + Model.HalfY, Model.HalfX + Model.HalfY, 0.0);
+				Changed += FBox(FVector(Model.X, Model.Y, 0.0) - Reach, FVector(Model.X, Model.Y, 0.0) + Reach);
+			}
+		}
+	};
+	CompareModels(*Models, ModelGround.Get());
+	if (ModelGround.IsValid())
+	{
+		CompareModels(*ModelGround, Models.Get());
+	}
+	ModelGround = Models;
+	if (Changed.IsValid)
+	{
+		RenewCities(Changed.GetCenter(), Changed.GetExtent().Size2D());
 		for (const TSharedPtr<FBcsTown>& Town : Towns)
 		{
-			Town->bRenew = true;
+			Town->bRenew = Town->bRenew || FVector::Dist2D(Town->Center, Changed.GetCenter()) < Changed.GetExtent().Size2D() + BcsLiving::TownExtent(Town->Input.Population) + 100000.0;
 		}
 	}
 }

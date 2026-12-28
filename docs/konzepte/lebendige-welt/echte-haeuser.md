@@ -2,7 +2,7 @@
 
 [Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md)
 
-> **Die Idee:** Hamburg ist eine erfundene [große Stadt](orte-und-haefen.md#große-städte), in der nur bekannte Gebäude echt sind. Jedes Haus darin, echt oder erfunden, kannst du durch ein eigenes Modell ersetzen.
+> **Die Idee:** Hamburg ist eine erfundene [große Stadt](orte-und-haefen.md#große-städte), in der nur bekannte Gebäude echt sind. Jedes Haus im Spiel, echt oder erfunden, in der Stadt, im Dorf oder am Hafen, kannst du durch ein eigenes Modell ersetzen.
 
 ## Was wo steht
 
@@ -41,6 +41,13 @@ Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterm
 
 ## Durch eigene Modelle ersetzen
 
+| Geht bei | Geht nicht bei |
+|---|---|
+| Häusern großer Städte, auch von weit weg | Kränen, Kai und Stegen |
+| Bekannten Gebäuden wie dem Michel | Probehäusern aus `bcs.Towns.House` |
+| Häusern, Kirchen und Hallen in kleinen Orten, Dörfern und am Hafen | |
+| Modellen, die du selbst hingestellt hast | |
+
 | Du willst | Weg | Aufwand |
 |---|---|---|
 | Alle Häuser im eigenen Stil | [Bausatz aus Blender](eigene-gebaeude.md) mit Region Nordeuropa oder *Nur in* `Hamburg`. Er füllt alle Grundrisse von allein | Einmal rund 10 Module |
@@ -62,11 +69,29 @@ flowchart TD
     class M,K,E a
 ```
 
+**Der kurze Weg:** Haus in die Bildmitte nehmen und `bcs.Towns.Replace` eingeben, ohne etwas dahinter. Die Antwort steht auf dem Bildschirm.
+
+```mermaid
+flowchart LR
+    BEFEHL[bcs.Towns.Replace<br/>ohne Angabe] --> A{Ein Static Mesh im<br/>Content Browser gewählt?}
+    A -->|ja| M[Es steht statt<br/>des Hauses da]
+    A -->|nein| V[Vorlage des Hauses<br/>für Blender]
+    V --> B[In Blender ändern<br/>und übergeben]
+    B --> M
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class BEFEHL,A e
+    class V,B s
+    class M a
+```
+
 ### Ein Haus in Blender nachbauen
 
 | | Wo | Was zu tun ist |
 |---|---|---|
-| 1 | Im Spiel | Das Haus in die Bildmitte nehmen, dann `bcs.Towns.Template` |
+| 1 | Im Spiel | Das Haus in die Bildmitte nehmen, dann `bcs.Towns.Template`. Geht auch mit freier Kamera nach F8 |
 | 2 | Blender, **N**, Reiter **BCS** | Unter *Echtes Haus ersetzen* das Haus wählen, **Vorlage laden**. Es steht als Drahtgitter da |
 | 3 | | **Mit Rohbau anfangen** gibt dir Mauern und Dach als Mesh. Oder ein eigenes Modell in die Sammlung des Hauses legen |
 | 4 | | **Haus prüfen**, dann **Haus ans Spiel übergeben** |
@@ -75,7 +100,7 @@ flowchart TD
 | Regel | Wert |
 |---|---|
 | Was mitkommt | Alles in der Sammlung, was auch gerendert wird. Es wird ein Mesh daraus |
-| Häuser im Grundriss | Steht ein zweites Haus im Grundriss des ersetzten, verschwindet es mit |
+| Häuser im Grundriss | Steht ein Nachbar zu mehr als einem Fünftel im Modell, verschwindet er mit. Wand an Wand bleibt er stehen |
 | Lage | Wie es zum Drahtgitter steht, so steht es im Spiel. Boden ist die Höhe 0 des Drahtgitters |
 | Hang | Mauern 3 m unter den Boden ziehen, der Rohbau hat das schon |
 | Materialien | Wie beim [Bausatz](eigene-gebaeude.md#oberfläche): Oberfläche des Spiels oder eigenes Material |
@@ -87,8 +112,8 @@ flowchart TD
 | | Schritt | Was zu tun ist |
 |---|---|---|
 | 1 | Modell | Als Static Mesh im Projekt. Wo sein Nullpunkt liegt, ist egal |
-| 2 | Pfad | Rechtsklick im Content Browser, *Copy Reference* |
-| 3 | Im Spiel | Haus ansehen, `bcs.Towns.Replace <Pfad>`. Dahinter wahlweise Grad und Größe |
+| 2 | Auswählen | Das Modell im Content Browser anklicken |
+| 3 | Im Spiel | Haus ansehen, `bcs.Towns.Replace`. Mit Drehung und Größe: `bcs.Towns.Replace <Pfad> <Grad> <Größe>`, den Pfad gibt *Copy Reference* |
 | 4 | Nachstellen | Asset `/Game/BuildingKits/Houses/<Kennung>`: Drehung, Größe, Verschiebung, *Ersetzt auch*. *Von selbst mittig* aus: Der Nullpunkt des Modells zählt |
 
 `bcs.Towns.Restore` holt das alte Haus bis zum Spielende zurück. Für immer: das Asset `/Game/BuildingKits/Houses/<Kennung>` im Content Browser löschen.
@@ -120,9 +145,10 @@ Unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen):
 | Befehl | Zeigt |
 |---|---|
 | `bcs.Towns.Cities` | Große Städte in der Nähe, was gerade gebaut ist, alle eigenen Modelle |
-| `bcs.Towns.Which` | Kennung, Name und Maße des Hauses in der Bildmitte, mit Rahmen |
+| `bcs.Towns.Which` | Kennung, Name und Maße des Hauses in der Bildmitte, mit Rahmen. Knapp daneben zählt auch, bis 3 km |
 | `bcs.Towns.Template` | Schreibt dieses Haus als Vorlage nach `<Projekt>/BuildingKits/Templates` |
-| `bcs.Towns.Replace <Pfad oder -> [Grad oder auto] [Größe]` | Eigenes Modell an diese Stelle |
+| `bcs.Towns.Replace` | Das im Content Browser gewählte Modell an diese Stelle, ohne Auswahl die Vorlage für Blender |
+| `bcs.Towns.Replace <Pfad oder -> [Grad oder auto] [Größe]` | Dieses Modell an diese Stelle, `-` lässt sie leer |
 | `bcs.Towns.Restore` | Das alte Haus kommt zurück, bis das Spiel endet |
 
 ## Wenn etwas nicht klappt
@@ -130,6 +156,7 @@ Unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen):
 | Problem | Lösung |
 |---|---|
 | Bekannte Gebäude fehlen | `bcs.Towns.Cities`. Nennt es keine Datei, fehlt `Resources/cities/hamburg.bcscity` im Plugin |
+| „Kein Haus in der Bildmitte“ | Näher heran oder genauer zielen, bis `bcs.Towns.Which` einen Rahmen zeichnet |
 | Eigenes Modell steht noch nicht da | Läuft Play noch? Erst beenden, dann liest der Editor es ein |
 | Graue Häuser ohne Fenster | Projekt einmal im Editor öffnen, das Material `M_LW_City` fehlt |
 | Keine Vorlage in Blender | Unten im Panel das Unreal-Projekt wählen |
@@ -157,9 +184,9 @@ Das ist keine Rechtsberatung.
 
 | Frage | So ist es jetzt | Ändern |
 |---|---|---|
-| Neuere Daten der Stadt? | Eigene Modelle finden ihr Haus über die Kennung, sonst über Breite und Länge | `CollectOwnHouses` in `BcsLivingRealHouses.cpp` |
+| Neuere Daten der Stadt? | Eigene Modelle finden ihr Haus über die Kennung, sonst über Breite und Länge | `CollectOwnHouses` in `BcsLivingOwnHouses.cpp` |
 | Weitere Städte mit echten Gebäuden? | Nur Hamburg. Der Umrechner liest CityGML LoD2 in UTM 32 | `CITIES` in `scripts/world-buildings.mjs` |
 | Wie weit vom Wasser? | 3 km | `--distance` |
 | Wer behält recht, Blender oder das Asset? | Blender, jede Übergabe überschreibt Modell und Drehung im Asset | `kits.py` |
 
-**Im Code:** `CityPlanner.h`, `BcsLivingCities.cpp`, `scripts/world-buildings.mjs`, `scripts/lib/city-buildings.mjs`, `RealHouses.h`, `BcsLivingRealHouses.cpp`, `BcsOwnBuilding.h`, `blender/bcs_building_kit/houses.py`, `kits.py`. Tests: `scripts/test/city-plan.test.mjs`, `city-buildings.test.mjs`, `building-kit.test.mjs`.
+**Im Code:** `CityPlanner.h`, `BcsLivingCities.cpp`, `scripts/world-buildings.mjs`, `scripts/lib/city-buildings.mjs`, `RealHouses.h`, `BcsLivingRealHouses.cpp`, `BcsLivingOwnHouses.cpp`, `BcsOwnBuilding.h`, `blender/bcs_building_kit/houses.py`, `kits.py`. Tests: `scripts/test/city-plan.test.mjs`, `city-buildings.test.mjs`, `building-kit.test.mjs`.
