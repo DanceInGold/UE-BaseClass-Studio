@@ -17,6 +17,7 @@ public:
 	virtual class UBodySetup* GetBodySetup() { return nullptr; }
 	FBodyInstance BodyInstance;
 	static UClass* StaticClass() { return nullptr; }
+	virtual void PrecachePSOs() {}
 	uint8 bReceivesDecals : 1 = 1;
 	uint8 bAffectDistanceFieldLighting : 1 = 1;
 	uint8 bAffectDynamicIndirectLighting : 1 = 1;

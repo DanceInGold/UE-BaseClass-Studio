@@ -28,6 +28,7 @@ public:
 	void SetAutoActivate(bool bNewAutoActivate) {}
 	void DestroyComponent(bool bPromoteChildren = false) {}
 	void RegisterComponent() {}
+	void UnregisterComponent() {}
 	bool IsRegistered() const { return false; }
 	void MarkRenderStateDirty() {}
 	void SetCanEverAffectNavigation(bool bRelevant) {}

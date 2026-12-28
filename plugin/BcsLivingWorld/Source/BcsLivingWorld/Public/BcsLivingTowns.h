@@ -133,6 +133,9 @@ struct FBcsTown
 	TArray<FBcsPlacedModel> Models;
 	/** Ground heights at some places, to notice when finer land arrives. */
 	TArray<FVector> Checks;
+	/** The coast the plan was made with, and how far away the ship was then. */
+	std::vector<BcsLiving::FCoastCheck> CoastChecks;
+	double PlannedFrom = 0.0;
 	/** What the world system knows the deep water of this harbour by. */
 	TArray<FName> DeepWater;
 	double NextCheck = 0.0;
@@ -646,6 +649,8 @@ private:
 	void CollectTowns();
 	void StepTown(FBcsTown& Town);
 	bool FindTownShore(const FVector& Start, FVector& OutShore) const;
+	/** Finer land has moved the coast since the plan was made: the harbour belongs somewhere else, or there is room for one only now. */
+	bool HasTownCoastChanged(const FBcsTown& Town) const;
 	void SpawnTown(FBcsTown& Town);
 	void TearDown(FBcsTown& Town);
 	/** Tells the world system where the harbour needs deep water. */
