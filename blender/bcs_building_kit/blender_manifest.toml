@@ -1,0 +1,15 @@
+schema_version = "1.0.0"
+
+id = "bcs_building_kit"
+version = "1.0.0"
+name = "BCS Gebäude-Bausatz"
+tagline = "Build, check and preview modular buildings for the living world"
+maintainer = "UE BaseClass Studio"
+type = "add-on"
+website = "https://github.com/DanceInGold/UE-BaseClass-Studio"
+tags = ["Import-Export", "Object"]
+blender_version_min = "4.2.0"
+license = ["SPDX:MIT"]
+
+[permissions]
+files = "Übergibt Bausätze an das Unreal-Projekt"

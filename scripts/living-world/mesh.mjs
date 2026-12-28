@@ -14,7 +14,7 @@ export const KIND = {
   // Gebäude und Hafen
   plaster: 0, brick: 1, stone: 2, planks: 3, beam: 4, glass: 5, trim: 6, tile: 7, slate: 8, metal: 9, concrete: 10,
   flat: 11, door: 12, glazed: 13, paper: 14, curtain: 15, steel: 16, container: 17, shutter: 18, awning: 19, base: 20,
-  lamp: 21, white: 22, redwhite: 23, dome: 24, hull: 25,
+  lamp: 21, white: 22, redwhite: 23, dome: 24, hull: 25, mixed: 26,
   // Tiere
   back: 0, belly: 1, dark: 2, beak: 3, eye: 4,
 };

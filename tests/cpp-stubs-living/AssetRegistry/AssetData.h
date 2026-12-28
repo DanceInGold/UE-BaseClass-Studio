@@ -1,3 +1,9 @@
 #pragma once
 #include "CoreMinimal.h"
-struct FAssetData { FSoftObjectPath GetSoftObjectPath() const { return FSoftObjectPath(); } };
+#include "UObject/Class.h"
+struct FAssetData
+{
+	FTopLevelAssetPath AssetClassPath;
+	FSoftObjectPath GetSoftObjectPath() const { return FSoftObjectPath(); }
+	UObject* GetAsset() const { return nullptr; }
+};

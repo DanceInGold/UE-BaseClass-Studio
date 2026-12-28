@@ -50,7 +50,7 @@ Die Karte ist in Hamburg um das 1,7-Fache gedehnt, wie überall auf dieser Breit
 
 ## Grenzen
 
-- Brücken, Schleusen, Schwimmdocks und Gebäude fehlen noch. Auch hinter Schleusen ist das Wasser gleich hoch.
+- Brücken, Schleusen und Schwimmdocks fehlen noch. Häuser baut die [lebendige Welt](../../../konzepte/lebendige-welt/echte-haeuser.md). Auch hinter Schleusen ist das Wasser gleich hoch.
 - Die Alster liegt für sich, vom Hafen führt kein Weg dorthin.
 - Nebenflüsse vor Hamburg fehlen, ebenso der Nord-Ostsee-Kanal.
 - Weiter als 10,13° Ost geht die Elbe nicht, dort endet sie am Ufer.

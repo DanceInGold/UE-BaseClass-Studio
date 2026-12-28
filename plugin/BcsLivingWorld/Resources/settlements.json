@@ -1,4 +1,4 @@
-{"version":1,"quelle":"Natural Earth 1:10m, gemeinfrei","felder":["name","lat","lon","einwohner","stil","hafen"],"orte":[
+{"version":1,"quelle":"Natural Earth 1:10m, gemeinfrei","felder":["name","lat","lon","einwohner","stil","hafen","hafenLat","hafenLon"],"orte":[
 ["Amundsen–Scott South Pole Station",-90,176.994,200,0,0],
 ["Sobral Base",-81.179,-40.502,40,0,0],
 ["Vostok Station",-78.466,106.8,25,0,0],
@@ -6565,7 +6565,7 @@
 ["Churchill Falls",53.526,-63.981,100,7,0],
 ["Bremerhaven",53.55,8.58,137751,0,1],
 ["Edmonton",53.552,-113.502,1058000,7,0],
-["Hamburg",53.552,9.998,1757000,0,1],
+["Hamburg",53.552,9.998,1757000,0,1,53.505,9.936],
 ["Okha",53.574,142.948,26560,0,0],
 ["Dyatkovo",53.589,34.339,33527,0,0],
 ["Sterlitamak",53.63,55.96,267231,0,0],

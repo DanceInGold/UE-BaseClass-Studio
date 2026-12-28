@@ -1,6 +1,8 @@
 // Towns, villages, harbours and boats as a system. The plan of a town comes from TownPlanner.h
 #include "BcsLivingTowns.h"
 
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Async/Async.h"
 #include "BcsLivingForests.h"
 #include "BcsLivingWorldActor.h"
@@ -12,7 +14,9 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2DArray.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Interfaces/IPluginManager.h"
@@ -52,6 +56,11 @@ namespace BcsLivingTownParts
 	{
 		return (1ULL << 63) | FCrc::StrCrc32(*Source.ToString());
 	}
+	uint64 BuildingKey(FName Source)
+	{
+		return (3ULL << 62) | (1ULL << 40) | FCrc::StrCrc32(*Source.ToString());
+	}
+	const FString KitPrefix(TEXT("Kit/"));
 }
 
 void UBcsLivingTowns::LookAround()
@@ -75,7 +84,12 @@ void UBcsLivingTowns::StartTowns()
 	LookAround();
 	SeenValues = FVector(TownSize, HamletAmount, HarbourDepth);
 	BuildingMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_Building"));
+	CityMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_City"));
+	SeenRealHeight = RealHouseHeight;
+	SeenCities = GetCitySwitches();
+	LoadCities();
 	LoadSettlements();
+	ReadBuildingKits();
 }
 
 void UBcsLivingTowns::ClearTowns()
@@ -86,6 +100,7 @@ void UBcsLivingTowns::ClearTowns()
 	}
 	Towns.Reset();
 	NextTowns = 0.0;
+	ClearCities();
 }
 
 void UBcsLivingTowns::ApplySwitch()
@@ -107,10 +122,20 @@ void UBcsLivingTowns::BuildTown(FName Source, const FBcsTownOrder& Order)
 	Added.Source = Source;
 	Added.Order = Order;
 	NextTowns = 0.0;
+	if (GetCityPeople(Order.Population) >= BcsLiving::CityPeople)
+	{
+		// Its neighbours have to give up a part of their ground
+		ClearCities();
+	}
 }
 
 void UBcsLivingTowns::RemoveTown(FName Source)
 {
+	const FNamedOrder* Old = Orders.FindByPredicate([Source](const FNamedOrder& Known) { return Known.Source == Source; });
+	if (Old && GetCityPeople(Old->Order.Population) >= BcsLiving::CityPeople)
+	{
+		ClearCities();
+	}
 	Orders.RemoveAll([Source](const FNamedOrder& Known) { return Known.Source == Source; });
 	const uint64 Key = BcsLivingTownParts::OrderKey(Source);
 	for (int32 Index = Towns.Num() - 1; Index >= 0; --Index)
@@ -128,6 +153,210 @@ void UBcsLivingTowns::RemoveTown(FName Source)
 			}
 		}
 	}
+}
+
+// Single houses
+
+void UBcsLivingTowns::PlaceBuilding(FName Source, const FBcsBuildingOrder& Order)
+{
+	RemoveBuilding(Source);
+	FNamedBuilding& Added = BuildingOrders.AddDefaulted_GetRef();
+	Added.Source = Source;
+	Added.Order = Order;
+	NextTowns = 0.0;
+	UBcsBuildingKit* Kit = nullptr;
+	const BcsLiving::FBuildingInput House = MakeBuilding(Source, Order, Kit);
+	RenewAround(Order.Location, GetBuildingRadius(House, Kit));
+}
+
+void UBcsLivingTowns::RemoveBuilding(FName Source)
+{
+	const int32 Known = BuildingOrders.IndexOfByPredicate([Source](const FNamedBuilding& Named) { return Named.Source == Source; });
+	if (Known == INDEX_NONE)
+	{
+		return;
+	}
+	const FBcsBuildingOrder Order = BuildingOrders[Known].Order;
+	BuildingOrders.RemoveAt(Known);
+	const uint64 Key = BcsLivingTownParts::BuildingKey(Source);
+	for (int32 Index = Towns.Num() - 1; Index >= 0; --Index)
+	{
+		if (Towns[Index]->Key == Key)
+		{
+			TearDown(*Towns[Index]);
+			Towns.RemoveAt(Index);
+		}
+	}
+	UBcsBuildingKit* Kit = nullptr;
+	const BcsLiving::FBuildingInput House = MakeBuilding(Source, Order, Kit);
+	RenewAround(Order.Location, GetBuildingRadius(House, Kit));
+}
+
+FVector2D UBcsLivingTowns::GetBuildingHalfSize(FName Source, const FBcsBuildingOrder& Order)
+{
+	UBcsBuildingKit* Kit = nullptr;
+	const BcsLiving::FBuildingInput House = MakeBuilding(Source, Order, Kit);
+	const BcsLiving::FHalfSize Half = BcsLiving::HouseHalfSize(House.Wide, House.Deep, Kit ? Kit->MakeRules().Width : 300.0);
+	return FVector2D(Half.X, Half.Y);
+}
+
+double UBcsLivingTowns::GetBuildingRadius(const BcsLiving::FBuildingInput& House, const UBcsBuildingKit* Kit)
+{
+	const BcsLiving::FHalfSize Half = BcsLiving::HouseHalfSize(House.Wide, House.Deep, Kit ? Kit->MakeRules().Width : 300.0);
+	return FMath::Sqrt(Half.X * Half.X + Half.Y * Half.Y) + 100.0;
+}
+
+BcsLiving::FBuildingInput UBcsLivingTowns::MakeBuilding(FName Source, const FBcsBuildingOrder& Order, UBcsBuildingKit*& OutKit)
+{
+	ReadBuildingKits();
+	const uint32 Seed = Order.Seed != 0 ? static_cast<uint32>(Order.Seed) : FCrc::StrCrc32(*Source.ToString());
+	const auto Random = [Seed](int32 Index) { return BcsLiving::Hash01(Index, 31, Seed); };
+	BcsLiving::FBuildingInput House;
+	House.X = Order.Location.X;
+	House.Y = Order.Location.Y;
+	House.Yaw = FMath::DegreesToRadians(Order.Yaw);
+	House.Style = static_cast<int32>(Order.Style);
+	House.Kind = static_cast<BcsLiving::EHouseKind>(Order.Kind);
+	House.Seed = Seed;
+	OutKit = nullptr;
+	if (Order.Kit != NAME_None)
+	{
+		OutKit = FindKit(Order.Kit);
+		if (!OutKit || OutKit->FindProblems().Num() > 0)
+		{
+			UE_LOG(LogBcsLivingWorld, Warning, TEXT("No house can be built from the kit %s, the built-in parts stand in. bcs.Towns.Kits says why."), *Order.Kit.ToString());
+			OutKit = nullptr;
+		}
+	}
+	else
+	{
+		std::vector<BcsLiving::FKitRules> Rules;
+		TArray<UBcsBuildingKit*> Owners;
+		for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
+		{
+			if (Kit && Kit->Towns.Num() == 0)
+			{
+				Rules.push_back(Kit->MakeRules());
+				Owners.Add(Kit.Get());
+			}
+		}
+		const int32 Picked = BcsLiving::PickKit(Rules, House.Style, House.Kind, Random(1));
+		OutKit = Picked >= 0 ? Owners[Picked] : nullptr;
+	}
+	const int32 Floors = Order.Floors > 0 ? Order.Floors : 1 + static_cast<int32>(Random(4) * 3.99);
+	if (OutKit)
+	{
+		const BcsLiving::FKitRules Rules = OutKit->MakeRules();
+		const BcsLiving::FHouseSpec Spec = BcsLiving::SizeHouse(Rules, Random(2), Random(3), Floors, false, 0);
+		House.Wide = Order.Wide > 0 ? Order.Wide : Spec.Wide;
+		House.Deep = Order.Deep > 0 && BcsLiving::CanBuild(Rules, Order.Deep) ? Order.Deep : Spec.Deep;
+		House.Floors = Order.Floors > 0 ? Order.Floors : Spec.Floors;
+	}
+	else
+	{
+		House.Wide = Order.Wide > 0 ? Order.Wide : 2 + static_cast<int32>(Random(2) * 2.99);
+		House.Deep = Order.Deep > 0 ? Order.Deep : 2 + static_cast<int32>(Random(3) * 2.4);
+		House.Deep = BcsLiving::StyleIsFlat(House.Style) ? House.Deep : FMath::Clamp(House.Deep, 2, 4);
+		House.Floors = Floors;
+	}
+	House.Wide = FMath::Clamp(House.Wide, 1, 40);
+	House.Deep = FMath::Clamp(House.Deep, 1, 40);
+	House.Floors = FMath::Clamp(House.Floors, 1, 40);
+	return House;
+}
+
+bool UBcsLivingTowns::PlanBuilding(FBcsTown& Town)
+{
+	BcsLiving::FBuildingInput House = *Town.Building;
+	const UBcsBuildingKit* Kit = FindKit(Town.BuildingKit);
+	const BcsLiving::FKitRules Rules = Kit ? Kit->MakeRules() : BcsLiving::FKitRules();
+	const BcsLiving::FHalfSize Half = BcsLiving::HouseHalfSize(House.Wide, House.Deep, Rules.Width);
+	const FVector Ahead(FMath::Cos(House.Yaw), FMath::Sin(House.Yaw), 0.0);
+	const FVector Across(-Ahead.Y, Ahead.X, 0.0);
+	constexpr int32 Steps = 4;
+	House.Z = -1.0e9;
+	for (int32 Look = 0; Look < (Steps + 1) * (Steps + 1); ++Look)
+	{
+		double Height = 0.0;
+		double Shore = 0.0;
+		const double A = Half.X * (2.0 * (Look % (Steps + 1)) / Steps - 1.0);
+		const double B = Half.Y * (2.0 * (Look / (Steps + 1)) / Steps - 1.0);
+		if (!GetLivingWorld()->ReadGround(FVector(House.X, House.Y, SeaLevel) + Ahead * A + Across * B, Height, Shore))
+		{
+			return false;
+		}
+		House.Z = FMath::Max(House.Z, Height);
+	}
+	Town.Input.X = House.X;
+	Town.Input.Y = House.Y;
+	const BcsLiving::FGroundGrid NoGround;
+	Town.Result = MakeShared<BcsLiving::FTownPlan>(BcsLiving::FTownPlanner(Town.Input, NoGround).BuildOne(House, Kit ? &Rules : nullptr));
+	return true;
+}
+
+// Own building kits
+
+void UBcsLivingTowns::ReadBuildingKits()
+{
+	if (bKitsRead)
+	{
+		return;
+	}
+	bKitsRead = true;
+	BuildingKits.Reset();
+	OwnBuildings.Reset();
+	TArray<FAssetData> Found;
+	IAssetRegistry::GetChecked().GetAssetsByPath(FName(TEXT("/Game/BuildingKits")), Found, true);
+	for (const FAssetData& Asset : Found)
+	{
+		if (Asset.AssetClassPath == UBcsOwnBuilding::StaticClass()->GetClassPathName())
+		{
+			if (UBcsOwnBuilding* House = Cast<UBcsOwnBuilding>(Asset.GetAsset()))
+			{
+				OwnBuildings.Add(House);
+			}
+			continue;
+		}
+		// Everything else in the folder belongs to a kit and is loaded with it
+		if (Asset.AssetClassPath != UBcsBuildingKit::StaticClass()->GetClassPathName())
+		{
+			continue;
+		}
+		if (UBcsBuildingKit* Kit = Cast<UBcsBuildingKit>(Asset.GetAsset()))
+		{
+			BuildingKits.Add(Kit);
+			for (const FString& Problem : Kit->FindProblems())
+			{
+				UE_LOG(LogBcsLivingWorld, Warning, TEXT("Building kit %s is not used: %s"), *Kit->GetName(), *Problem);
+			}
+		}
+	}
+	// Not TArray::Sort, which hands over objects instead of pointers
+	std::sort(BuildingKits.GetData(), BuildingKits.GetData() + BuildingKits.Num(), [](const TObjectPtr<UBcsBuildingKit>& A, const TObjectPtr<UBcsBuildingKit>& B) { return A->GetName() < B->GetName(); });
+}
+
+UBcsBuildingKit* UBcsLivingTowns::FindKit(FName Name) const
+{
+	const TObjectPtr<UBcsBuildingKit>* Found = BuildingKits.FindByPredicate([Name](const TObjectPtr<UBcsBuildingKit>& Kit) { return Kit && Kit->GetFName() == Name; });
+	return Found ? Found->Get() : nullptr;
+}
+
+TArray<UBcsBuildingKit*> UBcsLivingTowns::GetBuildingKits()
+{
+	ReadBuildingKits();
+	TArray<UBcsBuildingKit*> Kits;
+	for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
+	{
+		Kits.Add(Kit.Get());
+	}
+	return Kits;
+}
+
+void UBcsLivingTowns::ReloadBuildingKits()
+{
+	bKitsRead = false;
+	ReadBuildingKits();
+	ClearTowns();
 }
 
 void UBcsLivingTowns::KeepFree(FName Source, FVector Location, double Radius)
@@ -174,6 +403,7 @@ void UBcsLivingTowns::RenewAround(const FVector& Location, double Radius)
 			Town->bRenew = true;
 		}
 	}
+	RenewCities(Middle, Radius);
 	Living->GetForestSystem()->MakeRoom(Middle, Radius);
 }
 
@@ -216,6 +446,18 @@ void UBcsLivingTowns::SetOwnPart(FName Part, UStaticMesh* Mesh)
 
 UStaticMesh* UBcsLivingTowns::OwnPart(const FString& Name) const
 {
+	FString KitName;
+	FString Module;
+	if (Name.StartsWith(BcsLivingTownParts::KitPrefix))
+	{
+		if (Name.RightChop(BcsLivingTownParts::KitPrefix.Len()).Split(TEXT("/"), &KitName, &Module))
+		{
+			const UBcsBuildingKit* Kit = FindKit(FName(*KitName));
+			const TObjectPtr<UStaticMesh>* Mesh = Kit ? Kit->Modules.Find(FName(*Module)) : nullptr;
+			return Mesh ? Mesh->Get() : nullptr;
+		}
+		return nullptr;
+	}
 	const FString Prefix(TEXT("SM_LW_"));
 	const TObjectPtr<UStaticMesh>* Found = OwnParts.Find(FName(*(Name.StartsWith(Prefix) ? Name.RightChop(Prefix.Len()) : Name)));
 	return Found ? Found->Get() : nullptr;
@@ -266,6 +508,11 @@ void UBcsLivingTowns::LoadSettlements()
 		Place.Population = Fields[3]->AsNumber();
 		Place.Style = static_cast<int32>(Fields[4]->AsNumber());
 		Place.bPort = Fields[5]->AsNumber() > 0.5;
+		if (Fields.Num() >= 8)
+		{
+			Place.HarbourLatitude = Fields[6]->AsNumber();
+			Place.HarbourLongitude = Fields[7]->AsNumber();
+		}
 		Settlements.Add(Place);
 	}
 }
@@ -277,6 +524,7 @@ void UBcsLivingTowns::UpdateTowns()
 	{
 		return;
 	}
+	UpdateCities();
 	const double Now = GetWorld()->GetTimeSeconds();
 	// A slider that still moves must not build a new town for every step
 	const FVector Wanted(TownSize, HamletAmount, HarbourDepth);
@@ -284,6 +532,12 @@ void UBcsLivingTowns::UpdateTowns()
 	{
 		SeenValues = Wanted;
 		RebuildAt = Now + 0.7;
+	}
+	if (GetCitySwitches() != SeenCities)
+	{
+		// Made up houses stand where the real ones are missing
+		SeenCities = GetCitySwitches();
+		RebuildAt = Now;
 	}
 	if (RebuildAt > 0.0 && Now >= RebuildAt)
 	{
@@ -385,6 +639,28 @@ void UBcsLivingTowns::CollectTowns()
 		Town->Input.Seed = static_cast<uint32>(Key & 0xffffffff);
 		Towns.Add(Town);
 	}
+	for (const FNamedBuilding& Named : BuildingOrders)
+	{
+		const FVector Location = GetLivingWorld()->ToNearest(Named.Order.Location);
+		const uint64 Key = BcsLivingTownParts::BuildingKey(Named.Source);
+		if (Knows(Key) || FVector::Dist2D(Location, ShipLocation) > Range)
+		{
+			continue;
+		}
+		FBcsBuildingOrder Order = Named.Order;
+		Order.Location = Location;
+		UBcsBuildingKit* Kit = nullptr;
+		const TSharedPtr<FBcsTown> Town = MakeShared<FBcsTown>();
+		Town->Building = MakeShared<BcsLiving::FBuildingInput>(MakeBuilding(Named.Source, Order, Kit));
+		Town->BuildingKit = Kit ? Kit->GetFName() : NAME_None;
+		Town->Name = Named.Source.ToString();
+		Town->Key = Key;
+		Town->Center = Location;
+		Town->Input.Style = Town->Building->Style;
+		Town->Input.Population = 1.0;
+		Town->Input.Seed = Town->Building->Seed;
+		Towns.Add(Town);
+	}
 	const double Degrees = Range / 100000.0 / 111.0 / FMath::Max(0.1, FMath::Cos(FMath::DegreesToRadians(ShipLatitude))) * 1.2;
 	int32 NearestStyle = 0;
 	double NearestPlace = 1e18;
@@ -404,7 +680,8 @@ void UBcsLivingTowns::CollectTowns()
 			continue;
 		}
 		FVector Location;
-		if (!GetLivingWorld()->ToWorld(Place.Latitude, Place.Longitude, Location))
+		const bool bHarbour = Place.HarbourLatitude != 0.0 || Place.HarbourLongitude != 0.0;
+		if (!GetLivingWorld()->ToWorld(bHarbour ? Place.HarbourLatitude : Place.Latitude, bHarbour ? Place.HarbourLongitude : Place.Longitude, Location))
 		{
 			return;
 		}
@@ -439,9 +716,9 @@ void UBcsLivingTowns::CollectTowns()
 			const FVector Location((X + 0.2 + 0.6 * BcsLiving::Hash01(X, Y, 502)) * BcsLivingTownParts::HamletGrid, (Y + 0.2 + 0.6 * BcsLiving::Hash01(X, Y, 503)) * BcsLivingTownParts::HamletGrid + ShipLocation.Y - RingY, SeaLevel);
 			const bool bTooNear = Towns.ContainsByPredicate([&Location](const TSharedPtr<FBcsTown>& Town)
 			{
-				return FVector::Dist2D(Town->Center, Location) < 200000.0 + BcsLiving::TownExtent(Town->Input.Population) * 1.3;
+				return !Town->Building.IsValid() && FVector::Dist2D(Town->Center, Location) < 200000.0 + BcsLiving::TownExtent(Town->Input.Population) * 1.3;
 			});
-			if (bTooNear || FVector::Dist2D(Location, ShipLocation) > Range || IsKeptFree(Location.X, Location.Y))
+			if (bTooNear || FVector::Dist2D(Location, ShipLocation) > Range || IsKeptFree(Location.X, Location.Y) || IsRealCity(Location.X, Location.Y))
 			{
 				continue;
 			}
@@ -523,6 +800,17 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 	case FBcsTown::EStage::Failed:
 	case FBcsTown::EStage::FindShore:
 	{
+		if (Town.Building.IsValid())
+		{
+			if (!PlanBuilding(Town))
+			{
+				Town.Stage = FBcsTown::EStage::Failed;
+				Town.RetryAt = Now + 3.0;
+				return;
+			}
+			PrepareSpawn(Town);
+			return;
+		}
 		FVector Shore;
 		if (!FindTownShore(Town.Center, Shore))
 		{
@@ -569,10 +857,15 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		Town.Input.ShipHalfWidth = View.HalfWidth;
 		const TSharedPtr<BcsLiving::FGroundGrid> Ground = Town.Grid;
 		BcsLiving::FTownInput Input = Town.Input;
-		for (const FNamedArea& Area : FreeAreas)
+		CollectFreeAreas(Input.KeepFree);
+		Input.IsReal = GetCityArea();
+		Input.bRows = !IsMadeCity(Input.X, Input.Y);
+		for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
 		{
-			const FVector Middle = GetLivingWorld()->ToNearest(Area.Location);
-			Input.KeepFree.push_back({ Middle.X, Middle.Y, Area.Radius });
+			if (Kit && Kit->FitsTown(Town.Name))
+			{
+				Input.Kits.push_back(Kit->MakeRules());
+			}
 		}
 		Town.Work = Async(EAsyncExecution::ThreadPool, [Ground, Input]() -> TSharedPtr<BcsLiving::FTownPlan>
 		{
@@ -591,7 +884,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		Town.Result = Town.Work.Get();
 		Town.Work = TFuture<TSharedPtr<BcsLiving::FTownPlan>>();
 		Town.Grid.Reset();
-		if (!Town.Result.IsValid() || Town.Result->Parts.empty())
+		if (!Town.Result.IsValid() || (Town.Result->Parts.empty() && !IsRealCity(Town.Input.X, Town.Input.Y)))
 		{
 			// Nothing may stand there any more
 			TearDown(Town);
@@ -599,19 +892,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 			Town.RetryAt = Now + 20.0;
 			return;
 		}
-		Town.OldMeshes = MoveTemp(Town.Meshes);
-		Town.Meshes.Reset();
-		Town.Transforms.Reset();
-		Town.Data.Reset();
-		Town.Transforms.SetNum(static_cast<int32>(Town.Result->Names.size()));
-		Town.Data.SetNum(static_cast<int32>(Town.Result->Names.size()));
-		for (const BcsLiving::FPart& Part : Town.Result->Parts)
-		{
-			Town.Transforms[Part.Name].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Part.Yaw), 0.0), FVector(Part.X - Town.Input.X, Part.Y - Town.Input.Y, Part.Z), FVector(Part.Scale));
-			Town.Data[Part.Name].Append({ Part.House, Part.Light, Part.Wear });
-		}
-		Town.Cursor = 0;
-		Town.Stage = FBcsTown::EStage::Spawn;
+		PrepareSpawn(Town);
 		return;
 	}
 	case FBcsTown::EStage::Spawn:
@@ -622,6 +903,23 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 	}
 }
 
+void UBcsLivingTowns::PrepareSpawn(FBcsTown& Town)
+{
+	Town.OldMeshes = MoveTemp(Town.Meshes);
+	Town.Meshes.Reset();
+	Town.Transforms.Reset();
+	Town.Data.Reset();
+	Town.Transforms.SetNum(static_cast<int32>(Town.Result->Names.size()));
+	Town.Data.SetNum(static_cast<int32>(Town.Result->Names.size()));
+	for (const BcsLiving::FPart& Part : Town.Result->Parts)
+	{
+		Town.Transforms[Part.Name].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Part.Yaw), 0.0), FVector(Part.X - Town.Input.X, Part.Y - Town.Input.Y, Part.Z), FVector(Part.Scale, Part.Scale * Part.ScaleY, Part.Scale * Part.ScaleZ));
+		Town.Data[Part.Name].Append({ Part.House, Part.Light, BcsLiving::PackRegion(Town.Input.Style, Part.Wear) });
+	}
+	Town.Cursor = 0;
+	Town.Stage = FBcsTown::EStage::Spawn;
+}
+
 void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 {
 	const FVector Corner(Town.Input.X, Town.Input.Y, SeaLevel);
@@ -629,7 +927,14 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 	while (Town.Cursor < Town.Transforms.Num() && Spawned < 4000)
 	{
 		const FString Name = BcsLivingLand::ToString(Town.Result->Names[Town.Cursor]);
-		if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(Name, BuildingMaterial, Corner, Town.Transforms[Town.Cursor], &Town.Data[Town.Cursor], 3, nullptr, OwnPart(Name)))
+		UStaticMesh* Own = OwnPart(Name);
+		if (!Own && Name.StartsWith(BcsLivingTownParts::KitPrefix))
+		{
+			// The kit has lost this module since the plan was made
+			++Town.Cursor;
+			continue;
+		}
+		if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(Name, BuildingMaterial, Corner, Town.Transforms[Town.Cursor], &Town.Data[Town.Cursor], 3, nullptr, Own))
 		{
 			Mesh->RegisterComponent();
 			Town.Meshes.Add(Mesh);
@@ -695,7 +1000,8 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 		Mesh->SetWorldLocation(Boat.Location);
 		Boats.Add(Boat);
 	}
-	// Trees make room
+	// Real houses and trees make room
+	MakeRoomFor(*Town.Result);
 	const double Reach = BcsLiving::TownExtent(Town.Input.Population) + 20000.0;
 	GetLivingWorld()->GetForestSystem()->MakeRoom(Corner, Reach);
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d houses from %d parts in the style %s."), *Town.Name, Town.Result->Houses, static_cast<int32>(Town.Result->Parts.size()), ANSI_TO_TCHAR(BcsLiving::StyleName(Town.Input.Style)));
@@ -844,7 +1150,13 @@ void UBcsLivingTowns::UpdateLights()
 	// Late evening: more and more windows go dark
 	const double Hour = GetLivingWorld()->GetSky().SolarHour;
 	const double Late = BcsLiving::Smooth(21.5, 25.5, Hour < 12.0 ? Hour + 24.0 : Hour);
-	BuildingMaterial->SetScalarParameterValue(TEXT("Awake"), static_cast<float>(FMath::Min(WindowLight * BcsLiving::Mix(0.62, 0.1, Late), 1.0)));
+	const float Awake = static_cast<float>(FMath::Min(WindowLight * BcsLiving::Mix(0.62, 0.1, Late), 1.0));
+	BuildingMaterial->SetScalarParameterValue(TEXT("Awake"), Awake);
+	if (CityMaterial)
+	{
+		GetLivingWorld()->DrawWeatherOn(*CityMaterial);
+		CityMaterial->SetScalarParameterValue(TEXT("Awake"), Awake);
+	}
 }
 
 TConstArrayView<FBcsLivingSetting> UBcsLivingTowns::GetSettings() const
@@ -868,6 +1180,14 @@ double UBcsLivingTowns::GetNumber(const FString& Name) const
 	{
 		return Living && Living->CanDig() ? 1.0 : 0.0;
 	}
+	if (Name == TEXT("RealHouses"))
+	{
+		return CityTiles.ContainsByPredicate([](const TSharedPtr<FBcsCityTile>& Tile) { return !Tile->City->bMade; }) || (Living && WorldWidth > 0.0 && IsNearFile()) ? 1.0 : 0.0;
+	}
+	if (Name == TEXT("Cities"))
+	{
+		return CityTiles.Num() > 0 || (Living && IsRealCity(ShipLocation.X, ShipLocation.Y)) ? 1.0 : 0.0;
+	}
 	if (Name == TEXT("SunHeight"))
 	{
 		return Living ? Living->GetSky().SunHeight : 0.0;
@@ -881,6 +1201,10 @@ int32 UBcsLivingTowns::GetHouseCount() const
 	for (const TSharedPtr<FBcsTown>& Town : Towns)
 	{
 		Houses += Town->Result.IsValid() && Town->Stage == FBcsTown::EStage::Done ? Town->Result->Houses : 0;
+	}
+	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
+	{
+		Houses += Tile->Plan.IsValid() ? static_cast<int32>(Tile->Plan->Real.Houses.size()) : 0;
 	}
 	return Houses;
 }
@@ -898,9 +1222,22 @@ TArray<FString> UBcsLivingTowns::GetSystemLines() const
 	{
 		Built += Town->Stage == FBcsTown::EStage::Done ? 1 : 0;
 	}
-	Lines.Add(FString::Printf(TEXT("%d von %d Orten  %d H\u00E4user  %d Boote  %d Auftr\u00E4ge  %d freie Fl\u00E4chen  %d eigene Teile"), Built, Towns.Num(), GetHouseCount(), Boats.Num(), Orders.Num(), FreeAreas.Num(), OwnParts.Num()));
+	Lines.Add(FString::Printf(TEXT("%d von %d Orten  %d H\u00E4user  %d Boote  %d Auftr\u00E4ge  %d freie Fl\u00E4chen  %d eigene Teile  %d Baus\u00E4tze"), Built, Towns.Num(), GetHouseCount(), Boats.Num(), Orders.Num(), FreeAreas.Num(), OwnParts.Num(), BuildingKits.Num()));
 	const ABcsLivingWorldActor* Living = GetLivingWorld();
 	Lines.Add(FString::Printf(TEXT("Hafenbecken %.0f m tief, das Schiff braucht %.1f m"), GetNeededDepth() / 100.0, Living ? Living->GetShipDraft() / 100.0 : 0.0));
+	int32 Done = 0;
+	int32 Detailed = 0;
+	int32 Modules = 0;
+	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
+	{
+		Done += Tile->Stage == FBcsCityTile::EStage::Done ? 1 : 0;
+		Detailed += Tile->Detail == FBcsCityTile::EDetail::Done ? 1 : 0;
+		Modules += Tile->ModuleCount;
+	}
+	if (CityTiles.Num() > 0)
+	{
+		Lines.Add(FString::Printf(TEXT("Gro\u00DFe St\u00E4dte: %d von %d Kacheln, %d davon mit %d Modulen, %d eigene Modelle"), Done, CityTiles.Num(), Detailed, Modules, OwnBuildings.Num() + OwnHouses.Num()));
+	}
 	return Lines;
 }
 
@@ -916,6 +1253,36 @@ void UBcsLivingTowns::LogTowns() const
 			UE_LOG(LogBcsLivingWorld, Display, TEXT("    harbour %.0f m deep, basin and %d pieces of channel"), Town->Result->HarbourDepth / 100.0, Town->DeepWater.Num() - 1);
 		}
 	}
+#endif
+}
+
+void UBcsLivingTowns::ShowOwnTextures(bool bShow)
+{
+	for (UMaterialInstanceDynamic* Material : { BuildingMaterial.Get(), CityMaterial.Get() })
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("OwnTextures"), bShow ? 1.f : 0.f);
+		}
+	}
+}
+
+void UBcsLivingTowns::LogOwnTextures() const
+{
+#if !UE_BUILD_SHIPPING
+	const UTexture2DArray* Sets = BuildingMaterial ? Cast<UTexture2DArray>(BuildingMaterial->K2_GetTextureParameterValue(TEXT("SurfaceColor"))) : nullptr;
+	if (!Sets)
+	{
+		UE_LOG(LogBcsLivingWorld, Warning, TEXT("M_LW_Building knows no own textures, it was built in the simple way. The log of the editor start says why."));
+		return;
+	}
+	if (Sets->GetSizeX() < 8)
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("No own textures. They belong into BuildingKits/Textures of the project, the menu Tools of the editor opens the folder."));
+		return;
+	}
+	const bool bShown = BuildingMaterial->K2_GetScalarParameterValue(TEXT("OwnTextures")) > 0.5f;
+	UE_LOG(LogBcsLivingWorld, Display, TEXT("Own textures: %d sets with %d pixels, %s. The log of the editor start has their names."), Sets->GetArraySize(), Sets->GetSizeX(), bShown ? TEXT("shown") : TEXT("switched off"));
 #endif
 }
 
@@ -1038,6 +1405,98 @@ static FAutoConsoleCommandWithWorldAndArgs TownsFreeCommand(TEXT("bcs.Towns.Free
 		});
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs TownsKitsCommand(TEXT("bcs.Towns.Kits"), TEXT("Reads the own building kits below /Game/BuildingKits once more, builds the towns again and writes modules and problems to the log. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 0, World, [](UBcsLivingTowns& System)
+		{
+			System.ReloadBuildingKits();
+			const TArray<UBcsBuildingKit*> Kits = System.GetBuildingKits();
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("%d building kits below /Game/BuildingKits"), Kits.Num());
+			for (const UBcsBuildingKit* Kit : Kits)
+			{
+				Kit->LogKit();
+			}
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsTexturesCommand(TEXT("bcs.Towns.Textures"), TEXT("Own textures of the houses from BuildingKits/Textures: writes to the log how many there are. 0 shows the calculated surfaces instead, 1 the own ones again. [0 or 1] [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 1, World, [&Args](UBcsLivingTowns& System)
+		{
+			if (Args.Num() > 0)
+			{
+				System.ShowOwnTextures(FCString::Atoi(*Args[0]) != 0);
+			}
+			System.LogOwnTextures();
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsHouseCommand(TEXT("bcs.Towns.House"), TEXT("Tries a single house before the camera: <kit or -> [modules wide] [deep] [floors] [0 home, 1 shop, 2 warehouse]. Without arguments it goes away [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 5, World, [&Args](UBcsLivingTowns& System)
+		{
+			static const FName Test(TEXT("ConsoleHouse"));
+			if (Args.Num() == 0)
+			{
+				System.RemoveBuilding(Test);
+				return;
+			}
+			const auto Number = [&Args](int32 Index, int32 Highest) { return Args.IsValidIndex(Index) ? FMath::Clamp(FCString::Atoi(*Args[Index]), 0, Highest) : 0; };
+			FBcsBuildingOrder Order;
+			Order.Kit = Args[0] == TEXT("-") ? NAME_None : FName(*Args[0]);
+			Order.Wide = Number(1, 40);
+			Order.Deep = Number(2, 40);
+			Order.Floors = Number(3, 40);
+			Order.Kind = static_cast<EBcsBuildingKind>(Number(4, 2));
+			System.PlaceTestBuilding(Test, Order);
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsCitiesCommand(TEXT("bcs.Towns.Cities"), TEXT("Writes the large cities nearby with their single real houses, what is built of them and all own models to the log. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.LogCities(); });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsWhichCommand(TEXT("bcs.Towns.Which"), TEXT("Which house of a large city is in the middle of the screen? Writes its name and size to the log and draws a box around it. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 0, World, [](UBcsLivingTowns& System)
+		{
+			FBcsRealHouse House;
+			System.LogHouseAhead(House);
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsTemplateCommand(TEXT("bcs.Towns.Template"), TEXT("Writes the house in the middle of the screen as a template for the Blender add-on to BuildingKits/Templates of the project. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.WriteTemplate(); });
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the house in the middle of the screen: <path of the static mesh, - for none> [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 3, World, [&Args](UBcsLivingTowns& System)
+		{
+			if (Args.Num() == 0)
+			{
+				UE_LOG(LogBcsLivingWorld, Warning, TEXT("Which model? bcs.Towns.Replace /Game/Folder/SM_House"));
+				return;
+			}
+			System.ReplaceHouseAhead(Args[0], Args.Num() > 1 && Args[1] != TEXT("auto") ? FCString::Atod(*Args[1]) : -1.0e9, Args.Num() > 2 ? FCString::Atod(*Args[2]) : 1.0);
+		});
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs TownsRestoreCommand(TEXT("bcs.Towns.Restore"), TEXT("The house in the middle of the screen comes back instead of an own model. [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.RestoreHouseAhead(); });
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs TownsPartsCommand(TEXT("bcs.Towns.Parts"), TEXT("Writes the parts of the nearest town with size and number to the log, for own building modules. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
@@ -1048,6 +1507,30 @@ static FAutoConsoleCommandWithWorldAndArgs TownsPartsCommand(TEXT("bcs.Towns.Par
 	}));
 
 #endif
+
+void UBcsLivingTowns::PlaceTestBuilding(FName Source, FBcsBuildingOrder Order)
+{
+#if !UE_BUILD_SHIPPING
+	const APlayerController* Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const FVector Ahead = Player ? FRotator(0.0, Player->GetControlRotation().Yaw, 0.0).Vector() : FVector(1.0, 0.0, 0.0);
+	// The first dry place before the camera, the front looks back to it
+	for (double Way = 3000.0; Way < 300000.0; Way += 1000.0)
+	{
+		double Height = 0.0;
+		double Shore = 0.0;
+		const FVector Place = CameraLocation + Ahead * Way;
+		if (GetLivingWorld()->ReadGround(Place, Height, Shore) && Shore > 2000.0)
+		{
+			Order.Location = Place;
+			Order.Yaw = Ahead.Rotation().Yaw + 180.0;
+			PlaceBuilding(Source, Order);
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("The house stands %.0f m before the camera."), Way / 100.0);
+			return;
+		}
+	}
+	UE_LOG(LogBcsLivingWorld, Warning, TEXT("No land within 3 km before the camera."));
+#endif
+}
 
 void UBcsLivingTowns::DrawTownsDebug() const
 {

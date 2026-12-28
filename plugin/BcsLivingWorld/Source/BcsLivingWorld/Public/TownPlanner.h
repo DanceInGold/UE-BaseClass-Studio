@@ -2,6 +2,7 @@
 // Unreal (scripts/test/living-world.test.mjs).
 #pragma once
 
+#include "HouseLayout.h"
 #include "LivingMath.h"
 
 #include <algorithm>
@@ -35,6 +36,11 @@ inline const char* StyleName(int Style)
 	return Names[std::max(0, std::min(Style, static_cast<int>(EStyle::Count) - 1))];
 }
 /** Height of a floor in cm, the same numbers as in scripts/living-world/buildings.mjs. */
+/** Region and wear in one number, the way hlsl/building.hlsl takes them apart: the region counts from 1, 0 is for things without one. */
+inline float PackRegion(int Style, float Wear)
+{
+	return static_cast<float>(std::max(0, std::min(Style, 8)) + 1) + std::max(0.01f, std::min(Wear, 0.99f));
+}
 inline double StyleHeight(int Style)
 {
 	static const double Heights[] = { 310.0, 300.0, 320.0, 290.0, 300.0, 330.0, 290.0, 300.0, 320.0 };
@@ -99,6 +105,9 @@ struct FPart
 	/** Radians. */
 	double Yaw = 0.0;
 	double Scale = 1.0;
+	/** Times Scale: along the wall and upwards, for modules that fill the walls of a real house. */
+	double ScaleY = 1.0;
+	double ScaleZ = 1.0;
 	/** Same for the whole house: picks colors. */
 	float House = 0.f;
 	/** Different for every part: which windows are lit. */
@@ -166,7 +175,41 @@ struct FTownInput
 	/** The ship that has to fit in. */
 	double ShipHalfLength = 7000.0;
 	double ShipHalfWidth = 1000.0;
+	/** Own building modules that may be used here. */
+	std::vector<FKitRules> Kits;
+	/** Real houses stand here, so none are made up. */
+	std::function<bool(double, double)> IsReal;
+	/** False: streets and blocks from CityPlanner.h stand here, only harbour, shore and landmarks are missing. */
+	bool bRows = true;
 };
+
+/** A single house on a place that somebody else has chosen. */
+struct FBuildingInput
+{
+	double X = 0.0;
+	double Y = 0.0;
+	/** Highest ground below the house. */
+	double Z = 0.0;
+	double Yaw = 0.0;
+	int Style = 0;
+	EHouseKind Kind = EHouseKind::Home;
+	/** Modules along the front, into the depth and floors. */
+	int Wide = 3;
+	int Deep = 2;
+	int Floors = 2;
+	uint32_t Seed = 1;
+};
+
+/** Half of the ground a house needs, X into its depth and Y along its front. */
+struct FHalfSize
+{
+	double X = 0.0;
+	double Y = 0.0;
+};
+inline FHalfSize HouseHalfSize(int Wide, int Deep, double Width = 300.0)
+{
+	return { Deep * Width * 0.5 + 60.0, Wide * Width * 0.5 + 60.0 };
+}
 
 /** This far from the shore the sea is deep enough by itself, also at a flat beach. Follows the ground of the world system (BcsTerrain::GroundAt) with a reserve. */
 inline double DeepFromShore(double Depth)
@@ -206,8 +249,37 @@ public:
 		const double Extent = TownExtent(Input.Population);
 		BuildHarbour();
 		BuildLandmark();
-		BuildRows(Extent);
+		if (Input.bRows)
+		{
+			BuildRows(Extent);
+		}
 		BuildShoreline(Extent);
+		return std::move(Plan);
+	}
+
+	/** Only one house, from this kit or without one from the built-in parts. */
+	FTownPlan BuildOne(const FBuildingInput& House, const FKitRules* Kit)
+	{
+		const FFrame F = Frame(House.X, House.Y, House.Z + 12.0, House.Yaw);
+		FHouseSpec Spec;
+		if (Kit)
+		{
+			Spec.Width = Kit->Width;
+			Spec.Height = Kit->Height;
+			Spec.bFlat = Kit->bFlat;
+			Spec.Wide = House.Wide;
+			Spec.Deep = House.Deep;
+			Spec.Floors = House.Floors;
+			Spec.bShop = House.Kind == EHouseKind::Shop;
+			Spec.Seed = static_cast<int>(F.House * 1000.f);
+			AddKitHouse(*Kit, F, Spec);
+		}
+		else
+		{
+			AddHouse(House.Style, F, House.Wide, House.Deep, House.Floors, House.Kind == EHouseKind::Shop);
+		}
+		const FHalfSize Size = HouseHalfSize(House.Wide, House.Deep, Spec.Width);
+		Take(House.X, House.Y, House.Yaw, Size.X + 90.0, Size.Y);
 		return std::move(Plan);
 	}
 
@@ -220,7 +292,10 @@ private:
 	double StartY = 0.0;
 	double HarbourHalf = 0.0;
 	int Counter = 0;
+	int KitCounter = 0;
 
+	/** Numbers for own modules come from a row of their own, so a town without them stays as it was. */
+	double KitRandom() { return Hash01(++KitCounter, 91, Input.Seed); }
 	double Random() { return Hash01(++Counter, 17, Input.Seed); }
 	int NameIndex(const std::string& Name)
 	{
@@ -303,7 +378,7 @@ private:
 				const double LX = Mix(-HalfX, HalfX, static_cast<double>(I) / NX), LY = Mix(-HalfY, HalfY, static_cast<double>(J) / NY);
 				const double PX = X + LX * C - LY * S, PY = Y + LX * S + LY * C;
 				double H = 0.0, Shore = 0.0;
-				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || IsKeptFree(PX, PY) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
+				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || IsKeptFree(PX, PY) || (Input.IsReal && Input.IsReal(PX, PY)) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
 				{
 					return false;
 				}
@@ -356,67 +431,47 @@ private:
 	void AddHouse(int Style, const FFrame& F, int Wide, int Deep, int Floors, bool bShop)
 	{
 		const std::string P = std::string("SM_LW_") + StyleName(Style) + "_";
-		const double H = StyleHeight(Style), W = Wide * 300.0, D = Deep * 300.0;
-		const bool bFlat = StyleIsFlat(Style);
-		for (int Floor = 0; Floor < Floors; ++Floor)
+		FHouseSpec Spec;
+		Spec.Height = StyleHeight(Style);
+		Spec.bFlat = StyleIsFlat(Style);
+		Spec.Wide = Wide;
+		Spec.Deep = Deep;
+		Spec.Floors = Floors;
+		Spec.bShop = bShop;
+		Spec.Seed = static_cast<int>(F.House * 1000.f);
+		for (const FHousePiece& Piece : LayoutHouse(Spec))
 		{
-			const double Z = Floor * H;
-			for (int Side = 0; Side < 4; ++Side)
-			{
-				const int Count = Side % 2 ? Deep : Wide;
-				const double Turn = Side * Pi * 0.5, Out = Side % 2 ? W * 0.5 : D * 0.5;
-				const double C = std::cos(Turn), S = std::sin(Turn);
-				for (int Index = 0; Index < Count; ++Index)
-				{
-					const double Along = (Index - (Count - 1) * 0.5) * 300.0;
-					const double LX = C * Out - S * Along, LY = S * Out + C * Along;
-					const char* Part = "Window";
-					if (Floor == 0 && Side == 0)
-					{
-						Part = Index == Wide / 2 ? "Door" : bShop ? "Shop" : "Window";
-					}
-					else
-					{
-						const double R = Hash01(Index * 5 + Side, Floor + static_cast<int>(F.House * 1000.f), 5);
-						Part = Side % 2 ? (R < 0.45 ? "Wall" : "Window") : (R < 0.28 ? "WindowB" : "Window");
-					}
-					Put(F, P + Part, LX, LY, Z, Turn);
-					if (Floor == 0)
-					{
-						Put(F, P + "Foot", LX, LY, 0.0, Turn);
-					}
-					if (bFlat && Floor == Floors - 1)
-					{
-						Put(F, P + "Edge", LX, LY, Z + H, Turn);
-					}
-				}
-				Put(F, P + "Corner", (Side == 0 || Side == 3 ? 0.5 : -0.5) * D, (Side < 2 ? 0.5 : -0.5) * W, Z, Turn);
-			}
-		}
-		const double Top = Floors * H;
-		if (bFlat)
-		{
-			for (int I = 0; I < Wide; ++I)
-			{
-				for (int J = 0; J < Deep; ++J)
-				{
-					Put(F, P + "Flat", (J - (Deep - 1) * 0.5) * 300.0, (I - (Wide - 1) * 0.5) * 300.0, Top);
-				}
-			}
-		}
-		else
-		{
-			const std::string Size = std::to_string(std::max(2, std::min(Deep, 4)));
-			for (int I = 0; I < Wide; ++I)
-			{
-				Put(F, P + "Roof" + Size, 0.0, (I - (Wide - 1) * 0.5) * 300.0, Top);
-			}
-			Put(F, P + "RoofEnd" + Size, 0.0, W * 0.5, Top);
-			Put(F, P + "RoofEnd" + Size, 0.0, -W * 0.5, Top, Pi);
+			// The built-in parts have no ground floor of their own
+			const ESlot Slot = Piece.Slot == ESlot::GroundWall || Piece.Slot == ESlot::GroundWindow ? StandIn(Piece.Slot) : Piece.Slot;
+			Put(F, P + SlotName(Slot), Piece.X, Piece.Y, Piece.Z, Piece.Turn * Pi * 0.5);
 		}
 		if (Random() < 0.7)
 		{
-			Put(F, P + "Top", 40.0, (Random() - 0.5) * (W - 260.0), Top);
+			Put(F, P + "Top", 40.0, (Random() - 0.5) * (Wide * 300.0 - 260.0), Floors * Spec.Height);
+		}
+		++Plan.Houses;
+	}
+
+	/** A house from own modules, named Kit/<Kit>/<Module>. */
+	void AddKitHouse(const FKitRules& Kit, const FFrame& F, const FHouseSpec& Spec)
+	{
+		const std::string P = "Kit/" + Kit.Name + "/";
+		const auto PutPiece = [&](const FHousePiece& Piece)
+		{
+			const std::string Module = PickModule(Kit, Piece.Slot, Piece.Pick);
+			if (!Module.empty())
+			{
+				Put(F, P + Module, Piece.X, Piece.Y, Piece.Z, Piece.Turn * Pi * 0.5);
+			}
+		};
+		for (const FHousePiece& Piece : LayoutHouse(Spec))
+		{
+			PutPiece(Piece);
+		}
+		FHousePiece Top;
+		if (LayoutTop(Spec, Top))
+		{
+			PutPiece(Top);
 		}
 		++Plan.Houses;
 	}
@@ -463,7 +518,18 @@ private:
 					const double Rank = std::exp(-std::pow(Along / (Extent * 0.55), 2.0));
 					const int Wide = 2 + static_cast<int>(Random() * (bClosed ? 2.6 : 2.2 + 0.4 * Size));
 					const int Deep = 2 + static_cast<int>(Random() * 2.4);
-					const double Half = Wide * 150.0;
+					// Own modules decide on their size themselves
+					const bool bNearQuay = HarbourHalf > 0.0 && Along < HarbourHalf * 1.8 && Distance < 20000.0;
+					const EHouseKind Use = Input.Kits.empty() ? EHouseKind::Home : bNearQuay ? EHouseKind::Warehouse : Row < 2 && Rank > 0.4 && KitRandom() < 0.5 ? EHouseKind::Shop : EHouseKind::Home;
+					const int KitIndex = Input.Kits.empty() ? -1 : PickKit(Input.Kits, Input.Population > 300000.0 && KitRandom() < 0.35 ? static_cast<int>(EStyle::Modern) : Input.Style, Use, KitRandom());
+					FHouseSpec Own;
+					if (KitIndex >= 0)
+					{
+						const double RandomWide = KitRandom(), RandomDeep = KitRandom();
+						Own = SizeHouse(Input.Kits[static_cast<size_t>(KitIndex)], RandomWide, RandomDeep, 1, Use == EHouseKind::Shop, static_cast<int>(KitRandom() * 1000.0));
+					}
+					const double HalfDeep = KitIndex >= 0 ? Own.Deep * Own.Width * 0.5 : Deep * 150.0;
+					const double Half = KitIndex >= 0 ? Own.Wide * Own.Width * 0.5 : Wide * 150.0;
 					const double Garden = bClosed && Rank > 0.35 ? 30.0 : 350.0 + 1100.0 * Random() * (1.4 - Rank);
 					const double Step = Half + Garden * 0.5;
 					// Along the shore, then back to the distance of the row
@@ -493,13 +559,22 @@ private:
 							AddTower(Frame(X, Y, High - 40.0, Yaw), Kind, 3 + static_cast<int>(Random() * Random() * 15.0 * Rank));
 							Take(X, Y, Yaw, 1700.0, 1700.0);
 						}
-						else if (Random() < Chance && Fits(X, Y, Yaw, Deep * 150.0 + 60.0, Half - 20.0, 620.0, 900.0, High, Lowest))
+						else if (Random() < Chance && Fits(X, Y, Yaw, HalfDeep + 60.0, Half - 20.0, 620.0, 900.0, High, Lowest))
 						{
 							const double Lift = Input.Style == 4 || Input.Style == 6 || Input.Style == 7 ? 0.5 : 1.0;
 							const int Floors = 1 + static_cast<int>(Random() * (1.15 + Lift * Size * 0.95 * (0.3 + 0.7 * Rank)));
 							const int Style = Input.Population > 300000.0 && Random() < 0.35 ? static_cast<int>(EStyle::Modern) : Input.Style;
-							AddHouse(Style, Frame(X, Y, High + 12.0, Yaw), Wide, Deep, std::min(Floors, 7), Row < 2 && Rank > 0.4 && Random() < 0.5);
-							Take(X, Y, Yaw, Deep * 150.0 + 150.0, Half + 60.0);
+							if (KitIndex >= 0)
+							{
+								const FKitRules& Kit = Input.Kits[static_cast<size_t>(KitIndex)];
+								Own.Floors = std::clamp(std::min(Floors, 7), Kit.MinFloors, std::max(Kit.MaxFloors, Kit.MinFloors));
+								AddKitHouse(Kit, Frame(X, Y, High + 12.0, Yaw), Own);
+							}
+							else
+							{
+								AddHouse(Style, Frame(X, Y, High + 12.0, Yaw), Wide, Deep, std::min(Floors, 7), Row < 2 && Rank > 0.4 && Random() < 0.5);
+							}
+							Take(X, Y, Yaw, HalfDeep + 150.0, Half + 60.0);
 						}
 					}
 					if (!Walk(Step))
@@ -526,7 +601,8 @@ private:
 
 	void BuildLandmark()
 	{
-		if (Input.Population < 350.0 && Random() < 0.6)
+		// Blocks have churches of their own
+		if ((Input.Population < 350.0 && Random() < 0.6) || (!Input.bRows && (Input.Style < 4 || Input.Style > 6)))
 		{
 			return;
 		}

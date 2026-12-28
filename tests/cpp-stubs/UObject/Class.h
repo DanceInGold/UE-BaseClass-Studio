@@ -17,9 +17,15 @@ class UScriptStruct : public UStruct {};
 /** In Unreal liefert Get() die Beschreibung des Structs. */
 template <typename StructType> struct TBaseStructure { static UScriptStruct* Get() { return nullptr; } };
 
+struct FTopLevelAssetPath
+{
+	bool operator==(const FTopLevelAssetPath&) const { return true; }
+};
+
 class UClass : public UStruct
 {
 public:
+	FTopLevelAssetPath GetClassPathName() const { return FTopLevelAssetPath(); }
 	UClass* GetSuperClass() const { return nullptr; }
 	bool IsChildOf(const UStruct* Base) const { return true; }
 	UObject* GetDefaultObject(bool bCreateIfNeeded = true) const { return nullptr; }

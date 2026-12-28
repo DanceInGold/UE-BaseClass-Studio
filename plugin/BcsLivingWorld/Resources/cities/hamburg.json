@@ -1,0 +1,17 @@
+{"version":1,"felder":["kennung","lat","lon","name"],"houses":[
+["HH_J0000PTK_160",53.541238,9.984103,"Elbphilharmonie"],
+["HH_J0000PBE_32",53.550383,9.992305,"Rathaus"],
+["HH_J0000OVW_96",53.547535,9.990677,"Mahnmal St. Nikolai"],
+["HH_J0000PO5_32",53.545960,9.994449,"St. Katharinen"],
+["HH_J0000OWM_224",53.548399,9.978898,"St. Michaelis"],
+["HH_J0000ZKY_160",53.552978,10.006702,"Hauptbahnhof"],
+["HH_P0007B5X_32",53.597317,10.008906,"Planetarium"],
+["HH_J0004QT4_32",53.563128,9.975818,"Fernsehturm"],
+["HH_J0000ZKA_160",53.547824,10.002565,"Chilehaus"],
+["HH_J0000ZVO_32",53.556426,9.970016,"Bunker Feldstraße"],
+["HH_J0000ZUK_160",53.556661,9.988922,"Staatsoper"],
+["HH_J0000Z0D_160",53.556106,9.981135,"Laeiszhalle"],
+["HH_J0000PP3_32",53.545393,9.965788,"Landungsbrücken West"],
+["HH_J0000PSX_160",53.545303,9.967581,"Landungsbrücken Mitte"],
+["HH_J0000OKC_224",53.545208,9.969372,"Landungsbrücken Ost"]
+]}

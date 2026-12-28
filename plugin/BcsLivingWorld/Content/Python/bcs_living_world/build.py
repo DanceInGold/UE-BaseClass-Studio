@@ -35,7 +35,7 @@ def _stamp_path():
     return os.path.join(PLUGIN, 'Content', 'Generated', 'built.json')
 
 
-def _read_stamp():
+def read_stamp():
     try:
         with open(_stamp_path(), 'r', encoding='utf-8') as file:
             return json.load(file)
@@ -43,7 +43,10 @@ def _read_stamp():
         return {}
 
 
-def _write_stamp(stamp):
+def write_stamp(parts):
+    """Notes what is up to date now, by part."""
+    stamp = read_stamp()
+    stamp.update(parts)
     os.makedirs(os.path.dirname(_stamp_path()), exist_ok=True)
     with open(_stamp_path(), 'w', encoding='utf-8') as file:
         json.dump(stamp, file, indent=1)
@@ -81,13 +84,16 @@ def run(force=False):
     """Returns a list of problems, empty if everything worked."""
     library = unreal.BcsLivingWorldEditorLibrary
     wanted = _wanted()
-    done = {} if force else _read_stamp()
+    done = {} if force else read_stamp()
     # New textures also need new materials, new materials do not need new models
     todo = [part for part in ('textures', 'materials', 'models') if done.get(part) != wanted[part]]
     if not todo:
         unreal.log('BCS Living World: all assets are up to date.')
         return []
     problems = []
+    # The materials of the houses need them, even if there are none yet
+    from . import textures as surfaces
+    surfaces.run()
     textures = _chunks(library.get_texture_names(), 1) if 'textures' in todo else []
     makers = materials.MAKERS if 'materials' in todo else []
     models = _chunks(library.get_model_names(), 12) if 'models' in todo else []
@@ -120,8 +126,6 @@ def run(force=False):
     if problems:
         tell('\n'.join(problems))
     # Also after a problem: the next start shall not try the same again. The menu entry does.
-    stamp = _read_stamp()
-    stamp.update({part: wanted[part] for part in todo})
-    _write_stamp(stamp)
+    write_stamp({part: wanted[part] for part in todo})
     unreal.log('BCS Living World: ready. Press Play, F10 opens the panel.')
     return problems

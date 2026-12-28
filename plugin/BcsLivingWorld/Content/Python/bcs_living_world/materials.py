@@ -12,7 +12,7 @@ SIZES = {1: 'CMOT_FLOAT1', 2: 'CMOT_FLOAT2', 3: 'CMOT_FLOAT3', 4: 'CMOT_FLOAT4'}
 
 
 class Pin(object):
-    """Output of a node and how many numbers it carries ('t2', 't3' for textures)."""
+    """Output of a node and how many numbers it carries ('t2', 't3', 't2a' for textures)."""
 
     def __init__(self, node, output='', size=1):
         self.node, self.output, self.size = node, output, size
@@ -122,12 +122,12 @@ class Graph(object):
             return Pin(node, '', 't3' if volume else 't2')
         return self.once(name, make)
 
-    def texture_parameter(self, name, default):
+    def texture_parameter(self, name, default, size='t2', sampler=None):
         def make():
             node = self.node('TextureObjectParameter', parameter_name=name)
             self.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset('{}/{}'.format(self.textures, default)))
-            self.setp(node, 'sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-            return Pin(node, '', 't2')
+            self.setp(node, 'sampler_type', sampler or unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+            return Pin(node, '', size)
         return self.once(name, make)
 
     def data(self, count, pixel):
@@ -172,6 +172,20 @@ class Graph(object):
             self.wire(Pin(minus, '', 3), small, ['Input', ''])
             return Pin(small, '', 3)
         return self.once('near' + kind, make)
+
+    def repeating(self, size):
+        """Place in the world in a pattern that repeats after size cm, so that large numbers of the world never reach the shader code."""
+        def make():
+            world = self.node('WorldPosition')
+            self.setp(world, 'world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+            divide = self.node('Divide', const_b=size)
+            self.wire(Pin(world, '', 3), divide, 'A')
+            part = self.node('Frac')
+            self.wire(Pin(divide, '', 3), part, ['', 'Input'])
+            whole = self.node('Multiply', const_b=size)
+            self.wire(Pin(part, '', 3), whole, 'A')
+            return Pin(whole, '', 3)
+        return self.once('repeating%g' % size, make)
 
     def surface(self):
         """Place on the surface before the waves move it."""
@@ -235,18 +249,66 @@ def _model_inputs(g):
     return [('Uv', g.uv(0)), ('Info', g.uv(1)), ('Part', g.uv(2))]
 
 
-def building(g):
-    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False)
-    made = g.custom(['building'], _model_inputs(g) + [
-        ('Data', g.data(3, True)), ('VertexNormal', g.simple('VertexNormalWS', 3)), ('Depth', g.simple('PixelDepth', 1)),
+def _house(g, files, data, more=()):
+    more, replace = list(more), {}
+    # The other way does without own textures, houses matter more
+    if g.variant == 0:
+        with open(os.path.join(HLSL, 'surface.hlsl'), 'r', encoding='utf-8') as file:
+            replace['//SURFACE'] = file.read().replace('\r\n', '\n')
+        color = _enum('MaterialSamplerType', 'SAMPLERTYPE_COLOR')
+        more += [
+            ('World', g.repeating(100000.0)), ('SurfaceColor', g.texture_parameter('SurfaceColor', 'TA_LW_SurfaceColor', 't2a', color)),
+            ('SurfaceDetail', g.texture_parameter('SurfaceDetail', 'TA_LW_SurfaceDetail', 't2a')), ('SurfaceList', g.texture_parameter('SurfaceList', 'TL_LW_SurfaceList')), ('OwnTextures', g.scalar('OwnTextures', 1.0)),
+        ]
+    made = g.custom(files, _model_inputs(g) + [
+        ('Data', data), ('VertexNormal', g.simple('VertexNormalWS', 3)), ('Depth', g.simple('PixelDepth', 1)),
         ('Wetness', g.scalar('Wetness')), ('Snow', g.scalar('SnowCover')), ('Night', g.scalar('Night')), ('Awake', g.scalar('Awake', 0.5)), ('SunLight', g.scalar('SunLight', 10.0)),
-    ], 3, [('Rough', 1), ('Metal', 1), ('Glow', 3), ('WorldNormal', 3), ('Shade', 1)])
+    ] + list(more), 3, [('Rough', 1), ('Metal', 1), ('Glow', 3), ('WorldNormal', 3), ('Shade', 1)], replace=replace)
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Rough'], 'MP_ROUGHNESS')
     g.out(made['Metal'], 'MP_METALLIC')
     g.out(made['Glow'], 'MP_EMISSIVE_COLOR')
     g.out(made['WorldNormal'], 'MP_NORMAL')
     g.out(made['Shade'], 'MP_AMBIENT_OCCLUSION')
+
+
+def building(g):
+    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False)
+    _house(g, ['building'], g.data(3, True))
+
+
+def city(g):
+    """Real houses: many in one mesh, so house, light and wear come as the color of the corners instead of custom data."""
+    g.settings(tangent_space_normal=False)
+    _house(g, ['facade', 'building'], Pin(g.node('VertexColor'), '', 3), [('Panel', g.uv(3)), ('Place', Pin(g.node('VertexColor'), 'A', 1))])
+
+
+def module(g):
+    """Own materials of the building kits from Blender. kits.py makes an instance for each and fills the values in."""
+    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True)
+    samplers = unreal.MaterialSamplerType
+
+    def sample(name, asset, sampler):
+        node = g.node('TextureSampleParameter2D', parameter_name=name)
+        g.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset(asset))
+        g.setp(node, 'sampler_type', sampler)
+        g.wire(g.uv(0), node, ['UVs', 'Coordinates', ''])
+        return node
+
+    def mixed(name, value, size, asset, sampler):
+        """The number, or the texture if the instance has one."""
+        node = g.node('LinearInterpolate')
+        g.wire(value, node, 'A')
+        g.wire(Pin(sample(name + 'Map', asset, sampler), 'RGB' if size == 3 else 'R', size), node, 'B')
+        g.wire(g.scalar('Use' + name + 'Map'), node, 'Alpha')
+        return Pin(node, '', size)
+
+    colors, numbers = '/Engine/EngineResources/DefaultTexture', g.textures + '/T_LW_Foam'
+    g.out(mixed('Color', g.vector('Color', (0.5, 0.5, 0.5, 1.0), 3), 3, colors, samplers.SAMPLERTYPE_COLOR), 'MP_BASE_COLOR')
+    g.out(mixed('Roughness', g.scalar('Roughness', 0.7), 1, numbers, samplers.SAMPLERTYPE_LINEAR_COLOR), 'MP_ROUGHNESS')
+    g.out(mixed('Metallic', g.scalar('Metallic'), 1, numbers, samplers.SAMPLERTYPE_LINEAR_COLOR), 'MP_METALLIC')
+    g.out(mixed('Emission', g.vector('Emission', size=3), 3, colors, samplers.SAMPLERTYPE_COLOR), 'MP_EMISSIVE_COLOR')
+    g.out(Pin(sample('NormalMap', '/Engine/EngineMaterials/DefaultNormal', samplers.SAMPLERTYPE_NORMAL), 'RGB', 3), 'MP_NORMAL')
 
 
 def foliage(g):
@@ -521,7 +583,7 @@ def bolt(g):
 
 
 MAKERS = [
-    ('M_LW_Building', building), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
+    ('M_LW_Building', building), ('M_LW_City', city), ('M_LW_Module', module), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
     ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_BowWave', bow_wave), ('M_LW_BowSpray', bow_spray), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 

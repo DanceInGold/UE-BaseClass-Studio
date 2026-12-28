@@ -1,32 +1,22 @@
 #pragma once
 
 #include "Async/Future.h"
+#include "BcsBuildingKit.h"
 #include "BcsLivingSystem.h"
+#include "BcsOwnBuilding.h"
 #include "CoreMinimal.h"
 #include "LivingMath.h"
+#include "CityPlanner.h"
+#include "RealHouses.h"
 #include "Templates/SharedPointer.h"
 #include "TownPlanner.h"
 #include "BcsLivingTowns.generated.h"
 
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
-
-/** How houses are built, in the order of TownPlanner.h. */
-UENUM(BlueprintType)
-enum class EBcsTownStyle : uint8
-{
-	North UMETA(DisplayName="Nordeuropa"),
-	British UMETA(DisplayName="England"),
-	Med UMETA(DisplayName="Mittelmeer"),
-	Nordic UMETA(DisplayName="Skandinavien"),
-	Asia UMETA(DisplayName="Ostasien"),
-	Orient UMETA(DisplayName="Orient"),
-	Tropic UMETA(DisplayName="Tropen"),
-	America UMETA(DisplayName="Amerika"),
-	Modern UMETA(DisplayName="Modern")
-};
 
 /** A town that somebody else asks for, e.g. a zone with a type or a mission. */
 USTRUCT(BlueprintType)
@@ -53,6 +43,45 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	bool bPort = false;
 };
 
+/** A single house on a fixed place, e.g. on a building plot of a zone. */
+USTRUCT(BlueprintType)
+struct BCSLIVINGWORLD_API FBcsBuildingOrder
+{
+	GENERATED_BODY()
+
+	/** Middle of the house. The height comes from the ground. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	FVector Location = FVector::ZeroVector;
+
+	/** Degrees, the front looks there. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	double Yaw = 0.0;
+
+	/** Name of the kit. None: one that fits style and kind, without one the built-in parts. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	FName Kit;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	EBcsTownStyle Style = EBcsTownStyle::North;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	EBcsBuildingKind Kind = EBcsBuildingKind::Home;
+
+	/** In modules, 0: random within the limits of the kit. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building", meta=(ClampMin="0", ClampMax="40"))
+	int32 Wide = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building", meta=(ClampMin="0", ClampMax="40"))
+	int32 Deep = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building", meta=(ClampMin="0", ClampMax="40"))
+	int32 Floors = 0;
+
+	/** Same number, same house. 0: from the name of the source. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Building")
+	int32 Seed = 0;
+};
+
 /** A place of the settlement list. */
 struct FBcsSettlement
 {
@@ -62,6 +91,9 @@ struct FBcsSettlement
 	double Population = 0.0;
 	int32 Style = 0;
 	bool bPort = false;
+	/** Where the harbour lies if that is not the shore nearest to the middle. */
+	double HarbourLatitude = 0.0;
+	double HarbourLongitude = 0.0;
 };
 
 /** A town while it is being built and afterwards. */
@@ -96,8 +128,161 @@ struct FBcsTown
 	/** What the world system knows the deep water of this harbour by. */
 	TArray<FName> DeepWater;
 	double NextCheck = 0.0;
+	/** Set for a single house. */
+	TSharedPtr<BcsLiving::FBuildingInput> Building;
+	FName BuildingKit;
 	/** Somebody has kept a place free or given it back, so the plan is made once more. */
 	bool bRenew = false;
+};
+
+/** A real house of a city, for own blueprints and the console. */
+USTRUCT(BlueprintType)
+struct BCSLIVINGWORLD_API FBcsRealHouse
+{
+	GENERATED_BODY()
+
+	/** Stays the same in every game. An own model is tied to it. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	FName Building;
+
+	/** Only some have one. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	FString Name;
+
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	FString Kind;
+
+	/** Middle of its floor. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	FVector Location = FVector::ZeroVector;
+
+	/** To the north, to the east and up, in cm. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	FVector Size = FVector::ZeroVector;
+
+	/** Degrees, its longest wall looks there. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	double Yaw = 0.0;
+
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	int32 Floors = 0;
+
+	/** None: built-in parts. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	FName Kit;
+
+	/** An own model stands there. */
+	UPROPERTY(BlueprintReadOnly, Category="House")
+	bool bReplaced = false;
+};
+
+/** A large city: real houses from Resources/cities or made up streets and blocks. */
+struct FBcsCity
+{
+	/** A house of the list beside the file. */
+	struct FListed
+	{
+		FName Building;
+		double Latitude = 0.0;
+		double Longitude = 0.0;
+	};
+	FString Name;
+	/** Different for every city of this game. */
+	uint64 Number = 0;
+	/** Made up. Then there is no file, one unit is 1 cm and Offset is its middle. */
+	bool bMade = false;
+	BcsLiving::FCityArea Area;
+	std::vector<BcsLiving::FCityArea> Others;
+	/** What is known about its districts so far. Stays, so that all tiles agree on it. */
+	std::unordered_map<uint64_t, BcsLiving::FDistrictGround> Grounds;
+	TArray<FListed> Listed;
+	/** The houses of the file that are built when only single ones are wanted, by tile. */
+	TMap<int32, std::unordered_set<std::string>> Singles;
+	/** Tiles of houses that were looked for by name. */
+	TMap<FName, int32> Places;
+	TArray<uint8> Bytes;
+	BcsLiving::FCityFile File;
+	/** From the units of the file to the world, at the ship's turn around the earth. */
+	double Stretch = 1.0;
+	FVector2D Offset = FVector2D::ZeroVector;
+};
+
+/** Walls or roofs on their way into the level. */
+struct FBcsShellMesh
+{
+	TArray<FVector> Points;
+	TArray<FVector> Normals;
+	TArray<int32> Triangles;
+	TArray<FVector2D> Uv;
+	TArray<FVector2D> Info;
+	TArray<FVector2D> Part;
+	TArray<FVector2D> Panel;
+	TArray<FLinearColor> Data;
+	/** Whose roof material it wears, -1: the material of the city. */
+	int32 Kit = -1;
+};
+
+/** What the background has made of a tile, far away or in detail. */
+struct FBcsCityPlan
+{
+	/** What the numbers in Real.Houses mean. */
+	TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses;
+	BcsLiving::FRealPlan Real;
+	TArray<FBcsShellMesh> Shells;
+	/** Modules by mesh. */
+	TArray<TArray<FTransform>> Transforms;
+	TArray<TArray<float>> Data;
+};
+
+/** A piece of a city while it is being built and afterwards. */
+struct FBcsCityTile
+{
+	enum class EStage : uint8
+	{
+		Sample,
+		Plan,
+		Done
+	};
+	enum class EDetail : uint8
+	{
+		None,
+		Plan,
+		Spawn,
+		Done
+	};
+	TSharedPtr<FBcsCity> City;
+	/** In the file, -1 in a made up city. */
+	int32 Index = 0;
+	int32 North = 0;
+	int32 East = 0;
+	/** Too far away for single houses, only in a made up city. */
+	bool bCoarse = false;
+	/** How often the ground of its districts was not known. */
+	int32 Tries = 0;
+	uint64 Key = 0;
+	/** Its corner in the world. */
+	FVector Corner = FVector::ZeroVector;
+	EStage Stage = EStage::Sample;
+	EDetail Detail = EDetail::None;
+	int32 Cursor = 0;
+	double NextCheck = 0.0;
+	/** Something else stands here now, or the ground has changed. */
+	bool bRenew = false;
+	TSharedPtr<BcsLiving::FGroundGrid> Grid;
+	TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses;
+	TFuture<TSharedPtr<std::vector<BcsLiving::FRealHouse>>> Reading;
+	/** Blocks and streets of a made up city, those of the next plan are filled in the background. */
+	TSharedPtr<std::vector<BcsLiving::FBlockGround>> Blocks;
+	TSharedPtr<std::vector<BcsLiving::FBlockGround>> NextBlocks;
+	TFuture<TSharedPtr<FBcsCityPlan>> Work;
+	TFuture<TSharedPtr<FBcsCityPlan>> DetailWork;
+	TSharedPtr<FBcsCityPlan> Plan;
+	TSharedPtr<FBcsCityPlan> DetailPlan;
+	TArray<TWeakObjectPtr<UProceduralMeshComponent>> Far;
+	TArray<TWeakObjectPtr<UProceduralMeshComponent>> Near;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Modules;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Models;
+	int32 ModuleCount = 0;
 };
 
 /** A boat that rides the waves. */
@@ -142,6 +327,47 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Wassertiefe im Hafen", ToolTip="So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist.\n\nÄndert sich mit: Meeresboden vor dem Kai und in der Zufahrt\nBleibt gleich: Land, Kai und Häuser; Meeresboden überall sonst", ClampMin="0", ClampMax="25", UIMin="0", UIMax="25"))
 	double HarbourDepth = 12.0;
 
+	/** Streets and blocks in places with 100,000 people and more. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Große Städte mit Straßen", ToolTip="Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer.\n\nÄndert sich mit: Häuser und Straßen in großen Städten; Leistung in der Nähe großer Städte\nBleibt gleich: Kleine Orte und Dörfer; Hafen, Kai und Boote"))
+	bool bCityBlocks = true;
+
+	/** Single real houses where the plugin knows them, e.g. in Hamburg. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Einzelne echte Häuser", ToolTip="Stellt bekannte Gebäude und Häuser mit eigenem Modell an ihren echten Platz, zurzeit in Hamburg. Alles andere bleibt erfunden.\n\nÄndert sich mit: Bekannte Gebäude in Hamburg; Eigene Modelle für echte Häuser\nBleibt gleich: Erfundene Häuser rundherum; Alle anderen Orte"))
+	bool bRealHouses = true;
+
+	/** All real houses instead of made up ones, e.g. to choose one that an own model replaces. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Alle echten Häuser", ToolTip="Zeigt alle echten Häuser statt der erfundenen, zurzeit 150.898 in Hamburg. Praktisch, um eines auszusuchen und durch ein eigenes Modell zu ersetzen.\n\nÄndert sich mit: Alle Häuser in Hamburg: erfunden oder echt\nBleibt gleich: Alle anderen Orte; Hafen, Kai und Boote"))
+	bool bAllRealHouses = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Große Städte bis", ToolTip="So weit um das Schiff stehen die Häuser großer Städte. Weiter kostet Speicher und Leistung.\n\nÄndert sich mit: Wie weit die Stadt am Horizont reicht\nBleibt gleich: Aussehen der Häuser; Kleine Orte und Dörfer", ClampMin="1", ClampMax="12", UIMin="1", UIMax="12"))
+	double RealHouseRange = 5.0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Module in großen Städten bis", ToolTip="So nah an der Kamera bekommen Häuser in großen Städten richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt.\n\nÄndert sich mit: Ab wann Module zu sehen sind; Zahl der Bauteile und damit die Leistung\nBleibt gleich: Grundriss, Höhe und Dach; Eigene Modelle für einzelne Häuser, die stehen immer", ClampMin="0", ClampMax="1500", UIMin="0", UIMax="1500"))
+	double RealHouseDetail = 350.0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Höhe der echten Häuser", ToolTip="Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder.\n\nÄndert sich mit: Höhe und Zahl der Stockwerke\nBleibt gleich: Grundriss und Lage; Eigene Modelle für einzelne Häuser", ClampMin="0.5", ClampMax="3", UIMin="0.5", UIMax="3"))
+	double RealHouseHeight = 1.0;
+
+	/** Own models instead of single real houses, by the name from bcs.Towns.Which. Comes before the assets below /Game/BuildingKits. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Towns|Parts", meta=(DisplayName="Eigene Häuser"))
+	TMap<FName, FBcsOwnHouse> OwnHouses;
+
+	/** Puts an own model in the place of a real house, at once and until the game ends. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
+	void SetOwnHouse(FName Building, const FBcsOwnHouse& House);
+
+	/** The real house comes back. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
+	void RemoveOwnHouse(FName Building);
+
+	/** The real house at a place, whatever its height. False: none stands there or it is not built yet. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Real houses")
+	bool FindRealHouse(FVector Location, FBcsRealHouse& OutHouse) const;
+
+	/** The real house that a line from Start towards Direction meets first, up to Range in cm. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Real houses")
+	bool FindRealHouseAhead(FVector Start, FVector Direction, double Range, FBcsRealHouse& OutHouse) const;
+
 	/** Own building modules: the name of a part without SM_LW_, e.g. North_Window, and the mesh that stands there instead. It keeps its own materials. bcs.Towns.Parts lists all names with their size. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Towns|Parts", meta=(DisplayName="Eigene Teile"))
 	TMap<FName, TObjectPtr<UStaticMesh>> OwnParts;
@@ -156,6 +382,25 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
 	void RemoveTown(FName Source);
+
+	/** Builds a single house that stays known until RemoveBuilding is called with the same source. Towns and trees make room. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
+	void PlaceBuilding(FName Source, const FBcsBuildingOrder& Order);
+
+	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
+	void RemoveBuilding(FName Source);
+
+	/** Half of the ground this order needs in cm, X into the depth and Y along the front. Ask before looking for a plot. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
+	FVector2D GetBuildingHalfSize(FName Source, const FBcsBuildingOrder& Order);
+
+	/** Own building kits that were found below /Game/BuildingKits. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
+	TArray<UBcsBuildingKit*> GetBuildingKits();
+
+	/** Reads the kits once more and builds the towns again. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
+	void ReloadBuildingKits();
 
 	/** Neither houses nor trees in this circle in cm, e.g. for a base that the player builds. Lasts until ReleaseArea is called with the same source. */
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
@@ -182,6 +427,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Towns|Parts")
 	void LogParts() const;
 
+	/** Whether surfaces use the own textures from BuildingKits/Textures. Without them every surface is calculated. */
+	UFUNCTION(BlueprintCallable, Category = "BCS|Living World|Towns")
+	void ShowOwnTextures(bool bShow);
+
+	/** Writes to the log how many sets of own textures the houses can pick from. */
+	UFUNCTION(BlueprintCallable, Category = "BCS|Living World|Debug")
+	void LogOwnTextures() const;
+
 	virtual void ApplySwitch() override;
 	virtual TConstArrayView<FBcsLivingSetting> GetSettings() const override;
 	virtual FString GetSystemLabel() const override;
@@ -196,6 +449,22 @@ public:
 	void UpdateLights();
 	void LookSoon() { NextTowns = 0.0; }
 	void DrawTownsDebug() const;
+
+	// Real houses (BcsLivingRealHouses.cpp)
+	void UpdateCities();
+	void ClearCities();
+	/** Whether trees have to leave a place to the real houses. Safe in the background. */
+	TFunction<bool(double, double)> GetCityGround() const;
+	/** Cities, houses and own models. */
+	UFUNCTION(BlueprintCallable, Category="Towns|Real houses")
+	void LogCities() const;
+	/** For bcs.Towns.Which, Template, Replace and Restore: the house before the camera. */
+	bool LogHouseAhead(FBcsRealHouse& OutHouse) const;
+	void WriteTemplate() const;
+	void ReplaceHouseAhead(const FString& MeshPath, double Yaw, double Scale);
+	void RestoreHouseAhead();
+	/** For bcs.Towns.House: on the first land before the camera. */
+	void PlaceTestBuilding(FName Source, FBcsBuildingOrder Order);
 
 	// For the forests
 	TArray<TSharedPtr<BcsLiving::FTownPlan>> GetPlans() const;
@@ -214,7 +483,13 @@ private:
 		FVector Location = FVector::ZeroVector;
 		double Radius = 0.0;
 	};
+	struct FNamedBuilding
+	{
+		FName Source;
+		FBcsBuildingOrder Order;
+	};
 	TArray<FNamedOrder> Orders;
+	TArray<FNamedBuilding> BuildingOrders;
 	TArray<FNamedArea> FreeAreas;
 	TArray<FBcsSettlement> Settlements;
 	TArray<TSharedPtr<FBcsTown>> Towns;
@@ -236,7 +511,90 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> BuildingMaterial;
 
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBcsBuildingKit>> BuildingKits;
+	bool bKitsRead = false;
+
+	/** The houses of all cities on their own material: painted windows need more data than a module. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CityMaterial;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBcsOwnBuilding>> OwnBuildings;
+
+	TArray<TSharedPtr<FBcsCity>> Cities;
+	TArray<TSharedPtr<FBcsCityTile>> CityTiles;
+	double NextCities = 0.0;
+	double NextRoom = 0.0;
+	/** The tile whose ground was compared last. */
+	int32 NextLook = 0;
+	/** Trees make room here soon. */
+	FBox NewHouses = FBox(ForceInit);
+	/** The switches the cities were built with. */
+	int32 SeenCities = 0;
+	uint64 LastCity = 0;
+	/** Ground of single real houses and own models, in cells of FTownPlan. */
+	TSharedPtr<std::unordered_set<uint64>> SingleGround;
+	bool bSinglesFound = false;
+	/** The values the tiles were built with. */
+	double SeenRealHeight = 1.0;
+
+	/** A place that is large enough for streets and blocks. */
+	struct FWantedCity
+	{
+		FString Name;
+		FVector Middle = FVector::ZeroVector;
+		BcsLiving::FCityArea Area;
+	};
+	int32 GetCitySwitches() const { return (bRealHouses ? 1 : 0) | (bAllRealHouses ? 2 : 0) | (bCityBlocks ? 4 : 0); }
+	double GetCityPeople(double Population) const;
+	TArray<FWantedCity> FindBigPlaces(const FVector& Location, double Reach) const;
+	void CollectMadeCities();
+	bool IsMadeCity(double X, double Y) const;
+	/** A file with real houses lies around the ship. */
+	bool IsNearFile() const;
+	/** The ground of all districts of a tile. False: some of it is not known yet. bGuess: then without. */
+	bool ReadDistricts(FBcsCityTile& Tile, bool bGuess);
+	TSharedPtr<BcsLiving::FCityPlanInput> MakePlanInput(const FBcsCityTile& Tile) const;
+	/** Nearer than this in cm, every house of a made up city stands alone. */
+	double GetFineRange() const { return FMath::Max(180000.0, RealHouseDetail * 130.0); }
+	void ReadCityList(FBcsCity& City, const FString& File);
+	void FindSingles();
+	bool FindHousePlace(FName Building, FVector& OutPlace) const;
+	bool IsWanted(const FBcsCity& City, int32 North, int32 East, int32 Index) const;
+	void LoadCities();
+	void PlaceCities();
+	void CollectCityTiles();
+	void StepCityTile(FBcsCityTile& Tile);
+	void StepCityDetail(FBcsCityTile& Tile, bool bWanted);
+	void ShowCityTile(FBcsCityTile& Tile);
+	void TearDown(FBcsCityTile& Tile);
+	void DropDetail(FBcsCityTile& Tile);
+	TSharedPtr<BcsLiving::FRealInput> MakeCityInput(const FBcsCityTile& Tile) const;
+	TArray<TWeakObjectPtr<UProceduralMeshComponent>> AddShells(const FBcsCityTile& Tile, const FBcsCityPlan& Plan, bool bVisible);
+	double GetTileDistance(const FBcsCityTile& Tile, const FVector& Location, bool bWithHeight) const;
+	void RenewCities(const FVector& Location, double Radius);
+	/** Whether a town has put something where real houses stand. */
+	void MakeRoomFor(const BcsLiving::FTownPlan& Town);
+	bool IsRealCity(double X, double Y) const;
+	/** Tells towns in the background where real houses stand. */
+	TFunction<bool(double, double)> GetCityArea() const;
+	void FillHouse(const FBcsCityTile& Tile, const BcsLiving::FPlacedHouse& Placed, FBcsRealHouse& OutHouse) const;
+	/** Own models by the name of the house as the tile has it. */
+	TMap<FName, FBcsOwnHouse> CollectOwnHouses(const FBcsCityTile& Tile) const;
+	void CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAreas);
+
 	void LookAround();
+	void ReadBuildingKits();
+	UBcsBuildingKit* FindKit(FName Name) const;
+	/** Turns the wishes of an order into a house, and OutKit into the kit it is built from (nullptr: built-in parts). */
+	BcsLiving::FBuildingInput MakeBuilding(FName Source, const FBcsBuildingOrder& Order, UBcsBuildingKit*& OutKit);
+	/** False: the ground there is not known yet. */
+	bool PlanBuilding(FBcsTown& Town);
+	/** Sorts the parts of a finished plan by mesh. */
+	void PrepareSpawn(FBcsTown& Town);
+	/** Radius in cm around the middle of a single house. */
+	static double GetBuildingRadius(const BcsLiving::FBuildingInput& House, const UBcsBuildingKit* Kit);
 	void LoadSettlements();
 	void CollectTowns();
 	void StepTown(FBcsTown& Town);

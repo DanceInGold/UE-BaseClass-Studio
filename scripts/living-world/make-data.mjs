@@ -34,6 +34,8 @@ for (const [style, list] of Object.entries(countries)) for (const code of list.s
 
 const ports = read(portsFile).map((f) => f.geometry.coordinates);
 const near = (lat, lon) => ports.some(([x, y]) => Math.abs(y - lat) < 0.18 && Math.abs(x - lon) * Math.cos((lat * Math.PI) / 180) < 0.18);
+// Der Hafen sucht sich das nächste Ufer. In Hamburg wäre das die Alster, er gehört an den langen geraden Kai von Altenwerder
+const harbours = { Hamburg: [53.505, 9.936] };
 const places = read(placesFile).map(({ properties: p, geometry }) => {
   const [lon, lat] = geometry.coordinates;
   let style = styleOf[p.adm0_a3] ?? styleOf[p.sov_a3] ?? 0;
@@ -42,9 +44,9 @@ const places = read(placesFile).map(({ properties: p, geometry }) => {
   // Neuengland bis Kalifornien: Holzhäuser, im Südwesten verputzt
   if (p.adm0_a3 === 'USA' && lat < 35 && lon < -114) style = 2;
   if (p.adm0_a3 === 'USA' && lat < 23) style = 6;
-  return [p.name, +lat.toFixed(3), +lon.toFixed(3), Math.max(0, p.pop_max), style, near(lat, lon) ? 1 : 0];
+  return [p.name, +lat.toFixed(3), +lon.toFixed(3), Math.max(0, p.pop_max), style, near(lat, lon) ? 1 : 0, ...(harbours[p.name] ?? [])];
 }).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
-writeFileSync(join(here, '..', '..', 'plugin', 'BcsLivingWorld', 'Resources', 'settlements.json'), `{"version":1,"quelle":"Natural Earth 1:10m, gemeinfrei","felder":["name","lat","lon","einwohner","stil","hafen"],"orte":[\n${places.map((p) => JSON.stringify(p)).join(',\n')}\n]}\n`);
+writeFileSync(join(here, '..', '..', 'plugin', 'BcsLivingWorld', 'Resources', 'settlements.json'), `{"version":1,"quelle":"Natural Earth 1:10m, gemeinfrei","felder":["name","lat","lon","einwohner","stil","hafen","hafenLat","hafenLon"],"orte":[\n${places.map((p) => JSON.stringify(p)).join(',\n')}\n]}\n`);
 
 const stars = read(starsFile).map((f) => [+((f.geometry.coordinates[0] + 360) % 360).toFixed(2), +f.geometry.coordinates[1].toFixed(2), +Number(f.properties.mag).toFixed(2), +(Number(f.properties.bv) || 0).toFixed(2)]).sort((a, b) => a[2] - b[2]);
 writeFileSync(join(here, 'data', 'stars.json'), `{"quelle":"Bright Star Catalogue, Fassung von d3-celestial","felder":["rektaszension","deklination","helligkeit","farbe"],"sterne":${JSON.stringify(stars)}}\n`);

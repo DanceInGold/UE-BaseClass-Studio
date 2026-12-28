@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 360" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14">
+<rect width="980" height="360" rx="12" fill="#f8fafc"/>
+<g fill="#0f172a" font-weight="600" font-size="16"><text x="40" y="36">Fassade von vorn</text><text x="300" y="36">Fassade von der Seite</text><text x="520" y="36">Hausecke von oben</text><text x="750" y="36">Dach und Giebel von oben</text></g>
+<!-- vorn -->
+<rect x="70" y="80" width="150" height="190" fill="#fecaca" stroke="#b91c1c" stroke-width="2"/><rect x="115" y="130" width="60" height="75" fill="#bfdbfe" stroke="#1d4ed8"/>
+<g stroke="#64748b"><path d="M70 296h150M70 290v12M220 290v12M48 80v190M42 80h12M42 270h12" fill="none"/></g>
+<text x="145" y="316" text-anchor="middle" fill="#475569">Modulbreite, 3 m</text><text x="36" y="178" fill="#475569" transform="rotate(-90 36 178)" text-anchor="middle">Stockwerk, 3,4 m</text>
+<circle cx="145" cy="270" r="7" fill="#16a34a"/>
+<!-- Seite -->
+<rect x="350" y="80" width="26" height="190" fill="#fecaca" stroke="#b91c1c" stroke-width="2"/><path d="M376 60v232" stroke="#16a34a" stroke-dasharray="5 4"/><circle cx="376" cy="270" r="7" fill="#16a34a"/>
+<path d="M386 175h52m-9-6 9 6-9 6" stroke="#1d4ed8" stroke-width="2" fill="none"/><text x="390" y="162" fill="#1d4ed8">+X, Straße</text><text x="338" y="178" text-anchor="end" fill="#475569">Haus</text>
+<text x="376" y="316" text-anchor="middle" fill="#475569">Außenseite liegt auf 0</text>
+<!-- Ecke -->
+<path d="M540 90h130v150h-130z" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="5 4"/><text x="605" y="170" text-anchor="middle" fill="#475569">Haus</text>
+<rect x="652" y="222" width="26" height="26" fill="#d6d3d1" stroke="#57534e" stroke-width="2"/><circle cx="670" cy="240" r="7" fill="#16a34a"/>
+<path d="M684 262h34m-8-5 8 5-8 5M648 262v-0M700 212v-34m-5 8 5-8 5 8" stroke="#1d4ed8" stroke-width="2" fill="none"/><text x="690" y="282" fill="#1d4ed8">+X</text><text x="708" y="192" fill="#1d4ed8">+Y</text>
+<text x="620" y="316" text-anchor="middle" fill="#475569">Haus bei −X und +Y</text>
+<!-- Dach -->
+<rect x="770" y="90" width="170" height="60" fill="#fdba74" stroke="#c2410c" stroke-width="2"/><path d="M855 90v60" stroke="#c2410c" stroke-width="2"/><circle cx="855" cy="120" r="7" fill="#16a34a"/><text x="782" y="125" fill="#7c2d12">Dach</text>
+<rect x="770" y="210" width="170" height="16" fill="#fecaca" stroke="#b91c1c" stroke-width="2"/><circle cx="855" cy="210" r="7" fill="#16a34a"/><path d="M855 232v34m-5-8 5 8 5-8" stroke="#1d4ed8" stroke-width="2" fill="none"/><text x="866" y="262" fill="#1d4ed8">−Y</text><text x="782" y="246" fill="#7f1d1d">Giebel</text>
+<path d="M770 180h170M770 174v12M940 174v12" stroke="#64748b"/><text x="855" y="172" text-anchor="middle" fill="#475569">ganze Tiefe des Hauses</text>
+<text x="855" y="316" text-anchor="middle" fill="#475569">Höhe 0 = Oberkante Wand</text>
+<circle cx="50" cy="341" r="6" fill="#16a34a"/><text x="64" y="346" fill="#0f172a">Nullpunkt des Moduls. Alle Maße und Achsen wie in Blender, in Metern.</text>
+</svg>

@@ -26,6 +26,8 @@ flowchart LR
     class BAU a
 ```
 
+Ab 100.000 Einwohnern wird daraus eine **[große Stadt](#große-städte)** mit Vierteln und Straßen. In Hamburg stehen darin [einzelne echte Gebäude](echte-haeuser.md).
+
 Dörfer haben 120 bis 1.620 Einwohner und den Stil des nächsten echten Ortes. In Polargebieten gibt es keine, an gemäßigten Küsten steht in zwei von drei Feldern eins.
 
 ## Wie ein Ort entsteht
@@ -69,6 +71,37 @@ Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, b
 | 500.000 | 2,6 km | 520 m | 1.500 | 370 m |
 
 Kleine Häfen haben kleine Kräne. Ab 120.000 Einwohnern kommen große Kräne, volle Containerreihen und Tanks dazu.
+
+## Große Städte
+
+Ab 100.000 Einwohnern baut der Planer oben nur noch den Hafen. Die Häuser kommen aus einem zweiten Plan, der die ganze Stadt in Viertel teilt.
+
+```mermaid
+flowchart LR
+    LAGE[Mitte und<br/>Einwohner] --> VIERTEL[Viertel<br/>etwa 720 m groß]
+    VIERTEL --> BLOCK[Straßen<br/>und Blöcke]
+    BLOCK --> HAUS[Grundstücke<br/>und Häuser]
+    HAUS --> NAH[Nah: Module]
+    HAUS --> FERN[Fern: Form mit<br/>gemalten Fenstern]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class LAGE e
+    class VIERTEL,BLOCK,HAUS s
+    class NAH,FERN a
+```
+
+| Viertel | Bebauung |
+|---|---|
+| Zentrum | Dichte, hohe Blöcke, je nach Stil Hochhäuser ab 700.000 Einwohnern |
+| Geschlossen | Blockrand mit Hof, in Nordeuropa, England und am Mittelmeer |
+| Offen, Zeilen | Einzelne Häuser und lange Riegel mit Abstand |
+| Gärten | Kleine Häuser am Rand |
+| Hallen | Flache große Gebäude |
+| Park | Frei, dort wächst Wald |
+
+Jedes Haus steht bei jedem Besuch wieder am selben Platz und hat eine feste Kennung. Darum lässt sich auch ein erfundenes Haus [durch ein eigenes Modell ersetzen](echte-haeuser.md#durch-eigene-modelle-ersetzen).
 
 ## Tiefes Wasser am Kai
 
@@ -180,6 +213,12 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 |---|---|---|---|---|
 | **Boote höchstens**<br/>`MostBoats` | 60 (0 bis 120) | So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung. | Boote an Kai und Stegen | Häuser, Kräne und Stege |
 | **Wassertiefe im Hafen**<br/>`HarbourDepth` | 12 m (0 bis 25) | So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist. | Meeresboden vor dem Kai und in der Zufahrt | Land, Kai und Häuser<br/>Meeresboden überall sonst |
+| **Große Städte mit Straßen**<br/>`bCityBlocks` | an | Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer. | Häuser und Straßen in großen Städten<br/>Leistung in der Nähe großer Städte | Kleine Orte und Dörfer<br/>Hafen, Kai und Boote |
+| **Einzelne echte Häuser**<br/>`bRealHouses` | an | Stellt bekannte Gebäude und Häuser mit eigenem Modell an ihren echten Platz, zurzeit in Hamburg. Alles andere bleibt erfunden. | Bekannte Gebäude in Hamburg<br/>Eigene Modelle für echte Häuser | Erfundene Häuser rundherum<br/>Alle anderen Orte |
+| **Alle echten Häuser**<br/>`bAllRealHouses` | aus | Zeigt alle echten Häuser statt der erfundenen, zurzeit 150.898 in Hamburg. Praktisch, um eines auszusuchen und durch ein eigenes Modell zu ersetzen. | Alle Häuser in Hamburg: erfunden oder echt | Alle anderen Orte<br/>Hafen, Kai und Boote |
+| **Große Städte bis**<br/>`RealHouseRange` | 5 km (1 bis 12) | So weit um das Schiff stehen die Häuser großer Städte. Weiter kostet Speicher und Leistung. | Wie weit die Stadt am Horizont reicht | Aussehen der Häuser<br/>Kleine Orte und Dörfer |
+| **Module in großen Städten bis**<br/>`RealHouseDetail` | 350 m (0 bis 1500) | So nah an der Kamera bekommen Häuser in großen Städten richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt. | Ab wann Module zu sehen sind<br/>Zahl der Bauteile und damit die Leistung | Grundriss, Höhe und Dach<br/>Eigene Modelle für einzelne Häuser, die stehen immer |
+| **Höhe der echten Häuser**<br/>`RealHouseHeight` | 1 (0,5 bis 3) | Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder. | Höhe und Zahl der Stockwerke | Grundriss und Lage<br/>Eigene Modelle für einzelne Häuser |
 
 **Wann ein Wert nichts oder weniger bewirkt**
 
@@ -188,6 +227,12 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 | Bauen ab Entfernung | Wirkt nicht: Im Level fehlt ein Weltsystem mit Land. |
 | Licht in den Fenstern | Bei Tag leuchten keine Fenster. |
 | Wassertiefe im Hafen | Wirkt nicht: Das Weltsystem fehlt oder ist älter. Die Klasse in der App neu erzeugen. |
+| Große Städte mit Straßen | Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt. |
+| Einzelne echte Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Alle echten Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Große Städte bis | Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt. |
+| Module in großen Städten bis | Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt. |
+| Höhe der echten Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
 
 <!-- Ende Werte towns -->
 
@@ -199,14 +244,15 @@ Zonen, Aufträge und eigene Klassen bestellen einen Ort oder halten eine Fläche
 flowchart LR
     ZONE[Zone mit Typ,<br/>z. B. Hafen] -->|BuildTown| ORTE[Orte und Häfen]
     BASIS[Eigene Basis,<br/>Auftrag] -->|KeepFree| ORTE
-    MODUL[Eigene Gebäude-Module,<br/>z. B. aus Blender] -->|SetOwnPart<br/>oder Eigene Teile| ORTE
+    MODUL[Bausatz<br/>aus Blender] -->|/Game/BuildingKits| ORTE
+    BAUPLATZ[Bauplatz<br/>einer Zone] -->|PlaceBuilding| ORTE
     ORTE -->|belegter Platz| WALD[Wälder]
     ORTE -->|Häuser und Boote| BILD[Küste im Bild]
 
     classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class ZONE,BASIS,MODUL e
+    class ZONE,BASIS,MODUL,BAUPLATZ e
     class ORTE s
     class WALD,BILD a
 ```
@@ -215,12 +261,17 @@ flowchart LR
 |---|---|
 | `BuildTown(Source, Order)` | Ort mit Name, Lage, Einwohnern, Baustil und Hafen. Er sucht sich das nächste Ufer, bis 7 km um die Lage |
 | `RemoveTown(Source)` | Nimmt diesen Ort wieder weg |
+| `PlaceBuilding(Source, Order)`, `RemoveBuilding(Source)` | Ein einzelnes Haus an einem festen Platz, aus einem Bausatz oder den eingebauten Teilen |
+| `GetBuildingHalfSize(Source, Order)` | Halbe Fläche dieses Hauses in cm, um vorher einen Platz zu suchen |
+| `GetBuildingKits()`, `ReloadBuildingKits()` | Die eigenen Bausätze, neu einlesen |
 | `KeepFree(Source, Location, Radius)` | In diesem Kreis stehen weder Häuser noch Bäume, was dort stand, wird neu geplant |
 | `ReleaseArea(Source)` | Gibt die Fläche wieder frei |
 | `SetOwnPart(Part, Mesh)` | Eigenes Modell für ein Teil. Ohne Modell kommt das eingebaute zurück |
 | `GetTownCount()`, `GetHouseCount()` | Was gerade in der Nähe steht |
 
 ### Eigene Gebäude-Module
+
+Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur andere Oberflächen: **[Eigene Texturen](texturen.md)**. Nur ein eingebautes Teil austauschen geht auch direkt:
 
 | Schritt | Was zu tun ist |
 |---|---|
@@ -240,10 +291,14 @@ Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und S
 | `bcs.Towns.Build <Einwohner> <Stil 0-8> <Hafen 0\|1>` | Probeort an der Küste beim Schiff, ohne Zahlen verschwindet er |
 | `bcs.Towns.Free <Meter>` | Fläche rund um das Schiff frei halten, 0 beendet es |
 | `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
+| `bcs.Towns.Kits` | Eigene Bausätze neu einlesen, mit Modulen und Problemen |
+| `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-2]` | Ein Probehaus vor der Kamera, ohne Angaben verschwindet es |
+| `bcs.Towns.Cities`, `Which`, `Template`, `Replace`, `Restore` | Häuser in großen Städten ansehen und [durch eigene Modelle ersetzen](echte-haeuser.md#aus-blueprint-und-zum-testen) |
+| `bcs.Towns.Textures [0\|1]` | Zahl der [eigenen Texturen](texturen.md), aus- und einschalten |
 | `bcs.Towns.Set HarbourDepth 20` | Häfen 20 m tief. `bcs.LivingWorld.List` nennt bei jedem Ort Tiefe und Rinne, `bcs.WorldSystem.Debug 1` zeigt sie blau |
 | `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |
 | `bcs.Towns.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |
 | `bcs.Towns.List` | Zustand, alle Werte und Hinweise ins Log, wie `LogSystem()` |
 | `bcs.Towns.Debug 1` | Dasselbe laufend auf dem Bildschirm |
 
-**Im Code:** `BcsLivingTowns.cpp`, `FTownPlanner` in `TownPlanner.h`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.
+**Im Code:** `BcsLivingTowns.cpp`, `FTownPlanner` in `TownPlanner.h`, große Städte in `BcsLivingCities.cpp` und `FCityPlanner` in `CityPlanner.h`, Teile aus `scripts/living-world/buildings.mjs` und `harbor.mjs`, Ortsliste in `Resources/settlements.json`.
