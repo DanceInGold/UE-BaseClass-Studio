@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { KIND } from '../living-world/mesh.mjs';
+import { builtinKits } from '../lib/builtin-kits.mjs';
 import { addonEntries, blenderPlaces, newestFirst } from '../lib/blender.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -92,6 +93,13 @@ test('pnpm blender: findet Blender unter Windows und macOS, das Plugin ist volls
   const entries = addonEntries(addon, 'C:\\Unreal\\ShipTest');
   const names = entries.map((e) => e.path);
   for (const file of readdirSync(addon).filter((f) => /\.(py|toml)$/.test(f))) assert.ok(names.includes(file), file);
+  // Jede Region bringt ihre eingebauten Teile zum Öffnen mit, mit allem, was ein Haus braucht
+  for (const { id } of rules.regions) {
+    const kit = JSON.parse(entries.find((e) => e.path === `builtin/${id}/kit.json`).content);
+    assert.ok(names.includes(`builtin/${id}/modules.bin`));
+    assert.match(kit.name, /^[A-Za-z0-9_]+$/);
+    for (const slot of ['Wall', 'Window', 'Door', kit.flat ? 'Flat' : 'Roof3']) assert.ok(kit.modules.includes(`${slot}_A`), `${id} ${slot}`);
+  }
   assert.ok(names.includes('rules.json') && !names.some((n) => n.includes('__pycache__')));
   assert.equal(JSON.parse(entries.at(-1).content).project, 'C:\\Unreal\\ShipTest');
   // Blender nimmt ein Plugin nur mit kurzen Texten ohne Punkt am Ende an
@@ -102,7 +110,11 @@ test('pnpm blender: findet Blender unter Windows und macOS, das Plugin ist volls
   }
 });
 
-test('In echtem Blender: Beispiel, Prüfung und Übergabe', { skip: withBlender ? false : 'Python kennt bpy nicht (BCS_BPY=<python mit bpy>)' }, () => {
-  const { stdout, stderr } = spawnSync(withBlender, [join(here, 'building-kit-blender.py'), join(work, 'blender')], { encoding: 'utf8' });
+test('In echtem Blender: Beispiel, Prüfung, Übergabe und alle Bausätze des Spiels wieder öffnen', { skip: withBlender ? false : 'Python kennt bpy nicht (BCS_BPY=<python mit bpy>)' }, () => {
+  for (const { path, content } of builtinKits()) {
+    mkdirSync(dirname(join(work, path)), { recursive: true });
+    writeFileSync(join(work, path), content);
+  }
+  const { stdout, stderr } = spawnSync(withBlender, [join(here, 'building-kit-blender.py'), join(work, 'blender')], { encoding: 'utf8', env: { ...process.env, BCS_BUILTIN: join(work, 'builtin') } });
   assert.match(stdout, /BCS_OK/, stdout + stderr);
 });

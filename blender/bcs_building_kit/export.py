@@ -136,7 +136,7 @@ def pack_module(module):
                         uv = (uv[0], 1.0 - uv[1])
                     else:
                         uv = uvs[corner]
-                    data = struct.pack('<12f', *module.points[corner], *module.normals[corner], *uv, float(kind), 0.0, 0.0, 1.0)
+                    data = struct.pack('<12f', *module.points[corner], *module.normals[corner], *uv, float(kind), 0.0, *module.parts[corner])
                     if (own, data) not in known:
                         known[(own, data)] = len(vertices) // 48
                         vertices += data
@@ -208,6 +208,10 @@ def write_image(image, folder, notes):
     name = scene.clean_name(os.path.splitext(image.name)[0]) + '.png'
     path = os.path.join(folder, 'textures', name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if image.packed_file and not image.is_dirty and bytes(image.packed_file.data[:8]) == b'\x89PNG\r\n\x1a\n':
+        with open(path, 'wb') as file:
+            file.write(image.packed_file.data)
+        return name
     source = bpy.path.abspath(image.filepath_raw, library=image.library) if image.filepath_raw else ''
     if source.lower().endswith('.png') and os.path.isfile(source) and not image.is_dirty:
         shutil.copyfile(source, path)

@@ -1,9 +1,11 @@
 """BCS Gebäude-Bausatz: build modules for houses, see whole houses at once, find mistakes and hand the kit over to Unreal."""
+import struct
+
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 from mathutils import Matrix, Vector
 
-from . import checks, example, export, houses, layout, preview, scene
+from . import checks, example, export, houses, layout, library, preview, scene
 
 ICONS = {checks.ERROR: 'CANCEL', checks.WARNING: 'ERROR', checks.HINT: 'INFO'}
 _waiting = False
@@ -79,6 +81,19 @@ def _templates(self, context):
 
 class BcsHouseChoice(bpy.types.PropertyGroup):
     template: EnumProperty(name='Vorlage', description='Häuser, die im Spiel mit bcs.Towns.Template gemerkt wurden, das neueste zuerst', items=_templates)
+
+
+_kit_items = []
+
+
+def _kits(self, context):
+    global _kit_items
+    _kit_items = library.kits(_project(context)) or [('NONE', 'Kein Bausatz gefunden', 'Bitte pnpm blender noch einmal ausführen')]
+    return _kit_items
+
+
+class BcsKitChoice(bpy.types.PropertyGroup):
+    kit: EnumProperty(name='Bausatz', description='Alles, woraus das Spiel zurzeit Häuser baut: deine Bausätze und die eingebauten Teile je Region', items=_kits)
 
 
 def _is_kit(_self, collection):
@@ -160,6 +175,38 @@ class BCS_OT_example(bpy.types.Operator):
         context.scene.bcs_preview.kit = example.make(context)
         context.scene.bcs_preview.kind = 'Warehouse'
         preview.build(context)
+        return {'FINISHED'}
+
+
+class BCS_OT_open_kit(bpy.types.Operator):
+    bl_idname = 'bcs.open_kit'
+    bl_label = 'Bausatz öffnen'
+    bl_description = 'Holt die Module eines Bausatzes aus dem Spiel in diese Datei. Nach dem Ändern wieder ans Spiel übergeben'
+    bl_options = {'REGISTER', 'UNDO'}
+    kit: StringProperty(name='Bausatz', options={'SKIP_SAVE'})
+    project: StringProperty(name='Unreal-Projekt', subtype='DIR_PATH', options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        wanted = self.kit or context.scene.bcs_kit_choice.kit
+        if wanted in ('', 'NONE'):
+            self.report({'ERROR'}, 'Kein Bausatz gewählt')
+            return {'CANCELLED'}
+        try:
+            found, new = library.open_kit(context, _project(context, self.project) or '', wanted)
+        except (OSError, ValueError, KeyError, struct.error) as error:
+            self.report({'ERROR'}, 'Bausatz lässt sich nicht öffnen: {}'.format(error))
+            return {'CANCELLED'}
+        context.scene.bcs_preview.kit = found
+        for layer in context.view_layer.layer_collection.children:
+            if layer.collection == found:
+                context.view_layer.active_layer_collection = layer
+        for obj in context.selected_objects:
+            obj.select_set(False)
+        context.view_layer.objects.active = None
+        if new:
+            preview.build(context)
+        else:
+            self.report({'INFO'}, '„{}“ ist in dieser Datei schon offen'.format(found.name))
         return {'FINISHED'}
 
 
@@ -409,7 +456,8 @@ def _hand_over(operator, context, collection, write, project):
         return {'CANCELLED'}
     for note in notes:
         operator.report({'WARNING'}, note)
-    operator.report({'INFO'}, 'Übergeben: {}'.format(folder))
+    # Unreal takes nothing over while the game runs
+    operator.report({'INFO'}, 'Übergeben: {}. Läuft in Unreal gerade Play, zuerst beenden, dann kommt es an'.format(folder))
     return {'FINISHED'}
 
 
@@ -500,9 +548,12 @@ class BCS_PT_kit(_Panel, bpy.types.Panel):
         row = column.row(align=True)
         row.operator('bcs.new_kit', icon='ADD')
         row.operator('bcs.example', icon='HOME')
+        row = column.row(align=True)
+        row.prop(context.scene.bcs_kit_choice, 'kit', text='')
+        row.operator('bcs.open_kit', icon='FILE_FOLDER')
         kit = scene.active_collection(context)
         if not kit:
-            column.label(text='Am schnellsten geht es mit dem Beispiel.')
+            column.label(text='Am schnellsten: oben einen Bausatz öffnen und ändern.')
             return
         if len(scene.collections(context.scene)) > 1:
             column.prop(context.scene.bcs_preview, 'kit')
@@ -675,8 +726,8 @@ def _lines(text, width):
 
 
 CLASSES = (
-    BcsKitSettings, BcsModuleSettings, BcsHouseSettings, BcsHouseChoice, BcsPreviewSettings, BcsProblem, BcsResult, BcsPreferences,
-    BCS_OT_new_kit, BCS_OT_example, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_hand_over,
+    BcsKitSettings, BcsModuleSettings, BcsHouseSettings, BcsHouseChoice, BcsKitChoice, BcsPreviewSettings, BcsProblem, BcsResult, BcsPreferences,
+    BCS_OT_new_kit, BCS_OT_example, BCS_OT_open_kit, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_hand_over,
     BCS_OT_load_house, BCS_OT_start_house, BCS_OT_check_house, BCS_OT_hand_over_house,
     BCS_PT_kit, BCS_PT_where, BCS_PT_module, BCS_PT_preview, BCS_PT_check, BCS_PT_house,
 )
@@ -691,13 +742,14 @@ def register():
     bpy.types.Material.bcs_surface = EnumProperty(name='Oberfläche', description='Eine Oberfläche des Spiels oder das eigene Material', items=SURFACE_ITEMS, default='OWN')
     bpy.types.Scene.bcs_preview = PointerProperty(type=BcsPreviewSettings)
     bpy.types.Scene.bcs_house_choice = PointerProperty(type=BcsHouseChoice)
+    bpy.types.Scene.bcs_kit_choice = PointerProperty(type=BcsKitChoice)
     bpy.types.Scene.bcs_result = PointerProperty(type=BcsResult)
 
 
 def unregister():
     if bpy.app.timers.is_registered(_rebuild):
         bpy.app.timers.unregister(_rebuild)
-    for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Collection, 'bcs_house'), (bpy.types.Scene, 'bcs_house_choice'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
+    for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Collection, 'bcs_house'), (bpy.types.Scene, 'bcs_house_choice'), (bpy.types.Scene, 'bcs_kit_choice'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
         delattr(owner, name)
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

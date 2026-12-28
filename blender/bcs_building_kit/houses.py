@@ -175,6 +175,7 @@ def join(parts, name):
         whole.points += part.points
         whole.normals += part.normals
         whole.uvs += part.uvs
+        whole.parts += part.parts
         # At least one place, so that faces without a material do not get the one of the next object
         whole.materials += part.materials or [None]
         whole.triangles += [(tuple(corner + index for index in corners), material + min(number, max(len(part.materials) - 1, 0)), face) for corners, number, face in part.triangles]

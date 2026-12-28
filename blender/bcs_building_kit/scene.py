@@ -16,7 +16,7 @@ class Module(object):
     def __init__(self, obj, slot, variant):
         self.obj, self.slot, self.variant = obj, slot, variant
         self.name = '{}_{}'.format(slot, variant)
-        self.points, self.normals, self.uvs, self.triangles, self.materials = [], [], [], [], []
+        self.points, self.normals, self.uvs, self.parts, self.triangles, self.materials = [], [], [], [], [], []
         self.loose = 0
 
 
@@ -89,6 +89,9 @@ def read_module(obj, depsgraph, matrix=None):
         points = [(p.x, -p.y, p.z) for p in points]
         normals = [(normal_turn @ corner.vector).normalized() for corner in mesh.corner_normals]
         layer = mesh.uv_layers.active
+        # Only what library.py has opened has it
+        part = mesh.attributes.get('bcs_part')
+        part = part if part and part.domain == 'CORNER' and part.data_type == 'FLOAT2' else None
         used = set()
         for triangle in mesh.loop_triangles:
             corners = []
@@ -99,6 +102,7 @@ def read_module(obj, depsgraph, matrix=None):
                 n = normals[loop]
                 module.normals.append((n.x, -n.y, n.z))
                 module.uvs.append(tuple(layer.uv[loop].vector) if layer else None)
+                module.parts.append(tuple(part.data[loop].vector) if part else (0.0, 1.0))
                 corners.append(len(module.points) - 1)
             if mirrored:
                 corners.reverse()

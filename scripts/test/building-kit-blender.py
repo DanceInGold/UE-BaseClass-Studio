@@ -10,11 +10,12 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender'))
-import bpy  # noqa: E402
+import bpy
+from mathutils import Vector  # noqa: E402
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import bcs_building_kit  # noqa: E402
-from bcs_building_kit import checks, houses  # noqa: E402
+from bcs_building_kit import checks, houses, library  # noqa: E402
 
 bcs_building_kit.register()
 
@@ -56,6 +57,7 @@ wall.data.materials.append(material)
 wall.data.polygons[0].material_index = len(wall.data.materials) - 1
 expect(bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}, 'the kit is handed over')
 folder = os.path.join(project, 'BuildingKits', next(iter(os.listdir(os.path.join(project, 'BuildingKits')))))
+kit_folder = folder
 kit = json.load(open(os.path.join(folder, 'kit.json'), encoding='utf-8'))
 own = kit['materials'][0]
 expect(own['name'] == 'M_Tuerkiser_Putz' and abs(own['roughness'] - 0.25) < 1e-6, 'the own material comes along')
@@ -159,4 +161,75 @@ bpy.ops.bcs.load_house(building='HH_TEST_1', project=project)
 expect(len(house.all_objects) == frame_count and abs(houses.template_object(house).location.y - 50.0) < 1e-6, 'loading again only changes the template')
 raw.data.flip_normals()
 expect(any('innen' in problem.text for problem in houses.check(house)), 'faces inside out are found')
+
+# Everything the game builds from can be opened, changed and handed over again
+if os.environ.get('BCS_BUILTIN'):
+    library.BUILTIN = os.environ['BCS_BUILTIN']
+
+
+def triangles(path):
+    '''{module: {triangles, whatever their order: places, normals, surfaces}}'''
+    found = {}
+    for name, corners, faces, slots in library.read_file(path):
+        found[name] = sorted((slot, sorted(tuple(round(value, 1) + 0.0 for value in (*corners[i][:3], corners[i][8], corners[i][11])) for i in face)) for face, slot in zip(faces, slots))
+    return found
+
+
+def area(faces):
+    total = 0.0
+    for _slot, face in faces:
+        a, b, c = (Vector(corner[:3]) for corner in face)
+        total += (b - a).cross(c - a).length * 0.5
+    return total
+
+
+choices = [key for key, _title, _text in library.kits(project)]
+own_kit = os.path.basename(kit_folder)
+expect(choices[0] == 'PROJECT:' + own_kit, 'the kit of the project is on the list')
+expect(bpy.ops.bcs.open_kit(kit=choices[0], project=project) == {'FINISHED'} and len([c for c in bpy.data.collections if c.bcs_kit.is_kit]) == 1, 'a kit that is open is not opened twice')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bcs_building_kit.register() if not hasattr(bpy.types.Collection, 'bcs_kit') else None
+before = triangles(os.path.join(kit_folder, 'modules.bin'))
+settings = {key: value for key, value in json.load(open(os.path.join(kit_folder, 'kit.json'), encoding='utf-8')).items()}
+picture = open(os.path.join(kit_folder, 'textures', own['textures']['color']), 'rb').read()
+expect(bpy.ops.bcs.open_kit(kit=choices[0], project=project) == {'FINISHED'}, 'the kit is opened in an empty file')
+collection = next(c for c in bpy.data.collections if c.bcs_kit.is_kit)
+expect(bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}, 'and handed over again')
+after = triangles(os.path.join(kit_folder, 'modules.bin'))
+expect(before == after, 'every triangle comes back')
+again = json.load(open(os.path.join(kit_folder, 'kit.json'), encoding='utf-8'))
+for key in settings:
+    if key != 'materials':
+        assert again[key] == settings[key], (key, again[key], settings[key])
+material = again['materials'][0]
+expect(material['name'] == own['name'] and abs(material['roughness'] - own['roughness']) < 1e-6 and list(material['textures']) == ['color'], 'the settings and the own material come back')
+expect(open(os.path.join(kit_folder, 'textures', material['textures']['color']), 'rb').read() == picture, 'the texture comes back unchanged')
+builtin = [key for key in choices if key.startswith('BUILTIN:')]
+if os.environ.get('BCS_BUILTIN'):
+    expect(len(builtin) == 9, 'all regions are on the list')
+for key in builtin:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.bcs.open_kit(kit=key, project=project)
+    collection = next(c for c in bpy.data.collections if c.bcs_kit.is_kit)
+    errors = [problem for problem in problems() if problem[0] != checks.HINT]
+    expect([problem for problem in errors if problem[0] == checks.ERROR] == [], '{}: no errors, {} warnings'.format(key, len(errors)))
+    for problem in errors[:3]:
+        print('    ', problem)
+    before = triangles(os.path.join(library.folder_of(project, key), 'modules.bin'))
+    assert bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}
+    after = triangles(os.path.join(project, 'BuildingKits', collection.name, 'modules.bin'))
+    for name in before:
+        # Blender may cut a face the other way, so not the triangles count but their corners and the area
+        for slot in {face[0] for face in before[name]}:
+            sides = [[face for face in side[name] if face[0] == slot] for side in (before, after)]
+            corners = [{corner for _slot, face in side for corner in face} for side in sides]
+            for corner in corners[0] ^ corners[1]:
+                # 204.75 may become 204.7 or 204.8
+                assert any(max(abs(p - q) for p, q in zip(corner, other)) < 0.11 for other in (corners[1] if corner in corners[0] else corners[0])), (key, name, corner)
+            assert abs(area(sides[0]) - area(sides[1])) < 1.0 + 0.001 * area(sides[0]), (key, name, area(sides[0]), area(sides[1]))
+print('  every built-in module comes back')
+if builtin:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.bcs.open_kit(kit=builtin[0], project=project)
+    expect(next(c for c in bpy.data.collections if c.bcs_kit.is_kit).name == 'Nordeuropa_2', 'opening the built-in parts again does not write over the changed ones')
 print('BCS_OK')

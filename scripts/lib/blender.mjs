@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join, relative, sep } from 'node:path';
+import { builtinKits } from './builtin-kits.mjs';
 
 /** Die neueste Version zuerst: "Blender 5.1" vor "Blender 4.10" vor "Blender 4.2". */
 export function newestFirst(names) {
@@ -49,9 +50,10 @@ export function addonEntries(folder, project) {
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath ?? entry.path, entry.name))
     .map((path) => ({ path: relative(folder, path).split(sep).join('/'), from: path }))
-    .filter(({ path }) => /\.(py|json|toml)$/.test(path) && path !== 'project.json')
+    .filter(({ path }) => /\.(py|json|toml)$/.test(path) && path !== 'project.json' && !path.startsWith('builtin/'))
     .sort((a, b) => (a.path < b.path ? -1 : 1));
   const entries = files.map(({ path, from }) => ({ path, content: new Uint8Array(readFileSync(from)) }));
+  entries.push(...builtinKits());
   if (project) entries.push({ path: 'project.json', content: `${JSON.stringify({ project })}\n` });
   return entries;
 }

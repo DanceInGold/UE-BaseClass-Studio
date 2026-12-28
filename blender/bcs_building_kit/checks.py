@@ -40,11 +40,19 @@ class Shape(object):
         place, _normal, index, _distance = self.tree.ray_cast(Vector(start), direction, far)
         if index is None:
             return None
+        front, face = self._front(index, direction)
+        if not front:
+            # A thin sheet has a second face for the other side at the same place
+            for _place, _normal, other, _distance in self.tree.find_nearest_range(place, 0.02):
+                if other != index and self._front(other, direction)[0]:
+                    return place, True, self._front(other, direction)[1]
+        return place, front, face
+
+    def _front(self, index, direction):
         corners, _material, face = self.module.triangles[index]
         a, b, c = (Vector(self.module.points[i]) for i in corners)
         # In the axes of the game the corners of a front run the other way round than in Blender
-        normal = (c - a).cross(b - a)
-        return place, normal.dot(direction) < 0.0, face
+        return (c - a).cross(b - a).dot(direction) < 0.0, face
 
 
 def _steps(low, high, count):
