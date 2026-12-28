@@ -40,7 +40,7 @@ struct FBuilt
 	FRealPlan Plan;
 };
 
-static FBuilt BuildTile(FCityPlanInput& Input, int North, int East, bool bDetail, double Slope = 0.0)
+static FBuilt BuildTile(FCityPlanInput& Input, int North, int East, bool bDetail, double Slope = 0.0, const std::string& Replaced = "", const std::vector<FModelGround>& Models = {})
 {
 	FBuilt Out;
 	Out.Houses = Plan(Input, North, East);
@@ -60,6 +60,11 @@ static FBuilt BuildTile(FCityPlanInput& Input, int North, int East, bool bDetail
 	Real.Ground = &Ground;
 	Real.bMade = true;
 	Real.bDetail = bDetail;
+	Real.Models = Models;
+	if (!Replaced.empty())
+	{
+		Real.Replaced.insert(Replaced);
+	}
 	Out.Plan = FRealBuilder(Real).Build();
 	return Out;
 }
@@ -199,6 +204,34 @@ int main()
 		}
 	}
 	CHECK(!Wanted.empty() && Wanted == Kept, "Block mit eigenem Modell: %zu statt %zu Häuser", Kept.size(), Wanted.size());
+
+	// An own model as large as the house takes nobody else away, a large one takes what stands in it
+	int Tried = 0;
+	const auto Stands = [](const FBuilt& Built, const std::string& Id)
+	{
+		return std::count_if(Built.Plan.Houses.begin(), Built.Plan.Houses.end(), [&](const FPlacedHouse& Placed) { return Built.Houses[static_cast<size_t>(Placed.Index)].Id == Id; }) == 1;
+	};
+	for (size_t Index = 0; Index < Near.Plan.Houses.size() && Tried < 12; Index += 13)
+	{
+		const FPlacedHouse& Old = Near.Plan.Houses[Index];
+		const std::string& Id = Near.Houses[static_cast<size_t>(Old.Index)].Id;
+		++Tried;
+		// Along its longest wall, like bcs.Towns.Replace puts it
+		double Deep = 0.0, Wide = 0.0;
+		for (const FVec3& Point : Near.Houses[static_cast<size_t>(Old.Index)].Points)
+		{
+			const double DX = Point.X - Old.X, DY = Point.Y - Old.Y;
+			Deep = std::max(Deep, std::fabs(DX * std::cos(Old.Yaw) + DY * std::sin(Old.Yaw)));
+			Wide = std::max(Wide, std::fabs(DY * std::cos(Old.Yaw) - DX * std::sin(Old.Yaw)));
+		}
+		const FBuilt Small = BuildTile(Input, 0, 0, true, 0.0, Id, { { Old.X, Old.Y, Old.Yaw, 500.0, 500.0 } });
+		CHECK(Small.Plan.Houses.size() == Near.Plan.Houses.size() && Stands(Small, Id), "%s ersetzt: %zu statt %zu Häuser", Id.c_str(), Small.Plan.Houses.size(), Near.Plan.Houses.size());
+		const FBuilt Same = BuildTile(Input, 0, 0, true, 0.0, Id, { { Old.X, Old.Y, Old.Yaw, Deep, Wide } });
+		const FBuilt Big = BuildTile(Input, 0, 0, true, 0.0, Id, { { Old.X, Old.Y, Old.Yaw, 6000.0, 6000.0 } });
+		CHECK(Near.Plan.Houses.size() - Same.Plan.Houses.size() <= 2, "%s: Modell im selben Grundriss nimmt %zu Nachbarn mit", Id.c_str(), Near.Plan.Houses.size() - Same.Plan.Houses.size());
+		CHECK(Big.Plan.Houses.size() < Near.Plan.Houses.size() && Stands(Big, Id), "%s: großes Modell steht in anderen Häusern", Id.c_str());
+	}
+	CHECK(Tried > 5, "nur %d Häuser ersetzt", Tried);
 
 	// Steep ground stays free, the city ends, and a second city takes its own part
 	CHECK(BuildTile(Input, 0, 0, false, 0.9).Plan.Houses.size() < Near.Plan.Houses.size() / 4, "Häuser am Steilhang");

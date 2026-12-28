@@ -361,6 +361,22 @@ struct FShell
 constexpr float FacadeNarrow = 32.f;
 constexpr float FacadeWide = 64.f;
 
+/** Ground below an own model in the world. */
+struct FModelGround
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Yaw = 0.0;
+	double HalfX = 0.0;
+	double HalfY = 0.0;
+
+	bool Contains(double PX, double PY) const
+	{
+		const double C = std::cos(Yaw), S = std::sin(Yaw), DX = PX - X, DY = PY - Y;
+		return std::fabs(DX * C + DY * S) <= HalfX && std::fabs(DY * C - DX * S) <= HalfY;
+	}
+};
+
 struct FRealInput
 {
 	const std::vector<FRealHouse>* Houses = nullptr;
@@ -384,6 +400,8 @@ struct FRealInput
 	/** With bOnly nothing but these and the replaced ones is built. */
 	std::unordered_set<std::string> Only;
 	bool bOnly = false;
+	/** Own models, often larger than the house they replace: houses that stand in them go away. */
+	std::vector<FModelGround> Models;
 	/** The houses are made up (CityPlanner.h), so they keep away from water and steep ground. */
 	bool bMade = false;
 	/** False: only what is seen from far away. True: only what stands near the camera, with modules. */
@@ -443,11 +461,23 @@ public:
 		{
 			const FRealHouse& House = (*Input.Houses)[Index];
 			const bool bReplaced = Input.Replaced.count(House.Id) > 0;
-			if (!bReplaced && ((Input.bOnly && !Input.Only.count(House.Id)) || std::any_of(Gone.begin(), Gone.end(), [&House](const FRealHouse* Other) { return StandsIn(House, *Other); })))
+			if (!bReplaced && ((Input.bOnly && !Input.Only.count(House.Id)) || std::any_of(Gone.begin(), Gone.end(), [&House](const FRealHouse* Other) { return StandsIn(House, *Other); }) || StandsInModel(House)))
 			{
 				continue;
 			}
 			Add(static_cast<int>(Index), (*Input.Houses)[Index]);
+		}
+		// Nothing grows in a model
+		for (const FModelGround& Model : Input.Models)
+		{
+			const double C = std::cos(Model.Yaw), S = std::sin(Model.Yaw);
+			for (double LX = -Model.HalfX; LX <= Model.HalfX + 249.0; LX += 250.0)
+			{
+				for (double LY = -Model.HalfY; LY <= Model.HalfY + 249.0; LY += 250.0)
+				{
+					Plan.Modules.Taken.insert(FTownPlan::Cell(Model.X + LX * C - LY * S, Model.Y + LX * S + LY * C));
+				}
+			}
 		}
 		return std::move(Plan);
 	}
@@ -456,6 +486,38 @@ private:
 	const FRealInput& Input;
 	FRealPlan Plan;
 	std::unordered_map<std::string, int> Known;
+
+	/** A shared wall or a corner is no reason to leave, a fifth of the house is. */
+	bool StandsInModel(const FRealHouse& House) const
+	{
+		const double S = Input.Stretch;
+		for (const FModelGround& Model : Input.Models)
+		{
+			const double Reach = std::hypot(Model.HalfX, Model.HalfY);
+			if (Input.X + House.High.X * S < Model.X - Reach || Input.X + House.Low.X * S > Model.X + Reach || Input.Y + House.High.Y * S < Model.Y - Reach || Input.Y + House.Low.Y * S > Model.Y + Reach)
+			{
+				continue;
+			}
+			int Own = 0, Shared = 0;
+			for (int I = 0; I < 16; ++I)
+			{
+				for (int J = 0; J < 16; ++J)
+				{
+					const double X = Mix(House.Low.X, House.High.X, (I + 0.5) / 16.0), Y = Mix(House.Low.Y, House.High.Y, (J + 0.5) / 16.0);
+					if (House.Contains(X, Y))
+					{
+						++Own;
+						Shared += Model.Contains(Input.X + X * S, Input.Y + Y * S) ? 1 : 0;
+					}
+				}
+			}
+			if (Shared * 5 > Own)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 
 	/** Part of a wall below one height, that modules can fill. */
 	struct FRun

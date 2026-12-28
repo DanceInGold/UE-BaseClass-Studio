@@ -1530,14 +1530,14 @@ static FAutoConsoleCommandWithWorldAndArgs TownsTemplateCommand(TEXT("bcs.Towns.
 		ForTowns(Args, 0, World, [](UBcsLivingTowns& System) { System.WriteTemplate(); });
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the house in the middle of the screen: <path of the static mesh, - for none> [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
+static FAutoConsoleCommandWithWorldAndArgs TownsReplaceCommand(TEXT("bcs.Towns.Replace"), TEXT("Puts an own model in the place of the house in the middle of the screen: [path of the static mesh, - for none. Without: the mesh selected in the Content Browser, or a template for Blender] [degrees, auto = along the longest wall] [scale]. In the editor it is saved below /Game/BuildingKits/Houses. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		ForTowns(Args, 3, World, [&Args](UBcsLivingTowns& System)
 		{
 			if (Args.Num() == 0)
 			{
-				UE_LOG(LogBcsLivingWorld, Warning, TEXT("Which model? bcs.Towns.Replace /Game/Folder/SM_House"));
+				System.EditHouseAhead();
 				return;
 			}
 			System.ReplaceHouseAhead(Args[0], Args.Num() > 1 && Args[1] != TEXT("auto") ? FCString::Atod(*Args[1]) : -1.0e9, Args.Num() > 2 ? FCString::Atod(*Args[2]) : 1.0);

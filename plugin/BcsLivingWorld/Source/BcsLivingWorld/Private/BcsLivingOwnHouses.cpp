@@ -4,6 +4,7 @@
 #include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -492,6 +493,22 @@ bool UBcsLivingTowns::FindHouseBeside(const FVector& Start, const FVector& Direc
 
 // For the console
 
+#if WITH_EDITOR
+TFunction<bool(FVector&, FRotator&)> UBcsLivingTowns::GetFreeCamera;
+TFunction<UStaticMesh*()> UBcsLivingTowns::GetSelectedMesh;
+#endif
+
+#if !UE_BUILD_SHIPPING
+/** The log is easily overlooked, so the answer is also written on the screen. A new one takes the place of the last. */
+static void ShowHouseAnswer(const FString& Text, bool bGood)
+{
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(7345101, 15.f, bGood ? FColor(150, 235, 160) : FColor(255, 190, 90), Text);
+	}
+}
+#endif
+
 bool UBcsLivingTowns::LogHouseAhead(FBcsRealHouse& OutHouse) const
 {
 #if !UE_BUILD_SHIPPING
@@ -501,15 +518,26 @@ bool UBcsLivingTowns::LogHouseAhead(FBcsRealHouse& OutHouse) const
 	{
 		Player->GetPlayerViewPoint(Eye, Look);
 	}
+#if WITH_EDITOR
+	FVector FreeEye = FVector::ZeroVector;
+	FRotator FreeLook = FRotator::ZeroRotator;
+	if (GetFreeCamera && GetFreeCamera(FreeEye, FreeLook))
+	{
+		Eye = FreeEye;
+		Look = FreeLook;
+	}
+#endif
 	if (!FindRealHouseAhead(Eye, Look.Vector(), 300000.0, OutHouse) && !FindHouseBeside(Eye, Look.Vector(), 300000.0, OutHouse))
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("No house in the middle of the screen within 3 km."));
+		ShowHouseAnswer(TEXT("Kein Haus in der Bildmitte (bis 3 km). Die Kamera genau auf ein Haus richten."), false);
 		return false;
 	}
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s%s%s: %s, %.0f x %.0f m, %.1f m high, %d floors, front to %.0f degrees, %s"), *OutHouse.Building.ToString(), OutHouse.Name.IsEmpty() ? TEXT("") : TEXT(" "), *OutHouse.Name, *OutHouse.Kind, OutHouse.Size.X / 100.0, OutHouse.Size.Y / 100.0, OutHouse.Size.Z / 100.0, OutHouse.Floors, OutHouse.Yaw,
 		OutHouse.bReplaced ? TEXT("own model") : OutHouse.Kit != NAME_None ? *(TEXT("kit ") + OutHouse.Kit.ToString()) : TEXT("built-in parts"));
 	DrawDebugBox(GetWorld(), OutHouse.Location + FVector(0.0, 0.0, OutHouse.Size.Z * 0.5), OutHouse.Size * 0.5, FQuat::Identity, FColor(255, 190, 60), false, 15.f, 0, 25.f);
 	DrawDebugString(GetWorld(), OutHouse.Location + FVector(0.0, 0.0, OutHouse.Size.Z + 500.0), OutHouse.Name.IsEmpty() ? OutHouse.Building.ToString() : OutHouse.Name, nullptr, FColor::White, 15.f);
+	ShowHouseAnswer(FString::Printf(TEXT("%s %s: %.0f x %.0f m, %.0f m hoch%s"), *OutHouse.Building.ToString(), *OutHouse.Name, OutHouse.Size.X / 100.0, OutHouse.Size.Y / 100.0, OutHouse.Size.Z / 100.0, OutHouse.bReplaced ? TEXT(", eigenes Modell") : TEXT("")), true);
 	return true;
 #else
 	return false;
@@ -603,20 +631,21 @@ FString UBcsLivingTowns::DescribeShape(const FBcsRealHouse& House) const
 	return FString();
 }
 
-void UBcsLivingTowns::WriteTemplate() const
+bool UBcsLivingTowns::WriteTemplate() const
 {
 #if !UE_BUILD_SHIPPING
 	FBcsRealHouse House;
 	if (!LogHouseAhead(House))
 	{
-		return;
+		return false;
 	}
 	const FString Building = House.Building.ToString();
 	const FString Shape = DescribeShape(House);
 	if (Shape.IsEmpty())
 	{
 		UE_LOG(LogBcsLivingWorld, Warning, TEXT("The shape of %s is not known yet. Try again in a moment."), *Building);
-		return;
+		ShowHouseAnswer(TEXT("Dieses Haus wird gerade noch geplant. Bitte gleich noch einmal."), false);
+		return false;
 	}
 	double Latitude = 0.0;
 	double Longitude = 0.0;
@@ -627,10 +656,29 @@ void UBcsLivingTowns::WriteTemplate() const
 	if (FFileHelper::SaveStringToFile(Text, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("Template for Blender: %s"), *File);
+		ShowHouseAnswer(FString::Printf(TEXT("Vorlage fertig: %s\nIn Blender: Taste N, Reiter BCS, Echtes Haus ersetzen, dieses Haus w\u00e4hlen, Vorlage laden."), *Building), true);
+		return true;
 	}
-	else
+	UE_LOG(LogBcsLivingWorld, Warning, TEXT("Cannot write %s"), *File);
+	ShowHouseAnswer(FString::Printf(TEXT("Die Vorlage l\u00e4sst sich nicht schreiben: %s"), *File), false);
+#endif
+	return false;
+}
+
+void UBcsLivingTowns::EditHouseAhead()
+{
+#if !UE_BUILD_SHIPPING
+#if WITH_EDITOR
+	const UStaticMesh* Selected = GetSelectedMesh ? GetSelectedMesh() : nullptr;
+	if (Selected)
 	{
-		UE_LOG(LogBcsLivingWorld, Warning, TEXT("Cannot write %s"), *File);
+		ReplaceHouseAhead(Selected->GetPathName(), -1.0e9, 1.0);
+		return;
+	}
+#endif
+	if (WriteTemplate())
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("For a finished model: select it in the Content Browser and call bcs.Towns.Replace once more, or bcs.Towns.Replace /Game/Folder/SM_House"));
 	}
 #endif
 }
@@ -652,6 +700,7 @@ void UBcsLivingTowns::ReplaceHouseAhead(const FString& MeshPath, double Yaw, dou
 		if (!House.Mesh)
 		{
 			UE_LOG(LogBcsLivingWorld, Warning, TEXT("There is no static mesh %s. Right click in the Content Browser, Copy Reference gives the path."), *Path);
+			ShowHouseAnswer(FString::Printf(TEXT("Kein Static Mesh unter %s. Im Content Browser: Rechtsklick auf das Modell, Copy Reference."), *Path), false);
 			return;
 		}
 		const FVector Size = House.Mesh->GetBounds().BoxExtent;
@@ -661,6 +710,7 @@ void UBcsLivingTowns::ReplaceHouseAhead(const FString& MeshPath, double Yaw, dou
 	}
 	SetOwnHouse(Found.Building, House);
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s is replaced by %s."), *Found.Building.ToString(), House.Mesh ? *House.Mesh->GetName() : TEXT("nothing"));
+	ShowHouseAnswer(FString::Printf(TEXT("%s wird ersetzt durch: %s. In ein paar Sekunden steht es da, bcs.Towns.Restore holt das alte Haus zur\u00fcck."), *Found.Building.ToString(), House.Mesh ? *House.Mesh->GetName() : TEXT("nichts")), true);
 #if WITH_EDITOR
 	const FString PackageName = TEXT("/Game/BuildingKits/Houses/") + Found.Building.ToString();
 	UBcsOwnBuilding* Asset = LoadObject<UBcsOwnBuilding>(nullptr, *(PackageName + TEXT(".") + Found.Building.ToString()), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -704,10 +754,12 @@ void UBcsLivingTowns::RestoreHouseAhead()
 	if (!Found.bReplaced)
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("It is still the usual house."));
+		ShowHouseAnswer(TEXT("Hier steht noch das normale Haus."), true);
 		return;
 	}
 	const bool bAsset = OwnBuildings.ContainsByPredicate([&Found](const TObjectPtr<UBcsOwnBuilding>& Asset) { return Asset && Asset->Building == Found.Building; });
 	RemoveOwnHouse(Found.Building);
 	UE_LOG(LogBcsLivingWorld, Display, TEXT("The usual house comes back.%s"), bAsset ? *(TEXT(" For good only without /Game/BuildingKits/Houses/") + Found.Building.ToString() + TEXT(", delete it in the Content Browser.")) : TEXT(""));
+	ShowHouseAnswer(bAsset ? FString::Printf(TEXT("Das alte Haus kommt zur\u00fcck. Damit es so bleibt, im Content Browser l\u00f6schen: /Game/BuildingKits/Houses/%s"), *Found.Building.ToString()) : FString(TEXT("Das alte Haus kommt zur\u00fcck.")), true);
 #endif
 }

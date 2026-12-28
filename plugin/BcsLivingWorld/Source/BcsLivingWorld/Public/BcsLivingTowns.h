@@ -471,7 +471,15 @@ public:
 	void LogCities() const;
 	/** For bcs.Towns.Which, Template, Replace and Restore: the house before the camera. */
 	bool LogHouseAhead(FBcsRealHouse& OutHouse) const;
-	void WriteTemplate() const;
+	/** True: the template is written. */
+	bool WriteTemplate() const;
+	/** For bcs.Towns.Replace without a model: the one that is selected in the Content Browser, otherwise the template for Blender. */
+	void EditHouseAhead();
+#if WITH_EDITOR
+	/** Set by the editor module: the free camera after F8 (false: there is none), and the static mesh selected in the Content Browser. */
+	static TFunction<bool(FVector&, FRotator&)> GetFreeCamera;
+	static TFunction<UStaticMesh*()> GetSelectedMesh;
+#endif
 	void ReplaceHouseAhead(const FString& MeshPath, double Yaw, double Scale);
 	void RestoreHouseAhead();
 	/** For bcs.Towns.House: on the first land before the camera. */
@@ -544,8 +552,10 @@ private:
 	/** The switches the cities were built with. */
 	int32 SeenCities = 0;
 	uint64 LastCity = 0;
-	/** Ground of single real houses and own models, in cells of FTownPlan. */
+	/** Ground of single real houses and their own models, in cells of FTownPlan. */
 	TSharedPtr<std::unordered_set<uint64>> SingleGround;
+	/** Ground of own models in made up cities. There they may touch their neighbours. */
+	TSharedPtr<std::vector<BcsLiving::FModelGround>> ModelGround;
 	bool bSinglesFound = false;
 	/** The values the tiles were built with. */
 	double SeenRealHeight = 1.0;

@@ -170,9 +170,13 @@ TFunction<bool(double, double)> UBcsLivingTowns::GetCityArea() const
 			Place.Offset = City->Offset;
 		}
 	}
-	return [Places, Single = SingleGround](double X, double Y)
+	return [Places, Single = SingleGround, Models = ModelGround](double X, double Y)
 	{
 		if (Single.IsValid() && Single->count(BcsLiving::FTownPlan::Cell(X, Y)) > 0)
+		{
+			return true;
+		}
+		if (Models.IsValid() && std::any_of(Models->begin(), Models->end(), [X, Y](const BcsLiving::FModelGround& Model) { return Model.Contains(X, Y); }))
 		{
 			return true;
 		}
@@ -453,6 +457,19 @@ TSharedPtr<BcsLiving::FRealInput> UBcsLivingTowns::MakeCityInput(const FBcsCityT
 		}
 		return false;
 	};
+	if (Input->bMade && ModelGround.IsValid())
+	{
+		const double Size = Tile.City->File.TileSize * Tile.City->Stretch;
+		const FVector Middle = Tile.Corner + FVector(Size, Size, 0.0) * 0.5;
+		for (const BcsLiving::FModelGround& Model : *ModelGround)
+		{
+			// A block belongs to the tile of its middle and reaches over the edge
+			if (FVector2D::Distance(FVector2D(Model.X, Model.Y), FVector2D(Middle.X, Middle.Y)) < Size + Model.HalfX + Model.HalfY)
+			{
+				Input->Models.push_back(Model);
+			}
+		}
+	}
 	for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
 	{
 		if (Kit && Kit->FitsTown(Tile.City->Name))
