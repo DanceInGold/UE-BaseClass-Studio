@@ -7,10 +7,13 @@ import { writeMeshes } from '../living-world/mesh.mjs';
 
 /** Namen der Bausätze: so heißen sie im Spiel, wenn sie geändert zurückkommen. Nur Buchstaben, Ziffern und _. */
 const NAMES = { North: 'Nordeuropa', British: 'England', Med: 'Mittelmeer', Nordic: 'Skandinavien', Asia: 'Ostasien', Orient: 'Orient', Tropic: 'Tropen', America: 'Amerika', Modern: 'Modern' };
+/** Dazu die Teile, die in jeder Region gleich sind, mit der Gebäudeart, für die sie stehen. */
+const SETS = { Works: ['Fabrik', 'Factory'], Hall: ['Halle', 'Hall'], Flats: ['Wohnblock', 'Flats'] };
 
 export function builtinKits() {
   const all = buildings();
-  return Object.entries(NAMES).flatMap(([region, name]) => {
+  return [...Object.entries(NAMES), ...Object.entries(SETS)].flatMap(([region, known]) => {
+    const [name, kind] = [known].flat();
     const prefix = `SM_LW_${region}_`;
     const parts = all.filter((part) => part.name.startsWith(prefix)).map((part) => ({ ...part, name: `${part.name.slice(prefix.length)}_A` }));
     // Eigene Bausätze lesen die Nähte aus der Liste der Abschnitte, hier gibt es je Teil nur einen
@@ -23,7 +26,7 @@ export function builtinKits() {
     size.writeUInt32LE(text.length);
     const kit = {
       format: 1, name, width: 300, height: STYLE_HEIGHT[region], flat: STYLE_FLAT[region], share: 1, wide: [2, 5], deep: [2, 4], floors: [1, 12],
-      regions: [region], kinds: [], towns: [], modules: parts.map((part) => part.name), materials: [],
+      regions: kind ? [] : [region], kinds: kind ? [kind] : [], towns: [], modules: parts.map((part) => part.name), materials: [],
     };
     return [
       { path: `builtin/${region}/kit.json`, content: `${JSON.stringify(kit, null, 1)}\n` },

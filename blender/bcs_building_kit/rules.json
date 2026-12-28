@@ -34,7 +34,10 @@
   "kinds": [
     { "id": "Home", "label": "Wohnhaus" },
     { "id": "Shop", "label": "Geschäftshaus" },
-    { "id": "Warehouse", "label": "Speicher am Hafen" }
+    { "id": "Warehouse", "label": "Speicher am Hafen" },
+    { "id": "Flats", "label": "Wohnblock" },
+    { "id": "Factory", "label": "Fabrik", "chosen": true },
+    { "id": "Hall", "label": "Halle", "chosen": true }
   ],
   "surfaces": [
     { "id": "plaster", "label": "Putz", "kind": 0, "color": [0.76, 0.70, 0.58] },

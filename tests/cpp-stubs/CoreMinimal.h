@@ -68,6 +68,8 @@ public:
 	const TCHAR* operator*() const { return u""; }
 	bool IsEmpty() const { return true; }
 	int32 Len() const { return 0; }
+	TCHAR operator[](int32) const { return 0; }
+	FString& AppendChar(TCHAR) { return *this; }
 	bool Contains(const FString&) const { return false; }
 	template <typename... Args>
 	static FString Printf(const TCHAR*, Args...) { return FString(); }
@@ -220,6 +222,7 @@ struct FRotator
 	static double NormalizeAxis(double A) { return A; }
 	static double ClampAxis(double A) { return A; }
 	FVector UnrotateVector(const FVector& V) const { return V; }
+	FVector RotateVector(const FVector& V) const { return V; }
 	FQuat Quaternion() const;
 	FVector Vector() const { return FVector(); }
 	bool operator!=(const FRotator&) const { return false; }
@@ -294,6 +297,9 @@ struct FBox
 	FBox(const FVector&, const FVector&) {}
 	FVector GetSize() const { return FVector(); }
 	FBox& operator+=(const FBox&) { return *this; }
+	FBox& operator+=(const FVector&) { return *this; }
+	FBox TransformBy(const FTransform&) const { return *this; }
+	FBox ShiftBy(const FVector&) const { return *this; }
 	FVector GetCenter() const { return FVector(); }
 	FVector GetExtent() const { return FVector(); }
 	bool IsInsideOrOn(const FVector& In) const { return false; }
@@ -427,6 +433,7 @@ struct FMath
 	static float Cos(float A) { return std::cos(A); }
 	static double Cos(double A) { return std::cos(A); }
 	static double Sin(double A) { return std::sin(A); }
+	static double Acos(double) { return 0; }
 	static double Atan2(double Y, double X) { return std::atan2(Y, X); }
 	static double Atan(double A) { return std::atan(A); }
 	static double Loge(double A) { return std::log(A); }

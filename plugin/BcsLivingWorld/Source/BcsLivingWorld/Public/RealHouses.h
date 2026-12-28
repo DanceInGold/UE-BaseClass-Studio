@@ -42,13 +42,37 @@ inline const char* RealKindName(ERealKind Kind)
 	return Names[std::clamp(static_cast<int>(Kind), 0, static_cast<int>(ERealKind::Count) - 1)];
 }
 
-/** Outer: windows and modules. Inner: step between two roofs of one house. Party: another house stands there. */
+/** Outer: windows and modules. Inner: step between two roofs of one house. Party: another house stands there. Glass: the upright side of a saw-tooth roof, only in made up cities. */
 enum class ERealWall : int
 {
 	Outer,
 	Inner,
-	Party
+	Party,
+	Glass
 };
+
+/** Modules that a house of a made up city is built from, SETS in scripts/living-world/buildings.mjs. */
+enum class EPartSet : int
+{
+	/** Those of the region. */
+	Style,
+	Works,
+	Hall,
+	Flats
+};
+struct FPartSet
+{
+	const char* Name;
+	double Height;
+	/** Surface of its walls, the same number as in buildings.mjs. */
+	int Wall;
+	EHouseKind Kind;
+};
+inline const FPartSet& PartSet(EPartSet Set)
+{
+	static const FPartSet Sets[] = { { "", 0.0, 0, EHouseKind::Home }, { "Works", 500.0, 1, EHouseKind::Factory }, { "Hall", 450.0, 9, EHouseKind::Hall }, { "Flats", 290.0, 0, EHouseKind::Flats } };
+	return Sets[std::clamp(static_cast<int>(Set), 0, 3)];
+}
 
 struct FRealWall
 {
@@ -66,6 +90,11 @@ struct FRealHouse
 	/** Roof of the land register divided by 100, 10 is flat and 31 a gable. */
 	int RoofType = 10;
 	int Storeys = 0;
+	/** Only in made up cities: other modules, surfaces that differ from the usual ones (-1: the usual), and where a glass wall begins. */
+	EPartSet Set = EPartSet::Style;
+	int WallKind = -1;
+	int RoofKind = -1;
+	double GlassFrom = 0.0;
 	std::vector<FVec3> Points;
 	std::vector<FRealWall> Walls;
 	/** Three points for every triangle, seen from above from X towards Y. */
@@ -85,7 +114,7 @@ struct FRealHouse
 		{
 			const FVec3& A = Points[Wall.Top.front()];
 			const FVec3& B = Points[Wall.Top.back()];
-			if (Wall.Kind != ERealWall::Inner && (A.Y > Y) != (B.Y > Y) && X < (B.X - A.X) * (Y - A.Y) / (B.Y - A.Y) + A.X)
+			if (Wall.Kind != ERealWall::Inner && Wall.Kind != ERealWall::Glass && (A.Y > Y) != (B.Y > Y) && X < (B.X - A.X) * (Y - A.Y) / (B.Y - A.Y) + A.X)
 			{
 				bIn = !bIn;
 			}
@@ -748,6 +777,29 @@ private:
 				const int64_t Own = Number * 4096 + Index * 64 + Floor;
 				const double R = Hash01(Own, Work.Seed, 5);
 				// Balconies belong to flats
+				if (Work.Real->Set == EPartSet::Hall)
+				{
+					// Tall sheet metal: gates and doors below, a band of windows at the top of the front
+					const ESlot Hall = Floor > 0 ? (Floor == Floors - 1 && (bEntrance || R < 0.3) ? ESlot::Window : ESlot::Wall) : bEntrance && Index % 10 == std::min(Count, 10) / 2 ? ESlot::Door : bEntrance && Index % 3 == 1 ? ESlot::Shop : R < 0.06 ? ESlot::WindowB : ESlot::GroundWall;
+					if (Floor == 0)
+					{
+						PutModule(Work, ESlot::Foot, X, Y, 0.0, Yaw, 1.0, ScaleY, 1.0, Own + 1000000007);
+					}
+					PutModule(Work, Hall, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
+					continue;
+				}
+				if (Work.Real->Set == EPartSet::Works && Floor == 0 && bEntrance && Index % 6 == 1)
+				{
+					PutModule(Work, ESlot::Foot, X, Y, 0.0, Yaw, 1.0, ScaleY, 1.0, Own + 1000000007);
+					PutModule(Work, ESlot::Shop, X, Y, 0.0, Yaw, 1.0, ScaleY, ScaleZ, Own);
+					continue;
+				}
+				if (Work.Real->Set == EPartSet::Flats && Floor > 0)
+				{
+					// Balconies hang one above the other
+					PutModule(Work, R < 0.06 ? ESlot::Wall : Work.Real->Kind == ERealKind::Home && Hash01(Number * 64 + Index, Work.Seed, 9) < 0.34 ? ESlot::WindowB : ESlot::Window, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
+					continue;
+				}
 				ESlot Slot = R < 0.12 ? ESlot::Wall : R < 0.34 && Work.Real->Kind != ERealKind::Office ? ESlot::WindowB : ESlot::Window;
 				if (Floor == 0)
 				{
@@ -758,7 +810,7 @@ private:
 				}
 				PutModule(Work, Slot, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
 			}
-			if (Run.bLevel && Work.RoofKind == 11.f && (Work.Kit ? Work.Kit->Has(ESlot::Edge) : StyleIsFlat(StyleOf(Work))))
+			if (Run.bLevel && Work.RoofKind == 11.f && (Work.Kit ? Work.Kit->Has(ESlot::Edge) : Work.Real->Set != EPartSet::Style || StyleIsFlat(StyleOf(Work))))
 			{
 				PutModule(Work, ESlot::Edge, X, Y, Run.Eaves, Yaw, 1.0, ScaleY, 1.0, Number * 4096 + Index * 64 + 63);
 			}
@@ -966,7 +1018,7 @@ private:
 		const int PlainFloors = std::max(1, static_cast<int>(std::lround(Highest / 300.0)));
 		if (bLiving)
 		{
-			const EHouseKind Use = Real.Kind == ERealKind::Warehouse ? EHouseKind::Warehouse : Real.Kind == ERealKind::Home ? EHouseKind::Home : EHouseKind::Shop;
+			const EHouseKind Use = Real.Set != EPartSet::Style ? PartSet(Real.Set).Kind : Real.Kind == ERealKind::Warehouse ? EHouseKind::Warehouse : Real.Kind == ERealKind::Home ? EHouseKind::Home : EHouseKind::Shop;
 			Placed.Kit = PickKit(Input.Kits, Style, Use, Random(4));
 			if (Placed.Kit >= 0)
 			{
@@ -980,15 +1032,15 @@ private:
 			}
 		}
 		Work.Kit = Placed.Kit >= 0 ? &Input.Kits[static_cast<size_t>(Placed.Kit)] : nullptr;
-		Work.Prefix = Work.Kit ? "Kit/" + Work.Kit->Name + "/" : std::string("SM_LW_") + StyleName(Style) + "_";
+		Work.Prefix = Work.Kit ? "Kit/" + Work.Kit->Name + "/" : std::string("SM_LW_") + (Real.Set != EPartSet::Style ? PartSet(Real.Set).Name : StyleName(Style)) + "_";
 		Work.ModuleWidth = Work.Kit ? Work.Kit->Width : 300.0;
-		Work.FloorHeight = Work.Kit ? Work.Kit->Height : StyleHeight(Style);
+		Work.FloorHeight = Work.Kit ? Work.Kit->Height : Real.Set != EPartSet::Style ? PartSet(Real.Set).Height : StyleHeight(Style);
 		// Glass towers and everything without floors stay as they are
 		Work.bModules = bLiving && PlainFloors <= 16;
-		Work.Facade = !bLiving ? 0.f : bModern || Work.Real->Kind == ERealKind::Warehouse ? FacadeWide : FacadeNarrow;
+		Work.Facade = !bLiving || Real.Set == EPartSet::Hall ? 0.f : bModern || Real.Set != EPartSet::Style || Work.Real->Kind == ERealKind::Warehouse ? FacadeWide : FacadeNarrow;
 		// The same as on the modules of this style, or a house would change its wall as you come nearer: STYLES in scripts/living-world/buildings.mjs
 		static const float StyleWalls[] = { 26.f, 26.f, 0.f, 3.f, 0.f, 0.f, 3.f, 3.f, 10.f };
-		Work.WallKind = StyleWalls[std::max(0, std::min(Style, 8))];
+		Work.WallKind = Real.Set != EPartSet::Style ? static_cast<float>(PartSet(Real.Set).Wall) : StyleWalls[std::max(0, std::min(Style, 8))];
 		Work.RoofKind = !bPitched ? 11.f : Real.Kind == ERealKind::Church ? 24.f : Real.Kind == ERealKind::Warehouse || Real.Kind == ERealKind::Tower ? 9.f : Random(5) < 0.7 ? 7.f : 8.f;
 		if (Work.Kit)
 		{
@@ -1009,6 +1061,8 @@ private:
 			// Green copper
 			Work.Data[0] *= 0.45f;
 		}
+		Work.WallKind = Real.WallKind >= 0 && !Work.Kit ? static_cast<float>(Real.WallKind) : Work.WallKind;
+		Work.RoofKind = Real.RoofKind >= 0 && !Work.Kit ? static_cast<float>(Real.RoofKind) : Work.RoofKind;
 		Placed.bModules = Work.bModules;
 		Placed.Floors = std::max(1, static_cast<int>(std::lround(Highest / Work.FloorHeight)));
 
@@ -1025,6 +1079,11 @@ private:
 			for (size_t Piece = 0; Piece < Runs[At].size(); ++Piece)
 			{
 				const FRun& Run = Runs[At][Piece];
+				if (Wall.Kind == ERealWall::Glass)
+				{
+					AddWall(Plan.Shell, Work, Wall.Top, Run.First, Run.Last, Real.GlassFrom * Input.Height, 15.0, nullptr);
+					continue;
+				}
 				const bool bOuter = Wall.Kind == ERealWall::Outer;
 				const bool bFits = bOuter && TakesModules(Work, Run);
 				if (!(bFits && bDetail))

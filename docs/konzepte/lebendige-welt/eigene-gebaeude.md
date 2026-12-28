@@ -57,7 +57,7 @@ Im 3D-Fenster von Blender die Taste **N** drücken, dann den Reiter **BCS** öff
 
 | | Wo | Was zu tun ist |
 |---|---|---|
-| 1 | Reiter **BCS**, Liste ganz oben | Einen Bausatz wählen: deine eigenen aus dem Projekt oder *Eingebaut: Nordeuropa* bis *Modern* |
+| 1 | Reiter **BCS**, Liste ganz oben | Einen Bausatz wählen: deine eigenen aus dem Projekt oder *Eingebaut: Nordeuropa* bis *Modern*, dazu *Fabrik*, *Halle* und *Wohnblock* |
 | 2 | Ordner-Knopf daneben | **Bausatz öffnen**. Alle Module stehen in einer Reihe, ein Haus daraus dahinter |
 | 3 | Module | Ändern wie gewohnt. Oberflächen, Region und Größen sind schon eingestellt |
 | 4 | **Ans Spiel übergeben** | Der geänderte Bausatz steht dann statt der eingebauten Teile dieser Region |
@@ -119,7 +119,7 @@ Gemessen in Hamburg mit 1.364 Häusern aus dem Bausatz, vor den großen Städten
 | Einstellung | Wirkung |
 |---|---|
 | Regionen | Die [neun Baustile](orte-und-haefen.md#neun-baustile). Keine ausgewählt heißt alle |
-| Gebäudearten | Wohnhaus, Geschäftshaus in den ersten Reihen, Speicher am Hafen |
+| Gebäudearten | Wohnhaus, Geschäftshaus, Speicher am Hafen, Wohnblock, Fabrik, Halle. Fabrik und Halle nur, wenn du sie ankreuzt |
 | Nur in diesen Orten | Zum Beispiel `Hamburg`. Mehrere mit Komma |
 | Anteil | Wie viele der passenden Häuser daraus gebaut werden. 0 schaltet den Bausatz ab |
 | Module breit und tief, Stockwerke | Kleinste und größte Häuser |
@@ -139,7 +139,7 @@ Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen 
 | Befehl | Zeigt |
 |---|---|
 | `bcs.Towns.Kits` | Liest alle Bausätze neu und nennt Module, Größen und Probleme, wie `LogKit()` am Bausatz |
-| `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-2]` | Ein Probehaus vor der Kamera, `-` nimmt die eingebauten Teile. Ohne Angaben verschwindet es |
+| `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-5]` | Ein Probehaus vor der Kamera, `-` nimmt die eingebauten Teile. Art in der Reihenfolge der [Gebäudearten](#wo-der-bausatz-steht). Ohne Angaben verschwindet es |
 
 ## Wenn etwas nicht klappt
 

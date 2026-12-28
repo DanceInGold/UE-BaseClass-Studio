@@ -245,6 +245,43 @@ const STYLES = {
   },
 };
 
+/** Teile für Bauten, die in jeder Region gleich aussehen: EPartSet in RealHouses.h. */
+const SETS = {
+  Works: {
+    h: 500, wall: KIND.brick, trim: KIND.stone, flat: true, base: 70, parapet: 85, cornice: 12, corner: 'none', doorHeight: 262, piers: true,
+    window: { at: [-108, 108, 112, 424], bars: [5, 6], steel: true }, windowB: { at: [-92, 92, 112, 440], bars: [3, 6], arch: true, steel: true }, shop: 'gate', top: 'plant',
+  },
+  Hall: {
+    h: 450, wall: KIND.metal, trim: KIND.metal, flat: true, base: 60, baseKind: KIND.concrete, parapet: 40, corner: 'none', doorHeight: 225,
+    window: { at: [-140, 140, 300, 398], bars: [3, 0] }, windowB: { at: [-140, 140, 96, 398], bars: [3, 2] }, shop: 'roller', top: 'vents',
+  },
+  Flats: {
+    h: 290, wall: KIND.plaster, trim: KIND.white, flat: true, base: 40, baseKind: KIND.concrete, parapet: 45, corner: 'none', doorHeight: 226,
+    window: { at: [-88, 88, 82, 232], bars: [1, 0] }, windowB: { at: [-104, 104, 8, 236], bars: [2, 0], balcony: 'solid' }, top: 'vents',
+  },
+};
+
+/** Tor einer Werkstatt aus Holz oder Rolltor einer Halle. */
+function gatePanel(s) {
+  const mesh = new Mesh();
+  const roller = s.shop === 'roller';
+  const hole = roller ? [-128, 128, 0, 392] : [-118, 118, 0, 360];
+  wall(mesh, s.h, s.wall, { at: hole }, { recess: 24 });
+  const [y0, y1, z0, z1] = hole;
+  mesh.quad([[-20, y0, z0], [-20, y1, z0], [-20, y1, z1], [-20, y0, z1]], { kind: roller ? KIND.shutter : KIND.planks, normal: [1, 0, 0], uv: [[0, 0], [(y1 - y0) / 100, 0], [(y1 - y0) / 100, (z1 - z0) / 100], [0, (z1 - z0) / 100]] });
+  surround(mesh, hole, 12, 6, roller ? KIND.metal : s.trim, { sill: false });
+  if (roller) for (const y of [y0 - 14, y1 + 2]) mesh.box([6, y, 0], [22, y + 12, 95], { kind: KIND.redwhite });
+  else for (const y of [-3, -112, 106]) mesh.box([-20, y, z0], [-15, y + 6, z1], { kind: KIND.beam, skip: '-x' });
+  if (s.piers) piers(mesh, s);
+  return mesh;
+}
+
+/** Vorlagen und Gesims an gemauerten Fabriken. */
+function piers(mesh, s) {
+  for (const y of [-HALF, HALF - 17]) mesh.box([0, y, 0], [13, y + 17, s.h], { kind: s.wall, skip: '-x' });
+  mesh.box([0, -HALF, s.h - 34], [9, HALF, s.h - 12], { kind: s.wall, skip: '-x' });
+}
+
 function windowPanel(s, w) {
   const mesh = new Mesh();
   if (w.bay) {
@@ -277,12 +314,13 @@ function windowPanel(s, w) {
   }
   wall(mesh, s.h, s.wall, { at: w.at, arch: w.arch }, { base: w.at[2] > 40 ? 0 : 0 });
   const zone = w.arch ? [w.at[0], w.at[1], w.at[2], w.at[3]] : w.at;
-  glazing(mesh, zone, { bars: w.bars, kind: w.paper ? KIND.paper : KIND.glass, frameKind: w.paper ? KIND.beam : s.trim === KIND.stone ? KIND.shutter : s.trim, frame: w.paper ? 7 : 6, bar: w.paper ? 3 : 3.5 });
+  glazing(mesh, zone, { bars: w.bars, kind: w.paper ? KIND.paper : KIND.glass, frameKind: w.steel ? KIND.beam : w.paper ? KIND.beam : s.trim === KIND.stone ? KIND.shutter : s.trim, frame: w.paper ? 7 : 6, bar: w.paper ? 3 : 3.5 });
   if (w.surround) surround(mesh, w.at, w.surround, 4, s.trim);
   else if (!w.arch) surround(mesh, w.at, 6, 3, s.wall === KIND.mixed ? KIND.white : s.trim, { sides: false });
   if (w.shutters) shutters(mesh, w.at);
   if (w.balcony) balcony(mesh, 236, 0, w.balcony === 'solid' ? { deep: 130, solid: true } : s.wall === KIND.planks ? { kind: KIND.beam, rail: KIND.white, deep: 120 } : {});
   if (s.timber) timber(mesh, s, w.at);
+  if (s.piers) piers(mesh, s);
   return mesh;
 }
 
@@ -342,6 +380,9 @@ function top(s) {
       for (const y of [-62, -14, 34]) slot.box([95, y, 120], [97, y + 28, 300], { kind: KIND.dark ?? KIND.beam, skip: '-x' });
       mesh.put(slot, [0, 0, 0], (a * Math.PI) / 2);
     }
+  } else if (s.top === 'vents') {
+    mesh.box([-110, -70, 0], [60, 70, 105], { kind: KIND.metal });
+    for (const y of [-40, 40]) { const pipe = new Mesh(); pipe.revolve([[22, 0], [22, 70], [34, 74], [34, 92], [0, 104]], { sides: 10, kind: KIND.metal }); mesh.put(pipe, [120, y, 0]); }
   } else if (s.top === 'plant') {
     mesh.box([-150, -110, 0], [150, 110, 210], { kind: KIND.concrete }); mesh.box([-60, 125, 0], [40, 235, 120], { kind: KIND.metal }); mesh.box([70, 130, 0], [160, 220, 95], { kind: KIND.metal });
     mesh.tube([[100, -60, 210], [100, -60, 560]], [4, 1.5], { sides: 5, kind: KIND.redwhite });
@@ -480,18 +521,20 @@ function landmarks() {
   return list;
 }
 
+const PARTS = { ...STYLES, ...SETS };
+
 export function buildings() {
   const list = [];
-  for (const [name, s] of Object.entries(STYLES)) {
+  for (const [name, s] of Object.entries(PARTS)) {
     const put = (part, mesh) => list.push({ name: `SM_LW_${name}_${part}`, mesh, material: 'Building' });
-    const plain = new Mesh(); wall(plain, s.h, s.wall, null, { base: 0 }); if (s.timber) timber(plain, s); put('Wall', plain);
+    const plain = new Mesh(); wall(plain, s.h, s.wall, null, { base: 0 }); if (s.timber) timber(plain, s); if (s.piers) piers(plain, s); put('Wall', plain);
     put('Window', windowPanel(s, s.window));
     put('WindowB', windowPanel(s, s.windowB));
-    const d = new Mesh(); door(d, s.h, s); if (s.timber) timber(d, s); put('Door', d);
-    put('Shop', s.shop ? shopPanel(s) : windowPanel(s, s.window));
+    const d = new Mesh(); door(d, s.h, s); if (s.timber) timber(d, s); if (s.piers) piers(d, s); put('Door', d);
+    put('Shop', s.shop === 'gate' || s.shop === 'roller' ? gatePanel(s) : s.shop ? shopPanel(s) : windowPanel(s, s.window));
     put('Corner', corner(s));
     // Sockel unter dem Haus, gleicht Hänge aus
-    const foot = new Mesh(); foot.box([-25, -HALF, -900], [6, HALF, 0], { kind: KIND.base, skip: '-x-y+y-z' }); put('Foot', foot);
+    const foot = new Mesh(); foot.box([-25, -HALF, -900], [6, HALF, 0], { kind: s.baseKind ?? KIND.base, skip: '-x-y+y-z' }); put('Foot', foot);
     if (s.flat) { put('Flat', flat(s)); put('Edge', edge(s)); } else for (const m of [2, 3, 4]) { put(`Roof${m}`, roof(s, m)); put(`RoofEnd${m}`, roofEnd(s, m)); }
     put('Top', top(s));
   }
@@ -500,6 +543,6 @@ export function buildings() {
 }
 
 /** Für Vorschau und Tests: ein Haus aus Teilen, so wie das Spiel es zusammensetzt (FBcsTownPlanner::AddHouse). */
-export const STYLE_HEIGHT = Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.h]));
-export const STYLE_FLAT = Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, !!s.flat]));
-export const STYLE_WALL = Object.fromEntries(Object.entries(STYLES).map(([name, s]) => [name, s.wall]));
+export const STYLE_HEIGHT = Object.fromEntries(Object.entries(PARTS).map(([k, s]) => [k, s.h]));
+export const STYLE_FLAT = Object.fromEntries(Object.entries(PARTS).map(([k, s]) => [k, !!s.flat]));
+export const STYLE_WALL = Object.fromEntries(Object.entries(PARTS).map(([name, s]) => [name, s.wall]));

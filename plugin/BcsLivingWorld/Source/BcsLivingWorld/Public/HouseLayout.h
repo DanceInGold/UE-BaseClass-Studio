@@ -48,6 +48,10 @@ enum class EHouseKind : int
 	Home,
 	Shop,
 	Warehouse,
+	Flats,
+	/** From here on a kit is only used if it names the kind: a house in the style of its region is no factory. */
+	Factory,
+	Hall,
 	Count
 };
 
@@ -246,7 +250,8 @@ inline int PickKit(const std::vector<FKitRules>& Kits, int Style, EHouseKind Kin
 	double Sum = 0.0;
 	const auto Weight = [&](const FKitRules& Kit)
 	{
-		return (Kit.Styles >> Style & 1u) && (Kit.Kinds >> static_cast<int>(Kind) & 1u) && SizeHouse(Kit, 0.0, 0.0, 1, false, 0).Deep > 0 ? Limit(Kit.Share) : 0.0;
+		const bool bKind = Kit.Kinds == ~0u ? Kind < EHouseKind::Factory : (Kit.Kinds >> static_cast<int>(Kind) & 1u) != 0u;
+		return bKind && (Kit.Styles >> Style & 1u) && SizeHouse(Kit, 0.0, 0.0, 1, false, 0).Deep > 0 ? Limit(Kit.Share) : 0.0;
 	};
 	for (const FKitRules& Kit : Kits)
 	{

@@ -29,7 +29,10 @@ enum class EBcsBuildingKind : uint8
 {
 	Home UMETA(DisplayName="Wohnhaus"),
 	Shop UMETA(DisplayName="Geschäftshaus"),
-	Warehouse UMETA(DisplayName="Speicher am Hafen")
+	Warehouse UMETA(DisplayName="Speicher am Hafen"),
+	Flats UMETA(DisplayName="Wohnblock"),
+	Factory UMETA(DisplayName="Fabrik"),
+	Hall UMETA(DisplayName="Halle")
 };
 
 /**

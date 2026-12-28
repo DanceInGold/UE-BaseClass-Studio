@@ -437,6 +437,36 @@ int main(int ArgumentCount, char** Arguments)
 		Check(std::hypot(Part.X - 6000.0, Part.Y - 20000.0) > 13500.0, "Freie Fläche bleibt frei", std::hypot(Part.X - 6000.0, Part.Y - 20000.0));
 	}
 
+	// Ein eigenes Modell statt eines Hauses: Nur dieses Haus geht weg, alle anderen bleiben Teil für Teil gleich
+	Kept.KeepFree.clear();
+	const FTownPlan Whole = FTownPlanner(Kept, KeptGround).Build();
+	Check(static_cast<int>(Whole.Built.size()) >= Whole.Houses, "Jedes Haus eines Ortes ist zu finden", static_cast<double>(Whole.Built.size()));
+	const auto PartsAt = [](const FTownPlan& Plan, const FTownHouse& House)
+	{
+		return std::count_if(Plan.Parts.begin(), Plan.Parts.end(), [&House](const FPart& Part) { return House.Contains(Part.X, Part.Y, 1.0); });
+	};
+	for (size_t Index = 0; Index < Whole.Built.size(); Index += 9)
+	{
+		const FTownHouse& Old = Whole.Built[Index];
+		Check(Old.Last > Old.First && PartsAt(Whole, Old) > 0, "Haus hat Teile", static_cast<double>(Index));
+		Kept.Gone = { { Old.X, Old.Y, 0.0, 0.0, 0.0, 0.0, 0.0 } };
+		const FTownPlan Without = FTownPlanner(Kept, KeptGround).Build();
+		Check(Whole.Parts.size() - Without.Parts.size() == Old.Last - Old.First, "Nur die Teile dieses Hauses gehen weg", static_cast<double>(Whole.Parts.size() - Without.Parts.size()));
+		Check(Without.Built.size() == Whole.Built.size() && Without.Built[Index].bReplaced, "Ersetztes Haus bleibt zu finden", static_cast<double>(Index));
+		const size_t Next = Old.First;
+		Check(Next >= Without.Parts.size() || (Without.Parts[Next].X == Whole.Parts[Old.Last].X && Without.Parts[Next].Light == Whole.Parts[Old.Last].Light), "Die anderen Häuser bleiben gleich", static_cast<double>(Index));
+	}
+	Check(std::any_of(Whole.Built.begin(), Whole.Built.end(), [](const FTownHouse& House) { return std::string(House.Kind) == "Warehouse"; }), "Hallen am Hafen sind zu finden", 0.0);
+	{
+		// Ein großes Modell nimmt die Nachbarn in seinem Grundriss mit, und dort wächst nichts
+		const FTownHouse& Old = Whole.Built[Whole.Built.size() / 2];
+		Kept.Gone = { { Old.X, Old.Y, Old.X, Old.Y, Old.Yaw, 2500.0, 2500.0 } };
+		const FTownPlan Big = FTownPlanner(Kept, KeptGround).Build();
+		Check(Big.Built.size() < Whole.Built.size(), "Häuser unter dem Modell gehen weg", static_cast<double>(Big.Built.size()));
+		Check(Big.Taken.count(FTownPlan::Cell(Old.X + 1500.0, Old.Y)) == 1, "Unter dem Modell wächst nichts", 0.0);
+	}
+	Kept.Gone.clear();
+
 	// Wald: ohne Waldanteil kein Baum, mit mehr davon mehr, und die Größe ändert nur die Größe
 	FScatterInput Woods;
 	for (const double X : { 0.0, 60000.0 })

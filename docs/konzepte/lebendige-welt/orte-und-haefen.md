@@ -96,10 +96,26 @@ flowchart LR
 |---|---|
 | Zentrum | Dichte, hohe Blöcke, je nach Stil Hochhäuser ab 700.000 Einwohnern |
 | Geschlossen | Blockrand mit Hof, in Nordeuropa, England und am Mittelmeer |
-| Offen, Zeilen | Einzelne Häuser und lange Riegel mit Abstand |
-| Gärten | Kleine Häuser am Rand |
-| Hallen | Flache große Gebäude |
+| Offen | Einzelne Häuser mit Abstand, dazwischen Schulen und Märkte |
+| Wohnen | Punkthäuser, Wohnhöfe, Terrassenhäuser, Zeilen, einzelne Hochhäuser |
+| Gärten | Einfamilienhäuser, Winkelhäuser, Bungalows, Doppelhäuser, Villen, Garagen |
+| Speicher | Alte Speicherreihen am Wasser, jeder mit eigenem Giebel |
+| Werke | Fabriken, siehe unten. Meist am Wasser, einige am Stadtrand |
 | Park | Frei, dort wächst Wald |
+
+**Werke:** Halle mit Sheddach, Kesselhaus und Schornstein, alte Fabrik mit Hof, Lager mit Laderampe und Büro, Hallenschiffe, Tanks und Silos.
+
+![Fabriken mit Sheddach, Lager mit Laderampe, Tanks und Silos](bilder/viertel-werke.jpg)
+
+**Gärten:**
+
+![Einfamilienhäuser, Winkelhäuser, Bungalows und Villen](bilder/viertel-gaerten.jpg)
+
+**Wohnen:**
+
+![Punkthäuser, Terrassenhäuser, Zeilen und Hochhäuser](bilder/viertel-wohnen.jpg)
+
+> Die drei Bilder sind in Blender aus dem Plan und den Teilen des Spiels gerendert, ohne dessen Material und Bäume.
 
 Jedes Haus steht bei jedem Besuch wieder am selben Platz und hat eine feste Kennung. Darum lässt sich auch ein erfundenes Haus [durch ein eigenes Modell ersetzen](echte-haeuser.md#durch-eigene-modelle-ersetzen).
 
@@ -292,8 +308,8 @@ Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und S
 | `bcs.Towns.Free <Meter>` | Fläche rund um das Schiff frei halten, 0 beendet es |
 | `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
 | `bcs.Towns.Kits` | Eigene Bausätze neu einlesen, mit Modulen und Problemen |
-| `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-2]` | Ein Probehaus vor der Kamera, ohne Angaben verschwindet es |
-| `bcs.Towns.Cities`, `Which`, `Template`, `Replace`, `Restore` | Häuser in großen Städten ansehen und [durch eigene Modelle ersetzen](echte-haeuser.md#aus-blueprint-und-zum-testen) |
+| `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-5]` | Ein Probehaus vor der Kamera, ohne Angaben verschwindet es |
+| `bcs.Towns.Cities`, `Which`, `Template`, `Replace`, `Restore` | Jedes Haus ansehen und [durch eigene Modelle ersetzen](echte-haeuser.md#aus-blueprint-und-zum-testen) |
 | `bcs.Towns.Textures [0\|1]` | Zahl der [eigenen Texturen](texturen.md), aus- und einschalten |
 | `bcs.Towns.Set HarbourDepth 20` | Häfen 20 m tief. `bcs.LivingWorld.List` nennt bei jedem Ort Tiefe und Rinne, `bcs.WorldSystem.Debug 1` zeigt sie blau |
 | `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |

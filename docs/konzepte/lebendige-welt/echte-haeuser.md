@@ -2,7 +2,7 @@
 
 [Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md)
 
-> **Die Idee:** Hamburg ist eine erfundene [große Stadt](orte-und-haefen.md#große-städte), in der nur bekannte Gebäude echt sind. Jedes Haus darin, echt oder erfunden, kannst du durch ein eigenes Modell ersetzen.
+> **Die Idee:** Hamburg ist eine erfundene [große Stadt](orte-und-haefen.md#große-städte), in der nur bekannte Gebäude echt sind. Jedes Haus im Spiel, echt oder erfunden, in der Stadt, im Dorf oder am Hafen, kannst du durch ein eigenes Modell ersetzen.
 
 ## Was wo steht
 
@@ -40,6 +40,13 @@ flowchart LR
 Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterminal Altenwerder. Um echte Gebäude und eigene Modelle bleibt der Boden frei.
 
 ## Durch eigene Modelle ersetzen
+
+| Geht bei | Geht nicht bei |
+|---|---|
+| Häusern großer Städte, auch von weit weg | Kränen, Kai und Stegen |
+| Bekannten Gebäuden wie dem Michel | Probehäusern aus `bcs.Towns.House` |
+| Häusern, Kirchen und Hallen in kleinen Orten, Dörfern und am Hafen | |
+| Modellen, die du selbst hingestellt hast | |
 
 | Du willst | Weg | Aufwand |
 |---|---|---|
@@ -120,7 +127,7 @@ Unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen):
 | Befehl | Zeigt |
 |---|---|
 | `bcs.Towns.Cities` | Große Städte in der Nähe, was gerade gebaut ist, alle eigenen Modelle |
-| `bcs.Towns.Which` | Kennung, Name und Maße des Hauses in der Bildmitte, mit Rahmen |
+| `bcs.Towns.Which` | Kennung, Name und Maße des Hauses in der Bildmitte, mit Rahmen. Knapp daneben zählt auch, bis 3 km |
 | `bcs.Towns.Template` | Schreibt dieses Haus als Vorlage nach `<Projekt>/BuildingKits/Templates` |
 | `bcs.Towns.Replace <Pfad oder -> [Grad oder auto] [Größe]` | Eigenes Modell an diese Stelle |
 | `bcs.Towns.Restore` | Das alte Haus kommt zurück, bis das Spiel endet |
@@ -130,6 +137,7 @@ Unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen):
 | Problem | Lösung |
 |---|---|
 | Bekannte Gebäude fehlen | `bcs.Towns.Cities`. Nennt es keine Datei, fehlt `Resources/cities/hamburg.bcscity` im Plugin |
+| „No house in the middle of the screen“ | Näher heran oder genauer zielen, bis `bcs.Towns.Which` einen Rahmen zeichnet |
 | Eigenes Modell steht noch nicht da | Läuft Play noch? Erst beenden, dann liest der Editor es ein |
 | Graue Häuser ohne Fenster | Projekt einmal im Editor öffnen, das Material `M_LW_City` fehlt |
 | Keine Vorlage in Blender | Unten im Panel das Unreal-Projekt wählen |
@@ -157,9 +165,9 @@ Das ist keine Rechtsberatung.
 
 | Frage | So ist es jetzt | Ändern |
 |---|---|---|
-| Neuere Daten der Stadt? | Eigene Modelle finden ihr Haus über die Kennung, sonst über Breite und Länge | `CollectOwnHouses` in `BcsLivingRealHouses.cpp` |
+| Neuere Daten der Stadt? | Eigene Modelle finden ihr Haus über die Kennung, sonst über Breite und Länge | `CollectOwnHouses` in `BcsLivingOwnHouses.cpp` |
 | Weitere Städte mit echten Gebäuden? | Nur Hamburg. Der Umrechner liest CityGML LoD2 in UTM 32 | `CITIES` in `scripts/world-buildings.mjs` |
 | Wie weit vom Wasser? | 3 km | `--distance` |
 | Wer behält recht, Blender oder das Asset? | Blender, jede Übergabe überschreibt Modell und Drehung im Asset | `kits.py` |
 
-**Im Code:** `CityPlanner.h`, `BcsLivingCities.cpp`, `scripts/world-buildings.mjs`, `scripts/lib/city-buildings.mjs`, `RealHouses.h`, `BcsLivingRealHouses.cpp`, `BcsOwnBuilding.h`, `blender/bcs_building_kit/houses.py`, `kits.py`. Tests: `scripts/test/city-plan.test.mjs`, `city-buildings.test.mjs`, `building-kit.test.mjs`.
+**Im Code:** `CityPlanner.h`, `BcsLivingCities.cpp`, `scripts/world-buildings.mjs`, `scripts/lib/city-buildings.mjs`, `RealHouses.h`, `BcsLivingRealHouses.cpp`, `BcsLivingOwnHouses.cpp`, `BcsOwnBuilding.h`, `blender/bcs_building_kit/houses.py`, `kits.py`. Tests: `scripts/test/city-plan.test.mjs`, `city-buildings.test.mjs`, `building-kit.test.mjs`.

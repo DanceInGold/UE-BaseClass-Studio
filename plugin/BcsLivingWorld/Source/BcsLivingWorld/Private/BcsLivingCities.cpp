@@ -423,7 +423,7 @@ void UBcsLivingTowns::FindSingles()
 		}
 		for (const TObjectPtr<UBcsOwnBuilding>& Asset : OwnBuildings)
 		{
-			if (Asset && !BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Asset->Building)))
+			if (Asset && BcsLivingCityParts::IsReal(BcsLivingCityParts::ToKey(Asset->Building)))
 			{
 				const bool bPlace = World(Asset->Latitude, Asset->Longitude, Place);
 				Find(Asset->Building, bPlace, Place, &Asset->House);
@@ -431,7 +431,7 @@ void UBcsLivingTowns::FindSingles()
 		}
 		for (const TPair<FName, FBcsOwnHouse>& Pair : OwnHouses)
 		{
-			if (!BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Pair.Key)))
+			if (BcsLivingCityParts::IsReal(BcsLivingCityParts::ToKey(Pair.Key)))
 			{
 				Find(Pair.Key, false, Place, &Pair.Value);
 			}
@@ -455,17 +455,30 @@ void UBcsLivingTowns::FindSingles()
 			CoverModel(Pair.Value, Place);
 		}
 	}
-	const bool bChanged = SingleGround.IsValid() ? *SingleGround != *Ground : !Ground->empty();
-	SingleGround = Ground;
-	if (bChanged)
+	// Only what stands near a change is built once more
+	FBox Changed(ForceInit);
+	const auto Compare = [&Changed](const std::unordered_set<uint64>& One, const std::unordered_set<uint64>* Other)
 	{
-		for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
+		for (const uint64 Cell : One)
 		{
-			Tile->bRenew = true;
+			if (!Other || !Other->count(Cell))
+			{
+				Changed += FVector(static_cast<int32>(static_cast<uint32>(Cell >> 32)) * 500.0 + 250.0, static_cast<int32>(static_cast<uint32>(Cell)) * 500.0 + 250.0, 0.0);
+			}
 		}
+	};
+	Compare(*Ground, SingleGround.Get());
+	if (SingleGround.IsValid())
+	{
+		Compare(*SingleGround, Ground.Get());
+	}
+	SingleGround = Ground;
+	if (Changed.IsValid)
+	{
+		RenewCities(Changed.GetCenter(), Changed.GetExtent().Size2D());
 		for (const TSharedPtr<FBcsTown>& Town : Towns)
 		{
-			Town->bRenew = true;
+			Town->bRenew = Town->bRenew || FVector::Dist2D(Town->Center, Changed.GetCenter()) < Changed.GetExtent().Size2D() + BcsLiving::TownExtent(Town->Input.Population) + 100000.0;
 		}
 	}
 }
