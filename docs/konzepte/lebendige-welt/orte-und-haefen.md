@@ -182,9 +182,11 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 |---|---|---|---|---|
 | **Boote höchstens**<br/>`MostBoats` | 60 (0 bis 120) | So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung. | Boote an Kai und Stegen | Häuser, Kräne und Stege |
 | **Wassertiefe im Hafen**<br/>`HarbourDepth` | 12 m (0 bis 25) | So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist. | Meeresboden vor dem Kai und in der Zufahrt | Land, Kai und Häuser<br/>Meeresboden überall sonst |
-| **Echte Häuser**<br/>`bRealHouses` | an | Baut in Städten, für die das Plugin Daten hat, die echten Häuser mit Grundriss, Höhe und Dachform. Zurzeit ist das Hamburg. | Häuser in Hamburg: echt oder erfunden | Alle anderen Orte<br/>Hafen, Kai und Boote |
-| **Echte Häuser bis**<br/>`RealHouseRange` | 5 km (1 bis 12) | So weit um das Schiff stehen echte Häuser. Weiter kostet Speicher und Leistung. | Wie weit die Stadt am Horizont reicht | Aussehen der Häuser<br/>Erfundene Orte |
-| **Module an echten Häusern bis**<br/>`RealHouseDetail` | 350 m (0 bis 1500) | So nah an der Kamera bekommen echte Häuser richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt. | Ab wann Module zu sehen sind<br/>Zahl der Bauteile und damit die Leistung | Grundriss, Höhe und Dach<br/>Eigene Modelle für einzelne Häuser, die stehen immer |
+| **Große Städte mit Straßen**<br/>`bCityBlocks` | an | Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer. | Häuser und Straßen in großen Städten<br/>Leistung in der Nähe großer Städte | Kleine Orte und Dörfer<br/>Hafen, Kai und Boote |
+| **Einzelne echte Häuser**<br/>`bRealHouses` | an | Stellt bekannte Gebäude und Häuser mit eigenem Modell an ihren echten Platz, zurzeit in Hamburg. Alles andere bleibt erfunden. | Bekannte Gebäude in Hamburg<br/>Eigene Modelle für echte Häuser | Erfundene Häuser rundherum<br/>Alle anderen Orte |
+| **Alle echten Häuser**<br/>`bAllRealHouses` | aus | Zeigt alle echten Häuser statt der erfundenen, zurzeit 150.898 in Hamburg. Praktisch, um eines auszusuchen und durch ein eigenes Modell zu ersetzen. | Alle Häuser in Hamburg: erfunden oder echt | Alle anderen Orte<br/>Hafen, Kai und Boote |
+| **Große Städte bis**<br/>`RealHouseRange` | 5 km (1 bis 12) | So weit um das Schiff stehen die Häuser großer Städte. Weiter kostet Speicher und Leistung. | Wie weit die Stadt am Horizont reicht | Aussehen der Häuser<br/>Kleine Orte und Dörfer |
+| **Module in großen Städten bis**<br/>`RealHouseDetail` | 350 m (0 bis 1500) | So nah an der Kamera bekommen Häuser in großen Städten richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt. | Ab wann Module zu sehen sind<br/>Zahl der Bauteile und damit die Leistung | Grundriss, Höhe und Dach<br/>Eigene Modelle für einzelne Häuser, die stehen immer |
 | **Höhe der echten Häuser**<br/>`RealHouseHeight` | 1 (0,5 bis 3) | Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder. | Höhe und Zahl der Stockwerke | Grundriss und Lage<br/>Eigene Modelle für einzelne Häuser |
 
 **Wann ein Wert nichts oder weniger bewirkt**
@@ -194,9 +196,11 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 | Bauen ab Entfernung | Wirkt nicht: Im Level fehlt ein Weltsystem mit Land. |
 | Licht in den Fenstern | Bei Tag leuchten keine Fenster. |
 | Wassertiefe im Hafen | Wirkt nicht: Das Weltsystem fehlt oder ist älter. Die Klasse in der App neu erzeugen. |
-| Echte Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
-| Echte Häuser bis | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
-| Module an echten Häusern bis | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Große Städte mit Straßen | Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt. |
+| Einzelne echte Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Alle echten Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Große Städte bis | Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt. |
+| Module in großen Städten bis | Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt. |
 | Höhe der echten Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
 
 <!-- Ende Werte towns -->

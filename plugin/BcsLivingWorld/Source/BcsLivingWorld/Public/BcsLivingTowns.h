@@ -6,6 +6,7 @@
 #include "BcsOwnBuilding.h"
 #include "CoreMinimal.h"
 #include "LivingMath.h"
+#include "CityPlanner.h"
 #include "RealHouses.h"
 #include "Templates/SharedPointer.h"
 #include "TownPlanner.h"
@@ -90,6 +91,9 @@ struct FBcsSettlement
 	double Population = 0.0;
 	int32 Style = 0;
 	bool bPort = false;
+	/** Where the harbour lies if that is not the shore nearest to the middle. */
+	double HarbourLatitude = 0.0;
+	double HarbourLongitude = 0.0;
 };
 
 /** A town while it is being built and afterwards. */
@@ -172,10 +176,30 @@ struct BCSLIVINGWORLD_API FBcsRealHouse
 	bool bReplaced = false;
 };
 
-/** Real houses of a city, from Resources/cities. */
+/** A large city: real houses from Resources/cities or made up streets and blocks. */
 struct FBcsCity
 {
+	/** A house of the list beside the file. */
+	struct FListed
+	{
+		FName Building;
+		double Latitude = 0.0;
+		double Longitude = 0.0;
+	};
 	FString Name;
+	/** Different for every city of this game. */
+	uint64 Number = 0;
+	/** Made up. Then there is no file, one unit is 1 cm and Offset is its middle. */
+	bool bMade = false;
+	BcsLiving::FCityArea Area;
+	std::vector<BcsLiving::FCityArea> Others;
+	/** What is known about its districts so far. Stays, so that all tiles agree on it. */
+	std::unordered_map<uint64_t, BcsLiving::FDistrictGround> Grounds;
+	TArray<FListed> Listed;
+	/** The houses of the file that are built when only single ones are wanted, by tile. */
+	TMap<int32, std::unordered_set<std::string>> Singles;
+	/** Tiles of houses that were looked for by name. */
+	TMap<FName, int32> Places;
 	TArray<uint8> Bytes;
 	BcsLiving::FCityFile File;
 	/** From the units of the file to the world, at the ship's turn around the earth. */
@@ -201,6 +225,8 @@ struct FBcsShellMesh
 /** What the background has made of a tile, far away or in detail. */
 struct FBcsCityPlan
 {
+	/** What the numbers in Real.Houses mean. */
+	TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses;
 	BcsLiving::FRealPlan Real;
 	TArray<FBcsShellMesh> Shells;
 	/** Modules by mesh. */
@@ -225,7 +251,14 @@ struct FBcsCityTile
 		Done
 	};
 	TSharedPtr<FBcsCity> City;
+	/** In the file, -1 in a made up city. */
 	int32 Index = 0;
+	int32 North = 0;
+	int32 East = 0;
+	/** Too far away for single houses, only in a made up city. */
+	bool bCoarse = false;
+	/** How often the ground of its districts was not known. */
+	int32 Tries = 0;
 	uint64 Key = 0;
 	/** Its corner in the world. */
 	FVector Corner = FVector::ZeroVector;
@@ -291,14 +324,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Wassertiefe im Hafen", ToolTip="So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist.\n\nÄndert sich mit: Meeresboden vor dem Kai und in der Zufahrt\nBleibt gleich: Land, Kai und Häuser; Meeresboden überall sonst", ClampMin="0", ClampMax="25", UIMin="0", UIMax="25"))
 	double HarbourDepth = 12.0;
 
-	/** Real houses where the plugin knows them, e.g. in Hamburg. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Echte Häuser", ToolTip="Baut in Städten, für die das Plugin Daten hat, die echten Häuser mit Grundriss, Höhe und Dachform. Zurzeit ist das Hamburg.\n\nÄndert sich mit: Häuser in Hamburg: echt oder erfunden\nBleibt gleich: Alle anderen Orte; Hafen, Kai und Boote"))
+	/** Streets and blocks in places with 100,000 people and more. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Große Städte mit Straßen", ToolTip="Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer.\n\nÄndert sich mit: Häuser und Straßen in großen Städten; Leistung in der Nähe großer Städte\nBleibt gleich: Kleine Orte und Dörfer; Hafen, Kai und Boote"))
+	bool bCityBlocks = true;
+
+	/** Single real houses where the plugin knows them, e.g. in Hamburg. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Einzelne echte Häuser", ToolTip="Stellt bekannte Gebäude und Häuser mit eigenem Modell an ihren echten Platz, zurzeit in Hamburg. Alles andere bleibt erfunden.\n\nÄndert sich mit: Bekannte Gebäude in Hamburg; Eigene Modelle für echte Häuser\nBleibt gleich: Erfundene Häuser rundherum; Alle anderen Orte"))
 	bool bRealHouses = true;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Echte Häuser bis", ToolTip="So weit um das Schiff stehen echte Häuser. Weiter kostet Speicher und Leistung.\n\nÄndert sich mit: Wie weit die Stadt am Horizont reicht\nBleibt gleich: Aussehen der Häuser; Erfundene Orte", ClampMin="1", ClampMax="12", UIMin="1", UIMax="12"))
+	/** All real houses instead of made up ones, e.g. to choose one that an own model replaces. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Alle echten Häuser", ToolTip="Zeigt alle echten Häuser statt der erfundenen, zurzeit 150.898 in Hamburg. Praktisch, um eines auszusuchen und durch ein eigenes Modell zu ersetzen.\n\nÄndert sich mit: Alle Häuser in Hamburg: erfunden oder echt\nBleibt gleich: Alle anderen Orte; Hafen, Kai und Boote"))
+	bool bAllRealHouses = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Große Städte bis", ToolTip="So weit um das Schiff stehen die Häuser großer Städte. Weiter kostet Speicher und Leistung.\n\nÄndert sich mit: Wie weit die Stadt am Horizont reicht\nBleibt gleich: Aussehen der Häuser; Kleine Orte und Dörfer", ClampMin="1", ClampMax="12", UIMin="1", UIMax="12"))
 	double RealHouseRange = 5.0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Module an echten Häusern bis", ToolTip="So nah an der Kamera bekommen echte Häuser richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt.\n\nÄndert sich mit: Ab wann Module zu sehen sind; Zahl der Bauteile und damit die Leistung\nBleibt gleich: Grundriss, Höhe und Dach; Eigene Modelle für einzelne Häuser, die stehen immer", ClampMin="0", ClampMax="1500", UIMin="0", UIMax="1500"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Module in großen Städten bis", ToolTip="So nah an der Kamera bekommen Häuser in großen Städten richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt.\n\nÄndert sich mit: Ab wann Module zu sehen sind; Zahl der Bauteile und damit die Leistung\nBleibt gleich: Grundriss, Höhe und Dach; Eigene Modelle für einzelne Häuser, die stehen immer", ClampMin="0", ClampMax="1500", UIMin="0", UIMax="1500"))
 	double RealHouseDetail = 350.0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Höhe der echten Häuser", ToolTip="Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder.\n\nÄndert sich mit: Höhe und Zahl der Stockwerke\nBleibt gleich: Grundriss und Lage; Eigene Modelle für einzelne Häuser", ClampMin="0.5", ClampMax="3", UIMin="0.5", UIMax="3"))
@@ -478,10 +519,38 @@ private:
 	int32 NextLook = 0;
 	/** Trees make room here soon. */
 	FBox NewHouses = FBox(ForceInit);
-	bool bSeenReal = true;
+	/** The switches the cities were built with. */
+	int32 SeenCities = 0;
+	uint64 LastCity = 0;
+	/** Ground of single real houses and own models, in cells of FTownPlan. */
+	TSharedPtr<std::unordered_set<uint64>> SingleGround;
+	bool bSinglesFound = false;
 	/** The values the tiles were built with. */
 	double SeenRealHeight = 1.0;
 
+	/** A place that is large enough for streets and blocks. */
+	struct FWantedCity
+	{
+		FString Name;
+		FVector Middle = FVector::ZeroVector;
+		BcsLiving::FCityArea Area;
+	};
+	int32 GetCitySwitches() const { return (bRealHouses ? 1 : 0) | (bAllRealHouses ? 2 : 0) | (bCityBlocks ? 4 : 0); }
+	double GetCityPeople(double Population) const;
+	TArray<FWantedCity> FindBigPlaces(const FVector& Location, double Reach) const;
+	void CollectMadeCities();
+	bool IsMadeCity(double X, double Y) const;
+	/** A file with real houses lies around the ship. */
+	bool IsNearFile() const;
+	/** The ground of all districts of a tile. False: some of it is not known yet. bGuess: then without. */
+	bool ReadDistricts(FBcsCityTile& Tile, bool bGuess);
+	TSharedPtr<BcsLiving::FCityPlanInput> MakePlanInput(const FBcsCityTile& Tile) const;
+	/** Nearer than this in cm, every house of a made up city stands alone. */
+	double GetFineRange() const { return FMath::Max(180000.0, RealHouseDetail * 130.0); }
+	void ReadCityList(FBcsCity& City, const FString& File);
+	void FindSingles();
+	bool FindHousePlace(FName Building, FVector& OutPlace) const;
+	bool IsWanted(const FBcsCity& City, int32 North, int32 East, int32 Index) const;
 	void LoadCities();
 	void PlaceCities();
 	void CollectCityTiles();

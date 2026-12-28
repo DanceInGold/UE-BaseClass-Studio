@@ -85,7 +85,7 @@ void UBcsLivingTowns::StartTowns()
 	BuildingMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_Building"));
 	CityMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_City"));
 	SeenRealHeight = RealHouseHeight;
-	bSeenReal = bRealHouses;
+	SeenCities = GetCitySwitches();
 	LoadCities();
 	LoadSettlements();
 	ReadBuildingKits();
@@ -121,10 +121,20 @@ void UBcsLivingTowns::BuildTown(FName Source, const FBcsTownOrder& Order)
 	Added.Source = Source;
 	Added.Order = Order;
 	NextTowns = 0.0;
+	if (GetCityPeople(Order.Population) >= BcsLiving::CityPeople)
+	{
+		// Its neighbours have to give up a part of their ground
+		ClearCities();
+	}
 }
 
 void UBcsLivingTowns::RemoveTown(FName Source)
 {
+	const FNamedOrder* Old = Orders.FindByPredicate([Source](const FNamedOrder& Known) { return Known.Source == Source; });
+	if (Old && GetCityPeople(Old->Order.Population) >= BcsLiving::CityPeople)
+	{
+		ClearCities();
+	}
 	Orders.RemoveAll([Source](const FNamedOrder& Known) { return Known.Source == Source; });
 	const uint64 Key = BcsLivingTownParts::OrderKey(Source);
 	for (int32 Index = Towns.Num() - 1; Index >= 0; --Index)
@@ -497,6 +507,11 @@ void UBcsLivingTowns::LoadSettlements()
 		Place.Population = Fields[3]->AsNumber();
 		Place.Style = static_cast<int32>(Fields[4]->AsNumber());
 		Place.bPort = Fields[5]->AsNumber() > 0.5;
+		if (Fields.Num() >= 8)
+		{
+			Place.HarbourLatitude = Fields[6]->AsNumber();
+			Place.HarbourLongitude = Fields[7]->AsNumber();
+		}
 		Settlements.Add(Place);
 	}
 }
@@ -517,10 +532,10 @@ void UBcsLivingTowns::UpdateTowns()
 		SeenValues = Wanted;
 		RebuildAt = Now + 0.7;
 	}
-	if (bRealHouses != bSeenReal)
+	if (GetCitySwitches() != SeenCities)
 	{
 		// Made up houses stand where the real ones are missing
-		bSeenReal = bRealHouses;
+		SeenCities = GetCitySwitches();
 		RebuildAt = Now;
 	}
 	if (RebuildAt > 0.0 && Now >= RebuildAt)
@@ -664,7 +679,8 @@ void UBcsLivingTowns::CollectTowns()
 			continue;
 		}
 		FVector Location;
-		if (!GetLivingWorld()->ToWorld(Place.Latitude, Place.Longitude, Location))
+		const bool bHarbour = Place.HarbourLatitude != 0.0 || Place.HarbourLongitude != 0.0;
+		if (!GetLivingWorld()->ToWorld(bHarbour ? Place.HarbourLatitude : Place.Latitude, bHarbour ? Place.HarbourLongitude : Place.Longitude, Location))
 		{
 			return;
 		}
@@ -842,6 +858,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		BcsLiving::FTownInput Input = Town.Input;
 		CollectFreeAreas(Input.KeepFree);
 		Input.IsReal = GetCityArea();
+		Input.bRows = !IsMadeCity(Input.X, Input.Y);
 		for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
 		{
 			if (Kit && Kit->FitsTown(Town.Name))
@@ -1164,6 +1181,10 @@ double UBcsLivingTowns::GetNumber(const FString& Name) const
 	}
 	if (Name == TEXT("RealHouses"))
 	{
+		return CityTiles.ContainsByPredicate([](const TSharedPtr<FBcsCityTile>& Tile) { return !Tile->City->bMade; }) || (Living && WorldWidth > 0.0 && IsNearFile()) ? 1.0 : 0.0;
+	}
+	if (Name == TEXT("Cities"))
+	{
 		return CityTiles.Num() > 0 || (Living && IsRealCity(ShipLocation.X, ShipLocation.Y)) ? 1.0 : 0.0;
 	}
 	if (Name == TEXT("SunHeight"))
@@ -1214,7 +1235,7 @@ TArray<FString> UBcsLivingTowns::GetSystemLines() const
 	}
 	if (CityTiles.Num() > 0)
 	{
-		Lines.Add(FString::Printf(TEXT("Echte H\u00E4user: %d von %d Kacheln, %d davon mit %d Modulen, %d eigene Modelle"), Done, CityTiles.Num(), Detailed, Modules, OwnBuildings.Num() + OwnHouses.Num()));
+		Lines.Add(FString::Printf(TEXT("Gro\u00DFe St\u00E4dte: %d von %d Kacheln, %d davon mit %d Modulen, %d eigene Modelle"), Done, CityTiles.Num(), Detailed, Modules, OwnBuildings.Num() + OwnHouses.Num()));
 	}
 	return Lines;
 }

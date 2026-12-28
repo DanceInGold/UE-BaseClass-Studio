@@ -241,14 +241,60 @@
       ]
     },
     {
-      "id": "bRealHouses",
-      "label": "Echte Häuser",
+      "id": "bCityBlocks",
+      "label": "Große Städte mit Straßen",
       "group": "details",
       "type": "bool",
       "default": true,
-      "text": "Baut in Städten, für die das Plugin Daten hat, die echten Häuser mit Grundriss, Höhe und Dachform. Zurzeit ist das Hamburg.",
+      "text": "Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer.",
       "changes": [
-        "Häuser in Hamburg: echt oder erfunden"
+        "Häuser und Straßen in großen Städten",
+        "Leistung in der Nähe großer Städte"
+      ],
+      "same": [
+        "Kleine Orte und Dörfer",
+        "Hafen, Kai und Boote"
+      ],
+      "hints": [
+        {
+          "on": "Cities",
+          "below": 0.5,
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt."
+        }
+      ]
+    },
+    {
+      "id": "bRealHouses",
+      "label": "Einzelne echte Häuser",
+      "group": "details",
+      "type": "bool",
+      "default": true,
+      "text": "Stellt bekannte Gebäude und Häuser mit eigenem Modell an ihren echten Platz, zurzeit in Hamburg. Alles andere bleibt erfunden.",
+      "changes": [
+        "Bekannte Gebäude in Hamburg",
+        "Eigene Modelle für echte Häuser"
+      ],
+      "same": [
+        "Erfundene Häuser rundherum",
+        "Alle anderen Orte"
+      ],
+      "hints": [
+        {
+          "on": "RealHouses",
+          "below": 0.5,
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+        }
+      ]
+    },
+    {
+      "id": "bAllRealHouses",
+      "label": "Alle echten Häuser",
+      "group": "details",
+      "type": "bool",
+      "default": false,
+      "text": "Zeigt alle echten Häuser statt der erfundenen, zurzeit 150.898 in Hamburg. Praktisch, um eines auszusuchen und durch ein eigenes Modell zu ersetzen.",
+      "changes": [
+        "Alle Häuser in Hamburg: erfunden oder echt"
       ],
       "same": [
         "Alle anderen Orte",
@@ -264,7 +310,7 @@
     },
     {
       "id": "RealHouseRange",
-      "label": "Echte Häuser bis",
+      "label": "Große Städte bis",
       "group": "details",
       "type": "number",
       "default": 5,
@@ -272,13 +318,13 @@
       "max": 12,
       "step": 0.5,
       "unit": "km",
-      "text": "So weit um das Schiff stehen echte Häuser. Weiter kostet Speicher und Leistung.",
+      "text": "So weit um das Schiff stehen die Häuser großer Städte. Weiter kostet Speicher und Leistung.",
       "changes": [
         "Wie weit die Stadt am Horizont reicht"
       ],
       "same": [
         "Aussehen der Häuser",
-        "Erfundene Orte"
+        "Kleine Orte und Dörfer"
       ],
       "looks": [
         {
@@ -299,15 +345,15 @@
       ],
       "hints": [
         {
-          "on": "RealHouses",
+          "on": "Cities",
           "below": 0.5,
-          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt."
         }
       ]
     },
     {
       "id": "RealHouseDetail",
-      "label": "Module an echten Häusern bis",
+      "label": "Module in großen Städten bis",
       "group": "details",
       "type": "number",
       "default": 350,
@@ -315,7 +361,7 @@
       "max": 1500,
       "step": 25,
       "unit": "m",
-      "text": "So nah an der Kamera bekommen echte Häuser richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt.",
+      "text": "So nah an der Kamera bekommen Häuser in großen Städten richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt.",
       "changes": [
         "Ab wann Module zu sehen sind",
         "Zahl der Bauteile und damit die Leistung"
@@ -343,9 +389,9 @@
       ],
       "hints": [
         {
-          "on": "RealHouses",
+          "on": "Cities",
           "below": 0.5,
-          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine große Stadt."
         }
       ]
     },

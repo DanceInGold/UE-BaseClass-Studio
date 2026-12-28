@@ -13,9 +13,9 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "Interfaces/IPluginManager.h"
+#include "LivingCityParts.h"
 #include "LivingLandParts.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -34,22 +34,6 @@ namespace BcsLivingCityParts
 	constexpr double GroundStep = 2000.0;
 	constexpr int32 MostWork = 3;
 	constexpr int32 PartsPerStep = 4000;
-
-	std::string ToKey(const FName Name)
-	{
-		return TCHAR_TO_UTF8(*Name.ToString().ToUpper());
-	}
-	FString FromUtf8(const std::string& Text)
-	{
-		return FString(UTF8_TO_TCHAR(Text.c_str()));
-	}
-
-	/** A place in the units of the file. */
-	void ToFile(const FBcsCity& City, double X, double Y, double& OutNorth, double& OutEast)
-	{
-		OutNorth = (X - City.Offset.X) / City.Stretch;
-		OutEast = (Y - City.Offset.Y) / City.Stretch;
-	}
 
 	void AddShell(FBcsCityPlan& Plan, const BcsLiving::FShell& Shell, int32 Kit)
 	{
@@ -81,9 +65,10 @@ namespace BcsLivingCityParts
 	}
 
 	/** In the background. */
-	TSharedPtr<FBcsCityPlan> MakePlan(const BcsLiving::FRealInput& Input)
+	TSharedPtr<FBcsCityPlan> MakePlan(const BcsLiving::FRealInput& Input, const TSharedPtr<std::vector<BcsLiving::FRealHouse>>& Houses)
 	{
 		const TSharedPtr<FBcsCityPlan> Plan = MakeShared<FBcsCityPlan>();
+		Plan->Houses = Houses;
 		Plan->Real = BcsLiving::FRealBuilder(Input).Build();
 		AddShell(*Plan, Plan->Real.Shell, -1);
 		for (size_t Kit = 0; Kit < Plan->Real.Roofs.size(); ++Kit)
@@ -136,19 +121,26 @@ void UBcsLivingTowns::LoadCities()
 	{
 		const TSharedPtr<FBcsCity> City = MakeShared<FBcsCity>();
 		City->Name = FPaths::GetBaseFilename(File);
+		City->Number = ++LastCity;
 		if (!FFileHelper::LoadFileToArray(City->Bytes, *FPaths::Combine(Folder, File)) || !City->File.Read(City->Bytes.GetData(), static_cast<size_t>(City->Bytes.Num())))
 		{
 			UE_LOG(LogBcsLivingWorld, Warning, TEXT("The real houses in %s cannot be read, made up ones are built there."), *File);
 			continue;
 		}
+		ReadCityList(*City, FPaths::Combine(Folder, City->Name + TEXT(".json")));
 		Cities.Add(City);
 	}
 }
 
 void UBcsLivingTowns::PlaceCities()
 {
+	CollectMadeCities();
 	for (const TSharedPtr<FBcsCity>& City : Cities)
 	{
+		if (City->bMade)
+		{
+			continue;
+		}
 		// The game world is the same Mercator map, only longer
 		City->Stretch = WorldWidth / City->File.Equator;
 		FVector Zero;
@@ -165,7 +157,7 @@ void UBcsLivingTowns::PlaceCities()
 
 bool UBcsLivingTowns::IsRealCity(double X, double Y) const
 {
-	return GetCityArea()(X, Y);
+	return IsMadeCity(X, Y) || GetCityArea()(X, Y);
 }
 
 TFunction<bool(double, double)> UBcsLivingTowns::GetCityArea() const
@@ -179,7 +171,7 @@ TFunction<bool(double, double)> UBcsLivingTowns::GetCityArea() const
 	TArray<FPlace> Places;
 	for (const TSharedPtr<FBcsCity>& City : Cities)
 	{
-		if (bRealHouses && CityMaterial && WorldWidth > 0.0)
+		if (!City->bMade && bRealHouses && bAllRealHouses && CityMaterial && WorldWidth > 0.0)
 		{
 			FPlace& Place = Places.AddDefaulted_GetRef();
 			Place.City = City;
@@ -187,8 +179,12 @@ TFunction<bool(double, double)> UBcsLivingTowns::GetCityArea() const
 			Place.Offset = City->Offset;
 		}
 	}
-	return [Places](double X, double Y)
+	return [Places, Single = SingleGround](double X, double Y)
 	{
+		if (Single.IsValid() && Single->count(BcsLiving::FTownPlan::Cell(X, Y)) > 0)
+		{
+			return true;
+		}
 		for (const FPlace& Place : Places)
 		{
 			if (Place.City->File.Covers((X - Place.Offset.X) / Place.Stretch, (Y - Place.Offset.Y) / Place.Stretch))
@@ -262,17 +258,19 @@ void UBcsLivingTowns::CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAre
 TMap<FName, FBcsOwnHouse> UBcsLivingTowns::CollectOwnHouses(const FBcsCityTile& Tile) const
 {
 	TMap<FName, FBcsOwnHouse> Own;
+	const bool bMade = Tile.City->bMade;
 	for (const TObjectPtr<UBcsOwnBuilding>& Asset : OwnBuildings)
 	{
-		if (!Asset)
+		const std::string Key = Asset ? BcsLivingCityParts::ToKey(Asset->Building) : std::string();
+		// Real houses belong to the file, all others to the made up city
+		if (!Asset || BcsLivingCityParts::IsMadeUp(Key) != bMade)
 		{
 			continue;
 		}
 		FName Building = Asset->Building;
 		FVector Place;
-		const std::string Key = BcsLivingCityParts::ToKey(Building);
 		// Newer data may have given the house another name. Then the one that stands there now is meant
-		if ((Asset->Latitude != 0.0 || Asset->Longitude != 0.0) && Tile.Houses.IsValid() && GetLivingWorld()->ToWorld(Asset->Latitude, Asset->Longitude, Place))
+		if (!Tile.bCoarse && (Asset->Latitude != 0.0 || Asset->Longitude != 0.0) && Tile.Houses.IsValid() && GetLivingWorld()->ToWorld(Asset->Latitude, Asset->Longitude, Place))
 		{
 			Place = GetLivingWorld()->ToNearest(Place);
 			const bool bKnown = GetTileDistance(Tile, Place, false) > 15000.0 || std::any_of(Tile.Houses->begin(), Tile.Houses->end(), [&Key](const BcsLiving::FRealHouse& Real) { return Real.Id == Key; });
@@ -288,7 +286,10 @@ TMap<FName, FBcsOwnHouse> UBcsLivingTowns::CollectOwnHouses(const FBcsCityTile& 
 	}
 	for (const TPair<FName, FBcsOwnHouse>& Pair : OwnHouses)
 	{
-		Own.Add(Pair.Key, Pair.Value);
+		if (BcsLivingCityParts::IsMadeUp(BcsLivingCityParts::ToKey(Pair.Key)) == bMade)
+		{
+			Own.Add(Pair.Key, Pair.Value);
+		}
 	}
 	return Own;
 }
@@ -296,6 +297,7 @@ TMap<FName, FBcsOwnHouse> UBcsLivingTowns::CollectOwnHouses(const FBcsCityTile& 
 void UBcsLivingTowns::SetOwnHouse(FName Building, const FBcsOwnHouse& House)
 {
 	OwnHouses.Add(Building, House);
+	bSinglesFound = false;
 	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
 	{
 		// The covered houses may stand in the next tile
@@ -308,6 +310,7 @@ void UBcsLivingTowns::RemoveOwnHouse(FName Building)
 	// An asset would bring the model back at once, an empty entry would take the house away
 	OwnBuildings.RemoveAll([Building](const TObjectPtr<UBcsOwnBuilding>& Asset) { return Asset && Asset->Building == Building; });
 	OwnHouses.Remove(Building);
+	bSinglesFound = false;
 	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
 	{
 		Tile->bRenew = true;
@@ -323,6 +326,8 @@ void UBcsLivingTowns::ClearCities()
 		TearDown(*Tile);
 	}
 	CityTiles.Reset();
+	Cities.RemoveAll([](const TSharedPtr<FBcsCity>& City) { return City->bMade; });
+	bSinglesFound = false;
 	NextCities = 0.0;
 	NewHouses = FBox(ForceInit);
 }
@@ -360,7 +365,8 @@ void UBcsLivingTowns::MakeRoomFor(const BcsLiving::FTownPlan& Town)
 {
 	for (const TSharedPtr<FBcsCityTile>& Tile : CityTiles)
 	{
-		if (Tile->bRenew || !Tile->Plan.IsValid())
+		// Single real houses stay, the town makes room for them
+		if (Tile->bRenew || !Tile->Plan.IsValid() || (!Tile->City->bMade && !bAllRealHouses))
 		{
 			continue;
 		}
@@ -383,13 +389,40 @@ void UBcsLivingTowns::MakeRoomFor(const BcsLiving::FTownPlan& Town)
 	}
 }
 
+bool UBcsLivingTowns::IsWanted(const FBcsCity& City, int32 North, int32 East, int32 Index) const
+{
+	if (!City.bMade)
+	{
+		return bRealHouses && Index != INDEX_NONE && (bAllRealHouses || City.Singles.Contains(Index));
+	}
+	const double X = (North + 0.5) * City.File.TileSize;
+	const double Y = (East + 0.5) * City.File.TileSize;
+	// A tile at the edge still has houses in one of its corners
+	if (City.Area.Rank(X, Y) * City.Area.Radius < -City.File.TileSize)
+	{
+		return false;
+	}
+	return !bRealHouses || !bAllRealHouses || !Cities.ContainsByPredicate([&City, X, Y](const TSharedPtr<FBcsCity>& Other)
+	{
+		double N = 0.0;
+		double E = 0.0;
+		BcsLivingCityParts::ToFile(*Other, City.Offset.X + X, City.Offset.Y + Y, N, E);
+		return !Other->bMade && Other->File.Covers(N, E);
+	});
+}
+
 void UBcsLivingTowns::CollectCityTiles()
 {
 	PlaceCities();
+	if (!bSinglesFound)
+	{
+		FindSingles();
+	}
 	const double Range = RealHouseRange * 100000.0;
 	for (int32 Index = CityTiles.Num() - 1; Index >= 0; --Index)
 	{
-		if (GetTileDistance(*CityTiles[Index], ShipLocation, false) > Range * 1.2)
+		const FBcsCityTile& Tile = *CityTiles[Index];
+		if (GetTileDistance(Tile, ShipLocation, false) > Range * 1.2 || !IsWanted(*Tile.City, Tile.North, Tile.East, Tile.Index))
 		{
 			TearDown(*CityTiles[Index]);
 			CityTiles.RemoveAtSwap(Index);
@@ -400,9 +433,8 @@ void UBcsLivingTowns::CollectCityTiles()
 	{
 		Known.Add(Tile->Key);
 	}
-	for (int32 CityIndex = 0; CityIndex < Cities.Num(); ++CityIndex)
+	for (const TSharedPtr<FBcsCity>& City : Cities)
 	{
-		const TSharedPtr<FBcsCity>& City = Cities[CityIndex];
 		const double Size = City->File.TileSize * City->Stretch;
 		double North = 0.0;
 		double East = 0.0;
@@ -415,21 +447,23 @@ void UBcsLivingTowns::CollectCityTiles()
 			for (int32 E = MiddleE - Reach; E <= MiddleE + Reach; ++E)
 			{
 				const auto Found = City->File.Index.find(BcsLiving::FCityFile::Key(N, E));
-				if (Found == City->File.Index.end())
-				{
-					continue;
-				}
-				const uint64 Key = (static_cast<uint64>(CityIndex) << 32) | static_cast<uint32>(Found->second);
-				if (Known.Contains(Key))
+				const int32 Index = Found == City->File.Index.end() ? INDEX_NONE : Found->second;
+				// 22 bits for each direction are enough for a tile of 250 m around the whole earth
+				const uint64 Key = (City->Number << 44) | (static_cast<uint64>(N + (1 << 21)) & 0x3fffff) << 22 | (static_cast<uint64>(E + (1 << 21)) & 0x3fffff);
+				if (Known.Contains(Key) || !IsWanted(*City, N, E, Index))
 				{
 					continue;
 				}
 				const TSharedPtr<FBcsCityTile> Tile = MakeShared<FBcsCityTile>();
 				Tile->City = City;
-				Tile->Index = Found->second;
+				Tile->Index = Index;
+				Tile->North = N;
+				Tile->East = E;
 				Tile->Key = Key;
 				Tile->Corner = FVector(City->Offset.X + N * Size, City->Offset.Y + E * Size, SeaLevel);
-				if (GetTileDistance(*Tile, ShipLocation, false) < Range)
+				const double Distance = GetTileDistance(*Tile, ShipLocation, false);
+				Tile->bCoarse = City->bMade && GetTileDistance(*Tile, CameraLocation, false) > GetFineRange();
+				if (Distance < Range)
 				{
 					CityTiles.Add(Tile);
 				}
@@ -447,18 +481,34 @@ TSharedPtr<BcsLiving::FRealInput> UBcsLivingTowns::MakeCityInput(const FBcsCityT
 	Input->Y = Tile.Corner.Y;
 	Input->Stretch = Tile.City->Stretch;
 	Input->Height = SeenRealHeight;
+	Input->bMade = Tile.City->bMade;
+	Input->Style = Tile.City->Area.Style;
+	if (!Tile.City->bMade && !bAllRealHouses)
+	{
+		Input->bOnly = true;
+		if (const std::unordered_set<std::string>* Singles = Tile.City->Singles.Find(Tile.Index))
+		{
+			Input->Only = *Singles;
+		}
+	}
 	for (const FBcsSettlement& Place : Settlements)
 	{
-		if (Place.Name.Equals(Tile.City->Name, ESearchCase::IgnoreCase))
+		if (!Tile.City->bMade && Place.Name.Equals(Tile.City->Name, ESearchCase::IgnoreCase))
 		{
 			Input->Style = Place.Style;
 			break;
 		}
 	}
-	const TArray<TSharedPtr<BcsLiving::FTownPlan>> Plans = GetPlans();
-	Input->IsTaken = [Plans](double X, double Y)
+	// Harbours make room for single real houses, and made up houses for everything else
+	const TArray<TSharedPtr<BcsLiving::FTownPlan>> Plans = Input->bOnly ? TArray<TSharedPtr<BcsLiving::FTownPlan>>() : GetPlans();
+	const TSharedPtr<std::unordered_set<uint64>> Single = Input->bMade ? SingleGround : nullptr;
+	Input->IsTaken = [Plans, Single](double X, double Y)
 	{
 		const uint64 Cell = BcsLiving::FTownPlan::Cell(X, Y);
+		if (Single.IsValid() && Single->count(Cell) > 0)
+		{
+			return true;
+		}
 		for (const TSharedPtr<BcsLiving::FTownPlan>& Plan : Plans)
 		{
 			if (Plan->Taken.count(Cell) > 0)
@@ -489,7 +539,7 @@ TSharedPtr<BcsLiving::FRealInput> UBcsLivingTowns::MakeCityInput(const FBcsCityT
 
 void UBcsLivingTowns::UpdateCities()
 {
-	if (!bRealHouses || !CityMaterial || WorldWidth <= 0.0 || Cities.Num() == 0)
+	if ((!bRealHouses && !bCityBlocks) || !CityMaterial || WorldWidth <= 0.0)
 	{
 		if (CityTiles.Num() > 0)
 		{
@@ -543,7 +593,16 @@ void UBcsLivingTowns::UpdateCities()
 			}
 			continue;
 		}
-		const bool bWanted = Distance < RealHouseDetail * 100.0 * (Tile->Detail == FBcsCityTile::EDetail::None ? 1.0 : 1.2);
+		const double Away = GetTileDistance(*Tile, CameraLocation, false);
+		if (Tile->City->bMade && Tile->Detail == FBcsCityTile::EDetail::None && (Tile->bCoarse ? Away < GetFineRange() : Away > GetFineRange() * 1.25))
+		{
+			// The old houses stay until the new ones are ready
+			Tile->bCoarse = !Tile->bCoarse;
+			Tile->Houses.Reset();
+			Tile->bRenew = true;
+			continue;
+		}
+		const bool bWanted = !Tile->bCoarse && Distance < RealHouseDetail * 100.0 * (Tile->Detail == FBcsCityTile::EDetail::None ? 1.0 : 1.2);
 		const bool bOpen = bWanted ? Tile->Detail != FBcsCityTile::EDetail::Done : Tile->Detail != FBcsCityTile::EDetail::None;
 		if (bOpen && !(Tile->Detail == FBcsCityTile::EDetail::Plan && !Tile->DetailWork.IsReady()) && (!NextDetail || Distance < NearestDetail))
 		{
@@ -582,7 +641,7 @@ void UBcsLivingTowns::UpdateCities()
 					Off += FMath::Abs(Height - Before) > 120.0 ? 1 : 0;
 				}
 			}
-			Tile.bRenew = Off * 3 > Looks;
+			Tile.bRenew = Tile.bRenew || Off * 3 > Looks;
 		}
 	}
 	// Trees make room for many tiles at once, every time costs a new plan of the forest
@@ -597,7 +656,6 @@ void UBcsLivingTowns::UpdateCities()
 void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	const BcsLiving::FCityTile& Entry = Tile.City->File.Tiles[static_cast<size_t>(Tile.Index)];
 	const double Size = Tile.City->File.TileSize * Tile.City->Stretch;
 	if (Tile.Stage == FBcsCityTile::EStage::Plan)
 	{
@@ -610,26 +668,35 @@ void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 	}
 	if (!Tile.Grid.IsValid())
 	{
+		if (Tile.City->bMade && !Tile.Houses.IsValid() && !ReadDistricts(Tile, Tile.Tries >= 8))
+		{
+			// The land there is not loaded yet
+			++Tile.Tries;
+			Tile.NextCheck = Now + 3.0;
+			return;
+		}
 		Tile.Grid = MakeShared<BcsLiving::FGroundGrid>();
 		// Houses reach over the edge of their tile
 		Tile.Grid->Reset(Tile.Corner.X + Size * 0.5, Tile.Corner.Y + Size * 0.5, Size * 0.5 + 14000.0, BcsLivingCityParts::GroundStep);
 		Tile.Cursor = 0;
 		if (!Tile.Houses.IsValid())
 		{
-			const TSharedPtr<FBcsCity> City = Tile.City;
-			const int32 Index = Tile.Index;
-			Tile.Reading = Async(EAsyncExecution::ThreadPool, [City, Index]() -> TSharedPtr<std::vector<BcsLiving::FRealHouse>>
+			if (Tile.City->bMade)
 			{
-				const BcsLiving::FCityTile& Wanted = City->File.Tiles[static_cast<size_t>(Index)];
-				TArray<uint8> Raw;
-				Raw.SetNumUninitialized(static_cast<int32>(Wanted.Raw));
-				const TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses = MakeShared<std::vector<BcsLiving::FRealHouse>>();
-				if (!FCompression::UncompressMemory(NAME_Zlib, Raw.GetData(), Raw.Num(), City->Bytes.GetData() + Wanted.Offset, static_cast<int32>(Wanted.Packed)) || !BcsLiving::ReadCityTile(Raw.GetData(), static_cast<size_t>(Raw.Num()), Wanted.Houses, *Houses))
+				const TSharedPtr<BcsLiving::FCityPlanInput> Input = MakePlanInput(Tile);
+				const int32 North = Tile.North;
+				const int32 East = Tile.East;
+				Tile.Reading = Async(EAsyncExecution::ThreadPool, [Input, North, East]() -> TSharedPtr<std::vector<BcsLiving::FRealHouse>>
 				{
-					Houses->clear();
-				}
-				return Houses;
-			});
+					return MakeShared<std::vector<BcsLiving::FRealHouse>>(BcsLiving::FCityPlanner(*Input).Build(North, East));
+				});
+			}
+			else
+			{
+				const TSharedPtr<FBcsCity> City = Tile.City;
+				const int32 Index = Tile.Index;
+				Tile.Reading = Async(EAsyncExecution::ThreadPool, [City, Index]() { return BcsLivingCityParts::ReadTile(*City, Index); });
+			}
 		}
 	}
 	BcsLiving::FGroundGrid& Grid = *Tile.Grid;
@@ -669,9 +736,10 @@ void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 		}
 		Tile.Houses = Tile.Reading.Get();
 		Tile.Reading = TFuture<TSharedPtr<std::vector<BcsLiving::FRealHouse>>>();
-		if (!Tile.Houses.IsValid() || Tile.Houses->size() != Entry.Houses)
+		const BcsLiving::FCityTile* Entry = Tile.City->bMade ? nullptr : &Tile.City->File.Tiles[static_cast<size_t>(Tile.Index)];
+		if (!Tile.Houses.IsValid() || (Entry && Tile.Houses->size() != Entry->Houses))
 		{
-			UE_LOG(LogBcsLivingWorld, Warning, TEXT("%s: tile %d %d is damaged and stays empty."), *Tile.City->Name, Entry.North, Entry.East);
+			UE_LOG(LogBcsLivingWorld, Warning, TEXT("%s: tile %d %d is damaged and stays empty."), *Tile.City->Name, Tile.North, Tile.East);
 			Tile.Houses = MakeShared<std::vector<BcsLiving::FRealHouse>>();
 		}
 	}
@@ -680,7 +748,7 @@ void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 	// The background keeps alive what it reads
 	const TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses = Tile.Houses;
 	const TSharedPtr<BcsLiving::FGroundGrid> Ground = Tile.Grid;
-	Tile.Work = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]() { return BcsLivingCityParts::MakePlan(*Input); });
+	Tile.Work = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]() { return BcsLivingCityParts::MakePlan(*Input, Houses); });
 	Tile.Stage = FBcsCityTile::EStage::Plan;
 }
 
@@ -736,7 +804,7 @@ void UBcsLivingTowns::ShowCityTile(FBcsCityTile& Tile)
 		{
 			continue;
 		}
-		const std::string& Id = (*Tile.Houses)[static_cast<size_t>(Placed.Index)].Id;
+		const std::string& Id = (*Tile.Plan->Houses)[static_cast<size_t>(Placed.Index)].Id;
 		const FBcsOwnHouse* Own = OwnModels.Find(FName(*BcsLivingCityParts::FromUtf8(Id)));
 		if (!Own || !Own->Mesh)
 		{
@@ -777,7 +845,7 @@ void UBcsLivingTowns::StepCityDetail(FBcsCityTile& Tile, bool bWanted)
 		Input->bDetail = true;
 		const TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses = Tile.Houses;
 		const TSharedPtr<BcsLiving::FGroundGrid> Ground = Tile.Grid;
-		Tile.DetailWork = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]() { return BcsLivingCityParts::MakePlan(*Input); });
+		Tile.DetailWork = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]() { return BcsLivingCityParts::MakePlan(*Input, Houses); });
 		Tile.Detail = FBcsCityTile::EDetail::Plan;
 		return;
 	}
@@ -832,7 +900,7 @@ void UBcsLivingTowns::StepCityDetail(FBcsCityTile& Tile, bool bWanted)
 
 void UBcsLivingTowns::FillHouse(const FBcsCityTile& Tile, const BcsLiving::FPlacedHouse& Placed, FBcsRealHouse& OutHouse) const
 {
-	const BcsLiving::FRealHouse& Real = (*Tile.Houses)[static_cast<size_t>(Placed.Index)];
+	const BcsLiving::FRealHouse& Real = (*Tile.Plan->Houses)[static_cast<size_t>(Placed.Index)];
 	OutHouse.Building = FName(*BcsLivingCityParts::FromUtf8(Real.Id));
 	OutHouse.Name = BcsLivingCityParts::FromUtf8(Real.Name);
 	OutHouse.Kind = FString(ANSI_TO_TCHAR(BcsLiving::RealKindName(Real.Kind)));
@@ -864,7 +932,7 @@ bool UBcsLivingTowns::FindRealHouse(FVector Location, FBcsRealHouse& OutHouse) c
 		const double Y = (Location.Y - Tile->Corner.Y) / Tile->City->Stretch;
 		for (const BcsLiving::FPlacedHouse& Placed : Tile->Plan->Real.Houses)
 		{
-			if ((*Tile->Houses)[static_cast<size_t>(Placed.Index)].Contains(X, Y))
+			if ((*Tile->Plan->Houses)[static_cast<size_t>(Placed.Index)].Contains(X, Y))
 			{
 				FillHouse(*Tile, Placed, OutHouse);
 				return true;
@@ -899,6 +967,11 @@ void UBcsLivingTowns::LogCities() const
 	}
 	for (const TSharedPtr<FBcsCity>& City : Cities)
 	{
+		if (City->bMade)
+		{
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: streets and blocks for %.0f people in the style %s, %.1f km to the last houses, %d districts known"), *City->Name, City->Area.Population, ANSI_TO_TCHAR(BcsLiving::StyleName(City->Area.Style)), City->Area.Radius / 100000.0, static_cast<int32>(City->Grounds.size()));
+			continue;
+		}
 		uint32 Houses = 0;
 		for (const BcsLiving::FCityTile& Tile : City->File.Tiles)
 		{
@@ -906,6 +979,12 @@ void UBcsLivingTowns::LogCities() const
 		}
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %u real houses in %d tiles, the map is %.2f times as large as the earth there"), *City->Name, Houses, static_cast<int32>(City->File.Tiles.size()), City->Stretch);
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s"), *BcsLivingCityParts::FromUtf8(City->File.Note));
+		int32 Single = 0;
+		for (const TPair<int32, std::unordered_set<std::string>>& Pair : City->Singles)
+		{
+			Single += static_cast<int32>(Pair.Value.size());
+		}
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %s"), !bRealHouses ? TEXT("None of them is built") : bAllRealHouses ? TEXT("All of them are built") : *FString::Printf(TEXT("%d single ones are built: landmarks and houses with an own model"), Single));
 	}
 	int32 Done = 0;
 	int32 Modules = 0;
@@ -974,7 +1053,7 @@ void UBcsLivingTowns::WriteTemplate() const
 		}
 		for (const BcsLiving::FPlacedHouse& Placed : Tile->Plan->Real.Houses)
 		{
-			const BcsLiving::FRealHouse& Real = (*Tile->Houses)[static_cast<size_t>(Placed.Index)];
+			const BcsLiving::FRealHouse& Real = (*Tile->Plan->Houses)[static_cast<size_t>(Placed.Index)];
 			if (BcsLivingCityParts::FromUtf8(Real.Id) != Building)
 			{
 				continue;

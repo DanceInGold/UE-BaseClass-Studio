@@ -94,6 +94,53 @@ struct FRealHouse
 	}
 };
 
+/** Does a house stand below or inside of another one, e.g. a shop below a free roof? The land register knows them as two houses. */
+inline bool StandsIn(const FRealHouse& House, const FRealHouse& Other)
+{
+	if (House.Low.X < Other.Low.X - 50.0 || House.Low.Y < Other.Low.Y - 50.0 || House.High.X > Other.High.X + 50.0 || House.High.Y > Other.High.Y + 50.0)
+	{
+		return false;
+	}
+	int Own = 0, Shared = 0;
+	for (int I = 0; I < 12; ++I)
+	{
+		for (int J = 0; J < 12; ++J)
+		{
+			const double X = Mix(House.Low.X, House.High.X, (I + 0.5) / 12.0), Y = Mix(House.Low.Y, House.High.Y, (J + 0.5) / 12.0);
+			if (House.Contains(X, Y))
+			{
+				++Own;
+				Shared += Other.Contains(X, Y) ? 1 : 0;
+			}
+		}
+	}
+	if (Shared * 2 > Own)
+	{
+		return true;
+	}
+	// The other one leaves a hole for it: every wall touches a neighbour, and the middle has the other one on all sides
+	if (House.Walls.empty() || std::any_of(House.Walls.begin(), House.Walls.end(), [](const FRealWall& Wall) { return Wall.Kind == ERealWall::Outer; }))
+	{
+		return false;
+	}
+	const double X = (House.Low.X + House.High.X) * 0.5, Y = (House.Low.Y + House.High.Y) * 0.5;
+	const double Far = std::hypot(Other.High.X - Other.Low.X, Other.High.Y - Other.Low.Y);
+	for (int Way = 0; Way < 8; ++Way)
+	{
+		const double Angle = Way * Pi * 0.25 + 0.1;
+		bool bHit = false;
+		for (double Step = 50.0; Step < Far && !bHit; Step += 50.0)
+		{
+			bHit = Other.Contains(X + std::cos(Angle) * Step, Y + std::sin(Angle) * Step);
+		}
+		if (!bHit)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 struct FCityTile
 {
 	int North = 0;
@@ -305,6 +352,11 @@ struct FRealInput
 	std::vector<bool> OwnRoofs;
 	/** Own models stand here instead. */
 	std::unordered_set<std::string> Replaced;
+	/** With bOnly nothing but these and the replaced ones is built. */
+	std::unordered_set<std::string> Only;
+	bool bOnly = false;
+	/** The houses are made up (CityPlanner.h), so they keep away from water and steep ground. */
+	bool bMade = false;
 	/** False: only what is seen from far away. True: only what stands near the camera, with modules. */
 	bool bDetail = false;
 };
@@ -350,8 +402,22 @@ public:
 
 	FRealPlan Build()
 	{
+		std::vector<const FRealHouse*> Gone;
+		for (const FRealHouse& House : *Input.Houses)
+		{
+			if (Input.Replaced.count(House.Id))
+			{
+				Gone.push_back(&House);
+			}
+		}
 		for (size_t Index = 0; Index < Input.Houses->size(); ++Index)
 		{
+			const FRealHouse& House = (*Input.Houses)[Index];
+			const bool bReplaced = Input.Replaced.count(House.Id) > 0;
+			if (!bReplaced && ((Input.bOnly && !Input.Only.count(House.Id)) || std::any_of(Gone.begin(), Gone.end(), [&House](const FRealHouse* Other) { return StandsIn(House, *Other); })))
+			{
+				continue;
+			}
 			Add(static_cast<int>(Index), (*Input.Houses)[Index]);
 		}
 		return std::move(Plan);
@@ -765,7 +831,7 @@ private:
 		return true;
 	}
 
-	bool IsFree(double X, double Y) const
+	bool IsFree(double X, double Y, bool bReplaced) const
 	{
 		for (const FFreeArea& Area : Input.KeepFree)
 		{
@@ -774,7 +840,8 @@ private:
 				return false;
 			}
 		}
-		return !Input.IsTaken || !Input.IsTaken(X, Y);
+		// The ground around an own model is kept free for it
+		return bReplaced || !Input.IsTaken || !Input.IsTaken(X, Y);
 	}
 
 	void TakeGround(const FRealHouse& Real)
@@ -807,7 +874,8 @@ private:
 		Placed.HalfX = (Real.High.X - Real.Low.X) * 0.5 * S;
 		Placed.HalfY = (Real.High.Y - Real.Low.Y) * 0.5 * S;
 		Placed.Height = Real.High.Z * Input.Height;
-		if (!IsFree(Placed.X, Placed.Y))
+		const bool bReplaced = Input.Replaced.count(Real.Id) > 0;
+		if (!IsFree(Placed.X, Placed.Y, bReplaced))
 		{
 			return;
 		}
@@ -815,13 +883,13 @@ private:
 		FWork Work;
 		Work.Real = &Real;
 		Work.Points.reserve(Real.Points.size());
-		double Low = 1e9, High = -1e9, Dry = -1e9;
+		double Low = 1e9, High = -1e9, Dry = -1e9, Wet = 1e9;
 		for (const FVec3& Point : Real.Points)
 		{
 			Work.Points.push_back({ Point.X * S, Point.Y * S, Point.Z * Input.Height });
 			const double X = Input.X + Point.X * S, Y = Input.Y + Point.Y * S;
 			double Height = 0.0, Shore = 0.0;
-			if (!IsFree(X, Y))
+			if (!IsFree(X, Y, bReplaced))
 			{
 				return;
 			}
@@ -830,10 +898,15 @@ private:
 				Low = std::min(Low, Height);
 				High = std::max(High, Height);
 				Dry = std::max(Dry, Shore);
+				Wet = std::min(Wet, Shore);
 			}
 		}
 		// Unknown ground, or the map has open water where the city has a house
 		if (High < Low || Dry < -4000.0)
+		{
+			return;
+		}
+		if (Input.bMade && (Wet < 1200.0 || Low < 60.0 || High - Low > 800.0))
 		{
 			return;
 		}
@@ -870,7 +943,7 @@ private:
 				Highest = Wall.Kind == ERealWall::Outer ? std::max(Highest, Run.Eaves) : Highest;
 			}
 		}
-		if (Input.Replaced.count(Real.Id))
+		if (bReplaced)
 		{
 			Placed.bReplaced = true;
 			Placed.Floors = std::max(1, static_cast<int>(std::lround(Highest / 300.0)));
@@ -913,7 +986,7 @@ private:
 		// Glass towers and everything without floors stay as they are
 		Work.bModules = bLiving && PlainFloors <= 16;
 		Work.Facade = !bLiving ? 0.f : bModern || Work.Real->Kind == ERealKind::Warehouse ? FacadeWide : FacadeNarrow;
-		Work.WallKind = bModern ? 10.f : Input.Style == 0 || Input.Style == 1 ? 1.f : 0.f;
+		Work.WallKind = bModern ? 10.f : (Input.Style == 0 || Input.Style == 1) && !(Input.bMade && Real.Kind != ERealKind::Warehouse && Random(6) < 0.45) ? 1.f : 0.f;
 		Work.RoofKind = !bPitched ? 11.f : Real.Kind == ERealKind::Church ? 24.f : Real.Kind == ERealKind::Warehouse || Real.Kind == ERealKind::Tower ? 9.f : Random(5) < 0.7 ? 7.f : 8.f;
 		if (bLiving && PlainFloors > 16)
 		{

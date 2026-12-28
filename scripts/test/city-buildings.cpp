@@ -164,6 +164,29 @@ int main(int Count, char** Values)
 	const FRealPlan Without = FRealBuilder(Changed).Build();
 	CHECK(Without.Houses.size() == Houses.size() && Without.Houses[0].bReplaced && Without.Modules.Houses == static_cast<int>(Houses.size()) - 1 && Without.Modules.Parts.size() < Plan.Modules.Parts.size(), "ersetztes Haus steht noch");
 
+	// A shop below the roof of another house goes away together with it, and only chosen houses are built
+	std::vector<FRealHouse> Nested = Houses;
+	FRealHouse Inner = Houses[0];
+	Inner.Id = "INNER";
+	const double MiddleX = (Inner.Low.X + Inner.High.X) * 0.5, MiddleY = (Inner.Low.Y + Inner.High.Y) * 0.5;
+	Inner.Low = { 1e12, 1e12, 0.0 };
+	Inner.High = { -1e12, -1e12, Inner.High.Z };
+	for (FVec3& Point : Inner.Points)
+	{
+		Point.X = MiddleX + (Point.X - MiddleX) * 0.5;
+		Point.Y = MiddleY + (Point.Y - MiddleY) * 0.5;
+		Inner.Low = { std::min(Inner.Low.X, Point.X), std::min(Inner.Low.Y, Point.Y), 0.0 };
+		Inner.High = { std::max(Inner.High.X, Point.X), std::max(Inner.High.Y, Point.Y), Inner.High.Z };
+	}
+	Nested.push_back(Inner);
+	CHECK(StandsIn(Inner, Houses[0]) && !StandsIn(Houses[0], Inner) && !StandsIn(Houses[1], Houses[0]), "Haus im Haus nicht erkannt");
+	Changed.Houses = &Nested;
+	CHECK(FRealBuilder(Changed).Build().Houses.size() == Houses.size(), "Haus unter dem ersetzten steht noch");
+	FRealInput Chosen = Input;
+	Chosen.bOnly = true;
+	Chosen.Only = { Houses[1].Id };
+	CHECK(FRealBuilder(Chosen).Build().Houses.size() == 1, "nicht nur das eine Haus gebaut");
+
 	// A roof without walls: open below, on posts
 	std::vector<FRealHouse> Open(Houses.begin(), Houses.begin() + 1);
 	Open[0].Kind = ERealKind::Roof;

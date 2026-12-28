@@ -12,5 +12,6 @@ public class BcsLivingWorld : ModuleRules
 		// Read while the game runs, a packaged game only takes along what is named here
 		RuntimeDependencies.Add("$(PluginDir)/Resources/settlements.json", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(PluginDir)/Resources/cities/*.bcscity", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(PluginDir)/Resources/cities/*.json", StagedFileType.UFS);
 	}
 }

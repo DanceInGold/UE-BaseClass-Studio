@@ -174,6 +174,8 @@ struct FTownInput
 	std::vector<FKitRules> Kits;
 	/** Real houses stand here, so none are made up. */
 	std::function<bool(double, double)> IsReal;
+	/** False: streets and blocks from CityPlanner.h stand here, only harbour, shore and landmarks are missing. */
+	bool bRows = true;
 };
 
 /** A single house on a place that somebody else has chosen. */
@@ -242,7 +244,10 @@ public:
 		const double Extent = TownExtent(Input.Population);
 		BuildHarbour();
 		BuildLandmark();
-		BuildRows(Extent);
+		if (Input.bRows)
+		{
+			BuildRows(Extent);
+		}
 		BuildShoreline(Extent);
 		return std::move(Plan);
 	}
@@ -591,7 +596,8 @@ private:
 
 	void BuildLandmark()
 	{
-		if (Input.Population < 350.0 && Random() < 0.6)
+		// Blocks have churches of their own
+		if ((Input.Population < 350.0 && Random() < 0.6) || (!Input.bRows && (Input.Style < 4 || Input.Style > 6)))
 		{
 			return;
 		}
