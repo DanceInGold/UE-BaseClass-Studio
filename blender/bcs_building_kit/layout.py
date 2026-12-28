@@ -1,9 +1,11 @@
 """Where every part of a house goes. The same rules as in the game: plugin/BcsLivingWorld/Source/BcsLivingWorld/Public/HouseLayout.h.
+The same for quays: QuayLayout.h beside it.
 
 Lengths in cm and axes as in Unreal: X out of the front, Y to the right, Z up. Knows nothing of Blender.
 scripts/test/building-kit.test.mjs compares both, so change them together.
 """
 import json
+import math
 import os
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rules.json'), 'r', encoding='utf-8') as _file:
@@ -15,6 +17,7 @@ REGIONS = [region['id'] for region in RULES['regions']]
 KINDS = [kind['id'] for kind in RULES['kinds']]
 # A kit without kinds is for all but these: a house in the style of its region is no factory
 CHOSEN = {kind['id'] for kind in RULES['kinds'] if kind.get('chosen')}
+TYPES = [kind['id'] for kind in RULES['types']]
 STAND_IN = {slot['id']: slot['stand_in'] for slot in RULES['slots'] if 'stand_in' in slot}
 
 _MASK = (1 << 64) - 1
@@ -37,8 +40,8 @@ def hash01(x, y, seed):
 class Kit(object):
     """Modules that belong together. modules: {slot: [names]}."""
 
-    def __init__(self, name, modules, width=300.0, height=300.0, flat=False, share=1.0, regions=(), kinds=(), towns=(), wide=(2, 5), deep=(2, 4), floors=(1, 4)):
-        self.name = name
+    def __init__(self, name, modules, width=300.0, height=300.0, flat=False, share=1.0, regions=(), kinds=(), towns=(), wide=(2, 5), deep=(2, 4), floors=(1, 4), type='house'):
+        self.name, self.type = name, type
         self.modules = {slot: sorted(modules.get(slot, ())) for slot in SLOTS}
         self.width, self.height, self.flat, self.share = width, height, flat, share
         self.regions, self.kinds, self.towns = list(regions), list(kinds), list(towns)
@@ -166,3 +169,97 @@ def turned(x, y, turn):
 def half_size(house):
     """Half of the ground a house needs, into its depth and along its front."""
     return house.deep * house.width * 0.5 + 60.0, house.wide * house.width * 0.5 + 60.0
+
+
+# Quays: walls along the line between land and water, paving behind them
+
+QUAY_DEPTH = 1600.0
+QUAY_CORNER = 0.4363
+
+
+def _turn(before, here, after):
+    in_x, in_y, out_x, out_y = here[0] - before[0], here[1] - before[1], after[0] - here[0], after[1] - here[1]
+    return math.atan2(in_x * out_y - in_y * out_x, in_x * out_x + in_y * out_y)
+
+
+def _way(a, b):
+    return math.hypot(b[0] - a[0], b[1] - a[1])
+
+
+def _bend(points, index, closed):
+    last = len(points) - 1
+    if 0 < index < last:
+        return _turn(points[index - 1], points[index], points[index + 1])
+    return _turn(points[last - 1], points[0], points[1]) if closed else 0.0
+
+
+def layout_quay(kit, points, seed, room=None, closed=False):
+    """[(slot, x, y, z, yaw, scale along the wall, scale into the depth, pick)]. Walking along the points the water lies at (dy, -dx).
+
+    room(place, direction): free land in cm behind a place on the shore.
+    """
+    out, last = [], len(points) - 1
+    if last < 1:
+        return out
+    nodes, start = [points[0]], 0
+    while start < last:
+        end = start + 1
+        length = _way(points[start], points[end])
+        while end < last and abs(_bend(points, end, closed)) <= QUAY_CORNER:
+            length += _way(points[end], points[end + 1])
+            end += 1
+        count, at, passed = max(1, int(math.floor(length / kit.width + 0.5))), start, 0.0
+        for index in range(1, count):
+            wanted, here = length * index / count, _way(points[at], points[at + 1])
+            while at + 1 < end and passed + here < wanted:
+                passed += here
+                at += 1
+                here = _way(points[at], points[at + 1])
+            a, b = points[at], points[at + 1]
+            part = min(max((wanted - passed) / max(here, 1e-6), 0.0), 1.0)
+            nodes.append((a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part))
+        nodes.append(points[end])
+        start = end
+
+    def put(slot, x, y, z, yaw, along, depth):
+        out.append((slot, x, y, z, yaw, along, depth, hash01(len(out), seed, 23)))
+
+    for index in range(len(nodes) - 1):
+        a, b = nodes[index], nodes[index + 1]
+        length = _way(a, b)
+        if length < 1.0:
+            continue
+        tx, ty = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        yaw, x, y, along = math.atan2(-tx, ty), (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, length / kit.width
+        before, after = _bend(nodes, index, closed), _bend(nodes, index + 1, closed)
+        other = 0.75 < along < 1.3 and hash01(index, seed, 5) < 0.2
+        put('QuayWallB' if other else 'QuayWall', x, y, kit.height, yaw, along, 1.0)
+        if along > 0.6 and index % 3 == 1:
+            put('QuayTop', x, y, kit.height, yaw, 1.0, 1.0)
+        if abs(before) > QUAY_CORNER:
+            put('QuayCorner', a[0], a[1], kit.height, yaw - before * 0.5, 1.0, 1.0)
+        into, free = (-ty, tx), QUAY_DEPTH * 2.0
+        for part in (0.1, 0.5, 0.9) if room else ():
+            free = min(free, room((a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part), into))
+        deep = min(QUAY_DEPTH, free * 0.5 + 10.0)
+        rows = max(1, int(math.ceil(deep / kit.width - 0.25)))
+        row = deep / rows
+        for number in range(rows):
+            far, back = (number + 1) * row, number * row
+            left = far * math.tan(min(-before, 1.5708) * 0.5) if before < 0.0 else 0.0
+            right = far * math.tan(min(-after, 1.5708) * 0.5) if after < 0.0 else 0.0
+            shift = (right - left) * 0.5
+            put('QuayDeck', x + tx * shift + into[0] * back, y + ty * shift + into[1] * back, kit.height - 1.0 - index % 4, yaw, (length + left + right) / kit.width, row / kit.width)
+    return out
+
+
+def sample_shore(width, wide):
+    """A bay, a headland and a wall of so many modules between them. Its front looks to +X."""
+    half, side = wide * width * 0.5, width * 3.0
+    return [(-side, -half - side), (-side, -half), (0.0, -half), (0.0, half), (-side, half)]
+
+
+def build_quay(kit, points, seed, room=None, closed=False):
+    """[(module, x, y, z, yaw, along, depth)]"""
+    found = [(pick_module(kit, slot, pick), x, y, z, yaw, along, depth) for slot, x, y, z, yaw, along, depth, pick in layout_quay(kit, points, seed, room, closed)]
+    return [piece for piece in found if piece[0]]

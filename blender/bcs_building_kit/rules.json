@@ -18,7 +18,16 @@
     { "id": "RoofEnd4", "label": "Giebel, 4 tief", "group": "roof_end", "deep": 4, "text": "Schließt das Dach an der Seite −Y, die andere Seite wird gedreht" },
     { "id": "Flat", "label": "Flachdach", "group": "flat", "text": "Eine Platte je Feld, nur bei Flachdächern" },
     { "id": "Edge", "label": "Dachrand", "group": "edge", "text": "Rand des Flachdachs entlang der Wand" },
-    { "id": "Top", "label": "Dachaufbau", "group": "top", "text": "Schornstein oder Ähnliches, auf 7 von 10 Häusern" }
+    { "id": "Top", "label": "Dachaufbau", "group": "top", "text": "Schornstein oder Ähnliches, auf 7 von 10 Häusern" },
+    { "id": "QuayWall", "label": "Kaimauer", "group": "quay_wall", "type": "quay", "needed": true, "text": "Steht an der Uferlinie, Vorderseite zum Wasser, Nullpunkt an der Oberkante" },
+    { "id": "QuayWallB", "label": "Kaimauer, zweite Art", "group": "quay_wall", "type": "quay", "stand_in": "QuayWall", "text": "Mit Leiter, Nische oder Fender, steht seltener" },
+    { "id": "QuayCorner", "label": "Mauerecke", "group": "quay_corner", "type": "quay", "text": "Auf jeder scharfen Ecke der Uferlinie" },
+    { "id": "QuayDeck", "label": "Kaifläche", "group": "quay_deck", "type": "quay", "text": "Pflaster hinter der Mauer, in Reihen bis 16 m tief, verdeckt den Hang" },
+    { "id": "QuayTop", "label": "Kaiausstattung", "group": "quay_top", "type": "quay", "text": "Poller oder Lampe, auf jedem dritten Stück" }
+  ],
+  "types": [
+    { "id": "house", "label": "Haus" },
+    { "id": "quay", "label": "Kaimauer" }
   ],
   "regions": [
     { "id": "North", "label": "Nordeuropa" },

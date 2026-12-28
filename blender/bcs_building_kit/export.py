@@ -250,14 +250,14 @@ def write_folder(folder, marker, modules, text):
     return notes
 
 
-SETTINGS = ('name', 'width', 'height', 'flat', 'share', 'wide', 'deep', 'floors', 'regions', 'kinds', 'towns')
+SETTINGS = ('name', 'type', 'width', 'height', 'flat', 'share', 'wide', 'deep', 'floors', 'regions', 'kinds', 'towns')
 
 
 def settings(kit):
     """The part of kit.json that does not come from the modules."""
     # Blender keeps numbers with 7 digits, 340.0000095 cm are 340
     return {
-        'name': kit.name, 'width': round(kit.width, 3), 'height': round(kit.height, 3), 'flat': kit.flat, 'share': round(kit.share, 4),
+        'name': kit.name, 'type': kit.type, 'width': round(kit.width, 3), 'height': round(kit.height, 3), 'flat': kit.flat, 'share': round(kit.share, 4),
         'wide': list(kit.wide), 'deep': list(kit.deep), 'floors': list(kit.floors),
         'regions': kit.regions, 'kinds': kit.kinds, 'towns': kit.towns,
     }

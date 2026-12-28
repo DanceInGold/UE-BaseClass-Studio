@@ -11,13 +11,14 @@ import { writeMeshes } from './mesh.mjs';
 import { trees } from './trees.mjs';
 import { buildings } from './buildings.mjs';
 import { harbor } from './harbor.mjs';
+import { quays } from './quays.mjs';
 import { animals } from './animals.mjs';
 import { misc } from './misc.mjs';
 import { textures, writeTextures } from './textures.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export const allMeshes = () => [...trees(), ...buildings(), ...harbor(), ...animals(), ...misc()];
+export const allMeshes = () => [...trees(), ...buildings(), ...harbor(), ...quays(), ...animals(), ...misc()];
 
 /** Schreibt models.bin und textures.bin. Liefert Zahlen für die Ausgabe. */
 export function generate(target) {

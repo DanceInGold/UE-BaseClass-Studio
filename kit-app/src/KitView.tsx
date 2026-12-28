@@ -95,6 +95,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
     if (!pending.current) setKit(parseKit(entry.text));
   }, [entry.text]);
 
+  const missing = findMissing(kit);
   const change = (values: Partial<KitText>) => {
     const next = { ...kit, ...values };
     setKit(next);
@@ -103,16 +104,17 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
     pending.current = { text: JSON.stringify(next, null, 1), timer: setTimeout(() => void latest.current(), SAVE_AFTER) };
   };
 
+  const quay = kit.type === 'quay';
   const known = depths(kit);
-  const built = useMemo(() => (known.length ? { ...house, deep: known.includes(house.deep) ? house.deep : known.reduce((best, deep) => (Math.abs(deep - house.deep) < Math.abs(best - house.deep) ? deep : best)) } : null), [house, known.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shape = JSON.stringify([kit.modules, kit.width, kit.height, kit.flat, kit.regions, kit.kinds, kit.share, kit.wide, kit.deep, kit.floors]);
+  const built = useMemo(() => (quay ? (missing.length ? null : house) : known.length ? { ...house, deep: known.includes(house.deep) ? house.deep : known.reduce((best, deep) => (Math.abs(deep - house.deep) < Math.abs(best - house.deep) ? deep : best)) } : null), [house, known.join(), quay, missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shape = JSON.stringify([kit.type, kit.modules, kit.width, kit.height, kit.flat, kit.regions, kit.kinds, kit.share, kit.wide, kit.deep, kit.floors]);
   const view = useMemo(() => {
     if (mode === 'module' && module) return { parts: singlePart(module), houses: 0 };
     if (mode === 'street') return streetParts(kit, region, kind, count, house.seed);
     return { parts: built ? houseParts(kit, { ...built, shop: kind === 'Shop' }) : [], houses: 1 };
   }, [mode, mode === 'module' ? module : null, built, kind, region, count, shape]); // eslint-disable-line react-hooks/exhaustive-deps
+  const what = quay ? 'Mauer' : 'Haus';
   const triangles = loaded ? view.parts.reduce((sum, part) => sum + (loaded.modules.get(part.module)?.triangles ?? 0), 0) : 0;
-  const missing = findMissing(kit);
   const modules = useMemo(() => [...kit.modules].sort((a, b) => (ORDER.get(slotOf(a)) ?? 99) - (ORDER.get(slotOf(b)) ?? 99) || (a < b ? -1 : 1)), [kit.modules]);
 
   /** Eingebaute Teile bleiben, wie sie sind: Die erste Änderung geschieht an einer eigenen Kopie. */
@@ -162,10 +164,10 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   return (
     <div className="kit">
       <div className="stage">
-        <Viewer kit={loaded} parts={view.parts} selected={mode === 'module' ? null : module} frame={`${mode}|${mode === 'module' ? module : ''}|${mode === 'street' ? count : mode === 'house' ? [house.wide, built?.deep, house.floors, kit.width, kit.height] : ''}`} floor={mode !== 'module'} version={version} onPick={(found) => { if (mode !== 'module') { setModule(found); if (found) setShelf('modules'); } }} />
+        <Viewer kit={loaded} parts={view.parts} selected={mode === 'module' ? null : module} frame={`${mode}|${mode === 'module' ? module : ''}|${mode === 'street' ? count : mode === 'house' ? [house.wide, built?.deep, house.floors, kit.width, kit.height] : ''}`} floor={mode !== 'module'} water={quay} version={version} onPick={(found) => { if (mode !== 'module') { setModule(found); if (found) setShelf('modules'); } }} />
         <div className="over modes" role="group" aria-label="Ansicht">
-          <button aria-pressed={mode === 'house'} onClick={() => setMode('house')}>Ein Haus</button>
-          <button aria-pressed={mode === 'street'} onClick={() => setMode('street')}>Straße</button>
+          <button aria-pressed={mode === 'house'} onClick={() => setMode('house')}>{quay ? 'Am Ufer' : 'Ein Haus'}</button>
+          {!quay && <button aria-pressed={mode === 'street'} onClick={() => setMode('street')}>Straße</button>}
           <button aria-pressed={mode === 'module'} disabled={!module} title={module ? undefined : 'Erst ein Modul anklicken'} onClick={() => setMode('module')}>Modul</button>
         </div>
         {problem && <p className="over notice problem">{problem}</p>}
@@ -184,7 +186,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
                 <span className="tile-name">{moduleLabel(name)}</span>
               </button>
             ))}
-            {shelf === 'variants' && !entry.variants.length && <p className="empty">Stelle rechts ein Haus ein und drücke „Als Variante merken“.</p>}
+            {shelf === 'variants' && !entry.variants.length && <p className="empty">Stelle rechts {quay ? 'eine Mauer' : 'ein Haus'} ein und drücke „Als Variante merken“.</p>}
             {shelf === 'variants' && entry.variants.map((variant) => (
               <div key={variant.id} className="tile small">
                 <button className="cover" aria-label={`${variant.name} zeigen`} onClick={() => showVariant(variant)} />
@@ -219,7 +221,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
         )}
 
         <section>
-          <h3>{mode === 'street' ? 'Straße' : 'Haus'}</h3>
+          <h3>{mode === 'street' ? 'Straße' : what}</h3>
           {mode === 'street' ? (
             <>
               <Pick label="Region" value={region} list={RULES.regions} onChange={setRegion} />
@@ -227,15 +229,15 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
             </>
           ) : (
             <>
-              <Slider label="Breit" unit="Module" value={house.wide} low={1} high={Math.max(20, kit.wide[1])} onChange={(wide) => setHouse({ ...house, wide })} />
-              {known.length > 1 && <Slider label="Tief" unit="Module" value={built?.deep ?? 0} low={known[0]!} high={known.at(-1)!} onChange={(deep) => setHouse({ ...house, deep })} />}
-              <Slider label="Stockwerke" value={house.floors} low={1} high={Math.max(20, kit.floors[1])} onChange={(floors) => setHouse({ ...house, floors })} />
+              <Slider label={quay ? 'Lang' : 'Breit'} unit="Module" value={house.wide} low={1} high={Math.max(20, kit.wide[1])} onChange={(wide) => setHouse({ ...house, wide })} />
+              {!quay && known.length > 1 && <Slider label="Tief" unit="Module" value={built?.deep ?? 0} low={known[0]!} high={known.at(-1)!} onChange={(deep) => setHouse({ ...house, deep })} />}
+              {!quay && <Slider label="Stockwerke" value={house.floors} low={1} high={Math.max(20, kit.floors[1])} onChange={(floors) => setHouse({ ...house, floors })} />}
             </>
           )}
-          <Pick label="Gebäudeart" value={kind} list={RULES.kinds} onChange={setKind} />
+          {!quay && <Pick label="Gebäudeart" value={kind} list={RULES.kinds} onChange={setKind} />}
           <div className="field"><span>Zufall</span>
             <span className="row"><input type="number" min={0} max={100000} value={house.seed} aria-label="Zufallszahl" onChange={(e) => setHouse({ ...house, seed: Math.min(Math.max(Math.trunc(Number(e.target.value)) || 0, 0), 100000) })} />
-              <button className="small" onClick={() => setHouse({ ...house, seed: (house.seed + 1) % 100001 })}>Anderes Haus</button></span>
+              <button className="small" onClick={() => setHouse({ ...house, seed: (house.seed + 1) % 100001 })}>{quay ? 'Andere Mauer' : 'Anderes Haus'}</button></span>
           </div>
           {mode !== 'street' && !builtin && (
             <button className="small" disabled={!built} onClick={() => {
@@ -251,20 +253,25 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
           {builtin && <p className="muted">Eingebaute Teile lassen sich erst als eigener Bausatz ändern.</p>}
           <div className="pair">
             <Metres label="Modul breit" value={kit.width} onChange={(width) => change({ width })} />
-            <Metres label="Stockwerk hoch" value={kit.height} onChange={(height) => change({ height })} />
+            <Metres label={quay ? 'Kante über Wasser' : 'Stockwerk hoch'} value={kit.height} onChange={(height) => change({ height })} />
           </div>
-          <label className="check"><input type="checkbox" checked={kit.flat} onChange={(e) => change({ flat: e.target.checked })} /> Flachdach</label>
-          <Limits label="Module breit" value={kit.wide} onChange={(wide) => change({ wide })} />
-          <Limits label="Module tief" value={kit.deep} onChange={(deep) => change({ deep })} />
-          <Limits label="Stockwerke" value={kit.floors} onChange={(floors) => change({ floors })} />
+          {!quay && (
+            <>
+              <label className="check"><input type="checkbox" checked={kit.flat} onChange={(e) => change({ flat: e.target.checked })} /> Flachdach</label>
+              <Limits label="Module breit" value={kit.wide} onChange={(wide) => change({ wide })} />
+              <Limits label="Module tief" value={kit.deep} onChange={(deep) => change({ deep })} />
+              <Limits label="Stockwerke" value={kit.floors} onChange={(floors) => change({ floors })} />
+            </>
+          )}
           {missing.length > 0 && <p className="problem">Es fehlt: {missing.join(', ')}</p>}
         </fieldset>
 
         <fieldset disabled={builtin}>
           <legend>Wo es steht</legend>
           <Chips label="Regionen" empty="alle" list={RULES.regions} value={kit.regions} onToggle={(id) => change({ regions: toggle(RULES.regions, kit.regions, id) })} />
-          <Chips label="Gebäudearten" empty="alle Wohn- und Geschäftshäuser" list={RULES.kinds} value={kit.kinds} onToggle={(id) => change({ kinds: toggle(RULES.kinds, kit.kinds, id) })} />
-          <Towns value={kit.towns} onChange={(towns) => change({ towns })} />
+          {quay && <p className="muted">In jeder Bauzone „Kaimauer“ der Weltkarte.</p>}
+          {!quay && <Chips label="Gebäudearten" empty="alle Wohn- und Geschäftshäuser" list={RULES.kinds} value={kit.kinds} onToggle={(id) => change({ kinds: toggle(RULES.kinds, kit.kinds, id) })} />}
+          <Towns label={quay ? 'Nur in diesen Zonen' : 'Nur in diesen Orten'} value={kit.towns} onChange={(towns) => change({ towns })} />
           <Slider label="Anteil" unit="%" value={Math.round(kit.share * 100)} low={0} high={100} onChange={(share) => change({ share: share / 100 })} />
         </fieldset>
       </aside>
@@ -330,12 +337,12 @@ function Chips({ label, empty, list, value, onToggle }: { label: ReactNode; empt
   );
 }
 
-function Towns({ value, onChange }: { value: string[]; onChange: (towns: string[]) => void }) {
+function Towns({ label, value, onChange }: { label: string; value: string[]; onChange: (towns: string[]) => void }) {
   const [text, setText] = useState(value.join(', '));
   useEffect(() => setText(value.join(', ')), [value.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = () => {
     const towns = text.split(',').map((town) => town.trim()).filter(Boolean);
     if (towns.join() !== value.join()) onChange(towns);
   };
-  return <label className="field wide"><span>Nur in diesen Orten <span className="muted">(leer: überall)</span></span><input value={text} placeholder="Hamburg, Bremen" onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>;
+  return <label className="field wide"><span>{label} <span className="muted">(leer: überall)</span></span><input value={text} placeholder="Hamburg, Bremen" onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>;
 }

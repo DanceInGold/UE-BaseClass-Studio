@@ -38,6 +38,18 @@ def _place(target, names, objects, at, turn):
         target.objects.link(copy)
 
 
+def _place_quay(target, pieces, objects, away):
+    for name, x, y, z, yaw, along, depth in pieces:
+        source = objects.get(name)
+        if not source:
+            continue
+        copy = bpy.data.objects.new('BCS ' + name, _mesh(source))
+        place = Matrix.Translation(((away + x) / 100.0, -y / 100.0, z / 100.0)) @ Matrix.Rotation(-yaw, 4, 'Z') @ Matrix.Diagonal((depth, along, 1.0, 1.0))
+        copy.matrix_world = place @ scene.shape(source)
+        copy.hide_select = True
+        target.objects.link(copy)
+
+
 def _start(context):
     """Beside everything the user has built, on the +X side."""
     far = 0.0
@@ -72,9 +84,15 @@ def build(context):
     start = _start(context)
     seed = wish.seed
     shop = wish.kind == 'Shop'
+    collection = scene.active_collection(context)
+    kit = kits[collection]
+    if kit.type == 'quay':
+        if not kit.has('QuayWall'):
+            return 0, 0, 'Es fehlen noch Module, „Prüfen“ sagt welche'
+        shore = layout.sample_shore(kit.width, wish.wide or 6)
+        _place_quay(target, layout.build_quay(kit, shore, seed), scene.objects_by_name(collection), start + kit.width * 3.0)
+        return 1, 0, ''
     if wish.mode == 'HOUSE':
-        collection = scene.active_collection(context)
-        kit = kits[collection]
         depths = kit.depths()
         if not depths:
             return 0, 0, 'Es fehlen noch Module, „Prüfen“ sagt welche'

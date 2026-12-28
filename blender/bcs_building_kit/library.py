@@ -45,6 +45,9 @@ def kits(project):
         if region['id'] in builtin:
             del builtin[region['id']]
             found.append(('BUILTIN:' + region['id'], 'Eingebaut: ' + region['label'], 'Die Teile, aus denen das Spiel dort baut, solange kein eigener Bausatz passt'))
+    quay = builtin.pop('Quay', None)
+    if quay:
+        found.append(('BUILTIN:Quay', 'Eingebaut: ' + quay, 'Die Mauer am Ufer in Bauzonen „Kaimauer“'))
     # What is left are kinds of buildings that look the same in every region
     return found + [('BUILTIN:' + name, 'Eingebaut: ' + title, 'Die Teile für diese Gebäudeart, in jeder Region gleich') for name, title in builtin.items()]
 
@@ -57,6 +60,8 @@ def folder_of(project, key):
 def apply_settings(collection, text):
     """Settings of a kit.json into the panel. What is changed here afterwards can be told apart."""
     kit = collection.bcs_kit
+    # Older kits are all houses
+    kit.type = text.get('type', 'house')
     kit.width, kit.height, kit.flat, kit.share = text['width'] / 100.0, text['height'] / 100.0, text['flat'], text['share']
     kit.regions, kit.kinds, kit.towns = set(text['regions']), set(text['kinds']), ', '.join(text['towns'])
     for name in ('wide', 'deep', 'floors'):

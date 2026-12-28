@@ -179,7 +179,7 @@ export function buildGroup(kit: Loaded, parts: PlacedPart[]): THREE.Group {
   const matrix = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  const one = new THREE.Vector3(1, 1, 1);
+  const size = new THREE.Vector3();
   for (const [name, list] of by) {
     const known = kit.modules.get(name);
     if (!known) continue;
@@ -192,7 +192,7 @@ export function buildGroup(kit: Loaded, parts: PlacedPart[]): THREE.Group {
     const mesh = new THREE.InstancedMesh(geometry, known.materials, list.length);
     list.forEach((part, index) => {
       const at = new THREE.Vector3(...toScene(part.x, part.y, part.z));
-      mesh.setMatrixAt(index, matrix.compose(at, turn.setFromAxisAngle(up, (-part.yaw * Math.PI) / 180), one));
+      mesh.setMatrixAt(index, matrix.compose(at, turn.setFromAxisAngle(up, (-part.yaw * Math.PI) / 180), size.set(part.along ?? 1, 1, part.depth ?? 1)));
     });
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.module = name;

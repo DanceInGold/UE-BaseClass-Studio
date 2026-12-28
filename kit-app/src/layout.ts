@@ -2,7 +2,7 @@
  * Wo jedes Teil eines Hauses hinkommt. Dieselben Regeln wie im Spiel (HouseLayout.h) und in Blender (layout.py),
  * scripts/test/building-kit.test.mjs vergleicht alle drei. Längen in cm, Achsen wie in Unreal.
  */
-import { RULES, SLOT, slotOf } from './rules.js';
+import { RULES, SLOT, slotOf, type KitType } from './rules.js';
 
 const MASK = (1n << 64n) - 1n;
 function bits(v: bigint): bigint {
@@ -22,6 +22,7 @@ export function hash01(x: number, y: number, seed: number): number {
 export type Range = [number, number];
 /** Was layout.py `Kit` nennt: Einstellungen und Namen der Module. */
 export interface KitRules {
+  type: KitType;
   width: number;
   height: number;
   flat: boolean;
@@ -59,6 +60,9 @@ export interface Part {
   z: number;
   /** Grad um die Hochachse. */
   yaw: number;
+  /** Gestreckt an der Wand entlang und in die Tiefe, nur bei Kaimauern. */
+  along?: number;
+  depth?: number;
 }
 
 const of = (kit: KitRules, slot: string) => kit.modules.filter((module) => slotOf(module) === slot).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -175,9 +179,10 @@ export function buildHouse(kit: KitRules, house: House): Part[] {
   });
 }
 
-/** Was für ein vollständiges Haus fehlt, in Worten. */
+/** Was für ein vollständiges Haus oder eine Kaimauer fehlt, in Worten. */
 export function findMissing(kit: KitRules): string[] {
-  const missing = RULES.slots.filter((slot) => slot.needed && !has(kit, slot.id)).map((slot) => slot.label);
+  const missing = RULES.slots.filter((slot) => slot.needed && (slot.type ?? 'house') === kit.type && !has(kit, slot.id)).map((slot) => slot.label);
+  if (kit.type === 'quay') return missing;
   if (kit.flat) return has(kit, 'Flat') ? missing : [...missing, SLOT.get('Flat')!.label];
   if (!missing.length && !depths(kit).length) missing.push('Dach und Giebel für dieselbe Tiefe');
   return missing;

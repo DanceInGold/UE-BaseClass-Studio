@@ -70,7 +70,7 @@ const RANGES = ['wide', 'deep', 'floors'] as const;
 export function parseKit(text: string): KitText {
   const kit = JSON.parse(text) as KitText;
   for (const key of RANGES) kit[key] = [...(kit[key] ?? [1, 1])] as Range;
-  return { ...kit, regions: kit.regions ?? [], kinds: kit.kinds ?? [], towns: kit.towns ?? [], modules: kit.modules ?? [], materials: kit.materials ?? [] };
+  return { ...kit, type: kit.type ?? 'house', regions: kit.regions ?? [], kinds: kit.kinds ?? [], towns: kit.towns ?? [], modules: kit.modules ?? [], materials: kit.materials ?? [] };
 }
 
 /** Wie clean_name in Blender: Unreal und das Spiel benennen Dateien danach. */

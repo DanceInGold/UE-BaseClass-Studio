@@ -111,7 +111,7 @@ def open_task(context, task):
         with open(os.path.join(library_folder(task['project'], task['kit']), 'kit.json'), 'r', encoding='utf-8') as file:
             there = json.load(file)
         here, before = export.settings(scene.read_kit(collection)), json.loads(collection.get('bcs_synced', '{}'))
-        library.apply_settings(collection, {key: there[key] if here[key] == before.get(key) else here[key] for key in here})
+        library.apply_settings(collection, {key: there.get(key, here[key]) if here[key] == before.get(key) else here[key] for key in here})
         collection['bcs_synced'] = json.dumps(export.settings_of(there))
     house, wish = task['house'], context.scene.bcs_preview
     wish.live = False

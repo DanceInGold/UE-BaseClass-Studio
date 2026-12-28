@@ -39,8 +39,9 @@ def _changed(_self, _context):
 
 class BcsKitSettings(bpy.types.PropertyGroup):
     is_kit: BoolProperty(default=False)
+    type: EnumProperty(name='Baut', items=_items(layout.RULES['types']), description='Häuser für Orte oder die Mauer am Ufer', update=_changed)
     width: FloatProperty(name='Modul breit', description='Breite eines Wandmoduls. Das Dach ist je Modul Tiefe genauso breit', default=3.0, min=0.5, max=20.0, unit='LENGTH', update=_changed)
-    height: FloatProperty(name='Stockwerk hoch', description='Höhe eines Wandmoduls', default=3.0, min=0.5, max=20.0, unit='LENGTH', update=_changed)
+    height: FloatProperty(name='Stockwerk hoch', description='Höhe eines Wandmoduls. Bei einer Kaimauer: ihre Oberkante über dem Wasser', default=3.0, min=0.5, max=20.0, unit='LENGTH', update=_changed)
     flat: BoolProperty(name='Flachdach', description='Häuser bekommen Flachdach und Dachrand statt Satteldach und Giebel', default=False, update=_changed)
     share: FloatProperty(name='Anteil', description='So viele der passenden Häuser baut das Spiel aus diesem Bausatz. Den Rest aus anderen Bausätzen oder den eingebauten Teilen', default=1.0, min=0.0, max=1.0, subtype='FACTOR', update=_changed)
     wide_min: IntProperty(name='Breit von', description='Module entlang der Front', default=2, min=1, max=40, update=_changed)
@@ -573,9 +574,13 @@ class BCS_PT_kit(_Panel, bpy.types.Panel):
             column.prop(context.scene.bcs_preview, 'kit')
         column.label(text=kit.name, icon='OUTLINER_COLLECTION')
         settings = kit.bcs_kit
+        column.row().prop(settings, 'type', expand=True)
+        quay = settings.type == 'quay'
         row = column.row(align=True)
         row.prop(settings, 'width')
-        row.prop(settings, 'height')
+        row.prop(settings, 'height', text='Kante über Wasser' if quay else 'Stockwerk hoch')
+        if quay:
+            return
         column.prop(settings, 'flat')
         for name in ('wide', 'deep', 'floors'):
             row = column.row(align=True)
@@ -597,8 +602,9 @@ class BCS_PT_where(_Panel, bpy.types.Panel):
         column = self.layout.column()
         column.label(text='Regionen (keine: alle)')
         column.grid_flow(columns=2, align=True).prop(settings, 'regions')
-        column.label(text='Gebäudearten (keine: alle)')
-        column.column(align=True).prop(settings, 'kinds')
+        if settings.type == 'house':
+            column.label(text='Gebäudearten (keine: alle)')
+            column.column(align=True).prop(settings, 'kinds')
         column.prop(settings, 'towns')
         column.prop(settings, 'share')
 
@@ -630,7 +636,7 @@ class BCS_PT_module(_Panel, bpy.types.Panel):
         box = column.box().column(align=True)
         for slot in layout.RULES['slots']:
             roof = slot['group'] in ('roof', 'roof_end')
-            if roof and (kit.flat or not kit.deep[0] <= slot['deep'] <= kit.deep[1]) or slot['group'] in ('flat', 'edge') and not kit.flat:
+            if slot.get('type', 'house') != kit.type or roof and (kit.flat or not kit.deep[0] <= slot['deep'] <= kit.deep[1]) or slot['group'] in ('flat', 'edge') and not kit.flat:
                 continue
             count = len(kit.modules[slot['id']])
             must = slot.get('needed') or roof or slot['id'] == 'Flat'
@@ -647,20 +653,25 @@ class BCS_PT_preview(_Panel, bpy.types.Panel):
     def draw(self, context):
         wish = context.scene.bcs_preview
         column = self.layout.column()
-        column.row().prop(wish, 'mode', expand=True)
-        if wish.mode == 'HOUSE':
+        quay = scene.active_collection(context).bcs_kit.type == 'quay'
+        if not quay:
+            column.row().prop(wish, 'mode', expand=True)
+        if quay:
+            column.prop(wish, 'wide', text='Lang')
+        elif wish.mode == 'HOUSE':
             row = column.row(align=True)
             for name in ('wide', 'deep', 'floors'):
                 row.prop(wish, name)
         else:
             column.prop(wish, 'region')
             column.prop(wish, 'houses')
-        column.prop(wish, 'kind')
+        if not quay:
+            column.prop(wish, 'kind')
         row = column.row(align=True)
         row.prop(wish, 'seed')
         row.operator('bcs.dice', text='', icon='FILE_REFRESH')
         column.prop(wish, 'live')
-        column.operator('bcs.preview', text='Haus bauen' if wish.mode == 'HOUSE' else 'Straße bauen', icon='HOME')
+        column.operator('bcs.preview', text='Mauer bauen' if quay else 'Haus bauen' if wish.mode == 'HOUSE' else 'Straße bauen', icon='HOME')
         column.operator('bcs.clear', icon='TRASH')
 
 

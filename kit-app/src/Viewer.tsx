@@ -19,7 +19,7 @@ interface Stage {
  * Große Ansicht zum Drehen. Ein Klick auf ein Teil wählt sein Modul.
  * `frame`: Ändert es sich, rückt die Kamera das Ganze ins Bild. Sonst bleibt sie, wo sie ist.
  */
-export function Viewer({ kit, parts, selected, frame, floor, version, onPick }: { kit: Loaded | null; parts: PlacedPart[]; selected: string | null; frame: string; /** Einzelne Module zeigt sie ohne Boden: Ein Sockel liegt ganz darunter. */ floor: boolean; version: number; onPick: (module: string | null) => void }) {
+export function Viewer({ kit, parts, selected, frame, floor, water = false, version, onPick }: { kit: Loaded | null; parts: PlacedPart[]; selected: string | null; frame: string; /** Einzelne Module zeigt sie ohne Boden: Ein Sockel liegt ganz darunter. */ floor: boolean; /** Der Boden ist Wasser. */ water?: boolean; version: number; onPick: (module: string | null) => void }) {
   const holder = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const framed = useRef('');
@@ -106,6 +106,7 @@ export function Viewer({ kit, parts, selected, frame, floor, version, onPick }: 
       now.group = null;
     }
     now.ground.visible = floor;
+    ((now.ground.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial).color.setHex(water ? 0x1f4258 : 0x3a4048);
     now.controls.maxPolarAngle = floor ? Math.PI * 0.5 : Math.PI;
     if (kit && parts.length) {
       now.group = buildGroup(kit, parts);
@@ -133,7 +134,7 @@ export function Viewer({ kit, parts, selected, frame, floor, version, onPick }: 
       }
     }
     now.draw();
-  }, [kit, parts, frame, floor]);
+  }, [kit, parts, frame, floor, water]);
 
   useEffect(() => stage.current?.draw(), [version]);
 

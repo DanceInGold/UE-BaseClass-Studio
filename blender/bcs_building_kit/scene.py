@@ -129,7 +129,7 @@ def read_kit(collection):
         clean_name(collection.name), names, wanted.width * 100.0, wanted.height * 100.0, wanted.flat, wanted.share,
         [region for region in layout.REGIONS if region in wanted.regions], [kind for kind in layout.KINDS if kind in wanted.kinds],
         [town.strip() for town in wanted.towns.split(',') if town.strip()],
-        (wanted.wide_min, wanted.wide_max), (wanted.deep_min, wanted.deep_max), (wanted.floors_min, wanted.floors_max))
+        (wanted.wide_min, wanted.wide_max), (wanted.deep_min, wanted.deep_max), (wanted.floors_min, wanted.floors_max), wanted.type)
 
 
 def objects_by_name(collection):

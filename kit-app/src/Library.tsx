@@ -6,11 +6,13 @@ import { entryParts } from './kits.js';
 import { labelOf, RULES } from './rules.js';
 import { Thumb } from './Thumb.js';
 
-type Shelf = 'all' | 'own' | 'todo' | 'houses' | 'builtin';
-const SHELVES: [Shelf, string][] = [['all', 'Alles'], ['own', 'Eigene Bausätze'], ['todo', 'Noch nicht in Unreal'], ['houses', 'Einzelne Häuser'], ['builtin', 'Eingebaute Teile']];
+type Shelf = 'all' | 'own' | 'todo' | 'houses' | 'quays' | 'builtin';
+const SHELVES: [Shelf, string][] = [['all', 'Alles'], ['own', 'Eigene Bausätze'], ['todo', 'Noch nicht in Unreal'], ['houses', 'Einzelne Häuser'], ['quays', 'Kaimauern'], ['builtin', 'Eingebaute Teile']];
+
+const isQuay = (entry: Entry) => entry.kind !== 'house' && parseKit(entry.text).type === 'quay';
 
 const fits = (shelf: Shelf, entry: Entry) =>
-  shelf === 'all' || (shelf === 'own' ? entry.kind === 'kit' : shelf === 'todo' ? entry.unreal !== 'same' : shelf === 'houses' ? entry.kind === 'house' : entry.kind === 'builtin');
+  shelf === 'all' || (shelf === 'own' ? entry.kind === 'kit' : shelf === 'todo' ? entry.unreal !== 'same' : shelf === 'houses' ? entry.kind === 'house' : shelf === 'quays' ? isQuay(entry) : entry.kind === 'builtin');
 
 export function StateChip({ entry }: { entry: Entry }) {
   if (entry.kind === 'builtin') return <span className="chip">Eingebaut</span>;
@@ -21,7 +23,7 @@ export function StateChip({ entry }: { entry: Entry }) {
 function describe(entry: Entry): string {
   if (entry.kind === 'house') return 'Ersetzt ein echtes Haus';
   const kit = parseKit(entry.text);
-  const where = kit.kinds.length ? kit.kinds.map((kind) => labelOf(RULES.kinds, kind)) : kit.regions.map((region) => labelOf(RULES.regions, region));
+  const where = kit.type === 'quay' ? ['Kaimauer'] : kit.kinds.length ? kit.kinds.map((kind) => labelOf(RULES.kinds, kind)) : kit.regions.map((region) => labelOf(RULES.regions, region));
   return [`${kit.modules.length} Module`, entry.variants.length ? `${entry.variants.length} ${entry.variants.length === 1 ? 'Variante' : 'Varianten'}` : '', where.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
 }
 

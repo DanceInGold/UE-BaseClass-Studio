@@ -8,7 +8,11 @@ export interface Slot {
   needed?: boolean;
   stand_in?: string;
   deep?: number;
+  /** Fehlt bei Häusern. */
+  type?: KitType;
 }
+/** Was ein Bausatz baut. */
+export type KitType = 'house' | 'quay';
 export interface Choice {
   id: string;
   label: string;
