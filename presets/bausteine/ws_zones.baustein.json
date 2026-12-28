@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "ws_zones",
   "label": "Weltsystem: Zonen",
   "beschreibung": "Liest die Zonen, die du in der Weltkarte der App angelegt hast, aus Content/WorldMap/WorldZones.json: eigenes, neutrales oder feindliches Gebiet, dazu Zonen für Wetter, zum Spawnen und zum Bauen. Meldet, wenn das Schiff eine Zone betritt oder verlässt, sucht darin Orte auf See mit Abstand zur Küste und Bauplätze an Land.",

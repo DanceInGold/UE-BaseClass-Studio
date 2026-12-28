@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 9,
+  "version": 10,
   "id": "ws_debug",
   "label": "Weltsystem: Debug und Konsolenbefehle",
   "beschreibung": "Zeichnet Küstenkacheln mit Stufe, das Raster von World Partition und Zonen um das Schiff. Log<Kurzname> für Blueprints, Konsole bcs.<Kurzname>.List, .Goto, .Edge, .Zone, .Sea, .Coast, .Ground, .DeepWater, .Terrain, .Rebuild und CVar .Debug. Nicht in Shipping-Builds.",

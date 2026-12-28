@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/baustein.schema.json",
   "schemaVersion": 1,
-  "version": 6,
+  "version": 7,
   "id": "ws_coast",
   "label": "Weltsystem: Gelände und Küsten bauen",
   "beschreibung": "Baut das Land um das Schiff zur Laufzeit: Berge und Hügel aus den Höhendaten der Karte, flach auslaufende Strände und steile Klippen, feine Formen aus Rauschen. Flüsse und Häfen aus der Karte sind bis ans Ufer tief, Hafenbecken haben Kaimauern. Wo ein Hafen oder eine Zone tiefes Wasser braucht, senkt SetDeepWater den Meeresboden. Nah am Schiff feine Stücke, weiter weg gröbere. Gerechnet wird im Hintergrund, alte Stücke bleiben stehen, bis ihr Ersatz fertig ist. Figuren laufen auf dem sichtbaren Boden, Schiffe stoßen an einfache Blöcke. Handgebaute Orte streamt World Partition daneben wie gewohnt.",
