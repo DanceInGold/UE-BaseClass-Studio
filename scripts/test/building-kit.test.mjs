@@ -62,6 +62,12 @@ test('Regionen, Gebäudearten und Oberflächen heißen in Blender, im Spiel und 
   // Ein Haus in der Stadt hat von fern dieselbe Wand wie seine Module
   const far = readFileSync(join(runtime, 'RealHouses.h'), 'utf8').match(/StyleWalls\[\] = \{([^}]*)\}/)[1].split(',').map((v) => Number(v.replace('.f', '')));
   assert.deepEqual(far, rules.regions.map((r) => STYLE_WALL[r.id]));
+  // Python darf in Unreal nur setzen, was sich auch bearbeiten lässt
+  for (const [, name] of kits.match(/def _kit\([\s\S]*?\n    return kit/)[0].matchAll(/'(\w+)'(?:: |\] = )/g)) {
+    if (!name) continue;
+    const property = name.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+    assert.match(header, new RegExp(`UPROPERTY\\(EditAnywhere[^\\n]*\\n\\t[^\\n]* b?${property}\\b`), property);
+  }
   // Was kits.py an das Material gibt, kennt M_LW_Module
   const module = readFileSync(join(python, 'materials.py'), 'utf8').match(/def module\(g\):[\s\S]*?\ndef /)[0];
   for (const name of ['Color', 'Roughness', 'Metallic', 'Emission']) assert.match(module, new RegExp(`mixed\\('${name}'`));

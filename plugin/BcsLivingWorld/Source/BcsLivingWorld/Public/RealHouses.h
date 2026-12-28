@@ -901,8 +901,8 @@ private:
 				Wet = std::min(Wet, Shore);
 			}
 		}
-		// Unknown ground, or the map has open water where the city has a house
-		if (High < Low || Dry < -4000.0)
+		// Unknown ground, or the map has open water where the city has a house. Single known ones stand on pontoons and quays, those may be further out
+		if (High < Low || Dry < (Input.bOnly ? -20000.0 : -4000.0))
 		{
 			return;
 		}

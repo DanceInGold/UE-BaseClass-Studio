@@ -74,11 +74,11 @@ public:
 	bool bFlatRoof = false;
 
 	/** Number of the surface on most of the walls, for houses far away. -1: not known. Comes from Blender. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, AdvancedDisplay, Category="Kit|Size", meta=(DisplayName="Oberfläche der Wände von fern"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, AdvancedDisplay, Category="Kit|Size", meta=(DisplayName="Oberfläche der Wände von fern"))
 	int32 WallSurface = -1;
 
 	/** The same for the roofs. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, AdvancedDisplay, Category="Kit|Size", meta=(DisplayName="Oberfläche der Dächer von fern"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, AdvancedDisplay, Category="Kit|Size", meta=(DisplayName="Oberfläche der Dächer von fern"))
 	int32 RoofSurface = -1;
 
 	/** Smallest and largest number of modules along the front. */
