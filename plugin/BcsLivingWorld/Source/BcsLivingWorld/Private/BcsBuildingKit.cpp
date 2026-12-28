@@ -2,6 +2,7 @@
 
 #include "BcsLivingWorldLog.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 
 BcsLiving::FKitRules UBcsBuildingKit::MakeRules() const
 {
@@ -54,6 +55,31 @@ BcsLiving::FKitRules UBcsBuildingKit::MakeRules() const
 bool UBcsBuildingKit::FitsTown(const FString& TownName) const
 {
 	return Towns.Num() == 0 || Towns.ContainsByPredicate([&TownName](const FString& Known) { return Known.Equals(TownName, ESearchCase::IgnoreCase); });
+}
+
+UMaterialInterface* UBcsBuildingKit::FindRoofMaterial(const UMaterialInterface* BuiltIn) const
+{
+	if (RoofMaterial)
+	{
+		return RoofMaterial;
+	}
+	const BcsLiving::FKitRules Rules = MakeRules();
+	for (const BcsLiving::ESlot Slot : { BcsLiving::ESlot::Flat, BcsLiving::ESlot::Roof2, BcsLiving::ESlot::Roof3, BcsLiving::ESlot::Roof4 })
+	{
+		for (const std::string& Module : Rules.Modules[static_cast<size_t>(Slot)])
+		{
+			const TObjectPtr<UStaticMesh>* Mesh = Modules.Find(FName(*FString(UTF8_TO_TCHAR(Module.c_str()))));
+			for (int32 Index = 0; Mesh && *Mesh && Index < (*Mesh)->GetStaticMaterials().Num(); ++Index)
+			{
+				UMaterialInterface* Material = (*Mesh)->GetMaterial(Index);
+				if (Material && (!BuiltIn || Material->GetMaterial() != BuiltIn->GetMaterial()))
+				{
+					return Material;
+				}
+			}
+		}
+	}
+	return nullptr;
 }
 
 TArray<FString> UBcsBuildingKit::FindProblems() const

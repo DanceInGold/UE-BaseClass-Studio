@@ -42,6 +42,8 @@ def active_collection(context):
 
 def clean_name(name):
     """Letters, digits and _, because Unreal and the game name files after it."""
+    # Next to the kits lie the folders of houses.py
+    name = name + '_Bausatz' if name.lower() in ('houses', 'templates') else name
     for umlaut, plain in (('ä', 'ae'), ('ö', 'oe'), ('ü', 'ue'), ('Ä', 'Ae'), ('Ö', 'Oe'), ('Ü', 'Ue'), ('ß', 'ss')):
         name = name.replace(umlaut, plain)
     return re.sub(r'[^A-Za-z0-9_]+', '_', name).strip('_')[:40] or 'Bausatz'
@@ -67,12 +69,12 @@ def shape(obj):
     return matrix
 
 
-def read_module(obj, depsgraph):
-    """The finished mesh, after all modifiers."""
+def read_module(obj, depsgraph, matrix=None):
+    """The finished mesh, after all modifiers. matrix: where it stands, for a whole house. Without it only its rotation and size count."""
     module = Module(obj, obj.bcs_module.slot, VARIANT.sub('', obj.bcs_module.variant) or 'A')
-    if obj.type != 'MESH':
+    if obj.type != 'MESH' and matrix is None:
         return module
-    matrix = shape(obj)
+    matrix = matrix or shape(obj)
     turn = matrix.to_3x3()
     normal_turn = turn.inverted_safe().transposed()
     mirrored = turn.determinant() < 0.0

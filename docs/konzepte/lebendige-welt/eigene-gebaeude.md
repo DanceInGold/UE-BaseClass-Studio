@@ -1,6 +1,6 @@
 # Eigene Gebäude aus Blender
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Echte Häuser](echte-haeuser.md)
 
 > **Die Idee:** Du baust in Blender einzelne Teile, zum Beispiel eine Wand, ein Fenster und ein Dach. Ein Klick übergibt sie ans Spiel, und dort entstehen daraus ganze Straßenzüge.
 
@@ -101,7 +101,7 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 | Ein Haus | 64 Teile, 4.912 Dreiecke |
 | 200 Häuser | 1 Million Dreiecke, 15 Zeichenaufrufe |
 
-Gemessen in Hamburg mit 1.364 Häusern aus dem Bausatz: höchstens etwa 0,2 ms mehr je Bild als mit den eingebauten Häusern. Der Vergleich ist grob, weil die Stadt ohne Bausatz etwas anders geplant wird.
+Gemessen in Hamburg mit 1.364 erfundenen Häusern aus dem Bausatz, vor den echten Grundrissen: höchstens etwa 0,2 ms mehr je Bild als mit den eingebauten Häusern. Der Vergleich ist grob, weil die Stadt ohne Bausatz etwas anders geplant wird.
 
 ## Wo der Bausatz steht
 
@@ -122,6 +122,7 @@ Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen 
 | Noch einmal einlesen | *Tools › Gebäude-Bausätze aus Blender neu einlesen* |
 | Einstellungen ansehen | `/Game/BuildingKits/<Name>/<Name>`. Die nächste Übergabe überschreibt sie, dauerhaft ändern geht in Blender |
 | Anderes Material | Am Mesh in den Slot legen. Das bleibt auch nach der nächsten Übergabe |
+| Ein echtes Haus ganz ersetzen | [Echte Häuser](echte-haeuser.md#durch-eigene-modelle-ersetzen) |
 | Einzelnes Haus aus Blueprint | `PlaceBuilding`, siehe [Orte und Häfen](orte-und-haefen.md#verbinden-mit-anderen-systemen) |
 
 | Befehl | Zeigt |
@@ -142,23 +143,17 @@ Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen 
 
 **Bekannte Grenze:** Am steilen Hang liegt die Tür bis etwa 1 m über dem Boden, eine Treppe dazu gibt es noch nicht.
 
-## Hamburg nachbauen
+## Hamburg
 
-Dafür braucht es Grundriss, Höhe und Dachform jedes Hauses. Satellitenbilder zeigen die Höhe nicht und sind meist nicht für ein Spiel freigegeben.
+Dort stehen echte Häuser aus den Daten der Stadt, und dein Bausatz füllt ihre Grundrisse. Wie das geht und wie du einzelne Gebäude ganz ersetzt: **[Echte Häuser](echte-haeuser.md)**.
 
-| Quelle | Inhalt | Für ein veröffentlichtes Spiel |
-|---|---|---|
-| [3D-Gebäudemodell LoD2 der Stadt Hamburg](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg) | Grundriss, Höhe, Dachform | **Empfohlen.** Auch kommerziell erlaubt mit Namensnennung ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)) |
-| OpenStreetMap und Overture | Grundriss, Höhe nur teilweise | Erlaubt mit Namensnennung. Die daraus gebaute Datenbank muss offen angeboten werden (ODbL) |
-| Satellitenbilder, Google 3D Tiles | Bild oder fertiges Modell | Nicht einplanen, die Bedingungen erlauben das Übernehmen meist nicht |
+| An echten Häusern | Gilt |
+|---|---|
+| Modul breit und Stockwerk hoch | Werden etwas gestreckt oder gestaucht, damit die Wand aufgeht |
+| Module breit und tief | Zählen nicht, der Grundriss ist echt. Stockwerke, Region, Art, Ort und Anteil gelten |
+| Dach und Giebel | Nur auf einfachen Satteldächern. Alle anderen Dächer behalten ihre echte Form und bekommen das Material deines Dachs |
 
-**Vermerk für die Credits**, aus den Vorgaben der Seite und der Lizenz zusammengesetzt:
-
-> Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Datensatz: https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg, Daten verändert
-
-Ganz Hamburg ist eine Datei in CityGML, die Ausgabe 2023 hat 657 MB. Es gibt eine [neuere Fassung](https://suche.transparenz.hamburg.de/dataset/3d-gebaeudemodell-lod2-de-hamburg1) von 2024, ihre Lizenz ist vor dem Laden noch anzusehen.
-
-Das ist keine Rechtsberatung. Die echten Grundrisse sind ein eigener nächster Schritt, bis dahin steht der Beispielbausatz in Hamburg in erfundenen Straßen.
+Satellitenbilder und Google 3D Tiles sind kein Ersatz: Ihre Bedingungen erlauben das Übernehmen in ein Spiel meist nicht.
 
 ## Annahmen, die sich ändern lassen
 

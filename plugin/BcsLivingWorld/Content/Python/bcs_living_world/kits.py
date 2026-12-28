@@ -2,6 +2,9 @@
 
 Blender writes <project>/BuildingKits/<kit>/ (blender/bcs_building_kit/export.py), here /Game/BuildingKits/<kit>/ comes from it:
 the modules as static meshes, own materials as instances of M_LW_Module, and the data asset with the rules of the kit.
+
+An own model for one real house comes the same way from <project>/BuildingKits/Houses/<house>/ (blender/bcs_building_kit/houses.py),
+here it becomes the asset /Game/BuildingKits/Houses/<house> with its mesh, textures and materials below Houses/Models/<house>/.
 """
 import hashlib
 import json
@@ -18,6 +21,7 @@ TARGET = '/Game/BuildingKits'
 VERSION = '1'
 STAMP = 'BcsHandover'
 STEP = 2.0
+HOUSES = 'Houses'
 SURFACE_SLOT = 'BCS_Surface'
 STYLES = {'North': 'NORTH', 'British': 'BRITISH', 'Med': 'MED', 'Nordic': 'NORDIC', 'Asia': 'ASIA', 'Orient': 'ORIENT', 'Tropic': 'TROPIC', 'America': 'AMERICA', 'Modern': 'MODERN'}
 KINDS = {'Home': 'HOME', 'Shop': 'SHOP', 'Warehouse': 'WAREHOUSE'}
@@ -35,25 +39,31 @@ def source():
     return os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), 'BuildingKits')
 
 
+def _marker(folder):
+    """The last file that Blender writes."""
+    return os.path.join(folder, 'house.json' if os.path.basename(os.path.dirname(folder)) == HOUSES else 'kit.json')
+
+
 def handed_over(folder):
-    """{name of the kit: time of its kit.json}. A kit without kit.json is still being written."""
+    """{name of the kit or Houses/<house>: time of its last file}. Without that file it is still being written."""
     found = {}
-    try:
-        names = sorted(os.listdir(folder))
-    except OSError:
-        return found
-    for name in names:
-        if re.match(r'^[A-Za-z0-9_]+$', name):
-            try:
-                found[name] = os.path.getmtime(os.path.join(folder, name, 'kit.json'))
-            except OSError:
-                pass
+    for before in ('', HOUSES + '/'):
+        try:
+            names = sorted(os.listdir(os.path.join(folder, before)))
+        except OSError:
+            continue
+        for name in names:
+            if re.match(r'^[A-Za-z0-9_]+$', name):
+                try:
+                    found[before + name] = os.path.getmtime(_marker(os.path.join(folder, before + name)))
+                except OSError:
+                    pass
     return found
 
 
 def fingerprint(folder):
     result = hashlib.sha256(VERSION.encode('ascii'))
-    files = [os.path.join(folder, 'kit.json'), os.path.join(folder, 'modules.bin')]
+    files = [_marker(folder), os.path.join(folder, 'modules.bin')]
     textures = os.path.join(folder, 'textures')
     if os.path.isdir(textures):
         files += [os.path.join(textures, name) for name in sorted(os.listdir(textures))]
@@ -147,47 +157,72 @@ def _clean(folder, old, names):
             unreal.log('BCS building kits: {} is no longer in the kit'.format(path))
 
 
+def _house(name, text, meshes):
+    factory = unreal.DataAssetFactory()
+    factory.set_editor_property('data_asset_class', unreal.BcsOwnBuilding)
+    asset = _create(name, '{}/{}'.format(TARGET, HOUSES), unreal.BcsOwnBuilding, factory)
+    house = unreal.BcsOwnHouse()
+    for key, value in (('mesh', next(iter(meshes.values()), None)), ('yaw', float(text['yaw'])), ('others', [unreal.Name(str(other)) for other in text['others']])):
+        house.set_editor_property(key, value)
+    for key, value in (('building', unreal.Name(text['building'])), ('house', house), ('latitude', float(text['latitude'])), ('longitude', float(text['longitude']))):
+        asset.set_editor_property(key, value)
+    return asset
+
+
+def _meshes(files, text, folder, problems, task):
+    """The meshes of a kit or a house with their materials: {name: mesh}."""
+    materials = {SURFACE_SLOT: _load(build.FOLDERS['materials'] + '/M_LW_Building')}
+    if not materials[SURFACE_SLOT]:
+        problems.append('Material M_LW_Building')
+    for entry in text['materials']:
+        task.enter_progress_frame(1, 'Material {}'.format(entry['name']))
+        materials[entry['name']] = _material(files, entry, folder, problems)
+    task.enter_progress_frame(3, '{} Module'.format(len(text['modules'])))
+    built = unreal.BcsLivingWorldEditorLibrary.build_kit_modules(os.path.join(files, 'modules.bin'), folder + '/Modules', {key: value for key, value in materials.items() if value})
+    meshes = {str(path).rsplit('.', 1)[-1]: _load(str(path).rsplit('.', 1)[0]) for path in built}
+    problems += ['Modul {}'.format(module) for module in text['modules'] if not meshes.get(module)]
+    return {key: value for key, value in meshes.items() if value}
+
+
 def take_over(name, force=False):
-    """Builds one kit. Returns a list of problems, None if nothing was new."""
-    files, folder = os.path.join(source(), name), '{}/{}'.format(TARGET, name)
+    """Builds one kit, or one house with Houses/<house>. Returns a list of problems, None if nothing was new."""
+    files, single = os.path.join(source(), name), name.startswith(HOUSES + '/')
+    short = name.rsplit('/', 1)[-1]
+    # The asset with the settings, and where its meshes go
+    asset = '{}/{}'.format(TARGET, name) if single else '{0}/{1}/{1}'.format(TARGET, name)
+    folder = '{}/{}/Models/{}'.format(TARGET, HOUSES, short) if single else '{}/{}'.format(TARGET, name)
     stamp = fingerprint(files)
     library = unreal.EditorAssetLibrary
-    known = _load(folder + '/' + name)
+    known = _load(asset)
     if known and not force and str(library.get_metadata_tag(known, STAMP)) == stamp:
         return None
-    with open(os.path.join(files, 'kit.json'), 'r', encoding='utf-8') as file:
+    with open(_marker(files), 'r', encoding='utf-8') as file:
         text = json.load(file)
     if text.get('format') != FORMAT:
-        return ['Der Bausatz kommt aus einer anderen Version des Blender-Plugins (Format {}). Bitte Blender-Plugin und BcsLivingWorld auf denselben Stand bringen.'.format(text.get('format'))]
-    old = {str(key) for key in known.get_editor_property('modules').keys()} if known else set()
+        return ['Kommt aus einer anderen Version des Blender-Plugins (Format {}). Bitte Blender-Plugin und BcsLivingWorld auf denselben Stand bringen.'.format(text.get('format'))]
+    old = {str(key) for key in known.get_editor_property('modules').keys()} if known and not single else set()
     problems = []
-    with unreal.ScopedSlowTask(len(text['materials']) + 4, 'Bausatz {} aus Blender'.format(name)) as task:
+    with unreal.ScopedSlowTask(len(text['materials']) + 4, '{} {} aus Blender'.format('Haus' if single else 'Bausatz', short)) as task:
         task.make_dialog(False)
-        materials = {SURFACE_SLOT: _load(build.FOLDERS['materials'] + '/M_LW_Building')}
-        if not materials[SURFACE_SLOT]:
-            problems.append('Material M_LW_Building')
-        for entry in text['materials']:
-            task.enter_progress_frame(1, 'Material {}'.format(entry['name']))
-            materials[entry['name']] = _material(files, entry, folder, problems)
-        task.enter_progress_frame(3, '{} Module'.format(len(text['modules'])))
-        built = unreal.BcsLivingWorldEditorLibrary.build_kit_modules(os.path.join(files, 'modules.bin'), folder + '/Modules', {key: value for key, value in materials.items() if value})
-        meshes = {str(path).rsplit('.', 1)[-1]: _load(str(path).rsplit('.', 1)[0]) for path in built}
-        problems += ['Modul {}'.format(module) for module in text['modules'] if not meshes.get(module)]
-        kit = _kit(name, text, folder, {key: value for key, value in meshes.items() if value})
+        meshes = _meshes(files, text, folder, problems, task)
+        made = _house(short, text, meshes) if single else _kit(short, text, folder, meshes)
         task.enter_progress_frame(1, 'Speichern')
         if not problems:
-            library.set_metadata_tag(kit, STAMP, stamp)
+            library.set_metadata_tag(made, STAMP, stamp)
         library.save_directory(folder, only_if_is_dirty=True, recursive=True)
-        if not problems:
+        if single:
+            library.save_asset(asset, only_if_is_dirty=False)
+        if not problems and not single:
             _clean(folder, old, text['modules'])
-    problems += [str(problem) for problem in kit.find_problems()]
+    if not single:
+        problems += [str(problem) for problem in made.find_problems()]
     if not problems:
-        unreal.log('BCS building kits: {} is ready, {} modules. While playing: bcs.Towns.House {}'.format(name, len(meshes), name))
+        unreal.log('BCS building kits: {} is ready. {}'.format(name, 'It stands in the game instead of the real house' if single else '{} modules. While playing: bcs.Towns.House {}'.format(len(meshes), name)))
     return problems
 
 
 def run(names=None, force=False):
-    """Takes over all kits, or those with the names. Shows a window only if something went wrong."""
+    """Takes over all kits and houses, or those with the names. Shows a window only if something went wrong."""
     trouble = []
     for name in names if names is not None else handed_over(source()):
         try:
@@ -198,7 +233,7 @@ def run(names=None, force=False):
             unreal.log_error('BCS building kits: {}: {}'.format(name, problem))
             trouble.append('{}: {}'.format(name, problem))
     if trouble:
-        unreal.EditorDialog.show_message('Gebäude-Bausätze', 'Nicht alles aus Blender ist angekommen:\n\n' + '\n'.join(trouble)[:3000], unreal.AppMsgType.OK)
+        unreal.EditorDialog.show_message('Gebäude aus Blender', 'Nicht alles aus Blender ist angekommen:\n\n' + '\n'.join(trouble)[:3000], unreal.AppMsgType.OK)
     return trouble
 
 

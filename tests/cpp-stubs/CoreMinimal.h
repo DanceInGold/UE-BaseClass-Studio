@@ -504,6 +504,7 @@ public:
 	template <typename Predicate> int32 IndexOfByPredicate(Predicate&& Pred) const { return Data && Pred(*Data) ? 0 : -1; }
 	void RemoveAtSwap(int32 Index) {}
 	void Append(std::initializer_list<T>) {}
+	void Append(const T*, int32) {}
 	void Swap(int32 A, int32 B) {}
 	void Init(const T&, int32) {}
 	void Reserve(int32) {}

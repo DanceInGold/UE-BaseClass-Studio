@@ -227,29 +227,31 @@ def write_image(image, folder, notes):
         bpy.data.images.remove(copy)
 
 
-def hand_over(collection, project):
-    """Writes the kit. Returns (folder, notes). kit.json comes last, the editor waits for it."""
-    kit = scene.read_kit(collection)
-    folder = os.path.join(project, FOLDER, kit.name)
+def write_folder(folder, marker, modules, text):
+    """Writes modules.bin, the textures and, as the last file, marker: the editor waits for it. Returns notes for the user."""
     os.makedirs(folder, exist_ok=True)
-    marker = os.path.join(folder, 'kit.json')
-    # From here on the editor must not read a half finished kit
+    marker = os.path.join(folder, marker)
+    # From here on the editor must not read something half finished
     if os.path.exists(marker):
         os.remove(marker)
     shutil.rmtree(os.path.join(folder, 'textures'), ignore_errors=True)
     notes = []
-    modules = [module for module in scene.read_modules(collection) if module.triangles]
     data, entries, materials = pack(modules)
     with open(os.path.join(folder, 'modules.bin'), 'wb') as file:
         file.write(data)
-    text = {
-        'format': FORMAT, 'name': kit.name, 'modules': [entry['name'] for entry in entries],
-        'width': kit.width, 'height': kit.height, 'flat': kit.flat, 'share': kit.share,
-        'wide': list(kit.wide), 'deep': list(kit.deep), 'floors': list(kit.floors),
-        'regions': kit.regions, 'kinds': kit.kinds, 'towns': kit.towns,
-        'materials': [describe_material(material, folder, notes) for material in materials],
-    }
+    text = {'format': FORMAT, **text, 'modules': [entry['name'] for entry in entries], 'materials': [describe_material(material, folder, notes) for material in materials]}
     with open(marker + '.part', 'w', encoding='utf-8') as file:
         json.dump(text, file, ensure_ascii=False, indent=1)
     os.replace(marker + '.part', marker)
-    return folder, notes
+    return notes
+
+
+def hand_over(collection, project):
+    """Writes the kit. Returns (folder, notes)."""
+    kit = scene.read_kit(collection)
+    folder = os.path.join(project, FOLDER, kit.name)
+    return folder, write_folder(folder, 'kit.json', [module for module in scene.read_modules(collection) if module.triangles], {
+        'name': kit.name, 'width': kit.width, 'height': kit.height, 'flat': kit.flat, 'share': kit.share,
+        'wide': list(kit.wide), 'deep': list(kit.deep), 'floors': list(kit.floors),
+        'regions': kit.regions, 'kinds': kit.kinds, 'towns': kit.towns,
+    })

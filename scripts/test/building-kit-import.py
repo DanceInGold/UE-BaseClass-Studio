@@ -50,6 +50,7 @@ class Library(object):
     load_asset = staticmethod(lambda path: assets[path])
     get_metadata_tag = staticmethod(lambda asset, name: asset.tags.get(name, ''))
     set_metadata_tag = staticmethod(lambda asset, name, value: asset.tags.update({name: value}))
+    save_asset = staticmethod(lambda path, **_named: path in assets)
     save_directory = staticmethod(lambda *_args, **_named: True)
     find_package_referencers_for_asset = staticmethod(lambda path, _hard: [])
     delete_asset = staticmethod(lambda path: assets.pop(path))
@@ -150,6 +151,22 @@ with open(os.path.join(files, 'kit.json'), 'w', encoding='utf-8') as opened:
 watch.tick(10.0)
 watch.tick(10.0)
 assert len(dialogs) == 1 and 'Version' in dialogs[0], dialogs
+
+# An own model for a real house
+house = os.path.join(sys.argv[2], 'BuildingKits', 'Houses', 'HH_J0000PTK_160')
+os.makedirs(house)
+os.makedirs(os.path.join(sys.argv[2], 'BuildingKits', 'Templates'))
+entries = json.dumps({'meshes': [{'name': 'SM_HH_J0000PTK_160'}]}).encode('utf-8')
+with open(os.path.join(house, 'modules.bin'), 'wb') as opened:
+    opened.write(b'BCSLW001' + len(entries).to_bytes(4, 'little') + entries)
+with open(os.path.join(house, 'house.json'), 'w', encoding='utf-8') as opened:
+    json.dump({'format': 1, 'building': 'HH_J0000PTK_160', 'name': 'Elbphilharmonie', 'latitude': 53.5413, 'longitude': 9.9841, 'yaw': 73.5, 'others': ['HH_X'], 'modules': ['SM_HH_J0000PTK_160'], 'materials': []}, opened)
+watch.tick(10.0)
+assert len(dialogs) == 1, dialogs
+own = assets['/Game/BuildingKits/Houses/HH_J0000PTK_160'].values
+assert own['house'].values['mesh'].path == '/Game/BuildingKits/Houses/Models/HH_J0000PTK_160/Modules/SM_HH_J0000PTK_160', own['house'].values
+assert own['house'].values['yaw'] == 73.5 and len(own['house'].values['others']) == 1 and own['latitude'] == 53.5413, own
+assert kits.take_over('Houses/HH_J0000PTK_160') is None
 shutil.rmtree(files)
 watch.tick(10.0)
 assert '/Game/BuildingKits/Probe/Probe' in assets, 'the assets stay when the folder goes'

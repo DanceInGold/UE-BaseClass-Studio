@@ -239,6 +239,157 @@
           "text": "Wirkt nicht: Das Weltsystem fehlt oder ist älter. Die Klasse in der App neu erzeugen."
         }
       ]
+    },
+    {
+      "id": "bRealHouses",
+      "label": "Echte Häuser",
+      "group": "details",
+      "type": "bool",
+      "default": true,
+      "text": "Baut in Städten, für die das Plugin Daten hat, die echten Häuser mit Grundriss, Höhe und Dachform. Zurzeit ist das Hamburg.",
+      "changes": [
+        "Häuser in Hamburg: echt oder erfunden"
+      ],
+      "same": [
+        "Alle anderen Orte",
+        "Hafen, Kai und Boote"
+      ],
+      "hints": [
+        {
+          "on": "RealHouses",
+          "below": 0.5,
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+        }
+      ]
+    },
+    {
+      "id": "RealHouseRange",
+      "label": "Echte Häuser bis",
+      "group": "details",
+      "type": "number",
+      "default": 5,
+      "min": 1,
+      "max": 12,
+      "step": 0.5,
+      "unit": "km",
+      "text": "So weit um das Schiff stehen echte Häuser. Weiter kostet Speicher und Leistung.",
+      "changes": [
+        "Wie weit die Stadt am Horizont reicht"
+      ],
+      "same": [
+        "Aussehen der Häuser",
+        "Erfundene Orte"
+      ],
+      "looks": [
+        {
+          "value": 1,
+          "name": "Niedrig",
+          "text": "nur die ersten Reihen am Ufer"
+        },
+        {
+          "value": 5,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 12,
+          "name": "Hoch",
+          "text": "die ganze Stadt bis zum Horizont"
+        }
+      ],
+      "hints": [
+        {
+          "on": "RealHouses",
+          "below": 0.5,
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+        }
+      ]
+    },
+    {
+      "id": "RealHouseDetail",
+      "label": "Module an echten Häusern bis",
+      "group": "details",
+      "type": "number",
+      "default": 350,
+      "min": 0,
+      "max": 1500,
+      "step": 25,
+      "unit": "m",
+      "text": "So nah an der Kamera bekommen echte Häuser richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt.",
+      "changes": [
+        "Ab wann Module zu sehen sind",
+        "Zahl der Bauteile und damit die Leistung"
+      ],
+      "same": [
+        "Grundriss, Höhe und Dach",
+        "Eigene Modelle für einzelne Häuser, die stehen immer"
+      ],
+      "looks": [
+        {
+          "value": 0,
+          "name": "Niedrig",
+          "text": "nur gemalte Fenster"
+        },
+        {
+          "value": 350,
+          "name": "Mittel",
+          "text": "Standard"
+        },
+        {
+          "value": 1500,
+          "name": "Hoch",
+          "text": "Module auch am anderen Ufer"
+        }
+      ],
+      "hints": [
+        {
+          "on": "RealHouses",
+          "below": 0.5,
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+        }
+      ]
+    },
+    {
+      "id": "RealHouseHeight",
+      "label": "Höhe der echten Häuser",
+      "group": "details",
+      "type": "number",
+      "default": 1,
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "text": "Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder.",
+      "changes": [
+        "Höhe und Zahl der Stockwerke"
+      ],
+      "same": [
+        "Grundriss und Lage",
+        "Eigene Modelle für einzelne Häuser"
+      ],
+      "looks": [
+        {
+          "value": 0.5,
+          "name": "Niedrig",
+          "text": "halb so hoch"
+        },
+        {
+          "value": 1,
+          "name": "Mittel",
+          "text": "Standard, echte Höhe"
+        },
+        {
+          "value": 3,
+          "name": "Hoch",
+          "text": "dreimal so hoch"
+        }
+      ],
+      "hints": [
+        {
+          "on": "RealHouses",
+          "below": 0.5,
+          "text": "Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern."
+        }
+      ]
     }
   ]
 }

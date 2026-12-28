@@ -254,8 +254,13 @@ void UBcsLivingForests::StartForest(FBcsForestPatch& Patch, UProceduralMeshCompo
 	const UBcsLivingTowns* Towns = GetLivingWorld()->GetTownSystem();
 	const TArray<TSharedPtr<BcsLiving::FTownPlan>> Plans = Towns->GetPlans();
 	const TArray<FVector> Free = Towns->GetFreeAreas();
-	Input->IsTaken = [Plans, Free](double X, double Y)
+	const TFunction<bool(double, double)> City = Towns->GetCityGround();
+	Input->IsTaken = [Plans, Free, City](double X, double Y)
 	{
+		if (City(X, Y))
+		{
+			return true;
+		}
 		for (const FVector& Area : Free)
 		{
 			if (FMath::Square(X - Area.X) + FMath::Square(Y - Area.Y) < FMath::Square(Area.Z))

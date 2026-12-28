@@ -66,6 +66,8 @@
     "materials_error": 6,
     "kit_materials_warn": 8,
     "kit_modules_warn": 40,
+    "house_triangles_warn": 200000,
+    "house_triangles_error": 2000000,
     "texture_warn": 2048,
     "texture_error": 4096
   },

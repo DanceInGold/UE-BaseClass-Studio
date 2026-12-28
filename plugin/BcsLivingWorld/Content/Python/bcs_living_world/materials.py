@@ -235,18 +235,28 @@ def _model_inputs(g):
     return [('Uv', g.uv(0)), ('Info', g.uv(1)), ('Part', g.uv(2))]
 
 
-def building(g):
-    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False)
-    made = g.custom(['building'], _model_inputs(g) + [
-        ('Data', g.data(3, True)), ('VertexNormal', g.simple('VertexNormalWS', 3)), ('Depth', g.simple('PixelDepth', 1)),
+def _house(g, files, data, more=()):
+    made = g.custom(files, _model_inputs(g) + [
+        ('Data', data), ('VertexNormal', g.simple('VertexNormalWS', 3)), ('Depth', g.simple('PixelDepth', 1)),
         ('Wetness', g.scalar('Wetness')), ('Snow', g.scalar('SnowCover')), ('Night', g.scalar('Night')), ('Awake', g.scalar('Awake', 0.5)), ('SunLight', g.scalar('SunLight', 10.0)),
-    ], 3, [('Rough', 1), ('Metal', 1), ('Glow', 3), ('WorldNormal', 3), ('Shade', 1)])
+    ] + list(more), 3, [('Rough', 1), ('Metal', 1), ('Glow', 3), ('WorldNormal', 3), ('Shade', 1)])
     g.out(made[''], 'MP_BASE_COLOR')
     g.out(made['Rough'], 'MP_ROUGHNESS')
     g.out(made['Metal'], 'MP_METALLIC')
     g.out(made['Glow'], 'MP_EMISSIVE_COLOR')
     g.out(made['WorldNormal'], 'MP_NORMAL')
     g.out(made['Shade'], 'MP_AMBIENT_OCCLUSION')
+
+
+def building(g):
+    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False)
+    _house(g, ['building'], g.data(3, True))
+
+
+def city(g):
+    """Real houses: many in one mesh, so house, light and wear come as the color of the corners instead of custom data."""
+    g.settings(tangent_space_normal=False)
+    _house(g, ['facade', 'building'], Pin(g.node('VertexColor'), 'RGB' if g.variant == 0 else '', 3), [('Panel', g.uv(3))])
 
 
 def module(g):
@@ -549,7 +559,7 @@ def bolt(g):
 
 
 MAKERS = [
-    ('M_LW_Building', building), ('M_LW_Module', module), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
+    ('M_LW_Building', building), ('M_LW_City', city), ('M_LW_Module', module), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
     ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_BowWave', bow_wave), ('M_LW_BowSpray', bow_spray), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 

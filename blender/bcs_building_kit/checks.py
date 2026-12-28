@@ -51,19 +51,23 @@ def _steps(low, high, count):
     return [low + (high - low) * index / (count - 1) for index in range(count)]
 
 
-def _check_mesh(module, problems):
+def _check_size(module, problems):
     obj = module.obj
     count = len(module.triangles)
     if count > LIMITS['triangles_error']:
         problems.append(Problem(ERROR, '{} Dreiecke, mehr als {} sind für ein Modul zu viel'.format(_thousands(count), _thousands(LIMITS['triangles_error'])), obj))
     elif count > LIMITS['triangles_warn']:
         problems.append(Problem(WARNING, '{} Dreiecke, gut sind höchstens {}'.format(_thousands(count), _thousands(LIMITS['triangles_warn'])), obj))
-    used = sorted({triangle[1] for triangle in module.triangles})
     own = _sections(module)
     if own > LIMITS['materials_error']:
         problems.append(Problem(ERROR, '{} Materialien, mehr als {} sind für ein Modul zu viel. Oberflächen des Spiels zählen zusammen als eines'.format(own, LIMITS['materials_error']), obj))
     elif own > LIMITS['materials_warn']:
         problems.append(Problem(WARNING, '{} Materialien, gut sind höchstens {}. Oberflächen des Spiels zählen zusammen als eines'.format(own, LIMITS['materials_warn']), obj))
+
+
+def _check_mesh(module, problems):
+    obj = module.obj
+    used = sorted({triangle[1] for triangle in module.triangles})
     thin = set()
     for corners, _material, face in module.triangles:
         a, b, c = (Vector(module.points[i]) for i in corners)
@@ -235,6 +239,28 @@ def _check_small(module, shape, kit, problems):
             problems.append(Problem(WARNING, 'Endet {} cm unter dem nächsten Stockwerk'.format(_number(kit.height - shape.high[2])), module.obj, (0.0, 0.0, shape.high[2])))
 
 
+def _own_materials(modules):
+    """{name: material} without the surfaces of the game."""
+    own = {}
+    for module in modules:
+        for index in {triangle[1] for triangle in module.triangles}:
+            material = module.materials[index] if index < len(module.materials) else None
+            if material and material.bcs_surface == 'OWN':
+                own[material.name] = material
+    return own
+
+
+def _check_images(own, problems):
+    images = {image.name: image for material in own.values() for image in _images(material)}
+    for image in images.values():
+        side = max(image.size)
+        if side > LIMITS['texture_error'] or side > LIMITS['texture_warn']:
+            level = ERROR if side > LIMITS['texture_error'] else WARNING
+            problems.append(Problem(level, 'Textur „{}“ ist {} × {}, gut sind höchstens {}'.format(image.name, image.size[0], image.size[1], LIMITS['texture_warn'])))
+        elif side == 0:
+            problems.append(Problem(ERROR, 'Textur „{}“ fehlt oder lässt sich nicht lesen'.format(image.name)))
+
+
 def _check_kit(collection, kit, modules, problems):
     for slot in layout.RULES['slots']:
         if slot.get('needed') and not kit.has(slot['id']):
@@ -255,22 +281,10 @@ def _check_kit(collection, kit, modules, problems):
         problems.append(Problem(WARNING, 'Anteil ist 0, das Spiel benutzt den Bausatz nicht'))
     if len(modules) > LIMITS['kit_modules_warn']:
         problems.append(Problem(WARNING, '{} Module. Jedes wird einzeln gezeichnet, gut sind höchstens {}'.format(len(modules), LIMITS['kit_modules_warn'])))
-    own = {}
-    for module in modules:
-        for index in {triangle[1] for triangle in module.triangles}:
-            material = module.materials[index] if index < len(module.materials) else None
-            if material and material.bcs_surface == 'OWN':
-                own[material.name] = material
+    own = _own_materials(modules)
     if len(own) > LIMITS['kit_materials_warn']:
         problems.append(Problem(WARNING, '{} eigene Materialien, gut sind höchstens {}. Oberflächen des Spiels zählen nicht mit'.format(len(own), LIMITS['kit_materials_warn'])))
-    images = {image.name: image for material in own.values() for image in _images(material)}
-    for image in images.values():
-        side = max(image.size)
-        if side > LIMITS['texture_error'] or side > LIMITS['texture_warn']:
-            level = ERROR if side > LIMITS['texture_error'] else WARNING
-            problems.append(Problem(level, 'Textur „{}“ ist {} × {}, gut sind höchstens {}'.format(image.name, image.size[0], image.size[1], LIMITS['texture_warn'])))
-        elif side == 0:
-            problems.append(Problem(ERROR, 'Textur „{}“ fehlt oder lässt sich nicht lesen'.format(image.name)))
+    _check_images(own, problems)
     names = {}
     for module in modules:
         names.setdefault(module.name, []).append(module)
@@ -306,6 +320,7 @@ def check(collection):
             if len(problems) == before:
                 usual = [hit[0].x for hit in _profile(shape, kit, kit.width * 0.5 - 0.4)]
     for module, shape in solid:
+        _check_size(module, problems)
         _check_mesh(module, problems)
         group = layout.SLOT[module.slot]['group']
         if group == 'facade':
@@ -320,6 +335,10 @@ def check(collection):
             _check_cover(module, shape, _steps(-half + 0.5, half - 0.5, 7), _steps(-half + 0.5, half - 0.5, 7), problems, 'Loch im Flachdach: Es muss {0} × {0} m abdecken'.format(_number(kit.width / 100.0)))
         else:
             _check_small(module, shape, kit, problems)
+    return _sorted(problems)
+
+
+def _sorted(problems):
     order = {ERROR: 0, WARNING: 1, HINT: 2}
     return sorted(problems, key=lambda problem: order[problem.level])
 
@@ -343,3 +362,59 @@ def costs(collection):
         'house_triangles': triangles / houses, 'house_parts': parts / houses, 'town_houses': town['houses'], 'town_people': town['people'],
         'town_triangles': triangles / houses * town['houses'], 'town_parts': parts / houses * town['houses'], 'draws': sum(_sections(modules[name]) for name in used),
     }
+
+
+# A whole model for one real house
+
+def _check_views(parts, problems):
+    """Looks at the house from all sides and from above: every face it meets has to look back."""
+    shapes = [(part, Shape(part)) for part in parts]
+    low = [min(shape.low[axis] for _part, shape in shapes) for axis in range(3)]
+    high = [max(shape.high[axis] for _part, shape in shapes) for axis in range(3)]
+    size = [high[axis] - low[axis] for axis in range(3)]
+    far = max(size) + 200.0
+    wrong = {}
+    for axis, sign in ((0, 1.0), (0, -1.0), (1, 1.0), (1, -1.0), (2, 1.0)):
+        first, second = (other for other in range(3) if other != axis)
+        way = [0.0, 0.0, 0.0]
+        way[axis] = -sign
+        for a in _steps(low[first] + size[first] * 0.02, high[first] - size[first] * 0.02, 24):
+            for b in _steps(low[second] + size[second] * 0.02, high[second] - size[second] * 0.02, 24):
+                start = [0.0, 0.0, 0.0]
+                start[axis], start[first], start[second] = high[axis] + 100.0 if sign > 0.0 else low[axis] - 100.0, a, b
+                hits = [(abs(hit[0][axis] - start[axis]), hit, part) for part, hit in ((part, shape.look(start, way, far)) for part, shape in shapes) if hit]
+                if hits:
+                    _distance, hit, part = min(hits, key=lambda entry: entry[0])
+                    if not hit[1]:
+                        wrong.setdefault(part, set()).add(hit[2])
+    for part, faces in wrong.items():
+        problems.append(Problem(WARNING, 'Flächen zeigen nach innen, im Spiel sieht man hindurch', part.obj, faces=faces, repair='NORMALS' if part.obj.type == 'MESH' else ''))
+    return low, high
+
+
+def check_house(parts, left_out, wanted):
+    """parts: modules in the place of the house. left_out: objects that stay in Blender. wanted: height of the real house in cm."""
+    problems = [Problem(WARNING, 'Kommt nicht mit ins Spiel. Bitte in ein Mesh umwandeln (Objekt › Anwenden › Instanzen realisieren)', obj) for obj in left_out]
+    solid = [part for part in parts if part.triangles]
+    if not solid:
+        problems.append(Problem(ERROR, 'Noch kein eigenes Modell. „Mit Rohbau anfangen“ drücken oder ein Mesh in die Sammlung legen'))
+        return _sorted(problems)
+    count = sum(len(part.triangles) for part in solid)
+    if count > LIMITS['house_triangles_error']:
+        problems.append(Problem(ERROR, '{} Dreiecke, mehr als {} sind für ein Haus zu viel'.format(_thousands(count), _thousands(LIMITS['house_triangles_error']))))
+    elif count > LIMITS['house_triangles_warn']:
+        problems.append(Problem(WARNING, '{} Dreiecke, gut sind höchstens {}'.format(_thousands(count), _thousands(LIMITS['house_triangles_warn']))))
+    own = _own_materials(solid)
+    if len(own) > LIMITS['kit_materials_warn']:
+        problems.append(Problem(WARNING, '{} eigene Materialien, gut sind höchstens {}. Oberflächen des Spiels zählen nicht mit'.format(len(own), LIMITS['kit_materials_warn'])))
+    _check_images(own, problems)
+    for part in solid:
+        _check_mesh(part, problems)
+    low, high = _check_views(solid, problems)
+    if low[2] > 25.0:
+        problems.append(Problem(WARNING, 'Das Haus schwebt {} m über seinem Boden'.format(_number(low[2] / 100.0))))
+    elif low[2] > -100.0:
+        problems.append(Problem(HINT, 'Reicht {} m unter den Boden. Am Hang sind 3 m besser, sonst bleibt eine Lücke'.format(_number(max(-low[2], 0.0) / 100.0))))
+    if wanted > 0.0 and not wanted / 3.0 < high[2] < wanted * 3.0:
+        problems.append(Problem(WARNING, 'Das Modell ist {} m hoch, das echte Haus {} m. Stimmt die Größe?'.format(_number(high[2] / 100.0), _number(wanted / 100.0))))
+    return _sorted(problems)

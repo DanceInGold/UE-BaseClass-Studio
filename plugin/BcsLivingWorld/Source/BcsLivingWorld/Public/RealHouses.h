@@ -1,0 +1,893 @@
+// Real houses of a city: reads the file of scripts/world-buildings.mjs and turns a tile of it into walls, roofs and modules. Plain C++
+// without engine types, scripts/test/city-buildings.test.mjs compiles it natively.
+#pragma once
+
+#include "HouseLayout.h"
+#include "LivingMath.h"
+#include "TownPlanner.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace BcsLiving
+{
+/** What a real house is for, the numbers of HOUSE in scripts/lib/city-buildings.mjs. */
+enum class ERealKind : int
+{
+	Home,
+	Shop,
+	Warehouse,
+	Office,
+	Church,
+	/** Garage or shed. */
+	Small,
+	/** Tower, chimney or tank. */
+	Tower,
+	/** Only a roof. */
+	Roof,
+	Count
+};
+
+inline const char* RealKindName(ERealKind Kind)
+{
+	static const char* const Names[] = { "Home", "Shop", "Warehouse", "Office", "Church", "Small", "Tower", "Roof" };
+	return Names[std::clamp(static_cast<int>(Kind), 0, static_cast<int>(ERealKind::Count) - 1)];
+}
+
+/** Outer: windows and modules. Inner: step between two roofs of one house. Party: another house stands there. */
+enum class ERealWall : int
+{
+	Outer,
+	Inner,
+	Party
+};
+
+struct FRealWall
+{
+	ERealWall Kind = ERealWall::Outer;
+	/** Points along the upper edge, seen from outside from left to right. */
+	std::vector<uint16_t> Top;
+};
+
+/** A house as in the data. Lengths in cm, X to the north and Y to the east, relative to the corner of its tile. Heights above its ground. */
+struct FRealHouse
+{
+	std::string Id;
+	std::string Name;
+	ERealKind Kind = ERealKind::Home;
+	/** Roof of the land register divided by 100, 10 is flat and 31 a gable. */
+	int RoofType = 10;
+	int Storeys = 0;
+	std::vector<FVec3> Points;
+	std::vector<FRealWall> Walls;
+	/** Three points for every triangle, seen from above from X towards Y. */
+	std::vector<uint16_t> Roof;
+	FVec3 Low;
+	FVec3 High;
+
+	/** Is a place below this house? */
+	bool Contains(double X, double Y) const
+	{
+		if (X < Low.X || Y < Low.Y || X > High.X || Y > High.Y)
+		{
+			return false;
+		}
+		bool bIn = false;
+		for (const FRealWall& Wall : Walls)
+		{
+			const FVec3& A = Points[Wall.Top.front()];
+			const FVec3& B = Points[Wall.Top.back()];
+			if (Wall.Kind != ERealWall::Inner && (A.Y > Y) != (B.Y > Y) && X < (B.X - A.X) * (Y - A.Y) / (B.Y - A.Y) + A.X)
+			{
+				bIn = !bIn;
+			}
+		}
+		return bIn;
+	}
+};
+
+struct FCityTile
+{
+	int North = 0;
+	int East = 0;
+	uint32_t Offset = 0;
+	uint32_t Packed = 0;
+	uint32_t Raw = 0;
+	uint32_t Houses = 0;
+};
+
+/** Reads numbers one after the other and never beyond the end. */
+class FByteReader
+{
+public:
+	FByteReader(const uint8_t* InData, size_t InSize) : Data(InData), Size(InSize) {}
+
+	template <typename Type>
+	Type Read()
+	{
+		Type Value{};
+		if (Size - At < sizeof(Type))
+		{
+			bOk = false;
+			At = Size;
+			return Value;
+		}
+		std::memcpy(&Value, Data + At, sizeof(Type));
+		At += sizeof(Type);
+		return Value;
+	}
+	std::string Text(size_t Length)
+	{
+		if (Size - At < Length)
+		{
+			bOk = false;
+			At = Size;
+			return {};
+		}
+		const std::string Out(reinterpret_cast<const char*>(Data + At), Length);
+		At += Length;
+		return Out;
+	}
+	bool Ok() const { return bOk; }
+
+private:
+	const uint8_t* Data;
+	size_t Size;
+	size_t At = 0;
+	bool bOk = true;
+};
+
+/** Head and list of a city file. The houses of a tile are unpacked when a ship comes near. */
+struct FCityFile
+{
+	static constexpr uint32_t Version = 1;
+	/** Length of the equator in the units of the file. */
+	double Equator = 1.0;
+	double TileSize = 25000.0;
+	/** Source and licence. */
+	std::string Note;
+	std::vector<FCityTile> Tiles;
+	std::unordered_map<uint64_t, int> Index;
+
+	static uint64_t Key(int North, int East) { return (static_cast<uint64_t>(static_cast<uint32_t>(North)) << 32) | static_cast<uint32_t>(East); }
+
+	bool Read(const uint8_t* Data, size_t Size)
+	{
+		FByteReader In(Data, Size);
+		if (In.Text(4) != "BCSC" || In.Read<uint32_t>() != Version)
+		{
+			return false;
+		}
+		Equator = In.Read<double>();
+		TileSize = In.Read<double>();
+		const uint32_t Count = In.Read<uint32_t>();
+		Note = In.Text(In.Read<uint32_t>());
+		if (!In.Ok() || !(Equator > 1.0) || !(TileSize > 1.0) || Count > Size / 24)
+		{
+			return false;
+		}
+		Tiles.resize(Count);
+		for (FCityTile& Tile : Tiles)
+		{
+			Tile.North = In.Read<int32_t>();
+			Tile.East = In.Read<int32_t>();
+			Tile.Offset = In.Read<uint32_t>();
+			Tile.Packed = In.Read<uint32_t>();
+			Tile.Raw = In.Read<uint32_t>();
+			Tile.Houses = In.Read<uint32_t>();
+			if (!In.Ok() || Tile.Offset > Size || Tile.Packed > Size - Tile.Offset || Tile.Raw > 64000000u)
+			{
+				return false;
+			}
+			Index.emplace(Key(Tile.North, Tile.East), static_cast<int>(&Tile - Tiles.data()));
+		}
+		return true;
+	}
+
+	/** Does the city go on here, although no house stands at this place? Position in the units of the file. */
+	bool Covers(double North, double East) const
+	{
+		const int N = static_cast<int>(std::floor(North / TileSize)), E = static_cast<int>(std::floor(East / TileSize));
+		for (int I = -2; I <= 2; ++I)
+		{
+			for (int J = -2; J <= 2; ++J)
+			{
+				if (Index.count(Key(N + I, E + J)))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+};
+
+/** The houses of an unpacked tile. False: the data is damaged. */
+inline bool ReadCityTile(const uint8_t* Data, size_t Size, uint32_t Count, std::vector<FRealHouse>& Out)
+{
+	FByteReader In(Data, Size);
+	Out.clear();
+	for (uint32_t Number = 0; Number < Count && In.Ok(); ++Number)
+	{
+		FRealHouse House;
+		House.Id = In.Text(In.Read<uint8_t>());
+		House.Name = In.Text(In.Read<uint8_t>());
+		House.Kind = static_cast<ERealKind>(std::min(static_cast<int>(In.Read<uint8_t>()), static_cast<int>(ERealKind::Count) - 1));
+		House.RoofType = In.Read<uint8_t>();
+		House.Storeys = In.Read<uint8_t>();
+		In.Read<int16_t>();
+		const double North = In.Read<int32_t>(), East = In.Read<int32_t>();
+		House.Points.resize(In.Read<uint16_t>());
+		House.Low = { 1e12, 1e12, 0.0 };
+		House.High = { -1e12, -1e12, 0.0 };
+		for (FVec3& Point : House.Points)
+		{
+			Point.X = North + In.Read<uint16_t>();
+			Point.Y = East + In.Read<uint16_t>();
+			Point.Z = In.Read<uint16_t>();
+			House.Low = { std::min(House.Low.X, Point.X), std::min(House.Low.Y, Point.Y), 0.0 };
+			House.High = { std::max(House.High.X, Point.X), std::max(House.High.Y, Point.Y), std::max(House.High.Z, Point.Z) };
+		}
+		bool bGood = !House.Points.empty();
+		House.Walls.resize(In.Read<uint16_t>());
+		for (FRealWall& Wall : House.Walls)
+		{
+			Wall.Kind = static_cast<ERealWall>(std::min(static_cast<int>(In.Read<uint8_t>()), 2));
+			Wall.Top.resize(In.Read<uint8_t>());
+			for (uint16_t& Point : Wall.Top)
+			{
+				Point = In.Read<uint16_t>();
+				bGood = bGood && Point < House.Points.size();
+			}
+			bGood = bGood && Wall.Top.size() > 1;
+		}
+		House.Roof.resize(static_cast<size_t>(In.Read<uint16_t>()) * 3);
+		for (uint16_t& Point : House.Roof)
+		{
+			Point = In.Read<uint16_t>();
+			bGood = bGood && Point < House.Points.size();
+		}
+		if (!In.Ok() || !bGood)
+		{
+			return false;
+		}
+		Out.push_back(std::move(House));
+	}
+	return In.Ok() && Out.size() == Count;
+}
+
+/** Walls and roofs of many houses in one mesh. Relative to the corner of the tile in the world, heights above the sea. */
+struct FShell
+{
+	std::vector<FVec3> Points;
+	std::vector<FVec3> Normals;
+	/** Pattern in metres, along the wall or down the roof. */
+	std::vector<std::array<float, 2>> Uv;
+	/** Kind of the surface as in scripts/living-world/mesh.mjs, with FacadeNarrow or FacadeWide for painted windows. */
+	std::vector<std::array<float, 2>> Info;
+	/** Random number of the part and shade. */
+	std::vector<std::array<float, 2>> Part;
+	/** Modules along the wall and floors down from the eaves. */
+	std::vector<std::array<float, 2>> Panel;
+	/** House, light and wear like the custom data of modules. */
+	std::vector<std::array<float, 3>> Data;
+	std::vector<int> Triangles;
+};
+
+constexpr float FacadeNarrow = 32.f;
+constexpr float FacadeWide = 64.f;
+
+struct FRealInput
+{
+	const std::vector<FRealHouse>* Houses = nullptr;
+	/** Corner of the tile in the world in cm. */
+	double X = 0.0;
+	double Y = 0.0;
+	/** The map is this much larger than the earth here. Heights stay real. */
+	double Stretch = 1.0;
+	/** Times the real height of the houses. */
+	double Height = 1.0;
+	int Style = 0;
+	const FGroundGrid* Ground = nullptr;
+	std::vector<FFreeArea> KeepFree;
+	/** Harbours and other things that stand there already. */
+	std::function<bool(double, double)> IsTaken;
+	std::vector<FKitRules> Kits;
+	/** One entry for each kit: its own material lies on the roofs. */
+	std::vector<bool> OwnRoofs;
+	/** Own models stand here instead. */
+	std::unordered_set<std::string> Replaced;
+	/** False: only what is seen from far away. True: only what stands near the camera, with modules. */
+	bool bDetail = false;
+};
+
+/** Where a real house has ended up. */
+struct FPlacedHouse
+{
+	int Index = 0;
+	/** Middle of its ground in the world, height of its floor above the sea. */
+	double X = 0.0;
+	double Y = 0.0;
+	double Z = 0.0;
+	/** Direction of its longest wall in radians, pointing out of the house. */
+	double Yaw = 0.0;
+	double HalfX = 0.0;
+	double HalfY = 0.0;
+	double Height = 0.0;
+	int Floors = 0;
+	/** -1: built-in parts. */
+	int Kit = -1;
+	bool bModules = false;
+	bool bReplaced = false;
+};
+
+struct FRealPlan
+{
+	/** Far away everything, with painted windows. Near only what modules do not cover: gables, small houses, fire walls and roofs. */
+	FShell Shell;
+	/** Roofs with the material of a kit, by its index. */
+	std::vector<FShell> Roofs;
+	/** The modules, positions in the world. Also knows the ground that is taken. */
+	FTownPlan Modules;
+	std::vector<FPlacedHouse> Houses;
+};
+
+class FRealBuilder
+{
+public:
+	explicit FRealBuilder(const FRealInput& InInput) : Input(InInput)
+	{
+		Plan.Roofs.resize(Input.Kits.size());
+	}
+
+	FRealPlan Build()
+	{
+		for (size_t Index = 0; Index < Input.Houses->size(); ++Index)
+		{
+			Add(static_cast<int>(Index), (*Input.Houses)[Index]);
+		}
+		return std::move(Plan);
+	}
+
+private:
+	const FRealInput& Input;
+	FRealPlan Plan;
+	std::unordered_map<std::string, int> Known;
+
+	/** Part of a wall below one height, that modules can fill. */
+	struct FRun
+	{
+		size_t First = 0;
+		size_t Last = 0;
+		double Eaves = 0.0;
+		double Length = 0.0;
+		bool bLevel = true;
+	};
+	/** A house while it is being built. */
+	struct FWork
+	{
+		const FRealHouse* Real = nullptr;
+		std::vector<FVec3> Points;
+		double Base = 0.0;
+		double Skirt = 0.0;
+		std::array<float, 3> Data{};
+		int Seed = 0;
+		float WallKind = 0.f;
+		float RoofKind = 0.f;
+		float Facade = 0.f;
+		double ModuleWidth = 300.0;
+		double FloorHeight = 300.0;
+		const FKitRules* Kit = nullptr;
+		std::string Prefix;
+		bool bModules = false;
+	};
+	struct FOutside
+	{
+		double X = 1.0;
+		double Y = 0.0;
+	};
+
+	static uint32_t HashText(const std::string& Text)
+	{
+		uint32_t Out = 2166136261u;
+		for (const char Letter : Text)
+		{
+			Out = (Out ^ static_cast<uint8_t>(Letter)) * 16777619u;
+		}
+		return Out;
+	}
+
+	/** A wall that runs from west to east looks to the south. */
+	static FOutside Outside(const FVec3& A, const FVec3& B)
+	{
+		const double L = std::max(std::hypot(B.X - A.X, B.Y - A.Y), 1e-6);
+		return { -(B.Y - A.Y) / L, (B.X - A.X) / L };
+	}
+
+	static void Corner(FShell& Out, const FVec3& Point, const FVec3& Normal, double U, double V, double Kind, double Shade, double PanelU, double PanelV, const FWork& Work)
+	{
+		Out.Points.push_back(Point);
+		Out.Normals.push_back(Normal);
+		Out.Uv.push_back({ static_cast<float>(U), static_cast<float>(V) });
+		Out.Info.push_back({ static_cast<float>(Kind), 0.f });
+		Out.Part.push_back({ Work.Data[1], static_cast<float>(Shade) });
+		Out.Panel.push_back({ static_cast<float>(PanelU), static_cast<float>(PanelV) });
+		Out.Data.push_back(Work.Data);
+	}
+	/** The engine shows a triangle from the side its corners run round clockwise in these axes. */
+	static void Face(FShell& Out, int A, int B, int C, const FVec3& Normal)
+	{
+		const FVec3 &P = Out.Points[static_cast<size_t>(A)], &Q = Out.Points[static_cast<size_t>(B)], &R = Out.Points[static_cast<size_t>(C)];
+		const double UX = Q.X - P.X, UY = Q.Y - P.Y, UZ = Q.Z - P.Z, VX = R.X - P.X, VY = R.Y - P.Y, VZ = R.Z - P.Z;
+		const double Way = (UY * VZ - UZ * VY) * Normal.X + (UZ * VX - UX * VZ) * Normal.Y + (UX * VY - UY * VX) * Normal.Z;
+		Out.Triangles.insert(Out.Triangles.end(), { A, Way > 0.0 ? C : B, Way > 0.0 ? B : C });
+	}
+
+	/** Wall below the upper edge from Begin to End, down to Bottom above the floor of the house. */
+	void AddWall(FShell& Out, const FWork& Work, const std::vector<uint16_t>& Top, size_t Begin, size_t End, double Bottom, double Kind, const FRun* Run, double Inward = 0.0) const
+	{
+		const FVec3& Start = Work.Points[Top[Begin]];
+		const FOutside N = Outside(Start, Work.Points[Top[End]]);
+		const int Modules = Run ? CountModules(Work, *Run) : 1;
+		const int Floors = Run ? CountFloors(Work, *Run) : 1;
+		int Last = -1;
+		for (size_t At = Begin; At <= End; ++At)
+		{
+			const FVec3& Point = Work.Points[Top[At]];
+			const double Along = std::hypot(Point.X - Start.X, Point.Y - Start.Y);
+			const double Upper = std::max(Point.Z, Bottom);
+			const FVec3 Normal{ N.X, N.Y, 0.0 };
+			const int First = static_cast<int>(Out.Points.size());
+			for (const double Z : { Bottom, Upper })
+			{
+				const double PanelU = Run ? Along / std::max(Run->Length, 1.0) * Modules : 0.0;
+				const double PanelV = Run ? (Run->Eaves - Z) / std::max(Run->Eaves, 1.0) * Floors : 0.0;
+				Corner(Out, { Point.X - N.X * Inward, Point.Y - N.Y * Inward, Work.Base + Z }, Normal, Along / 100.0, Z / 100.0, Kind, Z < 0.0 ? 0.6 : 1.0, PanelU, PanelV, Work);
+			}
+			if (Last >= 0)
+			{
+				Face(Out, Last, First, First + 1, Normal);
+				Face(Out, Last, First + 1, Last + 1, Normal);
+			}
+			Last = First;
+		}
+	}
+
+	void AddRoof(FShell& Out, const FWork& Work) const
+	{
+		const std::vector<uint16_t>& Roof = Work.Real->Roof;
+		// Triangles of the same slope share their corners
+		struct FKnown { uint16_t Point; int Vertex; FVec3 Normal; };
+		std::vector<FKnown> Shared;
+		for (size_t At = 0; At + 2 < Roof.size(); At += 3)
+		{
+			const FVec3 &A = Work.Points[Roof[At]], &B = Work.Points[Roof[At + 1]], &C = Work.Points[Roof[At + 2]];
+			const double UX = B.X - A.X, UY = B.Y - A.Y, UZ = B.Z - A.Z, VX = C.X - A.X, VY = C.Y - A.Y, VZ = C.Z - A.Z;
+			FVec3 N{ UY * VZ - UZ * VY, UZ * VX - UX * VZ, UX * VY - UY * VX };
+			const double L = std::sqrt(N.X * N.X + N.Y * N.Y + N.Z * N.Z);
+			if (!(L > 1.0))
+			{
+				continue;
+			}
+			const double Sign = N.Z < 0.0 ? -1.0 / L : 1.0 / L;
+			N = { N.X * Sign, N.Y * Sign, N.Z * Sign };
+			const double Flat = std::hypot(N.X, N.Y);
+			const bool bFlat = Flat < 0.12;
+			// Along the eaves and down the slope, the way tiles lie
+			const double DX = bFlat ? 1.0 : N.X / Flat, DY = bFlat ? 0.0 : N.Y / Flat;
+			const double Stretched = bFlat ? 1.0 : 1.0 / std::max(N.Z, 0.05);
+			std::array<int, 3> Vertices{};
+			for (size_t Side = 0; Side < 3; ++Side)
+			{
+				const uint16_t Index = Roof[At + Side];
+				const auto Same = std::find_if(Shared.begin(), Shared.end(), [&](const FKnown& Item) { return Item.Point == Index && Item.Normal.X * N.X + Item.Normal.Y * N.Y + Item.Normal.Z * N.Z > 0.9999; });
+				if (Same != Shared.end())
+				{
+					Vertices[Side] = Same->Vertex;
+					continue;
+				}
+				const FVec3& Point = Work.Points[Index];
+				const double X = Point.X - Work.Points[0].X, Y = Point.Y - Work.Points[0].Y;
+				Vertices[Side] = static_cast<int>(Out.Points.size());
+				Shared.push_back({ Index, Vertices[Side], N });
+				Corner(Out, { Point.X, Point.Y, Work.Base + Point.Z }, N, (Y * DX - X * DY) / 100.0, (X * DX + Y * DY) * Stretched / 100.0, bFlat ? 11.0 : Work.RoofKind, 1.0, 0.0, 0.0, Work);
+			}
+			Face(Out, Vertices[0], Vertices[1], Vertices[2], N);
+		}
+	}
+
+	static int CountModules(const FWork& Work, const FRun& Run) { return std::max(1, static_cast<int>(std::lround(Run.Length / Work.ModuleWidth))); }
+	static int CountFloors(const FWork& Work, const FRun& Run) { return std::max(1, static_cast<int>(std::lround(Run.Eaves / Work.FloorHeight))); }
+	/** Long and high enough for a module that is not squeezed. */
+	static bool TakesModules(const FWork& Work, const FRun& Run)
+	{
+		return Run.Length > Work.ModuleWidth * 0.6 && Run.Eaves > Work.FloorHeight * 0.7;
+	}
+
+	static std::vector<FRun> SplitWall(const FWork& Work, const FRealWall& Wall)
+	{
+		std::vector<FRun> Runs;
+		for (size_t At = 0; At + 1 < Wall.Top.size(); ++At)
+		{
+			const FVec3 &A = Work.Points[Wall.Top[At]], &B = Work.Points[Wall.Top[At + 1]];
+			const double Length = std::hypot(B.X - A.X, B.Y - A.Y);
+			if (Length < 1.0)
+			{
+				continue;
+			}
+			const double Eaves = std::min(A.Z, B.Z);
+			const bool bLevel = std::fabs(A.Z - B.Z) < 40.0;
+			if (!Runs.empty() && Runs.back().Last == At && std::fabs(Runs.back().Eaves - Eaves) < 60.0)
+			{
+				FRun& Before = Runs.back();
+				Before.Last = At + 1;
+				Before.Eaves = std::min(Before.Eaves, Eaves);
+				Before.Length += Length;
+				Before.bLevel = Before.bLevel && bLevel;
+				continue;
+			}
+			Runs.push_back({ At, At + 1, Eaves, Length, bLevel });
+		}
+		return Runs;
+	}
+
+	int NameIndex(const std::string& Name)
+	{
+		const auto Found = Known.find(Name);
+		if (Found != Known.end())
+		{
+			return Found->second;
+		}
+		const int Index = static_cast<int>(Plan.Modules.Names.size());
+		Plan.Modules.Names.push_back(Name);
+		Known.emplace(Name, Index);
+		return Index;
+	}
+
+	void PutModule(const FWork& Work, ESlot Slot, double X, double Y, double Z, double Yaw, double ScaleX, double ScaleY, double ScaleZ, int64_t Number)
+	{
+		const double Pick = Hash01(Number, Work.Seed, 23);
+		std::string Name;
+		if (Work.Kit)
+		{
+			Name = PickModule(*Work.Kit, Slot, Pick);
+			if (Name.empty())
+			{
+				return;
+			}
+		}
+		else
+		{
+			Name = SlotName(Slot == ESlot::GroundWall || Slot == ESlot::GroundWindow ? StandIn(Slot) : Slot);
+		}
+		FPart Part;
+		Part.Name = NameIndex(Work.Prefix + Name);
+		Part.X = Input.X + X;
+		Part.Y = Input.Y + Y;
+		Part.Z = Work.Base + Z;
+		Part.Yaw = Yaw;
+		Part.Scale = ScaleX;
+		Part.ScaleY = ScaleY / ScaleX;
+		Part.ScaleZ = ScaleZ / ScaleX;
+		Part.House = Work.Data[0];
+		Part.Light = static_cast<float>(Hash01(Number, Work.Seed, 41));
+		Part.Wear = Work.Data[2];
+		Plan.Modules.Parts.push_back(Part);
+	}
+
+	/** Modules of one piece of wall, from the ground to the eaves. */
+	void AddModules(const FWork& Work, const FRealWall& Wall, const FRun& Run, bool bEntrance, bool bCorner, int64_t Number)
+	{
+		const FVec3 &A = Work.Points[Wall.Top[Run.First]], &B = Work.Points[Wall.Top[Run.Last]];
+		const FOutside N = Outside(A, B);
+		const double Yaw = std::atan2(N.Y, N.X);
+		const int Count = CountModules(Work, Run), Floors = CountFloors(Work, Run);
+		const double ScaleY = Run.Length / (Count * Work.ModuleWidth), ScaleZ = Run.Eaves / (Floors * Work.FloorHeight);
+		const double StepZ = Run.Eaves / Floors;
+		const bool bShop = Work.Real->Kind == ERealKind::Shop;
+		for (int Index = 0; Index < Count; ++Index)
+		{
+			const double T = (Index + 0.5) / Count;
+			const double X = Mix(A.X, B.X, T), Y = Mix(A.Y, B.Y, T);
+			for (int Floor = 0; Floor < Floors; ++Floor)
+			{
+				const int64_t Own = Number * 4096 + Index * 64 + Floor;
+				const double R = Hash01(Own, Work.Seed, 5);
+				// Balconies belong to flats
+				ESlot Slot = R < 0.12 ? ESlot::Wall : R < 0.34 && Work.Real->Kind != ERealKind::Office ? ESlot::WindowB : ESlot::Window;
+				if (Floor == 0)
+				{
+					// One door for every stretch of eight modules
+					const bool bDoor = bEntrance && Index % 8 == std::min(Count, 8) / 2;
+					Slot = bDoor ? ESlot::Door : bShop && bEntrance ? ESlot::Shop : Slot == ESlot::Wall ? ESlot::GroundWall : ESlot::GroundWindow;
+					PutModule(Work, ESlot::Foot, X, Y, 0.0, Yaw, 1.0, ScaleY, 1.0, Own + 1000000007);
+				}
+				PutModule(Work, Slot, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
+			}
+			if (Run.bLevel && Work.RoofKind == 11.f && (Work.Kit ? Work.Kit->Has(ESlot::Edge) : StyleIsFlat(StyleOf(Work))))
+			{
+				PutModule(Work, ESlot::Edge, X, Y, Run.Eaves, Yaw, 1.0, ScaleY, 1.0, Number * 4096 + Index * 64 + 63);
+			}
+		}
+		for (int Floor = 0; bCorner && Floor < Floors; ++Floor)
+		{
+			PutModule(Work, ESlot::Corner, A.X, A.Y, Floor * StepZ, Yaw, 1.0, 1.0, ScaleZ, Number * 4096 + 3000 + Floor);
+		}
+	}
+
+	/** Old houses with a flat roof come from the modern parts, their walls end in a parapet. */
+	int StyleOf(const FWork& Work) const
+	{
+		return Work.Real->Kind == ERealKind::Office && Work.Real->RoofType <= 10 ? static_cast<int>(EStyle::Modern) : Input.Style;
+	}
+
+	/** A plain gable roof over a rectangle can come from the roof modules of a kit. */
+	bool AddKitRoof(const FWork& Work)
+	{
+		const FRealHouse& Real = *Work.Real;
+		if (!Work.Kit || Work.Kit->bFlat || Real.Points.size() != 6 || Real.Walls.size() != 4 || Real.RoofType != 31)
+		{
+			return false;
+		}
+		const FRealWall *Side = nullptr, *Other = nullptr;
+		for (const FRealWall& Wall : Real.Walls)
+		{
+			if (Wall.Top.size() == 2)
+			{
+				(Side ? Other : Side) = &Wall;
+			}
+		}
+		if (!Side || !Other)
+		{
+			return false;
+		}
+		const FVec3 &A = Work.Points[Side->Top[0]], &B = Work.Points[Side->Top[1]], &C = Work.Points[Other->Top[0]], &D = Work.Points[Other->Top[1]];
+		const double Wide = std::hypot(B.X - A.X, B.Y - A.Y), Deep = std::hypot((C.X + D.X - A.X - B.X) * 0.5, (C.Y + D.Y - A.Y - B.Y) * 0.5);
+		// The corners have to be square
+		if (std::fabs((B.X - A.X) * (C.X - B.X) + (B.Y - A.Y) * (C.Y - B.Y)) > 0.05 * Wide * Deep || std::fabs(A.Z - C.Z) > 60.0)
+		{
+			return false;
+		}
+		int Best = 0;
+		for (int Try = 2; Try <= 4; ++Try)
+		{
+			const double Scale = Deep / (Try * Work.ModuleWidth);
+			if (CanBuild(*Work.Kit, Try) && Scale > 0.7 && Scale < 1.7 && (!Best || std::fabs(std::log(Scale)) < std::fabs(std::log(Deep / (Best * Work.ModuleWidth)))))
+			{
+				Best = Try;
+			}
+		}
+		if (!Best)
+		{
+			return false;
+		}
+		const double Scale = Deep / (Best * Work.ModuleWidth);
+		const int Count = std::max(1, static_cast<int>(std::lround(Wide / Work.ModuleWidth)));
+		const FOutside N = Outside(A, B);
+		const double Yaw = std::atan2(N.Y, N.X), MX = (A.X + B.X + C.X + D.X) * 0.25, MY = (A.Y + B.Y + C.Y + D.Y) * 0.25, Top = std::min(A.Z, C.Z);
+		// Along +Y of the module, that is from B to A
+		const double TX = -N.Y, TY = N.X;
+		for (int Index = 0; Index < Count; ++Index)
+		{
+			const double Along = (Index - (Count - 1) * 0.5) * Wide / Count;
+			PutModule(Work, RoofSlot(ESlot::Roof2, Best), MX + TX * Along, MY + TY * Along, Top, Yaw, Scale, Wide / (Count * Work.ModuleWidth), Scale, 900000 + Index);
+		}
+		PutModule(Work, RoofSlot(ESlot::RoofEnd2, Best), MX + TX * Wide * 0.5, MY + TY * Wide * 0.5, Top, Yaw, Scale, Scale, Scale, 910000);
+		PutModule(Work, RoofSlot(ESlot::RoofEnd2, Best), MX - TX * Wide * 0.5, MY - TY * Wide * 0.5, Top, Yaw + Pi, Scale, Scale, Scale, 910001);
+		return true;
+	}
+
+	bool IsFree(double X, double Y) const
+	{
+		for (const FFreeArea& Area : Input.KeepFree)
+		{
+			if ((X - Area.X) * (X - Area.X) + (Y - Area.Y) * (Y - Area.Y) < Area.Radius * Area.Radius)
+			{
+				return false;
+			}
+		}
+		return !Input.IsTaken || !Input.IsTaken(X, Y);
+	}
+
+	void TakeGround(const FRealHouse& Real)
+	{
+		const double S = Input.Stretch;
+		for (double X = Input.X + Real.Low.X * S - 250.0; X <= Input.X + Real.High.X * S + 500.0; X += 250.0)
+		{
+			for (double Y = Input.Y + Real.Low.Y * S - 250.0; Y <= Input.Y + Real.High.Y * S + 500.0; Y += 250.0)
+			{
+				if (Real.Contains((X - Input.X) / S, (Y - Input.Y) / S))
+				{
+					// One cell more to every side, a crown is wide
+					for (const double Off : { -400.0, 400.0 })
+					{
+						Plan.Modules.Taken.insert(FTownPlan::Cell(X + Off, Y));
+						Plan.Modules.Taken.insert(FTownPlan::Cell(X, Y + Off));
+					}
+				}
+			}
+		}
+	}
+
+	void Add(int Index, const FRealHouse& Real)
+	{
+		const double S = Input.Stretch;
+		FPlacedHouse Placed;
+		Placed.Index = Index;
+		Placed.X = Input.X + (Real.Low.X + Real.High.X) * 0.5 * S;
+		Placed.Y = Input.Y + (Real.Low.Y + Real.High.Y) * 0.5 * S;
+		Placed.HalfX = (Real.High.X - Real.Low.X) * 0.5 * S;
+		Placed.HalfY = (Real.High.Y - Real.Low.Y) * 0.5 * S;
+		Placed.Height = Real.High.Z * Input.Height;
+		if (!IsFree(Placed.X, Placed.Y))
+		{
+			return;
+		}
+
+		FWork Work;
+		Work.Real = &Real;
+		Work.Points.reserve(Real.Points.size());
+		double Low = 1e9, High = -1e9, Dry = -1e9;
+		for (const FVec3& Point : Real.Points)
+		{
+			Work.Points.push_back({ Point.X * S, Point.Y * S, Point.Z * Input.Height });
+			const double X = Input.X + Point.X * S, Y = Input.Y + Point.Y * S;
+			double Height = 0.0, Shore = 0.0;
+			if (!IsFree(X, Y))
+			{
+				return;
+			}
+			if (Input.Ground && Input.Ground->Read(X, Y, Height, Shore))
+			{
+				Low = std::min(Low, Height);
+				High = std::max(High, Height);
+				Dry = std::max(Dry, Shore);
+			}
+		}
+		// Unknown ground, or the map has open water where the city has a house
+		if (High < Low || Dry < -4000.0)
+		{
+			return;
+		}
+		Low = std::max(Low, -600.0);
+		// On a slope the upper side sinks in a little, as it does in the city
+		Work.Base = std::max(Low + std::min(High - Low, 150.0), 250.0) + 12.0;
+		Work.Skirt = Low - Work.Base - 150.0;
+		const uint32_t Hash = HashText(Real.Id);
+		const auto Random = [Hash](int64_t Number) { return Hash01(Number, 61, Hash); };
+		Work.Seed = static_cast<int>(Hash & 0x7fffffff);
+		Work.Data = { static_cast<float>(Random(1)), static_cast<float>(Random(2)), static_cast<float>(Random(3)) };
+		Placed.Z = Work.Base;
+		TakeGround(Real);
+
+		// The longest outer wall is the front
+		size_t Front = 0;
+		double Longest = 0.0, Highest = 0.0;
+		std::vector<std::vector<FRun>> Runs(Real.Walls.size());
+		for (size_t At = 0; At < Real.Walls.size(); ++At)
+		{
+			const FRealWall& Wall = Real.Walls[At];
+			Runs[At] = SplitWall(Work, Wall);
+			const FVec3 &A = Work.Points[Wall.Top.front()], &B = Work.Points[Wall.Top.back()];
+			const double Length = std::hypot(B.X - A.X, B.Y - A.Y);
+			if (Wall.Kind == ERealWall::Outer && Length > Longest)
+			{
+				Longest = Length;
+				Front = At;
+				const FOutside N = Outside(A, B);
+				Placed.Yaw = std::atan2(N.Y, N.X);
+			}
+			for (const FRun& Run : Runs[At])
+			{
+				Highest = Wall.Kind == ERealWall::Outer ? std::max(Highest, Run.Eaves) : Highest;
+			}
+		}
+		if (Input.Replaced.count(Real.Id))
+		{
+			Placed.bReplaced = true;
+			Plan.Houses.push_back(Placed);
+			return;
+		}
+
+		const bool bPitched = Real.RoofType > 10;
+		const bool bLiving = Real.Kind == ERealKind::Home || Real.Kind == ERealKind::Shop || Real.Kind == ERealKind::Warehouse || Real.Kind == ERealKind::Office;
+		const int Style = StyleOf(Work);
+		const bool bModern = Style == static_cast<int>(EStyle::Modern);
+		const int PlainFloors = std::max(1, static_cast<int>(std::lround(Highest / 300.0)));
+		if (bLiving)
+		{
+			const EHouseKind Use = Real.Kind == ERealKind::Warehouse ? EHouseKind::Warehouse : Real.Kind == ERealKind::Home ? EHouseKind::Home : EHouseKind::Shop;
+			Placed.Kit = PickKit(Input.Kits, Style, Use, Random(4));
+			if (Placed.Kit >= 0)
+			{
+				const FKitRules& Kit = Input.Kits[static_cast<size_t>(Placed.Kit)];
+				const int KitFloors = std::max(1, static_cast<int>(std::lround(Highest / Kit.Height)));
+				// Kits know how high they may become
+				if (KitFloors < Kit.MinFloors || KitFloors > std::max(Kit.MaxFloors, Kit.MinFloors))
+				{
+					Placed.Kit = -1;
+				}
+			}
+		}
+		Work.Kit = Placed.Kit >= 0 ? &Input.Kits[static_cast<size_t>(Placed.Kit)] : nullptr;
+		Work.Prefix = Work.Kit ? "Kit/" + Work.Kit->Name + "/" : std::string("SM_LW_") + StyleName(Style) + "_";
+		Work.ModuleWidth = Work.Kit ? Work.Kit->Width : 300.0;
+		Work.FloorHeight = Work.Kit ? Work.Kit->Height : StyleHeight(Style);
+		// Glass towers and everything without floors stay as they are
+		Work.bModules = bLiving && PlainFloors <= 16;
+		Work.Facade = !bLiving ? 0.f : bModern || Work.Real->Kind == ERealKind::Warehouse ? FacadeWide : FacadeNarrow;
+		Work.WallKind = bModern ? 10.f : Input.Style == 0 || Input.Style == 1 ? 1.f : 0.f;
+		Work.RoofKind = !bPitched ? 11.f : Real.Kind == ERealKind::Church ? 24.f : Real.Kind == ERealKind::Warehouse || Real.Kind == ERealKind::Tower ? 9.f : Random(5) < 0.7 ? 7.f : 8.f;
+		if (bLiving && PlainFloors > 16)
+		{
+			Work.WallKind = 15.f;
+			Work.Facade = 0.f;
+		}
+		else if (Real.Kind == ERealKind::Tower)
+		{
+			Work.WallKind = 10.f;
+		}
+		else if (Real.Kind == ERealKind::Church)
+		{
+			// Green copper
+			Work.Data[0] *= 0.45f;
+		}
+		Placed.bModules = Work.bModules;
+		Placed.Floors = std::max(1, static_cast<int>(std::lround(Highest / Work.FloorHeight)));
+
+		const bool bOwnRoof = Work.Kit && static_cast<size_t>(Placed.Kit) < Input.OwnRoofs.size() && Input.OwnRoofs[static_cast<size_t>(Placed.Kit)];
+		const bool bDetail = Input.bDetail && Work.bModules;
+		const bool bKitRoof = bDetail && AddKitRoof(Work);
+		if (!bKitRoof)
+		{
+			AddRoof(bOwnRoof ? Plan.Roofs[static_cast<size_t>(Placed.Kit)] : Plan.Shell, Work);
+		}
+		for (size_t At = 0; At < Real.Walls.size(); ++At)
+		{
+			const FRealWall& Wall = Real.Walls[At];
+			for (size_t Piece = 0; Piece < Runs[At].size(); ++Piece)
+			{
+				const FRun& Run = Runs[At][Piece];
+				const bool bOuter = Wall.Kind == ERealWall::Outer;
+				const bool bFits = bOuter && TakesModules(Work, Run);
+				if (!(bFits && bDetail))
+				{
+					AddWall(Plan.Shell, Work, Wall.Top, Run.First, Run.Last, Work.Skirt, Work.WallKind + (bFits ? Work.Facade : 0.f), &Run);
+					continue;
+				}
+				// The gable above the modules
+				if (!Run.bLevel && !bKitRoof)
+				{
+					AddWall(Plan.Shell, Work, Wall.Top, Run.First, Run.Last, Run.Eaves, Work.WallKind, nullptr);
+				}
+				bool bCorner = false;
+				if (Piece == 0)
+				{
+					const FOutside N = Outside(Work.Points[Wall.Top[Run.First]], Work.Points[Wall.Top[Run.Last]]);
+					for (size_t Next = 0; Next < Real.Walls.size() && !bCorner; ++Next)
+					{
+						const FRealWall& Beside = Real.Walls[Next];
+						if (Next != At && Beside.Kind == ERealWall::Outer && Beside.Top.back() == Wall.Top.front())
+						{
+							const FOutside M = Outside(Work.Points[Beside.Top.front()], Work.Points[Beside.Top.back()]);
+							// Square, and seen from outside
+							bCorner = -M.X * N.Y + M.Y * N.X > 0.97;
+						}
+					}
+				}
+				AddModules(Work, Wall, Run, At == Front, bCorner, static_cast<int64_t>(At) * 16 + static_cast<int64_t>(Piece));
+			}
+		}
+		++Plan.Modules.Houses;
+		Plan.Houses.push_back(Placed);
+	}
+};
+}

@@ -3,9 +3,21 @@
  * erfundenen Stadt im selben Aufbau, ohne die echten Daten.
  */
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { convert, HOUSE, kindOf, markPartyWalls, packCity, plane, readCityGml, TILE, utmToGeo, WALL } from '../lib/city-buildings.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
+import { convert, HOUSE, kindOf, markPartyWalls, packCity, plane, readCityGml, shortId, TILE, utmToGeo, WALL } from '../lib/city-buildings.mjs';
 import { city, court, gable, step } from './city-buildings.gml.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const work = mkdtempSync(join(tmpdir(), 'bcs-city-'));
+after(() => rmSync(work, { recursive: true, force: true }));
+const cxx = [process.env.CXX, 'g++', 'clang++'].filter(Boolean).find((c) => spawnSync(c, ['--version']).status === 0);
 
 const { equator, from } = plane(53.55);
 const toPlane = (east, north) => from(...utmToGeo(east, north));
@@ -72,7 +84,30 @@ test('Datei: Kopf, Liste und Kacheln passen zusammen, gleiche Häuser geben dies
   assert.ok(file.equals(packCity([...houses].reverse(), { equator, note: 'Quelle' })));
 });
 
+test('Kennungen bleiben eindeutig, auch wenn groß und klein nicht zählt', () => {
+  assert.equal(shortId('DEHHALKAJ0000pTk'), 'HH_J0000PTK_160');
+  const ids = ['DEHHALKAJ0000yvD', 'DEHHALKAJ0000yVd', 'DEHHALKAJ0000YVD', 'DEHHALKAJ0000Yvd'].map(shortId);
+  assert.equal(new Set(ids.map((id) => id.toLowerCase())).size, ids.length);
+  assert.match(shortId('fremd-1x'.replace('-', '_')), /^FREMD_1X_\d+$/);
+});
+
 test('Gebäudefunktionen aus dem Liegenschaftskataster', () => {
   const kinds = { '31001_1010': 'home', '31001_1120': 'shop', '31001_2010': 'shop', '31001_2020': 'office', '31001_2143': 'warehouse', '31001_2463': 'small', '31001_3041': 'church', '31001_3020': 'office', '51009_1610': 'roof', '51003_1205': 'tower' };
   for (const [code, kind] of Object.entries(kinds)) assert.equal(kindOf(code), HOUSE[kind], code);
+});
+
+test('Im Spiel: Wände, Dächer und Module stehen richtig herum, Häuser lassen sich ersetzen', { skip: cxx ? false : 'kein C++-Compiler' }, (t) => {
+  const houses = read(gable('A', 0, 0), gable('B', 12, 0), court('C', 0, 20), step('D', 60, 0));
+  markPartyWalls(houses);
+  const file = packCity(houses, { equator, note: 'Quelle' });
+  const list = 32 + file.readUInt32LE(28);
+  assert.equal(file.readUInt32LE(24), 1, 'alle Häuser in einer Kachel');
+  writeFileSync(join(work, 'city'), file);
+  writeFileSync(join(work, 'tile'), inflateSync(file.subarray(file.readUInt32LE(list + 8))));
+  const binary = join(work, process.platform === 'win32' ? 'city.exe' : 'city-test');
+  const built = spawnSync(cxx, ['-std=c++20', '-O1', '-Wall', '-Wextra', '-Werror', '-Wshadow', '-Wno-unknown-warning-option', '-I', join(root, 'plugin', 'BcsLivingWorld', 'Source', 'BcsLivingWorld', 'Public'), join(here, 'city-buildings.cpp'), '-o', binary], { encoding: 'utf8' });
+  assert.equal(built.status, 0, built.stderr);
+  const run = spawnSync(binary, [join(work, 'city'), join(work, 'tile')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  t.diagnostic(run.stdout.trim());
 });

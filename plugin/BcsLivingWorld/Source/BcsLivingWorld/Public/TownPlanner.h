@@ -100,6 +100,9 @@ struct FPart
 	/** Radians. */
 	double Yaw = 0.0;
 	double Scale = 1.0;
+	/** Times Scale: along the wall and upwards, for modules that fill the walls of a real house. */
+	double ScaleY = 1.0;
+	double ScaleZ = 1.0;
 	/** Same for the whole house: picks colors. */
 	float House = 0.f;
 	/** Different for every part: which windows are lit. */
@@ -169,6 +172,8 @@ struct FTownInput
 	double ShipHalfWidth = 1000.0;
 	/** Own building modules that may be used here. */
 	std::vector<FKitRules> Kits;
+	/** Real houses stand here, so none are made up. */
+	std::function<bool(double, double)> IsReal;
 };
 
 /** A single house on a place that somebody else has chosen. */
@@ -363,7 +368,7 @@ private:
 				const double LX = Mix(-HalfX, HalfX, static_cast<double>(I) / NX), LY = Mix(-HalfY, HalfY, static_cast<double>(J) / NY);
 				const double PX = X + LX * C - LY * S, PY = Y + LX * S + LY * C;
 				double H = 0.0, Shore = 0.0;
-				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || IsKeptFree(PX, PY) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
+				if (Plan.Taken.count(FTownPlan::Cell(PX, PY)) || IsKeptFree(PX, PY) || (Input.IsReal && Input.IsReal(PX, PY)) || !Ground.Read(PX, PY, H, Shore) || Shore < Driest || H < 40.0)
 				{
 					return false;
 				}

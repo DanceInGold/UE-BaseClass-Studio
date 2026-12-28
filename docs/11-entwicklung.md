@@ -131,6 +131,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm bcs <befehl>` | Kommandozeile, siehe unten |
 | `pnpm world:map <befehl>` | Kartendaten: `setup`, `status`, `clean`, `download`, `build`, `install`, `info`, `base`. Das Plugin startet dasselbe Skript mit `--json`, `build:plugin` legt es ihm nach `Resources/WorldMap`. Siehe [Kartendaten](presets/world/details/kartendaten.md) |
 | `pnpm world:water <revier>` | Wasserflächen von Flüssen und Häfen aus Overture Maps nach `world/waterways/` holen. Nur für neue Flüsse oder neuere Daten |
+| `pnpm world:buildings <stadt> <ordner>` | Echte Häuser aus dem 3D-Gebäudemodell einer Stadt (CityGML LoD2) nach `plugin/BcsLivingWorld/Resources/cities/` umrechnen. Nur für neuere Daten oder weitere Städte. Hamburg: [Quelle](konzepte/lebendige-welt/echte-haeuser.md#woher-die-daten-kommen) entpacken, dann mit `NODE_OPTIONS=--max-old-space-size=12000`, dauert rund 30 Sekunden |
 | `pnpm build:matrix` | Testmatrix mit echtem Unreal bauen, siehe unten |
 | `pnpm build:plugin` | Unreal-Plugin bauen, in ein Projekt legen und testen, siehe unten |
 | `pnpm unreal <befehl> [projekt]` | Unreal-Projekt bauen und starten: `info`, `projectfiles`, `build`, `start`, `stop`, `all`. Siehe unten |

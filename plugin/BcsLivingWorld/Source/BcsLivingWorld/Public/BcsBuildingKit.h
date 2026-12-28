@@ -5,6 +5,7 @@
 #include "HouseLayout.h"
 #include "BcsBuildingKit.generated.h"
 
+class UMaterialInterface;
 class UStaticMesh;
 
 /** How houses are built, in the order of TownPlanner.h. */
@@ -82,6 +83,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Size", meta=(DisplayName="Stockwerke"))
 	FIntPoint Floors = FIntPoint(1, 4);
 
+	/** Lies on the roofs of real houses, which have shapes that no module fits. Empty: the material of the roof modules, if it is an own one. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Roof", meta=(DisplayName="Material für echte Dächer"))
+	TObjectPtr<UMaterialInterface> RoofMaterial;
+
 	/** Why no house can be built from it. Empty: everything is there. */
 	UFUNCTION(BlueprintCallable, Category="Kit")
 	TArray<FString> FindProblems() const;
@@ -93,4 +98,6 @@ public:
 	/** For the planner of the towns. Leaves out modules without a mesh and names that no slot knows. */
 	BcsLiving::FKitRules MakeRules() const;
 	bool FitsTown(const FString& TownName) const;
+	/** nullptr: the roofs look like those of the built-in parts. BuiltIn is their material. */
+	UMaterialInterface* FindRoofMaterial(const UMaterialInterface* BuiltIn) const;
 };

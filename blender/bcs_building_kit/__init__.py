@@ -3,7 +3,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 from mathutils import Matrix, Vector
 
-from . import checks, example, export, layout, preview, scene
+from . import checks, example, export, houses, layout, preview, scene
 
 ICONS = {checks.ERROR: 'CANCEL', checks.WARNING: 'ERROR', checks.HINT: 'INFO'}
 _waiting = False
@@ -57,6 +57,30 @@ class BcsModuleSettings(bpy.types.PropertyGroup):
     variant: StringProperty(name='Variante', description='Mehrere Module für denselben Platz wechseln sich ab', default='A', maxlen=8, update=_changed)
 
 
+class BcsHouseSettings(bpy.types.PropertyGroup):
+    """A collection with a real house. Empty building: an ordinary collection."""
+    building: StringProperty(name='Kennung')
+    title: StringProperty(name='Name')
+    place: StringProperty()
+    template: StringProperty()
+    tall: FloatProperty()
+    others: StringProperty(name='Ersetzt auch', description='Kennungen weiterer echter Häuser, die dieses Modell mit abdeckt, mit Komma dazwischen. bcs.Towns.Which nennt sie')
+
+
+_template_items = []
+
+
+def _templates(self, context):
+    # Blender needs the texts to stay alive
+    global _template_items
+    _template_items = [(name, name, '') for name in houses.templates(_project(context))] or [('NONE', 'Noch keine Vorlage', 'Im Spiel ein Haus ansehen und bcs.Towns.Template eingeben')]
+    return _template_items
+
+
+class BcsHouseChoice(bpy.types.PropertyGroup):
+    template: EnumProperty(name='Vorlage', description='Häuser, die im Spiel mit bcs.Towns.Template gemerkt wurden, das neueste zuerst', items=_templates)
+
+
 def _is_kit(_self, collection):
     return collection.bcs_kit.is_kit
 
@@ -99,6 +123,11 @@ class BcsPreferences(bpy.types.AddonPreferences):
 def _preferences(context):
     addon = context.preferences.addons.get(__package__)
     return addon.preferences if addon else None
+
+
+def _project(context, wanted=''):
+    known = _preferences(context)
+    return export.project_folder(wanted or (known.project if known else export.default_project()))
 
 
 # What the buttons do
@@ -218,7 +247,8 @@ def _note(collection, problem):
 def run_check(context, collection):
     """Fills the list in the panel and marks the places. Returns the problems."""
     context.view_layer.update()
-    found = checks.check(collection)
+    house = bool(collection.bcs_house.building)
+    found = houses.check(collection) if house else checks.check(collection)
     result = context.scene.bcs_result
     result.problems.clear()
     for problem in found:
@@ -226,7 +256,7 @@ def run_check(context, collection):
         entry.level, entry.text, entry.obj, entry.repair = problem.level, problem.text, problem.obj, problem.repair
         entry.faces = ','.join(str(face) for face in problem.faces)
     result.checked = collection.name
-    cost = checks.costs(collection)
+    cost = None if house else checks.costs(collection)
     result.cost = '' if not cost else 'Hafenort mit {people} Einwohnern: {houses} Häuser, {triangles} Mio. Dreiecke, {draws} Zeichenaufrufe|Ein Haus: {parts} Teile, {each} Dreiecke'.format(
         people=checks._thousands(cost['town_people']), houses=cost['town_houses'], triangles=checks._number(cost['town_triangles'] / 1000000.0), draws=cost['draws'], parts=round(cost['house_parts']), each=checks._thousands(cost['house_triangles']))
     _clear_notes()
@@ -302,7 +332,7 @@ class BCS_OT_repair(bpy.types.Operator):
 
     def execute(self, context):
         entry = context.scene.bcs_result.problems[self.index]
-        obj, kit = entry.obj, scene.active_collection(context)
+        obj, kit = entry.obj, bpy.data.collections.get(context.scene.bcs_result.checked)
         if not obj or not kit:
             return {'CANCELLED'}
         if obj.mode != 'OBJECT':
@@ -358,26 +388,100 @@ class BCS_OT_hand_over(bpy.types.Operator):
         if not kit:
             self.report({'ERROR'}, 'In dieser Datei ist kein Bausatz')
             return {'CANCELLED'}
-        known = _preferences(context)
-        project = export.project_folder(self.project or (known.project if known else export.default_project()))
+        project = _project(context, self.project)
         if not project:
             self.report({'ERROR'}, 'Bitte unten den Ordner mit der .uproject-Datei wählen')
             return {'CANCELLED'}
-        if context.object and context.object.mode != 'OBJECT':
-            bpy.ops.object.mode_set(mode='OBJECT')
-        errors = [problem for problem in run_check(context, kit) if problem.level == checks.ERROR]
-        if errors and not self.anyway:
-            self.report({'ERROR'}, '{} Fehler, nicht übergeben. Die Liste steht unter Prüfen'.format(len(errors)))
+        return _hand_over(self, context, kit, export.hand_over, project)
+
+
+def _hand_over(operator, context, collection, write, project):
+    if context.object and context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    errors = [problem for problem in run_check(context, collection) if problem.level == checks.ERROR]
+    if errors and not operator.anyway:
+        operator.report({'ERROR'}, '{} Fehler, nicht übergeben. Die Liste steht unter Prüfen'.format(len(errors)))
+        return {'CANCELLED'}
+    try:
+        folder, notes = write(collection, project)
+    except OSError as error:
+        operator.report({'ERROR'}, 'Schreiben ging nicht: {}'.format(error))
+        return {'CANCELLED'}
+    for note in notes:
+        operator.report({'WARNING'}, note)
+    operator.report({'INFO'}, 'Übergeben: {}'.format(folder))
+    return {'FINISHED'}
+
+
+# One real house
+
+class BCS_OT_load_house(bpy.types.Operator):
+    bl_idname = 'bcs.load_house'
+    bl_label = 'Vorlage laden'
+    bl_description = 'Stellt das echte Haus als Drahtgitter in die Szene. Alles, was in seine Sammlung kommt, ersetzt es im Spiel'
+    bl_options = {'REGISTER', 'UNDO'}
+    building: StringProperty(name='Kennung', options={'SKIP_SAVE'})
+    project: StringProperty(name='Unreal-Projekt', subtype='DIR_PATH', options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        project = _project(context, self.project)
+        name = self.building or context.scene.bcs_house_choice.template
+        if not project or name in ('', 'NONE'):
+            self.report({'ERROR'}, 'Noch keine Vorlage. Im Spiel ein Haus ansehen und bcs.Towns.Template eingeben' if project else 'Bitte unten den Ordner mit der .uproject-Datei wählen')
             return {'CANCELLED'}
         try:
-            folder, notes = export.hand_over(kit, project)
-        except OSError as error:
-            self.report({'ERROR'}, 'Schreiben ging nicht: {}'.format(error))
+            house = houses.load(context, project, name)
+        except (OSError, ValueError, KeyError) as error:
+            self.report({'ERROR'}, 'Vorlage lässt sich nicht lesen: {}'.format(error))
             return {'CANCELLED'}
-        for note in notes:
-            self.report({'WARNING'}, note)
-        self.report({'INFO'}, 'Übergeben: {}'.format(folder))
+        for layer in context.view_layer.layer_collection.children:
+            if layer.collection == house:
+                context.view_layer.active_layer_collection = layer
         return {'FINISHED'}
+
+
+class BCS_OT_start_house(bpy.types.Operator):
+    bl_idname = 'bcs.start_house'
+    bl_label = 'Mit Rohbau anfangen'
+    bl_description = 'Legt Mauern und Dach des echten Hauses als bearbeitbares Mesh an'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        house = houses.active(context)
+        if not house:
+            return {'CANCELLED'}
+        houses.start(context, house)
+        return {'FINISHED'}
+
+
+class BCS_OT_check_house(bpy.types.Operator):
+    bl_idname = 'bcs.check_house'
+    bl_label = 'Haus prüfen'
+    bl_description = 'Sucht falsch herum zeigende Flächen, fehlende Texturen, falsche Größe und zu viel Aufwand'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        house = houses.active(context)
+        if not house:
+            return {'CANCELLED'}
+        found = run_check(context, house)
+        self.report({'INFO'}, '{} Punkte in der Liste'.format(len(found)) if found else 'Alles in Ordnung')
+        return {'FINISHED'}
+
+
+class BCS_OT_hand_over_house(bpy.types.Operator):
+    bl_idname = 'bcs.hand_over_house'
+    bl_label = 'Haus ans Spiel übergeben'
+    bl_description = 'Schreibt alles in der Sammlung als ein Modell in das Unreal-Projekt. Dort steht es dann statt des echten Hauses'
+    project: StringProperty(name='Unreal-Projekt', subtype='DIR_PATH', options={'SKIP_SAVE'})
+    anyway: BoolProperty(name='Trotz Fehlern', options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        house, project = houses.active(context), _project(context, self.project)
+        if not house or not project:
+            self.report({'ERROR'}, 'Bitte den Ordner mit der .uproject-Datei wählen' if house else 'Erst eine Vorlage laden')
+            return {'CANCELLED'}
+        return _hand_over(self, context, house, houses.hand_over, project)
 
 
 # The panel in the sidebar (N), tab BCS
@@ -505,28 +609,57 @@ class BCS_PT_check(_Panel, bpy.types.Panel):
     def draw(self, context):
         column = self.layout.column()
         column.operator('bcs.check', icon='VIEWZOOM')
-        result = context.scene.bcs_result
-        kit = scene.active_collection(context)
-        if result.checked == kit.name:
-            if not result.problems:
-                column.label(text='Alles in Ordnung', icon='CHECKMARK')
-            for index, entry in enumerate(result.problems):
-                box = column.box().column(align=True)
-                name = '{}: '.format(entry.obj.name) if entry.obj else ''
-                for number, line in enumerate(_lines(name + entry.text, max(int(context.region.width / 8), 24))):
-                    box.label(text=line, icon=ICONS.get(entry.level, 'INFO') if number == 0 else 'BLANK1')
-                if entry.obj:
-                    row = box.row(align=True)
-                    row.operator('bcs.show', icon='RESTRICT_SELECT_OFF').index = index
-                    if entry.repair:
-                        row.operator('bcs.repair', icon='TOOL_SETTINGS').index = index
-            for line in result.cost.split('|') if result.cost else []:
-                for part in _lines(line, max(int(context.region.width / 8), 24)):
-                    column.label(text=part)
+        _draw_problems(context, column, scene.active_collection(context))
         known = _preferences(context)
         if known:
             column.prop(known, 'project')
         column.operator('bcs.hand_over', icon='EXPORT')
+
+
+class BCS_PT_house(_Panel, bpy.types.Panel):
+    bl_label = 'Echtes Haus ersetzen'
+
+    def draw(self, context):
+        column = self.layout.column()
+        column.prop(context.scene.bcs_house_choice, 'template', text='')
+        column.operator('bcs.load_house', icon='IMPORT')
+        house = houses.active(context)
+        if house:
+            settings = house.bcs_house
+            column.label(text='{} {}'.format(settings.building, settings.title), icon='HOME')
+            column.operator('bcs.start_house', icon='MESH_CUBE')
+            column.prop(settings, 'others')
+            if context.object and context.object.active_material and context.object.name in house.all_objects:
+                column.label(text='Oberfläche von „{}“'.format(context.object.active_material.name))
+                column.prop(context.object.active_material, 'bcs_surface', text='')
+            column.operator('bcs.check_house', icon='VIEWZOOM')
+            _draw_problems(context, column, house)
+        known = _preferences(context)
+        if known:
+            column.prop(known, 'project')
+        if house:
+            column.operator('bcs.hand_over_house', icon='EXPORT')
+
+
+def _draw_problems(context, column, collection):
+    result = context.scene.bcs_result
+    if result.checked != collection.name:
+        return
+    if not result.problems:
+        column.label(text='Alles in Ordnung', icon='CHECKMARK')
+    for index, entry in enumerate(result.problems):
+        box = column.box().column(align=True)
+        name = '{}: '.format(entry.obj.name) if entry.obj else ''
+        for number, line in enumerate(_lines(name + entry.text, max(int(context.region.width / 8), 24))):
+            box.label(text=line, icon=ICONS.get(entry.level, 'INFO') if number == 0 else 'BLANK1')
+        if entry.obj:
+            row = box.row(align=True)
+            row.operator('bcs.show', icon='RESTRICT_SELECT_OFF').index = index
+            if entry.repair:
+                row.operator('bcs.repair', icon='TOOL_SETTINGS').index = index
+    for line in result.cost.split('|') if result.cost else []:
+        for part in _lines(line, max(int(context.region.width / 8), 24)):
+            column.label(text=part)
 
 
 def _lines(text, width):
@@ -542,9 +675,10 @@ def _lines(text, width):
 
 
 CLASSES = (
-    BcsKitSettings, BcsModuleSettings, BcsPreviewSettings, BcsProblem, BcsResult, BcsPreferences,
+    BcsKitSettings, BcsModuleSettings, BcsHouseSettings, BcsHouseChoice, BcsPreviewSettings, BcsProblem, BcsResult, BcsPreferences,
     BCS_OT_new_kit, BCS_OT_example, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_hand_over,
-    BCS_PT_kit, BCS_PT_where, BCS_PT_module, BCS_PT_preview, BCS_PT_check,
+    BCS_OT_load_house, BCS_OT_start_house, BCS_OT_check_house, BCS_OT_hand_over_house,
+    BCS_PT_kit, BCS_PT_where, BCS_PT_module, BCS_PT_preview, BCS_PT_check, BCS_PT_house,
 )
 
 
@@ -552,16 +686,18 @@ def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Collection.bcs_kit = PointerProperty(type=BcsKitSettings)
+    bpy.types.Collection.bcs_house = PointerProperty(type=BcsHouseSettings)
     bpy.types.Object.bcs_module = PointerProperty(type=BcsModuleSettings)
     bpy.types.Material.bcs_surface = EnumProperty(name='Oberfläche', description='Eine Oberfläche des Spiels oder das eigene Material', items=SURFACE_ITEMS, default='OWN')
     bpy.types.Scene.bcs_preview = PointerProperty(type=BcsPreviewSettings)
+    bpy.types.Scene.bcs_house_choice = PointerProperty(type=BcsHouseChoice)
     bpy.types.Scene.bcs_result = PointerProperty(type=BcsResult)
 
 
 def unregister():
     if bpy.app.timers.is_registered(_rebuild):
         bpy.app.timers.unregister(_rebuild)
-    for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
+    for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Collection, 'bcs_house'), (bpy.types.Scene, 'bcs_house_choice'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
         delattr(owner, name)
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

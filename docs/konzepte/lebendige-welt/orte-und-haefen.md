@@ -26,6 +26,8 @@ flowchart LR
     class BAU a
 ```
 
+In Hamburg stehen stattdessen die **[echten Häuser](echte-haeuser.md)** der Stadt, der Planer baut dort nur den Hafen.
+
 Dörfer haben 120 bis 1.620 Einwohner und den Stil des nächsten echten Ortes. In Polargebieten gibt es keine, an gemäßigten Küsten steht in zwei von drei Feldern eins.
 
 ## Wie ein Ort entsteht
@@ -180,6 +182,10 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 |---|---|---|---|---|
 | **Boote höchstens**<br/>`MostBoats` | 60 (0 bis 120) | So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung. | Boote an Kai und Stegen | Häuser, Kräne und Stege |
 | **Wassertiefe im Hafen**<br/>`HarbourDepth` | 12 m (0 bis 25) | So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist. | Meeresboden vor dem Kai und in der Zufahrt | Land, Kai und Häuser<br/>Meeresboden überall sonst |
+| **Echte Häuser**<br/>`bRealHouses` | an | Baut in Städten, für die das Plugin Daten hat, die echten Häuser mit Grundriss, Höhe und Dachform. Zurzeit ist das Hamburg. | Häuser in Hamburg: echt oder erfunden | Alle anderen Orte<br/>Hafen, Kai und Boote |
+| **Echte Häuser bis**<br/>`RealHouseRange` | 5 km (1 bis 12) | So weit um das Schiff stehen echte Häuser. Weiter kostet Speicher und Leistung. | Wie weit die Stadt am Horizont reicht | Aussehen der Häuser<br/>Erfundene Orte |
+| **Module an echten Häusern bis**<br/>`RealHouseDetail` | 350 m (0 bis 1500) | So nah an der Kamera bekommen echte Häuser richtige Fenster, Türen und deine Module. Weiter weg sind die Fenster nur gemalt. | Ab wann Module zu sehen sind<br/>Zahl der Bauteile und damit die Leistung | Grundriss, Höhe und Dach<br/>Eigene Modelle für einzelne Häuser, die stehen immer |
+| **Höhe der echten Häuser**<br/>`RealHouseHeight` | 1 (0,5 bis 3) | Vervielfacht die echte Höhe. Die Spielwelt ist in Hamburg 1,68-mal so breit wie die Erde, die Höhen sind echt. Mit 1,7 stimmen die Verhältnisse wieder. | Höhe und Zahl der Stockwerke | Grundriss und Lage<br/>Eigene Modelle für einzelne Häuser |
 
 **Wann ein Wert nichts oder weniger bewirkt**
 
@@ -188,6 +194,10 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 | Bauen ab Entfernung | Wirkt nicht: Im Level fehlt ein Weltsystem mit Land. |
 | Licht in den Fenstern | Bei Tag leuchten keine Fenster. |
 | Wassertiefe im Hafen | Wirkt nicht: Das Weltsystem fehlt oder ist älter. Die Klasse in der App neu erzeugen. |
+| Echte Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Echte Häuser bis | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Module an echten Häusern bis | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
+| Höhe der echten Häuser | Wirkt nicht: In der Nähe des Schiffs liegt keine Stadt mit echten Häusern. |
 
 <!-- Ende Werte towns -->
 
@@ -248,6 +258,7 @@ Das eigene Modell behält seine Materialien. Licht in den Fenstern, Nässe und S
 | `bcs.Towns.Parts` | Teile des nächsten Ortes mit Anzahl und Größe |
 | `bcs.Towns.Kits` | Eigene Bausätze neu einlesen, mit Modulen und Problemen |
 | `bcs.Towns.House <Bausatz oder -> [breit] [tief] [Stockwerke] [Art 0-2]` | Ein Probehaus vor der Kamera, ohne Angaben verschwindet es |
+| `bcs.Towns.Cities`, `Which`, `Template`, `Replace`, `Restore` | [Echte Häuser](echte-haeuser.md#aus-blueprint-und-zum-testen) ansehen und durch eigene Modelle ersetzen |
 | `bcs.Towns.Set HarbourDepth 20` | Häfen 20 m tief. `bcs.LivingWorld.List` nennt bei jedem Ort Tiefe und Rinne, `bcs.WorldSystem.Debug 1` zeigt sie blau |
 | `bcs.Towns.Enable <0\|1>` | Nur dieses System aus oder an |
 | `bcs.Towns.Set <Name> <Zahl>` | Einen Wert setzen, ohne Namen kommt die Liste |

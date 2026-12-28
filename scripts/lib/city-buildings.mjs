@@ -76,6 +76,16 @@ export function kindOf(code) {
   return HOUSE.office;
 }
 
+/**
+ * Kennung im Spiel. Die der Vermessung unterscheiden große und kleine Buchstaben, Namen in Unreal und Dateien unter Windows nicht.
+ * Welche Buchstaben klein waren, steht darum als Zahl dahinter: DEHHALKAJ0000pTk wird HH_J0000PTK_160.
+ */
+export function shortId(id) {
+  const [, state, rest] = id.match(/^DE([A-Z]{2})(?:ALKA)?(.+)$/) ?? [null, '', id];
+  const mask = [...rest].reduce((sum, letter, i) => (/[a-z]/.test(letter) ? sum + 2n ** BigInt(i) : sum), 0n);
+  return `${state ? `${state}_` : ''}${rest.toUpperCase()}_${mask}`;
+}
+
 const inside = (rings, x, y) => {
   let hit = false;
   for (const ring of rings) {
@@ -232,11 +242,14 @@ export function convert(building, toPlane) {
     for (const p of top) { const index = weld.add(local(p)); if (chain.at(-1) !== index) chain.push(index); }
     const [s, e] = [weld.points[chain[0]], weld.points[chain.at(-1)]];
     if (chain.length < 2 || chain.length > 255 || Math.hypot(s[0] - e[0], s[1] - e[1]) < 1) continue;
-    walls.push({ kind: left && right ? WALL.inner : WALL.outer, chain });
+    const kind = left && right ? WALL.inner : WALL.outer;
+    const [low, high] = [Math.min(...outline.map((p) => p[2])), Math.max(...outline.map((p) => p[2]))];
+    // Stufen im Dach unter einem halben Meter sieht niemand
+    if (kind === WALL.outer || high - low > 50) walls.push({ kind, chain });
   }
   if (weld.points.length > 65535 || weld.points.some((p) => p[0] > 65535 || p[1] > 65535 || p[2] > 65535)) return null;
   return {
-    id: building.id, name: building.name, kind: kindOf(building.function), roofType: building.roof, storeys: building.storeys,
+    id: shortId(building.id), name: building.name, kind: kindOf(building.function), roofType: building.roof, storeys: building.storeys,
     ground, area, footprint, box, corner, points: weld.points, walls, roof, height: Math.max(...weld.points.map((p) => p[2])) / 100,
   };
 }

@@ -2,7 +2,7 @@
 
 [Übersicht](README.md) · zurück: [Tiere](tiere.md)
 
-> **Die Idee:** Alles wird berechnet, nichts wird fertig mitgeliefert. Im Repo liegen nur Skripte, Shader und zwei Datenlisten.
+> **Die Idee:** Alles wird berechnet, nichts wird fertig mitgeliefert. Im Repo liegen nur Skripte, Shader, zwei Datenlisten und die Häuser von Hamburg.
 
 ## Grundlage und Systeme
 
@@ -112,7 +112,8 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingDebug`, `LivingShots` |
-| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Stadtplan, Wald |
+| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h`, `HouseLayout.h`, `RealHouses.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Stadtplan, Wald, Häuser aus Modulen, echte Häuser |
+| `plugin/BcsLivingWorld/Resources/cities/` | Echte Häuser je Stadt, geschrieben von `pnpm world:buildings` |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/` |
 
@@ -121,6 +122,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Prüfung | Ohne Unreal |
 |---|---|
 | `scripts/test/living-world.test.mjs` | Sonne, Mond, Wetter, Wellen, Orte, Modelle, Installation |
+| `scripts/test/city-buildings.test.mjs` | Echte Häuser: Umrechner, Datei, Wände, Dächer und Module |
 | `scripts/check-living-world-cpp.mjs` | Übersetzt das Laufzeit-Modul gegen Stubs, Teil von `pnpm check:cpp` |
 
 | Im Spiel | Zeigt |
@@ -130,4 +132,4 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils |
 | `bcs.LivingWorld.Shots <Ordner>` | Bilder bei zwölf Lichtstimmungen zum Vergleichen |
 
-**Daten:** Orte und Häfen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei), Sterne aus dem Bright Star Catalogue.
+**Daten:** Orte und Häfen aus [Natural Earth](https://www.naturalearthdata.com/) (gemeinfrei), Sterne aus dem Bright Star Catalogue. Häuser in Hamburg von der [Stadt Hamburg](echte-haeuser.md#woher-die-daten-kommen) (dl-de/by-2-0, Namensnennung nötig).
