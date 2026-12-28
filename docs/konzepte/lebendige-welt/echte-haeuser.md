@@ -28,7 +28,7 @@ flowchart LR
 |---|---|
 | Lage, Grundriss, Höhe, Dachform, Nutzung, Name bekannter Gebäude | Fenster, Türen, Farben, Material |
 
-Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Burchardkai. Erfundene Häuser stehen im Gebiet der echten keine mehr.
+Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterminal Altenwerder. Erfundene Häuser stehen im Gebiet der echten keine mehr.
 
 ## Durch eigene Modelle ersetzen
 
@@ -117,7 +117,7 @@ Vier Werte unter [Orte und Häfen › Einstellen](orte-und-haefen.md#einstellen)
 | Modell steht falsch herum | Drehung im Asset ändern oder in Blender am Drahtgitter ausrichten |
 | Modell fehlt im gepackten Spiel | `/Game/BuildingKits` beim [Packen](../lebendige-welt.md#als-testbuild-packen) eintragen |
 
-**Noch nicht da:** Straßen und Plätze, zwischen den Häusern liegt Rasen. Am groben Ufer der Karte ragen einzelne Häuser der HafenCity ins Wasser. Beim Näherkommen ändern sich die Fenster sichtbar.
+**Noch nicht da:** Straßen und Plätze, zwischen den Häusern liegt Rasen. Am groben Ufer der Karte ragen einzelne Häuser der HafenCity ins Wasser. Beim Näherkommen ändern sich die Fenster sichtbar. Kräne und andere Bauwerke der Stadt sind graue Klötze, etwa drei vor der Elbphilharmonie.
 
 ## Woher die Daten kommen
 

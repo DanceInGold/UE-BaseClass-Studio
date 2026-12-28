@@ -115,7 +115,7 @@ else if (Kind == 15)
 	Color = lerp(lerp(float3(0.025, 0.05, 0.065), float3(0.05, 0.055, 0.05), House), float3(0.32, 0.33, 0.34), Frame);
 	R = lerp(0.06, 0.4, Frame);
 	// The whole wall is glass here, so it gives less light than a window
-	Emit = lerp(float3(1.0, 0.72, 0.42), float3(0.85, 0.92, 1.0), Cold) * lerp(step(Lit, Rooms), Rooms, Blur) * Night * (1.0 - Frame) * 0.16;
+	Emit = lerp(float3(1.0, 0.72, 0.42), float3(0.85, 0.92, 1.0), Cold) * lerp(step(Lit, Rooms), Rooms * (0.15 + 0.6 * step(0.45, Lw.Hash(float2(floor(Pane.y / 4.0), floor(Light * 91.0))))), Blur) * Night * (1.0 - Frame) * 0.16;
 }
 else if (Kind == 21) { Color = float3(0.8, 0.6, 0.4); Emit = float3(1.0, 0.55, 0.22) * Night * 5.0; }
 
