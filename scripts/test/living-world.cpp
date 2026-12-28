@@ -392,7 +392,7 @@ int main(int ArgumentCount, char** Arguments)
 		}
 	}
 
-	// Beim Start am Liegeplatz ist erst grobes Gelände da: Dort passt kein Hafen. Kommt das feine, muss der Ort neu geplant werden
+	// Beim ersten Besuch ist oft erst grobes Gelände da: Der Hafen fehlt oder steht falsch. Kommt das feine, muss der Ort neu geplant werden
 	{
 		FTownInput In;
 		In.Population = 30000.0;
