@@ -38,12 +38,17 @@ Gelesen wird bei jedem Auffrischen. Gibt die Quelle *None* zurück, gilt wieder 
 
 Beide leer: das eigene Terminal. Gesucht wird im Widget und in allen Widgets darin, also auch im Inhalt eines Fensters.
 
+| Passen mehrere Bildschirme | |
+|---|---|
+| Reihenfolge | die des eigenen Schiffs zuerst, in der Reihenfolge des Blueprints. Im Editor und im gepackten Spiel gleich |
+| wer zählt | der erste, der ein Ziel gibt, danach der erste mit gewähltem Kontakt. Eine abgeglichene Warteschlange zählt nicht |
+
 ```mermaid
 flowchart TD
     D{SetDestinationAirport?} -- ja --> A[dieser Actor]
     D -- nein --> S{Quelle}
     S -- gesetzt --> O[SetDestinationSource]
-    S -- Tag oder Name --> F[Suche, höchstens 1× pro Sekunde bis gefunden]
+    S -- Tag oder Name --> F[Suche, 1× pro Sekunde]
     S -- nichts --> E[eigenes Terminal]
     O & F & E --> R{Schnittstelle oder<br/>DestinationAirport?}
     R -- Actor --> A
@@ -62,7 +67,7 @@ flowchart TD
 | 1 | Level, Actor des **Karten**-Bildschirms (der mit der Widget Component) | *Details › Actor › Tags* › `+` › `MapScreen`. Der Tag gehört an den Actor oder an die Widget Component, nicht ins Widget |
 | 2 | `WBP_Tower` › *Class Defaults* › *Tower › Destination* | `DestinationSourceTag` = `MapScreen`, `DestinationSourceName` leer lassen, `bDestinationFromSelection` an |
 | 3 | Play, auf der Karte einen Kontakt anklicken | *Destination* im Tower zeigt den Actor, *<* / *>* wählt *best runway* oder eine seiner Bahnen |
-| 4 | klappt nicht? Konsole `bcs.TerminalTower.List` | Zeile *destination source*: `tag MapScreen (found WBP_…)` = Bildschirm gefunden. *NOT found* = Tag sitzt nicht am Actor oder an der Widget Component. *passed None* = auf der Karte ist nichts gewählt |
+| 4 | klappt nicht? Konsole `bcs.TerminalTower.List` | Zeile *destination source*: `tag MapScreen (found WBP_…, 1 screens match)` = Bildschirm gefunden. *NOT found* = Tag sitzt nicht am Actor oder an der Widget Component. *passed None* = auf der Karte ist nichts gewählt |
 
 Die Kontaktkarte zeigt nur Kontakte des Erfassungssystems. Ein Flughafen muss also erfasst sein, um ihn dort anzuklicken. Sonst Weg 1 bis 3.
 
@@ -91,4 +96,4 @@ Gleichwertig ohne diese Felder: `ExchangeInputs` mit `Channel` = `Destination`, 
 |---|---|
 | `bcs.TerminalTower.Destination <ActorName>` | Actor übergeben wie `SetDestinationAirport` |
 | `bcs.TerminalTower.Destination clear` | zurück zu Quelle oder Liste |
-| `bcs.TerminalTower.List` | Zeile *destination source*: Quelle, *found* oder *NOT found*, übergebener Actor |
+| `bcs.TerminalTower.List` | Zeile *destination source*: Quelle, *found* mit Zahl der passenden Bildschirme oder *NOT found*, übergebener Actor |

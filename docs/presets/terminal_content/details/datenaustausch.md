@@ -34,7 +34,7 @@ flowchart LR
 | 🎯 Aufgaben | `Entry` | Eintrag der neuen Aufgabe, sonst die Auswahl | setzt den Eintrag wie *Take entry* |
 | 🎯 Aufgaben | `Task` | Eintrag der laufenden, sonst der nächsten Aufgabe | – |
 | 🎯 Aufgaben | `Tasks` | Einträge aller Aufgaben | – |
-| 🛫 Tower | `Destination` | Ziel eines neuen Flugs | wie `SetDestinationAirport` |
+| 🛫 Tower | `Destination` | Ziel eines neuen Flugs. Ansicht *Runway grid*: nur ein übergebenes Ziel | wie `SetDestinationAirport` |
 | 🛫 Tower | `StartAirport` | Flughafen der gewählten Startbahn | – |
 | 🛫 Tower | `Aircraft` | alle Flugzeuge in der Luft | – |
 | 🛫 Tower | `StartRunway` | nur Ansicht *Runway grid*: Flughafen-Actor der geklickten Bahn, Detail `Flughafen/Socket` | Ansichten *Queue only* und *Full*: Start des neuen Flugs, mit `bAddFlightOnRunway` sofort ein Flug ([mehr](tower-startbahnen.md)) |
