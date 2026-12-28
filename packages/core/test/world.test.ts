@@ -373,6 +373,7 @@ describe('Zonen mit Typ', () => {
 
   it('Hafenzonen brauchen Ufer und Wasser bis ins offene Meer', () => {
     const zone = withKind(plain, 'build');
+    expect(read({ ...zone, use: 'Quay' }).use).toBe('Quay');
     expect(harbourAccess(zone, () => false)).toBe('noShore');
     expect(harbourAccess(zone, () => true)).toBe('noShore');
     expect(harbourAccess(zone, (u) => u > 0.5)).toBe('ok');

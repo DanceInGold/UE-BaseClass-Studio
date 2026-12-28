@@ -32,13 +32,19 @@ enum class ESlot : int
 	Flat,
 	Edge,
 	Top,
+	// The parts of a quay, see QuayLayout.h
+	QuayWall,
+	QuayWallB,
+	QuayCorner,
+	QuayDeck,
+	QuayTop,
 	Count
 };
 constexpr int SlotCount = static_cast<int>(ESlot::Count);
 
 inline const char* SlotName(ESlot Slot)
 {
-	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "Flat", "Edge", "Top" };
+	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "Flat", "Edge", "Top", "QuayWall", "QuayWallB", "QuayCorner", "QuayDeck", "QuayTop" };
 	return Names[std::clamp(static_cast<int>(Slot), 0, SlotCount - 1)];
 }
 
@@ -90,6 +96,7 @@ inline ESlot StandIn(ESlot Slot)
 	case ESlot::GroundWindow: return ESlot::Window;
 	case ESlot::WindowB: return ESlot::Window;
 	case ESlot::GroundWall: return ESlot::Wall;
+	case ESlot::QuayWallB: return ESlot::QuayWall;
 	default: return Slot;
 	}
 }

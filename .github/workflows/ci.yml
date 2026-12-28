@@ -44,6 +44,8 @@ jobs:
         run: pnpm build:matrix --generate-only
       - name: App bauen
         run: pnpm --filter @bcs/app build
+      - name: Gebäude-Studio bauen
+        run: pnpm --filter @bcs/kit-app build
 
   tauri:
     name: Desktop-Hülle (${{ matrix.os }})
@@ -65,10 +67,13 @@ jobs:
           workspaces: app/src-tauri
       - name: Platzhalter für die gebaute Oberfläche
         run: |
-          node -e "require('fs').mkdirSync('app/dist', { recursive: true })"
+          node -e "for (const app of ['app', 'kit-app']) require('fs').mkdirSync(app + '/dist', { recursive: true })"
       - name: cargo check
         working-directory: app/src-tauri
         run: cargo check --locked
       - name: cargo test
         working-directory: app/src-tauri
+        run: cargo test --locked
+      - name: cargo test (Gebäude-Studio)
+        working-directory: kit-app/src-tauri
         run: cargo test --locked

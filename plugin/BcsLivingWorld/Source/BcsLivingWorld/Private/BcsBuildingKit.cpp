@@ -3,6 +3,7 @@
 #include "BcsLivingWorldLog.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "QuayLayout.h"
 
 BcsLiving::FKitRules UBcsBuildingKit::MakeRules() const
 {
@@ -88,6 +89,11 @@ TArray<FString> UBcsBuildingKit::FindProblems() const
 {
 	TArray<FString> Problems;
 	const BcsLiving::FKitRules Rules = MakeRules();
+	if (BcsLiving::IsQuayKit(Rules))
+	{
+		// Everything else of a quay may be missing
+		return Problems;
+	}
 	for (const BcsLiving::ESlot Slot : { BcsLiving::ESlot::Wall, BcsLiving::ESlot::Window, BcsLiving::ESlot::Door })
 	{
 		if (!Rules.Has(Slot))
@@ -106,7 +112,14 @@ void UBcsBuildingKit::LogKit() const
 {
 #if !UE_BUILD_SHIPPING
 	const BcsLiving::FKitRules Rules = MakeRules();
-	UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules of %.0f x %.0f cm, houses %d-%d wide, %d-%d deep, %d-%d floors, share %.2f, from far away walls of surface %d and roofs of %d"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.MinWide, Rules.MaxWide, Rules.MinDeep, Rules.MaxDeep, Rules.MinFloors, Rules.MaxFloors, Rules.Share, WallSurface, RoofSurface);
+	if (BcsLiving::IsQuayKit(Rules))
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules for quays, %.0f cm wide, upper edge %.0f cm above the water, share %.2f"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.Share);
+	}
+	else
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules of %.0f x %.0f cm, houses %d-%d wide, %d-%d deep, %d-%d floors, share %.2f, from far away walls of surface %d and roofs of %d"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.MinWide, Rules.MaxWide, Rules.MinDeep, Rules.MaxDeep, Rules.MinFloors, Rules.MaxFloors, Rules.Share, WallSurface, RoofSurface);
+	}
 	for (int32 Index = 0; Index < BcsLiving::SlotCount; ++Index)
 	{
 		for (const std::string& Module : Rules.Modules[static_cast<size_t>(Index)])

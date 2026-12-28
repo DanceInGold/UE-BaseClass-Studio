@@ -46,7 +46,7 @@ export const KIND_LABEL: Record<ZoneKind, string> = { territory: 'Gebiet', weath
 export const WEATHER_LABEL: Record<ZoneWeather, string> = {
   Clear: 'Klar', Fair: 'Heiter', Cloudy: 'Wolkig', Overcast: 'Bedeckt', Drizzle: 'Niesel', Rain: 'Regen', Thunder: 'Gewitter', Storm: 'Sturm', Fog: 'Nebel', Snow: 'Schnee', Dust: 'Staub',
 };
-export const USE_LABEL: Record<ZoneUse, string> = { Town: 'Ort', Harbour: 'Hafenstadt', Dock: 'Dock mit Kran', Pier: 'Mole', Custom: 'Eigene Gebäude' };
+export const USE_LABEL: Record<ZoneUse, string> = { Town: 'Ort', Harbour: 'Hafenstadt', Dock: 'Dock mit Kran', Pier: 'Mole', Quay: 'Kaimauer', Custom: 'Eigene Gebäude' };
 export const CONTENT_LABEL: Record<string, string> = { ships: 'Schiffe', loot: 'Beute', rigs: 'Ölbohrinseln' };
 
 /** Kurz, was die Zone tut, für die Liste. */

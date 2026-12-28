@@ -15,8 +15,9 @@
  *   3. pnpm build:packages
  *   4. pnpm build:plugin --install "<projekt>"   (Editor vorher schließen)
  *      Liegt die lebendige Welt (Plugins/BcsLivingWorld) im Projekt, kommt auch ihr neuer Stand mit. Zum ersten Mal: --living-world
- *   5. Desktop-App neu bauen (pnpm desktop:build ohne Installer), damit neue Presets darin auftauchen.
- *      Braucht Rust (cargo). Fehlt es, wird der Schritt mit Hinweis übersprungen. Desktop-App vorher schließen.
+ *   5. Desktop-App neu bauen (pnpm desktop:build ohne Installer), damit neue Presets darin auftauchen,
+ *      dazu das Gebäude-Studio (pnpm kits:build), wenn die lebendige Welt im Projekt liegt.
+ *      Braucht Rust (cargo). Fehlt es, wird der Schritt mit Hinweis übersprungen. Beide Apps vorher schließen.
  *   6. mit --build: pnpm unreal build "<projekt>"  (Projekt bauen, schließt vorher den Editor)
  *   7. mit --start: pnpm unreal start "<projekt>"  (Editor öffnen)
  *
@@ -163,6 +164,11 @@ if (!noDesktop) {
     pnpm(['--filter', '@bcs/app', 'tauri', 'build', ...bundle], {
       hint: 'Läuft die Desktop-App noch? Erst schließen und erneut aufrufen. Mit --no-desktop lässt sich der Schritt abwählen.',
     });
+    if (livingWorld) {
+      pnpm(['--filter', '@bcs/kit-app', 'tauri', 'build', ...bundle], {
+        hint: 'Läuft das Gebäude-Studio noch? Erst schließen und erneut aufrufen. Mit --no-desktop lässt sich der Schritt abwählen.',
+      });
+    }
   }
 }
 
@@ -187,5 +193,6 @@ if (before === after) {
 if (livingWorld) console.log('Lebendige Welt aktualisiert: Neue Modelle und Materialien baut der Editor beim nächsten Start selbst.');
 if (desktop === 'gebaut') console.log('Desktop-App neu gebaut: "App öffnen" im Editor oder pnpm desktop startet sie mit den neuen Presets.');
 else if (desktop === 'übersprungen') console.log('Desktop-App nicht neu gebaut (Rust fehlt): Sie zeigt noch den alten Stand der Presets.');
+if (livingWorld && desktop === 'gebaut') console.log('Gebäude-Studio neu gebaut: pnpm kits startet es mit diesem Projekt.');
 if (!doBuild) console.log(`Nächste Schritte: pnpm unreal all "${project ?? '<projekt>'}" (bauen und Editor öffnen), dann die App verbinden.`);
 else if (!doStart) console.log('Nächster Schritt: pnpm unreal start, dann die App verbinden.');

@@ -6,6 +6,9 @@
 /** In Unreal aus Math/BoxSphereBounds.h, über CoreMinimal.h dabei. */
 struct FBoxSphereBounds
 {
+	FBoxSphereBounds() {}
+	explicit FBoxSphereBounds(const FBox&) {}
+	FBoxSphereBounds TransformBy(const FTransform&) const { return *this; }
 	FBox GetBox() const { return FBox(); }
 	FVector Origin;
 	FVector BoxExtent;

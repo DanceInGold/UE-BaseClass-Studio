@@ -59,14 +59,15 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 | *Hafenstadt* | Stadt mit Kai, Kränen und tiefer Zufahrt |
 | *Dock mit Kran* | kleiner Kai mit Kran und wenigen Häusern |
 | *Mole* | Anleger vom Ufer ins Meer, mit Lampen und tiefem Wasser auf beiden Seiten |
+| *Kaimauer* | Mauer genau auf der Linie zwischen Land und Wasser, überall in der Zone. Kein Strand und kein Steilufer mehr, dahinter gepflasterter Boden. Aus Modulen, siehe [Kaimauern](../../../konzepte/lebendige-welt/kaimauern.md) |
 | *Eigene Gebäude* | nichts von selbst. Freie Plätze liefert `FindBuildPlace` |
 
-- **Ort:** Hafen, Dock und Mole suchen das Ufer, das der Mitte der Zone am nächsten liegt. Zieh die Zone also über Land **und** Wasser.
+- **Ort:** Hafen, Dock und Mole suchen das Ufer, das der Mitte der Zone am nächsten liegt. Zieh die Zone also über Land **und** Wasser. Eine Kaimauer braucht nur Ufer, auch an Kanälen und Seen.
 - **Tiefe:** mindestens `HarbourDepth`, bei großem Tiefgang des Schiffs mehr (Tiefgang + 2 m).
 - **Baustil:** passend zur Landschaft, zum Beispiel nordisch oder mediterran.
 - **Warnung in der App:** kein Ufer in der Zone, oder von dort führt kein Wasser ins offene Meer.
 
-> Mole und Kai haben wie die Häfen der Orte noch keine Kollision.
+> Mole und Kai haben wie die Häfen der Orte noch keine Kollision. Das Pflaster einer Kaimauer trägt bis an die Kante.
 
 ## Aus Blueprints
 
@@ -74,6 +75,10 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 |---|---|
 | `GetWeatherAt(Ort)` | Wetterzonen dort mit Gewicht 0 bis 1, die größte zuerst |
 | `GetBuildZones(Ort, Umkreis)` | Bauzonen in der Nähe mit Verwendung, Mitte und Größe |
+| `IsPlaceInZone(Id, Ort)` | liegt der Ort in dieser Zone? |
+| `GetZoneName(Id)` | Name aus der App |
+| `SetQuayZone(Id, Höhe)` | Ufer der Zone fällt steil ab, Boden dahinter flach in dieser Höhe über dem Meer. 0 beendet es |
+| `GetCoastLines(Ort)` | Uferlinie der Kartenkachel dort, je zwei Punkte, Land links vom Weg |
 | `FindBuildPlace(Id, …)` | ebener Platz für ein Gebäude, Vorderseite zum Ufer. Gleicher `Seed`, gleicher Platz |
 
 ## Konsole
@@ -83,7 +88,8 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 | `bcs.WorldSystem.Zone reload` | übernimmt den Stand aus der App |
 | `bcs.WorldSystem.List` | alle Zonen mit Art und Einstellung |
 | `bcs.WorldSystem.BuildPlace <Id> [Anzahl]` | Bauplätze in einer Zone |
-| `bcs.LivingWorld.Zones` | welches Wetter und welche Bauten gerade aus Zonen kommen |
+| `bcs.WorldSystem.QuayZone <Id> [Meter]` | nur das Gelände einer Kaimauer, ohne die Mauer |
+| `bcs.LivingWorld.Zones` | welches Wetter und welche Bauten gerade aus Zonen kommen, bei Kaimauern Bausatz und Zahl der Teile |
 | `bcs.LivingWorld.Zones <0\|1\|rebuild>` | aus, an, neu bauen |
 
 ## Wenn etwas nicht klappt
@@ -93,5 +99,6 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 | kein Wetter, kein Hafen | `bcs.LivingWorld.Zones`. Kein `BcsLivingWorldActor` im Level, `bUseZones` aus oder Weltsystem nicht neu erzeugt |
 | fest gewähltes Wetter gilt nicht | eine Wetterzone überlagert es. Zum Testen `bcs.LivingWorld.Zones 0` |
 | Hafen erscheint spät | er entsteht, sobald das Land dort geladen und das Schiff nah genug ist (`TownRange`, 9 km) |
+| Kaimauer fehlt | der Grund steht bei `bcs.LivingWorld.Zones`. Sie steht nur bis `QuayRange` (3 km) um das Schiff |
 | Mole fehlt | auf der anderen Seite liegt Land zu nah, der Grund steht bei `bcs.LivingWorld.Zones` |
 | nichts spawnt | `bcs.Spawner.List`: *asks for* muss dem Inhalt der Zone entsprechen |

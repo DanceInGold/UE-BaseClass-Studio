@@ -247,6 +247,36 @@ def _check_small(module, shape, kit, problems):
             problems.append(Problem(WARNING, 'Endet {} cm unter dem nächsten Stockwerk'.format(_number(kit.height - shape.high[2])), module.obj, (0.0, 0.0, shape.high[2])))
 
 
+def _check_quay(module, shape, kit, problems):
+    group = layout.SLOT[module.slot]['group']
+    half = kit.width * 0.5
+    if group in ('quay_wall', 'quay_deck') and (abs(shape.low[1] + half) > 2.0 or abs(shape.high[1] - half) > 2.0):
+        problems.append(Problem(ERROR, 'Muss genau {} m breit sein, sonst bleiben Lücken oder Stufen'.format(_number(kit.width / 100.0)), module.obj, (0.0, 0.0, 0.0), 60.0))
+    if group == 'quay_wall':
+        if shape.high[2] < -20.0 or shape.high[2] > 300.0:
+            problems.append(Problem(ERROR, 'Nullpunkt sitzt falsch: Er gehört auf die Oberkante der Mauer', module.obj, (0.0, 0.0, 0.0), 60.0))
+        if shape.low[2] > -kit.height - 100.0:
+            problems.append(Problem(ERROR, 'Endet über dem Wasser: Die Mauer muss mindestens {} m nach unten reichen'.format(_number((kit.height + 100.0) / 100.0)), module.obj, (0.0, 0.0, shape.low[2])))
+        elif shape.low[2] > -kit.height - 1000.0:
+            problems.append(Problem(HINT, 'Reicht {} m unter das Wasser. In tiefen Hafenbecken sind 25 m besser'.format(_number((-shape.low[2] - kit.height) / 100.0)), module.obj))
+        holes, wrong = 0, set()
+        for y in _steps(-half * 0.95, half * 0.95, 7):
+            for z in _steps(-kit.height, -10.0, 5):
+                hit = shape.look((900.0, y, z), (-1.0, 0.0, 0.0))
+                holes += hit is None
+                if hit and not hit[1]:
+                    wrong.add(hit[2])
+        if holes:
+            problems.append(Problem(ERROR, 'Loch in der Mauer', module.obj, (0.0, 0.0, -kit.height * 0.5), 60.0))
+        if wrong:
+            problems.append(Problem(ERROR, 'Flächen zeigen nach innen, im Spiel sieht man hindurch', module.obj, faces=wrong, repair='NORMALS'))
+    elif group == 'quay_deck':
+        if abs(shape.low[0] + kit.width) > 2.0 or abs(shape.high[0]) > 2.0:
+            problems.append(Problem(ERROR, 'Muss von der Kante genau {} m nach hinten reichen (−X)'.format(_number(kit.width / 100.0)), module.obj, (0.0, 0.0, 0.0), 60.0))
+        else:
+            _check_cover(module, shape, _steps(-kit.width + 0.5, -0.5, 7), _steps(-half + 0.5, half - 0.5, 7), problems, 'Loch in der Kaifläche: Sie muss {0} × {0} m abdecken'.format(_number(kit.width / 100.0)))
+
+
 def _own_materials(modules):
     """{name: material} without the surfaces of the game."""
     own = {}
@@ -271,9 +301,12 @@ def _check_images(own, problems):
 
 def _check_kit(collection, kit, modules, problems):
     for slot in layout.RULES['slots']:
-        if slot.get('needed') and not kit.has(slot['id']):
-            problems.append(Problem(ERROR, 'Es fehlt: {}. Ohne baut das Spiel kein Haus'.format(slot['label'])))
-    if kit.flat:
+        if slot.get('type', 'house') == kit.type and slot.get('needed') and not kit.has(slot['id']):
+            problems.append(Problem(ERROR, 'Es fehlt: {}. Ohne baut das Spiel {}'.format(slot['label'], 'keine Kaimauer' if kit.type == 'quay' else 'kein Haus')))
+    if kit.type == 'quay':
+        if not kit.has('QuayDeck'):
+            problems.append(Problem(WARNING, 'Keine Kaifläche: Hinter der Mauer ist der Hang zu sehen'))
+    elif kit.flat:
         if not kit.has('Flat'):
             problems.append(Problem(ERROR, 'Es fehlt: Flachdach'))
     else:
@@ -283,7 +316,7 @@ def _check_kit(collection, kit, modules, problems):
             problems.append(Problem(WARNING if depths else ERROR, 'Es fehlt: {}. {}'.format(', '.join(missing), 'Häuser dieser Tiefe baut das Spiel nicht' if depths else 'Ohne Dach baut das Spiel kein Haus')))
         if kit.deep[0] < 2 or kit.deep[1] > 4:
             problems.append(Problem(HINT, 'Satteldächer gibt es für 2 bis 4 Module Tiefe, andere Tiefen fallen weg'))
-    if not kit.has('Foot'):
+    if kit.type == 'house' and not kit.has('Foot'):
         problems.append(Problem(WARNING, 'Kein Sockel: Am Hang schwebt eine Seite des Hauses in der Luft'))
     if kit.share <= 0.0:
         problems.append(Problem(WARNING, 'Anteil ist 0, das Spiel benutzt den Bausatz nicht'))
@@ -296,6 +329,8 @@ def _check_kit(collection, kit, modules, problems):
     names = {}
     for module in modules:
         names.setdefault(module.name, []).append(module)
+        if layout.SLOT[module.slot].get('type', 'house') != kit.type:
+            problems.append(Problem(WARNING, 'Gehört nicht in einen Bausatz für {}'.format('Kaimauern' if kit.type == 'quay' else 'Häuser'), module.obj))
     for name, same in names.items():
         for module in same[1:]:
             problems.append(Problem(ERROR, 'Zwei Module heißen {}'.format(name), module.obj, repair='VARIANT'))
@@ -338,6 +373,8 @@ def check(collection):
             _check_roof(module, shape, kit, problems)
         elif group == 'roof_end':
             _check_roof_end(module, shape, kit, problems)
+        elif group.startswith('quay'):
+            _check_quay(module, shape, kit, problems)
         elif group == 'flat':
             half = kit.width * 0.5
             _check_cover(module, shape, _steps(-half + 0.5, half - 0.5, 7), _steps(-half + 0.5, half - 0.5, 7), problems, 'Loch im Flachdach: Es muss {0} × {0} m abdecken'.format(_number(kit.width / 100.0)))

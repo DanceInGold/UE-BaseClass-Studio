@@ -23,6 +23,8 @@
     "build:matrix": "pnpm --filter @bcs/core build && node scripts/build-matrix.mjs",
     "build:plugin": "pnpm --silent --filter @bcs/core build && node scripts/build-plugin.mjs",
     "blender": "pnpm --silent --filter @bcs/core build && node scripts/blender.mjs",
+    "kits": "node scripts/kits.mjs",
+    "kits:build": "node scripts/kits.mjs --build",
     "unreal": "node scripts/unreal.mjs",
     "unreal:volumes": "node scripts/unreal-volumes.mjs",
     "living-world": "node scripts/living-world.mjs",

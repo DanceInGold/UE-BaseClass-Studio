@@ -1,4 +1,4 @@
-// Zones of the world map: weather zones bring their weather, build zones get a town, a harbour, a dock or a mole
+// Zones of the world map: weather zones bring their weather, build zones get a town, a harbour, a dock, a mole or a quay
 #include "BcsLivingTowns.h"
 #include "BcsLivingWeather.h"
 #include "BcsLivingWorldActor.h"
@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "LivingLandParts.h"
+#include "LivingZoneParts.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TownPlanner.h"
 
@@ -16,6 +17,7 @@ namespace BcsLivingZoneParts
 	const FName Harbour(TEXT("Harbour"));
 	const FName Dock(TEXT("Dock"));
 	const FName Pier(TEXT("Pier"));
+	const FName Quay(TEXT("Quay"));
 
 	/** Zones never get in the way of what others have ordered under their own names. */
 	FName SourceOf(FName Zone)
@@ -28,33 +30,11 @@ namespace BcsLivingZoneParts
 	{
 		return FMath::Clamp(FMath::Pow(Radius / 900.0, 1.0 / 0.38), 60.0, 500000.0);
 	}
-
-	EBcsTownStyle StyleOf(BcsLiving::EBiome Biome)
-	{
-		switch (Biome)
-		{
-		case BcsLiving::EBiome::Polar:
-		case BcsLiving::EBiome::Tundra:
-		case BcsLiving::EBiome::Boreal:
-			return EBcsTownStyle::Nordic;
-		case BcsLiving::EBiome::Mediterranean:
-			return EBcsTownStyle::Med;
-		case BcsLiving::EBiome::Desert:
-			return EBcsTownStyle::Orient;
-		case BcsLiving::EBiome::Savanna:
-		case BcsLiving::EBiome::Rainforest:
-		case BcsLiving::EBiome::Atoll:
-			return EBcsTownStyle::Tropic;
-		case BcsLiving::EBiome::EastAsia:
-			return EBcsTownStyle::Asia;
-		default:
-			return EBcsTownStyle::North;
-		}
-	}
 }
 
 void ABcsLivingWorldActor::UpdateZones()
 {
+	UpdateQuays();
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now < NextZones)
 	{
@@ -63,6 +43,13 @@ void ABcsLivingWorldActor::UpdateZones()
 	NextZones = Now + 1.0;
 	UpdateWeatherZones();
 	UpdateBuildZones();
+	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+	{
+		if (UMaterialInstanceDynamic* Material = Pair.Value.Material.Get())
+		{
+			DrawWeatherOn(*Material);
+		}
+	}
 }
 
 void ABcsLivingWorldActor::UpdateWeatherZones()
@@ -196,6 +183,12 @@ bool ABcsLivingWorldActor::FindZoneShore(const FBcsBuiltZone& Zone, FVector& Out
 void ABcsLivingWorldActor::FillBuildZone(FName Zone, FBcsBuiltZone& Built)
 {
 	using namespace BcsLivingZoneParts;
+	if (Built.Use == Quay)
+	{
+		StartQuay(Zone, Built);
+		Built.bDone = true;
+		return;
+	}
 	const bool bTown = Built.Use == Town;
 	if (!bTown && Built.Use != Harbour && Built.Use != Dock && Built.Use != Pier)
 	{
@@ -311,7 +304,11 @@ void ABcsLivingWorldActor::ClearBuildZone(FName Zone)
 	const FName Source = BcsLivingZoneParts::SourceOf(Zone);
 	if (FBcsBuiltZone* Built = BuiltZones.Find(Zone))
 	{
-		if (Built->Use == BcsLivingZoneParts::Pier)
+		if (Built->Use == BcsLivingZoneParts::Quay)
+		{
+			ClearQuay(Zone, *Built);
+		}
+		else if (Built->Use == BcsLivingZoneParts::Pier)
 		{
 			if (Built->Meshes.Num() > 0)
 			{
@@ -369,7 +366,7 @@ void ABcsLivingWorldActor::LogZones() const
 	{
 		const FBcsBuiltZone& Built = Pair.Value;
 		const bool bOrdered = Built.Use == BcsLivingZoneParts::Town || Built.Use == BcsLivingZoneParts::Harbour || Built.Use == BcsLivingZoneParts::Dock;
-		const FString Done = bOrdered ? FString::Printf(TEXT("ordered, appears within %.0f km of the shore"), TownSystem->TownRange) : FString(TEXT("done"));
+		const FString Done = bOrdered ? FString::Printf(TEXT("ordered, appears within %.0f km of the shore"), TownSystem->TownRange) : Built.Quay ? DescribeQuay(Built) : FString(TEXT("done"));
 		const FString State = !Built.Problem.IsEmpty() ? Built.Problem : Built.bDone ? Done : FString(TEXT("no shore found in the zone yet, the land there may still be missing"));
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  build %s: %s, %.1f km away, radius %.0f m, %s"), *Pair.Key.ToString(), *Built.Use.ToString(), FVector::Dist2D(Built.Center, ShipLocation) / 100000.0, Built.Radius / 100.0, *State);
 	}

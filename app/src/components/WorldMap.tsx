@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPack, parseZones, coverZones, isRandomZone, DEFAULT_BLEND_NM, HARBOUR_USES, harbourAccess, landProbe, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather, type HarbourAccess } from '@bcs/core';
+import { MapPack, parseZones, coverZones, isRandomZone, DEFAULT_BLEND_NM, HARBOUR_USES, SHORE_USES, harbourAccess, landProbe, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather, type HarbourAccess } from '@bcs/core';
 import { useStudio } from '../context';
 import { download } from '../util';
 import { areasAt, clampView, crossesItself, fitView, CONTENT_LABEL, isEditable, KIND_LABEL, keepZone, RANDOM_MODES, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, USE_LABEL, WEATHER_LABEL, zoneSourceOf, zoneSummary, type MapView, type RandomMode, type RandomSize, type Size } from '../worldMap';
@@ -83,10 +83,11 @@ export function WorldMapView() {
   const [access, setAccess] = useState<HarbourAccess>('ok');
   const { map: fineMap, version: mapVersion } = fine;
   useEffect(() => {
-    if (!map || !selected?.use || kindOf(selected) !== 'build' || !HARBOUR_USES.includes(selected.use)) return setAccess('ok');
+    if (!map || !selected?.use || kindOf(selected) !== 'build' || !SHORE_USES.includes(selected.use)) return setAccess('ok');
     // Beim Ziehen eines Punkts nicht bei jeder Bewegung rechnen
     const timer = setTimeout(() => {
-      const next = harbourAccess(selected, landProbe(map));
+      const found = harbourAccess(selected, landProbe(map));
+      const next = found === 'enclosed' && !HARBOUR_USES.includes(selected.use!) ? 'ok' : found;
       // Fehlen noch Kacheln, kommt mit ihnen der nächste Durchlauf
       if (!fineMap?.pending) setAccess(next);
     }, 150);

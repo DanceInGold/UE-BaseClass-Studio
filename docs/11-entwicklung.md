@@ -23,6 +23,7 @@ UE-BaseClass-Studio/
 │   ├── cpp-stubs/            Mini-Nachbildung der Unreal-Header für die Syntaxprüfung
 │   └── matrix/               Minimales UE-5.8-Projekt für den echten Build der Testmatrix
 ├── blender/                  Blender-Plugin für eigene Gebäude-Module
+├── kit-app/                  @bcs/kit-app: Gebäude-Studio, eigene Desktop-App für Bausätze und Module
 ├── plugin/BaseClassStudio/   Unreal-Editor-Plugin (C++): Bridge-Server, Scan, Dateien schreiben
 ├── world/                    Grundkarte (.bcsmap), Seegebiete und Wasserwege (waterways/) für die Weltkarte
 ├── scripts/                  world-map.mjs, check-cpp-syntax.mjs, check-unity.mjs, build-matrix.mjs, build-plugin.mjs (Node, laufen überall)
@@ -138,6 +139,7 @@ Die klassische Eingabeaufforderung (`cmd`) hat das Problem nicht. Wird `pnpm` na
 | `pnpm unreal:volumes <befehl>` | Shader der Unreal-Installation anpassen, damit Volumen (VDB) weit weg vom Ursprung sauber aussehen: `status`, `apply`, `restore`. Siehe [Effekte](presets/_gemeinsam/effekte.md#volumen-weit-weg-vom-ursprung) |
 | `pnpm living-world [projekt]` | Die [lebendige Welt](konzepte/lebendige-welt.md) ins Projekt legen, bauen und den Editor starten. `--remove` nimmt ihn wieder heraus |
 | `pnpm blender [projekt]` | Das Blender-Plugin für [eigene Gebäude](konzepte/lebendige-welt/eigene-gebaeude.md) bauen und in Blender installieren. `--zip-only` baut nur die Zip-Datei |
+| `pnpm kits [projekt]` | Das [Gebäude-Studio](konzepte/lebendige-welt/gebaeude-studio.md) starten, beim ersten Mal vorher bauen (braucht Rust). `pnpm kits:build` baut es neu, `pnpm --filter @bcs/kit-app dev` zeigt die Oberfläche im Browser |
 | `node update-tool.mjs [branch] [projekt]` | Neuen Stand holen und testen: Branch wechseln (Standard `main`) und auf den Stand von GitHub bringen, `pnpm install`, `pnpm build:packages`, `pnpm build:plugin --install "<projekt>"`, Desktop-App neu bauen (ohne Installer, damit neue Presets darin auftauchen; ohne Rust übersprungen, abwählen mit `--no-desktop`). Liegt die lebendige Welt im Projekt, kommt auch ihr neuer Stand mit (abwählen mit `--no-living-world`, zum ersten Mal dazunehmen mit `--living-world`). Das Projekt wird gemerkt, beim nächsten Mal reicht der Branch. Hilfe mit `--help` |
 
 `pnpm test` übersetzt mit `scripts/test/world-cpp.test.mjs` auch die Rechnung des Weltsystems (`BcsWorldMath` aus `ws_core`) mit dem C++-Compiler und vergleicht Orte, Kacheln und Land mit `packages/core/src/world`. Beide Seiten müssen dasselbe rechnen, sonst passt die Karte der App nicht zum Spiel.

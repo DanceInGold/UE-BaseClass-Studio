@@ -46,6 +46,10 @@ test('Häuser aus eigenen Modulen: Orte im Spiel halten die Grenzen des Bausatze
   // -0.000 ist je nach Compiler 0.000
   const plain = (line) => line.replace(/-0\.000/g, '0.000');
   game.forEach((line, i) => assert.equal(plain(preview[i]), plain(line), `Zeile ${i + 1}`));
+  // Kaimauern: Auf die letzte Stelle dürfen Winkelfunktionen abweichen
+  const [wall, shown] = [spawnSync(binary, ['quays'], big), spawnSync(python3, [join(here, 'building-kit-layout.py'), addon, 'quays'], big)].map(({ stdout }) => lines(stdout).map((line) => line.split(' ')));
+  assert.ok(wall.length > 100 && wall.length === shown.length, `${wall.length} und ${shown.length} Teile`);
+  wall.forEach((part, i) => part.forEach((value, at) => assert.ok(at ? Math.abs(value - shown[i][at]) < 0.011 : value === shown[i][at], `Teil ${i + 1}: ${part} ${shown[i]}`)));
 });
 
 test('Regionen, Gebäudearten und Oberflächen heißen in Blender, im Spiel und beim Einlesen gleich', () => {
@@ -93,7 +97,8 @@ test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Üb
   assert.match(stdout, /BCS_OK/, stderr);
   // Von fern zeigt ein Haus die Oberfläche, die nah die größte Fläche hat
   for (const { path, content } of builtinKits()) {
-    if (!path.endsWith('.bin')) continue;
+    // Eine Kaimauer sieht von fern niemand als Haus
+    if (!path.endsWith('.bin') || path.includes('/Quay/')) continue;
     const region = path.split('/')[1];
     writeFileSync(join(work, 'surface.bin'), content);
     const found = spawnSync(python3, [join(here, 'building-kit-import.py'), python, join(work, 'surface.bin'), 'surface'], { encoding: 'utf8' });
