@@ -688,6 +688,7 @@ void UBcsLivingTowns::CollectTowns()
 		Town->Input.Population = FMath::Clamp(Named.Order.Population, 60.0, 5000000.0) * TownSize;
 		Town->Input.bPort = Named.Order.bPort;
 		Town->Input.bOnlyWater = Named.Order.bOnlyWater;
+		Town->Input.Arrangement = Named.Order.Arrangement;
 		Town->Input.Seed = static_cast<uint32>(Key & 0xffffffff);
 		Towns.Add(Town);
 	}

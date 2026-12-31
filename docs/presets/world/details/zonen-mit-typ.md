@@ -23,7 +23,7 @@ flowchart LR
 | **Gebiet** | Seite. Alle bisherigen Zonen sind Gebiete | nichts |
 | **Wetter** | eine von 11 Arten, *Übergang am Rand* (5 sm) | `BcsLivingWorldActor` |
 | **Spawnen** | Inhalt, Seite, Schwierigkeit 1 bis 5 | einen [Spawner](../../spawner/README.md), dessen `ZoneContent` dem Inhalt entspricht |
-| **Bauen** | was entsteht | `BcsLivingWorldActor` |
+| **Bauen** | was entsteht, bei Hafenstadt und Dock die [Anordnung](#neu-würfeln) | `BcsLivingWorldActor` |
 
 ## Wenn Zonen übereinander liegen
 
@@ -86,12 +86,33 @@ flowchart LR
 
 | | So ist es |
 |---|---|
-| **Kräne** | etwa alle 50 m, auf jedem geraden Stück Ufer mindestens einer. In großen Zonen (ab etwa 600 m Durchmesser) große Containerkräne, etwa alle 70 m |
-| **Container und Hallen** | nur auf Land innerhalb der Zone. Hallen brauchen rund 55 m hinter der Kante, zieh die Zone also weit genug ins Land |
+| **Kräne** | in ungleichen Abständen am ganzen Ufer, manche zu zweit, auf jedem geraden Stück mindestens einer. In großen Zonen (ab etwa 600 m Durchmesser) meist große Containerkräne |
+| **Container und Hallen** | Container in Blöcken mit Gassen, dahinter Hallen, Silos und in großen Zonen Tanks. Nur auf Land innerhalb der Zone, nichts steht ineinander. Hallen brauchen rund 55 m hinter der Kante, zieh die Zone also weit genug ins Land |
 | **Aussehen der Mauer** | wie die Kaimauer-Zone am selben Ufer, sonst ein passender [Bausatz](../../../konzepte/lebendige-welt/kaimauern.md) |
 | **Sichtweite** | wie Orte (`TownRange`, 9 km) |
 | **Liegeplatz** | Schiffe finden wie an Hafenstädten einen Platz an der Mauer (`FindBerth`) |
 | **Älteres Weltsystem ohne Kaimauern** | wie früher ein kleiner Kai mit Kran. Weltsystem neu erzeugen |
+
+### Neu würfeln
+
+Kräne, Hallen, Container und Lampen stehen in *Hafenstadt* und *Dock mit Kran* zufällig, jede Zone sieht anders aus. Gefällt dir eine Anordnung nicht, würfelst du sie neu.
+
+```mermaid
+flowchart LR
+    A[App › Zone wählen<br/>Neu würfeln] --> N[Nummer der<br/>Anordnung] --> F[("WorldZones.json")] --> H[Kräne, Hallen und<br/>Container stehen anders]
+    K[Im Spiel:<br/>bcs.LivingWorld.Shuffle] --> N2[Nummer im<br/>Output Log] -. in der App<br/>eintragen .-> N
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class A,N,F,H,K,N2 s
+```
+
+| | So ist es |
+|---|---|
+| **Gleiche Nummer** | immer dieselbe Anordnung, auf jedem Rechner. Eine alte Nummer bringt die alte Anordnung zurück |
+| **Bleibt stehen** | Ufer, Kaimauer, Liegeplätze und alle Häuser der Hafenstadt |
+| **Aus der App** | Zone wählen, *Neu würfeln*, im Projekt speichern, im Spiel `bcs.WorldSystem.Zone reload` |
+| **Nur im Spiel** | gilt bis zum Ende des Levels |
+| **Multiplayer** | `SetZoneArrangement` mit derselben Nummer auf jedem Rechner aufrufen. `ShuffleZone` würfelt nur für den eigenen |
 
 ## Aus Blueprints
 
@@ -101,9 +122,16 @@ flowchart LR
 | `GetBuildZones(Ort, Umkreis)` | Bauzonen in der Nähe mit Verwendung, Mitte und Größe |
 | `IsPlaceInZone(Id, Ort)` | liegt der Ort in dieser Zone? |
 | `GetZoneName(Id)` | Name aus der App |
+| `GetZoneArrangement(Id)` | Nummer der Anordnung aus der App, 0 ohne |
 | `SetQuayZone(Id, Höhe)` | Ufer der Zone fällt steil ab, Boden dahinter flach in dieser Höhe über dem Meer. 0 beendet es |
 | `GetCoastLines(Ort)` | Uferlinie der Kartenkachel dort, je zwei Punkte, Land links vom Weg |
 | `FindBuildPlace(Id, …)` | ebener Platz für ein Gebäude, Vorderseite zum Ufer. Gleicher `Seed`, gleicher Platz |
+
+| Funktion am `BcsLivingWorldActor` | Wofür |
+|---|---|
+| `ShuffleZone(Id)` | würfelt Hafen oder Dock neu und gibt die Nummer zurück, ohne Id alle rund um das Schiff |
+| `SetZoneArrangement(Id, Nummer)` | stellt eine bestimmte Anordnung ein, unter 0 wieder die aus der App |
+| `GetZoneArrangement(Id)` | Nummer, die gerade gilt |
 
 ## Konsole
 
@@ -115,6 +143,8 @@ flowchart LR
 | `bcs.WorldSystem.QuayZone <Id> [Meter]` | nur das Gelände einer Kaimauer, ohne die Mauer |
 | `bcs.LivingWorld.Zones` | welches Wetter und welche Bauten gerade aus Zonen kommen, bei Kaimauern und Docks Bausatz, Zahl der Teile und Kräne |
 | `bcs.LivingWorld.Zones <0\|1\|rebuild>` | aus, an, neu bauen |
+| `bcs.LivingWorld.Shuffle [Id\|all]` | würfelt Häfen und Docks neu und nennt die Nummer |
+| `bcs.LivingWorld.Shuffle <Id\|all> <Nummer\|app>` | eine bestimmte Anordnung, oder wieder die aus der App |
 
 ## Wenn etwas nicht klappt
 
@@ -125,5 +155,6 @@ flowchart LR
 | Hafen erscheint spät | er entsteht, sobald das Land dort geladen und das Schiff nah genug ist (`TownRange`, 9 km) |
 | Kaimauer fehlt | der Grund steht bei `bcs.LivingWorld.Zones`. Sie steht nur bis `QuayRange` (3 km) um das Schiff |
 | Dock ohne Hallen oder Container | die Zone reicht nicht weit genug ins Land |
+| *Neu würfeln* ändert im Spiel nichts | im Projekt gespeichert und `bcs.WorldSystem.Zone reload`? Das Weltsystem braucht Version 10, sonst neu erzeugen |
 | Mole fehlt | auf der anderen Seite liegt Land zu nah, der Grund steht bei `bcs.LivingWorld.Zones` |
 | nichts spawnt | `bcs.Spawner.List`: *asks for* muss dem Inhalt der Zone entsprechen |

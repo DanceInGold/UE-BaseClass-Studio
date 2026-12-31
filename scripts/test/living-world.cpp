@@ -2,6 +2,8 @@
 #include "LivingBow.h"
 #include "TownPlanner.h"
 #include <cstdio>
+#include <set>
+#include <string>
 
 using namespace BcsLiving;
 
@@ -181,6 +183,40 @@ static int PrintTowns()
 }
 
 /** Ein Schiff mit 9,2 m halber Breite und 8,5 m Tiefgang kommt vom Kai bis an den Rand: Boden wie im Weltsystem (BcsTerrain::GroundAt, Dig). */
+/** Neu gewürfelt: Im Hafen steht alles woanders, die Stadt bleibt Haus für Haus gleich. */
+static void CheckNewArrangement(FTownInput In, const FGroundGrid& Ground, const char* Name)
+{
+	const auto Split = [&In, &Ground](int Arrangement, int& OutOwn)
+	{
+		In.Arrangement = Arrangement;
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		std::pair<std::set<std::string>, std::set<std::string>> Out;
+		OutOwn = 0;
+		for (const FPart& Part : Plan.Parts)
+		{
+			const std::string& Label = Plan.Names[static_cast<size_t>(Part.Name)];
+			bool bHarbour = Label == "Bude";
+			for (const char* Kind : { "Crane", "Containers", "Warehouse", "Silo", "Tank", "SM_LW_Lamp" })
+			{
+				bHarbour = bHarbour || Label.find(Kind) != std::string::npos;
+			}
+			OutOwn += Label == "Bude" ? 1 : 0;
+			(bHarbour ? Out.first : Out.second).insert(Label + " " + std::to_string(Part.X) + " " + std::to_string(Part.Y) + " " + std::to_string(Part.Light));
+		}
+		return Out;
+	};
+	int Own = 0;
+	const auto First = Split(0, Own);
+	Check(Own == 0, Name, Own);
+	Check(Split(0, Own) == First, "Dieselbe Nummer, derselbe Hafen", 0.0);
+	const auto Next = Split(1, Own);
+	Check(Next.first != First.first, "Neu gewürfelter Hafen", static_cast<double>(Next.first.size()));
+	Check(Next.second == First.second, "Die Stadt bleibt beim Würfeln gleich", static_cast<double>(Next.second.size()) - static_cast<double>(First.second.size()));
+	In.Extras = { { "Bude", -300.0, 300.0, -400.0, 400.0, 500.0, 1.0 } };
+	Split(1, Own);
+	Check(Own > 0, "Eigenes Modul steht im Hafen", Own);
+}
+
 static void CheckHarbour(const std::function<double(double, double)>& Shore, double Population, const char* Name)
 {
 	FTownInput In;
@@ -206,6 +242,7 @@ static void CheckHarbour(const std::function<double(double, double)>& Shore, dou
 	{
 		Height = Height < 0.f ? Height - 900.f : Height;
 	}
+	CheckNewArrangement(In, Ground, "Hafen am eigenen Kai");
 	const FTownPlan Again = FTownPlanner(In, Ground).Build();
 	Check(Again.Basins.size() == Plan.Basins.size() && Again.Parts.size() == Plan.Parts.size(), "Tiefes Wasser ändert den Plan nicht", static_cast<double>(Again.Basins.size()));
 
@@ -445,6 +482,8 @@ int main(int ArgumentCount, char** Arguments)
 			Long += ShoreLength(Line);
 		}
 		Check(Long > 6000.0 && Long < 30000.0, "Hafen so lang wie sonst auch", Long);
+
+		CheckNewArrangement(In, Ground, "Hafen auf der Mauer");
 
 		// Endet die Mauer ein Stück weiter, baut der Hafen seinen Kai nur bis dorthin
 		FShoreLine Beside;

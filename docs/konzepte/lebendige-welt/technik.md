@@ -104,6 +104,7 @@ Das Plugin kennt die erzeugten Klassen nicht. Es sucht im Level nach einem Actor
 | Was ist hier für Boden? | `GetGroundAt`, `IsLandAt`, `FindNearestCoast` |
 | Welche Zonen gibt es hier? | `GetWeatherAt`, `GetBuildZones` |
 | Wo steht eine Kaimauer? | `SetQuayZone`, `IsPlaceInZone`, `GetZoneName`, `GetCoastLines` |
+| Wie ist ein Hafen angeordnet? | `GetZoneArrangement` |
 | Welches Schiff? | `GetShip`, sonst das, worauf der Spieler steht |
 
 Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `DefaultLatitude` und `DefaultLongitude`, dann ohne Orte und Wälder.
@@ -133,6 +134,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | `bcs.LivingWorld.Debug 1` | Zeit, Wetter, Meer und Orte auf dem Bildschirm |
 | `bcs.LivingWorld.List` | Zustand jedes Teils im Log |
 | `bcs.LivingWorld.Zones` | Wetter und Bauten aus Zonen der Weltkarte |
+| `bcs.LivingWorld.Shuffle [Id\|all] [Nummer\|app]` | Kräne, Hallen und Container in Häfen und Docks [neu würfeln](../../presets/world/details/zonen-mit-typ.md#neu-würfeln) |
 | `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils |
 | `bcs.LivingWorld.Shots <Ordner>` | Bilder bei zwölf Lichtstimmungen zum Vergleichen |
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHART_RANGES_NM, CM_PER_NAUTICAL_MILE, DEFAULT_CELL_SIZE, DEFAULT_WORLD_WIDTH, GRID_STAGE, MAP_HEADER_SIZE, MapPack, TILE_EXTENT, TileState,
   bearing, decodeLandTile, distance, encodeIndex, encodeLandTile, formatLatitude, formatLongitude, geoToUnit, geoToWorld, parseZones, serializeZones,
-  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, harbourAccess, kindOf, randomZones, coverZones, isRandomZone, seededRandom, unitToGeo, withKind, zoneContains,
+  shortestOffset, stageForRange, tileAt, tileCorner, tileEdge, tilesInCircle, worldToGeo, wrapEast, zoneId, zonesAt, emptyZones, harbourAccess, kindOf, randomZones, coverZones, isRandomZone, seededRandom, unitToGeo, rollArrangement, withArrangement, withKind, withUse, zoneContains,
   type LandTile, type SeaArea, type RandomZoneOptions, type WorldZone,
 } from '../src/index.js';
 import { buildPyramid, prepareRing, readGeoJsonLand, type Polygon } from '../src/node.js';
@@ -369,6 +369,26 @@ describe('Zonen mit Typ', () => {
     expect(() => read({ ...plain, kind: 'build' })).toThrow(/Nutzung/);
     expect(() => read({ ...plain, kind: 'spawn', content: '' })).toThrow(/keinen Inhalt/);
     expect(() => read({ ...plain, kind: 'spawn', content: 'ships', level: 9 })).toThrow(/1 bis 5/);
+  });
+
+  it('Kräne und Hallen lassen sich neu würfeln, die Nummer bleibt gespeichert', () => {
+    const zone = withUse(withKind(plain, 'build'), 'Dock');
+    expect('arrangement' in zone).toBe(false);
+    const rolled = rollArrangement(zone, () => 0.5);
+    expect(rolled.arrangement).toBe(500000);
+    expect(parseZones(serializeZones({ ...emptyZones(), zones: [rolled] })).zones).toEqual([rolled]);
+    // Nie zweimal dieselbe Nummer, auch am Rand nicht
+    expect(rollArrangement(rolled, () => 0.5).arrangement).toBe(500001);
+    expect(rollArrangement(withArrangement(zone, 1), () => 0).arrangement).toBe(2);
+    expect(rollArrangement(withArrangement(zone, 999999), () => 0.9999999).arrangement).toBe(999998);
+    expect(rollArrangement(zone, () => 0.9999999).arrangement).toBe(999998);
+    // Hafenstadt behält sie, eine Kaimauer hat keine, und 0 steht nicht in der Datei
+    expect(withUse(rolled, 'Harbour').arrangement).toBe(500000);
+    expect('arrangement' in withUse(rolled, 'Quay')).toBe(false);
+    expect(withArrangement(rolled, 0)).toEqual(zone);
+    expect(withArrangement(rolled, NaN)).toEqual(zone);
+    expect(() => read({ ...zone, arrangement: -1 })).toThrow(/Anordnung/);
+    expect(() => read({ ...zone, arrangement: 1.5 })).toThrow(/Anordnung/);
   });
 
   it('Hafenzonen brauchen Ufer und Wasser bis ins offene Meer', () => {

@@ -406,11 +406,11 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 			}
 
 			const BcsLiving::FShoreTest CanBuild = [&](const BcsLiving::FQuayPoint& Place) { return IsHere(Place) && IsInside(Place); };
-			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, Key.X * 31 + Key.Y * 7);
+			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, BcsLiving::DockSeed(static_cast<int64>(Key.X) * 100003 + Key.Y, Built.Arrangement));
 			TMap<FString, TArray<FTransform>> Parts;
 			for (const BcsLiving::FDockPiece& Piece : Planner.Build(Tile.Lines))
 			{
-				const FString Name(ANSI_TO_TCHAR(Piece.Name));
+				const FString Name = BcsLivingLand::ToString(Piece.Name);
 				Tile.Cranes += Name.Contains(TEXT("Crane")) ? 1 : 0;
 				Parts.FindOrAdd(Name).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), FVector(Piece.X, Piece.Y, Quay.Rules.Height));
 			}
@@ -571,6 +571,16 @@ void ABcsLivingWorldActor::ClearQuay(FName Zone, FBcsBuiltZone& Built)
 	{
 		TownSystem->RenewTowns(Built.Center, Built.Radius * 6.0);
 	}
+}
+
+void ABcsLivingWorldActor::RenewDock(FBcsBuiltZone& Built)
+{
+	for (TPair<FIntPoint, BcsLivingQuayParts::FQuayTile>& Tile : Built.Quay->Tiles)
+	{
+		Tile.Value.Clear();
+	}
+	Built.Quay->Tiles.Reset();
+	NextQuays = 0.0;
 }
 
 void ABcsLivingWorldActor::RebuildQuays()

@@ -45,6 +45,10 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	/** Only deep water before the shore and on the way out to sea, no buildings: somebody else builds the quay. Population then only says how long it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	bool bOnlyWater = false;
+
+	/** Another number arranges cranes, sheds and containers of the harbour anew, the houses stay. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	int32 Arrangement = 0;
 };
 
 /** A single house on a fixed place, e.g. on a building plot of a zone. */
