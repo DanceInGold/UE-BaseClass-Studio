@@ -9,9 +9,9 @@ export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' 
 /** `same`: Unreal hat diesen Stand. `different`: hier hat sich seitdem etwas geändert. */
 export type UnrealState = 'same' | 'different' | 'missing';
 export interface Entry {
-  /** Ordnername. `Houses/<Kennung>` für ein eigenes Modell statt eines echten Hauses, `BUILTIN:<Region>` für eingebaute Teile. */
+  /** Ordnername. `Houses/<Kennung>` für ein eigenes Modell statt eines echten Hauses, `BUILTIN:<Region>` für eingebaute Teile, `BUILTIN:Houses/<Kennung>` für bekannte echte Gebäude. */
   id: string;
-  kind: 'kit' | 'house' | 'builtin';
+  kind: 'kit' | 'house' | 'builtin' | 'known';
   text: string;
   variants: Variant[];
   unreal: UnrealState;
@@ -26,6 +26,12 @@ export interface HouseWish {
   floors: number;
   kind: string;
   seed: number;
+}
+/** Ein Modul, das es im Bausatz noch nicht gibt. `like`: eine Kopie dieses Moduls, leer: ein Kasten in passender Größe. */
+export interface NewModule {
+  slot: string;
+  name: string;
+  like: string;
 }
 export interface Project {
   dir: string;
@@ -48,17 +54,23 @@ export interface Backend {
   remove(project: string, id: string): Promise<void>;
   toUnreal(project: string, id: string): Promise<void>;
   /** Öffnet den Bausatz in Blender. Liefert einen Satz, was passiert ist. */
-  openBlender(project: string, id: string, select: string[], house: HouseWish, blender: string): Promise<string>;
+  openBlender(project: string, id: string, select: string[], add: NewModule | null, house: HouseWish, blender: string): Promise<string>;
+  /** Öffnet ein bekanntes echtes Gebäude mit Vorlage und Rohbau in Blender. */
+  openHouse(project: string, id: string, blender: string): Promise<string>;
 }
+/** `BUILTIN:Houses/HH_1` wird zu `Houses/HH_1`, so heißt das eigene Modell dafür. */
+export const ownHouseId = (id: string) => id.replace(/^BUILTIN:/, '');
 
 let builtins: Promise<Entry[]> | null = null;
 /** Die Teile, aus denen das Spiel ohne eigenen Bausatz baut. Sie kommen mit der App. */
 export function listBuiltins(): Promise<Entry[]> {
   builtins ??= (async () => {
     const names = (await (await fetch('/builtin/index.json')).json()) as string[];
-    return Promise.all(names.map(async (name): Promise<Entry> => ({
-      id: `BUILTIN:${name}`, kind: 'builtin', text: await (await fetch(`/builtin/${name}/kit.json`)).text(), variants: [], unreal: 'same', stamp: 'builtin', changed: 0,
-    })));
+    return Promise.all(names.map(async (name): Promise<Entry> => {
+      const known = name.startsWith('Houses/');
+      const text = await (await fetch(`/builtin/${name}/${known ? 'house' : 'kit'}.json`)).text();
+      return { id: `BUILTIN:${name}`, kind: known ? 'known' : 'builtin', text, variants: [], unreal: 'same', stamp: 'builtin', changed: 0 };
+    }));
   })();
   return builtins;
 }
@@ -88,7 +100,8 @@ const desktop: Backend = {
   },
   remove: (project, id) => call('library_remove', { project, id }),
   toUnreal: (project, id) => call('library_to_unreal', { project, id }),
-  openBlender: (project, id, select, house, blender) => call('blender_open', { project, id, select, house, blender: blender || null }),
+  openBlender: (project, id, select, add, house, blender) => call('blender_open', { project, id, select, add, house, blender: blender || null }),
+  openHouse: async (project, id, blender) => call('blender_open_house', { project, id: ownHouseId(id).slice('Houses/'.length), template: await (await fetch(`/builtin/${ownHouseId(id)}/template.json`)).text(), blender: blender || null }),
 };
 
 /** Nur im Speicher. */
@@ -128,6 +141,7 @@ export function memoryBackend(): Backend {
       kit.sent = kit.text + kit.stamp;
     },
     openBlender: desktopOnly,
+    openHouse: desktopOnly,
   };
 }
 

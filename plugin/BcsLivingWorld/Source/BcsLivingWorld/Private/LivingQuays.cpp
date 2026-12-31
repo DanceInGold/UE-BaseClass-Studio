@@ -405,8 +405,9 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 				AddWalls(Quay, Bare, Paving);
 			}
 
+			const FString ZoneName = GetZoneName(Zone);
 			const BcsLiving::FShoreTest CanBuild = [&](const BcsLiving::FQuayPoint& Place) { return IsHere(Place) && IsInside(Place); };
-			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, BcsLiving::DockSeed(static_cast<int64>(Key.X) * 100003 + Key.Y, Built.Arrangement));
+			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, BcsLiving::DockSeed(static_cast<int64>(Key.X) * 100003 + Key.Y, Built.Arrangement), TownSystem->FindHarbourExtras(Quay.Style, ZoneName));
 			TMap<FString, TArray<FTransform>> Parts;
 			for (const BcsLiving::FDockPiece& Piece : Planner.Build(Tile.Lines))
 			{
@@ -414,11 +415,22 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 				Tile.Cranes += Name.Contains(TEXT("Crane")) ? 1 : 0;
 				Parts.FindOrAdd(Name).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), FVector(Piece.X, Piece.Y, Quay.Rules.Height));
 			}
-			AddMeshes(Parts, [this](const FString& Name, UStaticMesh*& Own)
+			for (const TPair<FString, TArray<FTransform>>& Part : Parts)
 			{
-				Own = TownSystem->OwnPart(Name);
-				return true;
-			}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)));
+				for (const TPair<UStaticMesh*, TArray<int32>>& Group : TownSystem->SplitStructures(Part.Key, Quay.Style, ZoneName, Part.Value))
+				{
+					TMap<FString, TArray<FTransform>> Some;
+					for (const int32 Index : Group.Value)
+					{
+						Some.FindOrAdd(Part.Key).Add(Part.Value[Index]);
+					}
+					AddMeshes(Some, [&Group](const FString&, UStaticMesh*& Own)
+					{
+						Own = Group.Key;
+						return true;
+					}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)));
+				}
+			}
 
 			if (!Quay.Free.Contains(Key))
 			{
@@ -588,7 +600,8 @@ void ABcsLivingWorldActor::RebuildQuays()
 	TArray<FName> Known;
 	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
 	{
-		if (Pair.Value.Quay)
+		// Moles are made of the same structures as harbours
+		if (Pair.Value.Quay || Pair.Value.Meshes.Num() > 0)
 		{
 			Known.Add(Pair.Key);
 		}

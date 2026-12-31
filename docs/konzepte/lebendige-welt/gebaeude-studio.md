@@ -25,6 +25,17 @@ flowchart LR
     class SPIEL a
 ```
 
+## Was alles drin ist
+
+| Fach | Inhalt | Ersetzt im Spiel |
+|---|---|---|
+| Eingebaute Teile | Alles, woraus das Spiel Häuser und Bauwerke baut | |
+| Hafen und Bauwerke | Kai, Steg, Kräne, Container, Lagerhalle, Tank, Silo, Laterne, 8 Wahrzeichen, 3 Hochhäuser, Boote und Boje | Dasselbe Bauwerk an jeder Stelle |
+| Kaimauern | Die Mauer in Bauzonen | [Kaimauern](kaimauern.md) |
+| Bekannte Gebäude | 15 echte Häuser aus Hamburg, von der Elbphilharmonie bis zum Fernsehturm | Genau dieses eine Haus |
+
+![Hafen, Wahrzeichen, Hochhäuser und Boote](bilder/studio-bauwerke.jpg)
+
 ## Starten
 
 | | Schritt | Was zu tun ist |
@@ -50,11 +61,57 @@ Das Blender-Plugin bringt die App mit und richtet es beim ersten Öffnen selbst 
 
 Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen Bausatz an.
 
+## Hafen und Bauwerke bearbeiten
+
+![Der Hafen, wie das Spiel ihn aufstellt](bilder/studio-hafen.jpg)
+
+Der Weg ist derselbe wie bei Häusern. Nur steht hier jedes Modul für ein ganzes Bauwerk.
+
+| Regel | Was das heißt |
+|---|---|
+| Was fehlt, bleibt eingebaut | Ein Bausatz nur mit einem Kran tauscht nur den Kran |
+| Mehrere Varianten | `CraneBig_A` und `CraneBig_B` wechseln sich ab, jede Stelle behält ihre |
+| Region, Orte, Anteil | Gelten wie bei Häusern. In Bauzonen zählt der Name der Zone |
+| Platz | *Prüfen* in Blender warnt, wenn etwas über den Platz des eingebauten Modells ragt |
+| Hochhäuser | Ein Abschnitt ist 14 m hoch und wird gestapelt, *Dach* kommt obendrauf |
+
+## Ein ganz neues Modul anlegen
+
+![Neues Modul im Bausatz Hafen](bilder/studio-neues-modul.jpg)
+
+| | Schritt | Was passiert |
+|---|---|---|
+| 1 | Bausatz öffnen, unten **+ Neues Modul** | Rechts erscheinen Platz, Name und Vorlage |
+| 2 | **Platz** wählen | *Neues am Kai* für alles, was es im Hafen noch nicht gibt. Jeder andere Platz bekommt eine weitere Variante |
+| 3 | **Anfangen mit** | Kasten in passender Größe oder Kopie eines vorhandenen Moduls |
+| 4 | **In Blender bauen** | Das neue Modul ist ausgewählt und im Bild |
+| 5 | **In die App übernehmen**, dann **An Unreal übergeben** | Wie bei jedem anderen Modul |
+
+| *Neues am Kai* | Regel |
+|---|---|
+| Anzahl | Beliebig viele Module, jedes mit eigenem Namen |
+| Vorderseite | +X, zum Wasser. Höhe 0 ist der Kai |
+| Größe | Bis 22 × 38 m, *Prüfen* in Blender warnt ab einem Viertel darüber |
+| Im Spiel | Kommt in Häfen und Docks dazu und ersetzt nichts. Region, Orte und Anteil gelten wie sonst |
+
+> `bcs.Towns.Parts` zeigt im Log, welche Module der nächste Ort bekommt.
+
+## Ein bekanntes Gebäude nachbauen
+
+| | Schritt | Was passiert |
+|---|---|---|
+| 1 | Fach **Bekannte Gebäude**, Kachel anklicken | Die echte Form aus den Daten der Stadt |
+| 2 | **In Blender bearbeiten** | Form als Drahtgitter und als Rohbau zum Weiterbauen |
+| 3 | In Blender: **Haus ans Spiel übergeben** | Dein Modell steht statt des echten Hauses, in der App unter *Einzelne Häuser* |
+
+Alle anderen echten Häuser gehen weiter über das Spiel: [Ein Haus in Blender nachbauen](echte-haeuser.md#ein-haus-in-blender-nachbauen).
+
 ## Was die Schilder bedeuten
 
 | Schild | Bedeutung |
 |---|---|
 | Eingebaut | Gehört zum Spiel, nur ansehen oder kopieren |
+| Echte Form | Bekanntes Gebäude ohne eigenes Modell |
 | Nur hier | Noch nie an Unreal übergeben |
 | Geändert | In Unreal liegt ein älterer Stand |
 | In Unreal | Beide Seiten sind gleich |
@@ -66,6 +123,7 @@ Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen B
 | `BuildingLibrary/<Bausatz>` | Die Bibliothek der App, auch halb fertige Bausätze |
 | `BuildingLibrary/.trash` | Gelöschtes, lässt sich von Hand zurückholen |
 | `BuildingKits/<Bausatz>` | Was an Unreal übergeben ist |
+| `BuildingKits/Templates` | Formen echter Häuser für Blender |
 
 Bausätze, die schon in `BuildingKits` liegen, erscheinen von allein in der App.
 
@@ -78,4 +136,4 @@ Bausätze, die schon in `BuildingKits` liegen, erscheinen von allein in der App.
 | „An Unreal übergeben“ ist grau | Darunter steht unter *Bausatz*, was fehlt |
 | Nach der Übergabe ändert sich nichts | Play beenden, dann liest der Editor ein. Mehr unter [Eigene Gebäude](eigene-gebaeude.md#wenn-etwas-nicht-klappt) |
 
-**Im Code:** `kit-app/` (Oberfläche `src/`, Hülle `src-tauri/`), `blender/bcs_building_kit/studio.py`, `scripts/kits.mjs`. Die Regeln für Häuser stehen in `rules.json`, `layout.py`, `layout.ts` und `HouseLayout.h`; `pnpm test` vergleicht alle.
+**Im Code:** `kit-app/` (Oberfläche `src/`, Hülle `src-tauri/`), `blender/bcs_building_kit/studio.py`, `scripts/kits.mjs`. Die Regeln für Häuser stehen in `rules.json`, `layout.py`, `layout.ts` und `HouseLayout.h`; `pnpm test` vergleicht alle. Welche Bauwerke es gibt, steht in `scripts/lib/builtin-kits.mjs`, die bekannten Gebäude liest `scripts/lib/known-houses.mjs`.
