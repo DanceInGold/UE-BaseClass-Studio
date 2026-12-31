@@ -140,5 +140,6 @@ Aus Blueprints: `GetAtcName`, `GetRunwayText`, `GetActorText`, `GetPhaseText`, `
 | *(no main base marked)* | `bMainBase` an der Hauptbasis einschalten |
 | *waiting for …, free in … s* | Cooldown der Bahn läuft, `RunwayCooldown` am Flughafen kürzer oder `bcs.Airport.Free` |
 | *all runways in the queue* | jede Bahn des Flughafens wartet schon, anderen Flughafen wählen oder `bOneFlightPerRunway` aus |
+| im Editor geht es, im gepackten Spiel fehlt das Ziel oder die Reihenfolge der Bahnen ist anders | mehrere Bildschirme passen zu `DestinationSourceTag` oder `DestinationSourceName`. Behoben ab `tc_atc` v16, `tc_core` v19 und `ap_core` v10, Tower- und Flughafen-Klasse neu erzeugen |
 | Ziel bleibt bei der Liste | Quelle nicht gefunden oder liefert nichts: `bcs.TerminalTower.List` zeigt Quelle und übergebenen Actor |
 | Flug *failed: Aircraft Class is no aircraft* | `AircraftClass` muss eine Klasse mit dem Preset Flugzeug sein |

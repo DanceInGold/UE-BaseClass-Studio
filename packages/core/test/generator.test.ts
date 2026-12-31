@@ -1225,6 +1225,48 @@ describe('Komponenten in der Reihenfolge des Blueprints (BcsTerminal)', () => {
   });
 });
 
+describe('Flughafen und Tower im gepackten Spiel', () => {
+  const r = generateProject(catalog, project(createTerminalContent(catalog, 'tc_atc', 'TowerContent')));
+  const cpp = file(r.files, 'Generated/TowerContentBase.cpp');
+  const body = (head: string) => {
+    const from = cpp.indexOf(head);
+    expect(from).toBeGreaterThan(-1);
+    return cpp.slice(from, cpp.indexOf('\n}\n', from));
+  };
+
+  it('Bildschirme und Flughäfen kommen in fester Reihenfolge, die des eigenen Schiffs zuerst', () => {
+    for (const head of ['::SearchExchangeScreens(', '::ScanAirports()\n{']) {
+      const code = body(head);
+      expect(code).toContain('IsComponentBefore(A, B, OwnActor)');
+      expect(code.indexOf('.Sort(')).toBeGreaterThan(code.indexOf('TObjectIterator<'));
+    }
+    expect(body('::IsComponentBefore(')).toContain('OwnerA->BlueprintCreatedComponents');
+  });
+
+  it('passen mehrere Bildschirme zur Zielquelle, zählt der erste, der ein Ziel gibt', () => {
+    expect(body('::FindDestinationSource()\n{')).toContain('SearchExchangeScreens(DestinationSourceTag, DestinationSourceName, false, Screens)');
+    const read = body('::ReadDestinationSource(');
+    expect(read.match(/for \(UObject\* Source : Sources\)/g)).toHaveLength(2);
+    expect(read).toContain('Partners.Contains(');
+  });
+
+  it('sucht die Zielquelle weiter, auch wenn schon ein Bildschirm gefunden ist', () => {
+    expect(body('::UpdateDestinationSource()\n{')).toContain('if (bChanged || Now >= NextDestinationSearchTime)');
+  });
+
+  it('das Startbahn-Raster gibt keine Bahn der Liste als Ziel aus', () => {
+    expect(body('::GetAtcExchange(')).toContain('AtcView == EBcsAtcView::Runways ? GetPassedDestination() : GetSelectedDestinationActor()');
+  });
+
+  it('der Flughafen liest seine Meshes in der Reihenfolge des Blueprints', () => {
+    const airport = generateProject(catalog, project(createClass(catalog, 'airport', 'AirportComponent')));
+    const code = file(airport.files, 'Generated/AirportComponentBase.cpp');
+    const scan = code.slice(code.indexOf('::RescanRunways()\n{'));
+    expect(scan.indexOf('Meshes.Sort(')).toBeGreaterThan(0);
+    expect(scan.indexOf('Meshes.Sort(')).toBeLessThan(scan.indexOf('GetAllSocketNames()'));
+  });
+});
+
 describe('Physikneutrale Turmteile (tu_core)', () => {
   const gen = (change: (s: ReturnType<typeof createClass>) => ReturnType<typeof createClass> = (s) => s) => {
     const spec = change(createClass(catalog, 'turret', 'TurretComponent'));
