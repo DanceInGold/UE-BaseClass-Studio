@@ -422,6 +422,17 @@ void UBcsLivingTowns::KeepAllFree(FName Source, const TArray<FVector>& Circles)
 	}
 }
 
+void UBcsLivingTowns::RenewTowns(const FVector& Location, double Radius)
+{
+	for (const TSharedPtr<FBcsTown>& Town : Towns)
+	{
+		if (!Town->Building.IsValid() && !Town->Input.bOnlyWater && FVector::Dist2D(Town->Center, Location) < Radius + 800000.0)
+		{
+			Town->bRenew = true;
+		}
+	}
+}
+
 void UBcsLivingTowns::RenewAround(const FVector& Location, double Radius)
 {
 	ABcsLivingWorldActor* Living = GetLivingWorld();
@@ -885,6 +896,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		Town.Grid = MakeShared<BcsLiving::FGroundGrid>();
 		Town.Grid->Reset(Shore.X, Shore.Y, Radius, FMath::Clamp(Radius / 130.0, 1000.0, 1700.0));
 		Town.Cursor = 0;
+		Town.WallsUntil = Now + 10.0;
 		Town.Stage = FBcsTown::EStage::Sample;
 		return;
 	}
@@ -908,6 +920,15 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 			}
 			if (FPlatformTime::Seconds() > Until)
 			{
+				return;
+			}
+		}
+		if (Town.Input.bPort || Town.Input.Population >= 9000.0)
+		{
+			Town.Input.Walls = BcsLiving::FTownWalls();
+			if (!GetLivingWorld()->ReadQuayWalls(FVector(Town.Input.X, Town.Input.Y, SeaLevel), Town.Input.Walls) && Now < Town.WallsUntil)
+			{
+				// The map around is still loading
 				return;
 			}
 		}
@@ -1191,14 +1212,27 @@ bool UBcsLivingTowns::FindBerth(FVector Near, double Heading, double Range, doub
 			continue;
 		}
 		// Across 180 degrees the town may be planned on the other side of the world
-		FVector Place;
-		double Yaw = 0.0;
-		if (FindBerthAt(*Town->Result, Living->ToNearest(Town->Center) - Town->Center, Near, Heading, HalfLength, HalfWidth, Place, Yaw) && FVector::Dist2D(Place, Near) < Best)
+		const FVector Side = Living->ToNearest(Town->Center) - Town->Center;
+		const auto Try = [&](const BcsLiving::FTownPlan& Plan)
 		{
-			Best = FVector::Dist2D(Place, Near);
-			bFound = true;
-			OutLocation = Place;
-			OutYaw = Yaw;
+			FVector Place;
+			double Yaw = 0.0;
+			if (FindBerthAt(Plan, Side, Near, Heading, HalfLength, HalfWidth, Place, Yaw) && FVector::Dist2D(Place, Near) < Best)
+			{
+				Best = FVector::Dist2D(Place, Near);
+				bFound = true;
+				OutLocation = Place;
+				OutYaw = Yaw;
+			}
+		};
+		Try(*Town->Result);
+		// A harbour on the quay of a zone
+		for (const BcsLiving::FShoreLine& Line : Town->Result->Walls)
+		{
+			for (const BcsLiving::FTownPlan& Plan : BcsLiving::DockBerths(Line))
+			{
+				Try(Plan);
+			}
 		}
 	}
 	return bFound;

@@ -111,6 +111,11 @@ void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
 	Built.Material = MakeMaterial(TEXT("M_LW_Building"));
 	Built.Quay = Quay;
 	NextQuays = 0.0;
+	if (Built.Use == BcsLivingZoneParts::Quay)
+	{
+		// A harbour that stands there already moves onto this wall
+		TownSystem->RenewTowns(Built.Center, Built.Radius * 6.0);
+	}
 }
 
 bool ABcsLivingWorldActor::AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B)
@@ -461,6 +466,63 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 	}
 }
 
+bool ABcsLivingWorldActor::ReadQuayWalls(const FVector& Location, BcsLiving::FTownWalls& Out) const
+{
+	using namespace BcsLivingQuayParts;
+	constexpr double Reach = 60000.0;
+	TArray<FName> Zones;
+	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+	{
+		if (Pair.Value.Use == BcsLivingZoneParts::Quay && Pair.Value.Quay && FVector::Dist2D(Pair.Value.Center, Location) < Pair.Value.Radius * 6.0 + Reach)
+		{
+			Zones.Add(Pair.Key);
+		}
+	}
+	if (Zones.Num() == 0)
+	{
+		return true;
+	}
+	TArray<FVector> Points;
+	FVector Corner = FVector::ZeroVector;
+	double Size = 0.0;
+	bool bReady = ReadCoastLines(Location, Points, Corner, Size);
+	if (Size <= 0.0)
+	{
+		return false;
+	}
+	const FVector Middle = Corner + FVector(-0.5 * Size, 0.5 * Size, 0.0);
+	const int32 Tiles = FMath::CeilToInt(Reach / Size);
+	for (int32 North = -Tiles; North <= Tiles; ++North)
+	{
+		for (int32 East = -Tiles; East <= Tiles; ++East)
+		{
+			double Same = 0.0;
+			// Asking loads them, so all of them are asked before giving up
+			bReady = ReadCoastLines(Middle + FVector(North * Size, East * Size, 0.0), Points, Corner, Same) && bReady;
+			for (int32 Index = 0; Index + 1 < Points.Num(); Index += 2)
+			{
+				Out.Shore.push_back({ { Points[Index + 1].X, Points[Index + 1].Y }, { Points[Index].X, Points[Index].Y } });
+			}
+		}
+	}
+	if (!bReady)
+	{
+		return false;
+	}
+	for (const FName Zone : Zones)
+	{
+		const FBcsQuay& Quay = *BuiltZones[Zone].Quay;
+		const auto IsInside = [this, Zone, &Location](const BcsLiving::FQuayPoint& Place) { return IsPlaceInZone(Zone, FVector(Place.X, Place.Y, Location.Z)); };
+		const std::vector<BcsLiving::FShoreLine> Lines = BcsLiving::CutShore(Out.Shore, Quay.Rules.Width, Bridge, Tolerance, IsInside, [](const BcsLiving::FQuayPoint&) { return true; });
+		if (!Lines.empty())
+		{
+			Out.Height = Quay.Rules.Height;
+		}
+		Out.Lines.insert(Out.Lines.end(), Lines.begin(), Lines.end());
+	}
+	return true;
+}
+
 bool ABcsLivingWorldActor::FindDockBerth(const FVector& Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
 {
 	double Best = Range;
@@ -505,6 +567,10 @@ void ABcsLivingWorldActor::ClearQuay(FName Zone, FBcsBuiltZone& Built)
 	}
 	Built.Quay.Reset();
 	SetQuayZone(Zone, 0.0);
+	if (Built.Use == BcsLivingZoneParts::Quay)
+	{
+		TownSystem->RenewTowns(Built.Center, Built.Radius * 6.0);
+	}
 }
 
 void ABcsLivingWorldActor::RebuildQuays()

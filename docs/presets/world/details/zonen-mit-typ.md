@@ -56,7 +56,7 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 | Was entsteht | Ergebnis |
 |---|---|
 | *Ort* | Stadt ohne Hafen, so groß wie die Zone |
-| *Hafenstadt* | Stadt mit Kai, Kränen und tiefer Zufahrt |
+| *Hafenstadt* | Stadt mit Kai, Kränen und tiefer Zufahrt. Steht am Ufer schon eine Kaimauer-Zone, nutzt der Hafen deren Mauer |
 | *Dock mit Kran* | Kai am **ganzen Ufer** der Zone, mit Kränen, Containern, Hallen, Lampen und tiefer Zufahrt. Siehe [Dock mit Kran](#dock-mit-kran) |
 | *Mole* | Anleger vom Ufer ins Meer, mit Lampen und tiefem Wasser auf beiden Seiten |
 | *Kaimauer* | Mauer genau auf der Linie zwischen Land und Wasser, überall in der Zone. Kein Strand und kein Steilufer mehr, dahinter gepflasterter Boden. Aus Modulen, siehe [Kaimauern](../../../konzepte/lebendige-welt/kaimauern.md) |

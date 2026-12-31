@@ -126,6 +126,8 @@ struct FBcsTown
 	EStage Stage = EStage::FindShore;
 	int32 Cursor = 0;
 	double RetryAt = 0.0;
+	/** So long it waits for the map to know the quays around, then it is planned without them. */
+	double WallsUntil = 0.0;
 	TSharedPtr<BcsLiving::FGroundGrid> Grid;
 	TFuture<TSharedPtr<BcsLiving::FTownPlan>> Work;
 	TSharedPtr<BcsLiving::FTownPlan> Result;
@@ -429,6 +431,9 @@ public:
 
 	/** The same for many circles at once, X, Y and radius in cm. Replaces what this source kept free before. */
 	void KeepAllFree(FName Source, const TArray<FVector>& Circles);
+
+	/** Plans the towns around once more, e.g. because a quay came or went. They stay until the new plan is ready. */
+	void RenewTowns(const FVector& Location, double Radius);
 
 	/** The own mesh that stands in for a part, none: the built-in one. */
 	UStaticMesh* OwnPart(const FString& Name) const;

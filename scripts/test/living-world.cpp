@@ -398,6 +398,79 @@ int main(int ArgumentCount, char** Arguments)
 		}
 	}
 
+	// Steht am Ufer schon eine Kaimauer, baut der Hafen keine zweite davor und stellt Kräne und Hallen auf die vorhandene
+	{
+		FTownInput In;
+		In.Population = 30000.0;
+		In.bPort = true;
+		In.Seed = 4;
+		In.HarbourDepth = 1200.0;
+		FShoreLine Wall;
+		for (double Y = -60000.0; Y <= 60000.0; Y += 500.0)
+		{
+			double Water = 40000.0, Land = -40000.0;
+			for (int Step = 0; Step < 40; ++Step)
+			{
+				const double X = (Water + Land) * 0.5;
+				(SampleShore(X, Y) < 0.0 ? Water : Land) = X;
+			}
+			Wall.Points.push_back({ Land, Y });
+		}
+		FGroundGrid Ground = SampleGround(In);
+		for (size_t Cell = 0; Cell < Ground.Shore.size(); ++Cell)
+		{
+			// So flach macht das Weltsystem den Boden hinter der Mauer
+			Ground.Height[Cell] = Ground.Shore[Cell] > 0.f && Ground.Shore[Cell] < 9000.f ? 308.f : Ground.Height[Cell];
+		}
+		AppendShore({ Wall }, In.Walls.Shore);
+		In.Walls.Lines = { Wall };
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		int Quays = 0, Cranes = 0, Halls = 0;
+		for (const FPart& Part : Plan.Parts)
+		{
+			const std::string& Name = Plan.Names[static_cast<size_t>(Part.Name)];
+			Quays += Name == "SM_LW_Quay" ? 1 : 0;
+			Halls += Name == "SM_LW_Warehouse" || Name == "SM_LW_Silo" ? 1 : 0;
+			if (Name.find("Crane") != std::string::npos)
+			{
+				++Cranes;
+				Check(WayToShore(In.Walls.Shore, { Part.X, Part.Y }) < 200.0, "Kran steht auf der vorhandenen Mauer", Part.Y);
+			}
+		}
+		Check(Quays == 0, "Keine zweite Kaimauer vor der vorhandenen", Quays);
+		Check(Cranes >= 2 && Halls >= 1 && Plan.Houses > 40 && !Plan.Boats.empty() && !Plan.Basins.empty(), "Hafen auf der vorhandenen Mauer", Cranes * 100.0 + Halls);
+		double Long = 0.0;
+		for (const FShoreLine& Line : Plan.Walls)
+		{
+			Long += ShoreLength(Line);
+		}
+		Check(Long > 6000.0 && Long < 30000.0, "Hafen so lang wie sonst auch", Long);
+
+		// Endet die Mauer ein Stück weiter, baut der Hafen seinen Kai nur bis dorthin
+		FShoreLine Beside;
+		for (const FQuayPoint& Point : Wall.Points)
+		{
+			if (Point.Y > 5000.0)
+			{
+				Beside.Points.push_back(Point);
+			}
+		}
+		In.Walls.Lines = { Beside };
+		const FTownPlan Next = FTownPlanner(In, Ground).Build();
+		std::vector<FShorePiece> There;
+		AppendShore(In.Walls.Lines, There);
+		int Own = 0;
+		for (const FPart& Part : Next.Parts)
+		{
+			if (Next.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+			{
+				++Own;
+				Check(WayToShore(There, { Part.X, Part.Y }) > 1000.0, "Eigener Kai endet vor der vorhandenen Mauer", Part.Y);
+			}
+		}
+		Check(Own > 0, "Eigener Kai neben der Mauer", Own);
+	}
+
 	// Beim ersten Besuch ist oft erst grobes Gelände da: Der Hafen fehlt oder steht falsch. Kommt das feine, muss der Ort neu geplant werden
 	{
 		FTownInput In;
@@ -445,7 +518,7 @@ int main(int ArgumentCount, char** Arguments)
 	// Häfen sind tief: an offener Küste, in einem schmalen Meeresarm und in einer Bucht mit flacher Einfahrt
 	for (const double Population : { 3000.0, 30000.0, 500000.0 })
 	{
-		CheckHarbour(SampleShore, Population, "Offene Küste");
+		CheckHarbour([](double X, double Y) { return SampleShore(X, Y); }, Population, "Offene Küste");
 		CheckHarbour([](double X, double Y) { const double D = SampleShore(X, Y); return std::max(D, -24000.0 - D); }, Population, "Schmaler Meeresarm");
 		CheckHarbour([](double X, double Y)
 		{

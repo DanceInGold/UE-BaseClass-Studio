@@ -64,6 +64,8 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 
 **Dock am selben Ufer:** Ein [Dock mit Kran](../../presets/world/details/zonen-mit-typ.md#dock-mit-kran) baut keine zweite Mauer vor deine. Es nutzt sie und legt nur Pflaster und Ausstattung dahinter.
 
+**Hafen am selben Ufer:** Hafenorte und die Zonenart *Hafenstadt* stellen Kräne, Container und Hallen auf deine Mauer, statt einen Kai davor zu setzen. Endet deine Mauer weiter weg, hört ihr eigener Kai dort auf.
+
 **Eigene Mauer:** im [Gebäude-Studio](gebaeude-studio.md) die Kaimauer öffnen, *Eigenen Bausatz daraus machen*, dann *In Blender bearbeiten*. Von da an wie bei [Häusern](gebaeude-studio.md#einen-bausatz-bearbeiten).
 
 ## Testen

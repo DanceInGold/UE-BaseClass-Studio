@@ -1,5 +1,4 @@
 // Druckt Häuser und Orte aus eigenen Modulen, ohne Unreal. Aufruf durch building-kit.test.mjs.
-#include "DockLayout.h"
 #include "QuayLayout.h"
 #include "TownPlanner.h"
 #include <cstdio>
