@@ -70,7 +70,7 @@ Bei jedem Start steht eine Zeile im Output Log, auch ohne Debug:
 |---|---|
 | `Value` | Ausgabe aus der Liste aller erzeugten Klassen |
 | `Source` | nur Components, deren Name diesen Text enthält, z. B. `Front` |
-| `SourceActorTag` | leer = eigener Actor, sonst der erste Actor mit diesem Tag |
+| `SourceActorTag` | leer = eigener Actor, sonst die Actors mit diesem Tag: der eigene zuerst, dann nach Name. Der erste mit dem Wert zählt |
 | `Condition` | siehe unten |
 | `CompareTo`, `CompareText` | Zahl, bei *Equals* wahlweise Text wie `Online` |
 
