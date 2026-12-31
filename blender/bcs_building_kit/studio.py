@@ -36,6 +36,7 @@ def hand_over(collection, project):
     for key in text:
         if key != 'name' and key in there and key in before and text[key] == before[key]:
             text[key] = there[key]
+    text['paint'] = there.get('paint') or []
     # Finished beside it first, so that the app never sees half a kit. The modules come last: they tell the app that something is new
     draft = os.path.join(project, LIBRARY, '.blender', 'draft')
     shutil.rmtree(draft, ignore_errors=True)
@@ -53,9 +54,11 @@ def hand_over(collection, project):
 
 def hand_over_directly(collection, project):
     """To Unreal without the app. If the app knows the kit, it gets the same state. Returns (folder, notes)."""
-    if os.path.isdir(library_folder(project, scene.clean_name(collection.name))):
-        hand_over(collection, project)
-    return export.hand_over(collection, project)
+    known = library_folder(project, scene.clean_name(collection.name))
+    if not os.path.isdir(known):
+        return export.hand_over(collection, project)
+    hand_over(collection, project)
+    return export.hand_over(collection, project, {'paint': export.painted(os.path.join(known, 'kit.json'))})
 
 
 def _show(context, collection, names):

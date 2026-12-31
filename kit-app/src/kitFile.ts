@@ -9,12 +9,22 @@ export interface OwnMaterial {
   emission: number[];
   textures: Partial<Record<'color' | 'roughness' | 'metallic' | 'normal' | 'emission', string>>;
 }
+/** Ein eigenes Material auf einem Teil, siehe paint.ts. */
+export interface PaintUse {
+  /** Leer: alle Module. */
+  module: string;
+  /** Material aus Blender oder `BCS_Surface:<Nummer der Oberfläche>`. */
+  slot: string;
+  /** Leer: wie in Blender. */
+  material: string;
+}
 /** kit.json, wie Blender sie schreibt und Unreal sie liest. */
 export interface KitText extends KitRules {
   format: number;
   name: string;
   towns: string[];
   materials: OwnMaterial[];
+  paint: PaintUse[];
 }
 /** house.json: ein eigenes Modell statt eines echten Hauses. */
 export interface OwnHouseText {
@@ -23,6 +33,7 @@ export interface OwnHouseText {
   name: string;
   modules: string[];
   materials: OwnMaterial[];
+  paint?: PaintUse[];
 }
 /** Ein gemerktes Gebäude aus einem Bausatz. */
 export interface Variant {
@@ -70,13 +81,13 @@ const RANGES = ['wide', 'deep', 'floors'] as const;
 export function parseKit(text: string): KitText {
   const kit = JSON.parse(text) as KitText;
   for (const key of RANGES) kit[key] = [...(kit[key] ?? [1, 1])] as Range;
-  return { ...kit, type: kit.type ?? 'house', regions: kit.regions ?? [], kinds: kit.kinds ?? [], towns: kit.towns ?? [], modules: kit.modules ?? [], materials: kit.materials ?? [] };
+  return { ...kit, type: kit.type ?? 'house', regions: kit.regions ?? [], kinds: kit.kinds ?? [], towns: kit.towns ?? [], modules: kit.modules ?? [], materials: kit.materials ?? [], paint: kit.paint ?? [] };
 }
 
 /** Wie clean_name in Blender: Unreal und das Spiel benennen Dateien danach. */
 export function cleanName(name: string): string {
   const plain: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' };
-  const given = /^(houses|templates)$/i.test(name) ? `${name}_Bausatz` : name;
+  const given = /^(houses|templates|materials)$/i.test(name) ? `${name}_Bausatz` : name;
   return given.replace(/[äöüÄÖÜß]/g, (c) => plain[c]!).replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'Bausatz';
 }
 

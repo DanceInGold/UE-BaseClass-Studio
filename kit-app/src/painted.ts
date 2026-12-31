@@ -1,0 +1,125 @@
+/** Eigene Materialien in 3D. Jedes gibt es einmal, alle Bausätze und Kacheln teilen es sich. */
+import * as THREE from 'three';
+import { backend, type Entry } from './backend.js';
+import { materialName, parseMaterial, usesOf, type MaterialText } from './paint.js';
+import type { Loaded, Painted } from './scene.js';
+
+/** Größer braucht es die Vorschau nicht, und eine 4K-Textur belegt sonst 85 MB. */
+const MOST = 2048;
+const shelf = new Map<string, { project: string; entry: Entry; text: MaterialText }>();
+const made = new Map<string, { stamp: string; material: THREE.MeshStandardMaterial }>();
+let tell: () => void = () => undefined;
+/** Meldet, wenn sich eine Textur oder Farbe geändert hat. */
+export const onPainted = (listener: () => void): void => { tell = listener; };
+
+async function picture(url: string, color: boolean): Promise<THREE.Texture> {
+  const image = await new THREE.ImageLoader().loadAsync(url).finally(() => URL.revokeObjectURL(url));
+  const scale = Math.min(1, MOST / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  // Die UVs in modules.bin zählen von oben
+  map.flipY = false;
+  map.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+function drop(material: THREE.MeshStandardMaterial) {
+  for (const map of [material.map, material.normalMap, material.roughnessMap]) map?.dispose();
+  material.dispose();
+}
+
+const colorUp = (material: THREE.MeshStandardMaterial, text: MaterialText) => material.color.set(text.tint).multiplyScalar(text.brightness);
+
+function materialOf(name: string): THREE.MeshStandardMaterial {
+  const { project, entry, text } = shelf.get(name)!;
+  const known = made.get(name);
+  if (known?.stamp === entry.stamp) return known.material;
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
+  colorUp(material, text);
+  made.set(name, { stamp: entry.stamp, material });
+  if (known) setTimeout(() => drop(known.material), 5000);
+  const load = async (file: string | undefined, color: boolean) => (file ? picture(await backend.texture(project, entry.id, file), color) : null);
+  // Fehlt ein Bild, gilt dafür dasselbe wie in Unreal: weiß, glatt, matt
+  void Promise.allSettled([load(text.textures.color, true), load(text.textures.normal, false), load(text.textures.orm, false)]).then((all) => {
+    const [map, normal, orm] = all.map((one) => (one.status === 'fulfilled' ? one.value : null));
+    material.map = map ?? null;
+    // DirectX zählt nach unten, genau wie die UVs hier
+    material.normalMap = normal ?? null;
+    if (orm) {
+      material.aoMap = material.roughnessMap = material.metalnessMap = orm;
+      material.roughness = material.metalness = 1;
+    }
+    material.needsUpdate = true;
+    tell();
+  });
+  return material;
+}
+
+/** Der neue Stand aller Materialien. Farben wirken sofort. */
+export function shelve(project: string, entries: Entry[]): void {
+  const before = new Map(shelf);
+  shelf.clear();
+  for (const entry of entries) {
+    const name = materialName(entry.id);
+    const text = parseMaterial(entry.text);
+    shelf.set(name, { project, entry, text });
+    // Nur was sich auf der Platte geändert hat: Wer gerade am Regler zieht, ist schon weiter
+    if (before.get(name)?.entry.text !== entry.text) recolor(name, text);
+  }
+}
+
+/** Zeigt eine Farbe, noch bevor sie gespeichert ist. */
+export function recolor(name: string, text: MaterialText): void {
+  const known = made.get(name);
+  if (!known) return;
+  const before = known.material.color.clone();
+  colorUp(known.material, text);
+  if (!before.equals(known.material.color)) tell();
+}
+
+/** Was ein Gebäude trägt. Materialien, die es nicht mehr gibt, zählen nicht. */
+export const wornBy = (entry: Entry) => usesOf(entry).filter((use) => !use.material || shelf.has(use.material));
+
+/** Ändert sich, wenn das Gebäude mit seinen Materialien neu gebaut werden muss. */
+export function lookOf(entry: Entry): string {
+  const uses = wornBy(entry);
+  if (!uses.length) return entry.stamp;
+  const names = [...new Set(uses.map((use) => use.material))].filter(Boolean);
+  return [entry.stamp, JSON.stringify(uses), ...names.map((name) => `${shelf.get(name)!.entry.stamp}/${shelf.get(name)!.text.size}`)].join('|');
+}
+
+export function paintedFor(entry: Entry): Painted {
+  return new Map([...new Set(wornBy(entry).map((use) => use.material))].filter(Boolean).map((name) => [name, { material: materialOf(name), size: shelf.get(name)!.text.size }]));
+}
+
+/** Ein Material allein: auf einer Kugel mit den UVs des Bildes und auf einer Wand in Metern. */
+export function materialStage(entry: Entry): Loaded {
+  const name = materialName(entry.id);
+  const { size } = shelf.get(name)!.text;
+  const material = materialOf(name);
+  const ball = new THREE.SphereGeometry(1, 96, 64);
+  ball.translate(0, 1, 0);
+  const uv = ball.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, 1 - uv.getY(i));
+  const wall = new THREE.BoxGeometry(6, 3, 0.2);
+  wall.translate(0, 1.5, 0);
+  const flat = wall.getAttribute('uv');
+  const [place, normal] = [wall.getAttribute('position'), wall.getAttribute('normal')];
+  for (let i = 0; i < flat.count; i++) {
+    const side = Math.abs(normal.getX(i)) > 0.5;
+    const top = Math.abs(normal.getY(i)) > 0.5;
+    flat.setXY(i, (side ? place.getZ(i) : place.getX(i)) / size, (top ? place.getZ(i) : -place.getY(i)) / size);
+  }
+  const modules: Loaded['modules'] = new Map();
+  for (const [id, geometry] of [['Ball', ball], ['Wall', wall]] as const) {
+    geometry.clearGroups();
+    geometry.addGroup(0, geometry.index!.count, 0);
+    modules.set(id, { geometry, materials: [material], triangles: geometry.index!.count / 3, size: [0, 0, 0] });
+  }
+  return { modules, slots: new Map(), dispose: () => [ball, wall].forEach((geometry) => geometry.dispose()) };
+}

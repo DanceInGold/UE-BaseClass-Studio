@@ -1,7 +1,8 @@
 /** Bausätze in 3D: aus Modulen Häuser, aus Oberflächen des Spiels Materialien. */
 import * as THREE from 'three';
-import { SURFACE_SLOT, type ModuleMesh, type OwnMaterial } from './kitFile.js';
+import { SURFACE_SLOT, type ModuleMesh, type OwnMaterial, type PaintUse } from './kitFile.js';
 import type { Part } from './layout.js';
+import { applyPaint, PAINT_PREFIX, slotsOf } from './paint.js';
 
 /**
  * Achsen: Im Spiel zeigt X aus der Front, Y nach rechts, Z nach oben, linkshändig und in cm. Hier zeigt die Front nach +Z.
@@ -9,7 +10,12 @@ import type { Part } from './layout.js';
  */
 export const toScene = (x: number, y: number, z: number): [number, number, number] => [-y / 100, z / 100, x / 100];
 
+/** Eigene Materialien nach Namen. Sie gehören nicht zum Bausatz und bleiben, wenn er geht. */
+export type Painted = Map<string, { material: THREE.Material; /** Meter je Bild. */ size: number }>;
+
 export interface Loaded {
+  /** Oberflächen je Modul, wie sie aus Blender kommen. */
+  slots: Map<string, string[]>;
   modules: Map<string, { geometry: THREE.BufferGeometry; materials: THREE.Material[]; triangles: number; size: [number, number, number] }>;
   dispose(): void;
 }
@@ -122,12 +128,12 @@ async function ownMaterial(entry: OwnMaterial, texture: (name: string) => Promis
 }
 
 /** Geometrie und Materialien aller Module eines Bausatzes. */
-export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture: (name: string) => Promise<string>, changed: () => void = () => {}): Promise<Loaded> {
+export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture: (name: string) => Promise<string>, changed: () => void = () => {}, uses: PaintUse[] = [], painted: Painted = new Map()): Promise<Loaded> {
   const surface = surfaceMaterial();
   const materials = new Map<string, THREE.Material>([[SURFACE_SLOT, surface]]);
   for (const entry of own) materials.set(entry.name, await ownMaterial(entry, texture, changed));
   const modules: Loaded['modules'] = new Map();
-  for (const mesh of meshes) {
+  for (const mesh of applyPaint(meshes, uses)) {
     const count = mesh.corners.length / 12;
     const [position, normal, uv, info] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 2), new Float32Array(count * 4)];
     for (let i = 0; i < count; i++) {
@@ -144,10 +150,18 @@ export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture:
     geometry.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
     geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
     let start = 0;
+    const scaled = new Set<number>();
     const used: THREE.Material[] = [];
     for (const section of mesh.sections) {
       geometry.addGroup(start, section.triangles * 3, used.length);
-      used.push(materials.get(section.slot) ?? surface);
+      const paint = section.slot.startsWith(PAINT_PREFIX) ? painted.get(section.slot.slice(PAINT_PREFIX.length)) : undefined;
+      used.push(paint?.material ?? materials.get(section.slot) ?? surface);
+      for (const corner of paint ? mesh.indices.subarray(start, start + section.triangles * 3) : []) {
+        if (scaled.has(corner) || !info[corner * 4]) continue;
+        scaled.add(corner);
+        uv[corner * 2]! /= paint!.size;
+        uv[corner * 2 + 1]! /= paint!.size;
+      }
       start += section.triangles * 3;
     }
     geometry.computeBoundingBox();
@@ -156,6 +170,7 @@ export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture:
   }
   return {
     modules,
+    slots: new Map(meshes.map((mesh) => [mesh.name, slotsOf(mesh)])),
     dispose() {
       for (const { geometry } of modules.values()) geometry.dispose();
       for (const material of materials.values()) {

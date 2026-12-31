@@ -104,6 +104,7 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 |---|---|
 | **Oberfläche des Spiels**, z. B. Backstein, Fensterglas | Licht in den Fenstern bei Nacht, Nässe, Schnee und kleine Unterschiede je Haus. Keine Texturen nötig, [eigene](texturen.md) gehen trotzdem |
 | **Eigenes Material** | Farbe, Rauheit, Metall, Leuchten und Normal Map aus dem *Principled BSDF*, jeweils Zahl oder Textur. Kein Schnee und keine Nässe |
+| **Material aus dem Gebäude-Studio** | Drei Bilder aus Substance Painter, erst in der App zugewiesen: [Eigene Materialien](materialien.md) |
 
 ## Was ein Bausatz kostet
 

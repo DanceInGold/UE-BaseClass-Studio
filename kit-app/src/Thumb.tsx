@@ -32,7 +32,7 @@ export function Thumb({ project, entry, parts, id }: { project: string; entry: E
     // Erst rechnen, wenn die Kachel ins Bild kommt
     const watch = new IntersectionObserver((all) => all.some((one) => one.isIntersecting) && void start(), { rootMargin: '200px' });
     watch.observe(target);
-    const stop = onTextures((changed) => changed === entry.id && paint());
+    const stop = onTextures(entry.id, paint);
     return () => {
       gone = true;
       watch.disconnect();

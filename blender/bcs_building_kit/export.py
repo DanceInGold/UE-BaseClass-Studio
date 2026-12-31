@@ -231,10 +231,23 @@ def write_image(image, folder, notes):
         bpy.data.images.remove(copy)
 
 
+def painted(marker):
+    """Which materials of the app the parts wear. That is chosen in the app, Blender only hands it on."""
+    try:
+        with open(marker, 'r', encoding='utf-8') as file:
+            return json.load(file).get('paint') or []
+    except (OSError, ValueError):
+        return []
+
+
 def write_folder(folder, marker, modules, text):
     """Writes modules.bin, the textures and, as the last file, marker: the editor waits for it. Returns notes for the user."""
     os.makedirs(folder, exist_ok=True)
     marker = os.path.join(folder, marker)
+    paint = text['paint'] if 'paint' in text else painted(marker)
+    text = {key: value for key, value in text.items() if key != 'paint'}
+    if paint:
+        text['paint'] = paint
     # From here on the editor must not read something half finished
     if os.path.exists(marker):
         os.remove(marker)
@@ -271,8 +284,8 @@ def solid_modules(collection):
     return [module for module in scene.read_modules(collection) if module.triangles]
 
 
-def hand_over(collection, project):
-    """Writes the kit for Unreal. Returns (folder, notes)."""
+def hand_over(collection, project, more=None):
+    """Writes the kit for Unreal. more: further entries of kit.json. Returns (folder, notes)."""
     kit = scene.read_kit(collection)
     folder = os.path.join(project, FOLDER, kit.name)
-    return folder, write_folder(folder, 'kit.json', solid_modules(collection), settings(kit))
+    return folder, write_folder(folder, 'kit.json', solid_modules(collection), {**settings(kit), **(more or {})})

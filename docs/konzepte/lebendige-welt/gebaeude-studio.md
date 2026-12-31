@@ -1,6 +1,6 @@
 # Gebäude-Studio
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md), [Echte Häuser](echte-haeuser.md), [Kaimauern](kaimauern.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Materialien](materialien.md), [Eigene Gebäude aus Blender](eigene-gebaeude.md), [Echte Häuser](echte-haeuser.md), [Kaimauern](kaimauern.md)
 
 > **Die Idee:** Eine App wie ein Ordnerfenster, nur mit einer 3D-Vorschau statt Ordnersymbolen. Von hier geht es mit einem Klick nach Blender und mit einem zweiten nach Unreal.
 
@@ -48,6 +48,8 @@ Das Blender-Plugin bringt die App mit und richtet es beim ersten Öffnen selbst 
 | 5 | In Blender: **In die App übernehmen** | Taste **N**, Reiter **BCS**. Die App zeigt den neuen Stand nach ein bis zwei Sekunden |
 | 6 | **An Unreal übergeben** | Der offene Editor liest ihn ein, nach Play erst, wenn es beendet ist |
 
+**Eigene Materialien** aus Substance Painter legst du links unter *Materialien* an und wählst sie rechts je Oberfläche: [so geht es](materialien.md).
+
 Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen Bausatz an.
 
 ## Was die Schilder bedeuten
@@ -64,6 +66,7 @@ Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen B
 | Ordner im Unreal-Projekt | Inhalt |
 |---|---|
 | `BuildingLibrary/<Bausatz>` | Die Bibliothek der App, auch halb fertige Bausätze |
+| `BuildingLibrary/Materials/<Material>` | Eigene Materialien, für alle Bausätze |
 | `BuildingLibrary/.trash` | Gelöschtes, lässt sich von Hand zurückholen |
 | `BuildingKits/<Bausatz>` | Was an Unreal übergeben ist |
 

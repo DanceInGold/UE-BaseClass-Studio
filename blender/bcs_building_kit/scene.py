@@ -42,8 +42,8 @@ def active_collection(context):
 
 def clean_name(name):
     """Letters, digits and _, because Unreal and the game name files after it."""
-    # Next to the kits lie the folders of houses.py
-    name = name + '_Bausatz' if name.lower() in ('houses', 'templates') else name
+    # Next to the kits lie the folders of houses.py and the materials of the app
+    name = name + '_Bausatz' if name.lower() in ('houses', 'templates', 'materials') else name
     for umlaut, plain in (('ä', 'ae'), ('ö', 'oe'), ('ü', 'ue'), ('Ä', 'Ae'), ('Ö', 'Oe'), ('Ü', 'Ue'), ('ß', 'ss')):
         name = name.replace(umlaut, plain)
     return re.sub(r'[^A-Za-z0-9_]+', '_', name).strip('_')[:40] or 'Bausatz'

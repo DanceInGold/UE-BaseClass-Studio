@@ -5,6 +5,7 @@ import { cleanName, freeName, parseKit, type KitText, type OwnHouseText, type Va
 import { entryParts, houseParts, loadEntry, onTextures, sampleHouse, singlePart, streetParts } from './kits.js';
 import { depths, findMissing, type House, type Range } from './layout.js';
 import { StateChip } from './Library.js';
+import { PaintPanel } from './Materials.js';
 import { moduleLabel, RULES, SLOT, slotOf } from './rules.js';
 import type { Loaded } from './scene.js';
 import { Thumb } from './Thumb.js';
@@ -24,6 +25,8 @@ interface Props {
   say: (text: string, bad?: boolean) => void;
   refresh: () => Promise<void>;
   onOpen: (id: string | null) => void;
+  materials: Entry[];
+  onFiles: (files: File[]) => void;
 }
 
 /** Module und Materialien des Bausatzes, dazu eine Zahl, die mit jeder nachgeladenen Textur steigt. */
@@ -37,7 +40,7 @@ function useKit(project: string, entry: Entry): [Loaded | null, number, string |
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, entry.id, entry.stamp]);
-  useEffect(() => onTextures((id) => id === entry.id && setVersion((v) => v + 1)), [entry.id]);
+  useEffect(() => onTextures(entry.id, () => setVersion((v) => v + 1)), [entry.id]);
   return [kit, version, problem];
 }
 
@@ -46,7 +49,7 @@ export function KitView(props: Props) {
 }
 
 /** Ein Modell, das ein echtes Haus ersetzt. Es kommt fertig aus Blender, einzustellen gibt es nichts. */
-function OwnHouse({ project, entry }: Props) {
+function OwnHouse({ project, entry, attempt, say, refresh, onOpen, materials, onFiles }: Props) {
   const [loaded, version, problem] = useKit(project, entry);
   const parts = useMemo(() => entryParts(entry), [entry.text]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = JSON.parse(entry.text) as OwnHouseText;
@@ -56,14 +59,20 @@ function OwnHouse({ project, entry }: Props) {
       <div className="stage"><Viewer kit={loaded} parts={parts} selected={null} frame="house" floor version={version} onPick={() => undefined} />{problem && <p className="over problem">{problem}</p>}</div>
       <aside className="panel">
         <section><h2>{nameOf(entry)} <StateChip entry={entry} /></h2>
-          <p className="muted">Eigenes Modell für das echte Haus <code>{text.building}</code>, {number(triangles)} Dreiecke. Ändern geht in der Blender-Datei, aus der es kommt.</p>
+          <p className="muted">Eigenes Modell für das echte Haus <code>{text.building}</code>, {number(triangles)} Dreiecke. Seine Form änderst du in der Blender-Datei, aus der es kommt.</p>
+          {entry.unreal !== 'same' && <button className="primary" onClick={() => void attempt(async () => { await backend.toUnreal(project, entry.id); await refresh(); })}>Materialien an Unreal übergeben</button>}
         </section>
+        <PaintPanel single loaded={loaded} module={null} uses={text.paint ?? []} materials={materials} disabled={false} onFiles={onFiles} onOpen={onOpen} onChange={(paint) => void attempt(async () => {
+          await backend.saveKit(project, entry.id, JSON.stringify({ paint }));
+          await refresh();
+          say('Gespeichert. Der offene Unreal-Editor übernimmt es nach ein paar Sekunden.');
+        })} />
       </aside>
     </div>
   );
 }
 
-function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
+function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, onFiles }: Props) {
   const builtin = entry.kind === 'builtin';
   const [kit, setKit] = useState<KitText>(() => parseKit(entry.text));
   const [house, setHouse] = useState<House>(() => sampleHouse(parseKit(entry.text)));
@@ -73,6 +82,9 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   const [count, setCount] = useState(8);
   const [module, setModule] = useState<string | null>(null);
   const [shelf, setShelf] = useState<'modules' | 'variants'>('modules');
+  // Ein neues Material soll zu sehen sein, nicht die blaue Markierung darüber
+  const [bare, setBare] = useState(false);
+  useEffect(() => setBare(false), [module]);
   const [busy, setBusy] = useState(false);
   const [loaded, version, problem] = useKit(project, entry);
 
@@ -164,7 +176,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   return (
     <div className="kit">
       <div className="stage">
-        <Viewer kit={loaded} parts={view.parts} selected={mode === 'module' ? null : module} frame={`${mode}|${mode === 'module' ? module : ''}|${mode === 'street' ? count : mode === 'house' ? [house.wide, built?.deep, house.floors, kit.width, kit.height] : ''}`} floor={mode !== 'module'} water={quay} version={version} onPick={(found) => { if (mode !== 'module') { setModule(found); if (found) setShelf('modules'); } }} />
+        <Viewer kit={loaded} parts={view.parts} selected={mode === 'module' || bare ? null : module} frame={`${mode}|${mode === 'module' ? module : ''}|${mode === 'street' ? count : mode === 'house' ? [house.wide, built?.deep, house.floors, kit.width, kit.height] : ''}`} floor={mode !== 'module'} water={quay} version={version} onPick={(found) => { if (mode !== 'module') { setModule(found); if (found) setShelf('modules'); } }} />
         <div className="over modes" role="group" aria-label="Ansicht">
           <button aria-pressed={mode === 'house'} onClick={() => setMode('house')}>{quay ? 'Am Ufer' : 'Ein Haus'}</button>
           {!quay && <button aria-pressed={mode === 'street'} onClick={() => setMode('street')}>Straße</button>}
@@ -219,6 +231,8 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
             {loaded?.modules.get(module) && <p className="muted">{loaded.modules.get(module)!.size.map((value) => value.toLocaleString('de-DE', { maximumFractionDigits: 2 })).join(' × ')} m · {number(loaded.modules.get(module)!.triangles)} Dreiecke</p>}
           </section>
         )}
+
+        <PaintPanel loaded={loaded} module={module} uses={kit.paint} materials={materials} disabled={builtin} onFiles={onFiles} onOpen={onOpen} onChange={(paint) => { setBare(true); change({ paint }); void flush().then(refresh); }} />
 
         <section>
           <h3>{mode === 'street' ? 'Straße' : what}</h3>

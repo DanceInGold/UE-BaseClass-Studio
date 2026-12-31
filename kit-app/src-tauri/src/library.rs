@@ -3,6 +3,8 @@
 //!   <projekt>/BuildingLibrary/<Bausatz>/   Arbeitsstand: kit.json, modules.bin, textures, variants.json
 //!   <projekt>/BuildingKits/<Bausatz>/      Übergabe an Unreal, liest kits.py von BcsLivingWorld
 //!
+//!   .../Materials/<Material>/              Eigene Materialien: material.json, textures. Alle Bausätze teilen sie sich (paint.py)
+//!
 //! Beide Ordner haben dieselben Dateien, wie sie blender/bcs_building_kit/export.py schreibt. Ein Bausatz, der nur in
 //! BuildingKits liegt, erscheint auch. Die erste Änderung kopiert ihn in die Bibliothek.
 
@@ -16,6 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const LIBRARY: &str = "BuildingLibrary";
 const UNREAL: &str = "BuildingKits";
 const HOUSES: &str = "Houses";
+const MATERIALS: &str = "Materials";
 const TRASH: &str = ".trash";
 const VARIANTS: &str = "variants.json";
 
@@ -82,26 +85,34 @@ fn is_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 80 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-fn split(id: &str) -> Result<(bool, &str), String> {
-    let (single, name) = match id.strip_prefix("Houses/") {
-        Some(name) => (true, name),
-        None => (false, id),
-    };
-    if is_name(name) && (single || !(name.eq_ignore_ascii_case(HOUSES) || name.eq_ignore_ascii_case("Templates"))) {
-        Ok((single, name))
+/// Unterordner ("" für Bausätze) und Name.
+fn split(id: &str) -> Result<(&'static str, &str), String> {
+    let (below, name) = [HOUSES, MATERIALS].into_iter().find_map(|below| Some((below, id.strip_prefix(below)?.strip_prefix('/')?))).unwrap_or(("", id));
+    let reserved = [HOUSES, MATERIALS, "Templates"].iter().any(|taken| name.eq_ignore_ascii_case(taken));
+    if is_name(name) && !(below.is_empty() && reserved) {
+        Ok((below, name))
     } else {
         Err(format!("Ungültiger Name: {}", id))
     }
 }
 
 fn folder(project: &str, place: &str, id: &str) -> Result<PathBuf, String> {
-    let (single, name) = split(id)?;
+    let (below, name) = split(id)?;
     let base = Path::new(project).join(place);
-    Ok(if single { base.join(HOUSES).join(name) } else { base.join(name) })
+    Ok(if below.is_empty() { base.join(name) } else { base.join(below).join(name) })
+}
+
+/// Art und die Datei, die zuletzt geschrieben wird.
+fn kind(id: &str) -> (&'static str, &'static str) {
+    match split(id) {
+        Ok((HOUSES, _)) => ("house", "house.json"),
+        Ok((MATERIALS, _)) => ("material", "material.json"),
+        _ => ("kit", "kit.json"),
+    }
 }
 
 fn marker(id: &str) -> &'static str {
-    if id.starts_with("Houses/") { "house.json" } else { "kit.json" }
+    kind(id).1
 }
 
 /// Wo ein Bausatz gerade liegt: der Arbeitsstand, sonst das, was Unreal hat.
@@ -112,7 +123,7 @@ fn find(project: &str, id: &str) -> Result<PathBuf, String> {
             return Ok(dir);
         }
     }
-    Err(format!("Den Bausatz {} gibt es nicht mehr.", id))
+    Err(format!("{} gibt es nicht mehr.", id))
 }
 
 fn problem(path: &Path) -> impl Fn(std::io::Error) -> String + '_ {
@@ -145,7 +156,10 @@ fn copy_kit(from: &Path, to: &Path, marker: &str, text: Option<&str>) -> Result<
     if textures.is_dir() {
         std::fs::remove_dir_all(&textures).map_err(problem(&textures))?;
     }
-    write_whole(&to.join("modules.bin"), &std::fs::read(from.join("modules.bin")).map_err(problem(from))?)?;
+    // Ein Material hat keine Module
+    if marker != "material.json" {
+        write_whole(&to.join("modules.bin"), &std::fs::read(from.join("modules.bin")).map_err(problem(from))?)?;
+    }
     if let Ok(files) = std::fs::read_dir(from.join("textures")) {
         for file in files.filter_map(|f| f.ok().map(|f| f.path())).filter(|p| p.is_file()) {
             std::fs::create_dir_all(&textures).map_err(problem(&textures))?;
@@ -179,13 +193,40 @@ fn same_text(a: &Value, b: &Value) -> bool {
     }
 }
 
+fn read_json(path: &Path) -> Option<Value> {
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+}
+
+/// Materialien, die ein Bausatz oder ein Haus trägt und die es gibt, als Kennung.
+fn worn(project: &str, text: &Value) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for name in text["paint"].as_array().into_iter().flatten().filter_map(|using| using["material"].as_str()).filter(|name| !name.is_empty()) {
+        let id = format!("{}/{}", MATERIALS, name);
+        if !found.contains(&id) && find(project, &id).is_ok() {
+            found.push(id);
+        }
+    }
+    found
+}
+
+/// Was Unreal von diesem Stand hat, ohne auf die getragenen Materialien zu sehen.
+fn unreal_state(project: &str, id: &str, dir: &Path, json: &Value, known: &Known) -> Result<&'static str, String> {
+    let sent = folder(project, UNREAL, id)?;
+    Ok(match read_json(&sent.join(marker(id))) {
+        None => "missing",
+        Some(_) if sent == dir => "same",
+        Some(there) if same_text(&there, json) && known.stamp(&sent) == known.stamp(dir) => "same",
+        Some(_) => "different",
+    })
+}
+
 fn list(project: &str, known: &Known) -> Result<Vec<Entry>, String> {
     if !Path::new(project).is_dir() {
         return Err(format!("Den Ordner {} gibt es nicht.", project));
     }
     let mut ids: Vec<String> = Vec::new();
     for place in [LIBRARY, UNREAL] {
-        for before in ["", "Houses/"] {
+        for before in ["", "Houses/", "Materials/"] {
             let dir = Path::new(project).join(place).join(before);
             for name in std::fs::read_dir(dir).into_iter().flatten().filter_map(|f| f.ok()).map(|f| f.file_name().to_string_lossy().to_string()) {
                 let id = format!("{}{}", before, name);
@@ -202,15 +243,17 @@ fn list(project: &str, known: &Known) -> Result<Vec<Entry>, String> {
         let Ok(dir) = find(project, &id) else { continue };
         let Ok(text) = std::fs::read_to_string(dir.join(marker(&id))) else { continue };
         let Ok(json) = serde_json::from_str::<Value>(&text) else { continue };
-        let stamp = known.stamp(&dir);
-        let sent = folder(project, UNREAL, &id)?;
-        let unreal = match std::fs::read_to_string(sent.join(marker(&id))).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) {
-            None => "missing",
-            Some(_) if sent == dir => "same",
-            Some(there) if same_text(&there, &json) && known.stamp(&sent) == stamp => "same",
-            Some(_) => "different",
-        };
-        found.push(Entry { kind: if id.starts_with("Houses/") { "house" } else { "kit" }, variants: read_variants(&dir), changed: millis(&dir.join(marker(&id))), id, text, unreal, stamp });
+        let mut unreal = unreal_state(project, &id, &dir, &json, known)?;
+        if unreal == "same" {
+            for material in worn(project, &json) {
+                let place = find(project, &material)?;
+                let text = read_json(&place.join(marker(&material))).unwrap_or(Value::Null);
+                if unreal_state(project, &material, &place, &text, known)? != "same" {
+                    unreal = "different";
+                }
+            }
+        }
+        found.push(Entry { kind: kind(&id).0, variants: read_variants(&dir), changed: millis(&dir.join(marker(&id))), stamp: known.stamp(&dir), id, text, unreal });
     }
     Ok(found)
 }
@@ -235,7 +278,11 @@ fn renamed(text: &str, name: &str) -> Result<String, String> {
 
 fn save_kit(project: &str, id: &str, text: &str) -> Result<(), String> {
     let new: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    let file = own(project, id)?.join(marker(id));
+    // Ein eigenes Haus kommt aus Blender direkt zu Unreal und hat keinen Arbeitsstand in der Bibliothek
+    let file = if kind(id).0 == "house" { find(project, id)? } else { own(project, id)? }.join(marker(id));
+    if file.starts_with(Path::new(project).join(UNREAL)) {
+        send_materials(project, &new)?;
+    }
     // Module und Materialien gehören Blender: Hat es gerade welche übergeben, dürfen die Regler sie nicht zurücksetzen
     let mut json: Value = std::fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null);
     let (Some(kept), Some(new)) = (json.as_object_mut(), new.as_object()) else { return Err("Kein Bausatz.".into()) };
@@ -244,7 +291,32 @@ fn save_kit(project: &str, id: &str, text: &str) -> Result<(), String> {
             kept.insert(key.clone(), value.clone());
         }
     }
+    // Ohne Materialien steht dort nichts, genau wie bei einem Bausatz aus Blender
+    if kept.get("paint").and_then(Value::as_array).is_some_and(|all| all.is_empty()) {
+        kept.remove("paint");
+    }
     write_whole(&file, serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?.as_bytes())
+}
+
+/// Übergibt die Materialien, die sich seit dem letzten Mal geändert haben.
+fn send_materials(project: &str, text: &Value) -> Result<(), String> {
+    let known = Known::default();
+    for id in worn(project, text) {
+        let from = find(project, &id)?;
+        let json = read_json(&from.join(marker(&id))).unwrap_or(Value::Null);
+        if unreal_state(project, &id, &from, &json, &known)? != "same" {
+            copy_kit(&from, &folder(project, UNREAL, &id)?, marker(&id), None)?;
+        }
+    }
+    Ok(())
+}
+
+fn to_unreal(project: &str, id: &str) -> Result<(), String> {
+    let from = if kind(id).0 == "house" { find(project, id)? } else { own(project, id)? };
+    // Zuerst die Materialien: Wenn der Editor den Bausatz sieht, sind sie schon da
+    send_materials(project, &read_json(&from.join(marker(id))).unwrap_or(Value::Null))?;
+    let to = folder(project, UNREAL, id)?;
+    if from == to { Ok(()) } else { copy_kit(&from, &to, marker(id), None) }
 }
 
 /// Aus Unreal kommt ein Bausatz nur mit weg, damit er nicht gleich wieder erscheint. Das Asset im Projekt bleibt.
@@ -325,8 +397,61 @@ pub fn library_remove(project: String, id: String) -> Result<(), String> {
 
 #[tauri::command(async)]
 pub fn library_to_unreal(project: String, id: String) -> Result<(), String> {
-    let from = own(&project, &id)?;
-    copy_kit(&from, &folder(&project, UNREAL, &id)?, marker(&id), None)
+    to_unreal(&project, &id)
+}
+
+/// Legt ein leeres Material an. Liefert seinen Namen, die Texturen kommen danach.
+#[tauri::command(async)]
+pub fn material_create(project: String, name: String, text: String) -> Result<String, String> {
+    split(&format!("{}/{}", MATERIALS, name))?;
+    let mut free = name.clone();
+    let mut number = 2;
+    while [LIBRARY, UNREAL].iter().any(|place| Path::new(&project).join(place).join(MATERIALS).join(&free).exists()) {
+        free = format!("{}_{}", name, number);
+        number += 1;
+    }
+    let id = format!("{}/{}", MATERIALS, free);
+    write_whole(&folder(&project, LIBRARY, &id)?.join(marker(&id)), text.as_bytes())?;
+    Ok(free)
+}
+
+#[tauri::command(async)]
+pub fn material_save(project: String, id: String, text: String) -> Result<(), String> {
+    if kind(&id).0 != "material" || !serde_json::from_str::<Value>(&text).is_ok_and(|json| json.is_object()) {
+        return Err("Kein Material.".into());
+    }
+    write_whole(&own(&project, &id)?.join(marker(&id)), text.as_bytes())
+}
+
+/// `%C3%BC` → `ü`: Kopfzeilen kennen nur ASCII, Ordner nicht.
+fn unescape(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut plain = Vec::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = if bytes[at] == b'%' { bytes.get(at + 1..at + 3).and_then(|two| u8::from_str_radix(std::str::from_utf8(two).ok()?, 16).ok()) } else { None };
+        plain.push(hex.unwrap_or(bytes[at]));
+        at += if hex.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8_lossy(&plain).to_string()
+}
+
+fn save_texture(project: &str, id: &str, name: &str, data: &[u8]) -> Result<(), String> {
+    if kind(id).0 != "material" || !name.strip_suffix(".png").is_some_and(is_name) {
+        return Err(format!("Ungültiger Name: {} {}", id, name));
+    }
+    if !data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("Das ist keine PNG-Datei.".into());
+    }
+    write_whole(&own(project, id)?.join("textures").join(name), data)
+}
+
+/// Das Bild kommt roh, als JSON wäre eine 4K-Textur viermal so groß. Wohin es gehört, steht in den Kopfzeilen.
+#[tauri::command(async)]
+pub fn material_texture(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else { return Err("Das Bild fehlt.".into()) };
+    let given = |name: &str| request.headers().get(name).and_then(|value| value.to_str().ok()).map(unescape).unwrap_or_default();
+    save_texture(&given("bcs-project"), &given("bcs-id"), &given("bcs-name"), data)
 }
 
 #[cfg(test)]
@@ -394,9 +519,56 @@ mod tests {
         let p = project("haus");
         put(&p, UNREAL, "Houses/HH_1", 1.0, b"a");
         assert_eq!(only(&p).kind, "house");
-        for id in ["../weg", "Houses/../x", "Houses", "", "a b", "Templates"] {
+        for id in ["../weg", "Houses/../x", "Houses", "", "a b", "Templates", "Materials", "Materials/", "Materials/../x"] {
             assert!(folder(&p, LIBRARY, id).is_err(), "{}", id);
         }
         std::fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn materialien_gehen_mit_dem_bausatz_an_unreal() {
+        let p = project("material ü");
+        put(&p, LIBRARY, "Speicher", 1.0, b"a");
+        assert_eq!(material_create(p.clone(), "Ziegel".into(), "{\"format\":1,\"tint\":\"#ffffff\"}".into()).unwrap(), "Ziegel");
+        assert_eq!(material_create(p.clone(), "Ziegel".into(), "{}".into()).unwrap(), "Ziegel_2");
+        let picture = b"\x89PNG\r\n\x1a\nrest";
+        save_texture(&p, "Materials/Ziegel", "color.png", picture).unwrap();
+        assert!(save_texture(&p, "Materials/Ziegel", "color.png", b"jpg").is_err());
+        assert!(save_texture(&p, "Materials/Ziegel", "../color.png", picture).is_err());
+        assert!(save_texture(&p, "Speicher", "color.png", picture).is_err());
+        save_kit(&p, "Speicher", "{\"paint\":[{\"module\":\"\",\"slot\":\"BCS_Surface:1\",\"material\":\"Ziegel\"},{\"module\":\"\",\"slot\":\"x\",\"material\":\"Weg\"}]}").unwrap();
+        let state = |id: &str| list(&p, &Known::default()).unwrap().into_iter().find(|entry| entry.id == id).unwrap().unreal;
+        to_unreal(&p, "Speicher").unwrap();
+        assert_eq!((state("Speicher"), state("Materials/Ziegel"), state("Materials/Ziegel_2")), ("same", "same", "missing"));
+        assert_eq!(std::fs::read(folder(&p, UNREAL, "Materials/Ziegel").unwrap().join("textures/color.png")).unwrap(), picture);
+        // Eine andere Farbe: Auch der Bausatz ist dann nicht mehr auf dem Stand
+        material_save(p.clone(), "Materials/Ziegel".into(), "{\"format\":1,\"tint\":\"#ff0000\"}".into()).unwrap();
+        assert_eq!((state("Speicher"), state("Materials/Ziegel")), ("different", "different"));
+        to_unreal(&p, "Materials/Ziegel").unwrap();
+        assert_eq!((state("Speicher"), state("Materials/Ziegel")), ("same", "same"));
+        // Ohne Materialien bleibt kein leeres Feld zurück
+        save_kit(&p, "Speicher", "{\"paint\":[]}").unwrap();
+        assert!(!list(&p, &Known::default()).unwrap().iter().any(|entry| entry.text.contains("paint")));
+        std::fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn ein_eigenes_haus_behaelt_seinen_platz() {
+        let p = project("hausmaterial");
+        put(&p, UNREAL, "Houses/HH_1", 1.0, b"a");
+        material_create(p.clone(), "Glas".into(), "{}".into()).unwrap();
+        save_kit(&p, "Houses/HH_1", "{\"paint\":[{\"module\":\"\",\"slot\":\"M_Glas\",\"material\":\"Glas\"}]}").unwrap();
+        assert!(!folder(&p, LIBRARY, "Houses/HH_1").unwrap().exists());
+        assert!(folder(&p, UNREAL, "Materials/Glas").unwrap().join("material.json").is_file());
+        assert!(list(&p, &Known::default()).unwrap().iter().all(|entry| entry.unreal == "same"));
+        material_save(p.clone(), "Materials/Glas".into(), "{\"tint\":\"#000000\"}".into()).unwrap();
+        to_unreal(&p, "Houses/HH_1").unwrap();
+        assert!(list(&p, &Known::default()).unwrap().iter().all(|entry| entry.unreal == "same"));
+        std::fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn umlaute_im_pfad() {
+        assert_eq!(unescape("C%3A%5CSpiele%5C%C3%BCbung 100%"), "C:\\Spiele\\übung 100%");
     }
 }

@@ -76,6 +76,14 @@ test('Regionen, Gebäudearten und Oberflächen heißen in Blender, im Spiel und 
   const module = readFileSync(join(python, 'materials.py'), 'utf8').match(/def module\(g\):[\s\S]*?\ndef /)[0];
   for (const name of ['Color', 'Roughness', 'Metallic', 'Emission']) assert.match(module, new RegExp(`mixed\\('${name}'`));
   assert.match(module, /sample\('NormalMap'/);
+  // Dasselbe für die Materialien aus dem Gebäude-Studio
+  const source = readFileSync(join(python, 'materials.py'), 'utf8');
+  const painted = source.match(/def painted\(g\):[\s\S]*?\ndef /)[0];
+  const paint = readFileSync(join(python, 'paint.py'), 'utf8');
+  for (const name of ['Tint', 'Size', 'ColorMap', 'NormalMap', 'OrmMap', 'UseColorMap', 'UseOrmMap']) assert.ok(painted.includes(`'${name}'`), name);
+  for (const [, name] of paint.matchAll(/_parameter_value\(made, '(\w+)',/g)) assert.ok(painted.includes(`'${name}'`), name);
+  for (const [, name] of paint.matchAll(/^ {4}'\w+': \('(\w+)', /gm)) assert.ok(painted.includes(`'${name}Map'`), name);
+  assert.match(source, /\('M_LW_Painted', painted\)/);
 });
 
 test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Übergabe und nie während Play', (t) => {

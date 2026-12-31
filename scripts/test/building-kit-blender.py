@@ -236,7 +236,7 @@ if builtin:
     expect(next(c for c in bpy.data.collections if c.bcs_kit.is_kit).name == 'Nordeuropa_2', 'opening the built-in parts again does not write over the changed ones')
 
 # The app opens a kit, both sides change something, and the kit goes back into its library
-from bcs_building_kit import studio  # noqa: E402
+from bcs_building_kit import export, studio  # noqa: E402
 import shutil  # noqa: E402
 
 shelf = os.path.join(project, studio.LIBRARY, own_kit)
@@ -266,7 +266,8 @@ wish = bpy.context.scene.bcs_preview
 expect(os.path.isfile(os.path.join(studio._folder, 'alive.json')) and studio.look() is None, 'a task is done once')
 expect((wish.wide, wish.deep, wish.floors, wish.seed, wish.kind) == (5, 3, 4, 9, 'Warehouse') and len(bpy.data.collections['BCS Vorschau'].objects) > 60, 'the house stands there as in the app')
 expect(bpy.context.view_layer.objects.active.bcs_module.slot == 'Window' and len(bpy.context.selected_objects) == 1, 'the chosen module is selected')
-in_library(share=0.25, towns=['Bremen'])
+paint = [{'module': '', 'slot': 'BCS_Surface:1', 'material': 'Fliese'}]
+in_library(share=0.25, towns=['Bremen'], paint=paint)
 collection.bcs_kit.floors_max = 7
 collection.bcs_kit.towns = 'Kiel'
 bpy.context.view_layer.objects.active.data.vertices[0].co.z += 0.001
@@ -274,6 +275,7 @@ before = open(os.path.join(shelf, 'modules.bin'), 'rb').read()
 expect(bpy.ops.bcs.to_studio(project=project) == {'FINISHED'}, 'the kit goes back to the app')
 text = in_library()
 expect((text['share'], text['floors'][1], text['towns']) == (0.25, 7, ['Kiel']), 'changes from both sides stay, the last word has Blender')
+expect(text['paint'] == paint, 'materials of the app stay on their parts')
 expect(abs(collection.bcs_kit.share - 0.25) < 1e-6 and open(os.path.join(shelf, 'modules.bin'), 'rb').read() != before, 'Blender knows the changes of the app, the app gets the new modules')
 expect(sorted(os.listdir(shelf)) == ['kit.json', 'modules.bin', 'textures'] and not os.path.exists(os.path.join(studio._folder, 'draft')), 'nothing half finished is left over')
 in_library(floors=[2, 9])
@@ -282,4 +284,8 @@ expect(ask(select=[]) == collection and collection.bcs_kit.floors_max == 9 and c
 collection.bcs_kit.flat = False
 bpy.ops.bcs.hand_over(project=project)
 expect(open(os.path.join(shelf, 'modules.bin'), 'rb').read() == open(os.path.join(kit_folder, 'modules.bin'), 'rb').read(), 'handed over directly, the app has the same state')
+expect(export.painted(os.path.join(kit_folder, 'kit.json')) == paint, 'and Unreal gets them as well')
+in_library(paint=[])
+bpy.ops.bcs.hand_over(project=project)
+expect('paint' not in json.load(open(os.path.join(kit_folder, 'kit.json'), encoding='utf-8')), 'what was taken away in the app is gone in Unreal')
 print('BCS_OK')
