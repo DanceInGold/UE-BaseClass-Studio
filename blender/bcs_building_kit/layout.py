@@ -162,6 +162,69 @@ def build(kit, house):
     return [piece for piece in found if piece[0]]
 
 
+STRUCTURES = [slot['id'] for slot in RULES['slots'] if slot.get('type') == 'structure']
+_HARBOUR = ('Quay', 'Pier', 'CraneBig', 'CraneSmall', 'Containers', 'Warehouse', 'Tank', 'Silo', 'Lamp', 'HarbourExtra')
+_BOATS = ('FishingBoat', 'Yacht', 'Junk', 'Buoy')
+
+
+def layout_structures(kit, wide, floors, seed):
+    """[(slot, x, y, z, quarter turns, pick)]: everything the kit has, a harbour the way TownPlanner.h puts it. wide: pieces of the quay,
+    floors: sections of a tower."""
+    out, side = [], 0.0
+
+    def put(slot, x, y, z, turn=0, pick=None):
+        if kit.has(slot):
+            out.append((slot, x, y, z, turn, hash01(len(out), seed, 23) if pick is None else pick))
+
+    if any(kit.has(slot) for slot in _HARBOUR):
+        # Without a quay there is nothing to stand on
+        top = 320.0 if kit.has('Quay') else 0.0
+        # New things take turns with the halls, so that each of them is to be seen. The game spreads them on its own
+        extras, usual = len(kit.modules['HarbourExtra']), 1 if kit.has('Warehouse') or kit.has('Silo') else 0
+        for index in range(wide):
+            y = index * 1200.0
+            for back in range(4):
+                put('Quay', -2600.0 * back, y, top)
+            if index % 6 == min(2, wide - 1):
+                put('CraneBig', 0.0, y, top)
+            elif index % 6 == 5 or index == 0:
+                put('CraneSmall', -60.0, y, top)
+            if index % 2 == 0:
+                put('Lamp', -140.0, y + 560.0, top, 2)
+            if index % 5 != 4:
+                put('Containers', -2350.0, y, top)
+            turn = (index // 4 + seed) % (extras + usual) if extras else 0
+            if (index % 4 == 1 or wide < 2) and turn < extras:
+                put('HarbourExtra', -4600.0, y + 300.0, top, 0, (turn + 0.5) / extras)
+            elif index % 4 == 1 or wide < 2:
+                put('Silo' if index % 8 == 5 and kit.has('Silo') or not kit.has('Warehouse') else 'Warehouse', -4600.0, y + 300.0, top)
+            if index % 4 == min(3, wide - 1):
+                put('Tank', -7600.0, y, top)
+        for index in range(3):
+            put('Pier', index * 600.0, (wide - 1) * 1200.0, top)
+        side = wide * 1200.0 + 2000.0
+    for slot in STRUCTURES:
+        if slot.startswith('Landmark') and kit.has(slot):
+            put(slot, 900.0, side, 0.0)
+            side += 3500.0
+    for slot in ('TowerGlass', 'TowerOffice', 'TowerFlats'):
+        if kit.has(slot) or kit.has(slot + 'Top'):
+            for index in range(floors if kit.has(slot) else 0):
+                put(slot, 0.0, side, index * 1400.0)
+            put(slot + 'Top', 0.0, side, floors * 1400.0 if kit.has(slot) else 0.0)
+            side += 4000.0
+    for slot in _BOATS:
+        if kit.has(slot):
+            put(slot, 0.0, side, 0.0)
+            side += 900.0
+    return out
+
+
+def build_structures(kit, wide, floors, seed):
+    """[(module, x, y, z, quarter turns)]"""
+    return [(pick_module(kit, slot, pick), x, y, z, turn) for slot, x, y, z, turn, pick in layout_structures(kit, wide, floors, seed)]
+
+
 def turned(x, y, turn):
     return x * _COS[turn] - y * _SIN[turn], x * _SIN[turn] + y * _COS[turn]
 

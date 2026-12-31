@@ -288,7 +288,7 @@ flowchart LR
 
 ### Eigene Gebäude-Module
 
-Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur andere Oberflächen: **[Eigene Texturen](texturen.md)**. Nur ein eingebautes Teil austauschen geht auch direkt:
+Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur andere Oberflächen: **[Eigene Texturen](texturen.md)**. Hafen, Kräne, Wahrzeichen, Hochhäuser und Boote: **[Gebäude-Studio](gebaeude-studio.md#hafen-und-bauwerke-bearbeiten)**. Nur ein eingebautes Teil austauschen geht auch direkt:
 
 | Schritt | Was zu tun ist |
 |---|---|

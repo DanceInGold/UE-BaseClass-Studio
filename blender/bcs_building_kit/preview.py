@@ -92,6 +92,13 @@ def build(context):
         shore = layout.sample_shore(kit.width, wish.wide or 6)
         _place_quay(target, layout.build_quay(kit, shore, seed), scene.objects_by_name(collection), start + kit.width * 3.0)
         return 1, 0, ''
+    if kit.type == 'structure':
+        pieces = layout.build_structures(kit, wish.wide or 8, wish.floors or 8, seed)
+        if not pieces:
+            return 0, 0, 'In diesem Bausatz ist noch kein Bauwerk'
+        reach = max(-layout.SLOT[scene.slot_of(piece[0])]['low'][0] - piece[1] for piece in pieces)
+        _place(target, pieces, scene.objects_by_name(collection), (start + reach, 0.0), 0.0)
+        return 1, 0, ''
     if wish.mode == 'HOUSE':
         depths = kit.depths()
         if not depths:

@@ -23,11 +23,40 @@
     { "id": "QuayWallB", "label": "Kaimauer, zweite Art", "group": "quay_wall", "type": "quay", "stand_in": "QuayWall", "text": "Mit Leiter, Nische oder Fender, steht seltener" },
     { "id": "QuayCorner", "label": "Mauerecke", "group": "quay_corner", "type": "quay", "text": "Auf jeder scharfen Ecke der Uferlinie" },
     { "id": "QuayDeck", "label": "Kaifläche", "group": "quay_deck", "type": "quay", "text": "Pflaster hinter der Mauer, in Reihen bis 16 m tief, verdeckt den Hang" },
-    { "id": "QuayTop", "label": "Kaiausstattung", "group": "quay_top", "type": "quay", "text": "Poller oder Lampe, auf jedem dritten Stück" }
+    { "id": "QuayTop", "label": "Kaiausstattung", "group": "quay_top", "type": "quay", "text": "Poller oder Lampe, auf jedem dritten Stück" },
+    { "id": "Quay", "label": "Kai am Hafen", "group": "structure", "type": "structure", "join": ["y", 1200], "low": [-2600, -600, -3000], "high": [28, 600, 56], "text": "Zwischen den Kränen und Lagerhallen. Kante bei X = 0, Oberkante bei Höhe 0, nach hinten 26 m" },
+    { "id": "Pier", "label": "Steg", "group": "structure", "type": "structure", "join": ["x", 600], "low": [0, -142, -900], "high": [600, 142, 95], "text": "Mehrere hintereinander, jedes Stück 6 m lang vom Land weg" },
+    { "id": "CraneBig", "label": "Großer Kran", "group": "structure", "type": "structure", "low": [-3600, -1310, 0], "high": [5366, 1310, 6360], "text": "In Häfen ab 120.000 Einwohnern, der Ausleger zeigt zum Wasser" },
+    { "id": "CraneSmall", "label": "Kleiner Kran", "group": "structure", "type": "structure", "low": [-781, -331, -4], "high": [1522, 331, 2918], "text": "In kleinen Häfen, der Ausleger zeigt zum Wasser" },
+    { "id": "Containers", "label": "Containerstapel", "group": "structure", "type": "structure", "low": [-744, -1230, 0], "high": [0, 1229, 1307], "text": "Auf dem Kai hinter den Kränen" },
+    { "id": "Warehouse", "label": "Lagerhalle", "group": "structure", "type": "structure", "low": [-1060, -1840, -200], "high": [1060, 1840, 1040], "text": "Hinter dem Kai, die Tore zeigen zum Wasser" },
+    { "id": "Tank", "label": "Tank", "group": "structure", "type": "structure", "low": [-915, -915, -200], "high": [970, 970, 1450], "text": "Hinter dem Kai großer Häfen" },
+    { "id": "Silo", "label": "Silo", "group": "structure", "type": "structure", "low": [-1240, -1651, -200], "high": [410, 2300, 4300], "text": "Hinter dem Kai, statt jeder fünften Lagerhalle" },
+    { "id": "Lamp", "label": "Laterne", "group": "structure", "type": "structure", "low": [-7, -14, -40], "high": [140, 14, 593], "text": "Auf dem Kai, an der Mole und am Ufer" },
+    { "id": "LandmarkNorth", "label": "Kirche, Nordeuropa", "group": "structure", "type": "structure", "low": [-2720, -600, -150], "high": [402, 600, 6300], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkBritish", "label": "Kirche, England", "group": "structure", "type": "structure", "low": [-2320, -510, -150], "high": [374, 510, 2660], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkMed", "label": "Kirche, Mittelmeer", "group": "structure", "type": "structure", "low": [-2320, -660, -150], "high": [52, 1132, 3150], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkNordic", "label": "Kirche, Skandinavien", "group": "structure", "type": "structure", "low": [-1520, -410, -150], "high": [234, 410, 2550], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkAsia", "label": "Pagode, Ostasien", "group": "structure", "type": "structure", "low": [-625, -625, -150], "high": [625, 625, 2715], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkOrient", "label": "Kuppelbau, Orient", "group": "structure", "type": "structure", "low": [-904, -1211, -150], "high": [925, 1211, 3420], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkTropic", "label": "Kirche, Tropen", "group": "structure", "type": "structure", "low": [-1520, -470, -150], "high": [140, 470, 1520], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "LandmarkAmerica", "label": "Kirche, Amerika", "group": "structure", "type": "structure", "low": [-1920, -520, -150], "high": [255, 520, 3300], "text": "Das Wahrzeichen der Orte dieser Region" },
+    { "id": "TowerGlass", "label": "Glashochhaus, Abschnitt", "group": "structure", "type": "structure", "join": ["z", 1400], "low": [-1255, -1255, 0], "high": [1255, 1255, 1400], "text": "Vier Stockwerke, wird bis zur Höhe des Hauses gestapelt" },
+    { "id": "TowerGlassTop", "label": "Glashochhaus, Dach", "group": "structure", "type": "structure", "low": [-1250, -1250, 0], "high": [1250, 1250, 1714], "text": "Oben auf dem letzten Abschnitt" },
+    { "id": "TowerOffice", "label": "Bürohochhaus, Abschnitt", "group": "structure", "type": "structure", "join": ["z", 1400], "low": [-1100, -1100, 0], "high": [1100, 1100, 1400], "text": "Vier Stockwerke, wird bis zur Höhe des Hauses gestapelt" },
+    { "id": "TowerOfficeTop", "label": "Bürohochhaus, Dach", "group": "structure", "type": "structure", "low": [-1100, -1100, 0], "high": [1100, 1100, 1714], "text": "Oben auf dem letzten Abschnitt" },
+    { "id": "TowerFlats", "label": "Wohnhochhaus, Abschnitt", "group": "structure", "type": "structure", "join": ["z", 1400], "low": [-1065, -1065, 0], "high": [1065, 1065, 1400], "text": "Vier Stockwerke, wird bis zur Höhe des Hauses gestapelt" },
+    { "id": "TowerFlatsTop", "label": "Wohnhochhaus, Dach", "group": "structure", "type": "structure", "low": [-950, -950, 0], "high": [950, 950, 1714], "text": "Oben auf dem letzten Abschnitt" },
+    { "id": "FishingBoat", "label": "Fischerboot", "group": "structure", "type": "structure", "low": [-700, -215, -130], "high": [763, 215, 835], "text": "Am Kai und an Stegen. Bug nach +X, Höhe 0 ist das Wasser" },
+    { "id": "Yacht", "label": "Segelboot", "group": "structure", "type": "structure", "low": [-550, -165, -260], "high": [600, 165, 1500], "text": "An Stegen. Bug nach +X, Höhe 0 ist das Wasser" },
+    { "id": "Junk", "label": "Dschunke", "group": "structure", "type": "structure", "low": [-950, -280, -150], "high": [1036, 280, 1650], "text": "In Ostasien statt des Fischerboots. Bug nach +X, Höhe 0 ist das Wasser" },
+    { "id": "Buoy", "label": "Boje", "group": "structure", "type": "structure", "low": [-125, -123, -80], "high": [125, 123, 384], "text": "Vor der Hafeneinfahrt. Höhe 0 ist das Wasser" },
+    { "id": "HarbourExtra", "label": "Neues am Kai", "group": "structure", "type": "structure", "extra": true, "low": [-1100, -1900, -200], "high": [1100, 1900, 1500], "text": "Alles, was es im Hafen noch nicht gibt. Kommt zu Hallen, Containern und Kränen dazu, das Spiel verteilt es zufällig. Vorderseite nach +X, Höhe 0 ist der Kai" }
   ],
   "types": [
     { "id": "house", "label": "Haus" },
-    { "id": "quay", "label": "Kaimauer" }
+    { "id": "quay", "label": "Kaimauer" },
+    { "id": "structure", "label": "Bauwerk" }
   ],
   "regions": [
     { "id": "North", "label": "Nordeuropa" },
@@ -71,6 +100,10 @@
     { "id": "white", "label": "Weiß gestrichen", "kind": 22, "color": [0.80, 0.80, 0.78] },
     { "id": "redwhite", "label": "Rot-weiße Ringe", "kind": 23, "color": [0.55, 0.04, 0.03] },
     { "id": "dome", "label": "Kupfer, grün", "kind": 24, "color": [0.20, 0.42, 0.34] },
+    { "id": "curtain", "label": "Glasfassade, nachts beleuchtet", "kind": 15, "color": [0.04, 0.07, 0.09] },
+    { "id": "steel", "label": "Kranstahl, lackiert", "kind": 16, "color": [0.30, 0.25, 0.17] },
+    { "id": "container", "label": "Containerblech, bunt", "kind": 17, "color": [0.30, 0.12, 0.08] },
+    { "id": "hull", "label": "Bootsrumpf", "kind": 25, "color": [0.05, 0.10, 0.18] },
     { "id": "mixed", "label": "Backstein oder Putz, je Haus", "kind": 26, "color": [0.48, 0.30, 0.22] }
   ],
   "limits": {

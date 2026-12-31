@@ -55,7 +55,8 @@ pub fn run() {
             library::library_create,
             library::library_remove,
             library::library_to_unreal,
-            blender::blender_open
+            blender::blender_open,
+            blender::blender_open_house
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Start des Gebäude-Studios");
