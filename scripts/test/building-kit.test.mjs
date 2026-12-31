@@ -9,9 +9,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { STYLE_WALL } from '../living-world/buildings.mjs';
+import { buildings, STYLE_WALL } from '../living-world/buildings.mjs';
+import { harbor } from '../living-world/harbor.mjs';
 import { KIND } from '../living-world/mesh.mjs';
 import { builtinKits } from '../lib/builtin-kits.mjs';
+import { knownHouses } from '../lib/known-houses.mjs';
 import { addonEntries, blenderPlaces, newestFirst } from '../lib/blender.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -97,13 +99,54 @@ test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Üb
   assert.match(stdout, /BCS_OK/, stderr);
   // Von fern zeigt ein Haus die Oberfläche, die nah die größte Fläche hat
   for (const { path, content } of builtinKits()) {
-    // Eine Kaimauer sieht von fern niemand als Haus
-    if (!path.endsWith('.bin') || path.includes('/Quay/')) continue;
     const region = path.split('/')[1];
+    // Kaimauer, Kräne oder Wahrzeichen sieht von fern niemand als Haus
+    if (!path.endsWith('.bin') || !(region in STYLE_WALL)) continue;
     writeFileSync(join(work, 'surface.bin'), content);
     const found = spawnSync(python3, [join(here, 'building-kit-import.py'), python, join(work, 'surface.bin'), 'surface'], { encoding: 'utf8' });
     assert.equal(Number(found.stdout.split(' ')[0]), STYLE_WALL[region], `${region} ${found.stdout} ${found.stderr}`);
     assert.ok([KIND.tile, KIND.slate, KIND.glazed, KIND.metal, KIND.flat, KIND.concrete].includes(Number(found.stdout.split(' ')[1])), `${region}: Dach ${found.stdout}`);
+  }
+});
+
+test('Jedes Bauwerk, das das Spiel aufstellt, lässt sich im Gebäude-Studio öffnen und ersetzen', () => {
+  const slots = rules.slots.filter((slot) => slot.type === 'structure');
+  const slotOf = (model) => model.replace(/^SM_LW_/, '').replace(/^Containers_.*/, 'Containers').replace(/^Landmark_/, 'Landmark');
+  const shapes = new Map();
+  for (const { name, mesh } of [...buildings(), ...harbor()]) if (slots.some(({ id }) => id === slotOf(name))) shapes.set(name, mesh.bounds());
+  // Die Größen in rules.json sind die der eingebauten Modelle
+  // Neues ersetzt nichts Eingebautes und hat deshalb auch kein Vorbild
+  const replaced = slots.filter(({ extra }) => !extra);
+  assert.deepEqual(slots.filter(({ extra }) => extra).map(({ id }) => id), ['HarbourExtra']);
+  for (const { id, low, high } of replaced) {
+    const own = [...shapes].filter(([name]) => slotOf(name) === id).map(([, box]) => box);
+    assert.ok(own.length, id);
+    const wide = [0, 1, 2].map((axis) => [Math.min(...own.map((box) => box.lo[axis])), Math.max(...own.map((box) => box.hi[axis]))]);
+    wide.forEach(([from, to], axis) => assert.ok(Math.abs(from - low[axis]) < 2 && Math.abs(to - high[axis]) < 2, `${id}: ${wide}`));
+  }
+  // Alles aus harbor.mjs und jedes Wahrzeichen und Hochhaus hat einen Platz. Das Windrad stellt das Spiel nirgends auf
+  const known = new Set(replaced.map(({ id }) => id));
+  for (const { name } of [...harbor(), ...buildings().filter(({ name }) => /^SM_LW_(Landmark|Tower)/.test(name))]) assert.ok(known.has(slotOf(name)) || name.includes('Turbine'), `${name} fehlt im Gebäude-Studio`);
+  const planner = readFileSync(join(runtime, 'TownPlanner.h'), 'utf8');
+  assert.ok(!planner.includes('Turbine'), 'Das Windrad steht jetzt im Spiel und braucht einen Platz im Gebäude-Studio');
+  const kits = builtinKits().filter(({ path }) => path.endsWith('.json')).map(({ content }) => JSON.parse(content));
+  const shown = new Set(kits.filter((kit) => kit.type === 'structure').flatMap((kit) => kit.modules.map((module) => module.split('_')[0])));
+  assert.deepEqual([...known].filter((id) => !shown.has(id)), []);
+});
+
+test('Bekannte echte Gebäude: Lage, Vorlage und Rohbau stimmen mit der Karte überein', () => {
+  const cities = join(plugin, 'Resources', 'cities');
+  const list = JSON.parse(readFileSync(join(cities, 'hamburg.json'), 'utf8'));
+  const files = knownHouses(list, readFileSync(join(cities, 'hamburg.bcscity')));
+  assert.equal(files.length, list.houses.length * 3);
+  for (const [id, latitude, longitude, name] of list.houses) {
+    const read = (file) => files.find(({ path }) => path === `Houses/${id}/${file}`).content;
+    const [house, template] = [JSON.parse(read('house.json')), JSON.parse(read('template.json'))];
+    assert.deepEqual([house.building, house.name, template.name, house.yaw], [id, name, name, template.yaw]);
+    assert.ok(Math.abs(template.latitude - latitude) < 2e-6 && Math.abs(template.longitude - longitude) < 2e-6, name);
+    assert.ok(template.walls.length > 3 && template.roof.length > 1, name);
+    for (const index of [...template.walls.flatMap((wall) => wall.top), ...template.roof.flat()]) assert.ok(index < template.points.length, name);
+    assert.ok(read('modules.bin').length > 1000, name);
   }
 });
 
@@ -155,6 +198,9 @@ test('In echtem Blender: Beispiel, Prüfung, Übergabe und alle Bausätze des Sp
     mkdirSync(dirname(join(work, path)), { recursive: true });
     writeFileSync(join(work, path), content);
   }
-  const { stdout, stderr } = spawnSync(withBlender, [join(here, 'building-kit-blender.py'), join(work, 'blender')], { encoding: 'utf8', env: { ...process.env, BCS_BUILTIN: join(work, 'builtin') } });
+  const cities = join(plugin, 'Resources', 'cities');
+  const houses = knownHouses(JSON.parse(readFileSync(join(cities, 'hamburg.json'), 'utf8')), readFileSync(join(cities, 'hamburg.bcscity')));
+  writeFileSync(join(work, 'template.json'), houses.find(({ path }) => path.endsWith('/template.json')).content);
+  const { stdout, stderr } = spawnSync(withBlender, [join(here, 'building-kit-blender.py'), join(work, 'blender')], { encoding: 'utf8', env: { ...process.env, BCS_BUILTIN: join(work, 'builtin'), BCS_TEMPLATE: join(work, 'template.json') } });
   assert.match(stdout, /BCS_OK/, stdout + stderr);
 });

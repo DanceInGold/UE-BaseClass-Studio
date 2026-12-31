@@ -167,6 +167,17 @@ def surface_material(surface):
     return material
 
 
+def box_object(name, low, high, surface='concrete'):
+    """A plain box in cm to begin with."""
+    builder = Builder()
+    builder.box(surface, low, high)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(builder.points, [], builder.faces)
+    mesh.materials.append(surface_material(surface))
+    mesh.update()
+    return bpy.data.objects.new(name, mesh)
+
+
 def make(context):
     """Puts the example into the file, its modules in a row. Returns the collection."""
     collection = bpy.data.collections.new('Speicher_Beispiel')

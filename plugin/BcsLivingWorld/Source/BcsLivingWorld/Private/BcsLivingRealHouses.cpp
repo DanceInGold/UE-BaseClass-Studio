@@ -707,12 +707,7 @@ void UBcsLivingTowns::StepCityTile(FBcsCityTile& Tile)
 	// The background keeps alive what it reads
 	const TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses = Tile.Houses;
 	const TSharedPtr<BcsLiving::FGroundGrid> Ground = Tile.Grid;
-	Tile.Work = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]()
-	{
-		// Input only points to the ground, this keeps it alive until the plan is done
-		static_cast<void>(Ground);
-		return BcsLivingCityParts::MakePlan(*Input, Houses);
-	});
+	Tile.Work = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]() { static_cast<void>(Ground); return BcsLivingCityParts::MakePlan(*Input, Houses); });
 	Tile.Stage = FBcsCityTile::EStage::Plan;
 }
 
@@ -811,12 +806,7 @@ void UBcsLivingTowns::StepCityDetail(FBcsCityTile& Tile, bool bWanted)
 		Input->bDetail = true;
 		const TSharedPtr<std::vector<BcsLiving::FRealHouse>> Houses = Tile.Houses;
 		const TSharedPtr<BcsLiving::FGroundGrid> Ground = Tile.Grid;
-		Tile.DetailWork = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]()
-		{
-			// Input only points to the ground, this keeps it alive until the plan is done
-			static_cast<void>(Ground);
-			return BcsLivingCityParts::MakePlan(*Input, Houses);
-		});
+		Tile.DetailWork = Async(EAsyncExecution::ThreadPool, [Input, Houses, Ground]() { static_cast<void>(Ground); return BcsLivingCityParts::MakePlan(*Input, Houses); });
 		Tile.Detail = FBcsCityTile::EDetail::Plan;
 		return;
 	}
