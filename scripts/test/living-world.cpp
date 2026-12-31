@@ -567,6 +567,79 @@ int main(int ArgumentCount, char** Arguments)
 		}, Population, "Bucht hinter einem Riegel");
 	}
 
+	// Der Kai ist gerade, das Ufer nicht: Er endet, wo es wegbiegt, und ragt nicht ins offene Wasser
+	const std::vector<std::pair<const char*, std::function<double(double, double)>>> Bends = {
+		{ "Kai am geraden Ufer", [](double X, double) { return -X; } },
+		{ "Kai an einer Halbinsel", [](double X, double Y) { return 40000.0 - std::hypot(X + 40000.0, Y); } },
+		{ "Kai in einer Bucht", [](double X, double Y) { return std::hypot(X - 20000.0, Y) - 20000.0; } },
+		{ "Kai in einer weiten Bucht", [](double X, double Y) { return std::hypot(X - 60000.0, Y) - 60000.0; } },
+		{ "Kai an welligem Ufer", [](double X, double Y) { return -(X - 3000.0 * std::sin(Y / 6000.0)) * 0.8; } },
+		{ "Kai an langen Wellen", [](double X, double Y) { return -(X - 9000.0 * std::sin(Y / 15000.0)) * 0.75; } } };
+	for (const auto& [Name, Shore] : Bends)
+	{
+		for (const double Population : { 20000.0, 200000.0, 1500000.0 })
+		{
+			FTownInput In;
+			In.Population = Population;
+			In.bPort = true;
+			In.Seed = 4;
+			FGroundGrid Ground;
+			const double Radius = TownExtent(Population) * 1.05 + 24000.0;
+			Ground.Reset(0.0, 0.0, Radius, Limit(Radius / 130.0, 1000.0, 1700.0));
+			for (int Cell = 0; Cell < Ground.CountX * Ground.CountY; ++Cell)
+			{
+				const double D = Limit(Shore(Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step), -60000.0, 60000.0);
+				Ground.Height[static_cast<size_t>(Cell)] = static_cast<float>(D < 0.0 ? D * 0.035 : std::fmin(260.0, D * 0.09));
+				Ground.Shore[static_cast<size_t>(Cell)] = static_cast<float>(D);
+			}
+			const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+			int Quays = 0;
+			double Farthest = 0.0;
+			for (const FPart& Part : Plan.Parts)
+			{
+				if (Plan.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+				{
+					++Quays;
+					Farthest = std::max(Farthest, -Shore(Part.X, Part.Y));
+				}
+			}
+			Check(Quays >= 12, Name, Quays);
+			Check(Farthest < 3700.0, Name, Farthest);
+		}
+	}
+
+	// Liegt das nächste Ufer an einer schmalen Sandbank, zieht der Ort mit Hafen ans Festland (gesehen bei Cuxhaven)
+	for (const auto& [HalfWidth, Population] : std::vector<std::pair<double, double>>{ { 2500.0, 20000.0 }, { 2500.0, 200000.0 }, { 4000.0, 20000.0 }, { 4000.0, 200000.0 } })
+	{
+		const double Half = HalfWidth;
+		const auto Shore = [Half](double X, double Y) { return std::fmax(-X - 40000.0, std::fmin(Half - std::fabs(Y), -X)); };
+		FTownInput In;
+		In.Population = Population;
+		In.bPort = true;
+		In.Seed = 4;
+		FGroundGrid Ground;
+		const double Radius = TownExtent(In.Population) * 1.05 + 24000.0;
+		Ground.Reset(0.0, 0.0, Radius, Limit(Radius / 130.0, 1000.0, 1700.0));
+		for (int Cell = 0; Cell < Ground.CountX * Ground.CountY; ++Cell)
+		{
+			const double D = Limit(Shore(Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step), -60000.0, 60000.0);
+			Ground.Height[static_cast<size_t>(Cell)] = static_cast<float>(D < 0.0 ? D * 0.035 : std::fmin(260.0, D * 0.09));
+			Ground.Shore[static_cast<size_t>(Cell)] = static_cast<float>(D);
+		}
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		int Quays = 0, OnSpit = 0;
+		for (const FPart& Part : Plan.Parts)
+		{
+			if (Plan.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+			{
+				++Quays;
+				OnSpit += Part.X > -30000.0f ? 1 : 0;
+			}
+		}
+		Check(Quays >= 40, "Kai am Festland statt auf der Sandbank", Quays);
+		Check(OnSpit == 0, "Kein Kai auf der Sandbank", OnSpit);
+	}
+
 	// Freigehaltene Fläche, z. B. für eine Basis: Dort steht nichts, daneben schon noch
 	FTownInput Kept;
 	Kept.Population = 30000.0;
