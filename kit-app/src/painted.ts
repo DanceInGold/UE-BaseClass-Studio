@@ -35,12 +35,56 @@ function drop(material: THREE.MeshStandardMaterial) {
 
 const colorUp = (material: THREE.MeshStandardMaterial, text: MaterialText) => material.color.set(text.tint).multiplyScalar(text.brightness);
 
+/** Oberflächen in Metern bekommen ihre Lage aus dem Haus statt aus dem Modul, sonst beginnt das Muster an jedem Modul neu. Achsen wie in painted_uv.hlsl. */
+export const PLACE_GLSL = /* glsl */ `
+#include <uv_vertex>
+#if defined(USE_INSTANCING) && defined(USE_MAPS_IN_METRES)
+if (aInfo.x > 0.5) {
+  mat3 pTurn = mat3(instanceMatrix);
+  vec3 pPlace = (instanceMatrix * vec4(position, 1.0)).xyz;
+  vec3 pNormal = normalize(pTurn * (normal / vec3(dot(pTurn[0], pTurn[0]), dot(pTurn[1], pTurn[1]), dot(pTurn[2], pTurn[2]))));
+  // Achsen des Spiels: X aus der Front, Y nach rechts, Z nach oben
+  vec3 pWorld = vec3(pPlace.z, -pPlace.x, pPlace.y), pN = vec3(pNormal.z, -pNormal.x, pNormal.y);
+  vec3 pAlong = abs(pN.z) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 0.0, 1.0), pN));
+  vec2 pUv = -vec2(dot(pWorld, pAlong), dot(pWorld, cross(pN, pAlong))) / pSize;
+  #ifdef USE_MAP
+    vMapUv = pUv;
+  #endif
+  #ifdef USE_NORMALMAP
+    vNormalMapUv = pUv;
+  #endif
+  #ifdef USE_AOMAP
+    vAoMapUv = pUv;
+  #endif
+  #ifdef USE_ROUGHNESSMAP
+    vRoughnessMapUv = pUv;
+  #endif
+  #ifdef USE_METALNESSMAP
+    vMetalnessMapUv = pUv;
+  #endif
+}
+#endif`;
+
+function throughout(material: THREE.MeshStandardMaterial, size: number) {
+  material.defines = { ...material.defines, USE_MAPS_IN_METRES: '' };
+  material.userData.size = { value: size };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.pSize = material.userData.size as { value: number };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo;\nuniform float pSize;').replace('#include <uv_vertex>', PLACE_GLSL);
+  };
+  material.customProgramCacheKey = () => 'bcs-painted';
+}
+
 function materialOf(name: string): THREE.MeshStandardMaterial {
   const { project, entry, text } = shelf.get(name)!;
   const known = made.get(name);
-  if (known?.stamp === entry.stamp) return known.material;
+  if (known?.stamp === entry.stamp) {
+    (known.material.userData.size as { value: number }).value = text.size;
+    return known.material;
+  }
   const material = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
   colorUp(material, text);
+  throughout(material, text.size);
   made.set(name, { stamp: entry.stamp, material });
   if (known) setTimeout(() => drop(known.material), 5000);
   const load = async (file: string | undefined, color: boolean) => (file ? picture(await backend.texture(project, entry.id, file), color) : null);

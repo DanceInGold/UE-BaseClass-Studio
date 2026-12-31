@@ -313,9 +313,11 @@ def module(g):
 
 def painted(g):
     """Materials from the app Gebäude-Studio: three pictures the way Substance Painter exports them for Unreal. paint.py makes an instance for each."""
-    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True)
+    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False)
     samplers = unreal.MaterialSamplerType
-    made = g.custom(['painted_uv'], _model_inputs(g) + [('Size', g.scalar('Size', 2.0))], 2, [('Shade', 1)], helpers=False)
+    normal = g.simple('VertexNormalWS', 3)
+    made = g.custom(['painted_uv'], _model_inputs(g) + [('Data', g.data(3, True)), ('VertexNormal', normal), ('World', g.repeating(100000.0)), ('Size', g.scalar('Size', 2.0))],
+                    2, [('Shade', 1), ('Across', 3), ('Down', 3), ('OnWorld', 1)], helpers=False)
 
     def sample(name, asset, sampler):
         node = g.node('TextureSampleParameter2D', parameter_name=name)
@@ -341,7 +343,9 @@ def painted(g):
     g.out(g.times(or_else(constant(1.0), Pin(orm, 'R', 1), 'UseOrmMap'), made['Shade']), 'MP_AMBIENT_OCCLUSION')
     g.out(or_else(constant(0.8), Pin(orm, 'G', 1), 'UseOrmMap'), 'MP_ROUGHNESS')
     g.out(or_else(constant(0.0), Pin(orm, 'B', 1), 'UseOrmMap'), 'MP_METALLIC')
-    g.out(Pin(sample('NormalMap', '/Engine/EngineMaterials/DefaultNormal', samplers.SAMPLERTYPE_NORMAL), 'RGB', 3), 'MP_NORMAL')
+    lean = Pin(sample('NormalMap', '/Engine/EngineMaterials/DefaultNormal', samplers.SAMPLERTYPE_NORMAL), 'RGB', 3)
+    turned = g.custom(['painted_normal'], [('Lean', lean), ('VertexNormal', normal), ('Across', made['Across']), ('Down', made['Down']), ('OnWorld', made['OnWorld'])], 3, helpers=False)
+    g.out(turned[''], 'MP_NORMAL')
 
 
 def foliage(g):

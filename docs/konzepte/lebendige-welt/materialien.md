@@ -55,7 +55,7 @@ Vorlage *Unreal Engine (Packed)* in Substance Painter, als PNG.
 
 | Oberfläche am Modul | Was das Material benutzt |
 |---|---|
-| Oberfläche des Spiels | Kacheln in Metern. Das Bild muss kachelbar sein |
+| Oberfläche des Spiels | Kacheln in Metern. Das Muster läuft über alle Module durch, nur bei Booten beginnt es an jedem Modul neu. Das Bild muss kachelbar sein |
 | Eigenes Material aus Blender | Die UVs des Modells, genau wie in Substance Painter |
 
 Mit eigenem Material leuchten Fenster nachts nicht mehr, und Nässe und Schnee fehlen dort.
