@@ -265,14 +265,25 @@ void ABcsLivingWorldActor::BuildMole(FName Zone, FBcsBuiltZone& Built, const FVe
 		Quays.Add(FTransform(FRotator(0.0, Yaw, 0.0), ToSea * (Pieces * Piece) + Right * (Side * HalfWidth) + FVector(0.0, 0.0, Top - 2.0), FVector(Narrow, Wide, 1.0)));
 	}
 	const FVector Corner(Shore.X, Shore.Y, SeaLevel);
-	const auto Add = [this, &Built, Material, &Corner](const TCHAR* Name, const TArray<FTransform>& Transforms)
+	TownSystem->GetBuildingKits();
+	const int32 Style = static_cast<int32>(BcsLivingZoneParts::StyleOf(Biome));
+	const FString Place = GetZoneName(Zone);
+	const auto Add = [this, &Built, Material, &Corner, Style, &Place](const TCHAR* Name, const TArray<FTransform>& Transforms)
 	{
-		TArray<float> Data;
-		Data.Init(0.5f, Transforms.Num() * 3);
-		if (UInstancedStaticMeshComponent* Mesh = AddInstances(Name, Material, Corner, Transforms, &Data, 3))
+		for (const TPair<UStaticMesh*, TArray<int32>>& Group : TownSystem->SplitStructures(Name, Style, Place, Transforms))
 		{
-			Mesh->RegisterComponent();
-			Built.Meshes.Add(Mesh);
+			TArray<FTransform> Some;
+			for (const int32 Index : Group.Value)
+			{
+				Some.Add(Transforms[Index]);
+			}
+			TArray<float> Data;
+			Data.Init(0.5f, Some.Num() * 3);
+			if (UInstancedStaticMeshComponent* Mesh = AddInstances(Name, Material, Corner, Some, &Data, 3, nullptr, Group.Key))
+			{
+				Mesh->RegisterComponent();
+				Built.Meshes.Add(Mesh);
+			}
 		}
 	};
 	Add(TEXT("SM_LW_Quay"), Quays);

@@ -40,6 +40,10 @@ def active_collection(context):
     return chosen if chosen in kits else kits[0] if kits else None
 
 
+def slot_of(name):
+    return name.split('_')[0]
+
+
 def clean_name(name):
     """Letters, digits and _, because Unreal and the game name files after it."""
     # Next to the kits lie the folders of houses.py

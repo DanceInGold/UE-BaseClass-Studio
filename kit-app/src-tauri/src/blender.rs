@@ -114,21 +114,33 @@ fn is_alive(file: &Path) -> bool {
 
 #[tauri::command(async)]
 pub fn blender_open(app: tauri::AppHandle, project: String, id: String, select: Vec<String>, house: House, blender: Option<String>) -> Result<String, String> {
-    let kit = library::own(&project, &id)?;
-    let folder = kit.parent().map(|dir| dir.join(".blender")).unwrap_or_default();
-    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let file = folder.join("open.json");
+    library::own(&project, &id)?;
     let task = json!({
         "project": project, "kit": id, "select": select,
         "house": { "wide": house.wide, "deep": house.deep, "floors": house.floors, "kind": house.kind, "seed": house.seed },
     });
+    hand_task(&app, &project, blender, task, "In die App übernehmen")
+}
+
+/// Ein bekanntes echtes Gebäude: Blender bekommt seine Form als Vorlage und als Rohbau.
+#[tauri::command(async)]
+pub fn blender_open_house(app: tauri::AppHandle, project: String, id: String, template: String, blender: Option<String>) -> Result<String, String> {
+    library::put_template(&project, &id, &template)?;
+    hand_task(&app, &project, blender, json!({ "project": project, "building": id }), "Haus ans Spiel übergeben")
+}
+
+/// Legt den Auftrag hin und startet Blender, wenn keines offen ist. `button`: womit es dort fertig ist.
+fn hand_task(app: &tauri::AppHandle, project: &str, blender: Option<String>, task: serde_json::Value, button: &str) -> Result<String, String> {
+    let folder = Path::new(project).join(library::LIBRARY).join(".blender");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let file = folder.join("open.json");
     let write = || {
         let part = folder.join("open.json.part");
         std::fs::write(&part, task.to_string()).and_then(|_| std::fs::rename(&part, &file)).map_err(|e| format!("{}: {}", file.display(), e))
     };
     if is_alive(&folder.join("alive.json")) {
         write()?;
-        return Ok("Blender ist schon offen und holt sich den Bausatz.".into());
+        return Ok("Blender ist schon offen und holt sich den Auftrag.".into());
     }
     let blender = find_blender(blender.as_deref())?;
     install(&blender, &app.path().app_data_dir().map_err(|e| e.to_string())?)?;
@@ -143,7 +155,7 @@ pub fn blender_open(app: tauri::AppHandle, project: String, id: String, select: 
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| format!("Blender lässt sich nicht starten: {}", e))?;
-    Ok("Blender startet. Drücke dort „In die App übernehmen“, wenn du fertig bist.".into())
+    Ok(format!("Blender startet. Drücke dort „{}“, wenn du fertig bist.", button))
 }
 
 #[cfg(test)]

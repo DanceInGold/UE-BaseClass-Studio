@@ -38,13 +38,42 @@ enum class ESlot : int
 	QuayCorner,
 	QuayDeck,
 	QuayTop,
+	// Whole structures of the map, each one stands in for the built-in model of the same name
+	Quay,
+	Pier,
+	CraneBig,
+	CraneSmall,
+	Containers,
+	Warehouse,
+	Tank,
+	Silo,
+	Lamp,
+	LandmarkNorth,
+	LandmarkBritish,
+	LandmarkMed,
+	LandmarkNordic,
+	LandmarkAsia,
+	LandmarkOrient,
+	LandmarkTropic,
+	LandmarkAmerica,
+	TowerGlass,
+	TowerGlassTop,
+	TowerOffice,
+	TowerOfficeTop,
+	TowerFlats,
+	TowerFlatsTop,
+	FishingBoat,
+	Yacht,
+	Junk,
+	Buoy,
 	Count
 };
 constexpr int SlotCount = static_cast<int>(ESlot::Count);
 
 inline const char* SlotName(ESlot Slot)
 {
-	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "Flat", "Edge", "Top", "QuayWall", "QuayWallB", "QuayCorner", "QuayDeck", "QuayTop" };
+	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "Flat", "Edge", "Top", "QuayWall", "QuayWallB", "QuayCorner", "QuayDeck", "QuayTop",
+		"Quay", "Pier", "CraneBig", "CraneSmall", "Containers", "Warehouse", "Tank", "Silo", "Lamp", "LandmarkNorth", "LandmarkBritish", "LandmarkMed", "LandmarkNordic", "LandmarkAsia", "LandmarkOrient", "LandmarkTropic", "LandmarkAmerica", "TowerGlass", "TowerGlassTop", "TowerOffice", "TowerOfficeTop", "TowerFlats", "TowerFlatsTop", "FishingBoat", "Yacht", "Junk", "Buoy" };
 	return Names[std::clamp(static_cast<int>(Slot), 0, SlotCount - 1)];
 }
 
@@ -225,6 +254,69 @@ inline std::string PickModule(const FKitRules& Kit, ESlot Slot, double Pick)
 	}
 	const std::vector<std::string>& List = Kit.Modules[static_cast<size_t>(Slot)];
 	return List.empty() ? std::string() : List[std::min(static_cast<size_t>(Pick * static_cast<double>(List.size())), List.size() - 1)];
+}
+
+inline bool IsStructure(ESlot Slot)
+{
+	return Slot >= ESlot::Quay && Slot < ESlot::Count;
+}
+
+/** Cranes, landmarks, boats and so on instead of modules for houses. What it does not have stays built-in. */
+inline bool IsStructureKit(const FKitRules& Kit)
+{
+	for (int Slot = static_cast<int>(ESlot::Quay); Slot < SlotCount; ++Slot)
+	{
+		if (Kit.Has(static_cast<ESlot>(Slot)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/** The slot that replaces a built-in model, e.g. SM_LW_Containers_B or SM_LW_Landmark_North. Count: no structure. */
+inline ESlot StructureSlot(const std::string& Model)
+{
+	const std::string Prefix = "SM_LW_", Stacks = "Containers_", Landmark = "Landmark_";
+	std::string Name = Model.rfind(Prefix, 0) == 0 ? Model.substr(Prefix.size()) : Model;
+	if (Name.rfind(Stacks, 0) == 0)
+	{
+		Name = "Containers";
+	}
+	else if (Name.rfind(Landmark, 0) == 0)
+	{
+		Name = "Landmark" + Name.substr(Landmark.size());
+	}
+	for (int Slot = static_cast<int>(ESlot::Quay); Slot < SlotCount; ++Slot)
+	{
+		if (Name == SlotName(static_cast<ESlot>(Slot)))
+		{
+			return static_cast<ESlot>(Slot);
+		}
+	}
+	return ESlot::Count;
+}
+
+/** The kit for a structure in this region, -1: the built-in model. Random from 0 to 1. */
+inline int PickStructureKit(const std::vector<const FKitRules*>& Kits, int Style, ESlot Slot, double Random)
+{
+	const auto Weight = [Style, Slot](const FKitRules& Kit) { return Kit.Has(Slot) && (Kit.Styles >> Style & 1u) ? Limit(Kit.Share) : 0.0; };
+	double Sum = 0.0;
+	for (const FKitRules* Kit : Kits)
+	{
+		Sum += Weight(*Kit);
+	}
+	double Left = Random * std::max(Sum, 1.0);
+	for (size_t Index = 0; Index < Kits.size(); ++Index)
+	{
+		const double Here = Weight(*Kits[Index]);
+		if (Here > 0.0 && Left < Here)
+		{
+			return static_cast<int>(Index);
+		}
+		Left -= Here;
+	}
+	return -1;
 }
 
 /** The size of a kit house in modules from three random numbers. Floors is what the town would build there, it is moved into the limits of the kit. */

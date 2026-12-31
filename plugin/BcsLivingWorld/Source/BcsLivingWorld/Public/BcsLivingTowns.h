@@ -535,6 +535,8 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBcsBuildingKit>> BuildingKits;
+	/** Of the kits in BuildingKits, in the same order. */
+	std::vector<BcsLiving::FKitRules> KitRules;
 	bool bKitsRead = false;
 
 	/** The houses of all cities on their own material: painted windows need more data than a module. */
@@ -661,4 +663,10 @@ private:
 	void RenewAround(const FVector& Location, double Radius);
 	bool IsKeptFree(double X, double Y) const;
 	UStaticMesh* OwnPart(const FString& Name) const;
+
+public:
+	/** The own model for a structure like SM_LW_CraneBig, nullptr: the built-in one. Place: name of the town or zone, X and Y: where it stands, always the same choice there. */
+	UStaticMesh* FindStructure(const FString& Name, int32 Style, const FString& Place, double X, double Y) const;
+	/** Which of these structures get which own model, by their index. nullptr: the built-in one. */
+	TMap<UStaticMesh*, TArray<int32>> SplitStructures(const FString& Name, int32 Style, const FString& Place, const TArray<FTransform>& Transforms) const;
 };

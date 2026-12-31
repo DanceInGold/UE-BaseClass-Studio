@@ -36,6 +36,11 @@ def _titles(folder):
     return found
 
 
+def _type(name):
+    with open(os.path.join(BUILTIN, name, 'kit.json'), 'r', encoding='utf-8') as file:
+        return json.load(file).get('type', 'house')
+
+
 def kits(project):
     """(key, name, what it is) for everything that can be opened."""
     own = _titles(os.path.join(project, export.FOLDER) if project else '')
@@ -48,6 +53,8 @@ def kits(project):
     quay = builtin.pop('Quay', None)
     if quay:
         found.append(('BUILTIN:Quay', 'Eingebaut: ' + quay, 'Die Mauer am Ufer in Bauzonen „Kaimauer“'))
+    for name in [name for name in builtin if _type(name) == 'structure']:
+        found.append(('BUILTIN:' + name, 'Eingebaut: ' + builtin.pop(name).replace('_', ' '), 'Bauwerke, die das Spiel überall dort aufstellt, wo kein eigener Bausatz passt'))
     # What is left are kinds of buildings that look the same in every region
     return found + [('BUILTIN:' + name, 'Eingebaut: ' + title, 'Die Teile für diese Gebäudeart, in jeder Region gleich') for name, title in builtin.items()]
 

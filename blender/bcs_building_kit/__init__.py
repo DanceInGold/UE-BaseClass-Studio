@@ -39,7 +39,7 @@ def _changed(_self, _context):
 
 class BcsKitSettings(bpy.types.PropertyGroup):
     is_kit: BoolProperty(default=False)
-    type: EnumProperty(name='Baut', items=_items(layout.RULES['types']), description='Häuser für Orte oder die Mauer am Ufer', update=_changed)
+    type: EnumProperty(name='Baut', items=_items(layout.RULES['types']), description='Häuser für Orte, die Mauer am Ufer oder ganze Bauwerke wie Kräne, Wahrzeichen und Boote', update=_changed)
     width: FloatProperty(name='Modul breit', description='Breite eines Wandmoduls. Das Dach ist je Modul Tiefe genauso breit', default=3.0, min=0.5, max=20.0, unit='LENGTH', update=_changed)
     height: FloatProperty(name='Stockwerk hoch', description='Höhe eines Wandmoduls. Bei einer Kaimauer: ihre Oberkante über dem Wasser', default=3.0, min=0.5, max=20.0, unit='LENGTH', update=_changed)
     flat: BoolProperty(name='Flachdach', description='Häuser bekommen Flachdach und Dachrand statt Satteldach und Giebel', default=False, update=_changed)
@@ -576,6 +576,10 @@ class BCS_PT_kit(_Panel, bpy.types.Panel):
         settings = kit.bcs_kit
         column.row().prop(settings, 'type', expand=True)
         quay = settings.type == 'quay'
+        if settings.type == 'structure':
+            column.label(text='Jedes Modul ersetzt ein Bauwerk des Spiels.')
+            column.label(text='Was hier fehlt, bleibt eingebaut.')
+            return
         row = column.row(align=True)
         row.prop(settings, 'width')
         row.prop(settings, 'height', text='Kante über Wasser' if quay else 'Stockwerk hoch')
@@ -640,7 +644,7 @@ class BCS_PT_module(_Panel, bpy.types.Panel):
                 continue
             count = len(kit.modules[slot['id']])
             must = slot.get('needed') or roof or slot['id'] == 'Flat'
-            box.label(text='{}: {}'.format(slot['label'], count or ('fehlt' if must else 'keins, geht auch ohne')), icon='CHECKMARK' if count else 'CANCEL' if must else 'DOT')
+            box.label(text='{}: {}'.format(slot['label'], count or ('fehlt' if must else 'bleibt eingebaut' if slot['group'] == 'structure' else 'keins, geht auch ohne')), icon='CHECKMARK' if count else 'CANCEL' if must else 'DOT')
 
 
 class BCS_PT_preview(_Panel, bpy.types.Panel):
@@ -654,10 +658,16 @@ class BCS_PT_preview(_Panel, bpy.types.Panel):
         wish = context.scene.bcs_preview
         column = self.layout.column()
         quay = scene.active_collection(context).bcs_kit.type == 'quay'
-        if not quay:
+        structure = scene.active_collection(context).bcs_kit.type == 'structure'
+        house = not quay and not structure
+        if house:
             column.row().prop(wish, 'mode', expand=True)
         if quay:
             column.prop(wish, 'wide', text='Lang')
+        elif structure:
+            row = column.row(align=True)
+            row.prop(wish, 'wide', text='Kai lang')
+            row.prop(wish, 'floors', text='Hochhaus hoch')
         elif wish.mode == 'HOUSE':
             row = column.row(align=True)
             for name in ('wide', 'deep', 'floors'):
@@ -665,13 +675,13 @@ class BCS_PT_preview(_Panel, bpy.types.Panel):
         else:
             column.prop(wish, 'region')
             column.prop(wish, 'houses')
-        if not quay:
+        if house:
             column.prop(wish, 'kind')
         row = column.row(align=True)
         row.prop(wish, 'seed')
         row.operator('bcs.dice', text='', icon='FILE_REFRESH')
         column.prop(wish, 'live')
-        column.operator('bcs.preview', text='Mauer bauen' if quay else 'Haus bauen' if wish.mode == 'HOUSE' else 'Straße bauen', icon='HOME')
+        column.operator('bcs.preview', text='Mauer bauen' if quay else 'Bauwerke zeigen' if structure else 'Haus bauen' if wish.mode == 'HOUSE' else 'Straße bauen', icon='HOME')
         column.operator('bcs.clear', icon='TRASH')
 
 

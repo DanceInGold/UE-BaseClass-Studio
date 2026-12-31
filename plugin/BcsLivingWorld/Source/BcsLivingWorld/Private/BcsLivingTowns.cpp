@@ -333,6 +333,11 @@ void UBcsLivingTowns::ReadBuildingKits()
 	}
 	// Not TArray::Sort, which hands over objects instead of pointers
 	std::sort(BuildingKits.GetData(), BuildingKits.GetData() + BuildingKits.Num(), [](const TObjectPtr<UBcsBuildingKit>& A, const TObjectPtr<UBcsBuildingKit>& B) { return A->GetName() < B->GetName(); });
+	KitRules.clear();
+	for (const TObjectPtr<UBcsBuildingKit>& Kit : BuildingKits)
+	{
+		KitRules.push_back(Kit->MakeRules());
+	}
 }
 
 UBcsBuildingKit* UBcsLivingTowns::FindKit(FName Name) const
@@ -465,6 +470,56 @@ UStaticMesh* UBcsLivingTowns::OwnPart(const FString& Name) const
 	const FString Prefix(TEXT("SM_LW_"));
 	const TObjectPtr<UStaticMesh>* Found = OwnParts.Find(FName(*(Name.StartsWith(Prefix) ? Name.RightChop(Prefix.Len()) : Name)));
 	return Found ? Found->Get() : nullptr;
+}
+
+UStaticMesh* UBcsLivingTowns::FindStructure(const FString& Name, int32 Style, const FString& Place, double X, double Y) const
+{
+	if (UStaticMesh* Own = OwnPart(Name))
+	{
+		return Own;
+	}
+	const BcsLiving::ESlot Slot = BcsLiving::StructureSlot(TCHAR_TO_UTF8(*Name));
+	if (Slot == BcsLiving::ESlot::Count)
+	{
+		return nullptr;
+	}
+	std::vector<const BcsLiving::FKitRules*> Rules;
+	TArray<const UBcsBuildingKit*> Owners;
+	for (int32 Index = 0; Index < BuildingKits.Num() && Index < static_cast<int32>(KitRules.size()); ++Index)
+	{
+		const UBcsBuildingKit* Kit = BuildingKits[Index];
+		if (Kit && KitRules[Index].Has(Slot) && Kit->FitsTown(Place))
+		{
+			Rules.push_back(&KitRules[Index]);
+			Owners.Add(Kit);
+		}
+	}
+	if (Owners.Num() == 0)
+	{
+		return nullptr;
+	}
+	// All pieces of a tower stand at the same place and get the same choice
+	const int64 PlaceX = FMath::RoundToInt(X);
+	const int64 PlaceY = FMath::RoundToInt(Y);
+	const int32 Chosen = BcsLiving::PickStructureKit(Rules, Style, Slot, BcsLiving::Hash01(PlaceX, PlaceY, 83));
+	if (Chosen < 0)
+	{
+		return nullptr;
+	}
+	const std::string Module = BcsLiving::PickModule(*Rules[Chosen], Slot, BcsLiving::Hash01(PlaceX, PlaceY, 89));
+	const TObjectPtr<UStaticMesh>* Mesh = Owners[Chosen]->Modules.Find(FName(*BcsLivingLand::ToString(Module)));
+	return Mesh ? Mesh->Get() : nullptr;
+}
+
+TMap<UStaticMesh*, TArray<int32>> UBcsLivingTowns::SplitStructures(const FString& Name, int32 Style, const FString& Place, const TArray<FTransform>& Transforms) const
+{
+	TMap<UStaticMesh*, TArray<int32>> Groups;
+	for (int32 Index = 0; Index < Transforms.Num(); ++Index)
+	{
+		const FVector Where = Transforms[Index].GetLocation();
+		Groups.FindOrAdd(FindStructure(Name, Style, Place, Where.X, Where.Y)).Add(Index);
+	}
+	return Groups;
 }
 
 TArray<TSharedPtr<BcsLiving::FTownPlan>> UBcsLivingTowns::GetPlans() const
@@ -988,10 +1043,33 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 			++Town.Cursor;
 			continue;
 		}
-		if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(Name, BuildingMaterial, Corner, Town.Transforms[Town.Cursor], &Town.Data[Town.Cursor], 3, nullptr, Own))
+		const auto Add = [this, &Town, &Corner, &Name](const TArray<FTransform>& Transforms, const TArray<float>& Data, UStaticMesh* OwnMesh)
 		{
-			Mesh->RegisterComponent();
-			Town.Meshes.Add(Mesh);
+			if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(Name, BuildingMaterial, Corner, Transforms, &Data, 3, nullptr, OwnMesh))
+			{
+				Mesh->RegisterComponent();
+				Town.Meshes.Add(Mesh);
+			}
+		};
+		const TArray<FTransform>& Transforms = Town.Transforms[Town.Cursor];
+		const TArray<float>& Data = Town.Data[Town.Cursor];
+		if (Own || BcsLiving::StructureSlot(Town.Result->Names[Town.Cursor]) == BcsLiving::ESlot::Count)
+		{
+			Add(Transforms, Data, Own);
+		}
+		else
+		{
+			for (const TPair<UStaticMesh*, TArray<int32>>& Group : SplitStructures(Name, Town.Input.Style, Town.Name, Transforms))
+			{
+				TArray<FTransform> Some;
+				TArray<float> SomeData;
+				for (const int32 Index : Group.Value)
+				{
+					Some.Add(Transforms[Index]);
+					SomeData.Append(&Data[Index * 3], 3);
+				}
+				Add(Some, SomeData, Group.Key);
+			}
 		}
 		Spawned += Town.Transforms[Town.Cursor].Num();
 		++Town.Cursor;
@@ -1062,7 +1140,8 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 		{
 			break;
 		}
-		UStaticMeshComponent* Mesh = GetLivingWorld()->AddMesh(BcsLivingLand::ToString(Place.Name), BuildingMaterial, true);
+		const FString BoatName = BcsLivingLand::ToString(Place.Name);
+		UStaticMeshComponent* Mesh = GetLivingWorld()->AddMesh(BoatName, BuildingMaterial, true, nullptr, FindStructure(BoatName, Town.Input.Style, Town.Name, Place.X - Town.Input.X, Place.Y - Town.Input.Y));
 		if (!Mesh)
 		{
 			continue;
@@ -1389,7 +1468,7 @@ void UBcsLivingTowns::LogParts() const
 	for (const TPair<int32, int32>& Pair : Counts)
 	{
 		const FString Name = BcsLivingLand::ToString(Nearest->Result->Names[Pair.Key]);
-		const UStaticMesh* Own = OwnPart(Name);
+		const UStaticMesh* Own = FindStructure(Name, Nearest->Input.Style, Nearest->Name, 0.0, 0.0);
 		const UStaticMesh* Mesh = Own ? Own : GetLivingWorld()->LoadMesh(Name);
 		const FVector Size = Mesh ? Mesh->GetBounds().BoxExtent * 2.0 : FVector::ZeroVector;
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s %6d times, %.0f x %.0f x %.0f cm%s"), *Name.Replace(TEXT("SM_LW_"), TEXT("")), Pair.Value, Size.X, Size.Y, Size.Z, Own ? *FString::Printf(TEXT(", own: %s"), *Own->GetName()) : TEXT(""));

@@ -28,9 +28,16 @@ for style, region in enumerate(layout.REGIONS):
         for index in range(20):
             found = layout.pick_kit(kits, region, kind, index / 20.0)
             out.append('pick {} {} {} {}'.format(style, number, index, kits.index(found) if found else -1))
-if len(sys.argv) > 2:
+if len(sys.argv) > 2 and sys.argv[2] == 'structures':
+    # The same kits as in kit-app/test/layout.test.mjs: everything, a harbour without a warehouse, a single crane
+    out = []
+    for number, slots in enumerate((layout.STRUCTURES, ['Quay', 'Silo', 'Containers', 'TowerGlass'], ['CraneSmall', 'TowerFlatsTop'])):
+        one = layout.Kit('Bauwerke', {slot: [slot + '_A', slot + '_B'] for slot in slots}, 300.0, 300.0, type='structure')
+        for wide, floors in ((1, 1), (4, 3), (13, 9)):
+            out += ['{} {:.2f} {:.2f} {:.2f} {}'.format(*piece) for piece in layout.build_structures(one, wide, floors, number * 5 + wide)]
+elif len(sys.argv) > 2:
     # The same three shores as PrintQuays in building-kit.cpp
-    quay = layout.Kit('Kai', {slot: [slot + '_A', slot + '_B'] for slot in layout.SLOTS if slot.startswith('Quay')}, 800.0, 320.0, type='quay')
+    quay = layout.Kit('Kai', {slot: [slot + '_A', slot + '_B'] for slot in layout.SLOTS if layout.SLOT[slot].get('type') == 'quay'}, 800.0, 320.0, type='quay')
     ring = [(math.cos(-(index % 40) * 6.283185307179586 / 40.0) * 9000.0, math.sin(-(index % 40) * 6.283185307179586 / 40.0) * 5000.0) for index in range(41)]
     wave = [(index * 731.0, math.sin(index * 0.9) * 1500.0) for index in range(41)]
     out = []

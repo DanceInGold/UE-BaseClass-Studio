@@ -62,10 +62,13 @@ def _steps(low, high, count):
 def _check_size(module, problems):
     obj = module.obj
     count = len(module.triangles)
-    if count > LIMITS['triangles_error']:
-        problems.append(Problem(ERROR, '{} Dreiecke, mehr als {} sind für ein Modul zu viel'.format(_thousands(count), _thousands(LIMITS['triangles_error'])), obj))
-    elif count > LIMITS['triangles_warn']:
-        problems.append(Problem(WARNING, '{} Dreiecke, gut sind höchstens {}'.format(_thousands(count), _thousands(LIMITS['triangles_warn'])), obj))
+    # A whole structure stands alone and may have as much as a whole house
+    whole = 'house_' if layout.SLOT[module.slot]['group'] == 'structure' else ''
+    most, good = LIMITS[whole + 'triangles_error'], LIMITS[whole + 'triangles_warn']
+    if count > most:
+        problems.append(Problem(ERROR, '{} Dreiecke, mehr als {} sind für ein Modul zu viel'.format(_thousands(count), _thousands(most)), obj))
+    elif count > good:
+        problems.append(Problem(WARNING, '{} Dreiecke, gut sind höchstens {}'.format(_thousands(count), _thousands(good)), obj))
     own = _sections(module)
     if own > LIMITS['materials_error']:
         problems.append(Problem(ERROR, '{} Materialien, mehr als {} sind für ein Modul zu viel. Oberflächen des Spiels zählen zusammen als eines'.format(own, LIMITS['materials_error']), obj))
@@ -277,6 +280,24 @@ def _check_quay(module, shape, kit, problems):
             _check_cover(module, shape, _steps(-kit.width + 0.5, -0.5, 7), _steps(-half + 0.5, half - 0.5, 7), problems, 'Loch in der Kaifläche: Sie muss {0} × {0} m abdecken'.format(_number(kit.width / 100.0)))
 
 
+def _check_structure(module, shape, problems):
+    """Whole structures are free in their shape. They only have to stand where the game expects them."""
+    slot = layout.SLOT[module.slot]
+    low, high = slot['low'], slot['high']
+    if 'join' in slot:
+        axis, length = 'xyz'.index(slot['join'][0]), slot['join'][1]
+        if abs(shape.high[axis] - shape.low[axis] - length) > 10.0:
+            problems.append(Problem(WARNING, 'Muss {} m {} sein, sonst passen die Stücke nicht aneinander'.format(_number(length / 100.0), 'hoch' if axis == 2 else 'lang' if axis == 0 else 'breit'), module.obj, (0.0, 0.0, 0.0), 60.0))
+    # The planner keeps the place of the built-in model free
+    out = max(max(low[axis] - shape.low[axis], shape.high[axis] - high[axis]) for axis in range(2))
+    if out > 0.25 * max(high[0] - low[0], high[1] - low[1]):
+        problems.append(Problem(WARNING, 'Ragt {} m über den Platz hinaus, den das Spiel frei hält ({} × {} m)'.format(_number(round(out) / 100.0), _number((high[0] - low[0]) / 100.0), _number((high[1] - low[1]) / 100.0)), module.obj))
+    if shape.low[2] > max(low[2], 0.0) + 50.0:
+        problems.append(Problem(WARNING, 'Schwebt {} m über dem Boden: Der Nullpunkt gehört nach unten'.format(_number(round(shape.low[2]) / 100.0)), module.obj, (0.0, 0.0, shape.low[2]), 60.0))
+    elif slot['id'] != 'Quay' and shape.high[2] < 20.0:
+        problems.append(Problem(ERROR, 'Liegt ganz unter dem Boden: Der Nullpunkt gehört nach unten', module.obj, (0.0, 0.0, 0.0), 60.0))
+
+
 def _own_materials(modules):
     """{name: material} without the surfaces of the game."""
     own = {}
@@ -303,7 +324,10 @@ def _check_kit(collection, kit, modules, problems):
     for slot in layout.RULES['slots']:
         if slot.get('type', 'house') == kit.type and slot.get('needed') and not kit.has(slot['id']):
             problems.append(Problem(ERROR, 'Es fehlt: {}. Ohne baut das Spiel {}'.format(slot['label'], 'keine Kaimauer' if kit.type == 'quay' else 'kein Haus')))
-    if kit.type == 'quay':
+    if kit.type == 'structure':
+        if not any(kit.has(slot) for slot in layout.STRUCTURES):
+            problems.append(Problem(ERROR, 'In diesem Bausatz ist noch kein Bauwerk'))
+    elif kit.type == 'quay':
         if not kit.has('QuayDeck'):
             problems.append(Problem(WARNING, 'Keine Kaifläche: Hinter der Mauer ist der Hang zu sehen'))
     elif kit.flat:
@@ -330,7 +354,7 @@ def _check_kit(collection, kit, modules, problems):
     for module in modules:
         names.setdefault(module.name, []).append(module)
         if layout.SLOT[module.slot].get('type', 'house') != kit.type:
-            problems.append(Problem(WARNING, 'Gehört nicht in einen Bausatz für {}'.format('Kaimauern' if kit.type == 'quay' else 'Häuser'), module.obj))
+            problems.append(Problem(WARNING, 'Gehört nicht in einen Bausatz für {}'.format({'quay': 'Kaimauern', 'structure': 'Bauwerke'}.get(kit.type, 'Häuser')), module.obj))
     for name, same in names.items():
         for module in same[1:]:
             problems.append(Problem(ERROR, 'Zwei Module heißen {}'.format(name), module.obj, repair='VARIANT'))
@@ -373,6 +397,8 @@ def check(collection):
             _check_roof(module, shape, kit, problems)
         elif group == 'roof_end':
             _check_roof_end(module, shape, kit, problems)
+        elif group == 'structure':
+            _check_structure(module, shape, problems)
         elif group.startswith('quay'):
             _check_quay(module, shape, kit, problems)
         elif group == 'flat':
