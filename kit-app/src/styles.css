@@ -59,6 +59,8 @@ input[type='checkbox'], input[type='range'] { accent-color: var(--accent); paddi
 .tile.small .tile-name { font-size: 12px; font-weight: 500; margin-top: 4px; }
 .tile.small input.tile-name { background: transparent; border-color: transparent; padding: 2px 4px; z-index: 1; }
 .tile.small input.tile-name:hover, .tile.small input.tile-name:focus { border-color: var(--line); background: var(--bg); }
+.tile.add { align-items: center; justify-content: center; border-style: dashed; }
+.plus { font-size: 34px; line-height: 1; color: var(--muted); }
 .cover { position: absolute; inset: 0; background: transparent; border: none; border-radius: 8px; }
 .remove { position: absolute; top: 6px; right: 6px; }
 .tile:has(.cover) .thumb { pointer-events: none; }

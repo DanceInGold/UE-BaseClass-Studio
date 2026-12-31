@@ -66,7 +66,7 @@ export interface Part {
 }
 
 const of = (kit: KitRules, slot: string) => kit.modules.filter((module) => slotOf(module) === slot).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-const has = (kit: KitRules, slot: string) => kit.modules.some((module) => slotOf(module) === slot);
+export const has = (kit: KitRules, slot: string) => kit.modules.some((module) => slotOf(module) === slot);
 
 export function canBuild(kit: KitRules, deep: number): boolean {
   if (!has(kit, 'Wall') || !has(kit, 'Window') || !has(kit, 'Door')) return false;
@@ -182,6 +182,7 @@ export function buildHouse(kit: KitRules, house: House): Part[] {
 /** Was für ein vollständiges Haus oder eine Kaimauer fehlt, in Worten. */
 export function findMissing(kit: KitRules): string[] {
   const missing = RULES.slots.filter((slot) => slot.needed && (slot.type ?? 'house') === kit.type && !has(kit, slot.id)).map((slot) => slot.label);
+  if (kit.type === 'structure') return kit.modules.some((module) => SLOT.get(slotOf(module))?.type === 'structure') ? [] : ['ein Bauwerk'];
   if (kit.type === 'quay') return missing;
   if (kit.flat) return has(kit, 'Flat') ? missing : [...missing, SLOT.get('Flat')!.label];
   if (!missing.length && !depths(kit).length) missing.push('Dach und Giebel für dieselbe Tiefe');

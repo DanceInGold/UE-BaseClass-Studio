@@ -10,9 +10,14 @@ export interface Slot {
   deep?: number;
   /** Fehlt bei Häusern. */
   type?: KitType;
+  /** Ersetzt nichts Eingebautes, sondern kommt dazu. */
+  extra?: boolean;
+  /** Nur Bauwerke: Größe des eingebauten in cm. */
+  low?: number[];
+  high?: number[];
 }
 /** Was ein Bausatz baut. */
-export type KitType = 'house' | 'quay';
+export type KitType = 'house' | 'quay' | 'structure';
 export interface Choice {
   id: string;
   label: string;

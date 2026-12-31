@@ -314,7 +314,7 @@ public:
 	UMaterialInterface* LoadMaterial(const FString& Name);
 	UMaterialInstanceDynamic* MakeMaterial(const FString& Name);
 	/** bSolid: a thing with light and shadow of its own, not a helper that follows the camera. On: the actor that gets it, this one if none is named. */
-	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false, AActor* On = nullptr);
+	UStaticMeshComponent* AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid = false, AActor* On = nullptr, UStaticMesh* OwnMesh = nullptr);
 	/** Many copies of one model, still to be registered. OwnMesh: stands there instead of the model and keeps its own materials. */
 	UInstancedStaticMeshComponent* AddInstances(const FString& MeshName, UMaterialInterface* Material, const FVector& Location, const TArray<FTransform>& Transforms, const TArray<float>* Data, int32 DataCount, AActor* On = nullptr, UStaticMesh* OwnMesh = nullptr);
 	/** Wind, wetness, snow, night and sun for the material of something that stands on land. */
