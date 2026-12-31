@@ -58,6 +58,8 @@ Vorlage *Unreal Engine (Packed)* in Substance Painter, als PNG.
 | Oberfläche des Spiels | Kacheln in Metern. Das Muster läuft über alle Module durch, nur bei Booten beginnt es an jedem Modul neu. Das Bild muss kachelbar sein |
 | Eigenes Material aus Blender | Die UVs des Modells, genau wie in Substance Painter |
 
+Auf waagerechten Flächen wie Flachdach und Türstufe liegt das Muster nach Himmelsrichtung, nicht nach dem Haus, genau wie bei [eigenen Texturen](texturen.md).
+
 Mit eigenem Material leuchten Fenster nachts nicht mehr, und Nässe und Schnee fehlen dort.
 
 ## Material oder eigene Texturen?
