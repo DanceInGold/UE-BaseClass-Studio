@@ -250,6 +250,8 @@ struct FTownInput
 	int Style = 0;
 	double Population = 1000.0;
 	bool bPort = false;
+	/** Nothing but deep water before the shore and on the way out to sea: somebody else builds the quay. */
+	bool bOnlyWater = false;
 	uint32_t Seed = 1;
 	std::vector<FFreeArea> KeepFree;
 	/** How deep the water in a harbour has to be, in cm. 0: as it is. */
@@ -331,6 +333,15 @@ public:
 			return std::move(Plan);
 		}
 		const double Extent = TownExtent(Input.Population);
+		if (Input.bOnlyWater)
+		{
+			double NX = 0.0, NY = 0.0;
+			if (Inland(StartX, StartY, NX, NY))
+			{
+				DigHarbour(0.0, 0.0, std::min(Extent, 60000.0), std::atan2(-NY, -NX));
+			}
+			return std::move(Plan);
+		}
 		BuildHarbour();
 		BuildLandmark();
 		if (Input.bRows)

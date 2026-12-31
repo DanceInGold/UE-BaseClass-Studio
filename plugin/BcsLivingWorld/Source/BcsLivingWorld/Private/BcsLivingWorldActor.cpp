@@ -809,7 +809,8 @@ void ABcsLivingWorldActor::RestoreSaveState(const FString& SavedState)
 
 bool ABcsLivingWorldActor::FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
 {
-	return TownSystem->FindBerth(Near, Heading, Range, HalfLength, HalfWidth, OutLocation, OutYaw);
+	const bool bTown = TownSystem->FindBerth(Near, Heading, Range, HalfLength, HalfWidth, OutLocation, OutYaw);
+	return FindDockBerth(Near, Heading, bTown ? FVector::Dist2D(OutLocation, Near) : Range, HalfLength, HalfWidth, OutLocation, OutYaw) || bTown;
 }
 
 void ABcsLivingWorldActor::PreloadModels()

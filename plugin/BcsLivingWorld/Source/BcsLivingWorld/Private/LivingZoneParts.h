@@ -5,6 +5,15 @@
 
 namespace BcsLivingZoneParts
 {
+	inline const FName Dock(TEXT("Dock"));
+	inline const FName Quay(TEXT("Quay"));
+
+	/** Zones never get in the way of what others have ordered under their own names. */
+	inline FName SourceOf(FName Zone)
+	{
+		return FName(*(FString(TEXT("Zone_")) + Zone.ToString()));
+	}
+
 	/** The look of buildings that fits the landscape. */
 	inline EBcsTownStyle StyleOf(BcsLiving::EBiome Biome)
 	{
