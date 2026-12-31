@@ -423,6 +423,26 @@ static void CheckDocks()
 	Check(X > 900.0 && X < 1400.0 && std::fabs(Y + 50000.0) < 1500.0 && std::fabs(std::fabs(std::sin(Yaw)) - 1.0) < 0.01, "längsseits am nächsten Platz", X);
 }
 
+static void CheckStructures()
+{
+	Check(StructureSlot("SM_LW_CraneBig") == ESlot::CraneBig && StructureSlot("SM_LW_Containers_B") == ESlot::Containers && StructureSlot("SM_LW_Landmark_North") == ESlot::LandmarkNorth, "Bauwerke haben einen Platz", 0.0);
+	Check(StructureSlot("SM_LW_North_Wall") == ESlot::Count && StructureSlot("SM_LW_Quay_QuayWall") == ESlot::Count && StructureSlot("SM_LW_Tree") == ESlot::Count, "Hausteile sind keine Bauwerke", 0.0);
+	FKitRules Extra;
+	Extra.Modules[static_cast<size_t>(ESlot::HarbourExtra)] = { "HarbourExtra_Kantine", "HarbourExtra_Tor" };
+	Check(IsStructureKit(Extra) && PickStructureKit({ &Extra }, 0, ESlot::Warehouse, 0.0) == -1, "Neues am Kai ersetzt keine Lagerhalle", 0.0);
+	FKitRules Crane;
+	Crane.Modules[static_cast<size_t>(ESlot::CraneBig)] = { "CraneBig_A" };
+	Check(IsStructureKit(Crane) && !IsQuayKit(Crane) && !IsStructureKit(BuiltInQuay()) && !IsStructureKit(MakeKit("Haus", false)), "Bausatz für Bauwerke", 0.0);
+	std::vector<FKitRules> Own = { MakeKit("Haus", false), Crane, Crane };
+	const std::vector<const FKitRules*> Kits = { &Own[0], &Own[1], &Own[2] };
+	Own[1].Styles = 1u;
+	Own[1].Share = 0.5;
+	Own[2].Styles = 2u;
+	Check(PickStructureKit(Kits, 0, ESlot::CraneBig, 0.4) == 1 && PickStructureKit(Kits, 0, ESlot::CraneBig, 0.6) == -1, "Anteil", 0.0);
+	Check(PickStructureKit(Kits, 1, ESlot::CraneBig, 0.9) == 2 && PickStructureKit(Kits, 1, ESlot::Tank, 0.1) == -1, "Region und Platz", 0.0);
+	Check(PickKit({ Crane }, 0, EHouseKind::Home, 0.0) == -1 && PickQuayKit({ Crane }, 0, 0.0) == -1, "aus einem Kran wird kein Haus", 0.0);
+}
+
 int main(int ArgumentCount, char** Arguments)
 {
 	if (ArgumentCount > 1 && std::strcmp(Arguments[1], "houses") == 0)
@@ -438,5 +458,6 @@ int main(int ArgumentCount, char** Arguments)
 	CheckTowns();
 	CheckQuays();
 	CheckDocks();
+	CheckStructures();
 	return Failed;
 }

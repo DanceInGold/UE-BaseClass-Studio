@@ -9,6 +9,7 @@ import { sampleHouse, streetParts } from '../src/kits.ts';
 import { buildHouse, findMissing, hash01, pickKit, sizeHouse } from '../src/layout.ts';
 import { buildQuay, layoutQuay, sampleShore } from '../src/quay.ts';
 import { pickModule } from '../src/layout.ts';
+import { buildStructures } from '../src/structure.ts';
 import { RULES } from '../src/rules.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -57,9 +58,32 @@ test.skipIf(!python)('baut dieselben Kaimauern wie Blender', () => {
   });
 });
 
-test('alle eingebauten Bausätze lassen sich lesen und ergeben ein Haus und eine Straße', () => {
+test.skipIf(!python)('stellt Bauwerke auf wie Blender', () => {
+  const { stdout, stderr } = spawnSync(python, [join(root, 'scripts', 'test', 'building-kit-layout.py'), join(root, 'blender', 'bcs_building_kit'), 'structures'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  expect(stderr).toBe('');
+  const all = RULES.slots.filter((slot) => slot.type === 'structure').map(({ id }) => id);
+  const found = [all, ['Quay', 'Silo', 'Containers', 'TowerGlass'], ['CraneSmall', 'TowerFlatsTop'], ['HarbourExtra']].flatMap((slots, number) => {
+    const one = { ...kit(false), type: 'structure', modules: slots.flatMap((slot) => [`${slot}_A`, `${slot}_B`]) };
+    return [[1, 1], [4, 3], [13, 9]].flatMap(([wide, floors]) => buildStructures(one, wide, floors, number * 5 + wide));
+  });
+  expect(found.map((part) => `${part.module} ${part.x.toFixed(2)} ${part.y.toFixed(2)} ${part.z.toFixed(2)} ${part.yaw / 90}`)).toEqual(stdout.trim().replace(/-0\.00/g, '0.00').split(/\r?\n/));
+});
+
+test('bekannte echte Gebäude lassen sich ansehen', () => {
+  const folder = join(root, 'kit-app', 'public', 'builtin', 'Houses');
+  const names = readdirSync(folder);
+  expect(names.length).toBeGreaterThan(10);
+  for (const name of names) {
+    const text = JSON.parse(readFileSync(join(folder, name, 'house.json'), 'utf8'));
+    const file = readFileSync(join(folder, name, 'modules.bin'));
+    expect(parseModules(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)).map((mesh) => mesh.name)).toEqual(text.modules);
+    expect(text.source).toContain('Datenlizenz');
+  }
+});
+
+test('alle eingebauten Bausätze lassen sich lesen und ergeben etwas zum Ansehen', () => {
   const folder = join(root, 'kit-app', 'public', 'builtin');
-  const names = readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  const names = readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== 'Houses').map((entry) => entry.name);
   expect(names).toEqual(expect.arrayContaining(RULES.regions.map((region) => region.id)));
   for (const name of names) {
     const text = parseKit(readFileSync(join(folder, name, 'kit.json'), 'utf8'));
@@ -68,6 +92,10 @@ test('alle eingebauten Bausätze lassen sich lesen und ergeben ein Haus und eine
     expect(meshes.map((mesh) => mesh.name).sort()).toEqual([...text.modules].sort());
     for (const mesh of meshes) expect(Math.max(...mesh.indices)).toBeLessThan(mesh.corners.length / 12);
     expect(findMissing(text), name).toEqual([]);
+    if (text.type === 'structure') {
+      expect(new Set(buildStructures(text, 13, 3, 1).map((part) => part.module)), name).toEqual(new Set(text.modules));
+      continue;
+    }
     if (text.type === 'quay') {
       expect(new Set(buildQuay(text, sampleShore(text.width, 9), 1).map((part) => part.module)).size).toBe(text.modules.length);
       continue;

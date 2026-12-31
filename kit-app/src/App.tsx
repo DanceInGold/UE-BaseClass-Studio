@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { backend, isDesktop, listBuiltins, type Entry, type Project } from './backend.js';
+import { backend, isDesktop, listBuiltins, ownHouseId, type Entry, type Project } from './backend.js';
 import { KitView } from './KitView.js';
 import { Library } from './Library.js';
 
@@ -24,7 +24,9 @@ export interface Note {
 
 export const nameOf = (entry: Entry): string => {
   const text = JSON.parse(entry.text) as { name?: string; building?: string };
-  return text.name || text.building || entry.id;
+  const name = text.name || text.building || entry.id;
+  // Eingebaute heißen wie der Bausatz, der aus ihnen wird: ohne Leerzeichen und Umlaute
+  return entry.kind === 'builtin' ? name.replace(/_/g, ' ').replace('Buero', 'Büro') : name;
 };
 
 export function App() {
@@ -124,7 +126,7 @@ export function App() {
       {entry ? (
         <KitView key={entry.id} project={project?.dir ?? ''} entry={entry} taken={entries.map((one) => one.id)} attempt={attempt} say={say} refresh={refresh} onOpen={setOpen} />
       ) : (
-        <Library project={project?.dir ?? ''} entries={entries} builtins={builtins} onOpen={setOpen} />
+        <Library project={project?.dir ?? ''} entries={entries} builtins={builtins.filter((one) => one.kind !== 'known' || !entries.some((own) => own.id === ownHouseId(one.id)))} onOpen={setOpen} />
       )}
       {asking !== null && <Settings start={asking} canClose={!!project} onChoose={choose} onClose={() => setAsking(null)} />}
       {note && (

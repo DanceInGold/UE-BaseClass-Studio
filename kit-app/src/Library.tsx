@@ -3,28 +3,30 @@ import { nameOf } from './App.js';
 import type { Entry } from './backend.js';
 import { parseKit } from './kitFile.js';
 import { entryParts } from './kits.js';
-import { labelOf, RULES } from './rules.js';
+import { labelOf, RULES, SLOT, slotOf, type KitType } from './rules.js';
 import { Thumb } from './Thumb.js';
 
-type Shelf = 'all' | 'own' | 'todo' | 'houses' | 'quays' | 'builtin';
-const SHELVES: [Shelf, string][] = [['all', 'Alles'], ['own', 'Eigene Bausätze'], ['todo', 'Noch nicht in Unreal'], ['houses', 'Einzelne Häuser'], ['quays', 'Kaimauern'], ['builtin', 'Eingebaute Teile']];
+type Shelf = 'all' | 'own' | 'todo' | 'houses' | 'quays' | 'structures' | 'known' | 'builtin';
+const SHELVES: [Shelf, string][] = [['all', 'Alles'], ['own', 'Eigene Bausätze'], ['todo', 'Noch nicht in Unreal'], ['houses', 'Einzelne Häuser'], ['structures', 'Hafen und Bauwerke'], ['quays', 'Kaimauern'], ['known', 'Bekannte Gebäude'], ['builtin', 'Eingebaute Teile']];
 
-const isQuay = (entry: Entry) => entry.kind !== 'house' && parseKit(entry.text).type === 'quay';
+const isType = (entry: Entry, type: KitType) => (entry.kind === 'kit' || entry.kind === 'builtin') && parseKit(entry.text).type === type;
 
 const fits = (shelf: Shelf, entry: Entry) =>
-  shelf === 'all' || (shelf === 'own' ? entry.kind === 'kit' : shelf === 'todo' ? entry.unreal !== 'same' : shelf === 'houses' ? entry.kind === 'house' : shelf === 'quays' ? isQuay(entry) : entry.kind === 'builtin');
+  shelf === 'all' || (shelf === 'own' ? entry.kind === 'kit' : shelf === 'todo' ? entry.unreal !== 'same' : shelf === 'houses' ? entry.kind === 'house' : shelf === 'quays' ? isType(entry, 'quay') : shelf === 'structures' ? isType(entry, 'structure') : entry.kind === shelf);
 
 export function StateChip({ entry }: { entry: Entry }) {
   if (entry.kind === 'builtin') return <span className="chip">Eingebaut</span>;
+  if (entry.kind === 'known') return <span className="chip">Echte Form</span>;
   if (entry.unreal === 'same') return <span className="chip ok">In Unreal</span>;
   return <span className="chip warn">{entry.unreal === 'missing' ? 'Nur hier' : 'Geändert'}</span>;
 }
 
 function describe(entry: Entry): string {
   if (entry.kind === 'house') return 'Ersetzt ein echtes Haus';
+  if (entry.kind === 'known') return 'Bekanntes Gebäude';
   const kit = parseKit(entry.text);
-  const where = kit.type === 'quay' ? ['Kaimauer'] : kit.kinds.length ? kit.kinds.map((kind) => labelOf(RULES.kinds, kind)) : kit.regions.map((region) => labelOf(RULES.regions, region));
-  return [`${kit.modules.length} Module`, entry.variants.length ? `${entry.variants.length} ${entry.variants.length === 1 ? 'Variante' : 'Varianten'}` : '', where.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+  const where = kit.type === 'quay' ? ['Kaimauer'] : kit.type === 'structure' ? [...new Set(kit.modules.map((module) => SLOT.get(slotOf(module))?.label ?? ''))] : kit.kinds.length ? kit.kinds.map((kind) => labelOf(RULES.kinds, kind)) : kit.regions.map((region) => labelOf(RULES.regions, region));
+  return [`${kit.modules.length} ${kit.modules.length === 1 ? 'Modul' : 'Module'}`, entry.variants.length ? `${entry.variants.length} ${entry.variants.length === 1 ? 'Variante' : 'Varianten'}` : '', where.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
 }
 
 /** Die Bibliothek wie ein Ordnerfenster: jede Kachel ein Gebäude in 3D. */

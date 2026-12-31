@@ -578,7 +578,8 @@ void ABcsLivingWorldActor::RebuildQuays()
 	TArray<FName> Known;
 	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
 	{
-		if (Pair.Value.Quay)
+		// Moles are made of the same structures as harbours
+		if (Pair.Value.Quay || Pair.Value.Meshes.Num() > 0)
 		{
 			Known.Add(Pair.Key);
 		}

@@ -229,7 +229,24 @@ for key in builtin:
                 # 204.75 may become 204.7 or 204.8
                 assert any(max(abs(p - q) for p, q in zip(corner, other)) < 0.11 for other in (corners[1] if corner in corners[0] else corners[0])), (key, name, corner)
             assert abs(area(sides[0]) - area(sides[1])) < 1.0 + 0.001 * area(sides[0]), (key, name, area(sides[0]), area(sides[1]))
+    kind = collection.bcs_kit.type
+    if kind == 'structure':
+        bpy.ops.bcs.preview()
+        expect(len(bpy.data.collections['BCS Vorschau'].objects) >= len(before), '{}: the preview shows all of them'.format(key))
 print('  every built-in module comes back')
+if 'BUILTIN:Harbour' in builtin:
+    # A new thing for the quay: from a box and as a copy of a hall, both reach the game
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.bcs.open_kit(kit='BUILTIN:Harbour', project=project)
+    from bcs_building_kit import scene as scenes  # noqa: E402
+    collection = harbour = next(c for c in bpy.data.collections if c.bcs_kit.is_kit)
+    fresh = [scenes.add_module(harbour, 'HarbourExtra', 'Kantine Süd'), scenes.add_module(harbour, 'HarbourExtra', 'Kantine Süd', 'Warehouse_A'), scenes.add_module(harbour, 'Warehouse', '', 'Warehouse_A')]
+    bpy.context.view_layer.update()
+    expect([obj.name for obj in fresh] == ['HarbourExtra_KantineSued', 'HarbourExtra_A', 'Warehouse_B'], 'new modules get their own names')
+    expect(not [problem for problem in problems() if 'HarbourExtra' in str(problem)], 'a new module has no problems')
+    bpy.ops.bcs.preview()
+    assert bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}
+    expect({'HarbourExtra_KantineSued', 'HarbourExtra_A', 'Warehouse_B', 'Warehouse_A'} <= set(triangles(os.path.join(project, 'BuildingKits', harbour.name, 'modules.bin'))), 'and all of them are handed over')
 if builtin:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.bcs.open_kit(kit=builtin[0], project=project)
@@ -282,4 +299,24 @@ expect(ask(select=[]) == collection and collection.bcs_kit.floors_max == 9 and c
 collection.bcs_kit.flat = False
 bpy.ops.bcs.hand_over(project=project)
 expect(open(os.path.join(shelf, 'modules.bin'), 'rb').read() == open(os.path.join(kit_folder, 'modules.bin'), 'rb').read(), 'handed over directly, the app has the same state')
+
+# The app knows a real house: Blender gets its shape, and what is handed over stands in the place of the house
+if os.environ.get('BCS_TEMPLATE'):
+    with open(os.environ['BCS_TEMPLATE'], 'r', encoding='utf-8') as file:
+        template = json.load(file)
+    os.makedirs(os.path.join(project, 'BuildingKits', 'Templates'), exist_ok=True)
+    shutil.copy(os.environ['BCS_TEMPLATE'], os.path.join(project, 'BuildingKits', 'Templates', template['building'] + '.json'))
+    with open(os.path.join(studio._folder, 'open.json'), 'w', encoding='utf-8') as file:
+        json.dump({'project': project, 'building': template['building']}, file)
+    house = studio.look()
+    expect(house.name == template['name'] and bpy.context.view_layer.objects.active.name.startswith('Rohbau'), 'a real house opens with something to begin with')
+    count = len(house.all_objects)
+    expect(studio.open_task(bpy.context, {'project': project, 'building': template['building']}) == house and len(house.all_objects) == count, 'opened once more it stays as it is')
+    expect([problem for problem in houses.check(house) if problem.level == checks.ERROR] == [], 'the real shape has no errors')
+    expect(bpy.ops.bcs.hand_over_house(project=project) == {'FINISHED'}, 'it is handed over to the game')
+    text = json.load(open(os.path.join(project, 'BuildingKits', 'Houses', template['building'], 'house.json'), encoding='utf-8'))
+    expect((text['building'], text['yaw'], text['latitude']) == (template['building'], template['yaw'], template['latitude']), 'with the place of the real house')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+collection = ask(add={'slot': 'Window', 'name': 'Erker', 'like': 'Window_A'})
+expect([obj.name for obj in bpy.context.selected_objects] == ['Window_Erker'] and collection in bpy.context.selected_objects[0].users_collection, 'the app adds a new module, it is selected')
 print('BCS_OK')
