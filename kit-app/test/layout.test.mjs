@@ -62,7 +62,7 @@ test.skipIf(!python)('stellt Bauwerke auf wie Blender', () => {
   const { stdout, stderr } = spawnSync(python, [join(root, 'scripts', 'test', 'building-kit-layout.py'), join(root, 'blender', 'bcs_building_kit'), 'structures'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   expect(stderr).toBe('');
   const all = RULES.slots.filter((slot) => slot.type === 'structure').map(({ id }) => id);
-  const found = [all, ['Quay', 'Silo', 'Containers', 'TowerGlass'], ['CraneSmall', 'TowerFlatsTop']].flatMap((slots, number) => {
+  const found = [all, ['Quay', 'Silo', 'Containers', 'TowerGlass'], ['CraneSmall', 'TowerFlatsTop'], ['HarbourExtra']].flatMap((slots, number) => {
     const one = { ...kit(false), type: 'structure', modules: slots.flatMap((slot) => [`${slot}_A`, `${slot}_B`]) };
     return [[1, 1], [4, 3], [13, 9]].flatMap(([wide, floors]) => buildStructures(one, wide, floors, number * 5 + wide));
   });

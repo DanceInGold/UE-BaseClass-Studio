@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { backend, type Entry } from './backend.js';
 import { parseKit, parseModules, type KitText, type OwnHouseText } from './kitFile.js';
 import { buildHouse, depths, hash01, pickKit, sizeHouse, type House, type Part } from './layout.js';
-import { buildStructures } from './structure.js';
+import { buildStructures, EXTRA } from './structure.js';
+import { slotOf } from './rules.js';
 import { buildQuay, sampleShore } from './quay.js';
 import { buildGroup, disposeGroup, frameOf, loadKit, makeStage, type Loaded, type PlacedPart } from './scene.js';
 
@@ -36,7 +37,7 @@ export const place = (parts: Part[], house: number): PlacedPart[] => parts.map((
 
 /** Was der Bausatz ungefähr in der Mitte seiner Grenzen baut: das Gesicht in der Übersicht. */
 export function sampleHouse(kit: KitText): House {
-  if (kit.type === 'structure') return { width: kit.width, height: kit.height, flat: false, wide: 6, deep: 1, floors: 8, shop: false, seed: 1 };
+  if (kit.type === 'structure') return { width: kit.width, height: kit.height, flat: false, wide: Math.min(20, 2 + 4 * (1 + kit.modules.filter((module) => slotOf(module) === EXTRA).length)), deep: 1, floors: 8, shop: false, seed: 1 };
   const middle = ([low, high]: [number, number]) => Math.round((low + Math.max(low, Math.min(high, low + 6))) / 2);
   const known = depths(kit);
   const hall = kit.kinds.length > 0 && kit.kinds.every((kind) => kind === 'Hall');

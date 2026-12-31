@@ -163,7 +163,7 @@ def build(kit, house):
 
 
 STRUCTURES = [slot['id'] for slot in RULES['slots'] if slot.get('type') == 'structure']
-_HARBOUR = ('Quay', 'Pier', 'CraneBig', 'CraneSmall', 'Containers', 'Warehouse', 'Tank', 'Silo', 'Lamp')
+_HARBOUR = ('Quay', 'Pier', 'CraneBig', 'CraneSmall', 'Containers', 'Warehouse', 'Tank', 'Silo', 'Lamp', 'HarbourExtra')
 _BOATS = ('FishingBoat', 'Yacht', 'Junk', 'Buoy')
 
 
@@ -172,13 +172,15 @@ def layout_structures(kit, wide, floors, seed):
     floors: sections of a tower."""
     out, side = [], 0.0
 
-    def put(slot, x, y, z, turn=0):
+    def put(slot, x, y, z, turn=0, pick=None):
         if kit.has(slot):
-            out.append((slot, x, y, z, turn, hash01(len(out), seed, 23)))
+            out.append((slot, x, y, z, turn, hash01(len(out), seed, 23) if pick is None else pick))
 
     if any(kit.has(slot) for slot in _HARBOUR):
         # Without a quay there is nothing to stand on
         top = 320.0 if kit.has('Quay') else 0.0
+        # New things take turns with the halls, so that each of them is to be seen. The game spreads them on its own
+        extras, usual = len(kit.modules['HarbourExtra']), 1 if kit.has('Warehouse') or kit.has('Silo') else 0
         for index in range(wide):
             y = index * 1200.0
             for back in range(4):
@@ -191,7 +193,10 @@ def layout_structures(kit, wide, floors, seed):
                 put('Lamp', -140.0, y + 560.0, top, 2)
             if index % 5 != 4:
                 put('Containers', -2350.0, y, top)
-            if index % 4 == 1 or wide < 2:
+            turn = (index // 4 + seed) % (extras + usual) if extras else 0
+            if (index % 4 == 1 or wide < 2) and turn < extras:
+                put('HarbourExtra', -4600.0, y + 300.0, top, 0, (turn + 0.5) / extras)
+            elif index % 4 == 1 or wide < 2:
                 put('Silo' if index % 8 == 5 and kit.has('Silo') or not kit.has('Warehouse') else 'Warehouse', -4600.0, y + 300.0, top)
             if index % 4 == min(3, wide - 1):
                 put('Tank', -7600.0, y, top)

@@ -3,7 +3,7 @@ import re
 
 import bpy
 
-from . import layout
+from . import example, layout
 
 PREVIEW = 'BCS Vorschau'
 NOTES = 'BCS Hinweise'
@@ -44,13 +44,17 @@ def slot_of(name):
     return name.split('_')[0]
 
 
+def _plain(name):
+    for umlaut, plain in (('ä', 'ae'), ('ö', 'oe'), ('ü', 'ue'), ('Ä', 'Ae'), ('Ö', 'Oe'), ('Ü', 'Ue'), ('ß', 'ss')):
+        name = name.replace(umlaut, plain)
+    return name
+
+
 def clean_name(name):
     """Letters, digits and _, because Unreal and the game name files after it."""
     # Next to the kits lie the folders of houses.py
     name = name + '_Bausatz' if name.lower() in ('houses', 'templates') else name
-    for umlaut, plain in (('ä', 'ae'), ('ö', 'oe'), ('ü', 'ue'), ('Ä', 'Ae'), ('Ö', 'Oe'), ('Ü', 'Ue'), ('ß', 'ss')):
-        name = name.replace(umlaut, plain)
-    return re.sub(r'[^A-Za-z0-9_]+', '_', name).strip('_')[:40] or 'Bausatz'
+    return re.sub(r'[^A-Za-z0-9_]+', '_', _plain(name)).strip('_')[:40] or 'Bausatz'
 
 
 def module_objects(collection):
@@ -64,6 +68,31 @@ def free_variant(collection, slot, besides=None):
         if name not in taken:
             return name
     return 'X{}'.format(len(taken))
+
+
+def add_module(collection, slot, name='', like=''):
+    """A new module beside the others, as a copy of one of them or as a plain box of the right size. Returns the object."""
+    entry = layout.SLOT[slot]
+    source = objects_by_name(collection).get(like)
+    if source:
+        obj = source.copy()
+        obj.data = source.data.copy()
+    else:
+        low, high = entry['low'], entry['high']
+        # Half the room: there is space left to make it bigger
+        part = 0.5 if entry.get('extra') else 1.0
+        low, high = [low[0] * part, low[1] * part, 0.0 if low[2] > -300 else low[2]], [high[0] * part, high[1] * part, high[2] * part]
+        obj = example.box_object(slot, low, high)
+    known = [other for other in module_objects(collection) if other.type == 'MESH']
+    along = max([other.matrix_world.translation.y + max(abs(corner[1]) for corner in other.bound_box) for other in known] + [0.0])
+    variant = VARIANT.sub('', _plain(name))[:24]
+    obj.bcs_module.slot = slot
+    taken = {other.name for other in known}
+    obj.bcs_module.variant = variant if variant and '{}_{}'.format(slot, variant) not in taken else free_variant(collection, slot, obj)
+    obj.name = '{}_{}'.format(slot, obj.bcs_module.variant)
+    collection.objects.link(obj)
+    obj.location = (known[0].matrix_world.translation.x if known else 0.0, along + max(abs(corner[1]) for corner in obj.bound_box) + 0.8, 0.0)
+    return obj
 
 
 def shape(obj):

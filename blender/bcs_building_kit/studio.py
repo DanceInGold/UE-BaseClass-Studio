@@ -118,6 +118,11 @@ def open_task(context, task):
         here, before = export.settings(scene.read_kit(collection)), json.loads(collection.get('bcs_synced', '{}'))
         library.apply_settings(collection, {key: there.get(key, here[key]) if here[key] == before.get(key) else here[key] for key in here})
         collection['bcs_synced'] = json.dumps(export.settings_of(there))
+    select = task.get('select', [])
+    if task.get('add'):
+        new = task['add']
+        select = [scene.add_module(collection, new['slot'], new.get('name') or '', new.get('like') or '').name]
+        context.view_layer.update()
     house, wish = task['house'], context.scene.bcs_preview
     wish.live = False
     wish.kit, wish.mode = collection, 'HOUSE'
@@ -127,7 +132,7 @@ def open_task(context, task):
         wish.kind = house['kind']
     wish.live = True
     preview.build(context)
-    _show(context, collection, task.get('select', []))
+    _show(context, collection, select)
     return collection
 
 

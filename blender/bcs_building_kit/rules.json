@@ -50,7 +50,8 @@
     { "id": "FishingBoat", "label": "Fischerboot", "group": "structure", "type": "structure", "low": [-700, -215, -130], "high": [763, 215, 835], "text": "Am Kai und an Stegen. Bug nach +X, Höhe 0 ist das Wasser" },
     { "id": "Yacht", "label": "Segelboot", "group": "structure", "type": "structure", "low": [-550, -165, -260], "high": [600, 165, 1500], "text": "An Stegen. Bug nach +X, Höhe 0 ist das Wasser" },
     { "id": "Junk", "label": "Dschunke", "group": "structure", "type": "structure", "low": [-950, -280, -150], "high": [1036, 280, 1650], "text": "In Ostasien statt des Fischerboots. Bug nach +X, Höhe 0 ist das Wasser" },
-    { "id": "Buoy", "label": "Boje", "group": "structure", "type": "structure", "low": [-125, -123, -80], "high": [125, 123, 384], "text": "Vor der Hafeneinfahrt. Höhe 0 ist das Wasser" }
+    { "id": "Buoy", "label": "Boje", "group": "structure", "type": "structure", "low": [-125, -123, -80], "high": [125, 123, 384], "text": "Vor der Hafeneinfahrt. Höhe 0 ist das Wasser" },
+    { "id": "HarbourExtra", "label": "Neues am Kai", "group": "structure", "type": "structure", "extra": true, "low": [-1100, -1900, -200], "high": [1100, 1900, 1500], "text": "Alles, was es im Hafen noch nicht gibt. Kommt zu Hallen, Containern und Kränen dazu, das Spiel verteilt es zufällig. Vorderseite nach +X, Höhe 0 ist der Kai" }
   ],
   "types": [
     { "id": "house", "label": "Haus" },

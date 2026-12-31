@@ -234,6 +234,19 @@ for key in builtin:
         bpy.ops.bcs.preview()
         expect(len(bpy.data.collections['BCS Vorschau'].objects) >= len(before), '{}: the preview shows all of them'.format(key))
 print('  every built-in module comes back')
+if 'BUILTIN:Harbour' in builtin:
+    # A new thing for the quay: from a box and as a copy of a hall, both reach the game
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.bcs.open_kit(kit='BUILTIN:Harbour', project=project)
+    from bcs_building_kit import scene as scenes  # noqa: E402
+    collection = harbour = next(c for c in bpy.data.collections if c.bcs_kit.is_kit)
+    fresh = [scenes.add_module(harbour, 'HarbourExtra', 'Kantine Süd'), scenes.add_module(harbour, 'HarbourExtra', 'Kantine Süd', 'Warehouse_A'), scenes.add_module(harbour, 'Warehouse', '', 'Warehouse_A')]
+    bpy.context.view_layer.update()
+    expect([obj.name for obj in fresh] == ['HarbourExtra_KantineSued', 'HarbourExtra_A', 'Warehouse_B'], 'new modules get their own names')
+    expect(not [problem for problem in problems() if 'HarbourExtra' in str(problem)], 'a new module has no problems')
+    bpy.ops.bcs.preview()
+    assert bpy.ops.bcs.hand_over(project=project) == {'FINISHED'}
+    expect({'HarbourExtra_KantineSued', 'HarbourExtra_A', 'Warehouse_B', 'Warehouse_A'} <= set(triangles(os.path.join(project, 'BuildingKits', harbour.name, 'modules.bin'))), 'and all of them are handed over')
 if builtin:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.bcs.open_kit(kit=builtin[0], project=project)

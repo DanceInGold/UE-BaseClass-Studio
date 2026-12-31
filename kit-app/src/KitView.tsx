@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BLENDER_KEY, nameOf, remember } from './App.js';
-import { backend, isDesktop, type Entry } from './backend.js';
+import { backend, isDesktop, type Entry, type NewModule } from './backend.js';
 import { cleanName, freeName, parseKit, type KitText, type OwnHouseText, type Variant } from './kitFile.js';
 import { entryParts, houseParts, loadEntry, onTextures, sampleHouse, singlePart, streetParts } from './kits.js';
 import { depths, findMissing, type House, type Range } from './layout.js';
 import { StateChip } from './Library.js';
-import { hasHarbour, hasTower, isWet } from './structure.js';
+import { EXTRA, hasHarbour, hasTower, isWet } from './structure.js';
 import { moduleLabel, RULES, SLOT, slotOf } from './rules.js';
 import type { Loaded } from './scene.js';
 import { Thumb } from './Thumb.js';
@@ -92,6 +92,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   const [count, setCount] = useState(8);
   const [module, setModule] = useState<string | null>(null);
   const [shelf, setShelf] = useState<'modules' | 'variants'>('modules');
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loaded, version, problem] = useKit(project, entry);
 
@@ -147,13 +148,14 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
     onOpen(name);
     return name;
   });
-  const inBlender = () => attempt(async () => {
+  const inBlender = (add: NewModule | null = null) => attempt(async () => {
     setBusy(true);
     try {
       await flush();
       const wish = { wide: house.wide, deep: built?.deep ?? house.deep, floors: house.floors, kind, seed: house.seed };
       const id = builtin ? await copy() : entry.id;
-      if (id) say(await backend.openBlender(project, id, module ? [module] : [], wish, remember(BLENDER_KEY)));
+      setAdding(false);
+      if (id) say(await backend.openBlender(project, id, module && !add ? [module] : [], add, wish, remember(BLENDER_KEY)));
     } finally {
       setBusy(false);
     }
@@ -202,6 +204,9 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
             <button role="tab" aria-selected={shelf === 'variants'} onClick={() => setShelf('variants')}>Varianten <span className="muted">{entry.variants.length}</span></button>
           </div>
           <div className="strip">
+            {shelf === 'modules' && (
+              <button className={adding ? 'tile small add active' : 'tile small add'} aria-pressed={adding} onClick={() => setAdding(!adding)}><span className="plus" aria-hidden="true">+</span><span className="tile-name">Neues Modul</span></button>
+            )}
             {shelf === 'modules' && modules.map((name) => (
               <button key={name} className={module === name ? 'tile small active' : 'tile small'} aria-pressed={module === name} onClick={() => setModule(module === name ? null : name)} onDoubleClick={() => { setModule(name); setMode('module'); }}>
                 <Thumb project={project} entry={entry} parts={() => singlePart(name)} id={name} />
@@ -234,7 +239,9 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
           </div>
         </section>
 
-        {module && (
+        {adding && <AddModule kit={kit} chosen={module} busy={busy} builtin={builtin} onAdd={(add) => void inBlender(add)} />}
+
+        {module && !adding && (
           <section>
             <h3>{moduleLabel(module)}</h3>
             <p className="muted">{SLOT.get(slotOf(module))?.text}</p>
@@ -272,7 +279,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
 
         {structure && (
           <section>
-            <p className="muted">Ersetzt im Spiel die eingebauten Bauwerke. Was hier fehlt, bleibt eingebaut.</p>
+            <p className="muted">Ersetzt im Spiel die eingebauten Bauwerke. Was hier fehlt, bleibt eingebaut. „{SLOT.get(EXTRA)?.label}“ kommt im Hafen dazu.</p>
             {missing.length > 0 && <p className="problem">Es fehlt: {missing.join(', ')}</p>}
           </section>
         )}
@@ -305,6 +312,29 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
         </fieldset>
       </aside>
     </div>
+  );
+}
+
+/** Ein Modul, das es noch nicht gibt: wohin, wie es heißt und womit es in Blender anfängt. */
+function AddModule({ kit, chosen, busy, builtin, onAdd }: { kit: KitText; chosen: string | null; busy: boolean; builtin: boolean; onAdd: (add: NewModule) => void }) {
+  const slots = RULES.slots.filter((slot) => (slot.type ?? 'house') === kit.type).sort((a, b) => Number(b.extra ?? false) - Number(a.extra ?? false));
+  const first = (id: string) => (chosen && slotOf(chosen) === id ? chosen : kit.modules.find((name) => slotOf(name) === id));
+  /** Einen Kasten gibt es nur, wo die Größe feststeht. */
+  const begin = (id: string) => (SLOT.get(id)?.extra ? '' : first(id) ?? (SLOT.get(id)?.low ? '' : chosen ?? kit.modules[0] ?? ''));
+  const [slot, setSlot] = useState(() => (kit.type === 'structure' && hasHarbour(kit) ? slots[0]!.id : slotOf(chosen ?? kit.modules[0] ?? slots[0]!.id)));
+  const [name, setName] = useState('');
+  const [like, setLike] = useState(() => begin(slot));
+  const entry = SLOT.get(slot)!;
+  return (
+    <section>
+      <h3>Neues Modul</h3>
+      <Pick label="Platz" value={slot} list={slots} onChange={(id) => { setSlot(id); setLike(begin(id)); }} />
+      <p className="muted">{entry.text}</p>
+      <label className="field"><span>Name</span><input value={name} maxLength={24} placeholder="z. B. Kantine" onChange={(e) => setName(e.target.value)} /></label>
+      <Pick label="Anfangen mit" value={like} list={[...(entry.low ? [{ id: '', label: 'Einfacher Kasten' }] : []), ...kit.modules.map((id) => ({ id, label: moduleLabel(id) }))]} onChange={setLike} />
+      <button className="primary" disabled={busy || !isDesktop} title={isDesktop ? undefined : 'Nur in der Desktop-App'} onClick={() => onAdd({ slot, name: name.trim(), like })}>In Blender bauen</button>
+      <p className="muted">{builtin && 'Dabei entsteht dein eigener Bausatz. '}{entry.extra ? 'Beliebig viele Module sind möglich.' : 'Gibt es für den Platz schon ein Modul, wechseln sich beide ab.'}</p>
+    </section>
   );
 }
 

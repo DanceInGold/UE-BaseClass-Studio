@@ -57,7 +57,7 @@ class BcsKitSettings(bpy.types.PropertyGroup):
 
 class BcsModuleSettings(bpy.types.PropertyGroup):
     slot: EnumProperty(name='Platz im Haus', items=SLOT_ITEMS, default='NONE', update=_changed)
-    variant: StringProperty(name='Variante', description='Mehrere Module für denselben Platz wechseln sich ab', default='A', maxlen=8, update=_changed)
+    variant: StringProperty(name='Variante', description='Mehrere Module für denselben Platz wechseln sich ab', default='A', maxlen=24, update=_changed)
 
 
 class BcsHouseSettings(bpy.types.PropertyGroup):
@@ -579,6 +579,7 @@ class BCS_PT_kit(_Panel, bpy.types.Panel):
         if settings.type == 'structure':
             column.label(text='Jedes Modul ersetzt ein Bauwerk des Spiels.')
             column.label(text='Was hier fehlt, bleibt eingebaut.')
+            column.label(text='„Neues am Kai“ kommt im Hafen dazu.')
             return
         row = column.row(align=True)
         row.prop(settings, 'width')
@@ -644,7 +645,7 @@ class BCS_PT_module(_Panel, bpy.types.Panel):
                 continue
             count = len(kit.modules[slot['id']])
             must = slot.get('needed') or roof or slot['id'] == 'Flat'
-            box.label(text='{}: {}'.format(slot['label'], count or ('fehlt' if must else 'bleibt eingebaut' if slot['group'] == 'structure' else 'keins, geht auch ohne')), icon='CHECKMARK' if count else 'CANCEL' if must else 'DOT')
+            box.label(text='{}: {}'.format(slot['label'], count or ('fehlt' if must else 'bleibt eingebaut' if slot['group'] == 'structure' and not slot.get('extra') else 'keins, geht auch ohne')), icon='CHECKMARK' if count else 'CANCEL' if must else 'DOT')
 
 
 class BCS_PT_preview(_Panel, bpy.types.Panel):

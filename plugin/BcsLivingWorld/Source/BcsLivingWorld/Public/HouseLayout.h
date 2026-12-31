@@ -66,6 +66,8 @@ enum class ESlot : int
 	Yacht,
 	Junk,
 	Buoy,
+	// Stands in for nothing: more things for the quay of a harbour, as many as the kit likes
+	HarbourExtra,
 	Count
 };
 constexpr int SlotCount = static_cast<int>(ESlot::Count);
@@ -73,7 +75,7 @@ constexpr int SlotCount = static_cast<int>(ESlot::Count);
 inline const char* SlotName(ESlot Slot)
 {
 	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "Flat", "Edge", "Top", "QuayWall", "QuayWallB", "QuayCorner", "QuayDeck", "QuayTop",
-		"Quay", "Pier", "CraneBig", "CraneSmall", "Containers", "Warehouse", "Tank", "Silo", "Lamp", "LandmarkNorth", "LandmarkBritish", "LandmarkMed", "LandmarkNordic", "LandmarkAsia", "LandmarkOrient", "LandmarkTropic", "LandmarkAmerica", "TowerGlass", "TowerGlassTop", "TowerOffice", "TowerOfficeTop", "TowerFlats", "TowerFlatsTop", "FishingBoat", "Yacht", "Junk", "Buoy" };
+		"Quay", "Pier", "CraneBig", "CraneSmall", "Containers", "Warehouse", "Tank", "Silo", "Lamp", "LandmarkNorth", "LandmarkBritish", "LandmarkMed", "LandmarkNordic", "LandmarkAsia", "LandmarkOrient", "LandmarkTropic", "LandmarkAmerica", "TowerGlass", "TowerGlassTop", "TowerOffice", "TowerOfficeTop", "TowerFlats", "TowerFlatsTop", "FishingBoat", "Yacht", "Junk", "Buoy", "HarbourExtra" };
 	return Names[std::clamp(static_cast<int>(Slot), 0, SlotCount - 1)];
 }
 

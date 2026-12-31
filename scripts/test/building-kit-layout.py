@@ -31,7 +31,7 @@ for style, region in enumerate(layout.REGIONS):
 if len(sys.argv) > 2 and sys.argv[2] == 'structures':
     # The same kits as in kit-app/test/layout.test.mjs: everything, a harbour without a warehouse, a single crane
     out = []
-    for number, slots in enumerate((layout.STRUCTURES, ['Quay', 'Silo', 'Containers', 'TowerGlass'], ['CraneSmall', 'TowerFlatsTop'])):
+    for number, slots in enumerate((layout.STRUCTURES, ['Quay', 'Silo', 'Containers', 'TowerGlass'], ['CraneSmall', 'TowerFlatsTop'], ['HarbourExtra'])):
         one = layout.Kit('Bauwerke', {slot: [slot + '_A', slot + '_B'] for slot in slots}, 300.0, 300.0, type='structure')
         for wide, floors in ((1, 1), (4, 3), (13, 9)):
             out += ['{} {:.2f} {:.2f} {:.2f} {}'.format(*piece) for piece in layout.build_structures(one, wide, floors, number * 5 + wide)]

@@ -25,6 +25,14 @@ pub struct House {
     seed: u32,
 }
 
+/// Ein Modul, das es im Bausatz noch nicht gibt. `like`: eine Kopie dieses Moduls, sonst ein Kasten.
+#[derive(Deserialize, serde::Serialize)]
+pub struct NewModule {
+    slot: String,
+    name: String,
+    like: String,
+}
+
 /// Die neueste Version zuerst: "Blender 5.1" vor "Blender 4.10" vor "Blender 4.2".
 fn newest_first(mut names: Vec<String>) -> Vec<String> {
     let numbers = |name: &String| name.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse::<u32>().ok()).collect::<Vec<_>>();
@@ -113,10 +121,10 @@ fn is_alive(file: &Path) -> bool {
 }
 
 #[tauri::command(async)]
-pub fn blender_open(app: tauri::AppHandle, project: String, id: String, select: Vec<String>, house: House, blender: Option<String>) -> Result<String, String> {
+pub fn blender_open(app: tauri::AppHandle, project: String, id: String, select: Vec<String>, add: Option<NewModule>, house: House, blender: Option<String>) -> Result<String, String> {
     library::own(&project, &id)?;
     let task = json!({
-        "project": project, "kit": id, "select": select,
+        "project": project, "kit": id, "select": select, "add": add,
         "house": { "wide": house.wide, "deep": house.deep, "floors": house.floors, "kind": house.kind, "seed": house.seed },
     });
     hand_task(&app, &project, blender, task, "In die App übernehmen")

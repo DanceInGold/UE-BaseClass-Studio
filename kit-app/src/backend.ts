@@ -27,6 +27,12 @@ export interface HouseWish {
   kind: string;
   seed: number;
 }
+/** Ein Modul, das es im Bausatz noch nicht gibt. `like`: eine Kopie dieses Moduls, leer: ein Kasten in passender Größe. */
+export interface NewModule {
+  slot: string;
+  name: string;
+  like: string;
+}
 export interface Project {
   dir: string;
   name: string;
@@ -48,7 +54,7 @@ export interface Backend {
   remove(project: string, id: string): Promise<void>;
   toUnreal(project: string, id: string): Promise<void>;
   /** Öffnet den Bausatz in Blender. Liefert einen Satz, was passiert ist. */
-  openBlender(project: string, id: string, select: string[], house: HouseWish, blender: string): Promise<string>;
+  openBlender(project: string, id: string, select: string[], add: NewModule | null, house: HouseWish, blender: string): Promise<string>;
   /** Öffnet ein bekanntes echtes Gebäude mit Vorlage und Rohbau in Blender. */
   openHouse(project: string, id: string, blender: string): Promise<string>;
 }
@@ -94,7 +100,7 @@ const desktop: Backend = {
   },
   remove: (project, id) => call('library_remove', { project, id }),
   toUnreal: (project, id) => call('library_to_unreal', { project, id }),
-  openBlender: (project, id, select, house, blender) => call('blender_open', { project, id, select, house, blender: blender || null }),
+  openBlender: (project, id, select, add, house, blender) => call('blender_open', { project, id, select, add, house, blender: blender || null }),
   openHouse: async (project, id, blender) => call('blender_open_house', { project, id: ownHouseId(id).slice('Houses/'.length), template: await (await fetch(`/builtin/${ownHouseId(id)}/template.json`)).text(), blender: blender || null }),
 };
 

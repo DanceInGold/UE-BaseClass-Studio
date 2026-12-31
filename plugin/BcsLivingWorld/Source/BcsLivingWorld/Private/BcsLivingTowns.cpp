@@ -511,6 +511,31 @@ UStaticMesh* UBcsLivingTowns::FindStructure(const FString& Name, int32 Style, co
 	return Mesh ? Mesh->Get() : nullptr;
 }
 
+TArray<FBcsHarbourExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const FString& Place) const
+{
+	TArray<FBcsHarbourExtra> Out;
+	for (int32 Index = 0; Index < BuildingKits.Num() && Index < static_cast<int32>(KitRules.size()); ++Index)
+	{
+		const UBcsBuildingKit* Kit = BuildingKits[Index];
+		const BcsLiving::FKitRules& Rules = KitRules[Index];
+		if (!Kit || Rules.Share <= 0.0 || (Rules.Styles >> Style & 1u) == 0 || !Kit->FitsTown(Place))
+		{
+			continue;
+		}
+		for (const std::string& Module : Rules.Modules[static_cast<size_t>(BcsLiving::ESlot::HarbourExtra)])
+		{
+			const TObjectPtr<UStaticMesh>* Mesh = Kit->Modules.Find(FName(*BcsLivingLand::ToString(Module)));
+			if (Mesh && Mesh->Get())
+			{
+				Out.Add(FBcsHarbourExtra{ Mesh->Get(), Mesh->Get()->GetBounds().GetBox(), Rules.Share });
+			}
+		}
+	}
+	// The planner spreads them by their number, so it must not depend on what was loaded first
+	Out.Sort([](const FBcsHarbourExtra& A, const FBcsHarbourExtra& B) { return A.Mesh->GetPathName() < B.Mesh->GetPathName(); });
+	return Out;
+}
+
 TMap<UStaticMesh*, TArray<int32>> UBcsLivingTowns::SplitStructures(const FString& Name, int32 Style, const FString& Place, const TArray<FTransform>& Transforms) const
 {
 	TMap<UStaticMesh*, TArray<int32>> Groups;
@@ -1472,6 +1497,11 @@ void UBcsLivingTowns::LogParts() const
 		const UStaticMesh* Mesh = Own ? Own : GetLivingWorld()->LoadMesh(Name);
 		const FVector Size = Mesh ? Mesh->GetBounds().BoxExtent * 2.0 : FVector::ZeroVector;
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s %6d times, %.0f x %.0f x %.0f cm%s"), *Name.Replace(TEXT("SM_LW_"), TEXT("")), Pair.Value, Size.X, Size.Y, Size.Z, Own ? *FString::Printf(TEXT(", own: %s"), *Own->GetName()) : TEXT(""));
+	}
+	for (const FBcsHarbourExtra& Extra : FindHarbourExtras(Nearest->Input.Style, Nearest->Name))
+	{
+		const FVector Size = Extra.Bounds.GetSize();
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s new for the quay, %.0f x %.0f x %.0f cm, share %.2f"), *Extra.Mesh->GetName(), Size.X, Size.Y, Size.Z, Extra.Share);
 	}
 #endif
 }

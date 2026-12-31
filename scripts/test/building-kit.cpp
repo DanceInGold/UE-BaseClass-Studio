@@ -345,6 +345,9 @@ static void CheckStructures()
 {
 	Check(StructureSlot("SM_LW_CraneBig") == ESlot::CraneBig && StructureSlot("SM_LW_Containers_B") == ESlot::Containers && StructureSlot("SM_LW_Landmark_North") == ESlot::LandmarkNorth, "Bauwerke haben einen Platz", 0.0);
 	Check(StructureSlot("SM_LW_North_Wall") == ESlot::Count && StructureSlot("SM_LW_Quay_QuayWall") == ESlot::Count && StructureSlot("SM_LW_Tree") == ESlot::Count, "Hausteile sind keine Bauwerke", 0.0);
+	FKitRules Extra;
+	Extra.Modules[static_cast<size_t>(ESlot::HarbourExtra)] = { "HarbourExtra_Kantine", "HarbourExtra_Tor" };
+	Check(IsStructureKit(Extra) && PickStructureKit({ &Extra }, 0, ESlot::Warehouse, 0.0) == -1, "Neues am Kai ersetzt keine Lagerhalle", 0.0);
 	FKitRules Crane;
 	Crane.Modules[static_cast<size_t>(ESlot::CraneBig)] = { "CraneBig_A" };
 	Check(IsStructureKit(Crane) && !IsQuayKit(Crane) && !IsStructureKit(BuiltInQuay()) && !IsStructureKit(MakeKit("Haus", false)), "Bausatz für Bauwerke", 0.0);

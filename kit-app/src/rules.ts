@@ -10,6 +10,8 @@ export interface Slot {
   deep?: number;
   /** Fehlt bei Häusern. */
   type?: KitType;
+  /** Ersetzt nichts Eingebautes, sondern kommt dazu. */
+  extra?: boolean;
   /** Nur Bauwerke: Größe des eingebauten in cm. */
   low?: number[];
   high?: number[];

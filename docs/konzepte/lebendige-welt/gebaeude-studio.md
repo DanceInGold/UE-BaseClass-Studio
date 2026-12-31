@@ -75,6 +75,27 @@ Der Weg ist derselbe wie bei Häusern. Nur steht hier jedes Modul für ein ganze
 | Platz | *Prüfen* in Blender warnt, wenn etwas über den Platz des eingebauten Modells ragt |
 | Hochhäuser | Ein Abschnitt ist 14 m hoch und wird gestapelt, *Dach* kommt obendrauf |
 
+## Ein ganz neues Modul anlegen
+
+![Neues Modul im Bausatz Hafen](bilder/studio-neues-modul.jpg)
+
+| | Schritt | Was passiert |
+|---|---|---|
+| 1 | Bausatz öffnen, unten **+ Neues Modul** | Rechts erscheinen Platz, Name und Vorlage |
+| 2 | **Platz** wählen | *Neues am Kai* für alles, was es im Hafen noch nicht gibt. Jeder andere Platz bekommt eine weitere Variante |
+| 3 | **Anfangen mit** | Kasten in passender Größe oder Kopie eines vorhandenen Moduls |
+| 4 | **In Blender bauen** | Das neue Modul ist ausgewählt und im Bild |
+| 5 | **In die App übernehmen**, dann **An Unreal übergeben** | Wie bei jedem anderen Modul |
+
+| *Neues am Kai* | Regel |
+|---|---|
+| Anzahl | Beliebig viele Module, jedes mit eigenem Namen |
+| Vorderseite | +X, zum Wasser. Höhe 0 ist der Kai |
+| Größe | Bis 22 × 38 m, *Prüfen* in Blender warnt ab einem Viertel darüber |
+| Im Spiel | Kommt in Häfen und Docks dazu und ersetzt nichts. Region, Orte und Anteil gelten wie sonst |
+
+> Das Aufstellen im Spiel übernimmt die zufällige Anordnung von Hafen und Dock. Bis sie dabei ist, liegen die Module nur bereit (`UBcsLivingTowns::FindHarbourExtras`). `bcs.Towns.Parts` zeigt sie im Log.
+
 ## Ein bekanntes Gebäude nachbauen
 
 | | Schritt | Was passiert |

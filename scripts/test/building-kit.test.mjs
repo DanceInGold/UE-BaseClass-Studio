@@ -115,14 +115,17 @@ test('Jedes Bauwerk, das das Spiel aufstellt, lässt sich im Gebäude-Studio öf
   const shapes = new Map();
   for (const { name, mesh } of [...buildings(), ...harbor()]) if (slots.some(({ id }) => id === slotOf(name))) shapes.set(name, mesh.bounds());
   // Die Größen in rules.json sind die der eingebauten Modelle
-  for (const { id, low, high } of slots) {
+  // Neues ersetzt nichts Eingebautes und hat deshalb auch kein Vorbild
+  const replaced = slots.filter(({ extra }) => !extra);
+  assert.deepEqual(slots.filter(({ extra }) => extra).map(({ id }) => id), ['HarbourExtra']);
+  for (const { id, low, high } of replaced) {
     const own = [...shapes].filter(([name]) => slotOf(name) === id).map(([, box]) => box);
     assert.ok(own.length, id);
     const wide = [0, 1, 2].map((axis) => [Math.min(...own.map((box) => box.lo[axis])), Math.max(...own.map((box) => box.hi[axis]))]);
     wide.forEach(([from, to], axis) => assert.ok(Math.abs(from - low[axis]) < 2 && Math.abs(to - high[axis]) < 2, `${id}: ${wide}`));
   }
   // Alles aus harbor.mjs und jedes Wahrzeichen und Hochhaus hat einen Platz. Das Windrad stellt das Spiel nirgends auf
-  const known = new Set(slots.map(({ id }) => id));
+  const known = new Set(replaced.map(({ id }) => id));
   for (const { name } of [...harbor(), ...buildings().filter(({ name }) => /^SM_LW_(Landmark|Tower)/.test(name))]) assert.ok(known.has(slotOf(name)) || name.includes('Turbine'), `${name} fehlt im Gebäude-Studio`);
   const planner = readFileSync(join(runtime, 'TownPlanner.h'), 'utf8');
   assert.ok(!planner.includes('Turbine'), 'Das Windrad steht jetzt im Spiel und braucht einen Platz im Gebäude-Studio');
