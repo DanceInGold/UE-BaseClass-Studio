@@ -3,7 +3,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -212,6 +212,7 @@ test('Plugin kennt jede Art von Meldung', () => {
 
 test('Download: geht nach Abbruch weiter, fängt bei geänderter Datei neu an', async () => {
   const data = Buffer.from(Array.from({ length: 300000 }, (_, i) => i % 251));
+  const target = join(work, 'raw', 'x.bin');
   const ranges = [];
   let etag = '"a"';
   let cut = true;
@@ -222,13 +223,14 @@ test('Download: geht nach Abbruch weiter, fängt bei geänderter Datei neu an', 
     res.writeHead(from ? 206 : 200, { 'content-length': body.length, 'accept-ranges': 'bytes', etag });
     if (cut) {
       cut = false;
-      res.write(body.subarray(0, 100000), () => setTimeout(() => res.destroy(), 100));
+      // Erst trennen, wenn wirklich ein Teilstück auf der Platte liegt, auf langsamen Rechnern dauert das länger
+      const drop = () => (existsSync(`${target}.part`) && statSync(`${target}.part`).size > 0 ? res.destroy() : setTimeout(drop, 10));
+      res.write(body.subarray(0, 100000), drop);
     } else res.end(body);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
     const url = `http://127.0.0.1:${server.address().port}/x`;
-    const target = join(work, 'raw', 'x.bin');
     await downloadFile(url, target, { wait: 10 });
     assert.ok(readFileSync(target).equals(data));
     assert.equal(ranges.length, 2);
