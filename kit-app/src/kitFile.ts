@@ -33,6 +33,8 @@ export interface OwnHouseText {
   name: string;
   modules: string[];
   materials: OwnMaterial[];
+  /** Nur bei bekannten Gebäuden: woher ihre Form kommt. */
+  source?: string;
   paint?: PaintUse[];
 }
 /** Ein gemerktes Gebäude aus einem Bausatz. */

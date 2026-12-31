@@ -11,7 +11,7 @@ import time
 
 import bpy
 
-from . import export, layout, library, preview, scene
+from . import export, houses, layout, library, preview, scene
 
 LIBRARY = library.LIBRARY
 _folder = ''
@@ -72,7 +72,10 @@ def _show(context, collection, names):
         obj.select_set(True)
         context.view_layer.objects.active = obj
     house = bpy.data.collections.get(scene.PREVIEW)
-    targets = wanted or (list(house.objects) if house else [])
+    _look_at(context, wanted or (list(house.objects) if house else []))
+
+
+def _look_at(context, targets):
     for area in context.window.screen.areas if context.window else []:
         region = next((region for region in area.regions if region.type == 'WINDOW'), None)
         if area.type != 'VIEW_3D' or not region or not targets:
@@ -102,13 +105,15 @@ def _vector(point):
 
 
 def open_task(context, task):
-    """Opens a kit of the app the way it was shown there. Returns its collection."""
+    """Opens a kit of the app the way it was shown there, or a real house. Returns its collection."""
     if context.object and context.object.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
     # The cube of a new file is only in the way
     cube = bpy.data.objects.get('Cube')
     if cube and not bpy.data.filepath and {obj.name for obj in bpy.data.objects} == {'Cube', 'Light', 'Camera'}:
         bpy.data.objects.remove(cube, do_unlink=True)
+    if 'building' in task:
+        return open_house(context, task)
     collection, new = library.open_kit(context, task['project'], 'LIBRARY:' + task['kit'])
     if not new:
         with open(os.path.join(library_folder(task['project'], task['kit']), 'kit.json'), 'r', encoding='utf-8') as file:
@@ -116,6 +121,11 @@ def open_task(context, task):
         here, before = export.settings(scene.read_kit(collection)), json.loads(collection.get('bcs_synced', '{}'))
         library.apply_settings(collection, {key: there.get(key, here[key]) if here[key] == before.get(key) else here[key] for key in here})
         collection['bcs_synced'] = json.dumps(export.settings_of(there))
+    select = task.get('select', [])
+    if task.get('add'):
+        new = task['add']
+        select = [scene.add_module(collection, new['slot'], new.get('name') or '', new.get('like') or '').name]
+        context.view_layer.update()
     house, wish = task['house'], context.scene.bcs_preview
     wish.live = False
     wish.kit, wish.mode = collection, 'HOUSE'
@@ -125,8 +135,23 @@ def open_task(context, task):
         wish.kind = house['kind']
     wish.live = True
     preview.build(context)
-    _show(context, collection, task.get('select', []))
+    _show(context, collection, select)
     return collection
+
+
+def open_house(context, task):
+    """A real house that the app knows: its shape as a frame and, the first time, as something to begin with. Returns its collection."""
+    known = next((house for house in houses.collections(context) if house.bcs_house.building == task['building']), None)
+    house = known or houses.load(context, task['project'], task['building'])
+    own = [obj for obj in house.all_objects if not obj.name.startswith(houses.MARK)]
+    if not own:
+        own = [houses.start(context, house)]
+    for obj in context.selected_objects:
+        obj.select_set(False)
+    context.view_layer.objects.active = own[0]
+    own[0].select_set(True)
+    _look_at(context, own)
+    return house
 
 
 def _remember_project(project):

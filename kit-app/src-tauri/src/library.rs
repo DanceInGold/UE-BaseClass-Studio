@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const LIBRARY: &str = "BuildingLibrary";
+pub const LIBRARY: &str = "BuildingLibrary";
 const UNREAL: &str = "BuildingKits";
 const HOUSES: &str = "Houses";
 const MATERIALS: &str = "Materials";
@@ -380,6 +380,15 @@ pub fn library_copy(project: String, id: String, name: String) -> Result<String,
     Ok(name)
 }
 
+/// Die Vorlage eines echten Hauses für Blender. Eine, die das Spiel geschrieben hat, bleibt: Sie passt genau zur Karte des Projekts.
+pub fn put_template(project: &str, house: &str, text: &str) -> Result<(), String> {
+    if !is_name(house) {
+        return Err(format!("Ungültiger Name: {}", house));
+    }
+    let file = Path::new(project).join(UNREAL).join("Templates").join(format!("{}.json", house));
+    if file.is_file() { Ok(()) } else { write_whole(&file, text.as_bytes()) }
+}
+
 /// Ein eigener Bausatz aus eingebauten Teilen. Die Dateien bringt die Oberfläche mit.
 #[tauri::command(async)]
 pub fn library_create(project: String, name: String, text: String, modules: Vec<u8>) -> Result<String, String> {
@@ -511,6 +520,17 @@ mod tests {
         remove(&p, "Speicher").unwrap();
         assert_eq!(only(&p).id, "Speicher_2");
         assert_eq!(std::fs::read_dir(Path::new(&p).join(LIBRARY).join(TRASH)).unwrap().count(), 1);
+        std::fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn vorlage_aus_dem_spiel_bleibt() {
+        let p = project("vorlage");
+        put_template(&p, "HH_1", "a").unwrap();
+        put_template(&p, "HH_1", "b").unwrap();
+        assert_eq!(std::fs::read_to_string(Path::new(&p).join(UNREAL).join("Templates").join("HH_1.json")).unwrap(), "a");
+        assert!(put_template(&p, "../HH_1", "a").is_err());
+        assert!(list(&p, &Known::default()).unwrap().is_empty());
         std::fs::remove_dir_all(&p).unwrap();
     }
 
