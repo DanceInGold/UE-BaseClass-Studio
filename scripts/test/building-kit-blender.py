@@ -316,4 +316,7 @@ if os.environ.get('BCS_TEMPLATE'):
     expect(bpy.ops.bcs.hand_over_house(project=project) == {'FINISHED'}, 'it is handed over to the game')
     text = json.load(open(os.path.join(project, 'BuildingKits', 'Houses', template['building'], 'house.json'), encoding='utf-8'))
     expect((text['building'], text['yaw'], text['latitude']) == (template['building'], template['yaw'], template['latitude']), 'with the place of the real house')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+collection = ask(add={'slot': 'Window', 'name': 'Erker', 'like': 'Window_A'})
+expect([obj.name for obj in bpy.context.selected_objects] == ['Window_Erker'] and collection in bpy.context.selected_objects[0].users_collection, 'the app adds a new module, it is selected')
 print('BCS_OK')
