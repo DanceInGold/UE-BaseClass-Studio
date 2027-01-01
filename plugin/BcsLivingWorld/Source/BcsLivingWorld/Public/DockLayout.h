@@ -23,6 +23,13 @@ struct FDockPiece
 constexpr double DockDepth = QuayReach;
 /** One step along the wall. */
 constexpr double DockSlot = 1200.0;
+/** Open water a big crane needs before it, so that a container ship fits in and no other bank lies below the jib. */
+constexpr double BigCraneWater = 10000.0;
+/** The edge is almost straight for the length of a container ship, and to both sides of a big crane at least up to BigCraneSide. */
+constexpr double BigCraneShip = 12000.0;
+constexpr double BigCraneSide = 4300.0;
+/** So far the edge may leave the straight line there. */
+constexpr double BigCraneBend = 350.0;
 
 /** A place on a shore line, Way in cm from its start. */
 inline FQuayPoint PlaceOnShore(const FShoreLine& Line, double Way)
@@ -121,8 +128,8 @@ inline int DockSeed(int64_t Place, int Arrangement)
 class FDockPlanner
 {
 public:
-	/** Shore: all shore around, so nothing stands in the water behind narrow land. CanBuild: inside the zone and on this map tile. */
-	FDockPlanner(const std::vector<FShorePiece>& InShore, const FShoreTest& InCanBuild, bool bInLarge, int InSeed, std::vector<FDockExtra> InExtras = {}) : Shore(InShore), CanBuild(InCanBuild), bLarge(bInLarge), Seed(InSeed), Extras(std::move(InExtras)) {}
+	/** Shore: all shore around, so nothing stands in the water behind narrow land. CanBuild: inside the zone and on this map tile. IsWater: asked as well if Shore does not know the other bank. */
+	FDockPlanner(const std::vector<FShorePiece>& InShore, const FShoreTest& InCanBuild, bool bInLarge, int InSeed, std::vector<FDockExtra> InExtras = {}, FShoreTest InIsWater = {}) : Shore(InShore), CanBuild(InCanBuild), bLarge(bInLarge), Seed(InSeed), Extras(std::move(InExtras)), IsWater(std::move(InIsWater)) {}
 
 	std::vector<FDockPiece> Build(const std::vector<FShoreLine>& Lines)
 	{
@@ -182,9 +189,11 @@ private:
 	const bool bLarge;
 	const int Seed;
 	const std::vector<FDockExtra> Extras;
+	const FShoreTest IsWater;
 	int Counter = 0;
 	std::vector<FBox> Boxes;
-	/** Jibs of the cranes over the water. */
+	/** The whole cranes seen from above: gate, and jib with what hangs behind it. */
+	std::vector<FBox> Gates;
 	std::vector<FBox> Jibs;
 	std::vector<FDockPiece> Out;
 
@@ -262,20 +271,69 @@ private:
 		return true;
 	}
 
+	/** No container ship is loaded in a bend: the edge goes straight on to both sides, also over the border of the map tile. */
+	bool IsStraightAround(const FSlot& Slot) const
+	{
+		double Length = 0.0;
+		for (const double Side : { -1.0, 1.0 })
+		{
+			double Way = 0.0;
+			constexpr double Step = 500.0;
+			while (Way < BigCraneShip && WayToShore(Shore, { Slot.Place.X + Slot.TX * Side * (Way + Step), Slot.Place.Y + Slot.TY * Side * (Way + Step) }) < BigCraneBend)
+			{
+				Way += Step;
+			}
+			if (Way < BigCraneSide)
+			{
+				return false;
+			}
+			Length += Way;
+		}
+		return Length >= BigCraneShip;
+	}
+
+	/** Nothing but water where the ship lies and the jib reaches. */
+	bool HasOpenWater(const FSlot& Slot) const
+	{
+		constexpr double Half = BigCraneShip * 0.5 - 400.0;
+		for (int Ray = -4; Ray <= 4; ++Ray)
+		{
+			const double Along = Half * Ray / 4.0, OutX = Slot.TY, OutY = -Slot.TX;
+			const FQuayPoint From{ Slot.Place.X + Slot.TX * Along + OutX * 600.0, Slot.Place.Y + Slot.TY * Along + OutY * 600.0 };
+			if (LandBehind(Shore, From, { OutX, OutY }, BigCraneWater) < BigCraneWater)
+			{
+				return false;
+			}
+			for (double Way = 1000.0; IsWater && Way <= BigCraneWater; Way += 1000.0)
+			{
+				if (!IsWater({ From.X + OutX * Way, From.Y + OutY * Way }))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	bool PutCrane(const FSlot& Slot, bool bBig)
 	{
-		if (!Slot.bStraight || (bBig && Slot.Free <= 4500.0))
+		if (!Slot.bStraight || (bBig && (Slot.Free <= 4500.0 || !IsStraightAround(Slot) || !HasOpenWater(Slot))))
 		{
 			return false;
 		}
-		// In the corner of a basin the jibs of two walls must not cross
-		const double Yaw = std::atan2(-Slot.TX, Slot.TY), Far = bBig ? 5300.0 : 1600.0;
-		const FBox Jib{ Slot.Place.X + std::cos(Yaw) * Far * 0.5, Slot.Place.Y + std::sin(Yaw) * Far * 0.5, Yaw, Far * 0.5, bBig ? 350.0 : 200.0 };
-		for (const FBox& Other : Jibs)
+		// Two cranes never cross each other, neither below nor high above
+		const double Yaw = std::atan2(-Slot.TX, Slot.TY);
+		const auto BoxOf = [&Slot, Yaw](double Back, double Front, double Half) { return FBox{ Slot.Place.X + std::cos(Yaw) * (Back + Front) * 0.5, Slot.Place.Y + std::sin(Yaw) * (Back + Front) * 0.5, Yaw, (Front - Back) * 0.5, Half }; };
+		const FBox Gate = bBig ? BoxOf(-2050.0, 0.0, 1350.0) : BoxOf(-900.0, 0.0, 400.0);
+		const FBox Jib = bBig ? BoxOf(-3750.0, 5350.0, 600.0) : BoxOf(-850.0, 1600.0, 200.0);
+		for (const std::vector<FBox>* Others : { &Gates, &Jibs })
 		{
-			if (Overlap(Jib, Other))
+			for (const FBox& Other : *Others)
 			{
-				return false;
+				if (Overlap(Jib, Other) || Overlap(Gate, Other))
+				{
+					return false;
+				}
 			}
 		}
 		// On the head of a narrow mole both sides end in the water
@@ -292,6 +350,7 @@ private:
 		{
 			return false;
 		}
+		Gates.push_back(Gate);
 		Jibs.push_back(Jib);
 		return true;
 	}

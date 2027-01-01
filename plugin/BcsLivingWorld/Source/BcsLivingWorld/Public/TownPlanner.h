@@ -265,6 +265,10 @@ struct FTownInput
 	bool bPort = false;
 	/** Nothing but deep water before the shore and on the way out to sea: somebody else builds the quay. */
 	bool bOnlyWater = false;
+	/** Nothing but the harbour: no houses, no piers. */
+	bool bOnlyHarbour = false;
+	/** Length of the quay in cm. 0: as the number of people says. */
+	double QuayLength = 0.0;
 	FTownWalls Walls;
 	uint32_t Seed = 1;
 	/** Another number arranges cranes, sheds and containers of the harbour anew, all houses stay. */
@@ -323,6 +327,9 @@ inline double DeepFromShore(double Depth)
 	return std::min((std::sqrt(Slope * Slope + 4.0 * Bend * Depth) - Slope) / (2.0 * Bend) * 1.25, 55000.0);
 }
 
+/** From this length on a harbour gets the big cranes, in cm. */
+constexpr double LargeQuay = 18000.0;
+
 /** Length of the town along the shore to each side, in cm. */
 inline double TownExtent(double Population)
 {
@@ -360,7 +367,15 @@ public:
 			}
 			return std::move(Plan);
 		}
-		LeaveSpit(Extent);
+		if (Input.bOnlyHarbour)
+		{
+			BuildHarbour();
+			return std::move(Plan);
+		}
+		if (Input.QuayLength <= 0.0)
+		{
+			LeaveSpit(Extent);
+		}
 		BuildHarbour();
 		BuildLandmark();
 		if (Input.bRows)
@@ -876,7 +891,8 @@ private:
 		int Count() const { return Last - First + 1; }
 	};
 
-	int WantedQuay() const { return static_cast<int>(Limit(2.0 * std::pow(Input.Population / 1000.0, 0.42) + (Input.bPort ? 4.0 : 1.0), 4.0, 44.0)); }
+	/** In pieces of 12 m. */
+	int WantedQuay() const { return Input.QuayLength > 0.0 ? static_cast<int>(Limit(Input.QuayLength / 1200.0, 4.0, 44.0)) : static_cast<int>(Limit(2.0 * std::pow(Input.Population / 1000.0, 0.42) + (Input.bPort ? 4.0 : 1.0), 4.0, 44.0)); }
 
 	FQuayRoom MeasureQuay(double X, double Y, const std::vector<FShorePiece>& Walls) const
 	{
@@ -1004,7 +1020,7 @@ private:
 		{
 			return;
 		}
-		const bool bLarge = Input.Population > 120000.0;
+		const bool bLarge = Input.Population > 120000.0 || Input.QuayLength >= LargeQuay;
 		const int Wanted = WantedQuay();
 		// The front looks to the sea and stands far enough out that no beach lies in front of it
 		const double Yaw = std::atan2(-NY, -NX);
@@ -1068,7 +1084,12 @@ private:
 	{
 		// The same row of numbers goes on afterwards, however much stands here: another arrangement leaves the houses alone
 		const int Before = Counter;
-		for (const FDockPiece& Piece : FDockPlanner(Shore, CanBuild, bLarge, DockSeed(Input.Seed, Input.Arrangement), Input.Extras).Build(Lines))
+		const FShoreTest IsWater = [this](const FQuayPoint& Point)
+		{
+			double H = 0.0, ToShore = 0.0;
+			return !Ground.Read(Point.X, Point.Y, H, ToShore) || ToShore < 0.0;
+		};
+		for (const FDockPiece& Piece : FDockPlanner(Shore, CanBuild, bLarge, DockSeed(Input.Seed, Input.Arrangement), Input.Extras, IsWater).Build(Lines))
 		{
 			FFrame F = Frame(Piece.X, Piece.Y, Top, Piece.Yaw);
 			const bool bStack = Piece.Name.rfind("SM_LW_Containers", 0) == 0, bLamp = Piece.Name == "SM_LW_Lamp", bCrane = Piece.Name.rfind("SM_LW_Crane", 0) == 0;
