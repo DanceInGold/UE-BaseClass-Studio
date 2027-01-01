@@ -62,7 +62,7 @@ struct FBcsBuiltZone
 	FString Problem;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
-	/** Only with the use Quay. */
+	/** Only with the uses Quay and Dock. */
 	TSharedPtr<FBcsQuay> Quay;
 };
 
@@ -468,6 +468,11 @@ private:
 	void UpdateQuay(FName Zone, FBcsBuiltZone& Built);
 	void ClearQuay(FName Zone, FBcsBuiltZone& Built);
 	FString DescribeQuay(const FBcsBuiltZone& Built) const;
+	/** A quay zone that lies on the same shore as this dock. The dock goes on in its style. */
+	const FBcsBuiltZone* FindQuayOf(FName Zone, const FBcsBuiltZone& Dock) const;
+	/** Might two zones touch? Long and narrow ones reach farther than a circle of the same size. */
+	static bool AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B);
+	bool FindDockBerth(const FVector& Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
 
 	// Test panel, LivingDebug.cpp
 	/** What one part of the tick has cost since the last bcs.LivingWorld.Cost. */

@@ -1,10 +1,11 @@
-// Quay walls in build zones: along the line between land and water, made of the modules of a building kit. The world system
+// Quay walls and docks in build zones: along the line between land and water, made of the modules of a building kit. The world system
 // takes the beach away below them (SetQuayZone) and knows the line (GetCoastLines), QuayLayout.h says where every part goes.
 #include "BcsBuildingKit.h"
 #include "BcsLivingTowns.h"
 #include "BcsLivingWorldActor.h"
 #include "BcsLivingWorldLog.h"
 #include "BcsQuayGround.h"
+#include "DockLayout.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "LivingLandParts.h"
@@ -23,6 +24,9 @@ namespace BcsLivingQuayParts
 		bool bRead = false;
 		bool bBuilt = false;
 		int32 Pieces = 0;
+		/** Only for a dock: its shore on this tile from the corner, for ships that look for a berth. */
+		std::vector<BcsLiving::FShoreLine> Lines;
+		int32 Cranes = 0;
 		TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
 		TArray<TWeakObjectPtr<UBcsQuayGround>> Ground;
 
@@ -41,6 +45,10 @@ namespace BcsLivingQuayParts
 	constexpr double Bridge = 4000.0;
 	/** The body of the wall reaches this far down, so no ship gets below the paving. In cm. */
 	constexpr double BodyDepth = 3000.0;
+	/** A dock whose zone is as large as a circle of this radius gets the big cranes, in cm. */
+	constexpr double LargeDock = 30000.0;
+	/** A place counts as part of a wall up to this distance from its line, a little more than Tolerance. */
+	constexpr double OnLine = 80.0;
 	/** Pauses between two steps, in seconds: as long as something is missing, and afterwards. */
 	constexpr double Busy = 0.1;
 	constexpr double Idle = 1.0;
@@ -55,6 +63,9 @@ struct FBcsQuay
 	TMap<FIntPoint, BcsLivingQuayParts::FQuayTile> Tiles;
 	/** Tiles near the ship that are not built yet. */
 	int32 Missing = 0;
+	/** Only for a dock: where neither houses nor trees may stand. Stays known when a tile is left behind. */
+	TMap<FIntPoint, TArray<FVector>> Free;
+	bool bFreeChanged = false;
 };
 
 void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
@@ -68,6 +79,7 @@ void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
 	const TSharedPtr<FBcsQuay> Quay = MakeShared<FBcsQuay>();
 	Quay->Rules = BcsLiving::BuiltInQuay();
 	Quay->Style = static_cast<int32>(BcsLivingZoneParts::StyleOf(Biome));
+	const FBcsBuiltZone* Same = Built.Use == BcsLivingZoneParts::Dock ? FindQuayOf(Zone, Built) : nullptr;
 	const FString Name = GetZoneName(Zone);
 	TArray<UBcsBuildingKit*> Kits;
 	std::vector<BcsLiving::FKitRules> Rules;
@@ -81,7 +93,12 @@ void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
 	}
 	const int64 Place = static_cast<int64>(FMath::FloorToDouble(Built.Radius));
 	const int32 Chosen = BcsLiving::PickQuayKit(Rules, Quay->Style, BcsLiving::Hash01(Place, Name.Len(), 41));
-	if (Chosen >= 0)
+	if (Same)
+	{
+		Quay->Kit = Same->Quay->Kit;
+		Quay->Rules = Same->Quay->Rules;
+	}
+	else if (Chosen >= 0)
 	{
 		Quay->Kit = Kits[Chosen];
 		Quay->Rules = Rules[static_cast<size_t>(Chosen)];
@@ -94,6 +111,39 @@ void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
 	Built.Material = MakeMaterial(TEXT("M_LW_Building"));
 	Built.Quay = Quay;
 	NextQuays = 0.0;
+}
+
+bool ABcsLivingWorldActor::AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B)
+{
+	return FVector::Dist2D(A.Center, B.Center) < (A.Radius + B.Radius) * 6.0;
+}
+
+const FBcsBuiltZone* ABcsLivingWorldActor::FindQuayOf(FName Zone, const FBcsBuiltZone& Dock) const
+{
+	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+	{
+		const FBcsBuiltZone& Other = Pair.Value;
+		if (Other.Use != BcsLivingZoneParts::Quay || !Other.Quay || !AreZonesNear(Dock, Other))
+		{
+			continue;
+		}
+		// Looked for from the smaller one, it lies inside the other more often
+		const FBcsBuiltZone& Small = Other.Radius < Dock.Radius ? Other : Dock;
+		constexpr int32 Half = 20;
+		const double Step = Small.Radius * 3.0 / Half;
+		for (int32 North = -Half; North <= Half; ++North)
+		{
+			for (int32 East = -Half; East <= Half; ++East)
+			{
+				const FVector Place = Small.Center + FVector(North * Step, East * Step, 0.0);
+				if (IsPlaceInZone(Zone, Place) && IsPlaceInZone(Pair.Key, Place))
+				{
+					return &Other;
+				}
+			}
+		}
+	}
+	return nullptr;
 }
 
 void ABcsLivingWorldActor::UpdateQuays()
@@ -122,7 +172,9 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 	using namespace BcsLivingQuayParts;
 	FBcsQuay& Quay = *Built.Quay;
 	Quay.Missing = 0;
-	const double Range = FMath::Clamp(static_cast<double>(QuayRange), 0.1, 10.0) * 100000.0;
+	const bool bDock = Built.Use == BcsLivingZoneParts::Dock;
+	// Cranes and sheds are seen from as far away as a town
+	const double Range = FMath::Max(FMath::Clamp(static_cast<double>(QuayRange), 0.1, 10.0), bDock ? static_cast<double>(TownSystem->TownRange) : 0.0) * 100000.0;
 
 	// What the ship has left behind
 	for (auto It = Quay.Tiles.CreateIterator(); It; ++It)
@@ -179,7 +231,9 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 			const double Distance = FVector::Dist2D(Center, ShipLocation);
 			const FIntPoint Key(Middle.X + North, Middle.Y + East);
 			const FQuayTile* Known = Quay.Tiles.Find(Key);
-			if (Distance <= Range && (!Known || !Known->bBuilt))
+			// The wide range of a dock is only for its own zone
+			const bool bFar = bDock && FVector::Dist2D(Center, Built.Center) > Built.Radius * 6.0 + Size;
+			if (Distance <= Range && !bFar && (!Known || !Known->bBuilt))
 			{
 				Wanted.Emplace(Distance, Key);
 			}
@@ -226,29 +280,161 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 
 		const auto IsInside = [this, Zone, &TileCorner](const BcsLiving::FQuayPoint& Place) { return IsPlaceInZone(Zone, TileCorner + FVector(Place.X, Place.Y, 0.0)); };
 		const auto IsHere = [Size](const BcsLiving::FQuayPoint& Place) { return Place.X <= 0.0 && Place.X > -Size && Place.Y >= 0.0 && Place.Y < Size; };
-		TMap<FString, TArray<FTransform>> Parts;
+		const auto Anywhere = [](const BcsLiving::FQuayPoint&) { return true; };
+		const auto Room = [&Around](const BcsLiving::FQuayPoint& From, const BcsLiving::FQuayPoint& Into) { return BcsLiving::LandBehind(Around, From, Into, BcsLiving::QuayReach * 2.0); };
+		FQuayTile& Tile = Quay.Tiles[Key];
 		TArray<FTransform> Boxes;
 		int32 Number = 0;
-		for (const BcsLiving::FShoreLine& Line : BcsLiving::CutShore(Around, Quay.Rules.Width, Bridge, Tolerance, IsInside, IsHere))
+		const auto AddMeshes = [&](const TMap<FString, TArray<FTransform>>& Parts, const TFunctionRef<bool(const FString&, UStaticMesh*&)>& FindOwn, float Color)
 		{
-			const auto Room = [&Around](const BcsLiving::FQuayPoint& From, const BcsLiving::FQuayPoint& Into) { return BcsLiving::LandBehind(Around, From, Into, BcsLiving::QuayReach * 2.0); };
-			for (const BcsLiving::FQuayPiece& Piece : BcsLiving::LayoutQuay(Quay.Rules, Line, Key.X * 31 + Key.Y * 7 + Number++, Room))
+			for (const TPair<FString, TArray<FTransform>>& Part : Parts)
 			{
-				if (Piece.Slot == BcsLiving::ESlot::QuayDeck)
+				UStaticMesh* Own = nullptr;
+				if (!FindOwn(Part.Key, Own))
 				{
-					// Carries even if the kit has no paving of its own
-					const double Deep = Piece.Depth * Quay.Rules.Width;
-					const FVector UpperSide(Piece.X - FMath::Cos(Piece.Yaw) * Deep * 0.5, Piece.Y - FMath::Sin(Piece.Yaw) * Deep * 0.5, Quay.Rules.Height - 1.0);
-					Boxes.Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), UpperSide, FVector(Deep, Piece.Along * Quay.Rules.Width, BodyDepth));
+					continue;
 				}
-				const std::string Module = BcsLiving::PickModule(Quay.Rules, Piece.Slot, Piece.Pick);
-				if (!Module.empty())
+				TArray<float> Data;
+				for (int32 Index = 0; Index < Part.Value.Num(); ++Index)
 				{
-					Parts.FindOrAdd(BcsLivingLand::ToString(Module)).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), FVector(Piece.X, Piece.Y, Piece.Z), FVector(Piece.Depth, Piece.Along, 1.0));
+					Data.Append({ Color, 0.5f, BcsLiving::PackRegion(Quay.Style, 0.4f) });
+				}
+				if (UInstancedStaticMeshComponent* Mesh = AddInstances(Part.Key, Built.Material.Get(), FVector(TileCorner.X, TileCorner.Y, SeaLevel), Part.Value, &Data, 3, nullptr, Own))
+				{
+					Mesh->RegisterComponent();
+					Tile.Meshes.Add(Mesh);
+					Tile.Pieces += Part.Value.Num();
 				}
 			}
+		};
+		// Look: the quay whose modules are used, for a dock that may be the one that stands there already
+		const auto AddWalls = [&](const FBcsQuay& Look, const std::vector<BcsLiving::FShoreLine>& Lines, const BcsLiving::FQuayPaving& Paving)
+		{
+			TMap<FString, TArray<FTransform>> Parts;
+			for (const BcsLiving::FShoreLine& Line : Lines)
+			{
+				for (const BcsLiving::FQuayPiece& Piece : BcsLiving::LayoutQuay(Look.Rules, Line, Key.X * 31 + Key.Y * 7 + Number++, Room, Paving))
+				{
+					if (Piece.Slot == BcsLiving::ESlot::QuayDeck)
+					{
+						// Carries even if the kit has no paving of its own
+						const double Deep = Piece.Depth * Look.Rules.Width;
+						const FVector UpperSide(Piece.X - FMath::Cos(Piece.Yaw) * Deep * 0.5, Piece.Y - FMath::Sin(Piece.Yaw) * Deep * 0.5, Look.Rules.Height - 1.0);
+						Boxes.Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), UpperSide, FVector(Deep, Piece.Along * Look.Rules.Width, BodyDepth));
+					}
+					const std::string Module = BcsLiving::PickModule(Look.Rules, Piece.Slot, Piece.Pick);
+					if (!Module.empty())
+					{
+						Parts.FindOrAdd(BcsLivingLand::ToString(Module)).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), FVector(Piece.X, Piece.Y, Piece.Z), FVector(Piece.Depth, Piece.Along, 1.0));
+					}
+				}
+			}
+			AddMeshes(Parts, [&Look](const FString& Name, UStaticMesh*& Own)
+			{
+				const UBcsBuildingKit* Kit = Look.Kit.Get();
+				const TObjectPtr<UStaticMesh>* Known = Kit ? Kit->Modules.Find(FName(*Name)) : nullptr;
+				Own = Known ? Known->Get() : nullptr;
+				return !Kit || Own;
+			}, 0.35f);
+		};
+
+		if (!bDock)
+		{
+			AddWalls(Quay, BcsLiving::CutShore(Around, Quay.Rules.Width, Bridge, Tolerance, IsInside, IsHere), {});
 		}
-		FQuayTile& Tile = Quay.Tiles[Key];
+		else
+		{
+			BcsLiving::FQuayPaving Paving;
+			Paving.Depth = [&IsInside](const BcsLiving::FQuayPoint& From, const BcsLiving::FQuayPoint& Into)
+			{
+				// Behind the zone the ground is not level any more
+				double Deep = BcsLiving::DockDepth;
+				while (Deep > BcsLiving::QuayDepth && !IsInside({ From.X + Into.X * Deep, From.Y + Into.Y * Deep }))
+				{
+					Deep -= 200.0;
+				}
+				return Deep;
+			};
+			Tile.Lines = BcsLiving::CutShore(Around, Quay.Rules.Width, Bridge, Tolerance, IsInside, IsHere);
+
+			// Where a quay zone has its wall, that one stays. The same question as the quay itself asks, so both decide the same
+			std::vector<BcsLiving::FShorePiece> Taken;
+			BcsLiving::FQuayPaving Behind = Paving;
+			Behind.bOnlyBehind = true;
+			std::vector<BcsLiving::FShorePiece> Mine;
+			BcsLiving::AppendShore(BcsLiving::CutShore(Around, Quay.Rules.Width, Bridge, Tolerance, IsInside, Anywhere), Mine);
+			const auto IsMine = [&Mine](const BcsLiving::FQuayPoint& Place) { return BcsLiving::WayToShore(Mine, Place) < OnLine; };
+			for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+			{
+				if (Pair.Value.Use != BcsLivingZoneParts::Quay || !Pair.Value.Quay || !AreZonesNear(Built, Pair.Value))
+				{
+					continue;
+				}
+				const FBcsQuay& Other = *Pair.Value.Quay;
+				const FName OtherZone = Pair.Key;
+				const auto IsInOther = [this, OtherZone, &TileCorner](const BcsLiving::FQuayPoint& Place) { return IsPlaceInZone(OtherZone, TileCorner + FVector(Place.X, Place.Y, 0.0)); };
+				std::vector<BcsLiving::FShorePiece> Walls;
+				BcsLiving::AppendShore(BcsLiving::CutShore(Around, Other.Rules.Width, Bridge, Tolerance, IsInOther, Anywhere), Walls);
+				if (Walls.empty())
+				{
+					continue;
+				}
+				const auto IsShared = [&](const BcsLiving::FQuayPoint& Place) { return IsMine(Place) && BcsLiving::WayToShore(Walls, Place) < OnLine && BcsLiving::WayToShore(Taken, Place) >= OnLine; };
+				AddWalls(Other, BcsLiving::CutShore(Around, Other.Rules.Width, 0.0, Tolerance, IsShared, IsHere), Behind);
+				Taken.insert(Taken.end(), Walls.begin(), Walls.end());
+			}
+			if (Taken.empty())
+			{
+				AddWalls(Quay, Tile.Lines, Paving);
+			}
+			else
+			{
+				const auto IsBare = [&](const BcsLiving::FQuayPoint& Place) { return IsMine(Place) && BcsLiving::WayToShore(Taken, Place) >= OnLine; };
+				std::vector<BcsLiving::FShoreLine> Bare = BcsLiving::CutShore(Around, Quay.Rules.Width, 0.0, Tolerance, IsBare, IsHere);
+				for (BcsLiving::FShoreLine& Line : Bare)
+				{
+					// The other wall goes on there, so none runs back into the land
+					Line.bEndsAtStart = Line.bEndsAtStart && BcsLiving::WayToShore(Taken, Line.Points.front()) > Quay.Rules.Width;
+					Line.bEndsAtEnd = Line.bEndsAtEnd && BcsLiving::WayToShore(Taken, Line.Points.back()) > Quay.Rules.Width;
+				}
+				AddWalls(Quay, Bare, Paving);
+			}
+
+			const BcsLiving::FShoreTest CanBuild = [&](const BcsLiving::FQuayPoint& Place) { return IsHere(Place) && IsInside(Place); };
+			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, Key.X * 31 + Key.Y * 7);
+			TMap<FString, TArray<FTransform>> Parts;
+			for (const BcsLiving::FDockPiece& Piece : Planner.Build(Tile.Lines))
+			{
+				const FString Name(ANSI_TO_TCHAR(Piece.Name));
+				Tile.Cranes += Name.Contains(TEXT("Crane")) ? 1 : 0;
+				Parts.FindOrAdd(Name).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), FVector(Piece.X, Piece.Y, Quay.Rules.Height));
+			}
+			AddMeshes(Parts, [this](const FString& Name, UStaticMesh*& Own)
+			{
+				Own = TownSystem->OwnPart(Name);
+				return true;
+			}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)));
+
+			if (!Quay.Free.Contains(Key))
+			{
+				TArray<FVector>& Circles = Quay.Free.FindOrAdd(Key);
+				for (const BcsLiving::FShoreLine& Line : Tile.Lines)
+				{
+					// From the edge to behind the sheds
+					constexpr double Step = 3600.0;
+					const double Length = BcsLiving::ShoreLength(Line);
+					const int32 Count = FMath::Max(1, FMath::CeilToInt(Length / Step));
+					for (int32 Index = 0; Index < Count; ++Index)
+					{
+						const BcsLiving::FQuayPoint From = BcsLiving::PlaceOnShore(Line, Length * Index / Count);
+						const BcsLiving::FQuayPoint To = BcsLiving::PlaceOnShore(Line, Length * (Index + 1) / Count);
+						const FVector Along = FVector(To.X - From.X, To.Y - From.Y, 0.0).GetSafeNormal();
+						Circles.Emplace(TileCorner.X + (From.X + To.X) * 0.5 - Along.Y * 2400.0, TileCorner.Y + (From.Y + To.Y) * 0.5 + Along.X * 2400.0, 3800.0);
+					}
+				}
+				Quay.bFreeChanged = Quay.bFreeChanged || Circles.Num() > 0;
+			}
+		}
 		Tile.bBuilt = true;
 		--Quay.Missing;
 		++BuiltNow;
@@ -261,31 +447,50 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 			Ground->RegisterComponent();
 			Tile.Ground.Add(Ground);
 		}
-		for (const TPair<FString, TArray<FTransform>>& Part : Parts)
+	}
+	if (Quay.bFreeChanged && Quay.Missing == 0)
+	{
+		// Once for all tiles, because houses and trees around are made again for it
+		Quay.bFreeChanged = false;
+		TArray<FVector> Circles;
+		for (const TPair<FIntPoint, TArray<FVector>>& Pair : Quay.Free)
 		{
-			UStaticMesh* Own = nullptr;
-			if (const UBcsBuildingKit* Kit = Quay.Kit.Get())
+			Circles.Append(Pair.Value);
+		}
+		TownSystem->KeepAllFree(BcsLivingZoneParts::SourceOf(Zone), Circles);
+	}
+}
+
+bool ABcsLivingWorldActor::FindDockBerth(const FVector& Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
+{
+	double Best = Range;
+	bool bFound = false;
+	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+	{
+		if (Pair.Value.Use != BcsLivingZoneParts::Dock || !Pair.Value.Quay)
+		{
+			continue;
+		}
+		for (const TPair<FIntPoint, BcsLivingQuayParts::FQuayTile>& Tile : Pair.Value.Quay->Tiles)
+		{
+			for (const BcsLiving::FShoreLine& Line : Tile.Value.Lines)
 			{
-				const TObjectPtr<UStaticMesh>* Known = Kit->Modules.Find(FName(*Part.Key));
-				Own = Known ? Known->Get() : nullptr;
-				if (!Own)
+				for (const BcsLiving::FTownPlan& Plan : BcsLiving::DockBerths(Line))
 				{
-					continue;
+					FVector Place;
+					double Yaw = 0.0;
+					if (TownSystem->FindBerthAt(Plan, Tile.Value.Corner, Near, Heading, HalfLength, HalfWidth, Place, Yaw) && FVector::Dist2D(Place, Near) < Best)
+					{
+						Best = FVector::Dist2D(Place, Near);
+						bFound = true;
+						OutLocation = Place;
+						OutYaw = Yaw;
+					}
 				}
-			}
-			TArray<float> Data;
-			for (int32 Index = 0; Index < Part.Value.Num(); ++Index)
-			{
-				Data.Append({ 0.35f, 0.5f, BcsLiving::PackRegion(Quay.Style, 0.4f) });
-			}
-			if (UInstancedStaticMeshComponent* Mesh = AddInstances(Part.Key, Built.Material.Get(), FVector(TileCorner.X, TileCorner.Y, SeaLevel), Part.Value, &Data, 3, nullptr, Own))
-			{
-				Mesh->RegisterComponent();
-				Tile.Meshes.Add(Mesh);
-				Tile.Pieces += Part.Value.Num();
 			}
 		}
 	}
+	return bFound;
 }
 
 void ABcsLivingWorldActor::ClearQuay(FName Zone, FBcsBuiltZone& Built)
@@ -324,11 +529,15 @@ FString ABcsLivingWorldActor::DescribeQuay(const FBcsBuiltZone& Built) const
 {
 	int32 Tiles = 0;
 	int32 Pieces = 0;
+	int32 Cranes = 0;
 	for (const TPair<FIntPoint, BcsLivingQuayParts::FQuayTile>& Tile : Built.Quay->Tiles)
 	{
 		Tiles += Tile.Value.Pieces > 0 ? 1 : 0;
 		Pieces += Tile.Value.Pieces;
+		Cranes += Tile.Value.Cranes;
 	}
 	const FString Kit = Built.Quay->Kit.IsValid() ? Built.Quay->Kit->GetName() : FString(TEXT("built-in parts"));
-	return FString::Printf(TEXT("%s, %d parts on %d map tiles within %.1f km, %d tiles still missing"), *Kit, Pieces, Tiles, QuayRange, Built.Quay->Missing);
+	const bool bDock = Built.Use == BcsLivingZoneParts::Dock;
+	const FString Dock = bDock ? FString::Printf(TEXT(", %d cranes"), Cranes) : FString();
+	return FString::Printf(TEXT("%s, %d parts on %d map tiles within %.1f km%s, %d tiles still missing"), *Kit, Pieces, Tiles, bDock ? FMath::Max(QuayRange, static_cast<float>(TownSystem->TownRange)) : QuayRange, *Dock, Built.Quay->Missing);
 }

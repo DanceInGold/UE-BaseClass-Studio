@@ -209,6 +209,12 @@ static void CheckHarbour(const std::function<double(double, double)>& Shore, dou
 	const FTownPlan Again = FTownPlanner(In, Ground).Build();
 	Check(Again.Basins.size() == Plan.Basins.size() && Again.Parts.size() == Plan.Parts.size(), "Tiefes Wasser ändert den Plan nicht", static_cast<double>(Again.Basins.size()));
 
+	// Für ein Dock gräbt der Ort nur, die Mauer baut die Zone
+	FTownInput Water = In;
+	Water.bOnlyWater = true;
+	const FTownPlan Dug = FTownPlanner(Water, Ground).Build();
+	Check(!Dug.Basins.empty() && Dug.Basins.size() < 25 && Dug.Parts.empty() && Dug.Boats.empty(), "Nur tiefes Wasser für ein Dock", static_cast<double>(Dug.Basins.size()));
+
 	const auto Depth = [&Plan, &Shore](double X, double Y)
 	{
 		const double Off = -Shore(X, Y);

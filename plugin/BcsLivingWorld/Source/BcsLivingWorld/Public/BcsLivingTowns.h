@@ -41,6 +41,10 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	/** With a quay and cranes, however small it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	bool bPort = false;
+
+	/** Only deep water before the shore and on the way out to sea, no buildings: somebody else builds the quay. Population then only says how long it is. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	bool bOnlyWater = false;
 };
 
 /** Something for the quay that a kit brings along and that stands in for nothing. */
@@ -433,6 +437,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
 	void ReleaseArea(FName Source);
 
+	/** The same for many circles at once, X, Y and radius in cm. Replaces what this source kept free before. */
+	void KeepAllFree(FName Source, const TArray<FVector>& Circles);
+
+	/** The own mesh that stands in for a part, none: the built-in one. */
+	UStaticMesh* OwnPart(const FString& Name) const;
+
+	/** FindBerth along the quay of one plan. Side: from the plan to this side of the world. */
+	bool FindBerthAt(const BcsLiving::FTownPlan& Plan, const FVector& Side, const FVector& Near, double Heading, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
+
 	/** Place for a ship of this size at the quay of the nearest port town, for the middle of the hull. Heading and OutYaw in degrees, lengths in cm. */
 	UFUNCTION(BlueprintCallable, Category="Towns")
 	bool FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
@@ -672,8 +685,6 @@ private:
 	/** Plans towns and forests around a place once more. */
 	void RenewAround(const FVector& Location, double Radius);
 	bool IsKeptFree(double X, double Y) const;
-	UStaticMesh* OwnPart(const FString& Name) const;
-
 public:
 	/** The own model for a structure like SM_LW_CraneBig, nullptr: the built-in one. Place: name of the town or zone, X and Y: where it stands, always the same choice there. */
 	UStaticMesh* FindStructure(const FString& Name, int32 Style, const FString& Place, double X, double Y) const;
