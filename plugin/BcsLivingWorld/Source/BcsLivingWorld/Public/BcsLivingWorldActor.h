@@ -7,6 +7,7 @@
 #include "GameFramework/Actor.h"
 #include "LivingMath.h"
 #include "Templates/SharedPointer.h"
+#include "Misc/Optional.h"
 #include "Templates/SubclassOf.h"
 #include "BcsLivingWorldActor.generated.h"
 
@@ -46,6 +47,7 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> ZoneName;
 	TWeakObjectPtr<UFunction> ZoneArrangement;
 	TWeakObjectPtr<UFunction> CoastLines;
+	TWeakObjectPtr<UFunction> QuayPlaces;
 };
 
 namespace BcsLiving
@@ -57,6 +59,8 @@ namespace BcsLiving
 struct FBcsQuay;
 /** Where the harbours of a zone stand, LivingHarbours.cpp. */
 struct FBcsHarbours;
+/** The quays of one field of the map that were found without a zone, LivingFoundQuays.cpp. */
+struct FBcsFoundShore;
 struct FBcsTownOrder;
 
 /** A build zone of the world map near the ship and what stands there. */
@@ -69,6 +73,8 @@ struct FBcsBuiltZone
 	double People = -1.0;
 	/** The number behind the places of cranes, sheds and containers. */
 	int32 Arrangement = 0;
+	/** Nobody has drawn this zone, the shore of a town looks like a quay there. */
+	bool bFound = false;
 	/** Ordered or built. Before that the shore is still looked for. */
 	bool bDone = false;
 	/** Why nothing stands there, for the log. */
@@ -206,6 +212,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void SetUseZones(bool bUse);
 
+	/** Straight, low shores in towns become quays with harbours by themselves. Zones of the app come first. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Living World|Zones", meta=(DisplayName="Kaimauern in Städten erkennen", ToolTip="Gerade, flache Ufer in Städten werden von selbst zu Kaimauern mit Häfen, zum Beispiel Hafenbecken. Deine eigenen Bauzonen haben Vorrang."))
+	bool bFindQuays = true;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void SetFindQuays(bool bFind);
+
+	/** Looks for quays in towns once more. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void RebuildFoundQuays();
+
+	/** Writes the quays and harbours that were found in towns around the ship to the log. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void LogFoundQuays() const;
+
 	/** Builds all quay walls again, e.g. after a building kit was changed. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void RebuildQuays();
@@ -322,8 +343,12 @@ public:
 	bool ReadBuildZones(const FVector& Location, double Range, TArray<FName>& OutZones, TArray<FName>& OutUses, TArray<FVector>& OutCenters, TArray<double>& OutRadii) const;
 	/** False with an older world system, then no quays are built. */
 	bool KnowsQuays() const { return KnowsZones() && Link.QuayZone.IsValid() && Link.PlaceInZone.IsValid() && Link.CoastLines.IsValid(); }
+	/** False with an older world system, then only zones of the app get quays. */
+	bool CanFindQuays() const { return KnowsQuays() && Link.QuayPlaces.IsValid(); }
 	/** No beach in this zone, flat ground at Top above the sea. 0: again as the map says. */
 	bool SetQuayZone(FName Zone, double Top) const;
+	/** The same for areas without a zone, four corners each. Top 0 ends it. */
+	bool SetQuayPlaces(FName Source, const TArray<FVector>& Corners, double Top) const;
 	bool IsPlaceInZone(FName Zone, const FVector& Location) const;
 	FString GetZoneName(FName Zone) const;
 	/** The shore in the finest map tile at a place, two points per piece with the land on the left. False while the map loads. OutSize 0: the world system does not know it. */
@@ -521,6 +546,34 @@ private:
 	void ClearHarbours(FName Zone, const FBcsBuiltZone& Built);
 	FString DescribeHarbours(const FBcsBuiltZone& Built) const;
 
+	// Quays in towns that nobody has drawn, LivingFoundQuays.cpp
+	TMap<FIntPoint, TSharedPtr<FBcsFoundShore>> FoundShores;
+	/** The same by the names of the zones they become. */
+	TMap<FName, TSharedPtr<FBcsFoundShore>> FoundZones;
+	/** Towns that only the list of towns at the water knows, ordered because they have a quay. */
+	TSet<FName> FoundTowns;
+	/** Places of quays that came or went, the towns there are planned again once the search rests. */
+	TArray<FVector> FoundChanges;
+	double NextFound = 0.0;
+	void UpdateFoundQuays();
+	void CollectFoundShores();
+	/** Reads and judges one field. True: done. */
+	bool StepFoundShore(FBcsFoundShore& Shore, double Until);
+	void CutFoundShore(FBcsFoundShore& Shore);
+	void UpdateFoundTowns();
+	void ClearFoundQuays();
+	uint32 HashZonesAt(const FVector& Location) const;
+	void AddFoundZones(TArray<FName>& Zones, TArray<FName>& Uses, TArray<FVector>& Centers, TArray<double>& Radii) const;
+	/** Whether the place belongs to a zone that was found. Empty: it is not one of them. */
+	TOptional<bool> IsPlaceInFound(FName Zone, const FVector& Location) const;
+	/** Whether one of the found walls runs here, no matter of which field. */
+	bool IsPlaceOnFoundQuay(const FVector& Location) const;
+	bool IsInFoundField(FName Zone, const FVector& Location) const;
+	/** The towns leave room for the walls, once all of them stand. */
+	void RenewFoundTowns();
+	bool SetFoundQuay(FName Zone, double Top) const;
+	FString GetFoundName(FName Zone) const;
+
 	// Quay walls along the shore of a zone, LivingQuays.cpp
 	double NextQuays = 0.0;
 	void UpdateQuays();
@@ -532,6 +585,8 @@ private:
 	FString DescribeQuay(const FBcsBuiltZone& Built) const;
 	/** A quay zone that lies on the same shore as this dock. The dock goes on in its style. */
 	const FBcsBuiltZone* FindQuayOf(FName Zone, const FBcsBuiltZone& Dock) const;
+	/** So far a zone reaches from its middle at most, in cm. Long and narrow ones reach farther than a circle of the same size. */
+	static double ReachOf(const FBcsBuiltZone& Zone) { return Zone.Radius * (Zone.bFound ? 2.5 : 6.0); }
 	/** Might two zones touch? Long and narrow ones reach farther than a circle of the same size. */
 	static bool AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B);
 	bool FindDockBerth(const FVector& Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;

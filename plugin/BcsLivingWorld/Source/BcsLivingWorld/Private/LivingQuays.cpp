@@ -8,6 +8,7 @@
 #include "DockLayout.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/World.h"
+#include "HAL/PlatformTime.h"
 #include "LivingLandParts.h"
 #include "LivingZoneParts.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -111,7 +112,12 @@ void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
 	Built.Material = MakeMaterial(TEXT("M_LW_Building"));
 	Built.Quay = Quay;
 	NextQuays = 0.0;
-	if (Built.Use == BcsLivingZoneParts::Quay)
+	if (Built.bFound)
+	{
+		// Many come one after the other, LivingFoundQuays.cpp waits for the last one
+		FoundChanges.Add(Built.Center);
+	}
+	else if (Built.Use == BcsLivingZoneParts::Quay)
 	{
 		// A harbour that stands there already moves onto this wall
 		TownSystem->RenewTowns(Built.Center, Built.Radius * 6.0);
@@ -120,7 +126,7 @@ void ABcsLivingWorldActor::StartQuay(FName Zone, FBcsBuiltZone& Built)
 
 bool ABcsLivingWorldActor::AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B)
 {
-	return FVector::Dist2D(A.Center, B.Center) < (A.Radius + B.Radius) * 6.0;
+	return FVector::Dist2D(A.Center, B.Center) < ReachOf(A) + ReachOf(B);
 }
 
 const FBcsBuiltZone* ABcsLivingWorldActor::FindQuayOf(FName Zone, const FBcsBuiltZone& Dock) const
@@ -159,10 +165,18 @@ void ABcsLivingWorldActor::UpdateQuays()
 		return;
 	}
 	NextQuays = Now + BcsLivingQuayParts::Idle;
+	// A town can have dozens of found quays, they share the time of one frame
+	constexpr double Budget = 0.003;
+	const double Until = FPlatformTime::Seconds() + Budget;
 	for (TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
 	{
 		if (Pair.Value.Quay)
 		{
+			if (Pair.Value.bFound && FPlatformTime::Seconds() > Until)
+			{
+				NextQuays = Now + BcsLivingQuayParts::Busy;
+				continue;
+			}
 			UpdateQuay(Pair.Key, Pair.Value);
 			if (Pair.Value.Quay->Missing > 0)
 			{
@@ -191,7 +205,7 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 		}
 	}
 	// A long and narrow zone reaches farther than a circle of the same size
-	if (FVector::Dist2D(Built.Center, ShipLocation) > Range + Built.Radius * 6.0)
+	if (FVector::Dist2D(Built.Center, ShipLocation) > Range + ReachOf(Built))
 	{
 		return;
 	}
@@ -236,8 +250,8 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 			const double Distance = FVector::Dist2D(Center, ShipLocation);
 			const FIntPoint Key(Middle.X + North, Middle.Y + East);
 			const FQuayTile* Known = Quay.Tiles.Find(Key);
-			// The wide range of a dock is only for its own zone
-			const bool bFar = bDock && FVector::Dist2D(Center, Built.Center) > Built.Radius * 6.0 + Size;
+			// The wide range of a dock is only for its own zone, and found quays each have their own tiles
+			const bool bFar = Built.bFound ? !IsInFoundField(Zone, Center) : bDock && FVector::Dist2D(Center, Built.Center) > ReachOf(Built) + Size;
 			if (Distance <= Range && !bFar && (!Known || !Known->bBuilt))
 			{
 				Wanted.Emplace(Distance, Key);
@@ -283,7 +297,12 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 			continue;
 		}
 
-		const auto IsInside = [this, Zone, &TileCorner](const BcsLiving::FQuayPoint& Place) { return IsPlaceInZone(Zone, TileCorner + FVector(Place.X, Place.Y, 0.0)); };
+		const auto IsInside = [this, Zone, &Built, &TileCorner](const BcsLiving::FQuayPoint& Place)
+		{
+			// From one field to the next a found wall goes on
+			const FVector Here = TileCorner + FVector(Place.X, Place.Y, 0.0);
+			return Built.bFound ? IsPlaceOnFoundQuay(Here) : IsPlaceInZone(Zone, Here);
+		};
 		const auto IsHere = [Size](const BcsLiving::FQuayPoint& Place) { return Place.X <= 0.0 && Place.X > -Size && Place.Y >= 0.0 && Place.Y < Size; };
 		const auto Anywhere = [](const BcsLiving::FQuayPoint&) { return true; };
 		const auto Room = [&Around](const BcsLiving::FQuayPoint& From, const BcsLiving::FQuayPoint& Into) { return BcsLiving::LandBehind(Around, From, Into, BcsLiving::QuayReach * 2.0); };
@@ -485,7 +504,7 @@ bool ABcsLivingWorldActor::ReadQuayWalls(const FVector& Location, BcsLiving::FTo
 	TArray<FName> Zones;
 	for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
 	{
-		if (Pair.Value.Use == BcsLivingZoneParts::Quay && Pair.Value.Quay && FVector::Dist2D(Pair.Value.Center, Location) < Pair.Value.Radius * 6.0 + Reach)
+		if (Pair.Value.Use == BcsLivingZoneParts::Quay && Pair.Value.Quay && FVector::Dist2D(Pair.Value.Center, Location) < ReachOf(Pair.Value) + Reach)
 		{
 			Zones.Add(Pair.Key);
 		}
@@ -521,10 +540,22 @@ bool ABcsLivingWorldActor::ReadQuayWalls(const FVector& Location, BcsLiving::FTo
 	{
 		return false;
 	}
+	bool bAnyFound = false;
 	for (const FName Zone : Zones)
 	{
 		const FBcsQuay& Quay = *BuiltZones[Zone].Quay;
-		const auto IsInside = [this, Zone, &Location](const BcsLiving::FQuayPoint& Place) { return IsPlaceInZone(Zone, FVector(Place.X, Place.Y, Location.Z)); };
+		const bool bFound = BuiltZones[Zone].bFound;
+		if (bFound && bAnyFound)
+		{
+			// The first one has brought all of them, walls go on from one field to the next
+			continue;
+		}
+		bAnyFound = bAnyFound || bFound;
+		const auto IsInside = [this, Zone, bFound, &Location](const BcsLiving::FQuayPoint& Place)
+		{
+			const FVector Here(Place.X, Place.Y, Location.Z);
+			return bFound ? IsPlaceOnFoundQuay(Here) : IsPlaceInZone(Zone, Here);
+		};
 		const std::vector<BcsLiving::FShoreLine> Lines = BcsLiving::CutShore(Out.Shore, Quay.Rules.Width, Bridge, Tolerance, IsInside, [](const BcsLiving::FQuayPoint&) { return true; });
 		if (!Lines.empty())
 		{
@@ -579,7 +610,11 @@ void ABcsLivingWorldActor::ClearQuay(FName Zone, FBcsBuiltZone& Built)
 	}
 	Built.Quay.Reset();
 	SetQuayZone(Zone, 0.0);
-	if (Built.Use == BcsLivingZoneParts::Quay)
+	if (Built.bFound)
+	{
+		FoundChanges.Add(Built.Center);
+	}
+	else if (Built.Use == BcsLivingZoneParts::Quay)
 	{
 		TownSystem->RenewTowns(Built.Center, Built.Radius * 6.0);
 	}

@@ -149,6 +149,14 @@ namespace BcsLivingLink
 		bool bReturnValue = false;
 	};
 
+	struct FQuayPlaces
+	{
+		FName Source;
+		TArray<FVector> Corners;
+		double Top = 0.0;
+		bool bReturnValue = false;
+	};
+
 	/** The function with this name, if its parameters look as expected. */
 	template <typename ParametersType>
 	UFunction* FindMatching(const AActor* Actor, const TCHAR* Name)
@@ -509,6 +517,7 @@ void ABcsLivingWorldActor::FindWorldSystem()
 		Link.ZoneName = BcsLivingLink::FindMatching<BcsLivingLink::FZoneName>(Actor, TEXT("GetZoneName"));
 		Link.ZoneArrangement = BcsLivingLink::FindMatching<BcsLivingLink::FZoneArrangement>(Actor, TEXT("GetZoneArrangement"));
 		Link.CoastLines = BcsLivingLink::FindMatching<BcsLivingLink::FCoastLines>(Actor, TEXT("GetCoastLines"));
+		Link.QuayPlaces = BcsLivingLink::FindMatching<BcsLivingLink::FQuayPlaces>(Actor, TEXT("SetQuayPlaces"));
 		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
 		{
 			SeaLevel = Level->GetPropertyValue_InContainer(Actor);
@@ -743,14 +752,32 @@ bool ABcsLivingWorldActor::ReadBuildZones(const FVector& Location, double Range,
 
 bool ABcsLivingWorldActor::SetQuayZone(FName Zone, double Top) const
 {
+	const FBcsBuiltZone* Built = BuiltZones.Find(Zone);
+	if (Built && Built->bFound)
+	{
+		return SetFoundQuay(Zone, Top);
+	}
 	BcsLivingLink::FQuayZone Parameters;
 	Parameters.ZoneId = Zone;
 	Parameters.Top = Top;
 	return BcsLivingLink::Call(Link, Link.QuayZone, Parameters) && Parameters.bReturnValue;
 }
 
+bool ABcsLivingWorldActor::SetQuayPlaces(FName Source, const TArray<FVector>& Corners, double Top) const
+{
+	BcsLivingLink::FQuayPlaces Parameters;
+	Parameters.Source = Source;
+	Parameters.Corners = Corners;
+	Parameters.Top = Top;
+	return BcsLivingLink::Call(Link, Link.QuayPlaces, Parameters) && Parameters.bReturnValue;
+}
+
 bool ABcsLivingWorldActor::IsPlaceInZone(FName Zone, const FVector& Location) const
 {
+	if (const TOptional<bool> Found = IsPlaceInFound(Zone, Location); Found.IsSet())
+	{
+		return Found.GetValue();
+	}
 	BcsLivingLink::FPlaceInZone Parameters;
 	Parameters.ZoneId = Zone;
 	Parameters.Location = Location;
@@ -759,6 +786,10 @@ bool ABcsLivingWorldActor::IsPlaceInZone(FName Zone, const FVector& Location) co
 
 FString ABcsLivingWorldActor::GetZoneName(FName Zone) const
 {
+	if (FoundZones.Contains(Zone))
+	{
+		return GetFoundName(Zone);
+	}
 	BcsLivingLink::FZoneName Parameters;
 	Parameters.ZoneId = Zone;
 	return BcsLivingLink::Call(Link, Link.ZoneName, Parameters) ? Parameters.ReturnValue : FString();

@@ -52,6 +52,7 @@ int32 ABcsLivingWorldActor::ShuffleZone(FName Zone)
 
 void ABcsLivingWorldActor::UpdateZones()
 {
+	UpdateFoundQuays();
 	UpdateQuays();
 	UpdateHarbours();
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -120,6 +121,7 @@ void ABcsLivingWorldActor::UpdateBuildZones()
 	if (bUseZones && TownSystem->IsSystemOn())
 	{
 		ReadBuildZones(ShipLocation, TownSystem->TownRange * 150000.0, Zones, Uses, Centers, Radii);
+		AddFoundZones(Zones, Uses, Centers, Radii);
 	}
 	const int32 Count = FMath::Min(FMath::Min(Zones.Num(), Uses.Num()), FMath::Min(Centers.Num(), Radii.Num()));
 	// What is gone or was changed first, afterwards only new ones are left to do
@@ -182,6 +184,12 @@ void ABcsLivingWorldActor::UpdateBuildZones()
 			Built.Use = Uses[Index];
 			Built.Center = Centers[Index];
 			Built.Radius = Radii[Index];
+			Built.bFound = FoundZones.Contains(Zones[Index]);
+			if (Built.bFound)
+			{
+				// The houses come from the list of towns, or from UpdateFoundTowns
+				Built.People = 0.0;
+			}
 			if (bNew && (bDocks || Built.Use == BcsLivingZoneParts::Pier))
 			{
 				for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
@@ -288,6 +296,12 @@ void ABcsLivingWorldActor::FillBuildZone(FName Zone, FBcsBuiltZone& Built)
 		{
 			Built.bDone = true;
 			OrderHarbours(Zone, Built, MakeTownOrder(Zone, Built), true);
+			return;
+		}
+		if (Built.bFound)
+		{
+			Built.bDone = true;
+			Built.Problem = TEXT("nowhere a straight quay with open water, no harbour");
 			return;
 		}
 		// Nowhere a straight shore with open water: one small harbour where it fits best
@@ -480,6 +494,7 @@ void ABcsLivingWorldActor::ClearZones()
 		WeatherSystem->ClearWeatherOverride(Source);
 	}
 	WeatherZones.Reset();
+	ClearFoundQuays();
 	NextZones = 0.0;
 }
 

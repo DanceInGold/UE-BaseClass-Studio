@@ -127,6 +127,7 @@ Jedes Haus steht bei jedem Besuch wieder am selben Platz und hat eine feste Kenn
 | Biegt weg | Der Kai endet dort, statt ins offene Wasser zu ragen: höchstens 20 m Unterschied auf ganzer Länge |
 | Schmale Sandbank oder Mole | Der ganze Ort mit Hafen zieht ans nächste Ufer mit Land dahinter |
 | Echte Kaimauer | Der Ort nutzt sie und baut keinen eigenen Kai |
+| Gerades Hafenufer in einer echten Stadt | Wird [von selbst zur Kaimauer](kaimauern.md#von-selbst-in-städten), mit eigenen Häfen |
 
 ## Tiefes Wasser am Kai
 

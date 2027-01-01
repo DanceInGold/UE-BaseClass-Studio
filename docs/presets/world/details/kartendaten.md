@@ -150,7 +150,7 @@ Fehlt eine feine Kachel, gilt die gröbere darüber. Löcher gibt es nicht.
 |---|---|---|
 | [Natural Earth](https://www.naturalearthdata.com/) | gemeinfrei | keine |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright), Küsten von [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/) | ODbL 1.0 | **Im Spiel nennen**, z. B. im Abspann: *© OpenStreetMap contributors*. Wer die Kartendatei weitergibt, gibt sie unter ODbL weiter |
-| [Overture Maps](https://docs.overturemaps.org/attribution/), Wasserwege aus OpenStreetMap, `world/waterways/` | ODbL 1.0 | **Im Spiel nennen**: *© OpenStreetMap contributors, Overture Maps Foundation*. Gilt auch für die Dateien im Repo |
+| [Overture Maps](https://docs.overturemaps.org/attribution/), Wasserwege aus OpenStreetMap, `world/waterways/`, und Städte am Wasser, `coast-towns.json` der Lebendigen Welt | ODbL 1.0 | **Im Spiel nennen**: *© OpenStreetMap contributors, Overture Maps Foundation*. Gilt auch für die Dateien im Repo |
 | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Höhen) | je Quelle frei, auch kommerziell, [mit Nennung](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | **Im Spiel nennen**. Den fertigen Text zeigt `pnpm world:map info`, feine Höhen haben einen längeren |
 
 Die Quellen stehen auch im Paket selbst, `pnpm world:map info` zeigt sie.
