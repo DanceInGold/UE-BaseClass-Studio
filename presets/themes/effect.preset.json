@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 3,
+  "version": 4,
   "id": "effect",
   "label": "Effekt-Komponente",
   "beschreibung": "Component unter einem Mesh, das Effekte (Blueprint-Actors) an dessen Sockets spielt, sobald ein Wert einer anderen Klasse oder eine Landebahn auslöst. Auslöser und Effekte stehen einmal an der Komponente. Gruppen fassen z. B. mehrere Landebahnen zusammen und teilen sich Effekt-Sockets und Effekte. Dazu Verzögerung pro Effekt und Klappen oder Teile, die sich beim Auslösen bewegen.",

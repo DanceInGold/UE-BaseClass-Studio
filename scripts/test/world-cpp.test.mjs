@@ -514,6 +514,16 @@ test('Ozean: wird vor dem Anmelden vorbereitet, sonst kann ein gepacktes Spiel b
   assert.ok(order.every((at, index) => at > (index ? order[index - 1] : 0)), 'Reihenfolge: abmelden, Mobility, vorbereiten, anmelden');
 });
 
+test('Bewegliche Teile: werden wie der Ozean vor dem Anmelden vorbereitet, wenn sie erst beim Start beweglich werden', () => {
+  const places = { tu_core: ['::ResolveSockets(', 'Runtime.Part'], mouse_control: ['::ResolveMouseAxes(', 'Part'], h_zones: ['::ResolveZones(', 'Mesh'], fx_motion: ['::LinkMotion(', 'Part'] };
+  for (const [id, [name, part]] of Object.entries(places)) {
+    const code = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', `${id}.baustein.json`), 'utf8')).slots.definitions.find((d) => d.includes(name));
+    const calls = [`if (${part}->Mobility != EComponentMobility::Movable)`, 'UnregisterComponent()', 'SetMobility(EComponentMobility::Movable)', 'PrecachePSOs()', 'RegisterComponent()'];
+    const order = calls.map((call) => code.indexOf(call.startsWith('if') ? call : `\t${part}->${call}`));
+    assert.ok(order.every((at, index) => at > (index ? order[index - 1] : 0)), `${id}: nur wenn nötig, dann abmelden, Mobility, vorbereiten, anmelden`);
+  }
+});
+
 test('Himmelslicht: wandert mit der Atmosphäre und wird neu aufgenommen, sonst fehlt es weit weg vom Ursprung', () => {
   const slots = JSON.parse(readFileSync(join(root, 'presets', 'bausteine', 'ws_ocean.baustein.json'), 'utf8')).slots;
   const add = slots.definitions.find((d) => d.includes('::AddSky('));
