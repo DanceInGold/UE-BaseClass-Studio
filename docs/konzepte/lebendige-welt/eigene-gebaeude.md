@@ -59,7 +59,7 @@ Im 3D-Fenster von Blender die Taste **N** drücken, dann den Reiter **BCS** öff
 
 | | Wo | Was zu tun ist |
 |---|---|---|
-| 1 | Reiter **BCS**, Liste ganz oben | Einen Bausatz wählen: deine eigenen aus dem Projekt oder *Eingebaut: Nordeuropa* bis *Modern*, dazu *Fabrik*, *Halle* und *Wohnblock* |
+| 1 | Reiter **BCS**, Liste ganz oben | Einen Bausatz wählen: deine eigenen aus dem Projekt oder *Eingebaut: Nordeuropa* bis *Modern*, dazu *Fabrik*, *Halle*, *Wohnblock* und [Bauwerke](gebaeude-studio.md#hafen-und-bauwerke-bearbeiten) wie *Hafen* |
 | 2 | Ordner-Knopf daneben | **Bausatz öffnen**. Alle Module stehen in einer Reihe, ein Haus daraus dahinter |
 | 3 | Module | Ändern wie gewohnt. Oberflächen, Region und Größen sind schon eingestellt |
 | 4 | **Direkt ans Spiel übergeben** | Der geänderte Bausatz steht dann statt der eingebauten Teile dieser Region |
@@ -104,6 +104,7 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 |---|---|
 | **Oberfläche des Spiels**, z. B. Backstein, Fensterglas | Licht in den Fenstern bei Nacht, Nässe, Schnee und kleine Unterschiede je Haus. Keine Texturen nötig, [eigene](texturen.md) gehen trotzdem |
 | **Eigenes Material** | Farbe, Rauheit, Metall, Leuchten und Normal Map aus dem *Principled BSDF*, jeweils Zahl oder Textur. Kein Schnee und keine Nässe |
+| **Material aus dem Gebäude-Studio** | Drei Bilder aus Substance Painter, erst in der App zugewiesen: [Eigene Materialien](materialien.md) |
 
 ## Was ein Bausatz kostet
 

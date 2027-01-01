@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { backend, isDesktop, listBuiltins, type Entry, type Project } from './backend.js';
+import { backend, isDesktop, listBuiltins, ownHouseId, type Entry, type Project } from './backend.js';
 import { KitView } from './KitView.js';
 import { Library } from './Library.js';
+import { addMaterials, MaterialView, replaceTextures } from './Materials.js';
+import { lookOf, shelve } from './painted.js';
 
 /** Wie oft die App nachsieht, ob Blender etwas übergeben hat. */
 const LOOK = 1500;
@@ -24,7 +26,9 @@ export interface Note {
 
 export const nameOf = (entry: Entry): string => {
   const text = JSON.parse(entry.text) as { name?: string; building?: string };
-  return text.name || text.building || entry.id;
+  const name = text.name || text.building || entry.id;
+  // Eingebaute heißen wie der Bausatz, der aus ihnen wird: ohne Leerzeichen und Umlaute
+  return entry.kind === 'builtin' ? name.replace(/_/g, ' ').replace('Buero', 'Büro') : name;
 };
 
 export function App() {
@@ -75,9 +79,11 @@ export function App() {
     const found = await backend.list(project.dir);
     for (const entry of found) {
       const before = stamps.current.get(entry.id);
-      if (before && before !== entry.stamp) say(`${nameOf(entry)}: neue Module aus Blender sind da.`);
+      if (entry.kind !== 'material' && before && before !== entry.stamp) say(`${nameOf(entry)}: neue Module aus Blender sind da.`);
       stamps.current.set(entry.id, entry.stamp);
     }
+    shelve(project.dir, found.filter((entry) => entry.kind === 'material'));
+    for (const entry of found) entry.stamp = lookOf(entry);
     // Gleiches gleich lassen, damit nichts neu zeichnet
     setEntries((known) => (JSON.stringify(known) === JSON.stringify(found) ? known : found));
   }, [project, say]);
@@ -108,10 +114,26 @@ export function App() {
   }, [note]);
 
   const all = [...entries, ...builtins];
+  const materials = entries.filter((one) => one.kind === 'material');
   const entry = open ? all.find((known) => known.id === open) : undefined;
 
+  /** Bilder aus Substance Painter, gewählt oder auf das Fenster gezogen. */
+  const takeFiles = (files: File[]) => attempt(async () => {
+    if (!project || !files.length) return;
+    if (entry?.kind === 'material') {
+      await replaceTextures(project.dir, entry, files);
+      await refresh();
+      return;
+    }
+    const ids = await addMaterials(project.dir, files);
+    await refresh();
+    const names = ids.map((id) => id.split('/')[1]).join(', ');
+    say(entry ? `${names} ist angelegt und steht jetzt unter Materialien zur Auswahl.` : `Angelegt: ${names}`);
+    if (!entry && ids.length === 1) setOpen(ids[0]!);
+  });
+
   return (
-    <div className="app">
+    <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void takeFiles([...e.dataTransfer.files]); }}>
       <header className="topbar">
         <div className="brand"><span className="logo" aria-hidden="true">◫</span> Gebäude-Studio</div>
         <nav className="crumbs" aria-label="Pfad">
@@ -121,10 +143,12 @@ export function App() {
         <span className="spacer" />
         <button className="ghost small" onClick={() => setAsking(project?.dir ?? '')} title={project?.dir}>{project ? project.name : 'Kein Projekt'} ⚙</button>
       </header>
-      {entry ? (
-        <KitView key={entry.id} project={project?.dir ?? ''} entry={entry} taken={entries.map((one) => one.id)} attempt={attempt} say={say} refresh={refresh} onOpen={setOpen} />
+      {entry?.kind === 'material' ? (
+        <MaterialView key={entry.id} project={project?.dir ?? ''} entry={entry} entries={entries} attempt={attempt} say={say} refresh={refresh} onOpen={setOpen} />
+      ) : entry ? (
+        <KitView key={entry.id} project={project?.dir ?? ''} entry={entry} taken={entries.map((one) => one.id)} attempt={attempt} say={say} refresh={refresh} onOpen={setOpen} materials={materials} onFiles={(files) => void takeFiles(files)} />
       ) : (
-        <Library project={project?.dir ?? ''} entries={entries} builtins={builtins} onOpen={setOpen} />
+        <Library project={project?.dir ?? ''} entries={entries} builtins={builtins.filter((one) => one.kind !== 'known' || !entries.some((own) => own.id === ownHouseId(one.id)))} onOpen={setOpen} onFiles={(files) => void takeFiles(files)} />
       )}
       {asking !== null && <Settings start={asking} canClose={!!project} onChoose={choose} onClose={() => setAsking(null)} />}
       {note && (

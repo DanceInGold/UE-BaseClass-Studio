@@ -119,6 +119,15 @@ flowchart LR
 
 Jedes Haus steht bei jedem Besuch wieder am selben Platz und hat eine feste Kennung. Darum lässt sich auch ein erfundenes Haus [durch ein eigenes Modell ersetzen](echte-haeuser.md#durch-eigene-modelle-ersetzen).
 
+## Wo der Kai steht
+
+| Ufer | Was der Ort macht |
+| --- | --- |
+| Gerade | Der Kai wird so lang, wie es zur Einwohnerzahl passt |
+| Biegt weg | Der Kai endet dort, statt ins offene Wasser zu ragen: höchstens 20 m Unterschied auf ganzer Länge |
+| Schmale Sandbank oder Mole | Der ganze Ort mit Hafen zieht ans nächste Ufer mit Land dahinter |
+| Echte Kaimauer | Der Ort nutzt sie und baut keinen eigenen Kai |
+
 ## Tiefes Wasser am Kai
 
 Damit das Schiff anlegen kann, bestellt jeder Hafen beim [Weltsystem](../../presets/world/details/gelaende.md#tiefes-wasser-für-häfen) tiefes Wasser: ein Becken vor dem Kai und eine Fahrrinne, wo es auf dem Weg hinaus flach ist.
@@ -288,7 +297,7 @@ flowchart LR
 
 ### Eigene Gebäude-Module
 
-Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur andere Oberflächen: **[Eigene Texturen](texturen.md)**. Nur ein eingebautes Teil austauschen geht auch direkt:
+Ganze Häuser aus eigenen Teilen kommen als Bausatz aus Blender: **[Eigene Gebäude aus Blender](eigene-gebaeude.md)**. Nur andere Oberflächen: **[Eigene Texturen](texturen.md)**. Hafen, Kräne, Wahrzeichen, Hochhäuser und Boote: **[Gebäude-Studio](gebaeude-studio.md#hafen-und-bauwerke-bearbeiten)**. Nur ein eingebautes Teil austauschen geht auch direkt:
 
 | Schritt | Was zu tun ist |
 |---|---|

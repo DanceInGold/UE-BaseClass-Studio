@@ -59,6 +59,8 @@ input[type='checkbox'], input[type='range'] { accent-color: var(--accent); paddi
 .tile.small .tile-name { font-size: 12px; font-weight: 500; margin-top: 4px; }
 .tile.small input.tile-name { background: transparent; border-color: transparent; padding: 2px 4px; z-index: 1; }
 .tile.small input.tile-name:hover, .tile.small input.tile-name:focus { border-color: var(--line); background: var(--bg); }
+.tile.add { align-items: center; justify-content: center; border-style: dashed; }
+.plus { font-size: 34px; line-height: 1; color: var(--muted); }
 .cover { position: absolute; inset: 0; background: transparent; border: none; border-radius: 8px; }
 .remove { position: absolute; top: 6px; right: 6px; }
 .tile:has(.cover) .thumb { pointer-events: none; }
@@ -104,6 +106,16 @@ button.chip[aria-pressed='true'] { background: var(--accent-weak); border-color:
 .check { display: flex; gap: 8px; align-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chips p { flex-basis: 100%; }
+
+.drop { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; margin-bottom: 14px; border: 1px dashed #3a4452; border-radius: 8px; background: var(--panel); }
+.drop button { flex: none; }
+.texture { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.texture img, .texture .blank { width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--line); object-fit: cover; background: var(--bg); }
+.field select { width: 100%; }
+.field .row > select { flex: 1; width: 0; }
+.wide-note { grid-column: 1 / -1; }
+input[type='color'] { width: 54px; height: 30px; padding: 2px; cursor: pointer; }
+.field .row > input[type='color'] { flex: none; width: 54px; }
 
 .veil { position: fixed; inset: 0; background: rgba(8, 10, 13, 0.72); display: grid; place-items: center; z-index: 10; }
 .dialog { width: min(560px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; }

@@ -2,6 +2,8 @@
 #include "LivingBow.h"
 #include "TownPlanner.h"
 #include <cstdio>
+#include <set>
+#include <string>
 
 using namespace BcsLiving;
 
@@ -181,6 +183,40 @@ static int PrintTowns()
 }
 
 /** Ein Schiff mit 9,2 m halber Breite und 8,5 m Tiefgang kommt vom Kai bis an den Rand: Boden wie im Weltsystem (BcsTerrain::GroundAt, Dig). */
+/** Neu gewürfelt: Im Hafen steht alles woanders, die Stadt bleibt Haus für Haus gleich. */
+static void CheckNewArrangement(FTownInput In, const FGroundGrid& Ground, const char* Name)
+{
+	const auto Split = [&In, &Ground](int Arrangement, int& OutOwn)
+	{
+		In.Arrangement = Arrangement;
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		std::pair<std::set<std::string>, std::set<std::string>> Out;
+		OutOwn = 0;
+		for (const FPart& Part : Plan.Parts)
+		{
+			const std::string& Label = Plan.Names[static_cast<size_t>(Part.Name)];
+			bool bHarbour = Label == "Bude";
+			for (const char* Kind : { "Crane", "Containers", "Warehouse", "Silo", "Tank", "SM_LW_Lamp" })
+			{
+				bHarbour = bHarbour || Label.find(Kind) != std::string::npos;
+			}
+			OutOwn += Label == "Bude" ? 1 : 0;
+			(bHarbour ? Out.first : Out.second).insert(Label + " " + std::to_string(Part.X) + " " + std::to_string(Part.Y) + " " + std::to_string(Part.Light));
+		}
+		return Out;
+	};
+	int Own = 0;
+	const auto First = Split(0, Own);
+	Check(Own == 0, Name, Own);
+	Check(Split(0, Own) == First, "Dieselbe Nummer, derselbe Hafen", 0.0);
+	const auto Next = Split(1, Own);
+	Check(Next.first != First.first, "Neu gewürfelter Hafen", static_cast<double>(Next.first.size()));
+	Check(Next.second == First.second, "Die Stadt bleibt beim Würfeln gleich", static_cast<double>(Next.second.size()) - static_cast<double>(First.second.size()));
+	In.Extras = { { "Bude", -300.0, 300.0, -400.0, 400.0, 500.0, 1.0 } };
+	Split(1, Own);
+	Check(Own > 0, "Eigenes Modul steht im Hafen", Own);
+}
+
 static void CheckHarbour(const std::function<double(double, double)>& Shore, double Population, const char* Name)
 {
 	FTownInput In;
@@ -206,8 +242,15 @@ static void CheckHarbour(const std::function<double(double, double)>& Shore, dou
 	{
 		Height = Height < 0.f ? Height - 900.f : Height;
 	}
+	CheckNewArrangement(In, Ground, "Hafen am eigenen Kai");
 	const FTownPlan Again = FTownPlanner(In, Ground).Build();
 	Check(Again.Basins.size() == Plan.Basins.size() && Again.Parts.size() == Plan.Parts.size(), "Tiefes Wasser ändert den Plan nicht", static_cast<double>(Again.Basins.size()));
+
+	// Für ein Dock gräbt der Ort nur, die Mauer baut die Zone
+	FTownInput Water = In;
+	Water.bOnlyWater = true;
+	const FTownPlan Dug = FTownPlanner(Water, Ground).Build();
+	Check(!Dug.Basins.empty() && Dug.Basins.size() < 25 && Dug.Parts.empty() && Dug.Boats.empty(), "Nur tiefes Wasser für ein Dock", static_cast<double>(Dug.Basins.size()));
 
 	const auto Depth = [&Plan, &Shore](double X, double Y)
 	{
@@ -392,6 +435,81 @@ int main(int ArgumentCount, char** Arguments)
 		}
 	}
 
+	// Steht am Ufer schon eine Kaimauer, baut der Hafen keine zweite davor und stellt Kräne und Hallen auf die vorhandene
+	{
+		FTownInput In;
+		In.Population = 30000.0;
+		In.bPort = true;
+		In.Seed = 4;
+		In.HarbourDepth = 1200.0;
+		FShoreLine Wall;
+		for (double Y = -60000.0; Y <= 60000.0; Y += 500.0)
+		{
+			double Water = 40000.0, Land = -40000.0;
+			for (int Step = 0; Step < 40; ++Step)
+			{
+				const double X = (Water + Land) * 0.5;
+				(SampleShore(X, Y) < 0.0 ? Water : Land) = X;
+			}
+			Wall.Points.push_back({ Land, Y });
+		}
+		FGroundGrid Ground = SampleGround(In);
+		for (size_t Cell = 0; Cell < Ground.Shore.size(); ++Cell)
+		{
+			// So flach macht das Weltsystem den Boden hinter der Mauer
+			Ground.Height[Cell] = Ground.Shore[Cell] > 0.f && Ground.Shore[Cell] < 9000.f ? 308.f : Ground.Height[Cell];
+		}
+		AppendShore({ Wall }, In.Walls.Shore);
+		In.Walls.Lines = { Wall };
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		int Quays = 0, Cranes = 0, Halls = 0;
+		for (const FPart& Part : Plan.Parts)
+		{
+			const std::string& Name = Plan.Names[static_cast<size_t>(Part.Name)];
+			Quays += Name == "SM_LW_Quay" ? 1 : 0;
+			Halls += Name == "SM_LW_Warehouse" || Name == "SM_LW_Silo" ? 1 : 0;
+			if (Name.find("Crane") != std::string::npos)
+			{
+				++Cranes;
+				Check(WayToShore(In.Walls.Shore, { Part.X, Part.Y }) < 200.0, "Kran steht auf der vorhandenen Mauer", Part.Y);
+			}
+		}
+		Check(Quays == 0, "Keine zweite Kaimauer vor der vorhandenen", Quays);
+		Check(Cranes >= 2 && Halls >= 1 && Plan.Houses > 40 && !Plan.Boats.empty() && !Plan.Basins.empty(), "Hafen auf der vorhandenen Mauer", Cranes * 100.0 + Halls);
+		double Long = 0.0;
+		for (const FShoreLine& Line : Plan.Walls)
+		{
+			Long += ShoreLength(Line);
+		}
+		Check(Long > 6000.0 && Long < 30000.0, "Hafen so lang wie sonst auch", Long);
+
+		CheckNewArrangement(In, Ground, "Hafen auf der Mauer");
+
+		// Endet die Mauer ein Stück weiter, baut der Hafen seinen Kai nur bis dorthin
+		FShoreLine Beside;
+		for (const FQuayPoint& Point : Wall.Points)
+		{
+			if (Point.Y > 5000.0)
+			{
+				Beside.Points.push_back(Point);
+			}
+		}
+		In.Walls.Lines = { Beside };
+		const FTownPlan Next = FTownPlanner(In, Ground).Build();
+		std::vector<FShorePiece> There;
+		AppendShore(In.Walls.Lines, There);
+		int Own = 0;
+		for (const FPart& Part : Next.Parts)
+		{
+			if (Next.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+			{
+				++Own;
+				Check(WayToShore(There, { Part.X, Part.Y }) > 1000.0, "Eigener Kai endet vor der vorhandenen Mauer", Part.Y);
+			}
+		}
+		Check(Own > 0, "Eigener Kai neben der Mauer", Own);
+	}
+
 	// Beim ersten Besuch ist oft erst grobes Gelände da: Der Hafen fehlt oder steht falsch. Kommt das feine, muss der Ort neu geplant werden
 	{
 		FTownInput In;
@@ -439,7 +557,7 @@ int main(int ArgumentCount, char** Arguments)
 	// Häfen sind tief: an offener Küste, in einem schmalen Meeresarm und in einer Bucht mit flacher Einfahrt
 	for (const double Population : { 3000.0, 30000.0, 500000.0 })
 	{
-		CheckHarbour(SampleShore, Population, "Offene Küste");
+		CheckHarbour([](double X, double Y) { return SampleShore(X, Y); }, Population, "Offene Küste");
 		CheckHarbour([](double X, double Y) { const double D = SampleShore(X, Y); return std::max(D, -24000.0 - D); }, Population, "Schmaler Meeresarm");
 		CheckHarbour([](double X, double Y)
 		{
@@ -447,6 +565,79 @@ int main(int ArgumentCount, char** Arguments)
 			const double Bar = 3000.0 - std::fabs(X + 23000.0), Gap = 7000.0 - std::fabs(Y - 15000.0);
 			return std::max(X, std::min(Bar, -Gap));
 		}, Population, "Bucht hinter einem Riegel");
+	}
+
+	// Der Kai ist gerade, das Ufer nicht: Er endet, wo es wegbiegt, und ragt nicht ins offene Wasser
+	const std::vector<std::pair<const char*, std::function<double(double, double)>>> Bends = {
+		{ "Kai am geraden Ufer", [](double X, double) { return -X; } },
+		{ "Kai an einer Halbinsel", [](double X, double Y) { return 40000.0 - std::hypot(X + 40000.0, Y); } },
+		{ "Kai in einer Bucht", [](double X, double Y) { return std::hypot(X - 20000.0, Y) - 20000.0; } },
+		{ "Kai in einer weiten Bucht", [](double X, double Y) { return std::hypot(X - 60000.0, Y) - 60000.0; } },
+		{ "Kai an welligem Ufer", [](double X, double Y) { return -(X - 3000.0 * std::sin(Y / 6000.0)) * 0.8; } },
+		{ "Kai an langen Wellen", [](double X, double Y) { return -(X - 9000.0 * std::sin(Y / 15000.0)) * 0.75; } } };
+	for (const auto& [Name, Shore] : Bends)
+	{
+		for (const double Population : { 20000.0, 200000.0, 1500000.0 })
+		{
+			FTownInput In;
+			In.Population = Population;
+			In.bPort = true;
+			In.Seed = 4;
+			FGroundGrid Ground;
+			const double Radius = TownExtent(Population) * 1.05 + 24000.0;
+			Ground.Reset(0.0, 0.0, Radius, Limit(Radius / 130.0, 1000.0, 1700.0));
+			for (int Cell = 0; Cell < Ground.CountX * Ground.CountY; ++Cell)
+			{
+				const double D = Limit(Shore(Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step), -60000.0, 60000.0);
+				Ground.Height[static_cast<size_t>(Cell)] = static_cast<float>(D < 0.0 ? D * 0.035 : std::fmin(260.0, D * 0.09));
+				Ground.Shore[static_cast<size_t>(Cell)] = static_cast<float>(D);
+			}
+			const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+			int Quays = 0;
+			double Farthest = 0.0;
+			for (const FPart& Part : Plan.Parts)
+			{
+				if (Plan.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+				{
+					++Quays;
+					Farthest = std::max(Farthest, -Shore(Part.X, Part.Y));
+				}
+			}
+			Check(Quays >= 12, Name, Quays);
+			Check(Farthest < 3700.0, Name, Farthest);
+		}
+	}
+
+	// Liegt das nächste Ufer an einer schmalen Sandbank, zieht der Ort mit Hafen ans Festland (gesehen bei Cuxhaven)
+	for (const auto& [HalfWidth, Population] : std::vector<std::pair<double, double>>{ { 2500.0, 20000.0 }, { 2500.0, 200000.0 }, { 4000.0, 20000.0 }, { 4000.0, 200000.0 } })
+	{
+		const double Half = HalfWidth;
+		const auto Shore = [Half](double X, double Y) { return std::fmax(-X - 40000.0, std::fmin(Half - std::fabs(Y), -X)); };
+		FTownInput In;
+		In.Population = Population;
+		In.bPort = true;
+		In.Seed = 4;
+		FGroundGrid Ground;
+		const double Radius = TownExtent(In.Population) * 1.05 + 24000.0;
+		Ground.Reset(0.0, 0.0, Radius, Limit(Radius / 130.0, 1000.0, 1700.0));
+		for (int Cell = 0; Cell < Ground.CountX * Ground.CountY; ++Cell)
+		{
+			const double D = Limit(Shore(Ground.MinX + Cell % Ground.CountX * Ground.Step, Ground.MinY + Cell / Ground.CountX * Ground.Step), -60000.0, 60000.0);
+			Ground.Height[static_cast<size_t>(Cell)] = static_cast<float>(D < 0.0 ? D * 0.035 : std::fmin(260.0, D * 0.09));
+			Ground.Shore[static_cast<size_t>(Cell)] = static_cast<float>(D);
+		}
+		const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+		int Quays = 0, OnSpit = 0;
+		for (const FPart& Part : Plan.Parts)
+		{
+			if (Plan.Names[static_cast<size_t>(Part.Name)] == "SM_LW_Quay")
+			{
+				++Quays;
+				OnSpit += Part.X > -30000.0f ? 1 : 0;
+			}
+		}
+		Check(Quays >= 40, "Kai am Festland statt auf der Sandbank", Quays);
+		Check(OnSpit == 0, "Kein Kai auf der Sandbank", OnSpit);
 	}
 
 	// Freigehaltene Fläche, z. B. für eine Basis: Dort steht nichts, daneben schon noch

@@ -43,7 +43,7 @@ Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterm
 
 | Geht bei | Geht nicht bei |
 |---|---|
-| Häusern großer Städte, auch von weit weg | Kränen, Kai und Stegen |
+| Häusern großer Städte, auch von weit weg | Kränen, Kai und Stegen einzeln. Alle gleichzeitig: [Hafen und Bauwerke](gebaeude-studio.md#hafen-und-bauwerke-bearbeiten) |
 | Bekannten Gebäuden wie dem Michel | Probehäusern aus `bcs.Towns.House` |
 | Häusern, Kirchen und Hallen in kleinen Orten, Dörfern und am Hafen | |
 | Modellen, die du selbst hingestellt hast | |
@@ -51,6 +51,7 @@ Hafen, Kai, Kräne und Boote baut weiter der Planer, in Hamburg am Containerterm
 | Du willst | Weg | Aufwand |
 |---|---|---|
 | Alle Häuser im eigenen Stil | [Bausatz aus Blender](eigene-gebaeude.md) mit Region Nordeuropa oder *Nur in* `Hamburg`. Er füllt alle Grundrisse von allein | Einmal rund 10 Module |
+| Ein bekanntes Gebäude neu bauen | [Gebäude-Studio](gebaeude-studio.md#ein-bekanntes-gebäude-nachbauen), ohne das Spiel zu starten | Ein Modell |
 | Ein bestimmtes Haus neu bauen | [Vorlage in Blender](#ein-haus-in-blender-nachbauen) | Ein Modell |
 | Ein fertiges Modell hinstellen | [Direkt im Spiel](#ein-fertiges-modell-hinstellen) | Ein Befehl |
 | Ein Haus nur weghaben | Haus ansehen, `bcs.Towns.Replace -` | Ein Befehl |

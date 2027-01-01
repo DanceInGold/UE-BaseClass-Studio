@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "label": "main", "title": "BCS Gebäude-Studio", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 620 }],
+    "windows": [{ "label": "main", "title": "BCS Gebäude-Studio", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 620, "dragDropEnabled": false }],
     "security": {
       "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' blob: ipc: http://ipc.localhost"
     }

@@ -41,6 +41,14 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	/** With a quay and cranes, however small it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	bool bPort = false;
+
+	/** Only deep water before the shore and on the way out to sea, no buildings: somebody else builds the quay. Population then only says how long it is. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	bool bOnlyWater = false;
+
+	/** Another number arranges cranes, sheds and containers of the harbour anew, the houses stay. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	int32 Arrangement = 0;
 };
 
 /** A single house on a fixed place, e.g. on a building plot of a zone. */
@@ -122,6 +130,8 @@ struct FBcsTown
 	EStage Stage = EStage::FindShore;
 	int32 Cursor = 0;
 	double RetryAt = 0.0;
+	/** So long it waits for the map to know the quays around, then it is planned without them. */
+	double WallsUntil = 0.0;
 	TSharedPtr<BcsLiving::FGroundGrid> Grid;
 	TFuture<TSharedPtr<BcsLiving::FTownPlan>> Work;
 	TSharedPtr<BcsLiving::FTownPlan> Result;
@@ -423,6 +433,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Towns|Orders")
 	void ReleaseArea(FName Source);
 
+	/** The same for many circles at once, X, Y and radius in cm. Replaces what this source kept free before. */
+	void KeepAllFree(FName Source, const TArray<FVector>& Circles);
+
+	/** Plans the towns around once more, e.g. because a quay came or went. They stay until the new plan is ready. */
+	void RenewTowns(const FVector& Location, double Radius);
+
+	/** The own mesh that stands in for a part, none: the built-in one. */
+	UStaticMesh* OwnPart(const FString& Name) const;
+
+	/** FindBerth along the quay of one plan. Side: from the plan to this side of the world. */
+	bool FindBerthAt(const BcsLiving::FTownPlan& Plan, const FVector& Side, const FVector& Near, double Heading, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
+
 	/** Place for a ship of this size at the quay of the nearest port town, for the middle of the hull. Heading and OutYaw in degrees, lengths in cm. */
 	UFUNCTION(BlueprintCallable, Category="Towns")
 	bool FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
@@ -535,6 +557,8 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBcsBuildingKit>> BuildingKits;
+	/** Of the kits in BuildingKits, in the same order. */
+	std::vector<BcsLiving::FKitRules> KitRules;
 	bool bKitsRead = false;
 
 	/** The houses of all cities on their own material: painted windows need more data than a module. */
@@ -660,5 +684,12 @@ private:
 	/** Plans towns and forests around a place once more. */
 	void RenewAround(const FVector& Location, double Radius);
 	bool IsKeptFree(double X, double Y) const;
-	UStaticMesh* OwnPart(const FString& Name) const;
+
+public:
+	/** The own model for a structure like SM_LW_CraneBig, nullptr: the built-in one. Place: name of the town or zone, X and Y: where it stands, always the same choice there. */
+	UStaticMesh* FindStructure(const FString& Name, int32 Style, const FString& Place, double X, double Y) const;
+	/** Own things for the quay of a harbour or dock that stand in for no built-in model. Always in the same order. */
+	std::vector<BcsLiving::FDockExtra> FindHarbourExtras(int32 Style, const FString& Place) const;
+	/** Which of these structures get which own model, by their index. nullptr: the built-in one. */
+	TMap<UStaticMesh*, TArray<int32>> SplitStructures(const FString& Name, int32 Style, const FString& Place, const TArray<FTransform>& Transforms) const;
 };

@@ -12,7 +12,7 @@
 
 - **Fenster:** fest positioniert (Standardposition oder eigener Bereich im Layout), nicht schließbar.
 - **Wechselbare Inhalte:** pro Fenster eine Liste von [Terminal-Inhalten](../terminal_content/README.md), der erste ist Standard.
-- **Schiff finden:** `TargetActor`, sonst Actor mit `TargetActorTag` (der eigene Pawn hat Vorrang), sonst eigener Pawn.
+- **Schiff finden:** `TargetActor`, sonst Actor mit `TargetActorTag` (der eigene Pawn hat Vorrang, sonst der erste nach Name), sonst eigener Pawn.
 - **Gemeinsame Auswahl:** ein Kontakt, den alle Fenster, das Erfassungssystem und das Turmsystem sehen.
 - **Aufgaben-Warteschlange:** mehrere Einträge mit je einer Anzahl Aktivierungen, die das Turmsystem nacheinander abarbeitet.
 - **Helligkeit:** gegen überstrahlte Bildschirme in dunklen Räumen.

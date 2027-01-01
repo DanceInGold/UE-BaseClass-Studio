@@ -89,9 +89,9 @@ TArray<FString> UBcsBuildingKit::FindProblems() const
 {
 	TArray<FString> Problems;
 	const BcsLiving::FKitRules Rules = MakeRules();
-	if (BcsLiving::IsQuayKit(Rules))
+	if (BcsLiving::IsQuayKit(Rules) || BcsLiving::IsStructureKit(Rules))
 	{
-		// Everything else of a quay may be missing
+		// Everything else may be missing
 		return Problems;
 	}
 	for (const BcsLiving::ESlot Slot : { BcsLiving::ESlot::Wall, BcsLiving::ESlot::Window, BcsLiving::ESlot::Door })
@@ -115,6 +115,10 @@ void UBcsBuildingKit::LogKit() const
 	if (BcsLiving::IsQuayKit(Rules))
 	{
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules for quays, %.0f cm wide, upper edge %.0f cm above the water, share %.2f"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.Share);
+	}
+	else if (BcsLiving::IsStructureKit(Rules))
+	{
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d structures that stand in for the built-in models, share %.2f"), *GetName(), Modules.Num(), Rules.Share);
 	}
 	else
 	{

@@ -135,6 +135,11 @@ namespace BcsLivingLink
 		FName ZoneId;
 		FString ReturnValue;
 	};
+	struct FZoneArrangement
+	{
+		FName ZoneId;
+		int32 ReturnValue = 0;
+	};
 	struct FCoastLines
 	{
 		FVector Location = FVector::ZeroVector;
@@ -502,6 +507,7 @@ void ABcsLivingWorldActor::FindWorldSystem()
 		Link.QuayZone = BcsLivingLink::FindMatching<BcsLivingLink::FQuayZone>(Actor, TEXT("SetQuayZone"));
 		Link.PlaceInZone = BcsLivingLink::FindMatching<BcsLivingLink::FPlaceInZone>(Actor, TEXT("IsPlaceInZone"));
 		Link.ZoneName = BcsLivingLink::FindMatching<BcsLivingLink::FZoneName>(Actor, TEXT("GetZoneName"));
+		Link.ZoneArrangement = BcsLivingLink::FindMatching<BcsLivingLink::FZoneArrangement>(Actor, TEXT("GetZoneArrangement"));
 		Link.CoastLines = BcsLivingLink::FindMatching<BcsLivingLink::FCoastLines>(Actor, TEXT("GetCoastLines"));
 		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
 		{
@@ -758,6 +764,18 @@ FString ABcsLivingWorldActor::GetZoneName(FName Zone) const
 	return BcsLivingLink::Call(Link, Link.ZoneName, Parameters) ? Parameters.ReturnValue : FString();
 }
 
+int32 ABcsLivingWorldActor::GetZoneArrangement(FName Zone) const
+{
+	if (const int32* Own = Arrangements.Find(Zone))
+	{
+		return *Own;
+	}
+	// An older world system knows no numbers
+	BcsLivingLink::FZoneArrangement Parameters;
+	Parameters.ZoneId = Zone;
+	return BcsLivingLink::Call(Link, Link.ZoneArrangement, Parameters) ? Parameters.ReturnValue : 0;
+}
+
 bool ABcsLivingWorldActor::ReadCoastLines(const FVector& Location, TArray<FVector>& OutPoints, FVector& OutCorner, double& OutSize) const
 {
 	BcsLivingLink::FCoastLines Parameters;
@@ -809,7 +827,8 @@ void ABcsLivingWorldActor::RestoreSaveState(const FString& SavedState)
 
 bool ABcsLivingWorldActor::FindBerth(FVector Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
 {
-	return TownSystem->FindBerth(Near, Heading, Range, HalfLength, HalfWidth, OutLocation, OutYaw);
+	const bool bTown = TownSystem->FindBerth(Near, Heading, Range, HalfLength, HalfWidth, OutLocation, OutYaw);
+	return FindDockBerth(Near, Heading, bTown ? FVector::Dist2D(OutLocation, Near) : Range, HalfLength, HalfWidth, OutLocation, OutYaw) || bTown;
 }
 
 void ABcsLivingWorldActor::PreloadModels()
@@ -866,9 +885,27 @@ UMaterialInstanceDynamic* ABcsLivingWorldActor::MakeMaterial(const FString& Name
 	return Material ? UMaterialInstanceDynamic::Create(Material, this) : nullptr;
 }
 
-UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid, AActor* On)
+/** Built-in surfaces of own modules: light in the windows, rain and snow come through this material. Everything else keeps its own one. */
+static void SetUsualMaterial(UStaticMeshComponent* Component, UMaterialInterface* Material, const UStaticMesh* OwnMesh)
 {
-	UStaticMesh* Mesh = LoadMesh(MeshName);
+	if (!OwnMesh)
+	{
+		Component->SetMaterial(0, Material);
+		return;
+	}
+	const UMaterialInterface* Usual = Material->GetMaterial();
+	for (int32 Index = 0; Index < OwnMesh->GetStaticMaterials().Num(); ++Index)
+	{
+		if (Usual && OwnMesh->GetMaterial(Index) == Usual)
+		{
+			Component->SetMaterial(Index, Material);
+		}
+	}
+}
+
+UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMaterialInterface* Material, bool bSolid, AActor* On, UStaticMesh* OwnMesh)
+{
+	UStaticMesh* Mesh = OwnMesh ? OwnMesh : LoadMesh(MeshName);
 	if (!Mesh || !Material)
 	{
 		return nullptr;
@@ -878,7 +915,7 @@ UStaticMeshComponent* ABcsLivingWorldActor::AddMesh(const FString& MeshName, UMa
 	Component->SetMobility(EComponentMobility::Movable);
 	Component->SetupAttachment(Holder->GetRootComponent());
 	Component->SetStaticMesh(Mesh);
-	Component->SetMaterial(0, Material);
+	SetUsualMaterial(Component, Material, OwnMesh);
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Component->SetGenerateOverlapEvents(false);
 	Component->SetCanEverAffectNavigation(false);
@@ -908,22 +945,7 @@ UInstancedStaticMeshComponent* ABcsLivingWorldActor::AddInstances(const FString&
 	Component->SetupAttachment(Holder->GetRootComponent());
 	Component->SetWorldLocation(Location);
 	Component->SetStaticMesh(Mesh);
-	if (!OwnMesh)
-	{
-		Component->SetMaterial(0, Material);
-	}
-	else
-	{
-		// Built-in surfaces of own modules: light in the windows, rain and snow come through this one
-		const UMaterialInterface* Usual = Material->GetMaterial();
-		for (int32 Index = 0; Index < OwnMesh->GetStaticMaterials().Num(); ++Index)
-		{
-			if (Usual && OwnMesh->GetMaterial(Index) == Usual)
-			{
-				Component->SetMaterial(Index, Material);
-			}
-		}
-	}
+	SetUsualMaterial(Component, Material, OwnMesh);
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Component->SetGenerateOverlapEvents(false);
 	Component->SetCanEverAffectNavigation(false);

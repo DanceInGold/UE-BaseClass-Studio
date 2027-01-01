@@ -1,7 +1,8 @@
 /** Bausätze in 3D: aus Modulen Häuser, aus Oberflächen des Spiels Materialien. */
 import * as THREE from 'three';
-import { SURFACE_SLOT, type ModuleMesh, type OwnMaterial } from './kitFile.js';
+import { SURFACE_SLOT, type ModuleMesh, type OwnMaterial, type PaintUse } from './kitFile.js';
 import type { Part } from './layout.js';
+import { applyPaint, PAINT_PREFIX, slotsOf } from './paint.js';
 
 /**
  * Achsen: Im Spiel zeigt X aus der Front, Y nach rechts, Z nach oben, linkshändig und in cm. Hier zeigt die Front nach +Z.
@@ -9,7 +10,12 @@ import type { Part } from './layout.js';
  */
 export const toScene = (x: number, y: number, z: number): [number, number, number] => [-y / 100, z / 100, x / 100];
 
+/** Eigene Materialien nach Namen. Sie gehören nicht zum Bausatz und bleiben, wenn er geht. */
+export type Painted = Map<string, { material: THREE.Material; /** Meter je Bild. */ size: number }>;
+
 export interface Loaded {
+  /** Oberflächen je Modul, wie sie aus Blender kommen. */
+  slots: Map<string, string[]>;
   modules: Map<string, { geometry: THREE.BufferGeometry; materials: THREE.Material[]; triangles: number; size: [number, number, number] }>;
   dispose(): void;
 }
@@ -62,12 +68,14 @@ vec3 lwSurface(int kind, vec2 uv, vec2 part, float house, out float rough, out f
   else if (kind == 14) { c = vec3(0.74, 0.69, 0.58); rough = 0.9; }
   else if (kind == 15) { vec2 e = min(fract(uv / vec2(1.5, 3.4)), 1.0 - fract(uv / vec2(1.5, 3.4))) * vec2(1.5, 3.4); float frame = 1.0 - smoothstep(0.03, 0.05, min(e.x, e.y)); c = mix(vec3(0.025, 0.05, 0.065), vec3(0.32), frame); rough = mix(0.06, 0.4, frame); }
   else if (kind == 16) { c = house < 0.45 ? vec3(0.55, 0.36, 0.03) : vec3(0.05, 0.13, 0.30); rough = 0.5; }
+  else if (kind == 17) { float t = fract(part.x * 7.0 + house * 5.0); c = t < 0.2 ? vec3(0.42, 0.06, 0.04) : t < 0.4 ? vec3(0.03, 0.13, 0.30) : t < 0.55 ? vec3(0.50, 0.24, 0.03) : t < 0.7 ? vec3(0.03, 0.22, 0.14) : t < 0.85 ? vec3(0.42, 0.43, 0.43) : vec3(0.10, 0.10, 0.12); c *= 0.85 + 0.3 * fine; rough = 0.55; }
   else if (kind == 18) { c = accent * 1.6 * (1.0 - 0.6 * groove); rough = 0.6; }
   else if (kind == 19) { c = mix(vec3(0.78, 0.75, 0.68), house < 0.5 ? vec3(0.55, 0.05, 0.04) : vec3(0.04, 0.16, 0.22), step(0.5, fract(uv.x * 4.0))); rough = 0.9; }
   else if (kind == 21) c = vec3(0.8, 0.6, 0.4);
   else if (kind == 22) { c = vec3(0.80, 0.80, 0.78); rough = 0.5; }
   else if (kind == 23) { c = fract(uv.y / 7.0) < 0.5 ? vec3(0.55, 0.035, 0.03) : vec3(0.80, 0.79, 0.76); rough = 0.45; }
   else if (kind == 24) { c = house < 0.5 ? vec3(0.16, 0.38, 0.30) : vec3(0.75, 0.52, 0.16); metal = house < 0.5 ? 0.0 : 0.9; rough = 0.5; }
+  else if (kind == 25) { c = house < 0.25 ? vec3(0.72, 0.72, 0.70) : house < 0.5 ? vec3(0.03, 0.12, 0.28) : house < 0.7 ? vec3(0.38, 0.05, 0.035) : house < 0.85 ? vec3(0.03, 0.20, 0.15) : vec3(0.20, 0.10, 0.05); rough = 0.4; }
   if (kind != 5 && kind != 15) c *= mix(0.9, 1.05, large);
   return c * mix(0.45, 1.0, part.y);
 }`;
@@ -122,12 +130,12 @@ async function ownMaterial(entry: OwnMaterial, texture: (name: string) => Promis
 }
 
 /** Geometrie und Materialien aller Module eines Bausatzes. */
-export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture: (name: string) => Promise<string>, changed: () => void = () => {}): Promise<Loaded> {
+export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture: (name: string) => Promise<string>, changed: () => void = () => {}, uses: PaintUse[] = [], painted: Painted = new Map()): Promise<Loaded> {
   const surface = surfaceMaterial();
   const materials = new Map<string, THREE.Material>([[SURFACE_SLOT, surface]]);
   for (const entry of own) materials.set(entry.name, await ownMaterial(entry, texture, changed));
   const modules: Loaded['modules'] = new Map();
-  for (const mesh of meshes) {
+  for (const mesh of applyPaint(meshes, uses)) {
     const count = mesh.corners.length / 12;
     const [position, normal, uv, info] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 2), new Float32Array(count * 4)];
     for (let i = 0; i < count; i++) {
@@ -144,10 +152,18 @@ export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture:
     geometry.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
     geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
     let start = 0;
+    const scaled = new Set<number>();
     const used: THREE.Material[] = [];
     for (const section of mesh.sections) {
       geometry.addGroup(start, section.triangles * 3, used.length);
-      used.push(materials.get(section.slot) ?? surface);
+      const paint = section.slot.startsWith(PAINT_PREFIX) ? painted.get(section.slot.slice(PAINT_PREFIX.length)) : undefined;
+      used.push(paint?.material ?? materials.get(section.slot) ?? surface);
+      for (const corner of paint ? mesh.indices.subarray(start, start + section.triangles * 3) : []) {
+        if (scaled.has(corner) || !info[corner * 4]) continue;
+        scaled.add(corner);
+        uv[corner * 2]! /= paint!.size;
+        uv[corner * 2 + 1]! /= paint!.size;
+      }
       start += section.triangles * 3;
     }
     geometry.computeBoundingBox();
@@ -156,6 +172,7 @@ export async function loadKit(meshes: ModuleMesh[], own: OwnMaterial[], texture:
   }
   return {
     modules,
+    slots: new Map(meshes.map((mesh) => [mesh.name, slotsOf(mesh)])),
     dispose() {
       for (const { geometry } of modules.values()) geometry.dispose();
       for (const material of materials.values()) {

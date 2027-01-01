@@ -37,7 +37,8 @@ flowchart TD
 | [Konzept: Weltsystem, Seekarte und Erfassungssystem](konzepte/weltsystem.md) | Maße der Welt, Naht bei 180°, Kachelpaket, Zonen, vorläufige Entscheidungen, Abgleich mit den Anforderungen |
 | [Konzept: Lebendige Welt](konzepte/lebendige-welt.md) | Tag und Nacht, Wetter, Meer, Häfen, Wälder und Tiere als acht Systeme in einem eigenen Plugin. Ausprobieren, einstellen, Testfenster, Befehle, Grenzen |
 | [Lebendige Welt: So funktionieren die Systeme](konzepte/lebendige-welt/README.md) | Eine Seite pro System mit Zeichnungen und Diagrammen: Himmel, Wetter, Wolken und Luft, Meer, Schiff im Wasser, Orte und Häfen, Wälder, Tiere, Technik |
-| [Gebäude-Studio](konzepte/lebendige-welt/gebaeude-studio.md) | App mit allen Bausätzen, Modulen und Varianten als 3D-Vorschau, Weg nach Blender und Unreal |
+| [Gebäude-Studio](konzepte/lebendige-welt/gebaeude-studio.md) | App mit allen Bausätzen, Modulen, Bauwerken und bekannten Gebäuden als 3D-Vorschau, Weg nach Blender und Unreal |
+| [Eigene Materialien](konzepte/lebendige-welt/materialien.md) | Bilder aus Substance Painter im Gebäude-Studio einfärben und auf Gebäude und Module legen |
 | [Eigene Gebäude aus Blender](konzepte/lebendige-welt/eigene-gebaeude.md) | Module in Blender bauen, prüfen und ans Spiel übergeben, Regeln und Maße |
 | [Echte Häuser](konzepte/lebendige-welt/echte-haeuser.md) | Hamburg aus den Daten der Stadt, einzelne Häuser durch eigene Modelle ersetzen, Vermerk für die Credits |
 | [ADRs](adr/README.md) | Architekturentscheidungen |

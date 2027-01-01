@@ -5,16 +5,20 @@ the modules as static meshes, own materials as instances of M_LW_Module, and the
 
 An own model for one real house comes the same way from <project>/BuildingKits/Houses/<house>/ (blender/bcs_building_kit/houses.py),
 here it becomes the asset /Game/BuildingKits/Houses/<house> with its mesh, textures and materials below Houses/Models/<house>/.
+
+Materials from the app "Gebäude-Studio" lie beside them in <project>/BuildingKits/Materials/<material>/, see paint.py.
 """
 import hashlib
 import json
 import os
 import re
 import struct
+import tempfile
 
 import unreal
 
-from . import build
+from . import build, paint
+from .assets import create as _create, import_texture, load as _load
 
 FORMAT = 1
 TARGET = '/Game/BuildingKits'
@@ -41,14 +45,15 @@ def source():
 
 
 def _marker(folder):
-    """The last file that Blender writes."""
-    return os.path.join(folder, 'house.json' if os.path.basename(os.path.dirname(folder)) == HOUSES else 'kit.json')
+    """The last file that Blender or the app writes."""
+    return os.path.join(folder, {HOUSES: 'house.json', paint.FOLDER: 'material.json'}.get(os.path.basename(os.path.dirname(folder)), 'kit.json'))
 
 
 def handed_over(folder):
-    """{name of the kit or Houses/<house>: time of its last file}. Without that file it is still being written."""
+    """{name of the kit, Houses/<house> or Materials/<material>: time of its last file}. Without that file it is still being written."""
     found = {}
-    for before in ('', HOUSES + '/'):
+    # Materials first, the others wear them
+    for before in (paint.FOLDER + '/', '', HOUSES + '/'):
         try:
             names = sorted(os.listdir(os.path.join(folder, before)))
         except OSError:
@@ -74,32 +79,14 @@ def fingerprint(folder):
     return result.hexdigest()[:16]
 
 
-def _load(path):
-    library = unreal.EditorAssetLibrary
-    return library.load_asset(path) if library.does_asset_exist(path) else None
-
-
-def _create(name, folder, kind, factory):
-    return _load(folder + '/' + name) or unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, kind, factory)
-
-
 def _texture(files, file, key, folder, problems):
     """One asset for each use: the same picture as color and as roughness needs different settings."""
     _parameter, letter, srgb, compression = MAPS[key]
-    path = os.path.join(files, 'textures', os.path.basename(file))
     name = 'T_{}_{}'.format(os.path.splitext(os.path.basename(file))[0], letter)
-    task = unreal.AssetImportTask()
-    for prop, value in (('filename', path), ('destination_path', folder), ('destination_name', name), ('automated', True), ('replace_existing', True), ('save', False)):
-        task.set_editor_property(prop, value)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    texture = _load(folder + '/' + name)
+    # Blender counts normal maps upwards, Unreal downwards
+    texture = import_texture(os.path.join(files, 'textures', os.path.basename(file)), name, folder, srgb, compression, key == 'normal')
     if not texture:
         problems.append('Textur {}'.format(file))
-        return None
-    texture.set_editor_property('compression_settings', getattr(unreal.TextureCompressionSettings, compression))
-    texture.set_editor_property('srgb', srgb)
-    # Blender counts normal maps upwards, Unreal downwards
-    texture.set_editor_property('flip_green_channel', key == 'normal')
     return texture
 
 
@@ -209,14 +196,25 @@ def _meshes(files, text, folder, problems, task):
         task.enter_progress_frame(1, 'Material {}'.format(entry['name']))
         materials[entry['name']] = _material(files, entry, folder, problems)
     task.enter_progress_frame(3, '{} Module'.format(len(text['modules'])))
-    built = unreal.BcsLivingWorldEditorLibrary.build_kit_modules(os.path.join(files, 'modules.bin'), folder + '/Modules', {key: value for key, value in materials.items() if value})
+    path, uses = os.path.join(files, 'modules.bin'), text.get('paint') or []
+    with tempfile.TemporaryDirectory() as scratch:
+        if uses:
+            materials.update(paint.materials(source(), uses, problems))
+            with open(path, 'rb') as file:
+                data = paint.apply(file.read(), uses)
+            path = os.path.join(scratch, 'modules.bin')
+            with open(path, 'wb') as file:
+                file.write(data)
+        built = unreal.BcsLivingWorldEditorLibrary.build_kit_modules(path, folder + '/Modules', {key: value for key, value in materials.items() if value})
     meshes = {str(path).rsplit('.', 1)[-1]: _load(str(path).rsplit('.', 1)[0]) for path in built}
     problems += ['Modul {}'.format(module) for module in text['modules'] if not meshes.get(module)]
     return {key: value for key, value in meshes.items() if value}
 
 
 def take_over(name, force=False):
-    """Builds one kit, or one house with Houses/<house>. Returns a list of problems, None if nothing was new."""
+    """Builds one kit, one house with Houses/<house> or one material with Materials/<material>. Returns a list of problems, None if nothing was new."""
+    if name.startswith(paint.FOLDER + '/'):
+        return paint.take_over(source(), name.rsplit('/', 1)[-1], force)
     files, single = os.path.join(source(), name), name.startswith(HOUSES + '/')
     short = name.rsplit('/', 1)[-1]
     # The asset with the settings, and where its meshes go
@@ -248,8 +246,9 @@ def take_over(name, force=False):
     if not single:
         problems += [str(problem) for problem in made.find_problems()]
     if not problems:
+        structure = text.get('type') == 'structure'
         quay = any(module.split('_')[0] == 'QuayWall' for module in text['modules'])
-        unreal.log('BCS building kits: {} is ready. {}'.format(name, 'It stands in the game instead of the real house' if single else '{} modules. It stands in build zones with the use quay, bcs.LivingWorld.Zones shows them'.format(len(meshes)) if quay else '{} modules. While playing: bcs.Towns.House {}'.format(len(meshes), name)))
+        unreal.log('BCS building kits: {} is ready. {}'.format(name, 'It stands in the game instead of the real house' if single else '{} structures. They stand in the game instead of the built-in ones, bcs.Towns.Parts shows them'.format(len(meshes)) if structure else '{} modules. It stands in build zones with the use quay, bcs.LivingWorld.Zones shows them'.format(len(meshes)) if quay else '{} modules. While playing: bcs.Towns.House {}'.format(len(meshes), name)))
     return problems
 
 

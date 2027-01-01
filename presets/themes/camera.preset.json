@@ -1,7 +1,7 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 4,
+  "version": 5,
   "id": "camera",
   "label": "Kamera",
   "beschreibung": "Einfache Kamera als Komponente für jeden Actor. Sitzt, wo man sie platziert, und erscheint in der Kamerasicht jedes Terminals, das den Actor liest. Der Komponentenname ist als Source im Terminal nutzbar, andere Actors kommen per SourceActors dazu.",

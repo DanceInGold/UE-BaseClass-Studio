@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BLENDER_KEY, nameOf, remember } from './App.js';
-import { backend, isDesktop, type Entry } from './backend.js';
+import { backend, isDesktop, type Entry, type NewModule } from './backend.js';
 import { cleanName, freeName, parseKit, type KitText, type OwnHouseText, type Variant } from './kitFile.js';
 import { entryParts, houseParts, loadEntry, onTextures, sampleHouse, singlePart, streetParts } from './kits.js';
 import { depths, findMissing, type House, type Range } from './layout.js';
 import { StateChip } from './Library.js';
+import { EXTRA, hasHarbour, hasTower, isWet } from './structure.js';
+import { PaintPanel } from './Materials.js';
 import { moduleLabel, RULES, SLOT, slotOf } from './rules.js';
 import type { Loaded } from './scene.js';
 import { Thumb } from './Thumb.js';
@@ -24,6 +26,8 @@ interface Props {
   say: (text: string, bad?: boolean) => void;
   refresh: () => Promise<void>;
   onOpen: (id: string | null) => void;
+  materials: Entry[];
+  onFiles: (files: File[]) => void;
 }
 
 /** Module und Materialien des Bausatzes, dazu eine Zahl, die mit jeder nachgeladenen Textur steigt. */
@@ -37,16 +41,26 @@ function useKit(project: string, entry: Entry): [Loaded | null, number, string |
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, entry.id, entry.stamp]);
-  useEffect(() => onTextures((id) => id === entry.id && setVersion((v) => v + 1)), [entry.id]);
+  useEffect(() => onTextures(entry.id, () => setVersion((v) => v + 1)), [entry.id]);
   return [kit, version, problem];
 }
 
 export function KitView(props: Props) {
-  return props.entry.kind === 'house' ? <OwnHouse {...props} /> : <Kit {...props} />;
+  return props.entry.kind === 'house' || props.entry.kind === 'known' ? <OwnHouse {...props} /> : <Kit {...props} />;
 }
 
-/** Ein Modell, das ein echtes Haus ersetzt. Es kommt fertig aus Blender, einzustellen gibt es nichts. */
-function OwnHouse({ project, entry }: Props) {
+/** Ein echtes Haus: seine Form aus den amtlichen Daten oder das eigene Modell, das es ersetzt. Einzustellen gibt es nichts. */
+function OwnHouse({ project, entry, attempt, say, refresh, onOpen, materials, onFiles }: Props) {
+  const known = entry.kind === 'known';
+  const [busy, setBusy] = useState(false);
+  const inBlender = () => attempt(async () => {
+    setBusy(true);
+    try {
+      say(await backend.openHouse(project, entry.id, remember(BLENDER_KEY)));
+    } finally {
+      setBusy(false);
+    }
+  });
   const [loaded, version, problem] = useKit(project, entry);
   const parts = useMemo(() => entryParts(entry), [entry.text]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = JSON.parse(entry.text) as OwnHouseText;
@@ -55,15 +69,33 @@ function OwnHouse({ project, entry }: Props) {
     <div className="kit">
       <div className="stage"><Viewer kit={loaded} parts={parts} selected={null} frame="house" floor version={version} onPick={() => undefined} />{problem && <p className="over problem">{problem}</p>}</div>
       <aside className="panel">
-        <section><h2>{nameOf(entry)} <StateChip entry={entry} /></h2>
-          <p className="muted">Eigenes Modell für das echte Haus <code>{text.building}</code>, {number(triangles)} Dreiecke. Ändern geht in der Blender-Datei, aus der es kommt.</p>
-        </section>
+        {known && (
+          <section className="actions"><h2>{nameOf(entry)} <StateChip entry={entry} /></h2>
+            <button className="primary" disabled={busy || !isDesktop} onClick={() => void inBlender()} title={isDesktop ? undefined : 'Nur in der Desktop-App'}>In Blender bearbeiten</button>
+            <p className="muted">Echtes Haus <code>{text.building}</code>, {number(triangles)} Dreiecke. Im Spiel stehen an dieser Form Fenster und Türen aus dem Bausatz der Region.</p>
+            <p className="muted">Blender öffnet die Form als Rohbau. „Haus ans Spiel übergeben“ setzt dein Modell an seine Stelle.</p>
+            <p className="muted source">{text.source}</p>
+          </section>
+        )}
+        {!known && (
+          <>
+          <section><h2>{nameOf(entry)} <StateChip entry={entry} /></h2>
+            <p className="muted">Eigenes Modell für das echte Haus <code>{text.building}</code>, {number(triangles)} Dreiecke. Seine Form änderst du in der Blender-Datei, aus der es kommt.</p>
+            {entry.unreal !== 'same' && <button className="primary" onClick={() => void attempt(async () => { await backend.toUnreal(project, entry.id); await refresh(); })}>Materialien an Unreal übergeben</button>}
+          </section>
+          <PaintPanel single loaded={loaded} module={null} uses={text.paint ?? []} materials={materials} disabled={false} onFiles={onFiles} onOpen={onOpen} onChange={(paint) => void attempt(async () => {
+            await backend.saveKit(project, entry.id, JSON.stringify({ paint }));
+            await refresh();
+            say('Gespeichert. Der offene Unreal-Editor übernimmt es nach ein paar Sekunden.');
+          })} />
+          </>
+        )}
       </aside>
     </div>
   );
 }
 
-function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
+function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, onFiles }: Props) {
   const builtin = entry.kind === 'builtin';
   const [kit, setKit] = useState<KitText>(() => parseKit(entry.text));
   const [house, setHouse] = useState<House>(() => sampleHouse(parseKit(entry.text)));
@@ -73,6 +105,10 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   const [count, setCount] = useState(8);
   const [module, setModule] = useState<string | null>(null);
   const [shelf, setShelf] = useState<'modules' | 'variants'>('modules');
+  const [adding, setAdding] = useState(false);
+  // Ein neues Material soll zu sehen sein, nicht die blaue Markierung darüber
+  const [bare, setBare] = useState(false);
+  useEffect(() => setBare(false), [module]);
   const [busy, setBusy] = useState(false);
   const [loaded, version, problem] = useKit(project, entry);
 
@@ -105,15 +141,18 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   };
 
   const quay = kit.type === 'quay';
+  const structure = kit.type === 'structure';
+  /** Nur Häuser haben Tiefe, Straße und Gebäudeart. */
+  const plain = !quay && !structure;
   const known = depths(kit);
-  const built = useMemo(() => (quay ? (missing.length ? null : house) : known.length ? { ...house, deep: known.includes(house.deep) ? house.deep : known.reduce((best, deep) => (Math.abs(deep - house.deep) < Math.abs(best - house.deep) ? deep : best)) } : null), [house, known.join(), quay, missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const built = useMemo(() => (!plain ? (missing.length ? null : house) : known.length ? { ...house, deep: known.includes(house.deep) ? house.deep : known.reduce((best, deep) => (Math.abs(deep - house.deep) < Math.abs(best - house.deep) ? deep : best)) } : null), [house, known.join(), plain, missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape = JSON.stringify([kit.type, kit.modules, kit.width, kit.height, kit.flat, kit.regions, kit.kinds, kit.share, kit.wide, kit.deep, kit.floors]);
   const view = useMemo(() => {
     if (mode === 'module' && module) return { parts: singlePart(module), houses: 0 };
     if (mode === 'street') return streetParts(kit, region, kind, count, house.seed);
     return { parts: built ? houseParts(kit, { ...built, shop: kind === 'Shop' }) : [], houses: 1 };
   }, [mode, mode === 'module' ? module : null, built, kind, region, count, shape]); // eslint-disable-line react-hooks/exhaustive-deps
-  const what = quay ? 'Mauer' : 'Haus';
+  const what = quay ? 'Mauer' : structure ? 'Bauwerke' : 'Haus';
   const triangles = loaded ? view.parts.reduce((sum, part) => sum + (loaded.modules.get(part.module)?.triangles ?? 0), 0) : 0;
   const modules = useMemo(() => [...kit.modules].sort((a, b) => (ORDER.get(slotOf(a)) ?? 99) - (ORDER.get(slotOf(b)) ?? 99) || (a < b ? -1 : 1)), [kit.modules]);
 
@@ -125,13 +164,14 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
     onOpen(name);
     return name;
   });
-  const inBlender = () => attempt(async () => {
+  const inBlender = (add: NewModule | null = null) => attempt(async () => {
     setBusy(true);
     try {
       await flush();
       const wish = { wide: house.wide, deep: built?.deep ?? house.deep, floors: house.floors, kind, seed: house.seed };
       const id = builtin ? await copy() : entry.id;
-      if (id) say(await backend.openBlender(project, id, module ? [module] : [], wish, remember(BLENDER_KEY)));
+      setAdding(false);
+      if (id) say(await backend.openBlender(project, id, module && !add ? [module] : [], add, wish, remember(BLENDER_KEY)));
     } finally {
       setBusy(false);
     }
@@ -164,10 +204,10 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
   return (
     <div className="kit">
       <div className="stage">
-        <Viewer kit={loaded} parts={view.parts} selected={mode === 'module' ? null : module} frame={`${mode}|${mode === 'module' ? module : ''}|${mode === 'street' ? count : mode === 'house' ? [house.wide, built?.deep, house.floors, kit.width, kit.height] : ''}`} floor={mode !== 'module'} water={quay} version={version} onPick={(found) => { if (mode !== 'module') { setModule(found); if (found) setShelf('modules'); } }} />
+        <Viewer kit={loaded} parts={view.parts} selected={mode === 'module' || bare ? null : module} frame={`${mode}|${mode === 'module' ? module : ''}|${mode === 'street' ? count : mode === 'house' ? [house.wide, built?.deep, house.floors, kit.width, kit.height] : ''}`} floor={mode !== 'module'} water={quay || (structure && isWet(kit))} version={version} onPick={(found) => { if (mode !== 'module') { setModule(found); if (found) setShelf('modules'); } }} />
         <div className="over modes" role="group" aria-label="Ansicht">
-          <button aria-pressed={mode === 'house'} onClick={() => setMode('house')}>{quay ? 'Am Ufer' : 'Ein Haus'}</button>
-          {!quay && <button aria-pressed={mode === 'street'} onClick={() => setMode('street')}>Straße</button>}
+          <button aria-pressed={mode === 'house'} onClick={() => setMode('house')}>{quay ? 'Am Ufer' : structure ? 'Im Spiel' : 'Ein Haus'}</button>
+          {plain && <button aria-pressed={mode === 'street'} onClick={() => setMode('street')}>Straße</button>}
           <button aria-pressed={mode === 'module'} disabled={!module} title={module ? undefined : 'Erst ein Modul anklicken'} onClick={() => setMode('module')}>Modul</button>
         </div>
         {problem && <p className="over notice problem">{problem}</p>}
@@ -180,13 +220,16 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
             <button role="tab" aria-selected={shelf === 'variants'} onClick={() => setShelf('variants')}>Varianten <span className="muted">{entry.variants.length}</span></button>
           </div>
           <div className="strip">
+            {shelf === 'modules' && (
+              <button className={adding ? 'tile small add active' : 'tile small add'} aria-pressed={adding} onClick={() => setAdding(!adding)}><span className="plus" aria-hidden="true">+</span><span className="tile-name">Neues Modul</span></button>
+            )}
             {shelf === 'modules' && modules.map((name) => (
               <button key={name} className={module === name ? 'tile small active' : 'tile small'} aria-pressed={module === name} onClick={() => setModule(module === name ? null : name)} onDoubleClick={() => { setModule(name); setMode('module'); }}>
                 <Thumb project={project} entry={entry} parts={() => singlePart(name)} id={name} />
                 <span className="tile-name">{moduleLabel(name)}</span>
               </button>
             ))}
-            {shelf === 'variants' && !entry.variants.length && <p className="empty">Stelle rechts {quay ? 'eine Mauer' : 'ein Haus'} ein und drücke „Als Variante merken“.</p>}
+            {shelf === 'variants' && !entry.variants.length && <p className="empty">Stelle rechts {quay ? 'eine Mauer' : structure ? 'die Bauwerke' : 'ein Haus'} ein und drücke „Als Variante merken“.</p>}
             {shelf === 'variants' && entry.variants.map((variant) => (
               <div key={variant.id} className="tile small">
                 <button className="cover" aria-label={`${variant.name} zeigen`} onClick={() => showVariant(variant)} />
@@ -212,13 +255,17 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
           </div>
         </section>
 
-        {module && (
+        {adding && <AddModule kit={kit} chosen={module} busy={busy} builtin={builtin} onAdd={(add) => void inBlender(add)} />}
+
+        {module && !adding && (
           <section>
             <h3>{moduleLabel(module)}</h3>
             <p className="muted">{SLOT.get(slotOf(module))?.text}</p>
             {loaded?.modules.get(module) && <p className="muted">{loaded.modules.get(module)!.size.map((value) => value.toLocaleString('de-DE', { maximumFractionDigits: 2 })).join(' × ')} m · {number(loaded.modules.get(module)!.triangles)} Dreiecke</p>}
           </section>
         )}
+
+        <PaintPanel loaded={loaded} module={module} uses={kit.paint} materials={materials} disabled={builtin} onFiles={onFiles} onOpen={onOpen} onChange={(paint) => { setBare(true); change({ paint }); void flush().then(refresh); }} />
 
         <section>
           <h3>{mode === 'street' ? 'Straße' : what}</h3>
@@ -229,15 +276,15 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
             </>
           ) : (
             <>
-              <Slider label={quay ? 'Lang' : 'Breit'} unit="Module" value={house.wide} low={1} high={Math.max(20, kit.wide[1])} onChange={(wide) => setHouse({ ...house, wide })} />
-              {!quay && known.length > 1 && <Slider label="Tief" unit="Module" value={built?.deep ?? 0} low={known[0]!} high={known.at(-1)!} onChange={(deep) => setHouse({ ...house, deep })} />}
-              {!quay && <Slider label="Stockwerke" value={house.floors} low={1} high={Math.max(20, kit.floors[1])} onChange={(floors) => setHouse({ ...house, floors })} />}
+              {(!structure || hasHarbour(kit)) && <Slider label={quay ? 'Lang' : structure ? 'Kai lang' : 'Breit'} unit={structure ? 'Stücke' : 'Module'} value={house.wide} low={1} high={Math.max(20, kit.wide[1])} onChange={(wide) => setHouse({ ...house, wide })} />}
+              {plain && known.length > 1 && <Slider label="Tief" unit="Module" value={built?.deep ?? 0} low={known[0]!} high={known.at(-1)!} onChange={(deep) => setHouse({ ...house, deep })} />}
+              {(plain || (structure && hasTower(kit))) && <Slider label={structure ? 'Abschnitte' : 'Stockwerke'} value={house.floors} low={1} high={Math.max(20, kit.floors[1])} onChange={(floors) => setHouse({ ...house, floors })} />}
             </>
           )}
-          {!quay && <Pick label="Gebäudeart" value={kind} list={RULES.kinds} onChange={setKind} />}
+          {plain && <Pick label="Gebäudeart" value={kind} list={RULES.kinds} onChange={setKind} />}
           <div className="field"><span>Zufall</span>
             <span className="row"><input type="number" min={0} max={100000} value={house.seed} aria-label="Zufallszahl" onChange={(e) => setHouse({ ...house, seed: Math.min(Math.max(Math.trunc(Number(e.target.value)) || 0, 0), 100000) })} />
-              <button className="small" onClick={() => setHouse({ ...house, seed: (house.seed + 1) % 100001 })}>{quay ? 'Andere Mauer' : 'Anderes Haus'}</button></span>
+              <button className="small" onClick={() => setHouse({ ...house, seed: (house.seed + 1) % 100001 })}>{quay ? 'Andere Mauer' : structure ? 'Andere Mischung' : 'Anderes Haus'}</button></span>
           </div>
           {mode !== 'street' && !builtin && (
             <button className="small" disabled={!built} onClick={() => {
@@ -248,7 +295,13 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
           )}
         </section>
 
-        <fieldset disabled={builtin}>
+        {structure && (
+          <section>
+            <p className="muted">Ersetzt im Spiel die eingebauten Bauwerke. Was hier fehlt, bleibt eingebaut. „{SLOT.get(EXTRA)?.label}“ kommt im Hafen dazu.</p>
+            {missing.length > 0 && <p className="problem">Es fehlt: {missing.join(', ')}</p>}
+          </section>
+        )}
+        {!structure && <fieldset disabled={builtin}>
           <legend>Bausatz</legend>
           {builtin && <p className="muted">Eingebaute Teile lassen sich erst als eigener Bausatz ändern.</p>}
           <div className="pair">
@@ -264,18 +317,42 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen }: Props) {
             </>
           )}
           {missing.length > 0 && <p className="problem">Es fehlt: {missing.join(', ')}</p>}
-        </fieldset>
+        </fieldset>}
 
         <fieldset disabled={builtin}>
           <legend>Wo es steht</legend>
+          {structure && builtin && <p className="muted">Eingebaute Teile lassen sich erst als eigener Bausatz ändern.</p>}
           <Chips label="Regionen" empty="alle" list={RULES.regions} value={kit.regions} onToggle={(id) => change({ regions: toggle(RULES.regions, kit.regions, id) })} />
           {quay && <p className="muted">In jeder Bauzone „Kaimauer“ der Weltkarte.</p>}
-          {!quay && <Chips label="Gebäudearten" empty="alle Wohn- und Geschäftshäuser" list={RULES.kinds} value={kit.kinds} onToggle={(id) => change({ kinds: toggle(RULES.kinds, kit.kinds, id) })} />}
+          {plain && <Chips label="Gebäudearten" empty="alle Wohn- und Geschäftshäuser" list={RULES.kinds} value={kit.kinds} onToggle={(id) => change({ kinds: toggle(RULES.kinds, kit.kinds, id) })} />}
           <Towns label={quay ? 'Nur in diesen Zonen' : 'Nur in diesen Orten'} value={kit.towns} onChange={(towns) => change({ towns })} />
           <Slider label="Anteil" unit="%" value={Math.round(kit.share * 100)} low={0} high={100} onChange={(share) => change({ share: share / 100 })} />
         </fieldset>
       </aside>
     </div>
+  );
+}
+
+/** Ein Modul, das es noch nicht gibt: wohin, wie es heißt und womit es in Blender anfängt. */
+function AddModule({ kit, chosen, busy, builtin, onAdd }: { kit: KitText; chosen: string | null; busy: boolean; builtin: boolean; onAdd: (add: NewModule) => void }) {
+  const slots = RULES.slots.filter((slot) => (slot.type ?? 'house') === kit.type).sort((a, b) => Number(b.extra ?? false) - Number(a.extra ?? false));
+  const first = (id: string) => (chosen && slotOf(chosen) === id ? chosen : kit.modules.find((name) => slotOf(name) === id));
+  /** Einen Kasten gibt es nur, wo die Größe feststeht. */
+  const begin = (id: string) => (SLOT.get(id)?.extra ? '' : first(id) ?? (SLOT.get(id)?.low ? '' : chosen ?? kit.modules[0] ?? ''));
+  const [slot, setSlot] = useState(() => (kit.type === 'structure' && hasHarbour(kit) ? slots[0]!.id : slotOf(chosen ?? kit.modules[0] ?? slots[0]!.id)));
+  const [name, setName] = useState('');
+  const [like, setLike] = useState(() => begin(slot));
+  const entry = SLOT.get(slot)!;
+  return (
+    <section>
+      <h3>Neues Modul</h3>
+      <Pick label="Platz" value={slot} list={slots} onChange={(id) => { setSlot(id); setLike(begin(id)); }} />
+      <p className="muted">{entry.text}</p>
+      <label className="field"><span>Name</span><input value={name} maxLength={24} placeholder="z. B. Kantine" onChange={(e) => setName(e.target.value)} /></label>
+      <Pick label="Anfangen mit" value={like} list={[...(entry.low ? [{ id: '', label: 'Einfacher Kasten' }] : []), ...kit.modules.map((id) => ({ id, label: moduleLabel(id) }))]} onChange={setLike} />
+      <button className="primary" disabled={busy || !isDesktop} title={isDesktop ? undefined : 'Nur in der Desktop-App'} onClick={() => onAdd({ slot, name: name.trim(), like })}>In Blender bauen</button>
+      <p className="muted">{builtin && 'Dabei entsteht dein eigener Bausatz. '}{entry.extra ? 'Beliebig viele Module sind möglich.' : 'Gibt es für den Platz schon ein Modul, wechseln sich beide ab.'}</p>
+    </section>
   );
 }
 

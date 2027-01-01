@@ -62,6 +62,10 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 | **Ende am Zonenrand** | Die Mauer läuft dort so weit ins Land zurück, wie das Pflaster tief ist |
 | **Ufer verlässt die Zone kurz** | Bis 40 m geht die Mauer durch |
 
+**Dock am selben Ufer:** Ein [Dock mit Kran](../../presets/world/details/zonen-mit-typ.md#dock-mit-kran) baut keine zweite Mauer vor deine. Es nutzt sie und legt nur Pflaster und Ausstattung dahinter.
+
+**Hafen am selben Ufer:** Hafenorte und die Zonenart *Hafenstadt* stellen Kräne, Container und Hallen auf deine Mauer, statt einen Kai davor zu setzen. Endet deine Mauer weiter weg, hört ihr eigener Kai dort auf.
+
 **Eigene Mauer:** im [Gebäude-Studio](gebaeude-studio.md) die Kaimauer öffnen, *Eigenen Bausatz daraus machen*, dann *In Blender bearbeiten*. Von da an wie bei [Häusern](gebaeude-studio.md#einen-bausatz-bearbeiten).
 
 ## Testen
@@ -82,4 +86,4 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 | Mauer endet mitten am Ufer | dort endet die Zone. Den Rand etwas weiter ziehen |
 | Figur fällt durch das Pflaster | Plugin *BCS Living World* im Projekt ist noch alt, neu einspielen und übersetzen |
 
-**Im Code:** `QuayLayout.h`, `LivingQuays.cpp`, `BcsQuayGround.h`, im Weltsystem `SetQuayZone` (`ws_zones`), `SetQuayArea` und `GetCoastLines` (`ws_coast`). Modelle: `scripts/living-world/quays.mjs`.
+**Im Code:** `QuayLayout.h`, `DockLayout.h` (Kräne, Container, Hallen), `LivingQuays.cpp`, `BcsQuayGround.h`, im Weltsystem `SetQuayZone` (`ws_zones`), `SetQuayArea` und `GetCoastLines` (`ws_coast`). Modelle: `scripts/living-world/quays.mjs`.

@@ -20,6 +20,8 @@ flowchart LR
 
 ## Kai der Hafenstädte
 
+Docks aus [Bauzonen](../../world/details/zonen-mit-typ.md#dock-mit-kran) zählen genauso.
+
 | Frage | Antwort |
 |---|---|
 | Wo genau? | längs am Kai, 1,5 m Abstand, so nah wie möglich am Schiff |
