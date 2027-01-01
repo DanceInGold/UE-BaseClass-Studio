@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapPack, parseZones, coverZones, isRandomZone, DEFAULT_BLEND_NM, HARBOUR_USES, SHORE_USES, harbourAccess, landProbe, kindOf, randomZones, withKind, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather, type HarbourAccess } from '@bcs/core';
+import { MapPack, parseZones, coverZones, isRandomZone, ARRANGED_USES, DEFAULT_BLEND_NM, MAX_ARRANGEMENT, HARBOUR_USES, SHORE_USES, harbourAccess, landProbe, kindOf, randomZones, rollArrangement, withArrangement, withKind, withUse, ZONE_KINDS, ZONE_USES, ZONE_WEATHERS, zoneId, type LonLat, type SeaArea, type WorldZone, type ZonePolygon, type ZoneSide, type ZoneUse, type ZoneWeather, type HarbourAccess } from '@bcs/core';
 import { useStudio } from '../context';
 import { download } from '../util';
 import { areasAt, clampView, crossesItself, fitView, CONTENT_LABEL, isEditable, KIND_LABEL, keepZone, RANDOM_MODES, RANDOM_SIZES, regionInView, SIDE_LABEL, SIDES, unitBounds, USE_LABEL, WEATHER_LABEL, zoneSourceOf, zoneSummary, type MapView, type RandomMode, type RandomSize, type Size } from '../worldMap';
@@ -306,10 +306,19 @@ export function WorldMapView() {
             )}
             {kindOf(selected) === 'build' && (
               <label className="zone-field"><span>Was entsteht</span>
-                <select value={selected.use} onChange={(e) => edit((z) => ({ ...z, use: e.target.value as ZoneUse }))}>
+                <select value={selected.use} onChange={(e) => edit((z) => withUse(z, e.target.value as ZoneUse))}>
                   {ZONE_USES.map((u) => <option key={u} value={u}>{USE_LABEL[u]}</option>)}
                 </select>
               </label>
+            )}
+            {kindOf(selected) === 'build' && ARRANGED_USES.includes(selected.use!) && (
+              <>
+                <label className="zone-field"><span>Anordnung</span>
+                  <input key={`${selected.id} ${selected.arrangement ?? 0}`} type="number" min={0} max={MAX_ARRANGEMENT} defaultValue={selected.arrangement ?? 0} onBlur={(e) => { const number = Number(e.target.value); if (number !== (selected.arrangement ?? 0)) edit((z) => withArrangement(z, number)); else e.target.value = String(number); }} />
+                </label>
+                <div className="world-actions"><button className="ghost small" onClick={() => edit((z) => rollArrangement(z))}>Neu würfeln</button></div>
+                <div className="muted world-id">Jede Nummer stellt Kräne, Hallen und Container anders auf. Mit derselben Nummer steht alles wieder genauso.</div>
+              </>
             )}
             {access !== 'ok' && (
               <div className="issue warning">

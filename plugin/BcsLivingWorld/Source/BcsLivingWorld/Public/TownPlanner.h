@@ -2,6 +2,7 @@
 // Unreal (scripts/test/living-world.test.mjs).
 #pragma once
 
+#include "DockLayout.h"
 #include "HouseLayout.h"
 #include "LivingMath.h"
 
@@ -223,6 +224,8 @@ struct FTownPlan
 	/** Water before the quay and on the way out to sea, as deep as FTownInput::HarbourDepth. */
 	std::vector<FBasin> Basins;
 	double HarbourDepth = 0.0;
+	/** The harbour uses this part of a quay that somebody else has built, there is no SM_LW_Quay then. */
+	std::vector<FShoreLine> Walls;
 	int Houses = 0;
 	std::vector<FTownHouse> Built;
 	/** Cells of 5 m where nothing may grow. */
@@ -242,6 +245,16 @@ struct FFreeArea
 	double Radius = 0.0;
 };
 
+/** Quay walls near a town that somebody else has built, e.g. a build zone. */
+struct FTownWalls
+{
+	std::vector<FShoreLine> Lines;
+	/** All shore around, also without a wall. */
+	std::vector<FShorePiece> Shore;
+	/** Upper edge above the sea. */
+	double Height = 320.0;
+};
+
 struct FTownInput
 {
 	/** On the shore. */
@@ -250,7 +263,14 @@ struct FTownInput
 	int Style = 0;
 	double Population = 1000.0;
 	bool bPort = false;
+	/** Nothing but deep water before the shore and on the way out to sea: somebody else builds the quay. */
+	bool bOnlyWater = false;
+	FTownWalls Walls;
 	uint32_t Seed = 1;
+	/** Another number arranges cranes, sheds and containers of the harbour anew, all houses stay. */
+	int Arrangement = 0;
+	/** Own modules that stand in the harbour besides the built-in ones. */
+	std::vector<FDockExtra> Extras;
 	std::vector<FFreeArea> KeepFree;
 	/** How deep the water in a harbour has to be, in cm. 0: as it is. */
 	double HarbourDepth = 0.0;
@@ -331,6 +351,16 @@ public:
 			return std::move(Plan);
 		}
 		const double Extent = TownExtent(Input.Population);
+		if (Input.bOnlyWater)
+		{
+			double NX = 0.0, NY = 0.0;
+			if (Inland(StartX, StartY, NX, NY))
+			{
+				DigHarbour(0.0, 0.0, std::min(Extent, 60000.0), std::atan2(-NY, -NX));
+			}
+			return std::move(Plan);
+		}
+		LeaveSpit(Extent);
 		BuildHarbour();
 		BuildLandmark();
 		if (Input.bRows)
@@ -816,27 +846,58 @@ private:
 		}
 	}
 
-	/** A straight quay with cranes, containers and sheds. */
-	void BuildHarbour()
+	bool HasHarbour() const { return Input.bPort || Input.Population >= 9000.0; }
+
+	/** Whether there is land for a harbour behind this point of the shore, and not just a sandbank or a mole. */
+	bool HasLandBehind(double X, double Y) const
 	{
-		if (!Input.bPort && Input.Population < 9000.0)
-		{
-			return;
-		}
 		double NX = 0.0, NY = 0.0;
-		if (!Inland(StartX, StartY, NX, NY))
+		if (!Inland(X, Y, NX, NY))
 		{
-			return;
+			return false;
 		}
-		const bool bLarge = Input.Population > 120000.0;
-		const int Wanted = static_cast<int>(Limit(2.0 * std::pow(Input.Population / 1000.0, 0.42) + (Input.bPort ? 4.0 : 1.0), 4.0, 44.0));
-		// The front looks to the sea and stands far enough out that no beach lies in front of it
+		for (double Way = 6000.0; Way <= 15000.0; Way += 1000.0)
+		{
+			double H = 0.0, Shore = 0.0;
+			if (Ground.Read(X + NX * Way, Y + NY * Way, H, Shore) && Shore >= 6000.0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Which pieces of a straight quay fit at a shore, counted from its middle, and how far out its front stands. */
+	struct FQuayRoom
+	{
+		int First = 0;
+		int Last = -1;
+		double Front = 0.0;
+		int Count() const { return Last - First + 1; }
+	};
+
+	int WantedQuay() const { return static_cast<int>(Limit(2.0 * std::pow(Input.Population / 1000.0, 0.42) + (Input.bPort ? 4.0 : 1.0), 4.0, 44.0)); }
+
+	FQuayRoom MeasureQuay(double X, double Y, const std::vector<FShorePiece>& Walls) const
+	{
+		FQuayRoom Room;
+		double NX = 0.0, NY = 0.0;
+		if (!Inland(X, Y, NX, NY))
+		{
+			return Room;
+		}
+		const int Wanted = WantedQuay();
 		const double Yaw = std::atan2(-NY, -NX);
 		const double TX = -std::sin(Yaw), TY = std::cos(Yaw);
 		const double SX = std::cos(Yaw), SY = std::sin(Yaw);
 		const auto Usable = [&](int Index, double& OutFront)
 		{
-			const double CX = StartX + TX * Index * 1200.0, CY = StartY + TY * Index * 1200.0;
+			const double CX = X + TX * Index * 1200.0, CY = Y + TY * Index * 1200.0;
+			if (WayToShore(Walls, { CX, CY }) < 1800.0)
+			{
+				// A quay stands there already
+				return false;
+			}
 			for (double Out = -6000.0; Out <= 9000.0; Out += 300.0)
 			{
 				double H = 0.0, Shore = 0.0;
@@ -848,31 +909,117 @@ private:
 				{
 					OutFront = Out;
 					double Back = 0.0;
-					return Ground.Read(CX + SX * (Out - 5200.0), CY + SY * (Out - 5200.0), Back, Shore) && Back < 750.0;
+					return Ground.Read(CX + SX * (Out - 5200.0), CY + SY * (Out - 5200.0), Back, Shore) && Back < 750.0 && Shore > 0.0;
 				}
 			}
 			return false;
 		};
-		int First = 0, Last = 0;
-		double Front = -1e9;
 		double Value = 0.0;
 		if (!Usable(0, Value))
 		{
-			return;
+			return Room;
 		}
-		Front = Value;
+		Room.Front = Value;
+		Room.Last = 0;
+		// The quay is straight, the shore is not. It ends where the shore bends away, instead of reaching out into open water
+		constexpr double MostBend = 2000.0;
+		double Nearest = Value;
 		for (int Step = 1; Step < Wanted; ++Step)
 		{
 			for (int Side = -1; Side <= 1; Side += 2)
 			{
-				const int Next = Side < 0 ? First - 1 : Last + 1;
-				if (Last - First + 1 < Wanted && Usable(Next, Value) && std::fabs(Value - Front) < 4200.0)
+				const int Next = Side < 0 ? Room.First - 1 : Room.Last + 1;
+				if (Room.Last - Room.First + 1 < Wanted && Usable(Next, Value) && std::max(Room.Front, Value) - std::min(Nearest, Value) <= MostBend)
 				{
-					Front = std::max(Front, Value);
-					(Side < 0 ? First : Last) = Next;
+					Nearest = std::min(Nearest, Value);
+					Room.Front = std::max(Room.Front, Value);
+					(Side < 0 ? Room.First : Room.Last) = Next;
 				}
 			}
 		}
+		return Room;
+	}
+
+	/** The nearest shore may be that of a narrow sandbank. A town with a harbour then goes to the nearest shore with land behind it. */
+	void LeaveSpit(double Extent)
+	{
+		std::vector<FShorePiece> Walls;
+		AppendShore(Input.Walls.Lines, Walls);
+		if (!HasHarbour() || WayToShore(Walls, { StartX, StartY }) < 3000.0 || HasLandBehind(StartX, StartY))
+		{
+			return;
+		}
+		struct FPlace
+		{
+			double Way;
+			double X;
+			double Y;
+		};
+		std::vector<FPlace> Places;
+		const double Farthest = 30000.0 + Extent * 0.4;
+		for (int Cell = 0; Cell < Ground.CountX * Ground.CountY; ++Cell)
+		{
+			const double X = Ground.MinX + Cell % Ground.CountX * Ground.Step, Y = Ground.MinY + Cell / Ground.CountX * Ground.Step;
+			const double Way = std::hypot(X - StartX, Y - StartY);
+			if (Way < Farthest && std::fabs(static_cast<double>(Ground.Shore[static_cast<size_t>(Cell)])) < Ground.Step)
+			{
+				Places.push_back({ Way, X, Y });
+			}
+		}
+		std::sort(Places.begin(), Places.end(), [](const FPlace& A, const FPlace& B) { return A.Way < B.Way; });
+		// The nearest place with room for a good part of the quay, else the one with the most room
+		const int Enough = std::min(WantedQuay(), 12);
+		int Most = 2;
+		for (const FPlace& Place : Places)
+		{
+			double X = 0.0, Y = 0.0;
+			if (!FindShore(Place.X, Place.Y, 0.0, X, Y) || !HasLandBehind(X, Y))
+			{
+				continue;
+			}
+			// A real quay wall is as good, BuildHarbour uses it
+			const int Count = WayToShore(Walls, { X, Y }) < 3000.0 ? Enough : MeasureQuay(X, Y, Walls).Count();
+			if (Count > Most)
+			{
+				Most = Count;
+				StartX = X;
+				StartY = Y;
+				if (Count >= Enough)
+				{
+					return;
+				}
+			}
+		}
+	}
+
+	/** A straight quay with cranes, containers and sheds. */
+	void BuildHarbour()
+	{
+		if (!HasHarbour())
+		{
+			return;
+		}
+		double NX = 0.0, NY = 0.0;
+		if (!Inland(StartX, StartY, NX, NY))
+		{
+			return;
+		}
+		const bool bLarge = Input.Population > 120000.0;
+		const int Wanted = WantedQuay();
+		// The front looks to the sea and stands far enough out that no beach lies in front of it
+		const double Yaw = std::atan2(-NY, -NX);
+		const double TX = -std::sin(Yaw), TY = std::cos(Yaw);
+		const double SX = std::cos(Yaw), SY = std::sin(Yaw);
+		std::vector<FShorePiece> Walls;
+		AppendShore(Input.Walls.Lines, Walls);
+		if (WayToShore(Walls, { StartX, StartY }) < 3000.0)
+		{
+			BuildOnWall(Wanted * 600.0, bLarge);
+			return;
+		}
+		const FQuayRoom Room = MeasureQuay(StartX, StartY, Walls);
+		const int First = Room.First, Last = Room.Last;
+		const double Front = Room.Front;
 		const int Count = Last - First + 1;
 		if (Count < 3)
 		{
@@ -898,68 +1045,120 @@ private:
 		Take(Middle.X, Middle.Y, Yaw, 3600.0, Count * 600.0 + 200.0);
 		DigHarbour((First + Last) * 600.0, Front, Count * 600.0, Yaw);
 
-		// What stands on it, from the water to the land
-		for (int Index = First; Index <= Last; ++Index)
+		// What stands on it. The quay lies deep in the land, so nothing but its front counts as shore
+		const FFrame From = Place(First * 1200.0 - 600.0, 0.0), To = Place(Last * 1200.0 + 600.0, 0.0);
+		const std::vector<FShorePiece> Edge = { { { From.X, From.Y }, { To.X, To.Y } } };
+		const FShoreTest CanBuild = [this, Top](const FQuayPoint& Point)
 		{
-			const double Along = Index * 1200.0;
-			const int Slot = Index - First;
-			if (bLarge && Slot % 6 == 2)
-			{
-				Put(Place(Along, 0.0), "SM_LW_CraneBig", 0.0, 0.0, 0.0);
-			}
-			else if (!bLarge && Slot % 4 == 1)
-			{
-				Put(Place(Along, -60.0), "SM_LW_CraneSmall", 0.0, 0.0, 0.0, 0.0, 1.0);
-			}
-			if (Slot % 2 == 0)
-			{
-				Put(Place(Along + 560.0, -140.0), "SM_LW_Lamp", 0.0, 0.0, 0.0, Pi);
-			}
-			const FFrame Yard = Place(Along, -2350.0);
 			double H = 0.0, Shore = 0.0;
-			if (Ground.Read(Yard.X, Yard.Y, H, Shore) && H > Top)
-			{
-				continue;
-			}
-			static const char* const Stacks[] = { "SM_LW_Containers_A", "SM_LW_Containers_B", "SM_LW_Containers_C" };
-			if (bLarge || Random() < 0.25)
-			{
-				if (Slot % 5 != 4 && Random() < 0.8)
-				{
-					Put(Yard, Stacks[static_cast<int>(Random() * 2.99)], 0.0, 0.0, 0.0);
-				}
-			}
-			if (Slot % 4 == 1 && Index < Last)
-			{
-				const FFrame Hall = Place(Along + 300.0, -4600.0);
-				if (Ground.Read(Hall.X, Hall.Y, H, Shore) && H < Top + 260.0)
-				{
-					FFrame F = Hall;
-					F.Z = std::max(Top, H);
-					const bool bHall = Random() < 0.8;
-					Put(F, bHall ? "SM_LW_Warehouse" : "SM_LW_Silo", 0.0, 0.0, 0.0);
-					Remember(bHall ? "Warehouse" : "Tower", Plan.Parts.size() - 1, bHall ? F : Moved(F, -415.0, 325.0), bHall ? 1060.0 : 825.0, bHall ? 1840.0 : 1975.0, bHall ? 700.0 : 4300.0, bHall ? 1040.0 : 4300.0, 1);
-					Take(F.X, F.Y, Yaw, 1100.0, 1900.0);
-				}
-			}
-			if (bLarge && Slot % 4 == 3 && Random() < 0.5)
-			{
-				FFrame F = Place(Along, -7600.0);
-				if (Ground.Read(F.X, F.Y, H, Shore) && H < Top + 300.0 && Shore > 1500.0)
-				{
-					F.Z = std::max(Top, H);
-					Put(F, "SM_LW_Tank", 0.0, 0.0, 0.0);
-					Remember("Tower", Plan.Parts.size() - 1, F, 940.0, 940.0, 1450.0, 1450.0, 1);
-					Take(F.X, F.Y, Yaw, 1100.0, 1100.0);
-				}
-			}
-			if (Slot % 3 == 1)
-			{
-				Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Place(Along, 420.0).X, Place(Along, 420.0).Y, Yaw + Pi * 0.5 });
-			}
+			return !IsKeptFree(Point.X, Point.Y) && Ground.Read(Point.X, Point.Y, H, Shore) && H < Top + 260.0;
+		};
+		PutEquipment(Edge, { { { Edge[0].A, Edge[0].B } } }, CanBuild, bLarge, Top);
+		for (int Index = First + 1; Index <= Last; Index += 3)
+		{
+			const FFrame Berth = Place(Index * 1200.0, 420.0);
+			Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Berth.X, Berth.Y, Yaw + Pi * 0.5 });
 		}
 		const FFrame Mark = Place(Last * 1200.0 + 2600.0, 3500.0);
 		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
+	}
+
+	/** Cranes, sheds, containers and lamps along these lines, see DockLayout.h. Top: height of the paving. */
+	void PutEquipment(const std::vector<FShorePiece>& Shore, const std::vector<FShoreLine>& Lines, const FShoreTest& CanBuild, bool bLarge, double Top)
+	{
+		// The same row of numbers goes on afterwards, however much stands here: another arrangement leaves the houses alone
+		const int Before = Counter;
+		for (const FDockPiece& Piece : FDockPlanner(Shore, CanBuild, bLarge, DockSeed(Input.Seed, Input.Arrangement), Input.Extras).Build(Lines))
+		{
+			FFrame F = Frame(Piece.X, Piece.Y, Top, Piece.Yaw);
+			const bool bStack = Piece.Name.rfind("SM_LW_Containers", 0) == 0, bLamp = Piece.Name == "SM_LW_Lamp", bCrane = Piece.Name.rfind("SM_LW_Crane", 0) == 0;
+			double H = 0.0, ToShore = 0.0;
+			if (!bLamp && !bCrane && Ground.Read(F.X, F.Y, H, ToShore) && H > Top)
+			{
+				if (bStack)
+				{
+					// Not on a slope
+					continue;
+				}
+				F.Z = H;
+			}
+			Put(F, Piece.Name, 0.0, 0.0, 0.0);
+			const size_t Part = Plan.Parts.size() - 1;
+			if (Piece.Extra >= 0)
+			{
+				const FDockExtra& Extra = Input.Extras[static_cast<size_t>(Piece.Extra)];
+				const FFrame Middle = Moved(F, (Extra.LowX + Extra.HighX) * 0.5, (Extra.LowY + Extra.HighY) * 0.5);
+				const double HalfX = (Extra.HighX - Extra.LowX) * 0.5, HalfY = (Extra.HighY - Extra.LowY) * 0.5;
+				Remember("Harbour", Part, Middle, HalfX, HalfY, Extra.Height, Extra.Height, 1);
+				Take(Middle.X, Middle.Y, F.Yaw, HalfX + 100.0, HalfY + 100.0);
+			}
+			else if (Piece.Name == "SM_LW_Warehouse")
+			{
+				Remember("Warehouse", Part, F, 1060.0, 1840.0, 700.0, 1040.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1300.0, 1900.0);
+			}
+			else if (Piece.Name == "SM_LW_Silo")
+			{
+				Remember("Tower", Part, Moved(F, -415.0, 325.0), 825.0, 1975.0, 4300.0, 4300.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1300.0, 2300.0);
+			}
+			else if (Piece.Name == "SM_LW_Tank")
+			{
+				Remember("Tower", Part, F, 940.0, 940.0, 1450.0, 1450.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1100.0, 1100.0);
+			}
+		}
+		Counter = Before + 1;
+	}
+
+	/** The harbour on a quay that stands there already: no wall before it, only what belongs on top. */
+	void BuildOnWall(double Reach, bool bLarge)
+	{
+		if (IsKeptFree(StartX, StartY))
+		{
+			return;
+		}
+		Plan.Walls = ShoreAround(Input.Walls.Lines, { StartX, StartY }, Reach);
+		HarbourHalf = Reach + 900.0;
+		const double Top = Input.Walls.Height;
+		// Behind the paving the ground lies level as far as the zone of the quay reaches
+		const FShoreTest CanBuild = [this, Top](const FQuayPoint& Place)
+		{
+			double H = 0.0, Shore = 0.0;
+			return !IsKeptFree(Place.X, Place.Y) && Ground.Read(Place.X, Place.Y, H, Shore) && H < Top + 60.0 && (Shore < 2600.0 || H > Top - 80.0);
+		};
+		PutEquipment(Input.Walls.Shore, Plan.Walls, CanBuild, bLarge, Top);
+		double Nearest = 1e18;
+		FQuayPoint Middle{ StartX, StartY };
+		double Yaw = 0.0;
+		for (const FShoreLine& Line : Plan.Walls)
+		{
+			const int Count = static_cast<int>(ShoreLength(Line) / DockSlot);
+			for (int Index = 0; Index < Count; ++Index)
+			{
+				const FQuayPoint A = PlaceOnShore(Line, Index * DockSlot), B = PlaceOnShore(Line, (Index + 1) * DockSlot);
+				const FQuayPoint Here{ (A.X + B.X) * 0.5, (A.Y + B.Y) * 0.5 };
+				const double Out = std::atan2(A.X - B.X, B.Y - A.Y), C = std::cos(Out), S = std::sin(Out);
+				// Paving, containers and the row of sheds, also where none stands right now
+				Take(Here.X - C * 3000.0, Here.Y - S * 3000.0, Out, 3600.0, 800.0);
+				if (Index % 3 == 1)
+				{
+					Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Here.X + C * 420.0, Here.Y + S * 420.0, Out + Pi * 0.5 });
+				}
+				const double Way = QuayWay(Here, { StartX, StartY });
+				if (Way < Nearest)
+				{
+					Nearest = Way;
+					Middle = Here;
+					Yaw = Out;
+				}
+			}
+		}
+		if (Nearest < 1e18)
+		{
+			const double C = std::cos(Yaw), S = std::sin(Yaw), DX = Middle.X - StartX, DY = Middle.Y - StartY;
+			DigHarbour(DY * C - DX * S, DX * C + DY * S, Reach, Yaw);
+		}
 	}
 
 	/** The water before the quay, and from there the shortest good way to the edge of the ground around the town. Asks only for the distance to the shore: the depth changes as soon as this is dug. */
@@ -1481,5 +1680,42 @@ inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading,
 		}
 	}
 	return false;
+}
+
+/** The straight stretches of a shore line, each as a plan with nothing but its wall: FindBerth looks for a place there. */
+inline std::vector<FTownPlan> DockBerths(const FShoreLine& Line)
+{
+	std::vector<FTownPlan> Out;
+	const int Count = static_cast<int>(ShoreLength(Line) / DockSlot);
+	FTownPlan Plan;
+	const auto Close = [&]()
+	{
+		if (Plan.Parts.size() >= 3)
+		{
+			Plan.Names = { "SM_LW_Quay" };
+			Out.push_back(Plan);
+		}
+		Plan = FTownPlan();
+	};
+	for (int Index = 0; Index < Count; ++Index)
+	{
+		const FQuayPoint A = PlaceOnShore(Line, Index * DockSlot), B = PlaceOnShore(Line, (Index + 1) * DockSlot);
+		FPart Part;
+		Part.X = (A.X + B.X) * 0.5;
+		Part.Y = (A.Y + B.Y) * 0.5;
+		Part.Yaw = std::atan2(A.X - B.X, B.Y - A.Y);
+		if (!Plan.Parts.empty())
+		{
+			const FPart& First = Plan.Parts.front();
+			const double Off = (Part.X - First.X) * std::cos(First.Yaw) + (Part.Y - First.Y) * std::sin(First.Yaw);
+			if (std::cos(Part.Yaw - First.Yaw) < 0.996 || std::fabs(Off) > 90.0)
+			{
+				Close();
+			}
+		}
+		Plan.Parts.push_back(Part);
+	}
+	Close();
+	return Out;
 }
 }

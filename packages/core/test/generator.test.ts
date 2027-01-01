@@ -1267,6 +1267,30 @@ describe('Flughafen und Tower im gepackten Spiel', () => {
   });
 });
 
+describe('Feste Reihenfolge auch bei Kamera, Effekt-Auslöser und Terminal im gepackten Spiel', () => {
+  const definitions = (id: string, head: string) => {
+    const all = catalog.featureById.get(id)!.slots!.definitions as string | string[];
+    const text = [all].flat().join('\n');
+    const from = text.indexOf(head);
+    expect(from).toBeGreaterThan(-1);
+    return text.slice(from, text.indexOf('\n}\n', from));
+  };
+
+  it('die Kamera nimmt das erste Mesh mit Sockel nach der Reihenfolge im Blueprint', () => {
+    const code = definitions('cam', '::CollectCameraMeshes(TArray');
+    expect(code).toContain('CameraOwner->BlueprintCreatedComponents');
+    expect(code.indexOf('Meshes.Sort(')).toBeLessThan(code.indexOf('OutMeshes.Add(Mesh)'));
+  });
+
+  it('mehrere Actors mit demselben Tag kommen in fester Reihenfolge', () => {
+    expect(definitions('fx_value', '::FindValueSource(')).toContain('Actors.Sort(');
+    expect(definitions('tm_core', '::ResolveTaggedActor()')).toContain('It->GetName() < TaggedActor->GetName()');
+    for (const head of ['::FindSourceActors()', '::UpdateOnlyActors()']) {
+      expect(definitions('tc_core', head)).toContain('SortActors(Found, GetContentActor())');
+    }
+  });
+});
+
 describe('Physikneutrale Turmteile (tu_core)', () => {
   const gen = (change: (s: ReturnType<typeof createClass>) => ReturnType<typeof createClass> = (s) => s) => {
     const spec = change(createClass(catalog, 'turret', 'TurretComponent'));

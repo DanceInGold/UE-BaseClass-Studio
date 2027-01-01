@@ -396,6 +396,48 @@ void UBcsLivingTowns::ReleaseArea(FName Source)
 	}
 }
 
+void UBcsLivingTowns::KeepAllFree(FName Source, const TArray<FVector>& Circles)
+{
+	// All of them count as one change
+	FBox Around(ForceInit);
+	const auto Include = [&Around](const FVector& Location, double Radius)
+	{
+		Around += FVector(Location.X - Radius, Location.Y - Radius, 0.0);
+		Around += FVector(Location.X + Radius, Location.Y + Radius, 0.0);
+	};
+	for (int32 Index = FreeAreas.Num() - 1; Index >= 0; --Index)
+	{
+		if (FreeAreas[Index].Source == Source)
+		{
+			Include(FreeAreas[Index].Location, FreeAreas[Index].Radius);
+			FreeAreas.RemoveAt(Index);
+		}
+	}
+	for (const FVector& Circle : Circles)
+	{
+		FNamedArea& Area = FreeAreas.AddDefaulted_GetRef();
+		Area.Source = Source;
+		Area.Location = FVector(Circle.X, Circle.Y, 0.0);
+		Area.Radius = FMath::Max(Circle.Z, 0.0);
+		Include(Area.Location, Area.Radius);
+	}
+	if (Around.IsValid)
+	{
+		RenewAround((Around.Min + Around.Max) * 0.5, FVector::Dist2D(Around.Min, Around.Max) * 0.5);
+	}
+}
+
+void UBcsLivingTowns::RenewTowns(const FVector& Location, double Radius)
+{
+	for (const TSharedPtr<FBcsTown>& Town : Towns)
+	{
+		if (!Town->Building.IsValid() && !Town->Input.bOnlyWater && FVector::Dist2D(Town->Center, Location) < Radius + 800000.0)
+		{
+			Town->bRenew = true;
+		}
+	}
+}
+
 void UBcsLivingTowns::RenewAround(const FVector& Location, double Radius)
 {
 	ABcsLivingWorldActor* Living = GetLivingWorld();
@@ -451,6 +493,11 @@ void UBcsLivingTowns::SetOwnPart(FName Part, UStaticMesh* Mesh)
 		OwnParts.Remove(Part);
 	}
 	ClearTowns();
+	if (ABcsLivingWorldActor* Living = GetLivingWorld())
+	{
+		// Docks use the same parts
+		Living->RebuildQuays();
+	}
 }
 
 UStaticMesh* UBcsLivingTowns::OwnPart(const FString& Name) const
@@ -511,9 +558,9 @@ UStaticMesh* UBcsLivingTowns::FindStructure(const FString& Name, int32 Style, co
 	return Mesh ? Mesh->Get() : nullptr;
 }
 
-TArray<FBcsHarbourExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const FString& Place) const
+std::vector<BcsLiving::FDockExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const FString& Place) const
 {
-	TArray<FBcsHarbourExtra> Out;
+	std::vector<BcsLiving::FDockExtra> Out;
 	for (int32 Index = 0; Index < BuildingKits.Num() && Index < static_cast<int32>(KitRules.size()); ++Index)
 	{
 		const UBcsBuildingKit* Kit = BuildingKits[Index];
@@ -527,12 +574,14 @@ TArray<FBcsHarbourExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const F
 			const TObjectPtr<UStaticMesh>* Mesh = Kit->Modules.Find(FName(*BcsLivingLand::ToString(Module)));
 			if (Mesh && Mesh->Get())
 			{
-				Out.Add(FBcsHarbourExtra{ Mesh->Get(), Mesh->Get()->GetBounds().GetBox(), Rules.Share });
+				// OwnPart finds the mesh by this name
+				const FBox Box = Mesh->Get()->GetBounds().GetBox();
+				Out.push_back({ TCHAR_TO_UTF8(*(BcsLivingTownParts::KitPrefix + Kit->GetName() + TEXT("/") + BcsLivingLand::ToString(Module))), Box.Min.X, Box.Max.X, Box.Min.Y, Box.Max.Y, Box.Max.Z, Rules.Share });
 			}
 		}
 	}
 	// The planner spreads them by their number, so it must not depend on what was loaded first
-	Out.Sort([](const FBcsHarbourExtra& A, const FBcsHarbourExtra& B) { return A.Mesh->GetPathName() < B.Mesh->GetPathName(); });
+	std::sort(Out.begin(), Out.end(), [](const BcsLiving::FDockExtra& A, const BcsLiving::FDockExtra& B) { return A.Name < B.Name; });
 	return Out;
 }
 
@@ -720,6 +769,8 @@ void UBcsLivingTowns::CollectTowns()
 		Town->Input.Style = static_cast<int32>(Named.Order.Style);
 		Town->Input.Population = FMath::Clamp(Named.Order.Population, 60.0, 5000000.0) * TownSize;
 		Town->Input.bPort = Named.Order.bPort;
+		Town->Input.bOnlyWater = Named.Order.bOnlyWater;
+		Town->Input.Arrangement = Named.Order.Arrangement;
 		Town->Input.Seed = static_cast<uint32>(Key & 0xffffffff);
 		Towns.Add(Town);
 	}
@@ -928,6 +979,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		Town.Grid = MakeShared<BcsLiving::FGroundGrid>();
 		Town.Grid->Reset(Shore.X, Shore.Y, Radius, FMath::Clamp(Radius / 130.0, 1000.0, 1700.0));
 		Town.Cursor = 0;
+		Town.WallsUntil = Now + 10.0;
 		Town.Stage = FBcsTown::EStage::Sample;
 		return;
 	}
@@ -951,6 +1003,15 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 			}
 			if (FPlatformTime::Seconds() > Until)
 			{
+				return;
+			}
+		}
+		if (Town.Input.bPort || Town.Input.Population >= 9000.0)
+		{
+			Town.Input.Walls = BcsLiving::FTownWalls();
+			if (!GetLivingWorld()->ReadQuayWalls(FVector(Town.Input.X, Town.Input.Y, SeaLevel), Town.Input.Walls) && Now < Town.WallsUntil)
+			{
+				// The map around is still loading
 				return;
 			}
 		}
@@ -1001,6 +1062,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 				Input.Kits.push_back(Kit->MakeRules());
 			}
 		}
+		Input.Extras = FindHarbourExtras(Input.Style, Town.Name);
 		Town.Work = Async(EAsyncExecution::ThreadPool, [Ground, Input]() -> TSharedPtr<BcsLiving::FTownPlan>
 		{
 			BcsLiving::FTownPlanner Planner(Input, *Ground);
@@ -1018,7 +1080,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		Town.Result = Town.Work.Get();
 		Town.Work = TFuture<TSharedPtr<BcsLiving::FTownPlan>>();
 		Town.Grid.Reset();
-		if (!Town.Result.IsValid() || (Town.Result->Parts.empty() && !IsRealCity(Town.Input.X, Town.Input.Y)))
+		if (!Town.Result.IsValid() || (Town.Result->Parts.empty() && !Town.Input.bOnlyWater && !IsRealCity(Town.Input.X, Town.Input.Y)))
 		{
 			// Nothing may stand there any more
 			TearDown(Town);
@@ -1259,33 +1321,57 @@ bool UBcsLivingTowns::FindBerth(FVector Near, double Heading, double Range, doub
 		}
 		// Across 180 degrees the town may be planned on the other side of the world
 		const FVector Side = Living->ToNearest(Town->Center) - Town->Center;
-		// The ship floats there. With an older world system only land counts, its harbours stay flat
-		const double Needed = Living->CanDig() && HarbourDepth > 0.0 ? Living->GetShipDraft() + 50.0 : 0.0;
-		const auto IsWater = [Living, this, &Side, Needed](double X, double Y)
+		const auto Try = [&](const BcsLiving::FTownPlan& Plan)
 		{
-			const FVector Place = FVector(X, Y, SeaLevel) + Side;
-			double Height = 0.0;
-			double Shore = 0.0;
-			return !Living->IsLand(Place) && (Needed <= 0.0 || !Living->ReadGround(Place, Height, Shore) || Height < -Needed);
+			FVector Place;
+			double Yaw = 0.0;
+			if (FindBerthAt(Plan, Side, Near, Heading, HalfLength, HalfWidth, Place, Yaw) && FVector::Dist2D(Place, Near) < Best)
+			{
+				Best = FVector::Dist2D(Place, Near);
+				bFound = true;
+				OutLocation = Place;
+				OutYaw = Yaw;
+			}
 		};
-		double X = 0.0;
-		double Y = 0.0;
-		double Yaw = 0.0;
-		if (!BcsLiving::FindBerth(*Town->Result, Near.X - Side.X, Near.Y - Side.Y, FMath::DegreesToRadians(Heading), HalfLength, HalfWidth, IsWater, X, Y, Yaw))
+		Try(*Town->Result);
+		// A harbour on the quay of a zone
+		for (const BcsLiving::FShoreLine& Line : Town->Result->Walls)
 		{
-			continue;
-		}
-		const FVector Place(X + Side.X, Y + Side.Y, SeaLevel);
-		const double Way = FVector::Dist2D(Place, Near);
-		if (Way < Best)
-		{
-			Best = Way;
-			bFound = true;
-			OutLocation = Place;
-			OutYaw = FMath::RadiansToDegrees(Yaw);
+			for (const BcsLiving::FTownPlan& Plan : BcsLiving::DockBerths(Line))
+			{
+				Try(Plan);
+			}
 		}
 	}
 	return bFound;
+}
+
+bool UBcsLivingTowns::FindBerthAt(const BcsLiving::FTownPlan& Plan, const FVector& Side, const FVector& Near, double Heading, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const
+{
+	const ABcsLivingWorldActor* Living = GetLivingWorld();
+	if (!Living)
+	{
+		return false;
+	}
+	// The ship floats there. With an older world system only land counts, its harbours stay flat
+	const double Needed = Living->CanDig() && HarbourDepth > 0.0 ? Living->GetShipDraft() + 50.0 : 0.0;
+	const auto IsWater = [Living, this, &Side, Needed](double X, double Y)
+	{
+		const FVector Place = FVector(X, Y, SeaLevel) + Side;
+		double Height = 0.0;
+		double Shore = 0.0;
+		return !Living->IsLand(Place) && (Needed <= 0.0 || !Living->ReadGround(Place, Height, Shore) || Height < -Needed);
+	};
+	double X = 0.0;
+	double Y = 0.0;
+	double Yaw = 0.0;
+	if (!BcsLiving::FindBerth(Plan, Near.X - Side.X, Near.Y - Side.Y, FMath::DegreesToRadians(Heading), HalfLength, HalfWidth, IsWater, X, Y, Yaw))
+	{
+		return false;
+	}
+	OutLocation = FVector(X + Side.X, Y + Side.Y, SeaLevel);
+	OutYaw = FMath::RadiansToDegrees(Yaw);
+	return true;
 }
 
 void UBcsLivingTowns::UpdateBoats(float DeltaSeconds)
@@ -1498,10 +1584,9 @@ void UBcsLivingTowns::LogParts() const
 		const FVector Size = Mesh ? Mesh->GetBounds().BoxExtent * 2.0 : FVector::ZeroVector;
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s %6d times, %.0f x %.0f x %.0f cm%s"), *Name.Replace(TEXT("SM_LW_"), TEXT("")), Pair.Value, Size.X, Size.Y, Size.Z, Own ? *FString::Printf(TEXT(", own: %s"), *Own->GetName()) : TEXT(""));
 	}
-	for (const FBcsHarbourExtra& Extra : FindHarbourExtras(Nearest->Input.Style, Nearest->Name))
+	for (const BcsLiving::FDockExtra& Extra : FindHarbourExtras(Nearest->Input.Style, Nearest->Name))
 	{
-		const FVector Size = Extra.Bounds.GetSize();
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s new for the quay, %.0f x %.0f x %.0f cm, share %.2f"), *Extra.Mesh->GetName(), Size.X, Size.Y, Size.Z, Extra.Share);
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s new for the quay, %.0f x %.0f x %.0f cm, share %.2f"), *BcsLivingLand::ToString(Extra.Name), Extra.HighX - Extra.LowX, Extra.HighY - Extra.LowY, Extra.Height, Extra.Share);
 	}
 #endif
 }

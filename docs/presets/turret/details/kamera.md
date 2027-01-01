@@ -20,7 +20,7 @@ flowchart LR
 | # | Schritt |
 |:-:|---|
 | 1 | In Blender ein Empty `SOCKET_Camera` als Kind der Wiege oder eines Rohrs, mit Blick nach vorn. Mehrere: `SOCKET_Camera_Front` usw. Die Kamera schwenkt mit. Die Blickrichtung am Socket kommt aus [`SocketAxes`](../../_gemeinsam/socket-achsen.md), wie beim Turm |
-| 2 | **Create Sockets From Meshes** trägt Mesh und Socket in `CameraMesh` und `CameraSocket` ein. Leer geht auch: dann der erste Socket `Camera…` |
+| 2 | **Create Sockets From Meshes** trägt Mesh und Socket in `CameraMesh` und `CameraSocket` ein. Leer geht auch: dann der erste Socket `Camera…`, bei mehreren Meshes in der Reihenfolge im Blueprint |
 | 3 | Feinjustieren mit `CameraOffset`, am einfachsten im Viewport (unten) |
 | 4 | Testen mit `bcs.Turret.Camera show` |
 

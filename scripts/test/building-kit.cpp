@@ -2,6 +2,7 @@
 #include "QuayLayout.h"
 #include "TownPlanner.h"
 #include <cstdio>
+#include <set>
 #include <cstring>
 #include <map>
 
@@ -361,6 +362,190 @@ static void CheckStructures()
 	Check(PickKit({ Crane }, 0, EHouseKind::Home, 0.0) == -1 && PickQuayKit({ Crane }, 0, 0.0) == -1, "aus einem Kran wird kein Haus", 0.0);
 }
 
+static void CheckDocks()
+{
+	// 1,2 km Ufer mit einem Knick, dahinter viel Land. Das Dock nutzt alles davon und nicht nur ein Stück in der Mitte
+	const std::vector<FShorePiece> Shore = { { { 0.0, -60000.0 }, { 0.0, 0.0 } }, { { 0.0, 0.0 }, { 30000.0, 52000.0 } } };
+	const auto All = [](const FQuayPoint&) { return true; };
+	const FKitRules Kit = BuiltInQuay();
+	const std::vector<FShoreLine> Lines = CutShore(Shore, Kit.Width, 4000.0, 50.0, All, All);
+	const auto Room = [&Shore](const FQuayPoint& From, const FQuayPoint& Into) { return LandBehind(Shore, From, Into, QuayReach * 2.0); };
+	const FShoreTest InZone = [](const FQuayPoint& P) { return P.Y > -59000.0 && P.Y < 51000.0; };
+	for (const bool bLarge : { false, true })
+	{
+		const std::vector<FDockPiece> Things = FDockPlanner(Shore, InZone, bLarge, 5).Build(Lines);
+		double First = 1e9, Last = -1e9, Widest = 0.0, Before = -60000.0;
+		int Cranes = 0, Sheds = 0, Stacks = 0;
+		std::vector<double> Places;
+		for (const FDockPiece& Thing : Things)
+		{
+			const std::string Name = Thing.Name;
+			if (Name.find("Crane") != std::string::npos)
+			{
+				++Cranes;
+				Places.push_back(Thing.Y);
+				Check(WayToShore(Shore, { Thing.X, Thing.Y }) < 200.0, "Kran steht an der Kante", WayToShore(Shore, { Thing.X, Thing.Y }));
+				Check(LandBehind(Shore, { Thing.X + std::cos(Thing.Yaw) * 500.0, Thing.Y + std::sin(Thing.Yaw) * 500.0 }, { -std::cos(Thing.Yaw), -std::sin(Thing.Yaw) }, 9000.0) < 1000.0, "Kran schaut aufs Wasser");
+			}
+			Sheds += Name.find("Warehouse") != std::string::npos || Name.find("Silo") != std::string::npos ? 1 : 0;
+			Stacks += Name.find("Containers") != std::string::npos ? 1 : 0;
+		}
+		std::sort(Places.begin(), Places.end());
+		for (const double Place : Places)
+		{
+			First = std::min(First, Place);
+			Last = std::max(Last, Place);
+			Widest = std::max(Widest, Place - Before);
+			Before = Place;
+		}
+		Check(First < -50000.0 && Last > 41000.0 && Widest < 13000.0, "Kräne stehen am ganzen Ufer", Widest);
+		Check(Cranes >= 12 && Sheds >= 10 && Stacks >= 15, "Kräne, Hallen und Container", Cranes * 10000.0 + Sheds * 100.0 + Stacks);
+	}
+
+	// Auch ein kurzes Stück bekommt einen Kran, eine schmale Mole keine Hallen
+	const std::vector<FShorePiece> Mole = { { { -20000.0, 0.0 }, { 0.0, 0.0 } }, { { 0.0, 0.0 }, { 0.0, 2600.0 } }, { { 0.0, 2600.0 }, { -20000.0, 2600.0 } } };
+	const FShoreTest Anywhere = All;
+	int Cranes = 0;
+	for (const FDockPiece& Thing : FDockPlanner(Mole, Anywhere, true, 1).Build(ChainShore(Mole, 50.0)))
+	{
+		const std::string Name = Thing.Name;
+		Cranes += Name == "SM_LW_CraneSmall" ? 1 : 0;
+		Check(Name == "SM_LW_CraneSmall" || Name == "SM_LW_Lamp", "auf der schmalen Mole nur Kräne und Lampen");
+	}
+	Check(Cranes >= 1, "Kran auf der schmalen Mole", Cranes);
+	const std::vector<FShorePiece> Short = { { { 0.0, 0.0 }, { 0.0, 1500.0 } } };
+	const std::vector<FDockPiece> Few = FDockPlanner(Short, Anywhere, false, 1).Build(ChainShore(Short, 50.0));
+	Check(std::any_of(Few.begin(), Few.end(), [](const FDockPiece& Thing) { return std::string(Thing.Name) == "SM_LW_CraneSmall"; }), "Kran auch auf 15 m Ufer");
+
+	// Tieferes Pflaster als hinter einer Kaimauer, und höchstens so tief wie die Zone
+	FQuayPaving Paving;
+	Paving.Depth = [](const FQuayPoint& From, const FQuayPoint&) { return From.Y < -30000.0 ? 1000.0 : DockDepth; };
+	const FShoreLine Straight = { { { 0.0, -60000.0 }, { 0.0, 0.0 } }, false };
+	const std::vector<FQuayPiece> Deep = LayoutQuay(Kit, Straight, 0, Room, Paving);
+	Check(IsPaved(Deep, Kit.Width, -2900.0, -10000.0) && !IsPaved(Deep, Kit.Width, -1700.0, -40000.0) && IsPaved(Deep, Kit.Width, -1500.0, -40000.0), "Pflaster so tief wie die Zone");
+
+	// Steht schon eine Kaimauer, kommt keine zweite dazu: nur das Pflaster dahinter, ohne Lücke
+	Paving.Depth = [](const FQuayPoint&, const FQuayPoint&) { return DockDepth; };
+	Paving.bOnlyBehind = true;
+	std::vector<FQuayPiece> Behind = LayoutQuay(Kit, Straight, 0, Room, Paving);
+	Check(!Behind.empty() && std::all_of(Behind.begin(), Behind.end(), [](const FQuayPiece& Piece) { return Piece.Slot == ESlot::QuayDeck && Piece.X < -1500.0; }), "keine zweite Mauer vor der vorhandenen");
+	const std::vector<FQuayPiece> There = LayoutQuay(Kit, Straight, 0, Room);
+	Behind.insert(Behind.end(), There.begin(), There.end());
+	for (int Index = 0; Index < 400; ++Index)
+	{
+		Check(IsPaved(Behind, Kit.Width, -Hash01(Index, 5, 3) * 2990.0, -Hash01(Index, 6, 3) * 60000.0), "Pflaster schließt an die vorhandene Mauer an");
+	}
+
+	// Schiffe finden an jedem geraden Stück einen Platz, Bug und Heck am Wasser
+	const std::vector<FTownPlan> Berths = DockBerths(Lines[0]);
+	Check(Berths.size() == 2, "zwei gerade Stücke", static_cast<double>(Berths.size()));
+	double X = 0.0, Y = 0.0, Yaw = 0.0;
+	Check(!Berths.empty() && FindBerth(Berths[0], 0.0, -50000.0, 0.0, 7000.0, 900.0, [](double AtX, double) { return AtX > 0.0; }, X, Y, Yaw), "Liegeplatz am Dock");
+	Check(X > 900.0 && X < 1400.0 && std::fabs(Y + 50000.0) < 1500.0 && std::fabs(std::fabs(std::sin(Yaw)) - 1.0) < 0.01, "längsseits am nächsten Platz", X);
+}
+
+struct FTestBox
+{
+	double X = 0.0, Y = 0.0, Yaw = 0.0, HalfX = 0.0, HalfY = 0.0;
+};
+
+/** Grundfläche der Modelle aus scripts/living-world/harbor.mjs, unabhängig vom Planer. */
+static FTestBox BoxOf(const FDockPiece& Thing, const std::vector<FDockExtra>& Extras)
+{
+	double LowX = -10.0, HighX = 10.0, LowY = -10.0, HighY = 10.0;
+	const std::string& Name = Thing.Name;
+	const auto Set = [&](double AX, double BX, double AY, double BY) { LowX = AX; HighX = BX; LowY = AY; HighY = BY; };
+	Thing.Extra >= 0 ? Set(Extras[static_cast<size_t>(Thing.Extra)].LowX, Extras[static_cast<size_t>(Thing.Extra)].HighX, Extras[static_cast<size_t>(Thing.Extra)].LowY, Extras[static_cast<size_t>(Thing.Extra)].HighY)
+		: Name == "SM_LW_CraneBig" ? Set(-2000.0, 0.0, -1310.0, 1310.0)
+		: Name == "SM_LW_CraneSmall" ? Set(-781.0, 0.0, -331.0, 331.0)
+		: Name.rfind("SM_LW_Containers", 0) == 0 ? Set(-744.0, 0.0, -1230.0, 1229.0)
+		: Name == "SM_LW_Warehouse" ? Set(-1060.0, 1060.0, -1840.0, 1840.0)
+		: Name == "SM_LW_Tank" ? Set(-915.0, 970.0, -915.0, 970.0)
+		: Name == "SM_LW_Silo" ? Set(-1240.0, 410.0, -1651.0, 2300.0) : Set(-10.0, 10.0, -10.0, 10.0);
+	const double C = std::cos(Thing.Yaw), S = std::sin(Thing.Yaw), MX = (LowX + HighX) * 0.5, MY = (LowY + HighY) * 0.5;
+	return { Thing.X + C * MX - S * MY, Thing.Y + S * MX + C * MY, Thing.Yaw, (HighX - LowX) * 0.5, (HighY - LowY) * 0.5 };
+}
+
+static bool Contains(const FTestBox& Box, double X, double Y)
+{
+	const double C = std::cos(Box.Yaw), S = std::sin(Box.Yaw), DX = X - Box.X, DY = Y - Box.Y;
+	return std::fabs(DX * C + DY * S) < Box.HalfX && std::fabs(DY * C - DX * S) < Box.HalfY;
+}
+
+/** Jede Nummer eine andere Anordnung, aber immer ordentlich. */
+static void CheckArrangements()
+{
+	const std::vector<FShorePiece> Shore = { { { 0.0, -60000.0 }, { 0.0, 0.0 } }, { { 0.0, 0.0 }, { 30000.0, 52000.0 } } };
+	const auto All = [](const FQuayPoint&) { return true; };
+	const std::vector<FShoreLine> Lines = CutShore(Shore, BuiltInQuay().Width, 4000.0, 50.0, All, All);
+	const FShoreTest InZone = [](const FQuayPoint& P) { return P.Y > -59000.0 && P.Y < 51000.0; };
+	// Schmal für die Reihe der Container, tief und schief um den Nullpunkt für die Reihe der Hallen, und eines, das nie kommt
+	const std::vector<FDockExtra> Extras = { { "Bude", -300.0, 300.0, -400.0, 400.0, 500.0, 1.0 }, { "Werft", -2200.0, 0.0, -500.0, 3300.0, 2500.0, 0.5 }, { "Nie", -300.0, 300.0, -400.0, 400.0, 500.0, 0.0 } };
+	const auto Same = [](const std::vector<FDockPiece>& A, const std::vector<FDockPiece>& B)
+	{
+		return A.size() == B.size() && std::equal(A.begin(), A.end(), B.begin(), [](const FDockPiece& X, const FDockPiece& Y) { return X.Name == Y.Name && X.X == Y.X && X.Y == Y.Y && X.Yaw == Y.Yaw && X.Pick == Y.Pick && X.Extra == Y.Extra; });
+	};
+	for (const bool bLarge : { false, true })
+	{
+		std::vector<FDockPiece> Before;
+		std::set<std::string> Names;
+		for (int Arrangement = 0; Arrangement < 40; ++Arrangement)
+		{
+			const int Seed = DockSeed(77, Arrangement);
+			const std::vector<FDockExtra> Own = Arrangement % 2 ? Extras : std::vector<FDockExtra>();
+			const std::vector<FDockPiece> Things = FDockPlanner(Shore, InZone, bLarge, Seed, Own).Build(Lines);
+			Check(Same(Things, FDockPlanner(Shore, InZone, bLarge, Seed, Own).Build(Lines)), "Dieselbe Nummer, dieselbe Anordnung", Arrangement);
+			const auto Stays = std::count_if(Things.begin(), Things.end(), [&Before](const FDockPiece& Thing) { return Thing.Name != "SM_LW_Lamp" && std::any_of(Before.begin(), Before.end(), [&Thing](const FDockPiece& Old) { return Old.Name == Thing.Name && std::hypot(Old.X - Thing.X, Old.Y - Thing.Y) < 50.0; }); });
+			Check(Stays * 5 < static_cast<int>(Things.size()), "Eine andere Nummer ordnet alles anders an", static_cast<double>(Stays));
+			Before = Things;
+
+			std::vector<double> Cranes;
+			int Sheds = 0, Stacks = 0;
+			std::vector<int> Found(3, 0);
+			std::vector<FTestBox> Boxes;
+			for (const FDockPiece& Thing : Things)
+			{
+				Names.insert(Thing.Name);
+				if (Thing.Name.find("Crane") != std::string::npos)
+				{
+					Cranes.push_back(Thing.Y);
+				}
+				Sheds += Thing.Name == "SM_LW_Warehouse" || Thing.Name == "SM_LW_Silo" || Thing.Name == "SM_LW_Tank" ? 1 : 0;
+				Stacks += Thing.Name.find("Containers") != std::string::npos ? 1 : 0;
+				if (Thing.Extra >= 0)
+				{
+					++Found[static_cast<size_t>(Thing.Extra)];
+					Check(Thing.Name == Extras[static_cast<size_t>(Thing.Extra)].Name, "Eigenes Modul trägt seinen Namen", Thing.Extra);
+				}
+				const FTestBox Box = BoxOf(Thing, Extras);
+				const double C = std::cos(Box.Yaw), S = std::sin(Box.Yaw);
+				for (int Row = 0; Row <= 8; ++Row)
+				{
+					for (int Column = 0; Column <= 8; ++Column)
+					{
+						const double LX = Box.HalfX * (Row / 4.0 - 1.0), LY = Box.HalfY * (Column / 4.0 - 1.0);
+						const double X = Box.X + LX * C - LY * S, Y = Box.Y + LX * S + LY * C;
+						Check(std::none_of(Boxes.begin(), Boxes.end(), [X, Y](const FTestBox& Other) { return Contains(Other, X, Y); }), "Nichts steht ineinander", Arrangement * 1000.0 + static_cast<double>(Boxes.size()));
+						Check(X < std::max(Y, 0.0) * 30000.0 / 52000.0 + (Thing.Name.find("Crane") != std::string::npos ? 130.0 : 1.0), "Nichts steht im Wasser", X);
+					}
+				}
+				Boxes.push_back(Box);
+			}
+			std::sort(Cranes.begin(), Cranes.end());
+			double Widest = 0.0;
+			for (size_t Index = 1; Index < Cranes.size(); ++Index)
+			{
+				Widest = std::max(Widest, Cranes[Index] - Cranes[Index - 1]);
+			}
+			Check(Cranes.size() >= 12 && Cranes.front() < -50000.0 && Cranes.back() > 41000.0 && Widest < 13000.0, "Kräne am ganzen Ufer, egal wie gewürfelt", Widest);
+			Check(Sheds >= 8 && Stacks >= 12, "Hallen und Container, egal wie gewürfelt", Sheds * 100.0 + Stacks);
+			Check(Own.empty() ? Found[0] + Found[1] == 0 : Found[0] > 0 && Found[1] > 0, "Eigene Module stehen da", Found[0] * 100.0 + Found[1]);
+			Check(Found[2] == 0, "Anteil 0 steht nie da", Found[2]);
+		}
+		Check(Names.count("SM_LW_Warehouse") && Names.count("SM_LW_Silo") && Names.count("SM_LW_Lamp") && Names.count("SM_LW_CraneBig") == (bLarge ? 1u : 0u) && Names.count("SM_LW_Tank") == (bLarge ? 1u : 0u), "Alle Bauwerke kommen vor");
+	}
+}
+
 int main(int ArgumentCount, char** Arguments)
 {
 	if (ArgumentCount > 1 && std::strcmp(Arguments[1], "houses") == 0)
@@ -376,5 +561,7 @@ int main(int ArgumentCount, char** Arguments)
 	CheckTowns();
 	CheckQuays();
 	CheckStructures();
+	CheckDocks();
+	CheckArrangements();
 	return Failed;
 }

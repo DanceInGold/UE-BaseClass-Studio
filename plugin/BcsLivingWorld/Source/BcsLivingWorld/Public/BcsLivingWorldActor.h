@@ -44,8 +44,14 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> QuayZone;
 	TWeakObjectPtr<UFunction> PlaceInZone;
 	TWeakObjectPtr<UFunction> ZoneName;
+	TWeakObjectPtr<UFunction> ZoneArrangement;
 	TWeakObjectPtr<UFunction> CoastLines;
 };
+
+namespace BcsLiving
+{
+	struct FTownWalls;
+}
 
 /** What stands of a quay and what is still to come, LivingQuays.cpp. */
 struct FBcsQuay;
@@ -56,13 +62,15 @@ struct FBcsBuiltZone
 	FName Use;
 	FVector Center = FVector::ZeroVector;
 	double Radius = 0.0;
+	/** The number behind the places of cranes, sheds and containers. */
+	int32 Arrangement = 0;
 	/** Ordered or built. Before that the shore is still looked for. */
 	bool bDone = false;
 	/** Why nothing stands there, for the log. */
 	FString Problem;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Meshes;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
-	/** Only with the use Quay. */
+	/** Only with the uses Quay and Dock. */
 	TSharedPtr<FBcsQuay> Quay;
 };
 
@@ -195,6 +203,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void RebuildQuays();
 
+	/**
+	 * Arranges cranes, sheds and containers of a harbour or dock zone anew. The same number always gives the same arrangement, below 0 the one from the app
+	 * comes back. In multiplayer call it with the same number on every machine. Lasts until the level ends, the app keeps a number for good.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void SetZoneArrangement(FName Zone, int32 Arrangement);
+
+	/** Rolls a new arrangement for a harbour or dock zone, without a name for all around the ship. Returns the number, the last one for several zones, -1 if there is none. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	int32 ShuffleZone(FName Zone);
+
+	/** The number behind the arrangement of a zone, from here or from the app. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	int32 GetZoneArrangement(FName Zone) const;
+
 	/** Removes everything the zones brought. If they are on, it comes back a moment later. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void ClearZones();
@@ -202,6 +225,11 @@ public:
 	/** Writes the weather and build zones around the ship to the log. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void LogZones() const;
+
+#if !UE_BUILD_SHIPPING
+	/** For bcs.LivingWorld.Shuffle. Number: empty rolls, app takes the one from the app. */
+	void ShuffleFromConsole(FName Zone, const FString& Number);
+#endif
 
 	// Animals
 
@@ -289,6 +317,8 @@ public:
 	FString GetZoneName(FName Zone) const;
 	/** The shore in the finest map tile at a place, two points per piece with the land on the left. False while the map loads. OutSize 0: the world system does not know it. */
 	bool ReadCoastLines(const FVector& Location, TArray<FVector>& OutPoints, FVector& OutCorner, double& OutSize) const;
+	/** The walls of quay zones around a place, up to about 600 m away. False while the map there loads. */
+	bool ReadQuayWalls(const FVector& Location, BcsLiving::FTownWalls& Out) const;
 	/** How deep the ship reaches into the water in cm, calmed in waves. 0 without a ship. */
 	double GetShipDraft() const { return ShipDraft; }
 	double GetShipLatitude() const { return ShipLatitude; }
@@ -452,6 +482,9 @@ private:
 	/** Names under which the weather system knows the zones. */
 	TArray<FName> WeatherZones;
 	double NextZones = 0.0;
+	/** Set at runtime, instead of the numbers from the app. */
+	TMap<FName, int32> Arrangements;
+	static bool IsArranged(FName Use);
 	void UpdateZones();
 	void UpdateWeatherZones();
 	void UpdateBuildZones();
@@ -467,7 +500,14 @@ private:
 	void StartQuay(FName Zone, FBcsBuiltZone& Built);
 	void UpdateQuay(FName Zone, FBcsBuiltZone& Built);
 	void ClearQuay(FName Zone, FBcsBuiltZone& Built);
+	/** Builds a dock again in the next steps. The ground and the way out to sea stay. */
+	void RenewDock(FBcsBuiltZone& Built);
 	FString DescribeQuay(const FBcsBuiltZone& Built) const;
+	/** A quay zone that lies on the same shore as this dock. The dock goes on in its style. */
+	const FBcsBuiltZone* FindQuayOf(FName Zone, const FBcsBuiltZone& Dock) const;
+	/** Might two zones touch? Long and narrow ones reach farther than a circle of the same size. */
+	static bool AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B);
+	bool FindDockBerth(const FVector& Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
 
 	// Test panel, LivingDebug.cpp
 	/** What one part of the tick has cost since the last bcs.LivingWorld.Cost. */
