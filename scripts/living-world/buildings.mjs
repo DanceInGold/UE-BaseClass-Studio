@@ -189,10 +189,12 @@ function roofEnd(s, modules, open = false) {
   }
   if (open) {
     // Pfetten tragen den Überstand: am First, in der Mitte und über der Wand
-    for (const x of [0, half * 0.52, -half * 0.52, half * 0.97, -half * 0.97]) {
-      const z = zAt(x) - (x ? 0 : 6);
-      mesh.box([x - 7, 0, z - 20], [x + 7, sideOver - 6, z + 2], { kind: KIND.beam, skip: '-y' });
-    }
+    mesh.as('Dachbalken', () => {
+      for (const x of [0, half * 0.52, -half * 0.52, half * 0.97, -half * 0.97]) {
+        const z = zAt(x) - (x ? 0 : 6);
+        mesh.box([x - 7, 0, z - 20], [x + 7, sideOver - 6, z + 2], { kind: KIND.beam, skip: '-y' });
+      }
+    });
   }
   const ridge = s.curved ? 26 : 9;
   mesh.box([-ridge * 0.45, 0, rise + thick - 2], [ridge * 0.45, sideOver, rise + thick + ridge], { kind: s.roofKind, skip: '-y' });
