@@ -46,6 +46,18 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	bool bOnlyWater = false;
 
+	/** Nothing but the harbour, no houses. Population then only says how much ground around it is looked at. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	bool bOnlyHarbour = false;
+
+	/** Length of the quay in cm, and the harbour stays exactly at this shore. 0: as the number of people says. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town", meta=(ClampMin="0", ClampMax="52800"))
+	double QuayLength = 0.0;
+
+	/** What KeepAllFree keeps free under this name does not count for this town: its own place. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	FName OwnArea;
+
 	/** Another number arranges cranes, sheds and containers of the harbour anew, the houses stay. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	int32 Arrangement = 0;
@@ -132,6 +144,8 @@ struct FBcsTown
 	double RetryAt = 0.0;
 	/** So long it waits for the map to know the quays around, then it is planned without them. */
 	double WallsUntil = 0.0;
+	/** Kept free for this town itself. */
+	FName OwnArea;
 	TSharedPtr<BcsLiving::FGroundGrid> Grid;
 	TFuture<TSharedPtr<BcsLiving::FTownPlan>> Work;
 	TSharedPtr<BcsLiving::FTownPlan> Result;
@@ -442,7 +456,7 @@ public:
 	void ReleaseArea(FName Source);
 
 	/** The same for many circles at once, X, Y and radius in cm. Replaces what this source kept free before. */
-	void KeepAllFree(FName Source, const TArray<FVector>& Circles);
+	void KeepAllFree(FName Source, const TArray<FVector>& Circles, bool bOnlyGround = false);
 
 	/** Plans the towns around once more, e.g. because a quay came or went. They stay until the new plan is ready. */
 	void RenewTowns(const FVector& Location, double Radius);
@@ -534,6 +548,8 @@ private:
 		FName Source;
 		FVector Location = FVector::ZeroVector;
 		double Radius = 0.0;
+		/** Only the ground is taken, e.g. by another harbour: a town whose middle lies there still stands around it. */
+		bool bOnlyGround = false;
 	};
 	struct FNamedBuilding
 	{
@@ -665,7 +681,7 @@ private:
 	void RenewHouse(FName Building, const TArray<FName>& Others);
 	/** Own models by the name of the house as the tile has it. */
 	TMap<FName, FBcsOwnHouse> CollectOwnHouses(const FBcsCityTile& Tile) const;
-	void CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAreas);
+	void CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAreas, FName Except = FName());
 
 	void LookAround();
 	void ReadBuildingKits();

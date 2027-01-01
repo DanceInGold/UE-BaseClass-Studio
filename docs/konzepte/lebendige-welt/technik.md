@@ -114,8 +114,8 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | Ordner | Inhalt |
 |---|---|
 | `scripts/living-world/` | Rechnet Modelle und Texturen: Bäume, Häuser, Hafen, Tiere, Rauschen |
-| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingZones` (Wetter- und Bauzonen der Weltkarte), `LivingDebug`, `LivingShots` |
-| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h`, `CityPlanner.h`, `HouseLayout.h`, `QuayLayout.h`, `DockLayout.h`, `RealHouses.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Hafenorte, große Städte, Wald, Häuser aus Modulen, Häuser auf festem Grundriss |
+| `plugin/BcsLivingWorld/Source/BcsLivingWorld/` | Eine Datei pro System: `BcsLivingSky`, `BcsLivingWeather`, `BcsLivingAir`, `BcsLivingSea`, `BcsLivingShipWater` (dazu `LivingHull`, `LivingWake`, `LivingFoam`, `LivingNinja`), `BcsLivingBowWave`, `BcsLivingTowns`, `BcsLivingForests`, `BcsLivingAnimals`. Effekte: `BcsLivingRain`, `BcsLivingBolt`, `BcsLivingSplash`, `BcsBowSpray`. Dazu `LivingZones` (Wetter- und Bauzonen der Weltkarte), `LivingHarbours` (mehrere Häfen je Zone), `LivingDebug`, `LivingShots` |
+| dort: `LivingMath.h`, `LivingBow.h`, `TownPlanner.h`, `CityPlanner.h`, `HouseLayout.h`, `QuayLayout.h`, `DockLayout.h`, `HarbourSites.h`, `RealHouses.h` | Reine Rechnung ohne Unreal: Sonne, Wetter, Wellen, Bugwelle, Hafenorte, große Städte, Wald, Häuser aus Modulen, Häuser auf festem Grundriss |
 | `plugin/BcsLivingWorld/Resources/cities/` | `<stadt>.bcscity`: echte Häuser, geschrieben von `pnpm world:buildings`. `<stadt>.json`: welche davon im Spiel stehen |
 | `plugin/BcsLivingWorld/Source/BcsLivingWorldEditor/` | Macht aus den Dateien Unreal-Assets |
 | `plugin/BcsLivingWorld/Content/Python/` | Baut die Materialien, Shader in `hlsl/`. Liest Bausätze (`kits.py`) und eigene Texturen (`textures.py`) ein |
@@ -135,6 +135,7 @@ Fehlt eine Funktion, fällt nur dieser Teil weg. Ohne Weltsystem gelten `Default
 | `bcs.LivingWorld.List` | Zustand jedes Teils im Log |
 | `bcs.LivingWorld.Zones` | Wetter und Bauten aus Zonen der Weltkarte |
 | `bcs.LivingWorld.Shuffle [Id\|all] [Nummer\|app]` | Kräne, Hallen und Container in Häfen und Docks [neu würfeln](../../presets/world/details/zonen-mit-typ.md#neu-würfeln) |
+| `bcs.LivingWorld.Harbours [Id\|all]` | Wo die Häfen jeder [Hafenstadt](../../presets/world/details/zonen-mit-typ.md#hafenstadt) stehen, mit Befehl zum Hinfahren |
 | `bcs.LivingWorld.Cost` | Rechenzeit jedes Teils |
 | `bcs.LivingWorld.Shots <Ordner>` | Bilder bei zwölf Lichtstimmungen zum Vergleichen |
 

@@ -70,7 +70,7 @@ Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, b
 | 30.000 | 900 m | 240 m | 200 | 140 m |
 | 500.000 | 2,6 km | 520 m | 1.500 | 370 m |
 
-Kleine Häfen haben kleine Kräne. Ab 120.000 Einwohnern kommen große Kräne, volle Containerreihen und Tanks dazu.
+Kleine Häfen haben kleine Kräne. Ab 120.000 Einwohnern kommen [große Kräne](../../presets/world/details/zonen-mit-typ.md#große-kräne), volle Containerreihen und Tanks dazu.
 
 ## Große Städte
 

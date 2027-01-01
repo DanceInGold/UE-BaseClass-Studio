@@ -240,10 +240,14 @@ double UBcsLivingTowns::GetTileDistance(const FBcsCityTile& Tile, const FVector&
 	return FMath::Sqrt(X * X + Y * Y + Z * Z);
 }
 
-void UBcsLivingTowns::CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAreas)
+void UBcsLivingTowns::CollectFreeAreas(std::vector<BcsLiving::FFreeArea>& OutAreas, FName Except)
 {
 	for (const FNamedArea& Area : FreeAreas)
 	{
+		if (!Except.IsNone() && Area.Source == Except)
+		{
+			continue;
+		}
 		const FVector Middle = GetLivingWorld()->ToNearest(Area.Location);
 		OutAreas.push_back({ Middle.X, Middle.Y, Area.Radius });
 	}

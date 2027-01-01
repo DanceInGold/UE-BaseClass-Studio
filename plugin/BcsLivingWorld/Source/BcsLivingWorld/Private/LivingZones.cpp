@@ -14,15 +14,6 @@
 namespace BcsLivingZoneParts
 {
 	const FName Town(TEXT("Town"));
-	const FName Harbour(TEXT("Harbour"));
-	const FName Pier(TEXT("Pier"));
-
-	/** So many people that the town is as long as the zone. The other way round than TownExtent. */
-	double PeopleFor(double Radius)
-	{
-		return FMath::Clamp(FMath::Pow(Radius / 900.0, 1.0 / 0.38), 60.0, 500000.0);
-	}
-
 	constexpr int32 MostArrangements = 999999;
 }
 
@@ -62,6 +53,7 @@ int32 ABcsLivingWorldActor::ShuffleZone(FName Zone)
 void ABcsLivingWorldActor::UpdateZones()
 {
 	UpdateQuays();
+	UpdateHarbours();
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now < NextZones)
 	{
@@ -155,12 +147,21 @@ void ABcsLivingWorldActor::UpdateBuildZones()
 				BuiltZones[Zone].Arrangement = GetZoneArrangement(Zone);
 				RenewDock(BuiltZones[Zone]);
 			}
+			else if (HasHarbours(Built))
+			{
+				// The harbours stay where they are, only what stands on them moves
+				FBcsBuiltZone& Same = BuiltZones[Zone];
+				Same.Arrangement = GetZoneArrangement(Zone);
+				OrderHarbours(Zone, Same, MakeTownOrder(Zone, Same), false);
+			}
 			else
 			{
 				ClearBuildZone(Zone);
 			}
 		}
 	}
+	// Harbours leave out the shore of docks and moles, so they are looked for again when one comes
+	TArray<FName> Crowded;
 	for (const bool bDocks : { false, true })
 	{
 		for (int32 Index = 0; Index < Count; ++Index)
@@ -176,10 +177,21 @@ void ABcsLivingWorldActor::UpdateBuildZones()
 					ClearBuildZone(Zones[Index]);
 				}
 			}
+			const bool bNew = !BuiltZones.Contains(Zones[Index]);
 			FBcsBuiltZone& Built = BuiltZones.FindOrAdd(Zones[Index]);
 			Built.Use = Uses[Index];
 			Built.Center = Centers[Index];
 			Built.Radius = Radii[Index];
+			if (bNew && (bDocks || Built.Use == BcsLivingZoneParts::Pier))
+			{
+				for (const TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
+				{
+					if (AreHarboursLookedFor(Pair.Value) && AreZonesNear(Pair.Value, Built))
+					{
+						Crowded.AddUnique(Pair.Key);
+					}
+				}
+			}
 			if (!Built.bDone)
 			{
 				FillBuildZone(Zones[Index], Built);
@@ -189,6 +201,10 @@ void ABcsLivingWorldActor::UpdateBuildZones()
 				}
 			}
 		}
+	}
+	for (const FName Zone : Crowded)
+	{
+		ClearBuildZone(Zone);
 	}
 }
 
@@ -261,6 +277,21 @@ void ABcsLivingWorldActor::FillBuildZone(FName Zone, FBcsBuiltZone& Built)
 		Built.bDone = true;
 		return;
 	}
+	if (Built.Use == Harbour && KnowsQuays())
+	{
+		if (!FindHarbours(Built))
+		{
+			// Still reading the shore of the zone
+			return;
+		}
+		if (HasHarbours(Built))
+		{
+			Built.bDone = true;
+			OrderHarbours(Zone, Built, MakeTownOrder(Zone, Built), true);
+			return;
+		}
+		// Nowhere a straight shore with open water: one small harbour where it fits best
+	}
 	FVector Shore = Built.Center;
 	FVector ToSea = FVector::ZeroVector;
 	if (!bTown && !FindZoneShore(Built, Shore, ToSea))
@@ -284,17 +315,29 @@ void ABcsLivingWorldActor::FillBuildZone(FName Zone, FBcsBuiltZone& Built)
 			return;
 		}
 	}
-	FBcsTownOrder Order;
-	Order.Name = Zone.ToString();
+	FBcsTownOrder Order = MakeTownOrder(Zone, Built);
 	Order.Location = Shore;
-	Order.Style = StyleOf(Biome);
-	Order.bPort = !bTown;
 	// The town only digs the way out to sea for a dock, small enough that it never counts as a city
 	Order.bOnlyWater = bDock;
-	Order.Arrangement = Built.Arrangement;
-	// With an older world system a dock is the smallest town there is: a short quay, a crane and a few houses
-	Order.Population = bDock ? PeopleFor(FMath::Min(Built.Radius, 25000.0)) : Built.Use == Dock ? 60.0 : PeopleFor(Built.Radius);
+	if (Built.Use == Dock)
+	{
+		// With an older world system a dock is the smallest town there is: a short quay, a crane and a few houses
+		Order.Population = bDock ? PeopleFor(FMath::Min(Built.Radius, 25000.0)) : 60.0;
+	}
 	TownSystem->BuildTown(SourceOf(Zone), Order);
+}
+
+FBcsTownOrder ABcsLivingWorldActor::MakeTownOrder(FName Zone, const FBcsBuiltZone& Built) const
+{
+	FBcsTownOrder Order;
+	Order.Name = Zone.ToString();
+	Order.Location = Built.Center;
+	Order.Style = BcsLivingZoneParts::StyleOf(Biome);
+	Order.bPort = Built.Use != BcsLivingZoneParts::Town;
+	Order.Arrangement = Built.Arrangement;
+	Order.Population = Built.People > 0.0 ? Built.People : BcsLivingZoneParts::PeopleFor(Built.Radius);
+	Order.bOnlyHarbour = Built.People == 0.0 && Built.Use == BcsLivingZoneParts::Harbour;
+	return Order;
 }
 
 void ABcsLivingWorldActor::BuildMole(FName Zone, FBcsBuiltZone& Built, const FVector& Shore, const FVector& ToSea)
@@ -417,6 +460,7 @@ void ABcsLivingWorldActor::ClearBuildZone(FName Zone)
 		}
 		else if (Built->bDone)
 		{
+			ClearHarbours(Zone, *Built);
 			TownSystem->RemoveTown(Source);
 		}
 	}
@@ -467,6 +511,7 @@ void ABcsLivingWorldActor::ShuffleFromConsole(FName Zone, const FString& Number)
 		}
 		++Count;
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("Zone %s: arrangement %d. Enter this number in the world map of the app to keep it."), *Id.ToString(), GetZoneArrangement(Id));
+		LogHarbours(Id);
 	}
 	if (Count == 0)
 	{
@@ -494,9 +539,10 @@ void ABcsLivingWorldActor::LogZones() const
 	{
 		const FBcsBuiltZone& Built = Pair.Value;
 		const bool bOrdered = Built.Use == BcsLivingZoneParts::Town || Built.Use == BcsLivingZoneParts::Harbour || (Built.Use == BcsLivingZoneParts::Dock && !Built.Quay);
-		const FString Done = bOrdered ? FString::Printf(TEXT("ordered, appears within %.0f km of the shore"), TownSystem->TownRange) : Built.Quay ? DescribeQuay(Built) : FString(TEXT("done"));
+		const FString Places = Built.Harbours ? TEXT(", ") + DescribeHarbours(Built) : FString();
+		const FString Done = bOrdered ? FString::Printf(TEXT("ordered, appears within %.0f km of the shore%s"), TownSystem->TownRange, *Places) : Built.Quay ? DescribeQuay(Built) : FString(TEXT("done"));
 		const FString Arranged = IsArranged(Built.Use) ? FString::Printf(TEXT(", arrangement %d"), Built.Arrangement) : FString();
-		const FString State = !Built.Problem.IsEmpty() ? Built.Problem : Built.bDone ? Done : FString(TEXT("no shore found in the zone yet, the land there may still be missing"));
+		const FString State = !Built.Problem.IsEmpty() ? Built.Problem : Built.bDone ? Done : Built.Harbours && !HasHarbours(Built) ? DescribeHarbours(Built) : FString(TEXT("no shore found in the zone yet, the land there may still be missing"));
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  build %s: %s, %.1f km away, radius %.0f m%s, %s"), *Pair.Key.ToString(), *Built.Use.ToString(), FVector::Dist2D(Built.Center, ShipLocation) / 100000.0, Built.Radius / 100.0, *Arranged, *State);
 	}
 #endif
