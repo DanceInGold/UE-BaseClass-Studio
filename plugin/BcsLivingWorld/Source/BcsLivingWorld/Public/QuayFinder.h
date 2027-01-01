@@ -207,18 +207,19 @@ inline bool ClipToSquare(FShorePiece& Edge, const FQuayPoint& Low, double Size)
 {
 	const double WayX = Edge.B.X - Edge.A.X, WayY = Edge.B.Y - Edge.A.Y;
 	double From = 0.0, To = 1.0;
-	const auto Cut = [&From, &To](double Way, double Room)
+	const auto Cut = [&From, &To](double Way, double Room, bool bMine)
 	{
 		// Room is how far the start lies inside of this side, Way how much the edge moves towards it
 		if (std::fabs(Way) < 1e-9)
 		{
-			return Room > 0.0;
+			// Right on the line between two squares it belongs to the one in the north or east
+			return Room > 0.0 || (bMine && Room == 0.0);
 		}
 		const double At = Room / Way;
 		(Way > 0.0 ? To : From) = Way > 0.0 ? std::min(To, At) : std::max(From, At);
 		return From < To;
 	};
-	if (!Cut(-WayX, Edge.A.X - Low.X) || !Cut(WayX, Low.X + Size - Edge.A.X) || !Cut(-WayY, Edge.A.Y - Low.Y) || !Cut(WayY, Low.Y + Size - Edge.A.Y))
+	if (!Cut(-WayX, Edge.A.X - Low.X, true) || !Cut(WayX, Low.X + Size - Edge.A.X, false) || !Cut(-WayY, Edge.A.Y - Low.Y, true) || !Cut(WayY, Low.Y + Size - Edge.A.Y, false))
 	{
 		return false;
 	}
@@ -227,8 +228,9 @@ inline bool ClipToSquare(FShorePiece& Edge, const FQuayPoint& Low, double Size)
 	return QuayWay(Edge.A, Edge.B) > 1.0;
 }
 
-/** The ground that belongs to one edge of a quay: a strip of water, and land as far as it goes without coming near another shore. Four corners in order. */
-inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::vector<FShorePiece>& Shore)
+/** The ground that belongs to one edge of a quay: a strip of water, and land as far as it goes without coming near another shore. Four corners in order.
+ *  Where another wall of Walls goes on, the strip reaches around the corner, so no beach is left there. */
+inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::vector<FShorePiece>& Walls, const std::vector<FShorePiece>& Shore)
 {
 	// Behind the paving the land of the map slowly begins again, farther away than this hardly anything of the level ground is left
 	constexpr double MostLand = 30000.0;
@@ -245,6 +247,14 @@ inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::
 	// The other shore may be a beach, it keeps 30 m. On a pier each side takes its half
 	Land = std::min(MostLand, std::max(Land * 0.5, Land - 3000.0));
 	Water = std::min(MostWater, Water * 0.5);
-	return { { { Edge.A.X + TY * Water, Edge.A.Y - TX * Water }, { Edge.B.X + TY * Water, Edge.B.Y - TX * Water }, { Edge.B.X - TY * Land, Edge.B.Y + TX * Land }, { Edge.A.X - TY * Land, Edge.A.Y + TX * Land } } };
+	bool bBefore = false, bAfter = false;
+	for (const FShorePiece& Wall : Walls)
+	{
+		bBefore = bBefore || QuayWay(Wall.B, Edge.A) < 1.0;
+		bAfter = bAfter || QuayWay(Edge.B, Wall.A) < 1.0;
+	}
+	const double Back = bBefore ? MostWater : 0.0, On = bAfter ? MostWater : 0.0;
+	const FQuayPoint A{ Edge.A.X - TX * Back, Edge.A.Y - TY * Back }, B{ Edge.B.X + TX * On, Edge.B.Y + TY * On };
+	return { { { A.X + TY * Water, A.Y - TX * Water }, { B.X + TY * Water, B.Y - TX * Water }, { B.X - TY * Land, B.Y + TX * Land }, { A.X - TY * Land, A.Y + TX * Land } } };
 }
 }

@@ -400,7 +400,7 @@ void ABcsLivingWorldActor::CutFoundShore(FBcsFoundShore& Shore)
 	for (const BcsLiving::FShorePiece& Wall : Shore.Walls)
 	{
 		Shore.Length += BcsLiving::QuayWay(Wall.A, Wall.B);
-		for (const BcsLiving::FQuayPoint& Corner : BcsLiving::QuayGround(Wall, Shore.Shore))
+		for (const BcsLiving::FQuayPoint& Corner : BcsLiving::QuayGround(Wall, Shore.Walls, Shore.Shore))
 		{
 			Shore.Ground.Add(Shore.ToWorld(Corner));
 		}

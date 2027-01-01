@@ -95,6 +95,8 @@ flowchart LR
 | **Nirgends passendes Ufer** | ein kleiner Hafen am Ufer nahe der Mitte |
 | **Wiederfinden** | `bcs.LivingWorld.Harbours` nennt jeden Hafen mit dem Befehl, der das Schiff dorthin bringt |
 
+> **Ohne Zone:** In echten Städten erkennt die Lebendige Welt Kaimauern und Häfen [von selbst](../../../konzepte/lebendige-welt/kaimauern.md#von-selbst-in-städten). Deine Zonen gehen vor.
+
 ### Große Kräne
 
 Gilt für Dock, Hafenstadt und Hafenorte. Wo ein großer Kran nicht passt, steht ein kleiner.
@@ -160,6 +162,7 @@ flowchart LR
 | `GetZoneName(Id)` | Name aus der App |
 | `GetZoneArrangement(Id)` | Nummer der Anordnung aus der App, 0 ohne |
 | `SetQuayZone(Id, Höhe)` | Ufer der Zone fällt steil ab, Boden dahinter flach in dieser Höhe über dem Meer. 0 beendet es |
+| `SetQuayPlaces(Name, Ecken, Höhe)` | wie `SetQuayZone`, nur ohne Zone: je vier Ecken ergeben eine Fläche |
 | `GetCoastLines(Ort)` | Uferlinie der Kartenkachel dort, je zwei Punkte, Land links vom Weg |
 | `FindBuildPlace(Id, …)` | ebener Platz für ein Gebäude, Vorderseite zum Ufer. Gleicher `Seed`, gleicher Platz |
 

@@ -68,12 +68,45 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 
 **Eigene Mauer:** im [Gebäude-Studio](gebaeude-studio.md) die Kaimauer öffnen, *Eigenen Bausatz daraus machen*, dann *In Blender bearbeiten*. Von da an wie bei [Häusern](gebaeude-studio.md#einen-bausatz-bearbeiten).
 
+## Von selbst in Städten
+
+Häfen in echten Städten bekommen ihre Kaimauer **ohne Zone**. Auf den geraden Kanten stehen danach Häfen mit Kränen, nach denselben Regeln wie in einer [Hafenstadt](../../presets/world/details/zonen-mit-typ.md#hafenstadt).
+
+```mermaid
+flowchart LR
+    U[Ufer der Karte] --> S{Stadt in<br/>Reichweite?}
+    S -- ja --> G{gerade Kanten,<br/>rechte Winkel, Becken?}
+    G -- ja --> H{Land dahinter<br/>unter 10 m?}
+    H -- ja --> Z{freie Stelle ohne<br/>Kaimauer, Dock, Mole?}
+    Z -- ja --> K[Kaimauer] --> P[Häfen, wo Platz<br/>für Schiffe ist]
+
+    classDef e fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class U e
+    class S,G,H,Z s
+    class K,P a
+```
+
+| | So ist es |
+|---|---|
+| **Städte** | 6.278 Orte am Wasser ab 5.000 Einwohnern. Je nach Größe zählt das Ufer bis 1,5 bis 20 km um die Mitte |
+| **Kein Kai** | Strand, Deich, Dünen, Buhnen und alles außerhalb von Städten |
+| **Deine Zonen gehen vor** | In *Kaimauer*, *Dock*, *Mole* und *Eigene Gebäude* wird nichts gefunden. In *Hafenstadt* und *Ort* kommt nur die Mauer dazu, die Häfen setzt die Zone |
+| **Stadt fehlt in der Ortsliste** | sie wird mit Häusern gebaut, zum Beispiel Cuxhaven |
+| **Häfen** | je 2,4 km Feld höchstens zwei |
+| **Ausschalten** | *Kaimauern in Städten erkennen* (`bFindQuays`) am `BcsLivingWorldActor`, aus Blueprints `SetFindQuays` |
+
+Die Karte kennt nur die Form des Ufers, nicht das Material. Eine sehr gerade Uferpromenade kann darum auch zur Kaimauer werden.
+
 ## Testen
 
 | Befehl | Zeigt |
 |---|---|
 | `bcs.LivingWorld.Zones` | Bausatz, Zahl der Teile und Kacheln, oder warum nichts steht |
 | `bcs.LivingWorld.Zones rebuild` | baut alles aus Zonen neu |
+| `bcs.LivingWorld.FindQuays` | von selbst gefundene Kaimauern: Stadt, Länge, Entfernung, Lage und Häfen |
+| `bcs.LivingWorld.FindQuays <0\|1\|rebuild>` | aus, an, neu suchen |
 | `bcs.Towns.Kits` | alle Bausätze neu einlesen, auch Kaimauern |
 | `bcs.WorldSystem.QuayZone <Id> [Meter]` | nur das Gelände, ohne die Mauer. `0` beendet es |
 
@@ -84,6 +117,8 @@ Ohne eigenen Bausatz stehen die eingebauten Teile: Backstein, Granitkante und Po
 | *generate its class again* im Log | Weltsystem mit dem neuen Stand neu erzeugen und übersetzen |
 | Strand ist weg, aber keine Mauer da | Lebendige Welt im Projekt ist noch alt, `pnpm living-world` bringt die neuen Modelle |
 | Mauer endet mitten am Ufer | dort endet die Zone. Den Rand etwas weiter ziehen |
+| Hafen einer Stadt wird nicht erkannt | `bcs.LivingWorld.FindQuays`. Das Weltsystem braucht Version 11, sonst neu erzeugen. Ist das Ufer dort zu rund, hilft eine Zone *Kaimauer* |
+| Kaimauer, wo keine hingehört | eine Zone *Bauen* › *Eigene Gebäude* darüberlegen, dort bleibt das Ufer der Karte |
 | Figur fällt durch das Pflaster | Plugin *BCS Living World* im Projekt ist noch alt, neu einspielen und übersetzen |
 
-**Im Code:** `QuayLayout.h`, `DockLayout.h` (Kräne, Container, Hallen), `LivingQuays.cpp`, `BcsQuayGround.h`, im Weltsystem `SetQuayZone` (`ws_zones`), `SetQuayArea` und `GetCoastLines` (`ws_coast`). Modelle: `scripts/living-world/quays.mjs`.
+**Im Code:** `QuayLayout.h`, `DockLayout.h` (Kräne, Container, Hallen), `LivingQuays.cpp`, `BcsQuayGround.h`, für gefundene Mauern `QuayFinder.h`, `LivingFoundQuays.cpp` und `Resources/coast-towns.json`, im Weltsystem `SetQuayZone` und `SetQuayPlaces` (`ws_zones`), `SetQuayArea` und `GetCoastLines` (`ws_coast`). Modelle: `scripts/living-world/quays.mjs`.
