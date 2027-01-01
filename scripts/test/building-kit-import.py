@@ -6,7 +6,7 @@ import sys
 import types
 
 sys.dont_write_bytecode = True
-assets, log, dialogs, imported, clock = {}, [], [], [], {'playing': False}
+assets, log, dialogs, imported, built, clock = {}, [], [], [], [], {'playing': False}
 
 
 class Asset(object):
@@ -70,7 +70,7 @@ class Tools(object):
 
 class Materials(object):
     set_material_instance_parent = staticmethod(lambda made, parent: made.parameters.update(parent=parent.path))
-    clear_all_material_instance_parameters = staticmethod(lambda made: made.parameters.clear())
+    clear_all_material_instance_parameters = staticmethod(lambda made: [made.parameters.pop(name) for name in list(made.parameters) if name != 'parent'])
     set_material_instance_vector_parameter_value = staticmethod(lambda made, name, value: made.parameters.update({name: value.args}))
     set_material_instance_scalar_parameter_value = staticmethod(lambda made, name, value: made.parameters.update({name: value}))
     set_material_instance_texture_parameter_value = staticmethod(lambda made, name, value: made.parameters.update({name: value.path}))
@@ -81,6 +81,7 @@ class Editor(object):
     @staticmethod
     def build_kit_modules(file, folder, materials):
         assert set(materials) >= {'BCS_Surface'}, materials
+        built.append({name: material.path for name, material in materials.items()})
         with open(file, 'rb') as opened:
             data = opened.read()
         names = [mesh['name'] for mesh in json.loads(data[12:12 + int.from_bytes(data[8:12], 'little')])['meshes']]
@@ -112,7 +113,7 @@ if len(sys.argv) > 3:
     print(kits.surface_of(sys.argv[2], ('Wall',), 0), kits.surface_of(sys.argv[2], ('Roof2', 'Roof3', 'Roof4', 'Flat'), 2))
     sys.exit()
 
-for name in ('M_LW_Building', 'M_LW_Module'):
+for name in ('M_LW_Building', 'M_LW_Module', 'M_LW_Painted'):
     assets[kits.build.FOLDERS['materials'] + '/' + name] = Asset(kits.build.FOLDERS['materials'] + '/' + name, 'Material')
 
 files = os.path.join(sys.argv[2], 'BuildingKits', 'Probe')
@@ -171,6 +172,55 @@ own = assets['/Game/BuildingKits/Houses/HH_J0000PTK_160'].values
 assert own['house'].values['mesh'].path == '/Game/BuildingKits/Houses/Models/HH_J0000PTK_160/Modules/SM_HH_J0000PTK_160', own['house'].values
 assert own['house'].values['yaw'] == 73.5 and own['house'].values['center'] is False and len(own['house'].values['others']) == 1 and own['latitude'] == 53.5413, own
 assert kits.take_over('Houses/HH_J0000PTK_160') is None
+
+# A material of the app, first only in its library, on a surface of the house
+def material(place, tint):
+    folder = os.path.join(sys.argv[2], place, 'Materials', 'Fliese')
+    os.makedirs(os.path.join(folder, 'textures'), exist_ok=True)
+    for name in ('color', 'normal', 'orm'):
+        with open(os.path.join(folder, 'textures', name + '.png'), 'wb') as opened:
+            opened.write(name.encode())
+    with open(os.path.join(folder, 'material.json'), 'w', encoding='utf-8') as opened:
+        json.dump({'format': 1, 'name': 'Fliese', 'tint': tint, 'brightness': 2, 'size': 1.5, 'textures': {name: name + '.png' for name in ('color', 'normal', 'orm')}}, opened)
+
+
+def wear(name, stamp):
+    with open(os.path.join(house, 'house.json'), encoding='utf-8') as opened:
+        text = json.load(opened)
+    text['paint'] = [{'module': '', 'slot': 'M_Glas', 'material': name}]
+    with open(os.path.join(house, 'house.json'), 'w', encoding='utf-8') as opened:
+        json.dump(text, opened)
+    os.utime(os.path.join(house, 'house.json'), (stamp, stamp))
+
+
+entries = json.dumps({'meshes': [{'name': 'SM_HH_J0000PTK_160', 'vertices': 0, 'triangles': 0, 'offset': 0, 'sections': []}]}).encode('utf-8')
+with open(os.path.join(house, 'modules.bin'), 'wb') as opened:
+    opened.write(b'BCSLW001' + len(entries).to_bytes(4, 'little') + entries)
+material('BuildingLibrary', '#ffffff')
+wear('Fliese', 2)
+imported.clear()
+watch.tick(10.0)
+assert len(dialogs) == 1, dialogs
+made = assets['/Game/BuildingKits/Materials/Fliese/MI_Fliese']
+assert built[-1]['Paint_Fliese'] == made.path and len(imported) == 3, (built[-1], imported)
+assert made.parameters['parent'].endswith('/M_LW_Painted') and made.parameters['Tint'] == (2.0, 2.0, 2.0, 1.0) and made.parameters['Size'] == 1.5, made.parameters
+assert made.parameters['ColorMap'].endswith('/T_Fliese_BC') and made.parameters['OrmMap'].endswith('/T_Fliese_ORM') and made.parameters['NormalMap'].endswith('/T_Fliese_N'), made.parameters
+assert made.parameters['UseColorMap'] == made.parameters['UseOrmMap'] == 1.0 and 'UseNormalMap' not in made.parameters, made.parameters
+color, normal, orm = (assets['/Game/BuildingKits/Materials/Fliese/T_Fliese_' + end].values for end in ('BC', 'N', 'ORM'))
+assert color['srgb'] is True and orm['srgb'] is False and normal['compression_settings'] == 'TC_NORMALMAP' and normal['flip_green_channel'] is False, (color, normal, orm)
+
+# Another color comes alone, the house stays as it is
+count = len(built)
+material('BuildingKits', '#ff0000')
+watch.tick(10.0)
+assert made.parameters['Tint'] == (2.0, 0.0, 0.0, 1.0) and len(built) == count, made.parameters
+assert kits.take_over('Materials/Fliese') is None
+
+# What is nowhere to be found is said
+wear('Weg', 3)
+watch.tick(10.0)
+assert len(dialogs) == 2 and 'Weg' in dialogs[1], dialogs
+
 shutil.rmtree(files)
 watch.tick(10.0)
 assert '/Game/BuildingKits/Probe/Probe' in assets, 'the assets stay when the folder goes'

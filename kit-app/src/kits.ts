@@ -5,25 +5,28 @@ import { parseKit, parseModules, type KitText, type OwnHouseText } from './kitFi
 import { buildHouse, depths, hash01, pickKit, sizeHouse, type House, type Part } from './layout.js';
 import { buildStructures, EXTRA } from './structure.js';
 import { slotOf } from './rules.js';
+import { materialStage, onPainted, paintedFor, wornBy } from './painted.js';
 import { buildQuay, sampleShore } from './quay.js';
 import { buildGroup, disposeGroup, frameOf, loadKit, makeStage, type Loaded, type PlacedPart } from './scene.js';
 
 const loaded = new Map<string, { stamp: string; kit: Promise<Loaded> }>();
-const redraw = new Set<(id: string) => void>();
+const redraw = new Set<(id: string | null) => void>();
 
-/** Meldet, wenn eine Textur nachgeladen ist. */
-export function onTextures(listener: (id: string) => void): () => void {
-  redraw.add(listener);
-  return () => redraw.delete(listener);
+/** Meldet, wenn eine Textur dieses Eintrags nachgeladen ist oder ein eigenes Material anders aussieht. */
+export function onTextures(id: string, listener: () => void): () => void {
+  const hear = (changed: string | null) => { if (changed === null || changed === id) listener(); };
+  redraw.add(hear);
+  return () => redraw.delete(hear);
 }
+onPainted(() => redraw.forEach((tell) => tell(null)));
 
 /** Module und Materialien. Ein neuer Stand aus Blender hat einen neuen `stamp` und lädt neu. */
 export function loadEntry(project: string, entry: Entry): Promise<Loaded> {
   const key = `${project}|${entry.id}`;
   const known = loaded.get(key);
   if (known?.stamp === entry.stamp) return known.kit;
-  const text = JSON.parse(entry.text) as KitText;
-  const kit = backend.modules(project, entry.id).then((data) => loadKit(parseModules(data), text.materials ?? [], (name) => backend.texture(project, entry.id, name), () => redraw.forEach((tell) => tell(entry.id))));
+  const text = entry.kind === 'material' ? null : (JSON.parse(entry.text) as KitText);
+  const kit = !text ? Promise.resolve(materialStage(entry)) : backend.modules(project, entry.id).then((data) => loadKit(parseModules(data), text.materials ?? [], (name) => backend.texture(project, entry.id, name), () => redraw.forEach((tell) => tell(entry.id)), wornBy(entry), paintedFor(entry)));
   loaded.set(key, { stamp: entry.stamp, kit });
   // Beim nächsten Mal noch einmal versuchen, zum Beispiel mitten in einer Übergabe
   kit.catch(() => loaded.get(key)?.kit === kit && loaded.delete(key));
@@ -73,6 +76,7 @@ export const singlePart = (module: string): PlacedPart[] => [{ module, x: 0, y: 
 
 /** Was eine Kachel zeigt: ein Haus, ein einzelnes Modul oder ein ganzes Modell. */
 export function entryParts(entry: Entry): PlacedPart[] {
+  if (entry.kind === 'material') return singlePart('Ball');
   if (entry.kind === 'house' || entry.kind === 'known') return (JSON.parse(entry.text) as OwnHouseText).modules.flatMap(singlePart);
   const kit = parseKit(entry.text);
   const parts = houseParts(kit, sampleHouse(kit));

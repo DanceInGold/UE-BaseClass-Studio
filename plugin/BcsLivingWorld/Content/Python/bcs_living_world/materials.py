@@ -311,6 +311,43 @@ def module(g):
     g.out(Pin(sample('NormalMap', '/Engine/EngineMaterials/DefaultNormal', samplers.SAMPLERTYPE_NORMAL), 'RGB', 3), 'MP_NORMAL')
 
 
+def painted(g):
+    """Materials from the app Gebäude-Studio: three pictures the way Substance Painter exports them for Unreal. paint.py makes an instance for each."""
+    g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False)
+    samplers = unreal.MaterialSamplerType
+    normal = g.simple('VertexNormalWS', 3)
+    made = g.custom(['painted_uv'], _model_inputs(g) + [('Data', g.data(3, True)), ('VertexNormal', normal), ('World', g.repeating(100000.0)), ('Size', g.scalar('Size', 2.0))],
+                    2, [('Shade', 1), ('Across', 3), ('Down', 3), ('OnWorld', 1)], helpers=False)
+
+    def sample(name, asset, sampler):
+        node = g.node('TextureSampleParameter2D', parameter_name=name)
+        g.setp(node, 'texture', unreal.EditorAssetLibrary.load_asset(asset))
+        g.setp(node, 'sampler_type', sampler)
+        g.wire(made[''], node, ['UVs', 'Coordinates', ''])
+        return node
+
+    def constant(value):
+        return Pin(g.node('Constant', r=value), '', 1)
+
+    def or_else(value, pin, switch):
+        """The number as long as the instance has no picture."""
+        node = g.node('LinearInterpolate')
+        g.wire(value, node, 'A')
+        g.wire(pin, node, 'B')
+        g.wire(g.scalar(switch), node, 'Alpha')
+        return Pin(node, '', pin.size)
+
+    color = Pin(sample('ColorMap', '/Engine/EngineResources/DefaultTexture', samplers.SAMPLERTYPE_COLOR), 'RGB', 3)
+    g.out(g.times(or_else(Pin(g.node('Constant3Vector', constant=unreal.LinearColor(1.0, 1.0, 1.0, 1.0)), '', 3), color, 'UseColorMap'), g.vector('Tint', (1.0, 1.0, 1.0, 1.0), 3)), 'MP_BASE_COLOR')
+    orm = sample('OrmMap', g.textures + '/T_LW_Foam', samplers.SAMPLERTYPE_LINEAR_COLOR)
+    g.out(g.times(or_else(constant(1.0), Pin(orm, 'R', 1), 'UseOrmMap'), made['Shade']), 'MP_AMBIENT_OCCLUSION')
+    g.out(or_else(constant(0.8), Pin(orm, 'G', 1), 'UseOrmMap'), 'MP_ROUGHNESS')
+    g.out(or_else(constant(0.0), Pin(orm, 'B', 1), 'UseOrmMap'), 'MP_METALLIC')
+    lean = Pin(sample('NormalMap', '/Engine/EngineMaterials/DefaultNormal', samplers.SAMPLERTYPE_NORMAL), 'RGB', 3)
+    turned = g.custom(['painted_normal'], [('Lean', lean), ('VertexNormal', normal), ('Across', made['Across']), ('Down', made['Down']), ('OnWorld', made['OnWorld'])], 3, helpers=False)
+    g.out(turned[''], 'MP_NORMAL')
+
+
 def foliage(g):
     g.settings(used_with_nanite=True, used_with_instanced_static_meshes=True, tangent_space_normal=False, two_sided=True,
                shading_model=_enum('MaterialShadingModel', 'MSM_TWO_SIDED_FOLIAGE'))
@@ -583,7 +620,7 @@ def bolt(g):
 
 
 MAKERS = [
-    ('M_LW_Building', building), ('M_LW_City', city), ('M_LW_Module', module), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
+    ('M_LW_Building', building), ('M_LW_City', city), ('M_LW_Module', module), ('M_LW_Painted', painted), ('M_LW_Foliage', foliage), ('M_LW_Ocean', ocean), ('M_LW_Wake', wake), ('M_LW_ShipFoam', ship_foam), ('M_LW_Cloud', cloud), ('M_LW_Sky', sky), ('M_LW_Mist', mist),
     ('M_LW_Rain', rain), ('M_LW_Splash', splash), ('M_LW_BowWave', bow_wave), ('M_LW_BowSpray', bow_spray), ('M_LW_Animal', animal), ('M_LW_Bolt', bolt),
 ]
 

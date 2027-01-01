@@ -9,9 +9,9 @@ export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' 
 /** `same`: Unreal hat diesen Stand. `different`: hier hat sich seitdem etwas geändert. */
 export type UnrealState = 'same' | 'different' | 'missing';
 export interface Entry {
-  /** Ordnername. `Houses/<Kennung>` für ein eigenes Modell statt eines echten Hauses, `BUILTIN:<Region>` für eingebaute Teile, `BUILTIN:Houses/<Kennung>` für bekannte echte Gebäude. */
+  /** Ordnername. `Houses/<Kennung>` für ein eigenes Modell statt eines echten Hauses, `BUILTIN:<Region>` für eingebaute Teile, `BUILTIN:Houses/<Kennung>` für bekannte echte Gebäude, `Materials/<Name>` für ein Material. */
   id: string;
-  kind: 'kit' | 'house' | 'builtin' | 'known';
+  kind: 'kit' | 'house' | 'builtin' | 'known' | 'material';
   text: string;
   variants: Variant[];
   unreal: UnrealState;
@@ -53,6 +53,10 @@ export interface Backend {
   /** Legt den Bausatz in den Papierkorb der Bibliothek. */
   remove(project: string, id: string): Promise<void>;
   toUnreal(project: string, id: string): Promise<void>;
+  /** Legt ein Material ohne Bilder an. Liefert seinen Namen. */
+  createMaterial(project: string, name: string, text: string): Promise<string>;
+  saveMaterial(project: string, id: string, text: string): Promise<void>;
+  saveTexture(project: string, id: string, name: string, data: Uint8Array): Promise<void>;
   /** Öffnet den Bausatz in Blender. Liefert einen Satz, was passiert ist. */
   openBlender(project: string, id: string, select: string[], add: NewModule | null, house: HouseWish, blender: string): Promise<string>;
   /** Öffnet ein bekanntes echtes Gebäude mit Vorlage und Rohbau in Blender. */
@@ -76,10 +80,10 @@ export function listBuiltins(): Promise<Entry[]> {
 }
 export const builtinModules = async (id: string): Promise<ArrayBuffer> => (await fetch(`/builtin/${id.slice(8)}/modules.bin`)).arrayBuffer();
 
-async function call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+async function call<T>(command: string, args: Record<string, unknown> | Uint8Array = {}, headers?: Record<string, string>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');
   try {
-    return await invoke<T>(command, args);
+    return await invoke<T>(command, args, headers && { headers });
   } catch (e) {
     throw e instanceof Error ? e : new Error(typeof e === 'string' ? e : JSON.stringify(e));
   }
@@ -100,6 +104,9 @@ const desktop: Backend = {
   },
   remove: (project, id) => call('library_remove', { project, id }),
   toUnreal: (project, id) => call('library_to_unreal', { project, id }),
+  createMaterial: (project, name, text) => call('material_create', { project, name, text }),
+  saveMaterial: (project, id, text) => call('material_save', { project, id, text }),
+  saveTexture: (project, id, name, data) => call('material_texture', data, { 'bcs-project': encodeURIComponent(project), 'bcs-id': encodeURIComponent(id), 'bcs-name': encodeURIComponent(name) }),
   openBlender: (project, id, select, add, house, blender) => call('blender_open', { project, id, select, add, house, blender: blender || null }),
   openHouse: async (project, id, blender) => call('blender_open_house', { project, id: ownHouseId(id).slice('Houses/'.length), template: await (await fetch(`/builtin/${ownHouseId(id)}/template.json`)).text(), blender: blender || null }),
 };
@@ -107,9 +114,10 @@ const desktop: Backend = {
 /** Nur im Speicher. */
 export function memoryBackend(): Backend {
   const kits = new Map<string, Entry & { data: ArrayBuffer; sent: string }>();
+  const pictures = new Map<string, Blob>();
   const get = (id: string) => {
     const kit = kits.get(id);
-    if (!kit) throw new Error(`Den Bausatz ${id} gibt es nicht.`);
+    if (!kit) throw new Error(`${id} gibt es nicht.`);
     return kit;
   };
   const state = (kit: Entry & { sent: string }): UnrealState => (!kit.sent ? 'missing' : kit.sent === kit.text + kit.stamp ? 'same' : 'different');
@@ -119,7 +127,20 @@ export function memoryBackend(): Backend {
     openProject: async (path) => ({ dir: path, name: 'Vorschau im Browser' }),
     list: async () => [...kits.values()].map((kit) => ({ id: kit.id, kind: kit.kind, text: kit.text, variants: kit.variants, stamp: kit.stamp, changed: kit.changed, unreal: state(kit) })),
     modules: async (_project, id) => (id.startsWith('BUILTIN:') ? builtinModules(id) : get(id).data),
-    texture: desktopOnly,
+    texture: async (_project, id, name) => URL.createObjectURL(pictures.get(`${id}/${name}`)!),
+    async createMaterial(_project, name, text) {
+      const free = freeName(name, [...kits.keys()].map((id) => id.replace(/^Materials\//, '')));
+      const id = `Materials/${free}`;
+      kits.set(id, { id, kind: 'material', text, variants: [], stamp: '0', changed: Date.now(), unreal: 'missing', sent: '', data: new ArrayBuffer(0) });
+      return free;
+    },
+    async saveMaterial(_project, id, text) {
+      Object.assign(get(id), { text, changed: Date.now() });
+    },
+    async saveTexture(_project, id, name, data) {
+      pictures.set(`${id}/${name}`, new Blob([data.slice()], { type: 'image/png' }));
+      get(id).stamp = String(Number(get(id).stamp) + 1);
+    },
     async saveKit(_project, id, text) {
       Object.assign(get(id), { text, changed: Date.now() });
     },

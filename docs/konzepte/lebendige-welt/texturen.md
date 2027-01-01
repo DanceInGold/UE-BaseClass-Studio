@@ -1,6 +1,6 @@
 # Eigene Texturen für Häuser
 
-[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md)
+[Übersicht](README.md) · gehört zu: [Orte und Häfen](orte-und-haefen.md) · verwandt: [Eigene Gebäude aus Blender](eigene-gebaeude.md), [Eigene Materialien](materialien.md) für einzelne Gebäude
 
 > **Die Idee:** Du legst kachelbare Bilder in einen Ordner je Oberfläche, zum Beispiel *Backstein*. Jedes Haus sucht sich davon eins aus, das in seine Region passt. Neu bauen musst du nichts.
 

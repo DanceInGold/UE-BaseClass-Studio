@@ -55,6 +55,9 @@ pub fn run() {
             library::library_create,
             library::library_remove,
             library::library_to_unreal,
+            library::material_create,
+            library::material_save,
+            library::material_texture,
             blender::blender_open,
             blender::blender_open_house
         ])

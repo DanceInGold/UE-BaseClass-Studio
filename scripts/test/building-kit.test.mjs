@@ -78,6 +78,21 @@ test('Regionen, Gebäudearten und Oberflächen heißen in Blender, im Spiel und 
   const module = readFileSync(join(python, 'materials.py'), 'utf8').match(/def module\(g\):[\s\S]*?\ndef /)[0];
   for (const name of ['Color', 'Roughness', 'Metallic', 'Emission']) assert.match(module, new RegExp(`mixed\\('${name}'`));
   assert.match(module, /sample\('NormalMap'/);
+  // Dasselbe für die Materialien aus dem Gebäude-Studio
+  const source = readFileSync(join(python, 'materials.py'), 'utf8');
+  const painted = source.match(/def painted\(g\):[\s\S]*?\ndef /)[0];
+  const paint = readFileSync(join(python, 'paint.py'), 'utf8');
+  for (const name of ['Tint', 'Size', 'ColorMap', 'NormalMap', 'OrmMap', 'UseColorMap', 'UseOrmMap']) assert.ok(painted.includes(`'${name}'`), name);
+  for (const [, name] of paint.matchAll(/_parameter_value\(made, '(\w+)',/g)) assert.ok(painted.includes(`'${name}'`), name);
+  for (const [, name] of paint.matchAll(/^ {4}'\w+': \('(\w+)', /gm)) assert.ok(painted.includes(`'${name}Map'`), name);
+  assert.match(source, /\('M_LW_Painted', painted\)/);
+  // Das Muster läuft über die Module durch, im Spiel wie in der Vorschau. Was sich bewegt, hat keine Region
+  assert.match(painted, /'World', g\.repeating\(/);
+  assert.match(painted, /'Data', g\.data\(3, True\)/);
+  const place = readFileSync(join(python, 'hlsl', 'painted_uv.hlsl'), 'utf8');
+  const shown = readFileSync(join(here, '..', '..', 'kit-app', 'src', 'painted.ts'), 'utf8');
+  assert.match(place, /Info\.x > 0\.5 && Data\.z >= 1\.0/);
+  for (const [text, limit] of [[place, /abs\(N\.z\) > ([\d.]+)/], [shown, /abs\(pN\.z\) > ([\d.]+)/]]) assert.equal(text.match(limit)[1], '0.97');
 });
 
 test('Unreal liest einen Bausatz ein: Module, Materialien, Regeln, einmal je Übergabe und nie während Play', (t) => {

@@ -14,6 +14,7 @@
 | 5b | [Bugwelle](bugwelle.md) | Ein Wasserband steigt am Bug hoch, und wo er in eine Welle schlägt, spritzt es |
 | 6 | [Orte und Häfen](orte-und-haefen.md) | Echte Orte werden beim Näherkommen auf dem Gelände geplant und aus Teilen gebaut |
 | 6a | [Gebäude-Studio](gebaeude-studio.md) | App mit allen Bausätzen in 3D, Weg nach Blender und Unreal |
+| 6a | [Eigene Materialien](materialien.md) | Bilder aus Substance Painter einfärben und auf Gebäude und Module legen |
 | 6b | [Kaimauern](kaimauern.md) | Mauer statt Strand in Zonen der Weltkarte, aus eigenen Modulen |
 | 6b | [Eigene Gebäude aus Blender](eigene-gebaeude.md) | Eigene Wände, Fenster und Dächer werden zu Häusern in den Orten |
 | 6c | [Echte Häuser](echte-haeuser.md) | Bekannte Gebäude in Hamburg stehen echt, jedes Haus ist durch ein eigenes Modell ersetzbar |
