@@ -585,7 +585,7 @@ private:
 		Plan.Built.push_back(House);
 	}
 
-	/** Gables without a neighbour get a roof that reaches beyond the wall. */
+	/** A house with a free gable gets a roof that reaches beyond the wall, at both gables: they are always alike. */
 	void OpenGables()
 	{
 		// Nobody builds houses wider than this
@@ -596,26 +596,55 @@ private:
 		{
 			Near[Cell(Plan.Built[Index].X, Plan.Built[Index].Y)].push_back(Index);
 		}
-		for (const FGable& Gable : Gables)
+		enum class ESide { Free, Low, Joined };
+		const auto LookAt = [&](const FGable& Gable)
 		{
 			const FTownHouse& House = Plan.Built[Gable.House];
 			const double C = std::cos(House.Yaw), S = std::sin(House.Yaw);
-			bool bFree = true;
-			for (int Look = 0; Look < 10 && bFree; ++Look)
+			ESide Side = ESide::Free;
+			for (int Look = 0; Look < 18; ++Look)
 			{
 				// Twice the usual overhang, along the whole gable
-				const double LX = House.HalfX * (Look % 5 - 2) * 0.5, LY = Gable.Side * (House.HalfY + (Look < 5 ? 60.0 : 180.0));
+				const double Across = (Look % 9 - 4) * 0.25, LX = House.HalfX * Across, LY = Gable.Side * (House.HalfY + (Look < 9 ? 60.0 : 180.0));
 				const double X = House.X + LX * C - LY * S, Y = House.Y + LX * S + LY * C;
-				for (int Beside = 0; Beside < 9 && bFree; ++Beside)
+				for (int Beside = 0; Beside < 9; ++Beside)
 				{
 					const auto Found = Near.find(Cell(X + (Beside % 3 - 1) * Size, Y + (Beside / 3 - 1) * Size));
-					bFree = Found == Near.end() || std::none_of(Found->second.begin(), Found->second.end(), [&](size_t Other) { return Other != Gable.House && Plan.Built[Other].Contains(X, Y); });
+					if (Found == Near.end())
+					{
+						continue;
+					}
+					for (const size_t Index : Found->second)
+					{
+						const FTownHouse& Other = Plan.Built[Index];
+						if (Index != Gable.House && Other.Contains(X, Y))
+						{
+							const double OtherAcross = ((X - Other.X) * std::cos(Other.Yaw) + (Y - Other.Y) * std::sin(Other.Yaw)) / Other.HalfX;
+							if (!IsRoofAbove(House.Z + House.Eaves, House.Height - House.Eaves, 1.0 - std::fabs(Across), Other.Z + Other.Eaves, Other.Height - Other.Eaves, 1.0 - std::fabs(OtherAcross)))
+							{
+								return ESide::Joined;
+							}
+							Side = ESide::Low;
+						}
+					}
 				}
 			}
-			if (bFree)
+			return Side;
+		};
+		std::vector<ESide> Sides;
+		std::vector<bool> bOpen(Plan.Built.size(), false);
+		for (const FGable& Gable : Gables)
+		{
+			Sides.push_back(LookAt(Gable));
+			bOpen[Gable.House] = bOpen[Gable.House] || Sides.back() == ESide::Free;
+		}
+		for (size_t Index = 0; Index < Gables.size(); ++Index)
+		{
+			const FGable& Gable = Gables[Index];
+			if (bOpen[Gable.House])
 			{
 				Plan.Parts[Gable.Part].Name = NameIndex(Gable.Open);
-				Plan.Parts[Gable.Part].ScaleY = Gable.Stretch;
+				Plan.Parts[Gable.Part].ScaleY = Sides[Index] == ESide::Joined ? TightVerge : Gable.Stretch;
 			}
 		}
 		Gables.clear();

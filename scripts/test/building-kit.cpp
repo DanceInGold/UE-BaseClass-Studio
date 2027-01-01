@@ -88,6 +88,8 @@ static void PrintHouses()
 			std::printf("house %s %d %d %d\n", Kit.Name.c_str(), House.Wide, House.Deep, House.Floors);
 			House.bFreeRight = Seed % 2 == 0;
 			House.bFreeLeft = Seed % 3 == 0;
+			House.bLowRight = Seed % 5 == 0;
+			House.bLowLeft = Seed % 7 == 0;
 			std::vector<FHousePiece> Pieces = LayoutHouse(House);
 			FHousePiece Top;
 			if (LayoutTop(House, Top))
@@ -99,7 +101,7 @@ static void PrintHouses()
 				const std::string Module = PickModule(Kit, Piece.Slot, Piece.Pick);
 				if (!Module.empty())
 				{
-					std::printf("%s %.3f %.3f %.3f %d %.2f\n", Module.c_str(), Piece.X + 0.0, Piece.Y + 0.0, Piece.Z, Piece.Turn, StretchOf(Kit, Piece.Slot));
+					std::printf("%s %.3f %.3f %.3f %d %.2f\n", Module.c_str(), Piece.X + 0.0, Piece.Y + 0.0, Piece.Z, Piece.Turn, StretchOf(Kit, Piece.Slot, Piece.bTight));
 				}
 			}
 		}
@@ -221,11 +223,34 @@ static void CheckTowns()
 	const FTownPlan Open = FTownPlanner(Other, Ground).Build();
 	Check(Open.Parts.size() == Full.Parts.size(), "eigene Giebel und Geschosse ändern nichts an der Zahl der Teile", static_cast<double>(Open.Parts.size()));
 	Check(CountKit(Open, "RoofEndOpen") > 20 && CountKit(Open, "GroundWall") > 20 && CountKit(Open, "TopWall") > 20, "eigene Giebel und Geschosse", CountKit(Open, "RoofEndOpen"));
+	int Tight = 0;
 	for (const FPart& Part : Open.Parts)
 	{
 		const bool bOpen = Open.Names[static_cast<size_t>(Part.Name)].find("RoofEndOpen") != std::string::npos;
-		Check(Part.ScaleY == (bOpen ? 1.5 : 1.0), "nur der Überstand wird gestreckt", Part.ScaleY);
+		Check(Part.ScaleY == 1.0 ? !bOpen : bOpen && (Part.ScaleY == 1.5 || Part.ScaleY == TightVerge), "nur der Überstand wird gestreckt", Part.ScaleY);
+		Tight += Part.ScaleY == TightVerge ? 1 : 0;
 	}
+	Check(Tight > 5, "am Nachbarhaus bleibt nur ein schmaler Überstand", Tight);
+	// Beide Giebel eines Hauses sind gleich, auch wenn nur eine Seite frei ist
+	int Different = 0;
+	for (const FTownPlan* Plan : { &Plain, &Open })
+	{
+		for (const FTownHouse& House : Plan->Built)
+		{
+			int Ends = 0, OpenEnds = 0;
+			for (size_t Index = House.First; Index < House.Last; ++Index)
+			{
+				const std::string& Name = Plan->Names[static_cast<size_t>(Plan->Parts[Index].Name)];
+				Ends += Name.find("RoofEnd") != std::string::npos ? 1 : 0;
+				OpenEnds += Name.find("RoofEndOpen") != std::string::npos ? 1 : 0;
+			}
+			Different += OpenEnds != 0 && OpenEnds != Ends ? 1 : 0;
+		}
+	}
+	Check(Different == 0, "beide Giebel eines Hauses sind gleich", Different);
+	// Ein Stockwerk höher reicht nur, wenn First und Treppengiebel des Nachbarn darunter bleiben
+	Check(IsRoofAbove(900.0, 220.0, 0.5, 600.0, 220.0, 0.5), "über ein gleich tiefes, niedrigeres Haus ragt das Dach");
+	Check(!IsRoofAbove(900.0, 220.0, 0.0, 600.0, 440.0, 1.0) && !IsRoofAbove(900.0, 220.0, 0.5, 900.0, 220.0, 0.5), "aber nicht in einen höheren First");
 
 	// Versetzte Reihen: immer in dieselbe Richtung, von rechts nach links und von links nach rechts dasselbe Bild
 	for (const double Step : { 0.0, 100.0, -100.0 })

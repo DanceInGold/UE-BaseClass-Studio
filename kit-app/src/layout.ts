@@ -52,6 +52,9 @@ export interface House {
   /** Kein Nachbar bei +Y und bei −Y: Dort darf das Dach über die Wand ragen. Fehlt: frei. */
   freeRight?: boolean;
   freeLeft?: boolean;
+  /** Der Nachbar dort hat ein niedrigeres Dach: Der Überstand passt darüber. */
+  lowRight?: boolean;
+  lowLeft?: boolean;
 }
 export interface Piece {
   slot: string;
@@ -61,6 +64,8 @@ export interface Piece {
   /** Vierteldrehungen. */
   turn: number;
   pick: number;
+  /** Giebel am Nachbarhaus: Das Dach endet vor dem nächsten. */
+  tight?: boolean;
 }
 export interface Part {
   module: string;
@@ -163,8 +168,13 @@ export function layoutHouse(house: House): Piece[] {
   }
   const size = clamp(house.deep, 2, 4);
   for (let i = 0; i < house.wide; i++) put(`Roof${size}`, 0, (i - (house.wide - 1) * 0.5) * house.width, top, 0);
-  put(`${house.freeRight === false ? 'RoofEnd' : 'RoofEndOpen'}${size}`, 0, w * 0.5, top, 0);
-  put(`${house.freeLeft === false ? 'RoofEnd' : 'RoofEndOpen'}${size}`, 0, -w * 0.5, top, 2);
+  // Beide Giebel eines Hauses sind gleich: Eine freie Seite genügt, damit das Dach über beide Wände ragt
+  const [right, left] = [house.freeRight !== false, house.freeLeft !== false];
+  const end = `${right || left ? 'RoofEndOpen' : 'RoofEnd'}${size}`;
+  put(end, 0, w * 0.5, top, 0);
+  out.at(-1)!.tight = (right || left) && !right && !house.lowRight;
+  put(end, 0, -w * 0.5, top, 2);
+  out.at(-1)!.tight = (right || left) && !left && !house.lowLeft;
   return out;
 }
 
@@ -183,8 +193,22 @@ export function pickModule(kit: KitRules, slot: string, pick: number): string | 
   return names.length ? names[Math.min(Math.trunc(pick * names.length), names.length - 1)]! : null;
 }
 
-/** Der Überstand an der freien Seite ist einstellbar, die Wand darunter bleibt, wo sie ist. */
-export const stretchOf = (kit: KitRules, slot: string) => (slot.startsWith('RoofEndOpen') && has(kit, slot) ? clamp(kit.verge, 0.25, 4) : 1);
+/** Geht das Dach über das des Nachbarn hinweg? `ahead`: So viele cm steht dessen Mitte weiter vorn. Wie OpenGables in TownPlanner.h. */
+export function isAbove(house: House, other: House, ahead: number): boolean {
+  const roof = (one: House, x: number, steep: number) => one.floors * one.height + one.deep * one.width * 0.37 * steep * (1 - Math.abs(x) / (one.deep * one.width * 0.5));
+  return [-4, -3, -2, -1, 0, 1, 2, 3, 4].every((look) => {
+    const x = look * house.deep * house.width * 0.125;
+    if (Math.abs(x - ahead) > other.deep * other.width * 0.5) return true;
+    // Manche Dächer sind steiler, und ein Treppengiebel steht 85 cm darüber
+    return [1, 1.55].every((steep) => roof(house, x, steep) - roof(other, x - ahead, steep) > 120);
+  });
+}
+
+/** Was vom Überstand am Nachbarhaus bleibt. In der Reihe sind 30 cm Platz, so treffen sich zwei Dächer gerade eben. */
+const TIGHT_VERGE = 0.2;
+
+/** Der Überstand ist einstellbar, die Wand darunter bleibt, wo sie ist. */
+export const stretchOf = (kit: KitRules, slot: string, tight = false) => (slot.startsWith('RoofEndOpen') && has(kit, slot) ? (tight ? TIGHT_VERGE : clamp(kit.verge, 0.25, 4)) : 1);
 
 /** Häuser einer geschlossenen Reihe stehen wie Treppenstufen: jedes weiter vorn als das davor, nie vor und zurück. */
 export class RowSteps {
@@ -207,9 +231,9 @@ export function buildHouse(kit: KitRules, house: House): Part[] {
   const pieces = layoutHouse(house);
   const top = layoutTop(house);
   if (top) pieces.push(top);
-  return pieces.flatMap(({ slot, x, y, z, turn, pick }) => {
+  return pieces.flatMap(({ slot, x, y, z, turn, pick, tight }) => {
     const module = pickModule(kit, slot, pick);
-    const along = stretchOf(kit, slot);
+    const along = stretchOf(kit, slot, tight);
     return module ? [{ module, x, y, z, yaw: turn * 90, ...(along !== 1 && { along }) }] : [];
   });
 }

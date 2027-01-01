@@ -81,7 +81,7 @@ Die eingebauten Teile bleiben erhalten: Mit *Anteil* 0 oder ohne das Asset unter
 | Hausecke | nein | Auf jeder Ecke und jedem Stockwerk |
 | Zweites Fenster, Laden | nein | Fehlen sie, steht dort das normale Fenster |
 | Wand, Fenster, Ecke im Erdgeschoss oder im obersten Geschoss | nein | Nur dort. Fehlen sie, stehen dort die normalen Module |
-| Giebel mit Überstand, 2, 3 oder 4 tief | nein | An Hausseiten ohne Nachbarn. Fehlt er, steht dort der normale Giebel |
+| Giebel mit Überstand, 2, 3 oder 4 tief | nein | An beiden Seiten, sobald eine davon frei ist. Fehlt er, steht dort der normale Giebel |
 | Dachaufbau | nein | Schornstein, auf 7 von 10 Häusern |
 
 Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.

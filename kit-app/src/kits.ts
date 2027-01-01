@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { backend, type Entry } from './backend.js';
 import { parseKit, parseModules, type KitText, type OwnHouseText } from './kitFile.js';
-import { buildHouse, depths, hash01, pickKit, RowSteps, sizeHouse, type House, type Part } from './layout.js';
+import { isAbove, buildHouse, depths, hash01, pickKit, RowSteps, sizeHouse, type House, type Part } from './layout.js';
 import { buildStructures, EXTRA } from './structure.js';
 import { slotOf } from './rules.js';
 import { materialStage, onPainted, paintedFor, wornBy } from './painted.js';
@@ -65,10 +65,16 @@ export function streetParts(kit: KitText, region: string, kind: string, count: n
     }
     const house = sizeHouse(kit, random[1]!, random[2]!, 1 + Math.trunc(random[3]! * 4), kind === 'Shop', Math.trunc(random[4]! * 1000));
     const half = house.wide * house.width * 0.5;
-    // Wand an Wand mit dem Haus davor: kein Überstand dazwischen
+    // Wand an Wand mit dem Haus davor: Nur das höhere Dach ragt dort über die Wand
     house.freeLeft = !joined;
-    if (joined) row.at(-1)!.house.freeRight = false;
-    row.push({ house, x: 1200 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined), y: along + half });
+    const x = 1200 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined);
+    if (joined) {
+      const last = row.at(-1)!;
+      last.house.freeRight = false;
+      last.house.lowRight = isAbove(last.house, house, x - last.x);
+      house.lowLeft = isAbove(house, last.house, last.x - x);
+    }
+    row.push({ house, x, y: along + half });
     joined = random[5]! <= 0.6;
     along += half * 2 + 30 + (joined ? 0 : random[5]! * 600);
   }

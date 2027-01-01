@@ -123,5 +123,5 @@ function PlainColor({ label, onColor }: { label: string; onColor: (tint: string)
 export async function addOwnOverhangs(files: KitFiles): Promise<KitFiles & { done: string }> {
   const builtin = (await listBuiltins()).filter((entry) => entry.kind === 'builtin' && parseKit(entry.text).modules.some((name) => name.startsWith('RoofEndOpen')));
   const { short, ...next } = addOverhangs(files, await Promise.all(builtin.map((entry) => builtinModules(entry.id))));
-  return { ...next, done: short.length ? `Die Giebel sind ergänzt. ${short.map(moduleLabel).join(', ')} ist zu flach zum Verlängern: Zieh das Dach in Blender über die Wand hinaus.` : 'An freien Seiten ragt das Dach jetzt über die Wand.' };
+  return { ...next, done: short.length ? `Die Giebel sind ergänzt. ${short.map(moduleLabel).join(', ')} ist zu flach zum Verlängern: Zieh das Dach in Blender über die Wand hinaus.` : 'An Häusern mit einer freien Seite ragt das Dach jetzt über die Wand.' };
 }

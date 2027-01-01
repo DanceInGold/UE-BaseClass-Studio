@@ -31,7 +31,7 @@ test.skipIf(!python)('baut dieselben Häuser wie Blender', () => {
   floors.modules = [...floors.modules, ...['WindowB', 'GroundWindow', 'GroundCorner', 'TopWall', 'TopWindowB', 'RoofEndOpen2', 'RoofEndOpen4'].map((slot) => `${slot}_A`)];
   for (const [name, one] of [['Giebel', kit(false)], ['Flach', kit(true)], ['Geschosse', floors]]) {
     for (let seed = 0; seed < 40; seed++) {
-      const house = { ...sizeHouse(one, hash01(seed, 0, 7), hash01(seed, 1, 7), 1 + (seed % 7), seed % 3 === 0, seed * 37), freeRight: seed % 2 === 0, freeLeft: seed % 3 === 0 };
+      const house = { ...sizeHouse(one, hash01(seed, 0, 7), hash01(seed, 1, 7), 1 + (seed % 7), seed % 3 === 0, seed * 37), freeRight: seed % 2 === 0, freeLeft: seed % 3 === 0, lowRight: seed % 5 === 0, lowLeft: seed % 7 === 0 };
       lines.push(`house ${name} ${house.wide} ${house.deep} ${house.floors}`);
       for (const part of buildHouse(one, house)) lines.push(`${part.module} ${part.x.toFixed(3)} ${part.y.toFixed(3)} ${part.z.toFixed(3)} ${part.yaw / 90} ${(part.along ?? 1).toFixed(2)}`);
     }
@@ -155,17 +155,25 @@ test('Giebel mit Überstand: eingebaute bekommen ihr Gegenstück, andere werden 
   expect(reach(longer, 'RoofEnd2_A')).toBe(reach(old, 'RoofEnd2_A'));
 });
 
-test('Straße: Überstand nur an freien Seiten, versetzte Häuser immer in dieselbe Richtung', () => {
+test('Straße: beide Giebel eines Hauses gleich, versetzte Häuser immer in dieselbe Richtung', () => {
   const { text } = readBuiltin('Nordic');
   const at = (step) => streetParts({ ...text, step, step_houses: 40 }, 'Nordic', 'Home', 24, 3).parts.filter((part) => part.module.startsWith('Door')).map((part) => part.x);
   const line = at(0);
   expect(new Set(line.map((x) => x.toFixed(2))).size).toBe(1);
   const moves = at(30).slice(1).map((x, index) => x - at(30)[index]);
   const ends = streetParts(text, 'Nordic', 'Home', 24, 3).parts.filter((part) => part.module.startsWith('RoofEnd'));
-  const joined = ends.filter((part) => !part.module.startsWith('RoofEndOpen')).length / 2;
+  const joined = moves.filter((move) => Math.abs(move - 30) < 0.01).length;
   expect(joined).toBeGreaterThan(8);
-  expect(moves.filter((move) => Math.abs(move - 30) < 0.01).length).toBe(joined);
-  expect(ends.length - joined * 2).toBe((24 - joined) * 2);
+  // Je Haus zwei Giebel hintereinander: immer dieselbe Art, und eine freie Seite genügt für den Überstand
+  const pairs = ends.filter((_, index) => index % 2 === 0).map((end, index) => [end, ends[index * 2 + 1]]);
+  expect(pairs.length).toBe(24);
+  for (const [right, left] of pairs) expect(right.module.startsWith('RoofEndOpen')).toBe(left.module.startsWith('RoofEndOpen'));
+  const open = pairs.filter(([right]) => right.module.startsWith('RoofEndOpen'));
+  expect(open.length).toBeGreaterThan(24 - joined);
+  // Am gleich hohen Nachbarhaus endet das Dach vor dem nächsten
+  const tight = open.flat().filter((part) => part.along === 0.2).length;
+  expect(tight).toBeGreaterThan(0);
+  expect(open.every((pair) => pair.some((part) => part.along !== 0.2))).toBe(true);
 });
 
 test('Namen wie in Blender, und keiner doppelt', () => {

@@ -1091,13 +1091,18 @@ private:
 			const double Along = (Index - (Count - 1) * 0.5) * Wide / Count;
 			PutModule(Work, RoofSlot(ESlot::Roof2, Best), MX + TX * Along, MY + TY * Along, Top, Yaw, Scale, Wide / (Count * Work.ModuleWidth), Scale, 900000 + Index);
 		}
-		for (const double Way : { 1.0, -1.0 })
+		const ESlot Open = RoofSlot(ESlot::RoofEndOpen2, Best);
+		const auto IsFree = [&](double Way)
 		{
 			const double X = MX + Way * TX * Wide * 0.5, Y = MY + Way * TY * Wide * 0.5;
-			// No overhang into the house next door
-			const ESlot Open = RoofSlot(ESlot::RoofEndOpen2, Best);
-			const bool bFree = Work.Kit->Has(Open) && IsOuterGable(Work, X, Y) && !IsInOther(Work, X + Way * TX * 120.0, Y + Way * TY * 120.0);
-			PutModule(Work, bFree ? Open : RoofSlot(ESlot::RoofEnd2, Best), X, Y, Top, Way > 0.0 ? Yaw : Yaw + Pi, Scale, Scale * (bFree ? StretchOf(*Work.Kit, Open) : 1.0), Scale, Way > 0.0 ? 910000 : 910001);
+			return Work.Kit->Has(Open) && IsOuterGable(Work, X, Y) && !IsInOther(Work, X + Way * TX * 120.0, Y + Way * TY * 120.0);
+		};
+		// Both gables are alike, but no overhang into the house next door
+		const bool bFree[] = { IsFree(1.0), IsFree(-1.0) };
+		const ESlot End = bFree[0] || bFree[1] ? Open : RoofSlot(ESlot::RoofEnd2, Best);
+		for (const double Way : { 1.0, -1.0 })
+		{
+			PutModule(Work, End, MX + Way * TX * Wide * 0.5, MY + Way * TY * Wide * 0.5, Top, Way > 0.0 ? Yaw : Yaw + Pi, Scale, Scale * StretchOf(*Work.Kit, End, !bFree[Way > 0.0 ? 0 : 1]), Scale, Way > 0.0 ? 910000 : 910001);
 		}
 		return true;
 	}

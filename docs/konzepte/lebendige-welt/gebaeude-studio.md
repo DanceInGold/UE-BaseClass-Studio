@@ -69,7 +69,7 @@ Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen B
 
 | Was | Wo rechts in der App | Was passiert |
 |---|---|---|
-| Dach ragt über die Wand | *Bausatz › Dachüberstand* | Wirkt an Seiten ohne Nachbarn. Fehlt der Regler, zuerst **Giebel mit Überstand ergänzen** |
+| Dach ragt über die Wand | *Bausatz › Dachüberstand* | Wirkt, sobald eine Hausseite frei ist. Beide Giebel sehen dann gleich aus, am Nachbarhaus endet das Dach davor oder ragt über das niedrigere. Fehlt der Regler, zuerst **Giebel mit Überstand ergänzen** |
 | Reihenhäuser versetzt | *Bausatz › Versatz in der Reihe* | Jedes Haus steht so weit vor dem links daneben, mit Minus dahinter. Nach *Häuser je Treppe* fängt es von vorn an |
 | Eigenes Erdgeschoss oder oberstes Geschoss | *Geschosse › … eigens gestalten* | Das Geschoss bekommt eigene Wände, Fenster und Ecken als Kopie. Danach gilt *Material* oder *Neue Farbe* für das ganze Geschoss |
 | Modul löschen | Modul anklicken, **Modul löschen** | Die App sagt vorher, was dann dort steht. Auch Blender nimmt es beim nächsten Mal weg |
@@ -151,7 +151,7 @@ Bausätze, die schon in `BuildingKits` liegen, erscheinen von allein in der App.
 |---|---|
 | Blender wird nicht gefunden | Oben rechts auf den Projektnamen, dort den Pfad zu Blender eintragen |
 | Blender ist offen, aber es öffnet sich ein zweites | Nur ein Blender, das die App gestartet hat, nimmt den Auftrag an. Das andere kann offen bleiben |
-| Kein Überstand zu sehen | In einer geschlossenen Reihe schließt der gewöhnliche Giebel das Dach. Unter *Ein Haus* sind beide Seiten frei |
+| Kein Überstand zu sehen | Ein Haus mit Nachbarn auf beiden Seiten behält den gewöhnlichen Giebel. Unter *Ein Haus* sind beide Seiten frei |
 | „An Unreal übergeben“ ist grau | Darunter steht unter *Bausatz*, was fehlt |
 | Nach der Übergabe ändert sich nichts | Play beenden, dann liest der Editor ein. Mehr unter [Eigene Gebäude](eigene-gebaeude.md#wenn-etwas-nicht-klappt) |
 

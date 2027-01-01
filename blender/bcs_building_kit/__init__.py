@@ -52,7 +52,7 @@ class BcsKitSettings(bpy.types.PropertyGroup):
     floors_max: IntProperty(name='bis', default=4, min=1, max=40, update=_changed)
     regions: EnumProperty(name='Regionen', description='Hier baut das Spiel mit diesem Bausatz. Keine gewählt: überall. Umschalt-Klick wählt mehrere', items=_items(layout.RULES['regions']), options={'ENUM_FLAG'}, update=_changed)
     kinds: EnumProperty(name='Gebäudearten', description='Keine gewählt: alle. Umschalt-Klick wählt mehrere', items=_items(layout.RULES['kinds']), options={'ENUM_FLAG'}, update=_changed)
-    verge: FloatProperty(name='Dachüberstand', description='So breit wie gebaut ist 1. Gilt für „Giebel mit Überstand“ an Seiten ohne Nachbarn', default=1.0, min=0.25, max=4.0, update=_changed)
+    verge: FloatProperty(name='Dachüberstand', description='So breit wie gebaut ist 1. Gilt für „Giebel mit Überstand“, an gleich hohen Nachbarn bleibt er schmal', default=1.0, min=0.25, max=4.0, update=_changed)
     step: FloatProperty(name='Versatz', description='In einer geschlossenen Reihe steht jedes Haus so viel weiter vorn als das links daneben, mit Minus weiter hinten', default=0.0, min=-3.0, max=3.0, unit='LENGTH', update=_changed)
     step_houses: IntProperty(name='Häuser je Treppe', description='Danach fängt der Versatz wieder von vorn an', default=5, min=2, max=40, update=_changed)
     towns: StringProperty(name='Nur in', description='Namen von Orten mit Komma dazwischen, zum Beispiel Hamburg. Leer: in allen')

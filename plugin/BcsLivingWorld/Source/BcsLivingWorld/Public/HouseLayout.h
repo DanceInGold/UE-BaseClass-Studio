@@ -219,6 +219,9 @@ struct FHouseSpec
 	/** No neighbour at the side +Y and at -Y: the roof may reach beyond the wall there. */
 	bool bFreeRight = true;
 	bool bFreeLeft = true;
+	/** The neighbour there has a lower roof, so the overhang of this house fits above it. */
+	bool bLowRight = false;
+	bool bLowLeft = false;
 };
 
 /** A part in the space of the house: its front looks to +X, the middle of its ground is 0. Yaw in quarter turns. */
@@ -231,6 +234,8 @@ struct FHousePiece
 	int Turn = 0;
 	/** 0 to 1, picks one of several modules for the slot. */
 	double Pick = 0.0;
+	/** A gable against a neighbour: its roof ends before the one next door. */
+	bool bTight = false;
 };
 
 /** All parts but the one on the roof. */
@@ -242,7 +247,7 @@ inline std::vector<FHousePiece> LayoutHouse(const FHouseSpec& In)
 	const double W = In.Wide * In.Width, D = In.Deep * In.Width;
 	const auto Put = [&Out, &In](ESlot Slot, double X, double Y, double Z, int Turn)
 	{
-		Out.push_back({ Slot, X, Y, Z, Turn, Hash01(static_cast<int64_t>(Out.size()), In.Seed, 23) });
+		Out.push_back({ Slot, X, Y, Z, Turn, Hash01(static_cast<int64_t>(Out.size()), In.Seed, 23), false });
 	};
 	for (int Floor = 0; Floor < In.Floors; ++Floor)
 	{
@@ -294,8 +299,12 @@ inline std::vector<FHousePiece> LayoutHouse(const FHouseSpec& In)
 	{
 		Put(RoofSlot(ESlot::Roof2, In.Deep), 0.0, (I - (In.Wide - 1) * 0.5) * In.Width, Top, 0);
 	}
-	Put(RoofSlot(In.bFreeRight ? ESlot::RoofEndOpen2 : ESlot::RoofEnd2, In.Deep), 0.0, W * 0.5, Top, 0);
-	Put(RoofSlot(In.bFreeLeft ? ESlot::RoofEndOpen2 : ESlot::RoofEnd2, In.Deep), 0.0, -W * 0.5, Top, 2);
+	// Both gables of a house are alike, one free side is enough for the roof to reach beyond both walls
+	const bool bOpen = In.bFreeRight || In.bFreeLeft;
+	Put(RoofSlot(bOpen ? ESlot::RoofEndOpen2 : ESlot::RoofEnd2, In.Deep), 0.0, W * 0.5, Top, 0);
+	Out.back().bTight = bOpen && !In.bFreeRight && !In.bLowRight;
+	Put(RoofSlot(bOpen ? ESlot::RoofEndOpen2 : ESlot::RoofEnd2, In.Deep), 0.0, -W * 0.5, Top, 2);
+	Out.back().bTight = bOpen && !In.bFreeLeft && !In.bLowLeft;
 	return Out;
 }
 
@@ -303,7 +312,7 @@ inline std::vector<FHousePiece> LayoutHouse(const FHouseSpec& In)
 inline bool LayoutTop(const FHouseSpec& In, FHousePiece& Out)
 {
 	const double Room = std::max(In.Wide * In.Width - 260.0, 0.0);
-	Out = { ESlot::Top, 40.0, (Hash01(2, In.Seed, 29) - 0.5) * Room, In.Floors * In.Height, 0, Hash01(3, In.Seed, 29) };
+	Out = { ESlot::Top, 40.0, (Hash01(2, In.Seed, 29) - 0.5) * Room, In.Floors * In.Height, 0, Hash01(3, In.Seed, 29), false };
 	return Hash01(1, In.Seed, 29) < 0.7;
 }
 
@@ -325,10 +334,21 @@ inline std::string PickModule(const FKitRules& Kit, ESlot Slot, double Pick)
 	return List.empty() ? std::string() : List[std::min(static_cast<size_t>(Pick * static_cast<double>(List.size())), List.size() - 1)];
 }
 
-/** How far a module is stretched along the wall: the overhang at a free gable can be set, its wall stays where it is. */
-inline double StretchOf(const FKitRules& Kit, ESlot Slot)
+/** Does a roof pass above the one next door? At one place of both: height of the eaves, height of the ridge above them, 0 to 1 from the eaves to the ridge. */
+inline bool IsRoofAbove(double Eaves, double Rise, double Up, double OtherEaves, double OtherRise, double OtherUp)
 {
-	return Slot >= ESlot::RoofEndOpen2 && Slot <= ESlot::RoofEndOpen4 && Kit.Has(Slot) ? Limit(Kit.Verge, 0.25, 4.0) : 1.0;
+	// The roofs of some styles are this much steeper than the planner thinks. Stepped gables stand 85 cm above their roof
+	const auto Above = [&](double Steep) { return Eaves + Rise * Steep * Up - OtherEaves - OtherRise * Steep * OtherUp; };
+	return std::min(Above(1.0), Above(1.55)) > 120.0;
+}
+
+/** What is left of the overhang against a neighbour. Houses of a row stand 30 cm apart, so two of these roofs just meet. */
+constexpr double TightVerge = 0.2;
+
+/** How far a module is stretched along the wall: the overhang at a gable can be set, its wall stays where it is. */
+inline double StretchOf(const FKitRules& Kit, ESlot Slot, bool bTight = false)
+{
+	return Slot >= ESlot::RoofEndOpen2 && Slot <= ESlot::RoofEndOpen4 && Kit.Has(Slot) ? (bTight ? TightVerge : Limit(Kit.Verge, 0.25, 4.0)) : 1.0;
 }
 
 /** Houses of a closed row that stand like stairs: each one further ahead than the one before, never back and forth. */

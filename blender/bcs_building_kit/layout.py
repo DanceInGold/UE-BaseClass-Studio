@@ -63,10 +63,12 @@ class Kit(object):
 
 
 class House(object):
-    def __init__(self, width=300.0, height=300.0, flat=False, wide=3, deep=2, floors=2, shop=False, seed=0, free_right=True, free_left=True):
+    def __init__(self, width=300.0, height=300.0, flat=False, wide=3, deep=2, floors=2, shop=False, seed=0, free_right=True, free_left=True, low_right=False, low_left=False):
         self.width, self.height, self.flat, self.wide, self.deep, self.floors, self.shop, self.seed = width, height, flat, wide, deep, floors, shop, seed
         # No neighbour at +Y and at -Y: the roof may reach beyond the wall there
         self.free_right, self.free_left = free_right, free_left
+        # The neighbour there has a lower roof, so the overhang of this house fits above it
+        self.low_right, self.low_left = low_right, low_left
 
 
 def _between(low, high, random):
@@ -105,12 +107,12 @@ def floor_slot(slot, floor, floors):
 
 
 def layout_house(house):
-    """[(slot, x, y, z, quarter turns, pick)] without the part on the roof."""
+    """[(slot, x, y, z, quarter turns, pick, tight)] without the part on the roof. tight: a gable against a neighbour."""
     out = []
     w, d = house.wide * house.width, house.deep * house.width
 
-    def put(slot, x, y, z, turn):
-        out.append((slot, x, y, z, turn, hash01(len(out), house.seed, 23)))
+    def put(slot, x, y, z, turn, tight=False):
+        out.append((slot, x, y, z, turn, hash01(len(out), house.seed, 23), tight))
 
     for floor in range(house.floors):
         z = floor * house.height
@@ -141,8 +143,11 @@ def layout_house(house):
     size = min(max(house.deep, 2), 4)
     for i in range(house.wide):
         put('Roof%d' % size, 0.0, (i - (house.wide - 1) * 0.5) * house.width, top, 0)
-    put(('RoofEndOpen%d' if house.free_right else 'RoofEnd%d') % size, 0.0, w * 0.5, top, 0)
-    put(('RoofEndOpen%d' if house.free_left else 'RoofEnd%d') % size, 0.0, -w * 0.5, top, 2)
+    # Both gables of a house are alike, one free side is enough for the roof to reach beyond both walls
+    free = house.free_right or house.free_left
+    end = ('RoofEndOpen%d' if free else 'RoofEnd%d') % size
+    put(end, 0.0, w * 0.5, top, 0, free and not house.free_right and not house.low_right)
+    put(end, 0.0, -w * 0.5, top, 2, free and not house.free_left and not house.low_left)
     return out
 
 
@@ -151,7 +156,7 @@ def layout_top(house):
     if hash01(1, house.seed, 29) >= 0.7:
         return None
     room = max(house.wide * house.width - 260.0, 0.0)
-    return ('Top', 40.0, (hash01(2, house.seed, 29) - 0.5) * room, house.floors * house.height, 0, hash01(3, house.seed, 29))
+    return ('Top', 40.0, (hash01(2, house.seed, 29) - 0.5) * room, house.floors * house.height, 0, hash01(3, house.seed, 29), False)
 
 
 def pick_module(kit, slot, pick):
@@ -162,9 +167,27 @@ def pick_module(kit, slot, pick):
     return names[min(int(pick * len(names)), len(names) - 1)] if names else None
 
 
-def stretch_of(kit, slot):
-    """How far a module is stretched along the wall: the overhang at a free gable can be set, its wall stays where it is."""
-    return min(max(kit.verge, 0.25), 4.0) if slot.startswith('RoofEndOpen') and kit.has(slot) else 1.0
+def is_above(house, other, ahead):
+    """Does the roof pass above the one next door? ahead: how far the middle of that one stands further to the front. Like OpenGables in TownPlanner.h."""
+    def roof(one, x, steep):
+        deep = one.deep * one.width
+        return one.floors * one.height + deep * 0.37 * steep * (1.0 - abs(x) / (deep * 0.5))
+
+    for look in range(-4, 5):
+        x = look * house.deep * house.width * 0.125
+        # Some roofs are steeper, and stepped gables stand 85 cm above theirs
+        if abs(x - ahead) <= other.deep * other.width * 0.5 and min(roof(house, x, steep) - roof(other, x - ahead, steep) for steep in (1.0, 1.55)) <= 120.0:
+            return False
+    return True
+
+
+# What is left of the overhang against a neighbour. Houses of a row stand 30 cm apart, so two of these roofs just meet
+TIGHT_VERGE = 0.2
+
+
+def stretch_of(kit, slot, tight=False):
+    """How far a module is stretched along the wall: the overhang at a gable can be set, its wall stays where it is."""
+    return (TIGHT_VERGE if tight else min(max(kit.verge, 0.25), 4.0)) if slot.startswith('RoofEndOpen') and kit.has(slot) else 1.0
 
 
 class RowSteps(object):
@@ -191,7 +214,7 @@ def build(kit, house):
     top = layout_top(house)
     if top:
         pieces.append(top)
-    found = [(pick_module(kit, slot, pick), x, y, z, turn, stretch_of(kit, slot)) for slot, x, y, z, turn, pick in pieces]
+    found = [(pick_module(kit, slot, pick), x, y, z, turn, stretch_of(kit, slot, tight)) for slot, x, y, z, turn, pick, tight in pieces]
     return [piece for piece in found if piece[0]]
 
 
