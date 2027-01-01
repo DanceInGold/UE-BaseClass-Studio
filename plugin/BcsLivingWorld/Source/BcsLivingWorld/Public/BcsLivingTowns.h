@@ -351,6 +351,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Wassertiefe im Hafen", ToolTip="So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist.\n\nÄndert sich mit: Meeresboden vor dem Kai und in der Zufahrt\nBleibt gleich: Land, Kai und Häuser; Meeresboden überall sonst", ClampMin="0", ClampMax="25", UIMin="0", UIMax="25"))
 	double HarbourDepth = 12.0;
 
+	/** In m. In a stepped row every house stands this much further ahead than the one on its left. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Versatz der Reihenhäuser", ToolTip="So weit steht in einer versetzten Reihe jedes Haus vor dem links daneben, immer in dieselbe Richtung wie bei einer Treppe. Nach fünf Häusern beginnt die Reihe neu. Unter 0 geht es andersherum, 0 stellt alle in eine Linie. Eigene Bausätze bringen ihren Versatz selbst mit.\n\nÄndert sich mit: Lage der Häuser in geschlossenen Reihen\nBleibt gleich: Freistehende Häuser; Straßenblöcke großer Städte", ClampMin="-3", ClampMax="3", UIMin="-3", UIMax="3"))
+	double RowStep = 1.0;
+
+	/** How many of the closed rows are stepped. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Anteil versetzter Reihen", ToolTip="Wie viele der geschlossenen Reihen versetzt stehen. Die anderen stehen in einer Linie.\n\nÄndert sich mit: Zahl der versetzten Reihen\nBleibt gleich: Wie weit ein Haus vorsteht; Eigene Bausätze", ClampMin="0", ClampMax="1", UIMin="0", UIMax="1"))
+	double RowStepShare = 0.35;
+
 	/** Streets and blocks in places with 100,000 people and more. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Towns|Details", meta=(DisplayName="Große Städte mit Straßen", ToolTip="Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer.\n\nÄndert sich mit: Häuser und Straßen in großen Städten; Leistung in der Nähe großer Städte\nBleibt gleich: Kleine Orte und Dörfer; Hafen, Kai und Boote"))
 	bool bCityBlocks = true;
@@ -541,6 +549,7 @@ private:
 	double NextTowns = 0.0;
 	/** The values the towns were built with. */
 	FVector SeenValues = FVector::ZeroVector;
+	FVector2D SeenRows = FVector2D::ZeroVector;
 	double RebuildAt = 0.0;
 
 	// Taken from the living world before every step

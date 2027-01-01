@@ -298,6 +298,27 @@ fn save_kit(project: &str, id: &str, text: &str) -> Result<(), String> {
     write_whole(&file, serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?.as_bytes())
 }
 
+/// Einstellungen und Module zusammen, wenn die App Module löscht oder verdoppelt. Der alte Stand kommt vorher in den Papierkorb.
+fn save_modules(project: &str, id: &str, text: &str, modules: &[u8]) -> Result<(), String> {
+    let mut json: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    if kind(id).0 != "kit" || !json["modules"].is_array() || !modules.starts_with(b"BCSLW001") {
+        return Err("Kein Bausatz.".into());
+    }
+    if json["paint"].as_array().is_some_and(|all| all.is_empty()) {
+        json.as_object_mut().unwrap().remove("paint");
+    }
+    let dir = own(project, id)?;
+    copy_kit(&dir, &trash(project, id, LIBRARY), marker(id), None)?;
+    write_whole(&dir.join("modules.bin"), modules)?;
+    write_whole(&dir.join(marker(id)), serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?.as_bytes())
+}
+
+/// Ein neuer Platz im Papierkorb der Bibliothek.
+fn trash(project: &str, id: &str, place: &str) -> PathBuf {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    Path::new(project).join(LIBRARY).join(TRASH).join(format!("{}-{}-{}", id.replace('/', "_"), place, now))
+}
+
 /// Übergibt die Materialien, die sich seit dem letzten Mal geändert haben.
 fn send_materials(project: &str, text: &Value) -> Result<(), String> {
     let known = Known::default();
@@ -322,11 +343,10 @@ fn to_unreal(project: &str, id: &str) -> Result<(), String> {
 /// Aus Unreal kommt ein Bausatz nur mit weg, damit er nicht gleich wieder erscheint. Das Asset im Projekt bleibt.
 fn remove(project: &str, id: &str) -> Result<(), String> {
     find(project, id)?;
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
     for place in [LIBRARY, UNREAL] {
         let dir = folder(project, place, id)?;
         if dir.is_dir() {
-            let to = Path::new(project).join(LIBRARY).join(TRASH).join(format!("{}-{}-{}", id.replace('/', "_"), place, now));
+            let to = trash(project, id, place);
             std::fs::create_dir_all(to.parent().unwrap()).map_err(problem(&to))?;
             std::fs::rename(&dir, &to).map_err(problem(&dir))?;
         }
@@ -463,6 +483,21 @@ pub fn material_texture(request: tauri::ipc::Request<'_>) -> Result<(), String> 
     save_texture(&given("bcs-project"), &given("bcs-id"), &given("bcs-name"), data)
 }
 
+/// Auch die Module kommen roh: vier Bytes Länge, kit.json, modules.bin.
+#[tauri::command(async)]
+pub fn library_save_modules(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else { return Err("Die Module fehlen.".into()) };
+    let given = |name: &str| request.headers().get(name).and_then(|value| value.to_str().ok()).map(unescape).unwrap_or_default();
+    let (text, modules) = text_and_modules(data).ok_or("Die Module fehlen.")?;
+    save_modules(&given("bcs-project"), &given("bcs-id"), text, modules)
+}
+
+fn text_and_modules(data: &[u8]) -> Option<(&str, &[u8])> {
+    let length = u32::from_le_bytes(data.get(..4)?.try_into().ok()?) as usize;
+    let end = length.checked_add(4)?;
+    Some((std::str::from_utf8(data.get(4..end)?).ok()?, data.get(end..)?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -520,6 +555,27 @@ mod tests {
         remove(&p, "Speicher").unwrap();
         assert_eq!(only(&p).id, "Speicher_2");
         assert_eq!(std::fs::read_dir(Path::new(&p).join(LIBRARY).join(TRASH)).unwrap().count(), 1);
+        std::fs::remove_dir_all(&p).unwrap();
+    }
+
+    #[test]
+    fn module_loeschen_behaelt_den_alten_stand() {
+        let p = project("module");
+        put(&p, UNREAL, "Speicher", 1.0, b"BCSLW001alt");
+        let text = "{\"name\":\"Speicher\",\"modules\":[],\"paint\":[]}";
+        let body = [&(text.len() as u32).to_le_bytes()[..], text.as_bytes(), b"BCSLW001neu"].concat();
+        let (read, modules) = text_and_modules(&body).unwrap();
+        assert_eq!((read, modules), (text, &b"BCSLW001neu"[..]));
+        assert!(text_and_modules(&body[..3]).is_none() && text_and_modules(&[255, 255, 255, 255, 1]).is_none());
+        save_modules(&p, "Speicher", read, modules).unwrap();
+        let entry = only(&p);
+        assert!(entry.unreal == "different" && !entry.text.contains("Wall_A") && !entry.text.contains("paint"), "{}", entry.text);
+        assert_eq!(std::fs::read(folder(&p, LIBRARY, "Speicher").unwrap().join("modules.bin")).unwrap(), b"BCSLW001neu");
+        assert!(folder(&p, LIBRARY, "Speicher").unwrap().join("textures/Putz.png").is_file());
+        let old = std::fs::read_dir(Path::new(&p).join(LIBRARY).join(TRASH)).unwrap().next().unwrap().unwrap().path();
+        assert_eq!(std::fs::read(old.join("modules.bin")).unwrap(), b"BCSLW001alt");
+        assert!(std::fs::read_to_string(old.join("kit.json")).unwrap().contains("Wall_A"));
+        assert!(save_modules(&p, "Speicher", "{}", modules).is_err() && save_modules(&p, "Speicher", text, b"x").is_err() && save_modules(&p, "Houses/HH_1", text, modules).is_err());
         std::fs::remove_dir_all(&p).unwrap();
     }
 

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { backend, type Entry } from './backend.js';
 import { parseKit, parseModules, type KitText, type OwnHouseText } from './kitFile.js';
-import { buildHouse, depths, hash01, pickKit, sizeHouse, type House, type Part } from './layout.js';
+import { buildHouse, depths, hash01, pickKit, RowSteps, sizeHouse, type House, type Part } from './layout.js';
 import { buildStructures, EXTRA } from './structure.js';
 import { slotOf } from './rules.js';
 import { materialStage, onPainted, paintedFor, wornBy } from './painted.js';
@@ -53,23 +53,27 @@ export const houseParts = (kit: KitText, house: House): PlacedPart[] =>
 
 /** Eine Straße mit diesem Bausatz, wie in Blender. Lücken sind Plätze, an denen das Spiel andere Häuser baut. */
 export function streetParts(kit: KitText, region: string, kind: string, count: number, seed: number): { parts: PlacedPart[]; houses: number } {
-  const parts: PlacedPart[] = [];
-  let [along, houses] = [0, 0];
+  const row: { house: House; x: number; y: number }[] = [];
+  const steps = new RowSteps();
+  let [along, joined] = [0, false];
   for (let index = 0; index < count; index++) {
     const random = Array.from({ length: 6 }, (_, number) => hash01(index, number, seed + 77));
     if (pickKit([kit], region, kind, random[0]!) < 0) {
       along += 1000;
+      joined = false;
       continue;
     }
     const house = sizeHouse(kit, random[1]!, random[2]!, 1 + Math.trunc(random[3]! * 4), kind === 'Shop', Math.trunc(random[4]! * 1000));
     const half = house.wide * house.width * 0.5;
-    const back = 1200 - house.deep * house.width * 0.5;
-    const middle = along + half;
-    parts.push(...houseParts(kit, house).map((part) => ({ ...part, x: part.x + back, y: part.y + middle })));
-    along += half * 2 + 30 + (random[5]! > 0.6 ? random[5]! * 600 : 0);
-    houses++;
+    // Wand an Wand mit dem Haus davor: kein Überstand dazwischen
+    house.freeLeft = !joined;
+    if (joined) row.at(-1)!.house.freeRight = false;
+    row.push({ house, x: 1200 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined), y: along + half });
+    joined = random[5]! <= 0.6;
+    along += half * 2 + 30 + (joined ? 0 : random[5]! * 600);
   }
-  return { parts: parts.map((part) => ({ ...part, y: part.y - along / 2 })), houses };
+  const parts = row.flatMap(({ house, x, y }) => houseParts(kit, house).map((part) => ({ ...part, x: part.x + x, y: part.y + y })));
+  return { parts: parts.map((part) => ({ ...part, y: part.y - along / 2 })), houses: row.length };
 }
 
 export const singlePart = (module: string): PlacedPart[] => [{ module, x: 0, y: 0, z: 0, yaw: 0, house: 0.1 }];

@@ -63,6 +63,21 @@ Das Blender-Plugin bringt die App mit und richtet es beim ersten Öffnen selbst 
 
 Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen Bausatz an.
 
+## Häuser ohne Blender verändern
+
+![Eigene Geschosse in eigener Farbe, Dach mit Überstand](bilder/studio-geschosse.jpg)
+
+| Was | Wo rechts in der App | Was passiert |
+|---|---|---|
+| Dach ragt über die Wand | *Bausatz › Dachüberstand* | Wirkt an Seiten ohne Nachbarn. Fehlt der Regler, zuerst **Giebel mit Überstand ergänzen** |
+| Reihenhäuser versetzt | *Bausatz › Versatz in der Reihe* | Jedes Haus steht so weit vor dem links daneben, mit Minus dahinter. Nach *Häuser je Treppe* fängt es von vorn an |
+| Eigenes Erdgeschoss oder oberstes Geschoss | *Geschosse › … eigens gestalten* | Das Geschoss bekommt eigene Wände, Fenster und Ecken als Kopie. Danach gilt *Material* oder *Neue Farbe* für das ganze Geschoss |
+| Modul löschen | Modul anklicken, **Modul löschen** | Die App sagt vorher, was dann dort steht. Auch Blender nimmt es beim nächsten Mal weg |
+
+![Eine versetzte Reihe](bilder/studio-versatz.jpg)
+
+Zählt ein Haus nur ein Stockwerk, gilt es als Erdgeschoss. Jeder alte Stand liegt danach in `BuildingLibrary/.trash`.
+
 ## Hafen und Bauwerke bearbeiten
 
 ![Der Hafen, wie das Spiel ihn aufstellt](bilder/studio-hafen.jpg)
@@ -136,7 +151,8 @@ Bausätze, die schon in `BuildingKits` liegen, erscheinen von allein in der App.
 |---|---|
 | Blender wird nicht gefunden | Oben rechts auf den Projektnamen, dort den Pfad zu Blender eintragen |
 | Blender ist offen, aber es öffnet sich ein zweites | Nur ein Blender, das die App gestartet hat, nimmt den Auftrag an. Das andere kann offen bleiben |
+| Kein Überstand zu sehen | In einer geschlossenen Reihe schließt der gewöhnliche Giebel das Dach. Unter *Ein Haus* sind beide Seiten frei |
 | „An Unreal übergeben“ ist grau | Darunter steht unter *Bausatz*, was fehlt |
 | Nach der Übergabe ändert sich nichts | Play beenden, dann liest der Editor ein. Mehr unter [Eigene Gebäude](eigene-gebaeude.md#wenn-etwas-nicht-klappt) |
 
-**Im Code:** `kit-app/` (Oberfläche `src/`, Hülle `src-tauri/`), `blender/bcs_building_kit/studio.py`, `scripts/kits.mjs`. Die Regeln für Häuser stehen in `rules.json`, `layout.py`, `layout.ts` und `HouseLayout.h`; `pnpm test` vergleicht alle. Welche Bauwerke es gibt, steht in `scripts/lib/builtin-kits.mjs`, die bekannten Gebäude liest `scripts/lib/known-houses.mjs`.
+**Im Code:** `kit-app/` (Oberfläche `src/`, Module ohne Blender `src/Modules.tsx`, Hülle `src-tauri/`), `blender/bcs_building_kit/studio.py`, `scripts/kits.mjs`. Die Regeln für Häuser stehen in `rules.json`, `layout.py`, `layout.ts` und `HouseLayout.h`; `pnpm test` vergleicht alle. Welche Bauwerke es gibt, steht in `scripts/lib/builtin-kits.mjs`, die bekannten Gebäude liest `scripts/lib/known-houses.mjs`.

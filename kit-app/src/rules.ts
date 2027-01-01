@@ -6,7 +6,12 @@ export interface Slot {
   group: string;
   text: string;
   needed?: boolean;
-  stand_in?: string;
+  /** Was einspringt, wenn der Bausatz nichts für diesen Platz hat. Das Beste zuerst. */
+  stand_in?: string[];
+  /** Gilt nur in diesem Geschoss. */
+  floor?: Floor;
+  /** Der gewöhnliche Platz, dessen Module zum Anfangen passen. */
+  like?: string;
   deep?: number;
   /** Fehlt bei Häusern. */
   type?: KitType;
@@ -16,6 +21,8 @@ export interface Slot {
   low?: number[];
   high?: number[];
 }
+/** Erdgeschoss und oberstes Geschoss dürfen eigene Module haben. */
+export type Floor = 'ground' | 'top';
 /** Was ein Bausatz baut. */
 export type KitType = 'house' | 'quay' | 'structure';
 export interface Choice {

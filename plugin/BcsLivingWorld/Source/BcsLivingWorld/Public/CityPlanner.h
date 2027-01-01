@@ -520,12 +520,16 @@ private:
 	void AddRows(FBlock& Block, int Wide, int Deep, bool bFlat)
 	{
 		const int Count = 3, Floors = std::max(2, UsualFloors(Block, false) - 1) + (bFlat ? 1 : 0);
+		double Shift = 0.0;
 		for (int Index = 0; Index < Count; ++Index)
 		{
 			FHouse House;
 			House.Turn = 1;
 			House.U = (Index - 1) * Wide / 3.0 * Module;
-			House.V = (Block.Random() - 0.5) * 600.0;
+			// Each one a step further than the one before, never back and forth
+			const double Step = Block.Random() - 0.5;
+			Shift = Index ? Shift : Step * 300.0;
+			House.V = (Index - 1) * Shift;
 			House.Wide = Deep - Block.Between(3, 8);
 			House.Deep = 4;
 			House.Floors = Floors;
@@ -582,7 +586,8 @@ private:
 					FBody Body;
 					Body.Left = -Parts * Size * 0.5 + Index * Size;
 					Body.Right = Body.Left + Size;
-					Body.Front = 2.0 + Index % 2;
+					// Like stairs, every part half a module further ahead
+					Body.Front = 2.0 + Index * 0.5;
 					Body.Back = Body.Front - 5.0;
 					Body.Eaves = std::max(2, Floors + 2 - Index) * PartSet(House.Set).Height;
 					Body.Shared = Index ? 8u : 0u;

@@ -52,6 +52,9 @@ class BcsKitSettings(bpy.types.PropertyGroup):
     floors_max: IntProperty(name='bis', default=4, min=1, max=40, update=_changed)
     regions: EnumProperty(name='Regionen', description='Hier baut das Spiel mit diesem Bausatz. Keine gewählt: überall. Umschalt-Klick wählt mehrere', items=_items(layout.RULES['regions']), options={'ENUM_FLAG'}, update=_changed)
     kinds: EnumProperty(name='Gebäudearten', description='Keine gewählt: alle. Umschalt-Klick wählt mehrere', items=_items(layout.RULES['kinds']), options={'ENUM_FLAG'}, update=_changed)
+    verge: FloatProperty(name='Dachüberstand', description='So breit wie gebaut ist 1. Gilt für „Giebel mit Überstand“ an Seiten ohne Nachbarn', default=1.0, min=0.25, max=4.0, update=_changed)
+    step: FloatProperty(name='Versatz', description='In einer geschlossenen Reihe steht jedes Haus so viel weiter vorn als das links daneben, mit Minus weiter hinten', default=0.0, min=-3.0, max=3.0, unit='LENGTH', update=_changed)
+    step_houses: IntProperty(name='Häuser je Treppe', description='Danach fängt der Versatz wieder von vorn an', default=5, min=2, max=40, update=_changed)
     towns: StringProperty(name='Nur in', description='Namen von Orten mit Komma dazwischen, zum Beispiel Hamburg. Leer: in allen')
 
 
@@ -591,6 +594,11 @@ class BCS_PT_kit(_Panel, bpy.types.Panel):
             row = column.row(align=True)
             row.prop(settings, name + '_min')
             row.prop(settings, name + '_max')
+        if not settings.flat:
+            column.prop(settings, 'verge')
+        row = column.row(align=True)
+        row.prop(settings, 'step')
+        row.prop(settings, 'step_houses')
 
 
 class BCS_PT_where(_Panel, bpy.types.Panel):
@@ -664,7 +672,7 @@ class BCS_PT_module(_Panel, bpy.types.Panel):
             if slot.get('type', 'house') != kit.type or roof and (kit.flat or not kit.deep[0] <= slot['deep'] <= kit.deep[1]) or slot['group'] in ('flat', 'edge') and not kit.flat:
                 continue
             count = len(kit.modules[slot['id']])
-            must = slot.get('needed') or roof or slot['id'] == 'Flat'
+            must = slot.get('needed') or roof and 'stand_in' not in slot or slot['id'] == 'Flat'
             box.label(text='{}: {}'.format(slot['label'], count or ('fehlt' if must else 'bleibt eingebaut' if slot['group'] == 'structure' and not slot.get('extra') else 'keins, geht auch ohne')), icon='CHECKMARK' if count else 'CANCEL' if must else 'DOT')
 
 

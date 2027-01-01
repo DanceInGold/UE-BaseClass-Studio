@@ -59,7 +59,7 @@ Immer nur ein Ort zur Zeit, darum ruckelt nichts. Das alte Dorf bleibt stehen, b
 |---|---|---|
 | 1 | **Hafen** | Nur bei Orten mit Hafen oder ab 9.000 Einwohnern. Gerader Kai vor flachem Land. Das Wasser davor wird [tief genug](#tiefes-wasser-am-kai) gemacht |
 | 2 | **Wahrzeichen** | Eins, ab 40.000 Einwohnern zwei, ab 400.000 drei |
-| 3 | **Häuserreihen** | Folgen der Küste. Je zwei Reihen Rücken an Rücken, dann eine Straße. Nur wo es trocken, frei und nicht zu steil ist |
+| 3 | **Häuserreihen** | Folgen der Küste. Je zwei Reihen Rücken an Rücken, dann eine Straße. In alten Ortskernen Wand an Wand, in einer Linie oder wie eine Treppe versetzt. Nur wo es trocken, frei und nicht zu steil ist |
 | 4 | **Hochhäuser** | Ab 700.000 Einwohnern in der Mitte, mehr als 80 m vom Ufer |
 | 5 | **Ufer** | Laternen, bis zu 5 Stege, Boote |
 
@@ -239,6 +239,8 @@ Ein eigenes System: die Komponente **Towns** am `BcsLivingWorldActor`. *System �
 |---|---|---|---|---|
 | **Boote höchstens**<br/>`MostBoats` | 60 (0 bis 120) | So viele Boote liegen höchstens in allen Häfen zusammen. Jedes schwimmt einzeln auf den Wellen und kostet Leistung. | Boote an Kai und Stegen | Häuser, Kräne und Stege |
 | **Wassertiefe im Hafen**<br/>`HarbourDepth` | 12 m (0 bis 25) | So tief ist das Wasser am Kai und auf dem Weg ins offene Meer mindestens. Braucht das Schiff mehr, wird es von selbst tiefer. 0 lässt den Meeresboden, wie er ist. | Meeresboden vor dem Kai und in der Zufahrt | Land, Kai und Häuser<br/>Meeresboden überall sonst |
+| **Versatz der Reihenhäuser**<br/>`RowStep` | 1 m (-3 bis 3) | So weit steht in einer versetzten Reihe jedes Haus vor dem links daneben, immer in dieselbe Richtung wie bei einer Treppe. Nach fünf Häusern beginnt die Reihe neu. Unter 0 geht es andersherum, 0 stellt alle in eine Linie. Eigene Bausätze bringen ihren Versatz selbst mit. | Lage der Häuser in geschlossenen Reihen | Freistehende Häuser<br/>Straßenblöcke großer Städte |
+| **Anteil versetzter Reihen**<br/>`RowStepShare` | 0,35 (0 bis 1) | Wie viele der geschlossenen Reihen versetzt stehen. Die anderen stehen in einer Linie. | Zahl der versetzten Reihen | Wie weit ein Haus vorsteht<br/>Eigene Bausätze |
 | **Große Städte mit Straßen**<br/>`bCityBlocks` | an | Baut Städte ab 100.000 Einwohnern aus Vierteln mit Straßen und Blöcken, bis weit ins Land. Ohne stehen dort nur Reihen am Ufer. | Häuser und Straßen in großen Städten<br/>Leistung in der Nähe großer Städte | Kleine Orte und Dörfer<br/>Hafen, Kai und Boote |
 | **Einzelne echte Häuser**<br/>`bRealHouses` | an | Stellt bekannte Gebäude und Häuser mit eigenem Modell an ihren echten Platz, zurzeit in Hamburg. Alles andere bleibt erfunden. | Bekannte Gebäude in Hamburg<br/>Eigene Modelle für echte Häuser | Erfundene Häuser rundherum<br/>Alle anderen Orte |
 | **Alle echten Häuser**<br/>`bAllRealHouses` | aus | Zeigt alle echten Häuser statt der erfundenen, zurzeit 150.898 in Hamburg. Praktisch, um eines auszusuchen und durch ein eigenes Modell zu ersetzen. | Alle Häuser in Hamburg: erfunden oder echt | Alle anderen Orte<br/>Hafen, Kai und Boote |

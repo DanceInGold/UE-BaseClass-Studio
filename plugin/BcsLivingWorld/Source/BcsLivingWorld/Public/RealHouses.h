@@ -803,7 +803,7 @@ private:
 		}
 		else
 		{
-			Name = SlotName(Slot == ESlot::GroundWall || Slot == ESlot::GroundWindow ? StandIn(Slot) : Slot);
+			Name = SlotName(BuiltInSlot(Slot));
 		}
 		FPart Part;
 		Part.Name = NameIndex(Work.Prefix + Name);
@@ -842,7 +842,7 @@ private:
 				if (Work.Real->Set == EPartSet::Hall)
 				{
 					// Tall sheet metal: gates and doors below, a band of windows at the top of the front
-					const ESlot Hall = Floor > 0 ? (Floor == Floors - 1 && (bEntrance || R < 0.3) ? ESlot::Window : ESlot::Wall) : bEntrance && Index % 10 == std::min(Count, 10) / 2 ? ESlot::Door : bEntrance && Index % 3 == 1 ? ESlot::Shop : R < 0.06 ? ESlot::WindowB : ESlot::GroundWall;
+					const ESlot Hall = Floor > 0 ? (Floor == Floors - 1 && (bEntrance || R < 0.3) ? ESlot::TopWindow : FloorSlot(ESlot::Wall, Floor, Floors)) : bEntrance && Index % 10 == std::min(Count, 10) / 2 ? ESlot::Door : bEntrance && Index % 3 == 1 ? ESlot::Shop : R < 0.06 ? ESlot::GroundWindowB : ESlot::GroundWall;
 					if (Floor == 0)
 					{
 						PutModule(Work, ESlot::Foot, X, Y, 0.0, Yaw, 1.0, ScaleY, 1.0, Own + 1000000007);
@@ -859,7 +859,7 @@ private:
 				if (Work.Real->Set == EPartSet::Flats && Floor > 0)
 				{
 					// Balconies hang one above the other
-					PutModule(Work, R < 0.06 ? ESlot::Wall : Work.Real->Kind == ERealKind::Home && Hash01(Number * 64 + Index, Work.Seed, 9) < 0.34 ? ESlot::WindowB : ESlot::Window, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
+					PutModule(Work, FloorSlot(R < 0.06 ? ESlot::Wall : Work.Real->Kind == ERealKind::Home && Hash01(Number * 64 + Index, Work.Seed, 9) < 0.34 ? ESlot::WindowB : ESlot::Window, Floor, Floors), X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
 					continue;
 				}
 				ESlot Slot = R < 0.12 ? ESlot::Wall : R < 0.34 && Work.Real->Kind != ERealKind::Office ? ESlot::WindowB : ESlot::Window;
@@ -870,7 +870,7 @@ private:
 					Slot = bDoor ? ESlot::Door : bShop && bEntrance ? ESlot::Shop : Slot == ESlot::Wall ? ESlot::GroundWall : ESlot::GroundWindow;
 					PutModule(Work, ESlot::Foot, X, Y, 0.0, Yaw, 1.0, ScaleY, 1.0, Own + 1000000007);
 				}
-				PutModule(Work, Slot, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
+				PutModule(Work, Floor ? FloorSlot(Slot, Floor, Floors) : Slot, X, Y, Floor * StepZ, Yaw, 1.0, ScaleY, ScaleZ, Own);
 			}
 			if (Run.bLevel && Work.RoofKind == 11.f && (Work.Kit ? Work.Kit->Has(ESlot::Edge) : Work.Real->Set != EPartSet::Style || StyleIsFlat(StyleOf(Work))))
 			{
@@ -879,7 +879,7 @@ private:
 		}
 		for (int Floor = 0; bCorner && Floor < Floors; ++Floor)
 		{
-			PutModule(Work, ESlot::Corner, A.X, A.Y, Floor * StepZ, Yaw, 1.0, 1.0, ScaleZ, Number * 4096 + 3000 + Floor);
+			PutModule(Work, FloorSlot(ESlot::Corner, Floor, Floors), A.X, A.Y, Floor * StepZ, Yaw, 1.0, 1.0, ScaleZ, Number * 4096 + 3000 + Floor);
 		}
 	}
 
@@ -887,6 +887,157 @@ private:
 	int StyleOf(const FWork& Work) const
 	{
 		return Work.Real->Kind == ERealKind::Office && Work.Real->RoofType <= 10 ? static_cast<int>(EStyle::Modern) : Input.Style;
+	}
+
+	/** Whether the wall with its middle at this place is seen from outside. */
+	static bool IsOuterGable(const FWork& Work, double X, double Y)
+	{
+		for (const FRealWall& Wall : Work.Real->Walls)
+		{
+			const FVec3 &A = Work.Points[Wall.Top.front()], &B = Work.Points[Wall.Top.back()];
+			if (Wall.Kind == ERealWall::Outer && std::hypot((A.X + B.X) * 0.5 - X, (A.Y + B.Y) * 0.5 - Y) < 50.0)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Does another house stand at this place? In cm from the corner of the tile. */
+	bool IsInOther(const FWork& Work, double X, double Y) const
+	{
+		const double S = Input.Stretch, PX = X / S, PY = Y / S;
+		return std::any_of(Input.Houses->begin(), Input.Houses->end(), [&](const FRealHouse& Other)
+		{
+			return &Other != Work.Real && PX > Other.Low.X && PX < Other.High.X && PY > Other.Low.Y && PY < Other.High.Y && Other.Contains(PX, PY);
+		});
+	}
+
+	/** The roof of a house near the camera reaches beyond all walls that have no neighbour, at the eaves and at the gables. */
+	void AddOverhang(FShell& Out, const FWork& Work) const
+	{
+		struct FEdge
+		{
+			uint16_t A = 0;
+			uint16_t B = 0;
+			FOutside N;
+			/** Of the roof above it. */
+			FVec3 Roof;
+			double Over = 0.0;
+		};
+		// By style, the eaves of the built-in roofs in scripts/living-world/buildings.mjs are alike
+		static const double Overs[] = { 45.0, 35.0, 50.0, 50.0, 85.0, 40.0, 80.0, 50.0, 40.0 };
+		constexpr double Thick = 14.0;
+		const double Usual = Overs[std::max(0, std::min(Input.Style, 8))] * (Work.Kit ? std::clamp(Work.Kit->Verge, 0.25, 2.5) : 1.0);
+		const std::vector<uint16_t>& Roof = Work.Real->Roof;
+		std::vector<FEdge> Edges;
+		for (const FRealWall& Wall : Work.Real->Walls)
+		{
+			for (size_t At = 0; Wall.Kind == ERealWall::Outer && At + 1 < Wall.Top.size(); ++At)
+			{
+				FEdge Edge;
+				Edge.A = Wall.Top[At];
+				Edge.B = Wall.Top[At + 1];
+				const FVec3 &A = Work.Points[Edge.A], &B = Work.Points[Edge.B];
+				if (std::hypot(B.X - A.X, B.Y - A.Y) < 50.0)
+				{
+					continue;
+				}
+				Edge.N = Outside(A, B);
+				for (size_t Tri = 0; Tri + 2 < Roof.size() && Edge.Over <= 0.0; Tri += 3)
+				{
+					const auto Has = [&](uint16_t Index) { return Roof[Tri] == Index || Roof[Tri + 1] == Index || Roof[Tri + 2] == Index; };
+					if (!Has(Edge.A) || !Has(Edge.B))
+					{
+						continue;
+					}
+					const FVec3 &P = Work.Points[Roof[Tri]], &Q = Work.Points[Roof[Tri + 1]], &R = Work.Points[Roof[Tri + 2]];
+					const double UX = Q.X - P.X, UY = Q.Y - P.Y, UZ = Q.Z - P.Z, VX = R.X - P.X, VY = R.Y - P.Y, VZ = R.Z - P.Z;
+					FVec3 N{ UY * VZ - UZ * VY, UZ * VX - UX * VZ, UX * VY - UY * VX };
+					const double L = std::sqrt(N.X * N.X + N.Y * N.Y + N.Z * N.Z) * (N.Z < 0.0 ? -1.0 : 1.0);
+					if (std::fabs(L) < 1.0)
+					{
+						continue;
+					}
+					N = { N.X / L, N.Y / L, N.Z / L };
+					const double Flat = std::hypot(N.X, N.Y), Down = N.X * Edge.N.X + N.Y * Edge.N.Y;
+					// Flat roofs end at their wall, steep ones are walls. The upper side of a roof has its ridge there
+					if (Flat < 0.12 || N.Z < 0.3 || Down < -0.2 * Flat)
+					{
+						break;
+					}
+					Edge.Roof = N;
+					// Down the slope not so far that it hangs in front of the windows
+					Edge.Over = std::min(Usual, Down > 0.2 * Flat ? 45.0 * N.Z / Down : Usual);
+				}
+				const double MX = (A.X + B.X) * 0.5 + Edge.N.X * Edge.Over * 2.0, MY = (A.Y + B.Y) * 0.5 + Edge.N.Y * Edge.Over * 2.0;
+				if (Edge.Over > 5.0 && !IsInOther(Work, MX, MY))
+				{
+					Edges.push_back(Edge);
+				}
+			}
+		}
+		// The outer corner of a roof belongs to both of its edges
+		const auto Reach = [&](const FEdge& Edge, uint16_t At, bool& bOpen)
+		{
+			FOutside Move{ Edge.N.X * Edge.Over, Edge.N.Y * Edge.Over };
+			bOpen = true;
+			for (const FEdge& Other : Edges)
+			{
+				if (&Other == &Edge || (Other.A != At && Other.B != At) || (At == Edge.A ? Other.B != At : Other.A != At))
+				{
+					continue;
+				}
+				bOpen = false;
+				const double C = Edge.N.X * Other.N.X + Edge.N.Y * Other.N.Y, S = 1.0 - C * C;
+				if (S > 0.05)
+				{
+					const double One = (Edge.Over - C * Other.Over) / S, Two = (Other.Over - C * Edge.Over) / S;
+					Move = { Edge.N.X * One + Other.N.X * Two, Edge.N.Y * One + Other.N.Y * Two };
+				}
+				break;
+			}
+			const FVec3& Point = Work.Points[At];
+			return FVec3{ Point.X + Move.X, Point.Y + Move.Y, Point.Z - (Edge.Roof.X * Move.X + Edge.Roof.Y * Move.Y) / Edge.Roof.Z };
+		};
+		for (const FEdge& Edge : Edges)
+		{
+			bool bOpenA = false, bOpenB = false;
+			const FVec3 &A = Work.Points[Edge.A], &B = Work.Points[Edge.B];
+			const FVec3 C = Reach(Edge, Edge.B, bOpenB), D = Reach(Edge, Edge.A, bOpenA);
+			const double Flat = std::hypot(Edge.Roof.X, Edge.Roof.Y), DX = Edge.Roof.X / Flat, DY = Edge.Roof.Y / Flat;
+			const auto Put = [&](const FVec3& Point, double Lower, const FVec3& Normal, double Kind, double Shade)
+			{
+				const double X = Point.X - Work.Points[0].X, Y = Point.Y - Work.Points[0].Y;
+				Corner(Out, { Point.X, Point.Y, Work.Base + Point.Z - Lower }, Normal, (Y * DX - X * DY) / 100.0, (X * DX + Y * DY) / std::max(Edge.Roof.Z, 0.05) / 100.0, Kind, Shade, 0.0, 0.0, Work);
+			};
+			const auto Quad = [&](const FVec3& One, double L1, const FVec3& Two, double L2, const FVec3& Three, double L3, const FVec3& Four, double L4, const FVec3& Normal, double Kind, double Shade)
+			{
+				const int First = static_cast<int>(Out.Points.size());
+				Put(One, L1, Normal, Kind, Shade);
+				Put(Two, L2, Normal, Kind, Shade);
+				Put(Three, L3, Normal, Kind, Shade);
+				Put(Four, L4, Normal, Kind, Shade);
+				Face(Out, First, First + 1, First + 2, Normal);
+				Face(Out, First, First + 2, First + 3, Normal);
+			};
+			constexpr double Beam = 4.0, Trim = 6.0;
+			Quad(A, 0.0, B, 0.0, C, 0.0, D, 0.0, Edge.Roof, Work.RoofKind, 1.0);
+			Quad(A, Thick, B, Thick, C, Thick, D, Thick, { -Edge.Roof.X, -Edge.Roof.Y, -Edge.Roof.Z }, Beam, 0.6);
+			const FVec3 Ahead{ Edge.N.X, Edge.N.Y, 0.0 };
+			Quad(D, 0.0, C, 0.0, C, Thick, D, Thick, Ahead, Trim, 1.0);
+			// From left to right as seen from outside: A, B
+			const double L = std::max(std::hypot(B.X - A.X, B.Y - A.Y), 1.0);
+			const FVec3 Along{ (B.X - A.X) / L, (B.Y - A.Y) / L, 0.0 };
+			if (bOpenA)
+			{
+				Quad(A, 0.0, D, 0.0, D, Thick, A, Thick, { -Along.X, -Along.Y, 0.0 }, Trim, 1.0);
+			}
+			if (bOpenB)
+			{
+				Quad(B, 0.0, C, 0.0, C, Thick, B, Thick, Along, Trim, 1.0);
+			}
+		}
 	}
 
 	/** A plain gable roof over a rectangle can come from the roof modules of a kit. */
@@ -940,8 +1091,14 @@ private:
 			const double Along = (Index - (Count - 1) * 0.5) * Wide / Count;
 			PutModule(Work, RoofSlot(ESlot::Roof2, Best), MX + TX * Along, MY + TY * Along, Top, Yaw, Scale, Wide / (Count * Work.ModuleWidth), Scale, 900000 + Index);
 		}
-		PutModule(Work, RoofSlot(ESlot::RoofEnd2, Best), MX + TX * Wide * 0.5, MY + TY * Wide * 0.5, Top, Yaw, Scale, Scale, Scale, 910000);
-		PutModule(Work, RoofSlot(ESlot::RoofEnd2, Best), MX - TX * Wide * 0.5, MY - TY * Wide * 0.5, Top, Yaw + Pi, Scale, Scale, Scale, 910001);
+		for (const double Way : { 1.0, -1.0 })
+		{
+			const double X = MX + Way * TX * Wide * 0.5, Y = MY + Way * TY * Wide * 0.5;
+			// No overhang into the house next door
+			const ESlot Open = RoofSlot(ESlot::RoofEndOpen2, Best);
+			const bool bFree = Work.Kit->Has(Open) && IsOuterGable(Work, X, Y) && !IsInOther(Work, X + Way * TX * 120.0, Y + Way * TY * 120.0);
+			PutModule(Work, bFree ? Open : RoofSlot(ESlot::RoofEnd2, Best), X, Y, Top, Way > 0.0 ? Yaw : Yaw + Pi, Scale, Scale * (bFree ? StretchOf(*Work.Kit, Open) : 1.0), Scale, Way > 0.0 ? 910000 : 910001);
+		}
 		return true;
 	}
 
@@ -1133,7 +1290,12 @@ private:
 		const bool bKitRoof = bDetail && AddKitRoof(Work);
 		if (!bKitRoof)
 		{
-			AddRoof(bOwnRoof ? Plan.Roofs[static_cast<size_t>(Placed.Kit)] : Plan.Shell, Work);
+			FShell& Roofs = bOwnRoof ? Plan.Roofs[static_cast<size_t>(Placed.Kit)] : Plan.Shell;
+			AddRoof(Roofs, Work);
+			if (bDetail && bPitched)
+			{
+				AddOverhang(Roofs, Work);
+			}
 		}
 		for (size_t At = 0; At < Real.Walls.size(); ++At)
 		{

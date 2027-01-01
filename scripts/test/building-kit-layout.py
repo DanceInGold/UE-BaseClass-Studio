@@ -13,14 +13,22 @@ def kit(name, flat):
     return layout.Kit(name, modules, 400.0 if flat else 300.0, 360.0 if flat else 340.0, flat, wide=(2, 5), deep=(2, 6 if flat else 4), floors=(2, 5))
 
 
-out = ['slot {} {}'.format(slot, layout.STAND_IN.get(slot, slot)) for slot in layout.SLOTS]
-kits = [kit('Giebel', False), kit('Flach', True)]
+out = ['slot {} {}'.format(slot, ','.join(layout.STAND_IN.get(slot, ['-']))) for slot in layout.SLOTS]
+kits = [kit('Giebel', False), kit('Flach', True), kit('Geschosse', False)]
+# Its own ground floor and top floor and a wide overhang
+for slot in ('WindowB', 'GroundWindow', 'GroundCorner', 'TopWall', 'TopWindowB', 'RoofEndOpen2', 'RoofEndOpen4'):
+    kits[2].modules[slot] = [slot + '_A']
+kits[2].verge = 1.5
 for one in kits:
     for seed in range(40):
         house = layout.size_house(one, layout.hash01(seed, 0, 7), layout.hash01(seed, 1, 7), 1 + seed % 7, seed % 3 == 0, seed * 37)
+        house.free_right, house.free_left = seed % 2 == 0, seed % 3 == 0
         out.append('house {} {} {} {}'.format(one.name, house.wide, house.deep, house.floors))
-        for name, x, y, z, turn in layout.build(one, house):
-            out.append('{} {:.3f} {:.3f} {:.3f} {}'.format(name, x + 0.0, y + 0.0, z, turn))
+        for name, x, y, z, turn, along in layout.build(one, house):
+            out.append('{} {:.3f} {:.3f} {:.3f} {} {:.2f}'.format(name, x + 0.0, y + 0.0, z, turn, along))
+steps = layout.RowSteps()
+out += ['step {:.1f}'.format(steps.next(120.0 if index < 20 else -250.0, 4, index % 11 != 7)) for index in range(40)]
+kits.pop()
 kits[0].share, kits[0].kinds = 0.3, ['Warehouse']
 kits[1].share, kits[1].regions = 0.9, ['North', 'Modern']
 for style, region in enumerate(layout.REGIONS):

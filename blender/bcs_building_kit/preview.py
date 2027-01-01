@@ -24,7 +24,7 @@ def _mesh(source):
 def _place(target, names, objects, at, turn):
     """One house. at and turn: place of its middle in cm and angle, both in the axes of the game."""
     c, s = math.cos(turn), math.sin(turn)
-    for name, x, y, z, quarter in names:
+    for name, x, y, z, quarter, *more in names:
         source = objects.get(name)
         if not source:
             continue
@@ -33,7 +33,7 @@ def _place(target, names, objects, at, turn):
         world_x, world_y = at[0] + x * c - y * s, at[1] + x * s + y * c
         # Y runs the other way in Blender, so angles do too
         place = Matrix.Translation((world_x / 100.0, -world_y / 100.0, z / 100.0)) @ Matrix.Rotation(-angle, 4, 'Z')
-        copy.matrix_world = place @ scene.shape(source)
+        copy.matrix_world = place @ Matrix.Diagonal((1.0, more[0] if more else 1.0, 1.0, 1.0)) @ scene.shape(source)
         copy.hide_select = True
         target.objects.link(copy)
 
@@ -116,17 +116,26 @@ def build(context):
         return 1, 0, text
     # A street: the front of every house looks to +X
     along, houses, foreign = 0.0, 0, 0
+    row, steps, joined, last = [], layout.RowSteps(), False, None
     for index in range(wish.houses):
         random = [layout.hash01(index, number, seed + 77) for number in range(6)]
         kit = layout.pick_kit(list(kits.values()), wish.region, wish.kind, random[0])
         if kit is None:
             foreign += 1
             along += 1000.0
+            joined = False
             continue
         collection = next(found for found, known in kits.items() if known is kit)
         house = layout.size_house(kit, random[1], random[2], 1 + int(random[3] * 4.0), shop, int(random[4] * 1000.0))
         half = house.wide * house.width * 0.5
-        _place(target, layout.build(kit, house), scene.objects_by_name(collection), (start + 1200.0 - house.deep * house.width * 0.5, along + half), 0.0)
-        along += half * 2.0 + 30.0 + (random[5] * 600.0 if random[5] > 0.6 else 0.0)
+        # Wall to wall with the one before: no overhang between the two
+        house.free_left = not joined
+        if joined:
+            last.free_right = False
+        row.append((kit, house, collection, (start + 1200.0 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined), along + half)))
+        joined, last = random[5] <= 0.6, house
+        along += half * 2.0 + 30.0 + (0.0 if joined else random[5] * 600.0)
         houses += 1
+    for kit, house, collection, at in row:
+        _place(target, layout.build(kit, house), scene.objects_by_name(collection), at, 0.0)
     return houses, foreign, '' if houses else 'Für diese Region und Gebäudeart gilt keiner der Bausätze, das Spiel nimmt seine eigenen Häuser'

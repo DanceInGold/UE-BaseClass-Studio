@@ -143,11 +143,12 @@ function roof(s, modules) {
   return mesh;
 }
 
-function roofEnd(s, modules) {
+/** `open`: für eine Seite ohne Nachbarn. Dann ragt das Dach weit über die Wand, mit Pfetten darunter und ohne Treppengiebel. */
+function roofEnd(s, modules, open = false) {
   const mesh = new Mesh();
   const { line, half, rise, over } = section(s, modules * W);
   const thick = s.roofThick ?? 14;
-  const sideOver = s.sideOver ?? Math.min(over, 35);
+  const sideOver = open ? s.openOver : s.sideOver ?? Math.min(over, 35);
   // Giebel
   const steps = 8;
   const zAt = (x) => { const a = Math.abs(x); for (let i = 0; i + 1 < line.length; i++) if (a <= line[i + 1][0]) return lerp(line[i][1], line[i + 1][1], (a - line[i][0]) / (line[i + 1][0] - line[i][0])); return 0; };
@@ -161,7 +162,7 @@ function roofEnd(s, modules) {
     mesh.quad([[-w, 6.5, z], [w, 6.5, z], [w, 6.5, z + h], [-w, 6.5, z + h]], { kind: KIND.glass, normal: [0, 1, 0], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
     mesh.box([-2, 6.5, z], [2, 9, z + h], { kind: s.trim });
   }
-  if (s.stepped) {
+  if (s.stepped && !open) {
     // Treppengiebel
     const count = 5;
     for (let i = 0; i < count; i++) {
@@ -186,6 +187,15 @@ function roofEnd(s, modules) {
       along += l;
     }
   }
+  if (open) {
+    // Pfetten tragen den Überstand: am First, in der Mitte und über der Wand
+    mesh.as('Dachbalken', () => {
+      for (const x of [0, half * 0.52, -half * 0.52, half * 0.97, -half * 0.97]) {
+        const z = zAt(x) - (x ? 0 : 6);
+        mesh.box([x - 7, 0, z - 20], [x + 7, sideOver - 6, z + 2], { kind: KIND.beam, skip: '-y' });
+      }
+    });
+  }
   const ridge = s.curved ? 26 : 9;
   mesh.box([-ridge * 0.45, 0, rise + thick - 2], [ridge * 0.45, sideOver, rise + thick + ridge], { kind: s.roofKind, skip: '-y' });
   if (s.curved) mesh.box([-10, sideOver - 8, rise + thick], [10, sideOver + 12, rise + thick + 62], { kind: s.roofKind });
@@ -209,23 +219,23 @@ function edge(s) {
 
 const STYLES = {
   North: {
-    h: 310, wall: KIND.mixed, trim: KIND.white, roofKind: KIND.tile, pitch: 1.12, overhang: 26, sideOver: 10, base: 45, corner: 'none', stepped: true,
+    h: 310, wall: KIND.mixed, trim: KIND.white, roofKind: KIND.tile, pitch: 1.12, overhang: 26, sideOver: 10, openOver: 55, base: 45, corner: 'none', stepped: true,
     window: { at: [-62, 62, 82, 246], bars: [1, 1], surround: 0 }, windowB: { at: [-98, 98, 70, 252], bars: [3, 1] }, shop: true,
   },
   British: {
-    h: 300, wall: KIND.mixed, trim: KIND.white, roofKind: KIND.slate, pitch: 0.78, overhang: 22, sideOver: 6, base: 30, corner: 'none',
+    h: 300, wall: KIND.mixed, trim: KIND.white, roofKind: KIND.slate, pitch: 0.78, overhang: 22, sideOver: 6, openOver: 45, base: 30, corner: 'none',
     window: { at: [-52, 52, 78, 240], bars: [1, 3], surround: 9 }, windowB: { bay: true }, shop: true, top: 'chimneys',
   },
   Med: {
-    h: 320, wall: KIND.plaster, trim: KIND.stone, roofKind: KIND.tile, pitch: 0.34, overhang: 52, base: 60, rafters: true, arch: true, corner: 'none', doorHeight: 255,
+    h: 320, wall: KIND.plaster, trim: KIND.stone, roofKind: KIND.tile, pitch: 0.34, overhang: 52, openOver: 55, base: 60, rafters: true, arch: true, corner: 'none', doorHeight: 255,
     window: { at: [-46, 46, 82, 242], bars: [1, 2], shutters: true, surround: 7 }, windowB: { at: [-50, 50, 8, 240], bars: [1, 2], shutters: true, balcony: true, surround: 7 }, shop: true, top: 'chimney',
   },
   Nordic: {
-    h: 290, wall: KIND.planks, trim: KIND.white, roofKind: KIND.tile, pitch: 0.88, overhang: 38, base: 40, corner: 'boards',
+    h: 290, wall: KIND.planks, trim: KIND.white, roofKind: KIND.tile, pitch: 0.88, overhang: 38, openOver: 65, base: 40, corner: 'boards',
     window: { at: [-55, 55, 82, 226], bars: [1, 2], surround: 12 }, windowB: { at: [-90, 90, 82, 226], bars: [2, 2], surround: 12 }, top: 'chimney', porch: true,
   },
   Asia: {
-    h: 300, wall: KIND.plaster, trim: KIND.beam, roofKind: KIND.glazed, pitch: 0.72, overhang: 95, sideOver: 72, base: 0, curved: true, rafters: true, corner: 'beam', timber: true,
+    h: 300, wall: KIND.plaster, trim: KIND.beam, roofKind: KIND.glazed, pitch: 0.72, overhang: 95, sideOver: 72, openOver: 115, base: 0, curved: true, rafters: true, corner: 'beam', timber: true,
     window: { at: [-92, 92, 86, 224], bars: [5, 3], paper: true }, windowB: { at: [-118, 118, 34, 232], bars: [7, 4], paper: true }, shop: 'lattice',
   },
   Orient: {
@@ -233,11 +243,11 @@ const STYLES = {
     window: { at: [-36, 36, 112, 254], bars: [1, 2], arch: true }, windowB: { box: true }, shop: true, top: 'windtower',
   },
   Tropic: {
-    h: 290, wall: KIND.planks, trim: KIND.white, roofKind: KIND.metal, pitch: 0.56, overhang: 88, sideOver: 50, base: 0, corner: 'boards', rafters: true,
+    h: 290, wall: KIND.planks, trim: KIND.white, roofKind: KIND.metal, pitch: 0.56, overhang: 88, sideOver: 50, openOver: 95, base: 0, corner: 'boards', rafters: true,
     window: { at: [-50, 50, 80, 232], bars: [1, 3], shutters: true }, windowB: { at: [-56, 56, 8, 236], bars: [1, 3], shutters: true, balcony: true }, porch: true,
   },
   America: {
-    h: 300, wall: KIND.planks, trim: KIND.white, roofKind: KIND.slate, pitch: 0.7, overhang: 42, base: 35, corner: 'boards',
+    h: 300, wall: KIND.planks, trim: KIND.white, roofKind: KIND.slate, pitch: 0.7, overhang: 42, openOver: 60, base: 35, corner: 'boards',
     window: { at: [-50, 50, 78, 238], bars: [1, 1], shutters: true, surround: 9 }, windowB: { at: [-96, 96, 74, 238], bars: [2, 1], surround: 9 }, porch: true, shop: true, top: 'chimney',
   },
   Modern: {
@@ -536,7 +546,7 @@ export function buildings() {
     put('Corner', corner(s));
     // Sockel unter dem Haus, gleicht Hänge aus
     const foot = new Mesh(); foot.box([-25, -HALF, -900], [6, HALF, 0], { kind: s.baseKind ?? KIND.base, skip: '-x-y+y-z' }); put('Foot', foot);
-    if (s.flat) { put('Flat', flat(s)); put('Edge', edge(s)); } else for (const m of [2, 3, 4]) { put(`Roof${m}`, roof(s, m)); put(`RoofEnd${m}`, roofEnd(s, m)); }
+    if (s.flat) { put('Flat', flat(s)); put('Edge', edge(s)); } else for (const m of [2, 3, 4]) { put(`Roof${m}`, roof(s, m)); put(`RoofEnd${m}`, roofEnd(s, m)); put(`RoofEndOpen${m}`, roofEnd(s, m, true)); }
     put('Top', top(s));
   }
   for (const l of landmarks()) list.push({ ...l, material: 'Building' });

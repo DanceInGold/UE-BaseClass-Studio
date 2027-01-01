@@ -18,6 +18,17 @@ static void Check(bool bOk, const char* What, double Value = 0.0)
 	}
 }
 
+/** Was für einen Platz einspringt, mit Komma dazwischen. */
+static std::string Names(ESlot Slot)
+{
+	std::string Out;
+	for (const ESlot Other : StandIns(Slot))
+	{
+		Out += (Out.empty() ? "" : ",") + std::string(SlotName(Other));
+	}
+	return Out.empty() ? "-" : Out;
+}
+
 static FKitRules MakeKit(const char* Name, bool bFlat)
 {
 	FKitRules Kit;
@@ -59,15 +70,23 @@ static void PrintHouses()
 {
 	for (int Slot = 0; Slot < SlotCount; ++Slot)
 	{
-		std::printf("slot %s %s\n", SlotName(static_cast<ESlot>(Slot)), SlotName(StandIn(static_cast<ESlot>(Slot))));
+		std::printf("slot %s %s\n", SlotName(static_cast<ESlot>(Slot)), Names(static_cast<ESlot>(Slot)).c_str());
 	}
-	const std::vector<FKitRules> Kits = { MakeKit("Giebel", false), MakeKit("Flach", true) };
+	std::vector<FKitRules> Kits = { MakeKit("Giebel", false), MakeKit("Flach", true), MakeKit("Geschosse", false) };
+	// Eigenes Erdgeschoss, eigenes oberstes Geschoss und ein weiter Überstand
+	for (const ESlot Slot : { ESlot::WindowB, ESlot::GroundWindow, ESlot::GroundCorner, ESlot::TopWall, ESlot::TopWindowB, ESlot::RoofEndOpen2, ESlot::RoofEndOpen4 })
+	{
+		Kits[2].Modules[static_cast<size_t>(Slot)] = { std::string(SlotName(Slot)) + "_A" };
+	}
+	Kits[2].Verge = 1.5;
 	for (const FKitRules& Kit : Kits)
 	{
 		for (int Seed = 0; Seed < 40; ++Seed)
 		{
-			const FHouseSpec House = SizeHouse(Kit, Hash01(Seed, 0, 7), Hash01(Seed, 1, 7), 1 + Seed % 7, Seed % 3 == 0, Seed * 37);
+			FHouseSpec House = SizeHouse(Kit, Hash01(Seed, 0, 7), Hash01(Seed, 1, 7), 1 + Seed % 7, Seed % 3 == 0, Seed * 37);
 			std::printf("house %s %d %d %d\n", Kit.Name.c_str(), House.Wide, House.Deep, House.Floors);
+			House.bFreeRight = Seed % 2 == 0;
+			House.bFreeLeft = Seed % 3 == 0;
 			std::vector<FHousePiece> Pieces = LayoutHouse(House);
 			FHousePiece Top;
 			if (LayoutTop(House, Top))
@@ -79,12 +98,17 @@ static void PrintHouses()
 				const std::string Module = PickModule(Kit, Piece.Slot, Piece.Pick);
 				if (!Module.empty())
 				{
-					std::printf("%s %.3f %.3f %.3f %d\n", Module.c_str(), Piece.X + 0.0, Piece.Y + 0.0, Piece.Z, Piece.Turn);
+					std::printf("%s %.3f %.3f %.3f %d %.2f\n", Module.c_str(), Piece.X + 0.0, Piece.Y + 0.0, Piece.Z, Piece.Turn, StretchOf(Kit, Piece.Slot));
 				}
 			}
 		}
 	}
-	std::vector<FKitRules> Choice = Kits;
+	FRowSteps Steps;
+	for (int Index = 0; Index < 40; ++Index)
+	{
+		std::printf("step %.1f\n", Steps.Next(Index < 20 ? 120.0 : -250.0, 4, Index % 11 != 7));
+	}
+	std::vector<FKitRules> Choice = { Kits[0], Kits[1] };
 	Choice[0].Share = 0.3;
 	Choice[0].Kinds = 1u << static_cast<int>(EHouseKind::Warehouse);
 	Choice[1].Share = 0.9;
@@ -182,6 +206,51 @@ static void CheckTowns()
 	Other.Kits[0].Kinds = 1u << static_cast<int>(EHouseKind::Warehouse);
 	const FTownPlan Harbour = FTownPlanner(Other, Ground).Build();
 	Check(CountKit(Harbour, "Kit/Giebel/Door_A") > 0 && CountKit(Harbour, "North_Door") > CountKit(Harbour, "Kit/Giebel/Door_A"), "Speicher nur am Hafen", CountKit(Harbour, "Kit/Giebel/Door_A"));
+
+	// Freie Giebel ragen über die Wand, in der geschlossenen Reihe nicht
+	Check(CountKit(Plain, "North_RoofEndOpen") > 20 && CountKit(Plain, "North_RoofEnd2") + CountKit(Plain, "North_RoofEnd3") + CountKit(Plain, "North_RoofEnd4") > 20, "freie und verdeckte Giebel", CountKit(Plain, "North_RoofEndOpen"));
+	Check(CountKit(Full, "RoofEndOpen") == 0, "ohne eigenes Modul bleibt der Giebel", CountKit(Full, "RoofEndOpen"));
+	Other = In;
+	Other.Kits = { MakeKit("Giebel", false) };
+	for (const ESlot Slot : { ESlot::RoofEndOpen2, ESlot::RoofEndOpen4, ESlot::GroundWall, ESlot::TopWall })
+	{
+		Other.Kits[0].Modules[static_cast<size_t>(Slot)] = { std::string(SlotName(Slot)) + "_A" };
+	}
+	Other.Kits[0].Verge = 1.5;
+	const FTownPlan Open = FTownPlanner(Other, Ground).Build();
+	Check(Open.Parts.size() == Full.Parts.size(), "eigene Giebel und Geschosse ändern nichts an der Zahl der Teile", static_cast<double>(Open.Parts.size()));
+	Check(CountKit(Open, "RoofEndOpen") > 20 && CountKit(Open, "GroundWall") > 20 && CountKit(Open, "TopWall") > 20, "eigene Giebel und Geschosse", CountKit(Open, "RoofEndOpen"));
+	for (const FPart& Part : Open.Parts)
+	{
+		const bool bOpen = Open.Names[static_cast<size_t>(Part.Name)].find("RoofEndOpen") != std::string::npos;
+		Check(Part.ScaleY == (bOpen ? 1.5 : 1.0), "nur der Überstand wird gestreckt", Part.ScaleY);
+	}
+
+	// Versetzte Reihen: immer in dieselbe Richtung, von rechts nach links und von links nach rechts dasselbe Bild
+	for (const double Step : { 0.0, 100.0, -100.0 })
+	{
+		FTownInput Rows = In;
+		Rows.RowStep = Step;
+		const FTownPlan Plan = FTownPlanner(Rows, Ground).Build();
+		int Right = 0, Wrong = 0, Beside = 0;
+		for (const FTownHouse& House : Plan.Built)
+		{
+			const double C = std::cos(House.Yaw), S = std::sin(House.Yaw);
+			for (const FTownHouse& Next : Plan.Built)
+			{
+				const double Along = -(Next.X - House.X) * S + (Next.Y - House.Y) * C, Ahead = (Next.X - House.X) * C + (Next.Y - House.Y) * S + Next.HalfX - House.HalfX;
+				if (Along < 1.0 || std::fabs(Along - House.HalfY - Next.HalfY - 30.0) > 20.0 || std::fabs(Ahead) > 700.0 || std::fabs(Next.Yaw - House.Yaw) > 0.05)
+				{
+					continue;
+				}
+				++Beside;
+				// Auf 1 m genau steht ein Haus auf seiner Linie am Ufer
+				Right += std::fabs(Ahead - Step) < 75.0 ? 1 : 0;
+				Wrong += Step * Ahead < 0.0 && std::fabs(std::fabs(Ahead) - std::fabs(Step)) < 20.0 ? 1 : 0;
+			}
+		}
+		Check(Beside > 30 && Right > Beside * 6 / 10 && Wrong <= Beside / 20, Step == 0.0 ? "Reihe in einer Linie" : "Reihe wie eine Treppe", Right * 1000.0 + Beside + Wrong * 0.001);
+	}
 
 	// Zwei Häuser aus dem Bausatz stehen nie ineinander
 	struct FBox { double X, Y, Yaw, HalfX, HalfY; };

@@ -252,6 +252,8 @@ def _check_roof_end(module, shape, kit, problems):
         problems.append(Problem(ERROR, 'Loch im Giebel über der Wand', module.obj, (0.0, 0.0, 6.0), 60.0))
     if wrong:
         problems.append(Problem(ERROR, 'Flächen zeigen nach innen, im Spiel sieht man hindurch', module.obj, faces=wrong, repair='NORMALS'))
+    if module.slot.startswith('RoofEndOpen') and shape.high[1] < 20.0:
+        problems.append(Problem(HINT, 'Ragt nur {} cm über die Wand hinaus. Ein Überstand hat etwa 40 bis 60 cm'.format(_number(max(shape.high[1], 0.0))), module.obj, (0.0, 0.0, 100.0)))
 
 
 def _check_small(module, shape, kit, problems):

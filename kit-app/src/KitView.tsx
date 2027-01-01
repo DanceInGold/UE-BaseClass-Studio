@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BLENDER_KEY, nameOf, remember } from './App.js';
 import { backend, isDesktop, type Entry, type NewModule } from './backend.js';
-import { cleanName, freeName, parseKit, type KitText, type OwnHouseText, type Variant } from './kitFile.js';
+import { cleanName, freeName, parseKit, type KitFiles, type KitText, type OwnHouseText, type Variant } from './kitFile.js';
 import { entryParts, houseParts, loadEntry, onTextures, sampleHouse, singlePart, streetParts } from './kits.js';
 import { depths, findMissing, type House, type Range } from './layout.js';
 import { StateChip } from './Library.js';
 import { EXTRA, hasHarbour, hasTower, isWet } from './structure.js';
 import { PaintPanel } from './Materials.js';
+import { addOwnOverhangs, changeModules, Floors, RemoveModule } from './Modules.js';
 import { moduleLabel, RULES, SLOT, slotOf } from './rules.js';
 import type { Loaded } from './scene.js';
 import { Thumb } from './Thumb.js';
@@ -146,7 +147,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, 
   const plain = !quay && !structure;
   const known = depths(kit);
   const built = useMemo(() => (!plain ? (missing.length ? null : house) : known.length ? { ...house, deep: known.includes(house.deep) ? house.deep : known.reduce((best, deep) => (Math.abs(deep - house.deep) < Math.abs(best - house.deep) ? deep : best)) } : null), [house, known.join(), plain, missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shape = JSON.stringify([kit.type, kit.modules, kit.width, kit.height, kit.flat, kit.regions, kit.kinds, kit.share, kit.wide, kit.deep, kit.floors]);
+  const shape = JSON.stringify([kit.type, kit.modules, kit.width, kit.height, kit.flat, kit.regions, kit.kinds, kit.share, kit.wide, kit.deep, kit.floors, kit.verge, kit.step, kit.step_houses]);
   const view = useMemo(() => {
     if (mode === 'module' && module) return { parts: singlePart(module), houses: 0 };
     if (mode === 'street') return streetParts(kit, region, kind, count, house.seed);
@@ -187,6 +188,28 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, 
       setBusy(false);
     }
   });
+  const changeKit = (work: (files: KitFiles) => KitFiles | Promise<KitFiles>, done: string | (() => string)) => void attempt(async () => {
+    setBusy(true);
+    try {
+      await flush();
+      await changeModules(project, entry.id, work);
+      setModule(null);
+      setMode((now) => (now === 'module' ? 'house' : now));
+      await refresh();
+      say(typeof done === 'string' ? done : done());
+    } finally {
+      setBusy(false);
+    }
+  });
+  const addOverhang = () => {
+    let done = '';
+    changeKit(async (files) => {
+      const next = await addOwnOverhangs(files);
+      done = next.done;
+      return { text: next.text, modules: next.modules };
+    }, () => done);
+  };
+  const paint = (uses: KitText['paint']) => { setBare(true); change({ paint: uses }); void flush().then(refresh); };
   const saveVariants = (variants: Variant[]) => attempt(async () => {
     await backend.saveVariants(project, entry.id, variants);
     await refresh();
@@ -263,10 +286,13 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, 
             <h3>{moduleLabel(module)}</h3>
             <p className="muted">{SLOT.get(slotOf(module))?.text}</p>
             {loaded?.modules.get(module) && <p className="muted">{loaded.modules.get(module)!.size.map((value) => value.toLocaleString('de-DE', { maximumFractionDigits: 2 })).join(' × ')} m · {number(loaded.modules.get(module)!.triangles)} Dreiecke</p>}
+            {!builtin && <RemoveModule kit={kit} module={module} busy={busy} onChange={changeKit} />}
           </section>
         )}
 
-        <PaintPanel loaded={loaded} module={module} uses={kit.paint} materials={materials} disabled={builtin} onFiles={onFiles} onOpen={onOpen} onChange={(paint) => { setBare(true); change({ paint }); void flush().then(refresh); }} />
+        <PaintPanel loaded={loaded} module={module} uses={kit.paint} materials={materials} disabled={builtin} onFiles={onFiles} onOpen={onOpen} onChange={paint} />
+
+        {plain && !builtin && <Floors project={project} kit={kit} loaded={loaded} materials={materials} busy={busy} builtin={builtin} onChange={changeKit} onPaint={paint} onPick={setModule} onOpen={onOpen} />}
 
         <section>
           <h3>{mode === 'street' ? 'Straße' : what}</h3>
@@ -315,6 +341,10 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, 
               <Limits label="Module breit" value={kit.wide} onChange={(wide) => change({ wide })} />
               <Limits label="Module tief" value={kit.deep} onChange={(deep) => change({ deep })} />
               <Limits label="Stockwerke" value={kit.floors} onChange={(floors) => change({ floors })} />
+              {!kit.flat && <Overhang kit={kit} loaded={loaded} busy={busy} onAdd={addOverhang} onChange={(verge) => change({ verge })} />}
+              <Slider label="Versatz in der Reihe" unit="cm" value={kit.step} low={-300} high={300} step={10} onChange={(step) => { change({ step }); if (mode !== 'street') setMode('street'); }} />
+              {kit.step !== 0 && <Slider label="Häuser je Treppe" value={kit.step_houses} low={2} high={12} onChange={(step_houses) => change({ step_houses })} />}
+              <p className="muted">{kit.step ? `In einer geschlossenen Reihe steht jedes Haus ${number(Math.abs(kit.step) / 100)} m weiter ${kit.step > 0 ? 'vorn' : 'hinten'} als das links daneben, nach ${kit.step_houses} Häusern fängt es von vorn an.` : 'In einer geschlossenen Reihe stehen alle Häuser auf einer Linie.'}</p>
             </>
           )}
           {missing.length > 0 && <p className="problem">Es fehlt: {missing.join(', ')}</p>}
@@ -369,10 +399,29 @@ function Remove({ name, inUnreal, onRemove }: { name: string; inUnreal: boolean;
   );
 }
 
-function Slider({ label, unit, value, low, high, onChange }: { label: string; unit?: string; value: number; low: number; high: number; onChange: (value: number) => void }) {
+/** Nur an Seiten ohne Nachbarn. In der Reihe schließt der gewöhnliche Giebel das Dach. */
+function Overhang({ kit, loaded, busy, onAdd, onChange }: { kit: KitText; loaded: Loaded | null; busy: boolean; onAdd: () => void; onChange: (verge: number) => void }) {
+  const ends = kit.modules.filter((name) => name.startsWith('RoofEndOpen'));
+  if (!ends.length) {
+    return (
+      <div className="field wide"><button type="button" className="small" disabled={busy || !kit.modules.some((name) => /^RoofEnd\d/.test(name))} onClick={onAdd}>Giebel mit Überstand ergänzen</button>
+        <p className="muted">Dann ragt das Dach an Hausseiten ohne Nachbarn über die Wand. In geschlossenen Reihen ändert sich nichts.</p>
+      </div>
+    );
+  }
+  const wide = Math.max(...ends.map((name) => loaded?.modules.get(name)?.geometry.boundingBox?.min.x ?? 0).map((value) => -value)) * kit.verge;
+  return (
+    <>
+      <Slider label="Dachüberstand" unit="%" value={Math.round(kit.verge * 100)} low={30} high={250} step={10} onChange={(verge) => onChange(verge / 100)} />
+      <p className="muted">{wide > 0 && `Ragt ${wide.toLocaleString('de-DE', { maximumFractionDigits: 2 })} m über die Wand, `}nur an Seiten ohne Nachbarn.</p>
+    </>
+  );
+}
+
+function Slider({ label, unit, value, low, high, step, onChange }: { label: string; unit?: string; value: number; low: number; high: number; step?: number; onChange: (value: number) => void }) {
   return (
     <label className="field"><span>{label}</span>
-      <span className="row"><input type="range" min={low} max={high} value={value} onChange={(e) => onChange(Number(e.target.value))} /><output>{value}{unit && <small> {unit}</small>}</output></span>
+      <span className="row"><input type="range" min={low} max={high} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} /><output>{value}{unit && <small> {unit}</small>}</output></span>
     </label>
   );
 }

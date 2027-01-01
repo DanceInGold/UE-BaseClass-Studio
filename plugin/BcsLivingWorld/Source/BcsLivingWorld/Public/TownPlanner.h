@@ -285,6 +285,12 @@ struct FTownInput
 	bool bRows = true;
 	/** Own models stand here instead. All other houses stay where they are. */
 	std::vector<FGoneHouse> Gone;
+	/** Closed rows of built-in parts: every house stands this much further ahead than the one on its left, in cm. Own modules bring their own number. */
+	double RowStep = 0.0;
+	/** After so many houses the row begins again. */
+	int RowStepHouses = 5;
+	/** How many of the rows do that, 0 to 1. The others stand in one line. */
+	double RowStepShare = 1.0;
 };
 
 /** A single house on a place that somebody else has chosen. */
@@ -368,6 +374,7 @@ public:
 			BuildRows(Extent);
 		}
 		BuildShoreline(Extent);
+		OpenGables();
 		TakeAway();
 		return std::move(Plan);
 	}
@@ -393,6 +400,7 @@ public:
 		{
 			AddHouse(House.Style, F, House.Wide, House.Deep, House.Floors, House.Kind == EHouseKind::Shop);
 		}
+		OpenGables();
 		const FHalfSize Size = HouseHalfSize(House.Wide, House.Deep, Spec.Width);
 		Take(House.X, House.Y, House.Yaw, Size.X + 90.0, Size.Y);
 		return std::move(Plan);
@@ -408,6 +416,18 @@ private:
 	double HarbourHalf = 0.0;
 	int Counter = 0;
 	int KitCounter = 0;
+	int RowCounter = 0;
+	/** A gable that may get a roof beyond its wall, as soon as all neighbours are known. */
+	struct FGable
+	{
+		size_t Part = 0;
+		size_t House = 0;
+		/** 1: the side at +Y of the house, -1: the other one. */
+		double Side = 1.0;
+		std::string Open;
+		double Stretch = 1.0;
+	};
+	std::vector<FGable> Gables;
 
 	/** Numbers for own modules come from a row of their own, so a town without them stays as it was. */
 	double KitRandom() { return Hash01(++KitCounter, 91, Input.Seed); }
@@ -550,6 +570,42 @@ private:
 		Plan.Built.push_back(House);
 	}
 
+	/** Gables without a neighbour get a roof that reaches beyond the wall. */
+	void OpenGables()
+	{
+		// Nobody builds houses wider than this
+		constexpr double Size = 6000.0;
+		std::unordered_map<uint64_t, std::vector<size_t>> Near;
+		const auto Cell = [](double X, double Y) { return (static_cast<uint64_t>(static_cast<uint32_t>(static_cast<int32_t>(std::floor(X / Size)))) << 32) | static_cast<uint32_t>(static_cast<int32_t>(std::floor(Y / Size))); };
+		for (size_t Index = 0; Index < Plan.Built.size(); ++Index)
+		{
+			Near[Cell(Plan.Built[Index].X, Plan.Built[Index].Y)].push_back(Index);
+		}
+		for (const FGable& Gable : Gables)
+		{
+			const FTownHouse& House = Plan.Built[Gable.House];
+			const double C = std::cos(House.Yaw), S = std::sin(House.Yaw);
+			bool bFree = true;
+			for (int Look = 0; Look < 10 && bFree; ++Look)
+			{
+				// Twice the usual overhang, along the whole gable
+				const double LX = House.HalfX * (Look % 5 - 2) * 0.5, LY = Gable.Side * (House.HalfY + (Look < 5 ? 60.0 : 180.0));
+				const double X = House.X + LX * C - LY * S, Y = House.Y + LX * S + LY * C;
+				for (int Beside = 0; Beside < 9 && bFree; ++Beside)
+				{
+					const auto Found = Near.find(Cell(X + (Beside % 3 - 1) * Size, Y + (Beside / 3 - 1) * Size));
+					bFree = Found == Near.end() || std::none_of(Found->second.begin(), Found->second.end(), [&](size_t Other) { return Other != Gable.House && Plan.Built[Other].Contains(X, Y); });
+				}
+			}
+			if (bFree)
+			{
+				Plan.Parts[Gable.Part].Name = NameIndex(Gable.Open);
+				Plan.Parts[Gable.Part].ScaleY = Gable.Stretch;
+			}
+		}
+		Gables.clear();
+	}
+
 	/** Last of all, so that no other house gets other random numbers when one is replaced. */
 	void TakeAway()
 	{
@@ -640,11 +696,14 @@ private:
 		Spec.Floors = Floors;
 		Spec.bShop = bShop;
 		Spec.Seed = static_cast<int>(F.House * 1000.f);
+		Spec.bFreeRight = Spec.bFreeLeft = false;
 		for (const FHousePiece& Piece : LayoutHouse(Spec))
 		{
-			// The built-in parts have no ground floor of their own
-			const ESlot Slot = Piece.Slot == ESlot::GroundWall || Piece.Slot == ESlot::GroundWindow ? StandIn(Piece.Slot) : Piece.Slot;
-			Put(F, P + SlotName(Slot), Piece.X, Piece.Y, Piece.Z, Piece.Turn * Pi * 0.5);
+			if (Piece.Slot >= ESlot::RoofEnd2 && Piece.Slot <= ESlot::RoofEnd4)
+			{
+				Gables.push_back({ Plan.Parts.size(), Plan.Built.size(), Piece.Turn ? -1.0 : 1.0, P + SlotName(RoofSlot(ESlot::RoofEndOpen2, Deep)), 1.0 });
+			}
+			Put(F, P + SlotName(BuiltInSlot(Piece.Slot)), Piece.X, Piece.Y, Piece.Z, Piece.Turn * Pi * 0.5);
 		}
 		if (Random() < 0.7)
 		{
@@ -655,8 +714,9 @@ private:
 	}
 
 	/** A house from own modules, named Kit/<Kit>/<Module>. */
-	void AddKitHouse(const FKitRules& Kit, const FFrame& F, const FHouseSpec& Spec)
+	void AddKitHouse(const FKitRules& Kit, const FFrame& F, FHouseSpec Spec)
 	{
+		Spec.bFreeRight = Spec.bFreeLeft = false;
 		const std::string P = "Kit/" + Kit.Name + "/";
 		const size_t First = Plan.Parts.size();
 		const auto PutPiece = [&](const FHousePiece& Piece)
@@ -664,6 +724,11 @@ private:
 			const std::string Module = PickModule(Kit, Piece.Slot, Piece.Pick);
 			if (!Module.empty())
 			{
+				const ESlot Open = RoofSlot(ESlot::RoofEndOpen2, Spec.Deep);
+				if (Piece.Slot >= ESlot::RoofEnd2 && Piece.Slot <= ESlot::RoofEnd4 && Kit.Has(Open))
+				{
+					Gables.push_back({ Plan.Parts.size(), Plan.Built.size(), Piece.Turn ? -1.0 : 1.0, P + PickModule(Kit, Open, Piece.Pick), StretchOf(Kit, Open) });
+				}
 				Put(F, P + Module, Piece.X, Piece.Y, Piece.Z, Piece.Turn * Pi * 0.5);
 			}
 		};
@@ -714,6 +779,20 @@ private:
 				}
 				double Along = 0.0;
 				int SinceGap = 0;
+				FRowSteps Steps;
+				double RowStep = 0.0;
+				bool bBefore = false;
+				// The last house keeps its garden free of everything but the next house in a closed row
+				struct FKept { double X, Y, Yaw, HalfX, HalfY; } Kept = {};
+				bool bKept = false;
+				const auto TakeKept = [&]()
+				{
+					if (bKept)
+					{
+						Take(Kept.X, Kept.Y, Kept.Yaw, Kept.HalfX, Kept.HalfY);
+					}
+					bKept = false;
+				};
 				while (Along < RowExtent)
 				{
 					double NX = 0.0, NY = 0.0;
@@ -736,7 +815,24 @@ private:
 					}
 					const double HalfDeep = KitIndex >= 0 ? Own.Deep * Own.Width * 0.5 : Deep * 150.0;
 					const double Half = KitIndex >= 0 ? Own.Wide * Own.Width * 0.5 : Wide * 150.0;
-					const double Garden = bClosed && Rank > 0.35 ? 30.0 : 350.0 + 1100.0 * Random() * (1.4 - Rank);
+					const bool bWallToWall = bClosed && Rank > 0.35;
+					const double Garden = bWallToWall ? 30.0 : 350.0 + 1100.0 * Random() * (1.4 - Rank);
+					// All fronts of a closed row stand in one line, or each one a step further than the one before
+					double Ahead = 0.0;
+					if (bWallToWall)
+					{
+						constexpr double FrontLine = 450.0;
+						const int Stairs = KitIndex >= 0 ? Input.Kits[static_cast<size_t>(KitIndex)].RowStepHouses : Input.RowStepHouses;
+						if (!bBefore || Steps.Count == 0 || Steps.Count >= Stairs)
+						{
+							RowStep = Hash01(++RowCounter, 93, Input.Seed) < Input.RowStepShare ? Input.RowStep : 0.0;
+						}
+						// To the right as seen from the house, no matter which way the row is built
+						const double Way = bToSea ? -Side : Side;
+						Ahead = FrontLine - HalfDeep + Steps.Next(Way * (KitIndex >= 0 ? Input.Kits[static_cast<size_t>(KitIndex)].RowStep : RowStep), Stairs, bBefore);
+					}
+					const bool bJoined = bWallToWall && bBefore;
+					bBefore = bWallToWall;
 					const double Step = Half + Garden * 0.5;
 					// Along the shore, then back to the distance of the row
 					const auto Walk = [&](double Length)
@@ -756,16 +852,26 @@ private:
 					if (Inland(X, Y, NX, NY) && !(std::fabs(Along) < HarbourHalf && Distance < 13000.0))
 					{
 						const double Yaw = std::atan2(NY, NX) + (bToSea ? Pi : 0.0) + (bClosed ? 0.0 : (Random() - 0.5) * 0.16);
+						// Where the shore bends the two would stand in each other
+						if (!bJoined || std::cos(Yaw - Kept.Yaw) < 0.985)
+						{
+							TakeKept();
+						}
+						const double PX = X + std::cos(Yaw) * Ahead, PY = Y + std::sin(Yaw) * Ahead;
 						double High = 0.0, Lowest = 0.0;
 						const double Chance = 0.32 + 0.66 * Rank;
 						const bool bTower = Input.Population > 700000.0 && Distance > 8000.0 && Rank > 0.4 && Random() < 0.12 * (Size - 2.0) * Rank;
+						if (bTower)
+						{
+							TakeKept();
+						}
 						if (bTower && Fits(X, Y, Yaw, 1500.0, 1500.0, 900.0, 3000.0, High, Lowest))
 						{
 							const int Kind = static_cast<int>(Random() * 2.99);
 							AddTower(Frame(X, Y, High - 40.0, Yaw), Kind, 3 + static_cast<int>(Random() * Random() * 15.0 * Rank));
 							Take(X, Y, Yaw, 1700.0, 1700.0);
 						}
-						else if (Random() < Chance && Fits(X, Y, Yaw, HalfDeep + 60.0, Half - 20.0, 620.0, 900.0, High, Lowest))
+						else if (Random() < Chance && Fits(PX, PY, Yaw, HalfDeep + 60.0, Half - 20.0, 620.0, 900.0, High, Lowest))
 						{
 							const double Lift = Input.Style == 4 || Input.Style == 6 || Input.Style == 7 ? 0.5 : 1.0;
 							const int Floors = 1 + static_cast<int>(Random() * (1.15 + Lift * Size * 0.95 * (0.3 + 0.7 * Rank)));
@@ -774,13 +880,15 @@ private:
 							{
 								const FKitRules& Kit = Input.Kits[static_cast<size_t>(KitIndex)];
 								Own.Floors = std::clamp(std::min(Floors, 7), Kit.MinFloors, std::max(Kit.MaxFloors, Kit.MinFloors));
-								AddKitHouse(Kit, Frame(X, Y, High + 12.0, Yaw), Own);
+								AddKitHouse(Kit, Frame(PX, PY, High + 12.0, Yaw), Own);
 							}
 							else
 							{
-								AddHouse(Style, Frame(X, Y, High + 12.0, Yaw), Wide, Deep, std::min(Floors, 7), Row < 2 && Rank > 0.4 && Random() < 0.5);
+								AddHouse(Style, Frame(PX, PY, High + 12.0, Yaw), Wide, Deep, std::min(Floors, 7), Row < 2 && Rank > 0.4 && Random() < 0.5);
 							}
-							Take(X, Y, Yaw, HalfDeep + 150.0, Half + 60.0);
+							TakeKept();
+							Kept = { PX, PY, Yaw, HalfDeep + 150.0, Half + 60.0 };
+							bKept = true;
 						}
 					}
 					if (!Walk(Step))
@@ -792,6 +900,7 @@ private:
 					if (++SinceGap >= 5 && Random() < 0.45)
 					{
 						SinceGap = 0;
+						bBefore = false;
 						if (!Walk(900.0))
 						{
 							break;
@@ -799,6 +908,7 @@ private:
 						Along += 900.0;
 					}
 				}
+				TakeKept();
 			}
 			// Two rows stand back to back, then comes a street
 			Distance += bToSea ? 2300.0 : 3100.0;

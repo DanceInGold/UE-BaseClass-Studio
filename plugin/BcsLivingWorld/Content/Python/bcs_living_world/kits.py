@@ -152,6 +152,8 @@ def _kit(name, text, folder, meshes, files):
         'kinds': [getattr(unreal.BcsBuildingKind, KINDS[value]) for value in text['kinds'] if value in KINDS],
         'towns': [str(value) for value in text['towns']],
         'share': float(text['share']), 'module_width': float(text['width']), 'floor_height': float(text['height']), 'flat_roof': bool(text['flat']),
+        # Kits from before have none of these
+        'verge': float(text.get('verge', 1.0)), 'row_step': float(text.get('step', 0.0)), 'row_step_houses': int(text.get('step_houses', 5)),
     }
     path = os.path.join(files, 'modules.bin')
     values['wall_surface'] = surface_of(path, ('Wall',), 0)
