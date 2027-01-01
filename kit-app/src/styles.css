@@ -114,6 +114,7 @@ button.chip[aria-pressed='true'] { background: var(--accent-weak); border-color:
 .field select { width: 100%; }
 .field .row > select { flex: 1; width: 0; }
 .wide-note { grid-column: 1 / -1; }
+.surface { display: block; font-size: 12px; }
 input[type='color'] { width: 54px; height: 30px; padding: 2px; cursor: pointer; }
 .field .row > input[type='color'] { flex: none; width: 54px; }
 

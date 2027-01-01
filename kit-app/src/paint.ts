@@ -3,7 +3,7 @@
  * Dieselben Regeln stehen für Unreal in plugin/BcsLivingWorld/Content/Python/bcs_living_world/paint.py, `pnpm test` vergleicht beide.
  */
 import type { Entry } from './backend.js';
-import { cleanName, SURFACE_SLOT, type ModuleMesh, type PaintUse } from './kitFile.js';
+import { cleanName, SURFACE_SLOT, type ModuleMesh, type PaintUse, type Section } from './kitFile.js';
 import { RULES } from './rules.js';
 
 export type Channel = 'color' | 'normal' | 'orm';
@@ -77,10 +77,16 @@ export function choose(uses: PaintUse[], module: string, slot: string, material:
 
 export const usesOf = (entry: Entry): PaintUse[] => (entry.kind === 'material' ? [] : (JSON.parse(entry.text) as { paint?: PaintUse[] }).paint ?? []);
 
-const LABELS = new Map(RULES.surfaces.map((surface) => [`${SURFACE_SLOT}:${surface.kind}`, surface.label]));
-export const slotLabel = (slot: string): string => LABELS.get(slot) ?? (slot.startsWith(SURFACE_SLOT) ? `Oberfläche ${slot.split(':')[1]}` : slot.replace(/^M_/, ''));
+const LABELS = new Map(RULES.surfaces.map((surface) => [String(surface.kind), surface.label]));
+/** `BCS_Surface:22:Fensterrahmen` → Fensterrahmen, dazu die Oberfläche „Weiß gestrichen“. Ohne Teil heißt es wie die Oberfläche. */
+export function describeSlot(slot: string): { label: string; surface: string } {
+  if (!slot.startsWith(SURFACE_SLOT)) return { label: slot.replace(/^M_/, ''), surface: '' };
+  const [, kind = '', ...part] = slot.split(':');
+  const surface = LABELS.get(kind) ?? `Oberfläche ${kind}`;
+  return part.length ? { label: part.join(':'), surface } : { label: surface, surface: '' };
+}
 
-const slotAt = (mesh: ModuleMesh, slot: string, corner: number) => (slot === SURFACE_SLOT ? `${SURFACE_SLOT}:${Math.round(mesh.corners[corner * 12 + 8]!)}` : slot);
+const slotAt = (mesh: ModuleMesh, { slot, part }: Section, corner: number) => (slot === SURFACE_SLOT ? `${SURFACE_SLOT}:${Math.round(mesh.corners[corner * 12 + 8]!)}${part ? `:${part}` : ''}` : slot);
 
 /** Oberflächen eines Moduls, die größte Fläche zuerst. */
 export function slotsOf(mesh: ModuleMesh): string[] {
@@ -91,7 +97,7 @@ export function slotsOf(mesh: ModuleMesh): string[] {
       const [a, b, c] = [0, 1, 2].map((k) => mesh.corners.subarray(mesh.indices[at + k]! * 12, mesh.indices[at + k]! * 12 + 3)) as [Float32Array, Float32Array, Float32Array];
       const [e, f] = [[0, 1, 2].map((k) => b[k]! - a[k]!), [0, 1, 2].map((k) => c[k]! - a[k]!)] as [number[], number[]];
       const area = Math.hypot(e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!);
-      const slot = slotAt(mesh, section.slot, mesh.indices[at]!);
+      const slot = slotAt(mesh, section, mesh.indices[at]!);
       areas.set(slot, (areas.get(slot) ?? 0) + area);
     }
   }
@@ -100,6 +106,9 @@ export function slotsOf(mesh: ModuleMesh): string[] {
 
 /** Diese Oberflächen tragen ein Bild von Rand zu Rand, alle anderen zählen in Metern. */
 const FILL = new Set(RULES.surfaces.filter((surface) => surface.fill).map((surface) => surface.kind));
+
+/** Wirkt „Ein Bild deckt“ auf diesem Teil? Nur, wo das Spiel in Metern zählt. */
+export const inMetres = (slot: string): boolean => slot.startsWith(SURFACE_SLOT) && !FILL.has(Number(slot.split(':')[1]));
 
 /** Muss ein Bild gedreht werden, damit es auf diesem Dreieck aufrecht und nicht gespiegelt steht? */
 function turned(corners: Float32Array, one: number, two: number, three: number): [boolean, boolean] {
@@ -115,10 +124,10 @@ function turned(corners: Float32Array, one: number, two: number, three: number):
   return [side > 0 === turnV, turnV];
 }
 
-/** Dieselben Module, sortiert nach den Materialien, die sie jetzt tragen. */
+/** Dieselben Module, sortiert nach den Materialien, die sie jetzt tragen. Teile mit demselben Material werden ein Abschnitt. */
 export function applyPaint(meshes: ModuleMesh[], uses: PaintUse[]): ModuleMesh[] {
-  if (!uses.length) return meshes;
   return meshes.map((mesh) => {
+    if (!uses.length && !mesh.sections.some((section) => section.part)) return mesh;
     const corners = mesh.corners.slice();
     const groups = new Map<string, number[]>();
     const done = new Set<number>();
@@ -127,7 +136,7 @@ export function applyPaint(meshes: ModuleMesh[], uses: PaintUse[]): ModuleMesh[]
       const surface = section.slot === SURFACE_SLOT;
       for (let i = 0; i < section.triangles; i++, at += 3) {
         const triangle = [mesh.indices[at]!, mesh.indices[at + 1]!, mesh.indices[at + 2]!] as const;
-        const material = chosen(uses, mesh.name, slotAt(mesh, section.slot, triangle[0]));
+        const material = chosen(uses, mesh.name, slotAt(mesh, section, triangle[0]));
         const slot = material ? PAINT_PREFIX + material : section.slot;
         if (!groups.has(slot)) groups.set(slot, []);
         groups.get(slot)!.push(...triangle);

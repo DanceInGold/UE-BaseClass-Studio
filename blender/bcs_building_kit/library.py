@@ -78,7 +78,7 @@ def apply_settings(collection, text):
 
 
 def read_file(path):
-    """[(name, corners, triangles, slot of the material for every triangle)] of a modules.bin. corners: 12 numbers each."""
+    """[(name, corners, triangles, (slot, part) of every triangle)] of a modules.bin. corners: 12 numbers each."""
     with open(path, 'rb') as file:
         data = file.read()
     if data[:8] != b'BCSLW001':
@@ -89,7 +89,7 @@ def read_file(path):
         start = 12 + length + mesh['offset']
         corners = [struct.unpack_from('<12f', data, start + index * 48) for index in range(mesh['vertices'])]
         indices = struct.unpack_from('<{}I'.format(mesh['triangles'] * 3), data, start + mesh['vertices'] * 48)
-        slots = [section['slot'] for section in mesh['sections'] for _ in range(section['triangles'])]
+        slots = [(section['slot'], section.get('part', '')) for section in mesh['sections'] for _ in range(section['triangles'])]
         found.append((mesh['name'], corners, [indices[at:at + 3] for at in range(0, len(indices), 3)], slots))
     return found
 
@@ -125,7 +125,7 @@ def _mesh(name, corners, triangles, slots, own):
     """One module as a mesh that can be edited: corners at the same place are one vertex."""
     # Y runs the other way in Blender. The corners of a front then run the right way round by themselves
     places = [(c[0] / 100.0, -c[1] / 100.0, c[2] / 100.0) for c in corners]
-    kinds = [slot if slot != export.SURFACE_SLOT else round(corners[triangle[0]][8]) for triangle, slot in zip(triangles, slots)]
+    kinds = [slot if slot != export.SURFACE_SLOT else (round(corners[triangle[0]][8]), part) for triangle, (slot, part) in zip(triangles, slots)]
     points, known, faces, loops, used, taken = [], {}, [], [], [], set()
     for face, kind in _faces([(*places[index], *corners[index][3:]) for index in range(len(corners))], triangles, kinds):
         keys = [tuple(round(value, 4) for value in places[index]) for index in face]
@@ -150,7 +150,7 @@ def _mesh(name, corners, triangles, slots, own):
     mesh.from_pydata(points, [], faces)
     materials = sorted(set(used), key=str)
     for kind in materials:
-        mesh.materials.append(own.get(kind) if isinstance(kind, str) else example.surface_material(SURFACE_OF.get(kind, 'concrete')))
+        mesh.materials.append(own.get(kind) if isinstance(kind, str) else example.surface_material(SURFACE_OF.get(kind[0], 'concrete'), kind[1]))
     mesh.polygons.foreach_set('material_index', [materials.index(kind) for kind in used])
     layer = mesh.uv_layers.new(name='UVMap')
     layer.data.foreach_set('uv', [value for index in loops for value in (corners[index][6], 1.0 - corners[index][7])])
