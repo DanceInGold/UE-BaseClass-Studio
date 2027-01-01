@@ -83,8 +83,8 @@ inline void AppendShore(const std::vector<FShoreLine>& Lines, std::vector<FShore
 	}
 }
 
-/** The parts of these lines within Reach of a place. */
-inline std::vector<FShoreLine> ShoreAround(const std::vector<FShoreLine>& Lines, const FQuayPoint& Place, double Reach)
+/** The parts of these lines within Reach of a place. IsFree: only where this is true. */
+inline std::vector<FShoreLine> ShoreAround(const std::vector<FShoreLine>& Lines, const FQuayPoint& Place, double Reach, const std::function<bool(const FQuayPoint&)>& IsFree = {})
 {
 	constexpr double Step = 200.0;
 	std::vector<FShorePiece> Near;
@@ -96,7 +96,7 @@ inline std::vector<FShoreLine> ShoreAround(const std::vector<FShoreLine>& Lines,
 		const auto At = [&](int Number) { return FQuayPoint{ Piece.A.X + (Piece.B.X - Piece.A.X) * Number / Count, Piece.A.Y + (Piece.B.Y - Piece.A.Y) * Number / Count }; };
 		for (int Number = 0; Number < Count; ++Number)
 		{
-			if (QuayWay(At(Number), Place) < Reach && QuayWay(At(Number + 1), Place) < Reach)
+			if (QuayWay(At(Number), Place) < Reach && QuayWay(At(Number + 1), Place) < Reach && (!IsFree || (IsFree(At(Number)) && IsFree(At(Number + 1)))))
 			{
 				Near.push_back({ At(Number), At(Number + 1) });
 			}

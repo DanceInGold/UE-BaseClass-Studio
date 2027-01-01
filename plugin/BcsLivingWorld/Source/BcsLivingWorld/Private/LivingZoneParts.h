@@ -7,6 +7,14 @@ namespace BcsLivingZoneParts
 {
 	inline const FName Dock(TEXT("Dock"));
 	inline const FName Quay(TEXT("Quay"));
+	inline const FName Harbour(TEXT("Harbour"));
+	inline const FName Pier(TEXT("Pier"));
+
+	/** So many people that the town is as long as the zone. The other way round than TownExtent. */
+	inline double PeopleFor(double Radius)
+	{
+		return FMath::Clamp(FMath::Pow(Radius / 900.0, 1.0 / 0.38), 60.0, 500000.0);
+	}
 
 	/** Zones never get in the way of what others have ordered under their own names. */
 	inline FName SourceOf(FName Zone)

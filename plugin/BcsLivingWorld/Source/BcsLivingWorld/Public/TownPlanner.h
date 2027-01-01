@@ -1139,7 +1139,8 @@ private:
 		{
 			return;
 		}
-		Plan.Walls = ShoreAround(Input.Walls.Lines, { StartX, StartY }, Reach);
+		// Another harbour or dock on the same wall keeps its place
+		Plan.Walls = ShoreAround(Input.Walls.Lines, { StartX, StartY }, Reach, [this](const FQuayPoint& Point) { return !IsKeptFree(Point.X, Point.Y); });
 		HarbourHalf = Reach + 900.0;
 		const double Top = Input.Walls.Height;
 		// Behind the paving the ground lies level as far as the zone of the quay reaches
