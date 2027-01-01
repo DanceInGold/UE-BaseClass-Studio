@@ -25,6 +25,9 @@ namespace BcsLivingQuayParts
 		bool bRead = false;
 		bool bBuilt = false;
 		int32 Pieces = 0;
+		/** How often a found wall did not come, and when to try again. */
+		int32 Tries = 0;
+		double NextTry = 0.0;
 		/** Only for a dock: its shore on this tile from the corner, for ships that look for a berth. */
 		std::vector<BcsLiving::FShoreLine> Lines;
 		int32 Cranes = 0;
@@ -53,6 +56,9 @@ namespace BcsLivingQuayParts
 	/** Pauses between two steps, in seconds: as long as something is missing, and afterwards. */
 	constexpr double Busy = 0.1;
 	constexpr double Idle = 1.0;
+	/** A found wall that does not come although the map has it is tried so often, with this pause in seconds. */
+	constexpr int32 MostTries = 10;
+	constexpr double TryAgain = 2.0;
 }
 
 struct FBcsQuay
@@ -168,20 +174,37 @@ void ABcsLivingWorldActor::UpdateQuays()
 	// A town can have dozens of found quays, they share the time of one frame
 	constexpr double Budget = 0.003;
 	const double Until = FPlatformTime::Seconds() + Budget;
+	TArray<FName> Found;
 	for (TPair<FName, FBcsBuiltZone>& Pair : BuiltZones)
 	{
-		if (Pair.Value.Quay)
+		if (Pair.Value.Quay && Pair.Value.bFound)
 		{
-			if (Pair.Value.bFound && FPlatformTime::Seconds() > Until)
-			{
-				NextQuays = Now + BcsLivingQuayParts::Busy;
-				continue;
-			}
+			Found.Add(Pair.Key);
+		}
+		else if (Pair.Value.Quay)
+		{
 			UpdateQuay(Pair.Key, Pair.Value);
 			if (Pair.Value.Quay->Missing > 0)
 			{
 				NextQuays = Now + BcsLivingQuayParts::Busy;
 			}
+		}
+	}
+	// Goes on after the one that came last, otherwise the first ones may take all the time and the others never come
+	const int32 First = Found.IndexOfByKey(LastQuay) + 1;
+	for (int32 Number = 0; Number < Found.Num(); ++Number)
+	{
+		if (Number > 0 && FPlatformTime::Seconds() > Until)
+		{
+			NextQuays = Now + BcsLivingQuayParts::Busy;
+			break;
+		}
+		LastQuay = Found[(First + Number) % Found.Num()];
+		FBcsBuiltZone& Built = BuiltZones[LastQuay];
+		UpdateQuay(LastQuay, Built);
+		if (Built.Quay->Missing > 0)
+		{
+			NextQuays = Now + BcsLivingQuayParts::Busy;
 		}
 	}
 }
@@ -263,9 +286,37 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 	constexpr int32 MostBuilt = 2;
 	constexpr int32 MostAsked = 24;
 	int32 BuiltNow = 0;
+	const double Now = GetWorld()->GetTimeSeconds();
+	// The map has a wall here, but none came: read it again. Otherwise it stays away for good
+	const auto TryLater = [this, Zone, &Built, &Quay, Size, Now](const FIntPoint& Key)
+	{
+		FQuayTile& Tile = Quay.Tiles[Key];
+		if (!Built.bFound || Tile.Pieces > 0 || Tile.Tries >= MostTries || !HasFoundWall(Zone, Tile.Corner, Size))
+		{
+			return false;
+		}
+		++Tile.Tries;
+		Tile.NextTry = Now + TryAgain;
+		if (Tile.Tries == 1 || Tile.Tries == MostTries)
+		{
+			UE_LOG(LogBcsLivingWorld, Display, TEXT("Quay %s: no wall on map tile %d/%d although the shore has one there, %d pieces of shore, %s"), *Zone.ToString(), Key.X, Key.Y, static_cast<int32>(Tile.Shore.size()), Tile.Tries < MostTries ? TEXT("trying again") : TEXT("giving up"));
+		}
+		for (int32 Index = 0; Index < 9; ++Index)
+		{
+			if (FQuayTile* Neighbor = Quay.Tiles.Find(FIntPoint(Key.X + Index % 3 - 1, Key.Y + Index / 3 - 1)))
+			{
+				Neighbor->bRead = false;
+			}
+		}
+		return true;
+	};
 	for (int32 Asked = 0; Asked < Wanted.Num() && Asked < MostAsked && BuiltNow < MostBuilt; ++Asked)
 	{
 		const FIntPoint Key = Wanted[Asked].Value;
+		if (const FQuayTile* Known = Quay.Tiles.Find(Key); Known && Known->NextTry > Now)
+		{
+			continue;
+		}
 		if (!Read(Key).bRead)
 		{
 			continue;
@@ -273,6 +324,10 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 		if (Quay.Tiles[Key].Shore.empty())
 		{
 			// Nothing but land or water
+			if (TryLater(Key))
+			{
+				continue;
+			}
 			Quay.Tiles[Key].bBuilt = true;
 			--Quay.Missing;
 			continue;
@@ -470,6 +525,10 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 				}
 				Quay.bFreeChanged = Quay.bFreeChanged || Circles.Num() > 0;
 			}
+		}
+		if (TryLater(Key))
+		{
+			continue;
 		}
 		Tile.bBuilt = true;
 		--Quay.Missing;
