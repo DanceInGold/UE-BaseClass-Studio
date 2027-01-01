@@ -25,6 +25,10 @@ export const ZONE_USES = ['Town', 'Harbour', 'Dock', 'Pier', 'Quay', 'Custom'] a
 export type ZoneUse = (typeof ZONE_USES)[number];
 /** Diese Bauzonen brauchen Ufer und freies Wasser bis ins offene Meer. */
 export const HARBOUR_USES: readonly ZoneUse[] = ['Harbour', 'Dock', 'Pier'];
+/** In diesen Bauzonen stehen Kräne, Hallen und Container zufällig. Eine andere Nummer (`arrangement`) ordnet sie neu an. */
+export const ARRANGED_USES: readonly ZoneUse[] = ['Harbour', 'Dock'];
+export const MAX_ARRANGEMENT = 999999;
+
 /** Diese Bauzonen brauchen Ufer. Eine Kaimauer darf auch an einem Kanal oder See stehen. */
 export const SHORE_USES: readonly ZoneUse[] = [...HARBOUR_USES, 'Quay'];
 
@@ -57,6 +61,8 @@ export interface WorldZone {
   level?: number;
   /** Nur Bauzonen. */
   use?: ZoneUse;
+  /** Nur Hafenstadt und Dock: Nummer der Anordnung, 0 bis `MAX_ARRANGEMENT`. Fehlt sie, gilt 0. */
+  arrangement?: number;
   polygons: ZonePolygon[];
 }
 
@@ -79,6 +85,24 @@ export function withKind(zone: WorldZone, kind: ZoneKind): WorldZone {
   if (kind === 'spawn') return { ...base, kind, hidden: true, content: 'ships', level: 2, polygons };
   if (kind === 'build') return { ...base, kind, hidden: true, use: 'Harbour', polygons };
   return { ...base, polygons };
+}
+
+/** Ändert, was in einer Bauzone entsteht. Die Nummer der Anordnung bleibt nur, wo es eine gibt. */
+export function withUse(zone: WorldZone, use: ZoneUse): WorldZone {
+  return withArrangement({ ...zone, use }, zone.arrangement ?? 0);
+}
+
+/** Setzt die Nummer der Anordnung. Bei 0 steht sie nicht in der Datei. */
+export function withArrangement(zone: WorldZone, arrangement: number): WorldZone {
+  const { arrangement: _, polygons, ...rest } = zone;
+  const number = Math.min(Math.max(Math.trunc(arrangement) || 0, 0), MAX_ARRANGEMENT);
+  return { ...rest, ...(number && ARRANGED_USES.includes(zone.use!) ? { arrangement: number } : {}), polygons };
+}
+
+/** Würfelt die Anordnung neu, nie dieselbe Nummer wie vorher. */
+export function rollArrangement(zone: WorldZone, random: () => number = Math.random): WorldZone {
+  const number = 1 + Math.floor(random() * (MAX_ARRANGEMENT - 1));
+  return withArrangement(zone, number >= (zone.arrangement ?? MAX_ARRANGEMENT) ? number + 1 : number);
 }
 
 /** Ein Seegebiet aus Natural Earth, z. B. Nordsee. */
@@ -120,6 +144,7 @@ export function parseZones(text: string): ZonesFile {
     if (z.kind === 'build' && !ZONE_USES.includes(z.use!)) throw wrong('Nutzung', z.use, ZONE_USES);
     if (z.kind === 'spawn' && (typeof z.content !== 'string' || !z.content)) throw new Error(`Spawnzone „${z.name}“ hat keinen Inhalt (z. B. ${SPAWN_CONTENTS.join(', ')}).`);
     if (z.level !== undefined && !(Number.isInteger(z.level) && z.level >= 1 && z.level <= 5)) throw new Error(`Zone „${z.name}“: Schwierigkeit geht von 1 bis 5, nicht ${String(z.level)}.`);
+    if (z.arrangement !== undefined && !(Number.isInteger(z.arrangement) && z.arrangement >= 0 && z.arrangement <= MAX_ARRANGEMENT)) throw new Error(`Zone „${z.name}“: Die Anordnung geht von 0 bis ${MAX_ARRANGEMENT}, nicht ${String(z.arrangement)}.`);
     if (z.blend !== undefined && !(Number.isFinite(z.blend) && z.blend >= 0)) throw new Error(`Zone „${z.name}“: Der Übergang muss 0 oder mehr Seemeilen breit sein.`);
     const ok = Array.isArray(z.polygons) && z.polygons.length > 0 && z.polygons.every((p) => Array.isArray(p) && p.length > 0
       && p.every((r) => Array.isArray(r) && r.length >= 3 && r.every((c) => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && Math.abs(c[1]) <= 90)));

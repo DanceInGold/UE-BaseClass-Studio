@@ -267,6 +267,10 @@ struct FTownInput
 	bool bOnlyWater = false;
 	FTownWalls Walls;
 	uint32_t Seed = 1;
+	/** Another number arranges cranes, sheds and containers of the harbour anew, all houses stay. */
+	int Arrangement = 0;
+	/** Own modules that stand in the harbour besides the built-in ones. */
+	std::vector<FDockExtra> Extras;
 	std::vector<FFreeArea> KeepFree;
 	/** How deep the water in a harbour has to be, in cm. 0: as it is. */
 	double HarbourDepth = 0.0;
@@ -935,68 +939,70 @@ private:
 		Take(Middle.X, Middle.Y, Yaw, 3600.0, Count * 600.0 + 200.0);
 		DigHarbour((First + Last) * 600.0, Front, Count * 600.0, Yaw);
 
-		// What stands on it, from the water to the land
-		for (int Index = First; Index <= Last; ++Index)
+		// What stands on it. The quay lies deep in the land, so nothing but its front counts as shore
+		const FFrame From = Place(First * 1200.0 - 600.0, 0.0), To = Place(Last * 1200.0 + 600.0, 0.0);
+		const std::vector<FShorePiece> Edge = { { { From.X, From.Y }, { To.X, To.Y } } };
+		const FShoreTest CanBuild = [this, Top](const FQuayPoint& Point)
 		{
-			const double Along = Index * 1200.0;
-			const int Slot = Index - First;
-			if (bLarge && Slot % 6 == 2)
-			{
-				Put(Place(Along, 0.0), "SM_LW_CraneBig", 0.0, 0.0, 0.0);
-			}
-			else if (!bLarge && Slot % 4 == 1)
-			{
-				Put(Place(Along, -60.0), "SM_LW_CraneSmall", 0.0, 0.0, 0.0, 0.0, 1.0);
-			}
-			if (Slot % 2 == 0)
-			{
-				Put(Place(Along + 560.0, -140.0), "SM_LW_Lamp", 0.0, 0.0, 0.0, Pi);
-			}
-			const FFrame Yard = Place(Along, -2350.0);
 			double H = 0.0, Shore = 0.0;
-			if (Ground.Read(Yard.X, Yard.Y, H, Shore) && H > Top)
-			{
-				continue;
-			}
-			static const char* const Stacks[] = { "SM_LW_Containers_A", "SM_LW_Containers_B", "SM_LW_Containers_C" };
-			if (bLarge || Random() < 0.25)
-			{
-				if (Slot % 5 != 4 && Random() < 0.8)
-				{
-					Put(Yard, Stacks[static_cast<int>(Random() * 2.99)], 0.0, 0.0, 0.0);
-				}
-			}
-			if (Slot % 4 == 1 && Index < Last)
-			{
-				const FFrame Hall = Place(Along + 300.0, -4600.0);
-				if (Ground.Read(Hall.X, Hall.Y, H, Shore) && H < Top + 260.0)
-				{
-					FFrame F = Hall;
-					F.Z = std::max(Top, H);
-					const bool bHall = Random() < 0.8;
-					Put(F, bHall ? "SM_LW_Warehouse" : "SM_LW_Silo", 0.0, 0.0, 0.0);
-					Remember(bHall ? "Warehouse" : "Tower", Plan.Parts.size() - 1, bHall ? F : Moved(F, -415.0, 325.0), bHall ? 1060.0 : 825.0, bHall ? 1840.0 : 1975.0, bHall ? 700.0 : 4300.0, bHall ? 1040.0 : 4300.0, 1);
-					Take(F.X, F.Y, Yaw, 1100.0, 1900.0);
-				}
-			}
-			if (bLarge && Slot % 4 == 3 && Random() < 0.5)
-			{
-				FFrame F = Place(Along, -7600.0);
-				if (Ground.Read(F.X, F.Y, H, Shore) && H < Top + 300.0 && Shore > 1500.0)
-				{
-					F.Z = std::max(Top, H);
-					Put(F, "SM_LW_Tank", 0.0, 0.0, 0.0);
-					Remember("Tower", Plan.Parts.size() - 1, F, 940.0, 940.0, 1450.0, 1450.0, 1);
-					Take(F.X, F.Y, Yaw, 1100.0, 1100.0);
-				}
-			}
-			if (Slot % 3 == 1)
-			{
-				Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Place(Along, 420.0).X, Place(Along, 420.0).Y, Yaw + Pi * 0.5 });
-			}
+			return !IsKeptFree(Point.X, Point.Y) && Ground.Read(Point.X, Point.Y, H, Shore) && H < Top + 260.0;
+		};
+		PutEquipment(Edge, { { { Edge[0].A, Edge[0].B } } }, CanBuild, bLarge, Top);
+		for (int Index = First + 1; Index <= Last; Index += 3)
+		{
+			const FFrame Berth = Place(Index * 1200.0, 420.0);
+			Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Berth.X, Berth.Y, Yaw + Pi * 0.5 });
 		}
 		const FFrame Mark = Place(Last * 1200.0 + 2600.0, 3500.0);
 		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
+	}
+
+	/** Cranes, sheds, containers and lamps along these lines, see DockLayout.h. Top: height of the paving. */
+	void PutEquipment(const std::vector<FShorePiece>& Shore, const std::vector<FShoreLine>& Lines, const FShoreTest& CanBuild, bool bLarge, double Top)
+	{
+		// The same row of numbers goes on afterwards, however much stands here: another arrangement leaves the houses alone
+		const int Before = Counter;
+		for (const FDockPiece& Piece : FDockPlanner(Shore, CanBuild, bLarge, DockSeed(Input.Seed, Input.Arrangement), Input.Extras).Build(Lines))
+		{
+			FFrame F = Frame(Piece.X, Piece.Y, Top, Piece.Yaw);
+			const bool bStack = Piece.Name.rfind("SM_LW_Containers", 0) == 0, bLamp = Piece.Name == "SM_LW_Lamp", bCrane = Piece.Name.rfind("SM_LW_Crane", 0) == 0;
+			double H = 0.0, ToShore = 0.0;
+			if (!bLamp && !bCrane && Ground.Read(F.X, F.Y, H, ToShore) && H > Top)
+			{
+				if (bStack)
+				{
+					// Not on a slope
+					continue;
+				}
+				F.Z = H;
+			}
+			Put(F, Piece.Name, 0.0, 0.0, 0.0);
+			const size_t Part = Plan.Parts.size() - 1;
+			if (Piece.Extra >= 0)
+			{
+				const FDockExtra& Extra = Input.Extras[static_cast<size_t>(Piece.Extra)];
+				const FFrame Middle = Moved(F, (Extra.LowX + Extra.HighX) * 0.5, (Extra.LowY + Extra.HighY) * 0.5);
+				const double HalfX = (Extra.HighX - Extra.LowX) * 0.5, HalfY = (Extra.HighY - Extra.LowY) * 0.5;
+				Remember("Harbour", Part, Middle, HalfX, HalfY, Extra.Height, Extra.Height, 1);
+				Take(Middle.X, Middle.Y, F.Yaw, HalfX + 100.0, HalfY + 100.0);
+			}
+			else if (Piece.Name == "SM_LW_Warehouse")
+			{
+				Remember("Warehouse", Part, F, 1060.0, 1840.0, 700.0, 1040.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1300.0, 1900.0);
+			}
+			else if (Piece.Name == "SM_LW_Silo")
+			{
+				Remember("Tower", Part, Moved(F, -415.0, 325.0), 825.0, 1975.0, 4300.0, 4300.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1300.0, 2300.0);
+			}
+			else if (Piece.Name == "SM_LW_Tank")
+			{
+				Remember("Tower", Part, F, 940.0, 940.0, 1450.0, 1450.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1100.0, 1100.0);
+			}
+		}
+		Counter = Before + 1;
 	}
 
 	/** The harbour on a quay that stands there already: no wall before it, only what belongs on top. */
@@ -1015,18 +1021,7 @@ private:
 			double H = 0.0, Shore = 0.0;
 			return !IsKeptFree(Place.X, Place.Y) && Ground.Read(Place.X, Place.Y, H, Shore) && H < Top + 60.0 && (Shore < 2600.0 || H > Top - 80.0);
 		};
-		for (const FDockPiece& Piece : FDockPlanner(Input.Walls.Shore, CanBuild, bLarge, static_cast<int>(Input.Seed % 100000)).Build(Plan.Walls))
-		{
-			const FFrame F = Frame(Piece.X, Piece.Y, Top, Piece.Yaw);
-			const std::string Name = Piece.Name;
-			Put(F, Name, 0.0, 0.0, 0.0);
-			const bool bHall = Name == "SM_LW_Warehouse";
-			if (bHall || Name == "SM_LW_Silo")
-			{
-				Remember(bHall ? "Warehouse" : "Tower", Plan.Parts.size() - 1, bHall ? F : Moved(F, -415.0, 325.0), bHall ? 1060.0 : 825.0, bHall ? 1840.0 : 1975.0, bHall ? 700.0 : 4300.0, bHall ? 1040.0 : 4300.0, 1);
-				Take(F.X, F.Y, F.Yaw, 1300.0, 2300.0);
-			}
-		}
+		PutEquipment(Input.Walls.Shore, Plan.Walls, CanBuild, bLarge, Top);
 		double Nearest = 1e18;
 		FQuayPoint Middle{ StartX, StartY };
 		double Yaw = 0.0;
@@ -1038,8 +1033,8 @@ private:
 				const FQuayPoint A = PlaceOnShore(Line, Index * DockSlot), B = PlaceOnShore(Line, (Index + 1) * DockSlot);
 				const FQuayPoint Here{ (A.X + B.X) * 0.5, (A.Y + B.Y) * 0.5 };
 				const double Out = std::atan2(A.X - B.X, B.Y - A.Y), C = std::cos(Out), S = std::sin(Out);
-				// Paving and containers
-				Take(Here.X - C * 1500.0, Here.Y - S * 1500.0, Out, 1700.0, 800.0);
+				// Paving, containers and the row of sheds, also where none stands right now
+				Take(Here.X - C * 3000.0, Here.Y - S * 3000.0, Out, 3600.0, 800.0);
 				if (Index % 3 == 1)
 				{
 					Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Here.X + C * 420.0, Here.Y + S * 420.0, Out + Pi * 0.5 });

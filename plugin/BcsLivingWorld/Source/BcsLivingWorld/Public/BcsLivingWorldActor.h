@@ -44,6 +44,7 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> QuayZone;
 	TWeakObjectPtr<UFunction> PlaceInZone;
 	TWeakObjectPtr<UFunction> ZoneName;
+	TWeakObjectPtr<UFunction> ZoneArrangement;
 	TWeakObjectPtr<UFunction> CoastLines;
 };
 
@@ -61,6 +62,8 @@ struct FBcsBuiltZone
 	FName Use;
 	FVector Center = FVector::ZeroVector;
 	double Radius = 0.0;
+	/** The number behind the places of cranes, sheds and containers. */
+	int32 Arrangement = 0;
 	/** Ordered or built. Before that the shore is still looked for. */
 	bool bDone = false;
 	/** Why nothing stands there, for the log. */
@@ -200,6 +203,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void RebuildQuays();
 
+	/**
+	 * Arranges cranes, sheds and containers of a harbour or dock zone anew. The same number always gives the same arrangement, below 0 the one from the app
+	 * comes back. In multiplayer call it with the same number on every machine. Lasts until the level ends, the app keeps a number for good.
+	 */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void SetZoneArrangement(FName Zone, int32 Arrangement);
+
+	/** Rolls a new arrangement for a harbour or dock zone, without a name for all around the ship. Returns the number, the last one for several zones, -1 if there is none. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	int32 ShuffleZone(FName Zone);
+
+	/** The number behind the arrangement of a zone, from here or from the app. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	int32 GetZoneArrangement(FName Zone) const;
+
 	/** Removes everything the zones brought. If they are on, it comes back a moment later. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void ClearZones();
@@ -207,6 +225,11 @@ public:
 	/** Writes the weather and build zones around the ship to the log. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void LogZones() const;
+
+#if !UE_BUILD_SHIPPING
+	/** For bcs.LivingWorld.Shuffle. Number: empty rolls, app takes the one from the app. */
+	void ShuffleFromConsole(FName Zone, const FString& Number);
+#endif
 
 	// Animals
 
@@ -459,6 +482,9 @@ private:
 	/** Names under which the weather system knows the zones. */
 	TArray<FName> WeatherZones;
 	double NextZones = 0.0;
+	/** Set at runtime, instead of the numbers from the app. */
+	TMap<FName, int32> Arrangements;
+	static bool IsArranged(FName Use);
 	void UpdateZones();
 	void UpdateWeatherZones();
 	void UpdateBuildZones();
@@ -474,6 +500,8 @@ private:
 	void StartQuay(FName Zone, FBcsBuiltZone& Built);
 	void UpdateQuay(FName Zone, FBcsBuiltZone& Built);
 	void ClearQuay(FName Zone, FBcsBuiltZone& Built);
+	/** Builds a dock again in the next steps. The ground and the way out to sea stay. */
+	void RenewDock(FBcsBuiltZone& Built);
 	FString DescribeQuay(const FBcsBuiltZone& Built) const;
 	/** A quay zone that lies on the same shore as this dock. The dock goes on in its style. */
 	const FBcsBuiltZone* FindQuayOf(FName Zone, const FBcsBuiltZone& Dock) const;

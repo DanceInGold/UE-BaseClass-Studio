@@ -45,16 +45,10 @@ struct BCSLIVINGWORLD_API FBcsTownOrder
 	/** Only deep water before the shore and on the way out to sea, no buildings: somebody else builds the quay. Population then only says how long it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
 	bool bOnlyWater = false;
-};
 
-/** Something for the quay that a kit brings along and that stands in for nothing. */
-struct FBcsHarbourExtra
-{
-	UStaticMesh* Mesh = nullptr;
-	/** In cm. The front looks to +X, height 0 is the quay. */
-	FBox Bounds = FBox(ForceInit);
-	/** Of the kit, above 0 up to 1. */
-	double Share = 1.0;
+	/** Another number arranges cranes, sheds and containers of the harbour anew, the houses stay. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Town")
+	int32 Arrangement = 0;
 };
 
 /** A single house on a fixed place, e.g. on a building plot of a zone. */
@@ -690,11 +684,12 @@ private:
 	/** Plans towns and forests around a place once more. */
 	void RenewAround(const FVector& Location, double Radius);
 	bool IsKeptFree(double X, double Y) const;
+
 public:
 	/** The own model for a structure like SM_LW_CraneBig, nullptr: the built-in one. Place: name of the town or zone, X and Y: where it stands, always the same choice there. */
 	UStaticMesh* FindStructure(const FString& Name, int32 Style, const FString& Place, double X, double Y) const;
 	/** Own things for the quay of a harbour or dock that stand in for no built-in model. Always in the same order. */
-	TArray<FBcsHarbourExtra> FindHarbourExtras(int32 Style, const FString& Place) const;
+	std::vector<BcsLiving::FDockExtra> FindHarbourExtras(int32 Style, const FString& Place) const;
 	/** Which of these structures get which own model, by their index. nullptr: the built-in one. */
 	TMap<UStaticMesh*, TArray<int32>> SplitStructures(const FString& Name, int32 Style, const FString& Place, const TArray<FTransform>& Transforms) const;
 };

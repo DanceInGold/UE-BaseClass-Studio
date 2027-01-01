@@ -405,20 +405,32 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 				AddWalls(Quay, Bare, Paving);
 			}
 
+			const FString ZoneName = GetZoneName(Zone);
 			const BcsLiving::FShoreTest CanBuild = [&](const BcsLiving::FQuayPoint& Place) { return IsHere(Place) && IsInside(Place); };
-			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, Key.X * 31 + Key.Y * 7);
+			BcsLiving::FDockPlanner Planner(Around, CanBuild, Built.Radius > LargeDock, BcsLiving::DockSeed(static_cast<int64>(Key.X) * 100003 + Key.Y, Built.Arrangement), TownSystem->FindHarbourExtras(Quay.Style, ZoneName));
 			TMap<FString, TArray<FTransform>> Parts;
 			for (const BcsLiving::FDockPiece& Piece : Planner.Build(Tile.Lines))
 			{
-				const FString Name(ANSI_TO_TCHAR(Piece.Name));
+				const FString Name = BcsLivingLand::ToString(Piece.Name);
 				Tile.Cranes += Name.Contains(TEXT("Crane")) ? 1 : 0;
 				Parts.FindOrAdd(Name).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Piece.Yaw), 0.0), FVector(Piece.X, Piece.Y, Quay.Rules.Height));
 			}
-			AddMeshes(Parts, [this](const FString& Name, UStaticMesh*& Own)
+			for (const TPair<FString, TArray<FTransform>>& Part : Parts)
 			{
-				Own = TownSystem->OwnPart(Name);
-				return true;
-			}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)));
+				for (const TPair<UStaticMesh*, TArray<int32>>& Group : TownSystem->SplitStructures(Part.Key, Quay.Style, ZoneName, Part.Value))
+				{
+					TMap<FString, TArray<FTransform>> Some;
+					for (const int32 Index : Group.Value)
+					{
+						Some.FindOrAdd(Part.Key).Add(Part.Value[Index]);
+					}
+					AddMeshes(Some, [&Group](const FString&, UStaticMesh*& Own)
+					{
+						Own = Group.Key;
+						return true;
+					}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)));
+				}
+			}
 
 			if (!Quay.Free.Contains(Key))
 			{
@@ -571,6 +583,16 @@ void ABcsLivingWorldActor::ClearQuay(FName Zone, FBcsBuiltZone& Built)
 	{
 		TownSystem->RenewTowns(Built.Center, Built.Radius * 6.0);
 	}
+}
+
+void ABcsLivingWorldActor::RenewDock(FBcsBuiltZone& Built)
+{
+	for (TPair<FIntPoint, BcsLivingQuayParts::FQuayTile>& Tile : Built.Quay->Tiles)
+	{
+		Tile.Value.Clear();
+	}
+	Built.Quay->Tiles.Reset();
+	NextQuays = 0.0;
 }
 
 void ABcsLivingWorldActor::RebuildQuays()

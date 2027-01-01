@@ -135,6 +135,11 @@ namespace BcsLivingLink
 		FName ZoneId;
 		FString ReturnValue;
 	};
+	struct FZoneArrangement
+	{
+		FName ZoneId;
+		int32 ReturnValue = 0;
+	};
 	struct FCoastLines
 	{
 		FVector Location = FVector::ZeroVector;
@@ -502,6 +507,7 @@ void ABcsLivingWorldActor::FindWorldSystem()
 		Link.QuayZone = BcsLivingLink::FindMatching<BcsLivingLink::FQuayZone>(Actor, TEXT("SetQuayZone"));
 		Link.PlaceInZone = BcsLivingLink::FindMatching<BcsLivingLink::FPlaceInZone>(Actor, TEXT("IsPlaceInZone"));
 		Link.ZoneName = BcsLivingLink::FindMatching<BcsLivingLink::FZoneName>(Actor, TEXT("GetZoneName"));
+		Link.ZoneArrangement = BcsLivingLink::FindMatching<BcsLivingLink::FZoneArrangement>(Actor, TEXT("GetZoneArrangement"));
 		Link.CoastLines = BcsLivingLink::FindMatching<BcsLivingLink::FCoastLines>(Actor, TEXT("GetCoastLines"));
 		if (const FDoubleProperty* Level = FindFProperty<FDoubleProperty>(Actor->GetClass(), TEXT("SeaLevel")))
 		{
@@ -756,6 +762,18 @@ FString ABcsLivingWorldActor::GetZoneName(FName Zone) const
 	BcsLivingLink::FZoneName Parameters;
 	Parameters.ZoneId = Zone;
 	return BcsLivingLink::Call(Link, Link.ZoneName, Parameters) ? Parameters.ReturnValue : FString();
+}
+
+int32 ABcsLivingWorldActor::GetZoneArrangement(FName Zone) const
+{
+	if (const int32* Own = Arrangements.Find(Zone))
+	{
+		return *Own;
+	}
+	// An older world system knows no numbers
+	BcsLivingLink::FZoneArrangement Parameters;
+	Parameters.ZoneId = Zone;
+	return BcsLivingLink::Call(Link, Link.ZoneArrangement, Parameters) ? Parameters.ReturnValue : 0;
 }
 
 bool ABcsLivingWorldActor::ReadCoastLines(const FVector& Location, TArray<FVector>& OutPoints, FVector& OutCorner, double& OutSize) const

@@ -94,7 +94,7 @@ Der Weg ist derselbe wie bei Häusern. Nur steht hier jedes Modul für ein ganze
 | Größe | Bis 22 × 38 m, *Prüfen* in Blender warnt ab einem Viertel darüber |
 | Im Spiel | Kommt in Häfen und Docks dazu und ersetzt nichts. Region, Orte und Anteil gelten wie sonst |
 
-> Das Aufstellen im Spiel übernimmt die zufällige Anordnung von Hafen und Dock. Bis sie dabei ist, liegen die Module nur bereit (`UBcsLivingTowns::FindHarbourExtras`). `bcs.Towns.Parts` zeigt sie im Log.
+> `bcs.Towns.Parts` zeigt im Log, welche Module der nächste Ort bekommt.
 
 ## Ein bekanntes Gebäude nachbauen
 

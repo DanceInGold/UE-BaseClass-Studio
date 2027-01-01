@@ -558,9 +558,9 @@ UStaticMesh* UBcsLivingTowns::FindStructure(const FString& Name, int32 Style, co
 	return Mesh ? Mesh->Get() : nullptr;
 }
 
-TArray<FBcsHarbourExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const FString& Place) const
+std::vector<BcsLiving::FDockExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const FString& Place) const
 {
-	TArray<FBcsHarbourExtra> Out;
+	std::vector<BcsLiving::FDockExtra> Out;
 	for (int32 Index = 0; Index < BuildingKits.Num() && Index < static_cast<int32>(KitRules.size()); ++Index)
 	{
 		const UBcsBuildingKit* Kit = BuildingKits[Index];
@@ -574,12 +574,14 @@ TArray<FBcsHarbourExtra> UBcsLivingTowns::FindHarbourExtras(int32 Style, const F
 			const TObjectPtr<UStaticMesh>* Mesh = Kit->Modules.Find(FName(*BcsLivingLand::ToString(Module)));
 			if (Mesh && Mesh->Get())
 			{
-				Out.Add(FBcsHarbourExtra{ Mesh->Get(), Mesh->Get()->GetBounds().GetBox(), Rules.Share });
+				// OwnPart finds the mesh by this name
+				const FBox Box = Mesh->Get()->GetBounds().GetBox();
+				Out.push_back({ TCHAR_TO_UTF8(*(BcsLivingTownParts::KitPrefix + Kit->GetName() + TEXT("/") + BcsLivingLand::ToString(Module))), Box.Min.X, Box.Max.X, Box.Min.Y, Box.Max.Y, Box.Max.Z, Rules.Share });
 			}
 		}
 	}
 	// The planner spreads them by their number, so it must not depend on what was loaded first
-	Out.Sort([](const FBcsHarbourExtra& A, const FBcsHarbourExtra& B) { return A.Mesh->GetPathName() < B.Mesh->GetPathName(); });
+	std::sort(Out.begin(), Out.end(), [](const BcsLiving::FDockExtra& A, const BcsLiving::FDockExtra& B) { return A.Name < B.Name; });
 	return Out;
 }
 
@@ -768,6 +770,7 @@ void UBcsLivingTowns::CollectTowns()
 		Town->Input.Population = FMath::Clamp(Named.Order.Population, 60.0, 5000000.0) * TownSize;
 		Town->Input.bPort = Named.Order.bPort;
 		Town->Input.bOnlyWater = Named.Order.bOnlyWater;
+		Town->Input.Arrangement = Named.Order.Arrangement;
 		Town->Input.Seed = static_cast<uint32>(Key & 0xffffffff);
 		Towns.Add(Town);
 	}
@@ -1059,6 +1062,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 				Input.Kits.push_back(Kit->MakeRules());
 			}
 		}
+		Input.Extras = FindHarbourExtras(Input.Style, Town.Name);
 		Town.Work = Async(EAsyncExecution::ThreadPool, [Ground, Input]() -> TSharedPtr<BcsLiving::FTownPlan>
 		{
 			BcsLiving::FTownPlanner Planner(Input, *Ground);
@@ -1580,10 +1584,9 @@ void UBcsLivingTowns::LogParts() const
 		const FVector Size = Mesh ? Mesh->GetBounds().BoxExtent * 2.0 : FVector::ZeroVector;
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s %6d times, %.0f x %.0f x %.0f cm%s"), *Name.Replace(TEXT("SM_LW_"), TEXT("")), Pair.Value, Size.X, Size.Y, Size.Z, Own ? *FString::Printf(TEXT(", own: %s"), *Own->GetName()) : TEXT(""));
 	}
-	for (const FBcsHarbourExtra& Extra : FindHarbourExtras(Nearest->Input.Style, Nearest->Name))
+	for (const BcsLiving::FDockExtra& Extra : FindHarbourExtras(Nearest->Input.Style, Nearest->Name))
 	{
-		const FVector Size = Extra.Bounds.GetSize();
-		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s new for the quay, %.0f x %.0f x %.0f cm, share %.2f"), *Extra.Mesh->GetName(), Size.X, Size.Y, Size.Z, Extra.Share);
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  %-24s new for the quay, %.0f x %.0f x %.0f cm, share %.2f"), *BcsLivingLand::ToString(Extra.Name), Extra.HighX - Extra.LowX, Extra.HighY - Extra.LowY, Extra.Height, Extra.Share);
 	}
 #endif
 }
