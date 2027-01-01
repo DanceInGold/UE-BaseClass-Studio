@@ -20,7 +20,7 @@ namespace BcsLivingFoundParts
 {
 	/** A field is this many map tiles wide, and this many more are read on every side, so neighbors judge the same shore alike. */
 	constexpr int32 Tiles = 4;
-	constexpr int32 Border = 2;
+	constexpr int32 Border = 3;
 	/** Time for reading in one frame, in seconds. */
 	constexpr double Budget = 0.001;
 	/** So long the land may take to load, afterwards what is known has to do. In seconds. */

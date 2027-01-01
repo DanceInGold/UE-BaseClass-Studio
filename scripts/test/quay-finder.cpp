@@ -99,7 +99,22 @@ int main(int Count, char** Args)
 	const FCoast Cuxhaven = Load(Folder + "/cuxhaven.txt");
 	Check(Cuxhaven.Shore.size() > 400 && !Cuxhaven.Towns.empty(), "Küste gelesen", static_cast<double>(Cuxhaven.Shore.size()));
 	const std::vector<FShorePiece> Harbour = Find(Cuxhaven);
-	Check(Length(Harbour) > 6.0 && Length(Harbour) < 16.0, "Cuxhaven: km Kaimauer", Length(Harbour));
+	Check(Length(Harbour) > 17.0 && Length(Harbour) < 25.0, "Cuxhaven: km Kaimauer", Length(Harbour));
+	// Auf der Weltkarte sichtbar gerade: auch die Molen von beiden Seiten und die Ufer neben dem Hafen. Der Strand im Westen bleibt
+	struct FSpot
+	{
+		const char* Name;
+		FQuayPoint Place;
+		bool bQuay;
+	};
+	for (const FSpot& Spot : { FSpot{ "Mole außen", { -120377.0, 73956.0 }, true }, FSpot{ "Mole innen", { -135154.0, 79444.0 }, true }, FSpot{ "Nordmole außen", { 6705.0, -38772.0 }, true },
+		FSpot{ "Ufer am Strom", { -107289.0, 3448.0 }, true }, FSpot{ "Becken im Osten", { -143176.0, -12595.0 }, true }, FSpot{ "Mole im Südosten", { -126288.0, 49890.0 }, true },
+		FSpot{ "Ufer im Norden", { 19371.0, -83103.0 }, true }, FSpot{ "Strand im Westen", { 40481.0, -206807.0 }, false } })
+	{
+		// Auf ein paar Meter genau abgelesen, darum zählt die nächste Stelle am Ufer
+		const double Way = WayToShore(Harbour, Spot.Place), ToShore = WayToShore(Cuxhaven.Shore, Spot.Place);
+		Check((Way < ToShore + 100.0) == Spot.bQuay && ToShore < 15000.0, Spot.Name, Way - ToShore);
+	}
 	int Places = 0, OnShore = 0;
 	for (const FShorePiece& Piece : Harbour)
 	{
@@ -144,7 +159,7 @@ int main(int Count, char** Args)
 	Check(Wrong < 0.1, "Heiligendamm: km am Strand", Wrong);
 	// Insel mit Hafen im Süden: nur dort, nicht an Strand und Dünen im Norden und Westen
 	const std::vector<FShorePiece> Island = Find(Load(Folder + "/norderney.txt"));
-	Check(Length(Island) > 2.0 && Length(Island) < 5.0, "Norderney: km Kaimauer", Length(Island));
+	Check(Length(Island) > 5.0 && Length(Island) < 10.0, "Norderney: km Kaimauer", Length(Island));
 
 	// Ein Becken von 400 x 200 m im Land, nach Norden offen. Mit dem Land rechts
 	const std::vector<FShorePiece> Basin = { { { 0.0, -60000.0 }, { 0.0, -10000.0 } }, { { 0.0, -10000.0 }, { -40000.0, -10000.0 } }, { { -40000.0, -10000.0 }, { -40000.0, 10000.0 } }, { { -40000.0, 10000.0 }, { 0.0, 10000.0 } }, { { 0.0, 10000.0 }, { 0.0, 60000.0 } } };
@@ -152,6 +167,18 @@ int main(int Count, char** Args)
 	Simple.Shore = Basin;
 	const double Found = Length(Find(Simple, true));
 	Check(Found > 0.9, "Hafenbecken: km Kaimauer", Found);
+	// Gerade Ufer von 300 m: schließt eines an den Hafen an, gehört es dazu, allein kann es auch ein Strand sein
+	const auto With = [&Simple](double From)
+	{
+		FCoast Coast = Simple;
+		Coast.Shore.pop_back();
+		for (const FShorePiece& Piece : { FShorePiece{ { 0.0, 10000.0 }, { 0.0, From } }, FShorePiece{ { 0.0, From }, { -6000.0, From + 10000.0 } }, FShorePiece{ { -6000.0, From + 10000.0 }, { -18000.0, From + 34000.0 } } })
+		{
+			Coast.Shore.push_back(Piece);
+		}
+		return Length(Find(Coast, true));
+	};
+	Check(With(30000.0) > 1.0 + 0.2 + 0.25, "gerades Ufer schließt an den Hafen an", With(30000.0));
 	const bool bLandRight = LandBehind(Basin, { -20000.0, -10000.0 }, { 0.0, -1.0 }, 30000.0) > 29000.0 && LandBehind(Basin, { -20000.0, -10000.0 }, { 0.0, 1.0 }, 30000.0) < 20100.0;
 	Check(bLandRight, "Becken richtig herum gezeichnet", 0.0);
 
