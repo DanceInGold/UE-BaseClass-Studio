@@ -4,7 +4,7 @@ import { nameOf } from './App.js';
 import { backend, listBuiltins, builtinModules, type Entry } from './backend.js';
 import { addOverhangs, floorModules, ownFloor, parseKit, removeModules, SURFACE_SLOT, type KitFiles, type KitText, type PaintUse } from './kitFile.js';
 import { findMissing, has } from './layout.js';
-import { choose, chosen, MATERIAL_ID, materialName, newMaterial, slotLabel } from './paint.js';
+import { choose, chosen, describeSlot, MATERIAL_ID, materialName, newMaterial } from './paint.js';
 import { moduleLabel, SLOT, slotOf, type Floor } from './rules.js';
 import type { Loaded } from './scene.js';
 import { EXTRA } from './structure.js';
@@ -88,12 +88,12 @@ function FloorPaint({ project, kit, floor, modules, loaded, materials, onPaint, 
   const now = worn.length === 1 ? worn[0]! : null;
   return (
     <>
-      <label className="field"><span>Oberfläche</span><select value={at} onChange={(e) => setSlot(e.target.value)}>{slots.map((one) => <option key={one} value={one}>{slotLabel(one)}</option>)}</select></label>
+      <label className="field"><span>Oberfläche</span><select value={at} onChange={(e) => setSlot(e.target.value)}>{slots.map((one) => <option key={one} value={one}>{calledSlot(one)}</option>)}</select></label>
       <div className="field"><span>Material</span>
         <span className="row">
           <select aria-label={`Material für ${floor}`} value={now === null ? '?' : `=${now}`} onChange={(e) => put(e.target.value === '=' ? '' : e.target.value.slice(1))}>
             {now === null && <option value="?" disabled>Gemischt</option>}
-            <option value="=">{at.startsWith(SURFACE_SLOT) ? 'Oberfläche des Spiels' : 'Wie in Blender'}</option>
+            <option value="=">{at.startsWith(SURFACE_SLOT) ? 'Standard (eingebaut)' : 'Wie in Blender'}</option>
             {now && !materials.some((one) => materialName(one.id) === now) && <option value={`=${now}`}>{now} (fehlt)</option>}
             {materials.map((one) => <option key={one.id} value={`=${materialName(one.id)}`}>{nameOf(one)}</option>)}
           </select>
@@ -104,6 +104,7 @@ function FloorPaint({ project, kit, floor, modules, loaded, materials, onPaint, 
     </>
   );
 }
+const calledSlot = (slot: string) => { const { label, surface } = describeSlot(slot); return surface ? `${label}, ${surface}` : label; };
 const nameless = (name: string) => name.replace(/_/g, ' ');
 
 /** Eine glatte Farbe ohne Bilder. Daraus wird ein Material, das sich später wie jedes andere ändern lässt. */
