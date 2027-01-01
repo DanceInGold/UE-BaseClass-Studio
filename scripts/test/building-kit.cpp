@@ -1,5 +1,6 @@
 // Druckt Häuser und Orte aus eigenen Modulen, ohne Unreal. Aufruf durch building-kit.test.mjs.
 #include "QuayLayout.h"
+#include "HarbourSites.h"
 #include "TownPlanner.h"
 #include <cstdio>
 #include <set>
@@ -546,6 +547,135 @@ static void CheckArrangements()
 	}
 }
 
+/** Der ganze Kran von oben: Portal, Ausleger und Gegengewicht. Maße aus scripts/living-world/harbor.mjs. */
+static std::vector<FTestBox> CraneBoxes(const FDockPiece& Crane)
+{
+	const double C = std::cos(Crane.Yaw), S = std::sin(Crane.Yaw);
+	const auto Box = [&](double Back, double Front, double Half) { return FTestBox{ Crane.X + C * (Back + Front) * 0.5, Crane.Y + S * (Back + Front) * 0.5, Crane.Yaw, (Front - Back) * 0.5, Half }; };
+	return Crane.Name == "SM_LW_CraneBig" ? std::vector<FTestBox>{ Box(-2000.0, 0.0, 1310.0), Box(-3690.0, 5290.0, 420.0) } : std::vector<FTestBox>{ Box(-781.0, 0.0, 331.0), Box(-700.0, 1560.0, 150.0) };
+}
+
+/** Große Kräne brauchen freies Wasser und eine gerade Kante, und kein Kran steht in einem anderen. */
+static void CheckCranes()
+{
+	const auto All = [](const FQuayPoint&) { return true; };
+	// Wasser im Osten. Ein schmales Becken reicht ins Land (wie im Hafen von Hamburg), daneben lange Kanten und ein breites Becken mit Ecken
+	const std::vector<std::pair<const char*, std::vector<FQuayPoint>>> Shores = {
+		{ "schmales Becken", { { 0.0, -40000.0 }, { 0.0, -2500.0 }, { -9000.0, -2200.0 }, { -11000.0, 0.0 }, { -9000.0, 2200.0 }, { 0.0, 2500.0 }, { 0.0, 40000.0 } } },
+		{ "breites Becken", { { 0.0, -40000.0 }, { 0.0, -12000.0 }, { -30000.0, -12000.0 }, { -30000.0, 12000.0 }, { 0.0, 12000.0 }, { 0.0, 40000.0 } } },
+		{ "Zacken", { { 0.0, -30000.0 }, { -4000.0, -24000.0 }, { 0.0, -18000.0 }, { -4000.0, -12000.0 }, { 0.0, -6000.0 }, { -4000.0, 0.0 }, { 0.0, 6000.0 } } } };
+	for (const auto& [Name, Points] : Shores)
+	{
+		std::vector<FShorePiece> Shore;
+		for (size_t Index = 0; Index + 1 < Points.size(); ++Index)
+		{
+			Shore.push_back({ Points[Index], Points[Index + 1] });
+		}
+		const std::vector<FShoreLine> Lines = CutShore(Shore, BuiltInQuay().Width, 4000.0, 50.0, All, All);
+		int Big = 0, InBasin = 0;
+		for (int Seed = 0; Seed < 120; ++Seed)
+		{
+			std::vector<FDockPiece> Cranes;
+			for (const FDockPiece& Thing : FDockPlanner(Shore, All, true, Seed).Build(Lines))
+			{
+				if (Thing.Name.find("Crane") != std::string::npos)
+				{
+					Cranes.push_back(Thing);
+				}
+			}
+			for (size_t Index = 0; Index < Cranes.size(); ++Index)
+			{
+				const FDockPiece& Crane = Cranes[Index];
+				if (Crane.Name == "SM_LW_CraneBig")
+				{
+					++Big;
+					InBasin += Crane.X < -1000.0 ? 1 : 0;
+					for (const double Along : { -5000.0, 0.0, 5000.0 })
+					{
+						const FQuayPoint Out{ std::cos(Crane.Yaw), std::sin(Crane.Yaw) };
+						Check(LandBehind(Shore, { Crane.X + Out.X * 600.0 - Out.Y * Along, Crane.Y + Out.Y * 600.0 + Out.X * Along }, Out, 10000.0) >= 9900.0, Name, Seed);
+					}
+				}
+				for (size_t Other = 0; Other < Index; ++Other)
+				{
+					for (const FTestBox& A : CraneBoxes(Crane))
+					{
+						for (const FTestBox& B : CraneBoxes(Cranes[Other]))
+						{
+							for (int Row = 0; Row <= 40; ++Row)
+							{
+								for (int Column = 0; Column <= 10; ++Column)
+								{
+									const double C = std::cos(A.Yaw), S = std::sin(A.Yaw), LX = A.HalfX * (Row / 20.0 - 1.0), LY = A.HalfY * (Column / 5.0 - 1.0);
+									Check(!Contains(B, A.X + LX * C - LY * S, A.Y + LX * S + LY * C), "Kein Kran ragt in einen anderen", Seed);
+								}
+							}
+						}
+					}
+				}
+			}
+			Check(!Cranes.empty(), "Kräne stehen auch hier", Seed);
+		}
+		const std::string Which = Name;
+		Check(Which == "Zacken" ? Big == 0 : Big >= 240, "Große Kräne nur an langen geraden Kanten", Big);
+		Check(Which == "breites Becken" ? InBasin >= 60 : InBasin == 0, "Große Kräne nur, wo ein Schiff hineinpasst", InBasin);
+	}
+}
+
+/** Mehrere Häfen in einem großen Gebiet: an geraden Ufern mit freiem Wasser, verteilt, und immer dieselben. */
+static void CheckHarbourSites()
+{
+	// Ein breiter Fluss von Süd nach Nord, am Westufer ein schmaler Kanal, am Ostufer Zacken, zu kurz für einen Hafen
+	std::vector<FShorePiece> Shore = { { { 0.0, -200000.0 }, { 0.0, -3000.0 } }, { { 0.0, -3000.0 }, { -60000.0, -3000.0 } }, { { -60000.0, -3000.0 }, { -60000.0, 3000.0 } }, { { -60000.0, 3000.0 }, { 0.0, 3000.0 } }, { { 0.0, 3000.0 }, { 0.0, 200000.0 } } };
+	for (double Y = 200000.0; Y > -200000.0; Y -= 10000.0)
+	{
+		Shore.push_back({ { 50000.0, Y }, { 46000.0, Y - 5000.0 } });
+		Shore.push_back({ { 46000.0, Y - 5000.0 }, { 50000.0, Y - 10000.0 } });
+	}
+	FHarbourRules Rules;
+	Rules.Radius = 200000.0;
+	Rules.Most = HarboursFor(Rules.Radius);
+	const std::vector<FHarbourSite> Sites = FindHarbourSites(Shore, Shore, Rules);
+	Check(Rules.Most == 6 && Sites.size() >= 5 && Sites.size() <= 6, "Mehrere Häfen in einem großen Gebiet", static_cast<double>(Sites.size()));
+	double South = 0.0, North = 0.0;
+	for (size_t Index = 0; Index < Sites.size(); ++Index)
+	{
+		const FHarbourSite& Site = Sites[Index];
+		Check(std::fabs(Site.X) < 1.0 && std::fabs(Site.Yaw) < 0.01, "Am geraden Ufer, Blick aufs Wasser", Site.X);
+		Check(Site.Length >= Rules.LeastLength && Site.Length <= Rules.MostLength && Site.Water >= Rules.Water, "Lang genug und mit freiem Wasser", Site.Length);
+		for (size_t Other = 0; Other < Index; ++Other)
+		{
+			Check(std::hypot(Site.X - Sites[Other].X, Site.Y - Sites[Other].Y) >= (Site.Length + Sites[Other].Length) * 0.5 + Rules.Gap, "Abstand zwischen zwei Häfen", static_cast<double>(Index));
+		}
+		South = std::min(South, Site.Y);
+		North = std::max(North, Site.Y);
+	}
+	Check(!Sites.empty() && std::fabs(Sites[0].Y) < 60000.0, "Der erste nahe der Mitte", Sites.empty() ? 0.0 : Sites[0].Y);
+	Check(South < -90000.0 && North > 90000.0, "Über das Gebiet verteilt", North - South);
+	const std::vector<FHarbourSite> Again = FindHarbourSites(Shore, Shore, Rules);
+	Check(Again.size() == Sites.size() && std::equal(Again.begin(), Again.end(), Sites.begin(), [](const FHarbourSite& A, const FHarbourSite& B) { return A.X == B.X && A.Y == B.Y; }), "Immer dieselben Orte");
+	Check(HarboursFor(20000.0) == 1 && HarboursFor(500000.0) == 13 && HarboursFor(5.0e6) == 14, "Mehr Häfen in größeren Gebieten", HarboursFor(500000.0));
+
+	// Nur ein Hafen ohne Häuser, so lang wie bestellt
+	const FGroundGrid Ground = FlatCoast(20000.0);
+	FTownInput In;
+	In.Population = 2000.0;
+	In.bPort = true;
+	In.bOnlyHarbour = true;
+	In.QuayLength = 24000.0;
+	In.HarbourDepth = 1200.0;
+	const FTownPlan Plan = FTownPlanner(In, Ground).Build();
+	int Quays = 0, Cranes = 0;
+	for (const FPart& Part : Plan.Parts)
+	{
+		const std::string& Name = Plan.Names[static_cast<size_t>(Part.Name)];
+		Quays += Name == "SM_LW_Quay" ? 1 : 0;
+		Cranes += Name == "SM_LW_CraneBig" ? 1 : 0;
+		Check(Name != "SM_LW_Pier" && Name.find("Landmark") == std::string::npos, "Nur ein Hafen");
+	}
+	Check(Plan.Houses == 0 && Quays == 80 && Cranes >= 1 && !Plan.Basins.empty(), "Hafen ohne Häuser", Quays * 100.0 + Cranes);
+}
+
 int main(int ArgumentCount, char** Arguments)
 {
 	if (ArgumentCount > 1 && std::strcmp(Arguments[1], "houses") == 0)
@@ -562,6 +692,8 @@ int main(int ArgumentCount, char** Arguments)
 	CheckQuays();
 	CheckStructures();
 	CheckDocks();
+	CheckCranes();
+	CheckHarbourSites();
 	CheckArrangements();
 	return Failed;
 }

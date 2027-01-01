@@ -396,7 +396,7 @@ void UBcsLivingTowns::ReleaseArea(FName Source)
 	}
 }
 
-void UBcsLivingTowns::KeepAllFree(FName Source, const TArray<FVector>& Circles)
+void UBcsLivingTowns::KeepAllFree(FName Source, const TArray<FVector>& Circles, bool bOnlyGround)
 {
 	// All of them count as one change
 	FBox Around(ForceInit);
@@ -419,6 +419,7 @@ void UBcsLivingTowns::KeepAllFree(FName Source, const TArray<FVector>& Circles)
 		Area.Source = Source;
 		Area.Location = FVector(Circle.X, Circle.Y, 0.0);
 		Area.Radius = FMath::Max(Circle.Z, 0.0);
+		Area.bOnlyGround = bOnlyGround;
 		Include(Area.Location, Area.Radius);
 	}
 	if (Around.IsValid)
@@ -463,7 +464,7 @@ bool UBcsLivingTowns::IsKeptFree(double X, double Y) const
 	for (const FNamedArea& Area : FreeAreas)
 	{
 		const FVector Middle = GetLivingWorld()->ToNearest(Area.Location);
-		if (FMath::Square(X - Middle.X) + FMath::Square(Y - Middle.Y) < FMath::Square(Area.Radius))
+		if (!Area.bOnlyGround && FMath::Square(X - Middle.X) + FMath::Square(Y - Middle.Y) < FMath::Square(Area.Radius))
 		{
 			return true;
 		}
@@ -770,6 +771,9 @@ void UBcsLivingTowns::CollectTowns()
 		Town->Input.Population = FMath::Clamp(Named.Order.Population, 60.0, 5000000.0) * TownSize;
 		Town->Input.bPort = Named.Order.bPort;
 		Town->Input.bOnlyWater = Named.Order.bOnlyWater;
+		Town->Input.bOnlyHarbour = Named.Order.bOnlyHarbour;
+		Town->Input.QuayLength = Named.Order.QuayLength;
+		Town->OwnArea = Named.Order.OwnArea;
 		Town->Input.Arrangement = Named.Order.Arrangement;
 		Town->Input.Seed = static_cast<uint32>(Key & 0xffffffff);
 		Towns.Add(Town);
@@ -1023,7 +1027,7 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 		Town.Input.ShipHalfWidth = View.HalfWidth;
 		const TSharedPtr<BcsLiving::FGroundGrid> Ground = Town.Grid;
 		BcsLiving::FTownInput Input = Town.Input;
-		CollectFreeAreas(Input.KeepFree);
+		CollectFreeAreas(Input.KeepFree, Town.OwnArea);
 		Input.IsReal = GetCityArea();
 		Input.bRows = !IsMadeCity(Input.X, Input.Y);
 		for (const FTownModel& Model : CollectTownModels(Town))

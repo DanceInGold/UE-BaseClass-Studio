@@ -55,6 +55,9 @@ namespace BcsLiving
 
 /** What stands of a quay and what is still to come, LivingQuays.cpp. */
 struct FBcsQuay;
+/** Where the harbours of a zone stand, LivingHarbours.cpp. */
+struct FBcsHarbours;
+struct FBcsTownOrder;
 
 /** A build zone of the world map near the ship and what stands there. */
 struct FBcsBuiltZone
@@ -62,6 +65,8 @@ struct FBcsBuiltZone
 	FName Use;
 	FVector Center = FVector::ZeroVector;
 	double Radius = 0.0;
+	/** People in a harbour zone. Below 0: as many as fit its radius, 0: only harbours, no town and no houses. */
+	double People = -1.0;
 	/** The number behind the places of cranes, sheds and containers. */
 	int32 Arrangement = 0;
 	/** Ordered or built. Before that the shore is still looked for. */
@@ -72,6 +77,8 @@ struct FBcsBuiltZone
 	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
 	/** Only with the uses Quay and Dock. */
 	TSharedPtr<FBcsQuay> Quay;
+	/** Only with the use Harbour. */
+	TSharedPtr<FBcsHarbours> Harbours;
 };
 
 /**
@@ -225,6 +232,10 @@ public:
 	/** Writes the weather and build zones around the ship to the log. */
 	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
 	void LogZones() const;
+
+	/** Writes where the harbours of a harbour zone stand to the log, of all zones without a name. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void LogHarbours(FName Zone) const;
 
 #if !UE_BUILD_SHIPPING
 	/** For bcs.LivingWorld.Shuffle. Number: empty rolls, app takes the one from the app. */
@@ -493,6 +504,22 @@ private:
 	/** A place at the shore inside the zone, as near to its middle as possible, and the way out to sea. */
 	bool FindZoneShore(const FBcsBuiltZone& Zone, FVector& OutShore, FVector& OutToSea) const;
 	void BuildMole(FName Zone, FBcsBuiltZone& Built, const FVector& Shore, const FVector& ToSea);
+
+	FBcsTownOrder MakeTownOrder(FName Zone, const FBcsBuiltZone& Built) const;
+
+	// Several harbours in one zone, LivingHarbours.cpp
+	void UpdateHarbours();
+	void StepHarbours(FName Zone, FBcsBuiltZone& Built);
+	/** Starts looking for places. False: still on it. */
+	static bool FindHarbours(FBcsBuiltZone& Built);
+	static bool AreHarboursLookedFor(const FBcsBuiltZone& Built);
+	/** At least one place is known. */
+	static bool HasHarbours(const FBcsBuiltZone& Built);
+	/** First: the order for the first harbour with the houses. Places can be ordered again with another arrangement. */
+	void OrderHarbours(FName Zone, const FBcsBuiltZone& Built, const FBcsTownOrder& First, bool bKeepFree);
+	/** All but the first one, ClearBuildZone takes that away. */
+	void ClearHarbours(FName Zone, const FBcsBuiltZone& Built);
+	FString DescribeHarbours(const FBcsBuiltZone& Built) const;
 
 	// Quay walls along the shore of a zone, LivingQuays.cpp
 	double NextQuays = 0.0;
