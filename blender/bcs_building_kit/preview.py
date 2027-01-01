@@ -128,10 +128,12 @@ def build(context):
         collection = next(found for found, known in kits.items() if known is kit)
         house = layout.size_house(kit, random[1], random[2], 1 + int(random[3] * 4.0), shop, int(random[4] * 1000.0))
         half = house.wide * house.width * 0.5
-        # Wall to wall with the one before: no overhang between the two
+        # Wall to wall with the one before: only the higher roof reaches beyond the wall
         house.free_left = not joined
         if joined:
             last.free_right = False
+            drop = last.floors * last.height - house.floors * house.height
+            last.low_right, house.low_left = drop >= 150.0, drop <= -150.0
         row.append((kit, house, collection, (start + 1200.0 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined), along + half)))
         joined, last = random[5] <= 0.6, house
         along += half * 2.0 + 30.0 + (0.0 if joined else random[5] * 600.0)

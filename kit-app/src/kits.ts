@@ -65,9 +65,14 @@ export function streetParts(kit: KitText, region: string, kind: string, count: n
     }
     const house = sizeHouse(kit, random[1]!, random[2]!, 1 + Math.trunc(random[3]! * 4), kind === 'Shop', Math.trunc(random[4]! * 1000));
     const half = house.wide * house.width * 0.5;
-    // Wand an Wand mit dem Haus davor: kein Überstand dazwischen
+    // Wand an Wand mit dem Haus davor: Nur das höhere Dach ragt dort über die Wand
     house.freeLeft = !joined;
-    if (joined) row.at(-1)!.house.freeRight = false;
+    if (joined) {
+      const last = row.at(-1)!.house;
+      const drop = last.floors * last.height - house.floors * house.height;
+      last.freeRight = false;
+      [last.lowRight, house.lowLeft] = [drop >= 150, drop <= -150];
+    }
     row.push({ house, x: 1200 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined), y: along + half });
     joined = random[5]! <= 0.6;
     along += half * 2 + 30 + (joined ? 0 : random[5]! * 600);

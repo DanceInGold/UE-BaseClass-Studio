@@ -23,6 +23,7 @@ for one in kits:
     for seed in range(40):
         house = layout.size_house(one, layout.hash01(seed, 0, 7), layout.hash01(seed, 1, 7), 1 + seed % 7, seed % 3 == 0, seed * 37)
         house.free_right, house.free_left = seed % 2 == 0, seed % 3 == 0
+        house.low_right, house.low_left = seed % 5 == 0, seed % 7 == 0
         out.append('house {} {} {} {}'.format(one.name, house.wide, house.deep, house.floors))
         for name, x, y, z, turn, along in layout.build(one, house):
             out.append('{} {:.3f} {:.3f} {:.3f} {} {:.2f}'.format(name, x + 0.0, y + 0.0, z, turn, along))

@@ -399,13 +399,13 @@ function Remove({ name, inUnreal, onRemove }: { name: string; inUnreal: boolean;
   );
 }
 
-/** Nur an Seiten ohne Nachbarn. In der Reihe schließt der gewöhnliche Giebel das Dach. */
+/** An beiden Giebeln, sobald eine Seite frei ist. Zwischen zwei Nachbarn schließt der gewöhnliche Giebel das Dach. */
 function Overhang({ kit, loaded, busy, onAdd, onChange }: { kit: KitText; loaded: Loaded | null; busy: boolean; onAdd: () => void; onChange: (verge: number) => void }) {
   const ends = kit.modules.filter((name) => name.startsWith('RoofEndOpen'));
   if (!ends.length) {
     return (
       <div className="field wide"><button type="button" className="small" disabled={busy || !kit.modules.some((name) => /^RoofEnd\d/.test(name))} onClick={onAdd}>Giebel mit Überstand ergänzen</button>
-        <p className="muted">Dann ragt das Dach an Hausseiten ohne Nachbarn über die Wand. In geschlossenen Reihen ändert sich nichts.</p>
+        <p className="muted">Dann ragt das Dach über die Wand, sobald eine Hausseite frei ist. Häuser mit Nachbarn auf beiden Seiten bleiben, wie sie sind.</p>
       </div>
     );
   }
@@ -413,7 +413,7 @@ function Overhang({ kit, loaded, busy, onAdd, onChange }: { kit: KitText; loaded
   return (
     <>
       <Slider label="Dachüberstand" unit="%" value={Math.round(kit.verge * 100)} low={30} high={250} step={10} onChange={(verge) => onChange(verge / 100)} />
-      <p className="muted">{wide > 0 && `Ragt ${wide.toLocaleString('de-DE', { maximumFractionDigits: 2 })} m über die Wand, `}nur an Seiten ohne Nachbarn.</p>
+      <p className="muted">{wide > 0 && `Ragt ${wide.toLocaleString('de-DE', { maximumFractionDigits: 2 })} m über die Wand. `}Beide Giebel eines Hauses sind gleich, am gleich hohen Nachbarhaus bleibt der Überstand schmal.</p>
     </>
   );
 }

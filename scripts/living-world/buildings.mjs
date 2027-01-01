@@ -143,7 +143,7 @@ function roof(s, modules) {
   return mesh;
 }
 
-/** `open`: für eine Seite ohne Nachbarn. Dann ragt das Dach weit über die Wand, mit Pfetten darunter und ohne Treppengiebel. */
+/** `open`: für ein Haus mit mindestens einer freien Seite. Dann ragt das Dach weit über die Wand, mit Pfetten darunter und ohne Treppengiebel. */
 function roofEnd(s, modules, open = false) {
   const mesh = new Mesh();
   const { line, half, rise, over } = section(s, modules * W);
