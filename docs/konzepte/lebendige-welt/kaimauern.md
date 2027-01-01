@@ -100,7 +100,7 @@ flowchart LR
 | **Kleine Molen an der Hafeneinfahrt** | die Mauer geht um sie herum, bis 25 m Breite und 250 m Länge |
 | **Deine Zonen gehen vor** | In *Kaimauer*, *Dock*, *Mole* und *Eigene Gebäude* wird nichts gefunden. In *Hafenstadt* und *Ort* kommt nur die Mauer dazu, die Häfen setzt die Zone |
 | **Stadt fehlt in der Ortsliste** | sie wird mit Häusern gebaut, zum Beispiel Cuxhaven |
-| **Häfen** | je 2,4 km Feld höchstens zwei |
+| **Häfen** | je 2,4 km Feld höchstens zwei, nur an Mauern, die auf der Karte 250 m gerade sind |
 | **Ausschalten** | *Kaimauern in Städten erkennen* (`bFindQuays`) am `BcsLivingWorldActor`, aus Blueprints `SetFindQuays` |
 
 Die Karte kennt nur die Form des Ufers, nicht das Material. Ein gerader Strand oder Deich gleich neben einem Hafen kann darum auch zur Kaimauer werden.

@@ -18,6 +18,8 @@ namespace BcsLivingHarbourParts
 	constexpr double Budget = 0.001;
 	/** The other bank counts up to this far outside of the zone, in cm. */
 	constexpr double Around = 12000.0;
+	/** Shorter quays that were found without a zone get no harbour, in cm. */
+	constexpr double LeastFound = 25000.0;
 	/** A long and narrow zone reaches this much farther than a circle of the same size. */
 	constexpr double Farthest = 6.0;
 
@@ -227,6 +229,11 @@ void ABcsLivingWorldActor::StepHarbours(FName Zone, FBcsBuiltZone& Built)
 	Rules.Radius = Built.Radius;
 	Rules.Most = BcsLiving::HarboursFor(Built.Radius);
 	Rules.MostLength = FMath::Clamp(Built.Radius * 0.6, 15000.0, 40000.0);
+	if (Built.bFound)
+	{
+		// Nobody has asked for this one: a short quay, for example at the foot of a mole beside a beach, stays without cranes
+		Rules.LeastLength = LeastFound;
+	}
 	Search.Work = Async(EAsyncExecution::ThreadPool, [Mine = Search.Mine, All = Search.All, Rules]() { return BcsLiving::FindHarbourSites(Mine, All, Rules); });
 }
 
