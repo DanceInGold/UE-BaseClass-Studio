@@ -3,7 +3,6 @@
 #pragma once
 
 #include "QuayLayout.h"
-#include "TownPlanner.h"
 
 namespace BcsLiving
 {
@@ -73,6 +72,28 @@ inline void AppendShore(const std::vector<FShoreLine>& Lines, std::vector<FShore
 			Out.push_back({ Line.Points[Index], Line.Points[Index + 1] });
 		}
 	}
+}
+
+/** The parts of these lines within Reach of a place. */
+inline std::vector<FShoreLine> ShoreAround(const std::vector<FShoreLine>& Lines, const FQuayPoint& Place, double Reach)
+{
+	constexpr double Step = 200.0;
+	std::vector<FShorePiece> Near;
+	std::vector<FShorePiece> All;
+	AppendShore(Lines, All);
+	for (const FShorePiece& Piece : All)
+	{
+		const int Count = std::max(1, static_cast<int>(std::ceil(QuayWay(Piece.A, Piece.B) / Step)));
+		const auto At = [&](int Number) { return FQuayPoint{ Piece.A.X + (Piece.B.X - Piece.A.X) * Number / Count, Piece.A.Y + (Piece.B.Y - Piece.A.Y) * Number / Count }; };
+		for (int Number = 0; Number < Count; ++Number)
+		{
+			if (QuayWay(At(Number), Place) < Reach && QuayWay(At(Number + 1), Place) < Reach)
+			{
+				Near.push_back({ At(Number), At(Number + 1) });
+			}
+		}
+	}
+	return ChainShore(Near, 1.0);
 }
 
 /** Puts everything on the lines of one map tile. Nothing overlaps, and only what fits completely into CanBuild stands behind the cranes. */
@@ -256,41 +277,4 @@ private:
 		}
 	}
 };
-
-/** The straight stretches of a shore line, each as a plan with nothing but its wall: FindBerth looks for a place there. */
-inline std::vector<FTownPlan> DockBerths(const FShoreLine& Line)
-{
-	std::vector<FTownPlan> Out;
-	const int Count = static_cast<int>(ShoreLength(Line) / DockSlot);
-	FTownPlan Plan;
-	const auto Close = [&]()
-	{
-		if (Plan.Parts.size() >= 3)
-		{
-			Plan.Names = { "SM_LW_Quay" };
-			Out.push_back(Plan);
-		}
-		Plan = FTownPlan();
-	};
-	for (int Index = 0; Index < Count; ++Index)
-	{
-		const FQuayPoint A = PlaceOnShore(Line, Index * DockSlot), B = PlaceOnShore(Line, (Index + 1) * DockSlot);
-		FPart Part;
-		Part.X = (A.X + B.X) * 0.5;
-		Part.Y = (A.Y + B.Y) * 0.5;
-		Part.Yaw = std::atan2(A.X - B.X, B.Y - A.Y);
-		if (!Plan.Parts.empty())
-		{
-			const FPart& First = Plan.Parts.front();
-			const double Off = (Part.X - First.X) * std::cos(First.Yaw) + (Part.Y - First.Y) * std::sin(First.Yaw);
-			if (std::cos(Part.Yaw - First.Yaw) < 0.996 || std::fabs(Off) > 90.0)
-			{
-				Close();
-			}
-		}
-		Plan.Parts.push_back(Part);
-	}
-	Close();
-	return Out;
-}
 }

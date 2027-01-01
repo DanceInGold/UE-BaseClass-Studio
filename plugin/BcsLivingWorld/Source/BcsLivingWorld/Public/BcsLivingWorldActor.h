@@ -47,6 +47,11 @@ struct FBcsWorldLink
 	TWeakObjectPtr<UFunction> CoastLines;
 };
 
+namespace BcsLiving
+{
+	struct FTownWalls;
+}
+
 /** What stands of a quay and what is still to come, LivingQuays.cpp. */
 struct FBcsQuay;
 
@@ -289,6 +294,8 @@ public:
 	FString GetZoneName(FName Zone) const;
 	/** The shore in the finest map tile at a place, two points per piece with the land on the left. False while the map loads. OutSize 0: the world system does not know it. */
 	bool ReadCoastLines(const FVector& Location, TArray<FVector>& OutPoints, FVector& OutCorner, double& OutSize) const;
+	/** The walls of quay zones around a place, up to about 600 m away. False while the map there loads. */
+	bool ReadQuayWalls(const FVector& Location, BcsLiving::FTownWalls& Out) const;
 	/** How deep the ship reaches into the water in cm, calmed in waves. 0 without a ship. */
 	double GetShipDraft() const { return ShipDraft; }
 	double GetShipLatitude() const { return ShipLatitude; }

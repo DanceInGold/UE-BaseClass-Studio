@@ -2,6 +2,7 @@
 // Unreal (scripts/test/living-world.test.mjs).
 #pragma once
 
+#include "DockLayout.h"
 #include "HouseLayout.h"
 #include "LivingMath.h"
 
@@ -223,6 +224,8 @@ struct FTownPlan
 	/** Water before the quay and on the way out to sea, as deep as FTownInput::HarbourDepth. */
 	std::vector<FBasin> Basins;
 	double HarbourDepth = 0.0;
+	/** The harbour uses this part of a quay that somebody else has built, there is no SM_LW_Quay then. */
+	std::vector<FShoreLine> Walls;
 	int Houses = 0;
 	std::vector<FTownHouse> Built;
 	/** Cells of 5 m where nothing may grow. */
@@ -242,6 +245,16 @@ struct FFreeArea
 	double Radius = 0.0;
 };
 
+/** Quay walls near a town that somebody else has built, e.g. a build zone. */
+struct FTownWalls
+{
+	std::vector<FShoreLine> Lines;
+	/** All shore around, also without a wall. */
+	std::vector<FShorePiece> Shore;
+	/** Upper edge above the sea. */
+	double Height = 320.0;
+};
+
 struct FTownInput
 {
 	/** On the shore. */
@@ -252,6 +265,7 @@ struct FTownInput
 	bool bPort = false;
 	/** Nothing but deep water before the shore and on the way out to sea: somebody else builds the quay. */
 	bool bOnlyWater = false;
+	FTownWalls Walls;
 	uint32_t Seed = 1;
 	std::vector<FFreeArea> KeepFree;
 	/** How deep the water in a harbour has to be, in cm. 0: as it is. */
@@ -845,9 +859,21 @@ private:
 		const double Yaw = std::atan2(-NY, -NX);
 		const double TX = -std::sin(Yaw), TY = std::cos(Yaw);
 		const double SX = std::cos(Yaw), SY = std::sin(Yaw);
+		std::vector<FShorePiece> Walls;
+		AppendShore(Input.Walls.Lines, Walls);
+		if (WayToShore(Walls, { StartX, StartY }) < 3000.0)
+		{
+			BuildOnWall(Wanted * 600.0, bLarge);
+			return;
+		}
 		const auto Usable = [&](int Index, double& OutFront)
 		{
 			const double CX = StartX + TX * Index * 1200.0, CY = StartY + TY * Index * 1200.0;
+			if (WayToShore(Walls, { CX, CY }) < 1800.0)
+			{
+				// A quay stands there already
+				return false;
+			}
 			for (double Out = -6000.0; Out <= 9000.0; Out += 300.0)
 			{
 				double H = 0.0, Shore = 0.0;
@@ -971,6 +997,67 @@ private:
 		}
 		const FFrame Mark = Place(Last * 1200.0 + 2600.0, 3500.0);
 		Plan.Boats.push_back({ "SM_LW_Buoy", Mark.X, Mark.Y, 0.0 });
+	}
+
+	/** The harbour on a quay that stands there already: no wall before it, only what belongs on top. */
+	void BuildOnWall(double Reach, bool bLarge)
+	{
+		if (IsKeptFree(StartX, StartY))
+		{
+			return;
+		}
+		Plan.Walls = ShoreAround(Input.Walls.Lines, { StartX, StartY }, Reach);
+		HarbourHalf = Reach + 900.0;
+		const double Top = Input.Walls.Height;
+		// Behind the paving the ground lies level as far as the zone of the quay reaches
+		const FShoreTest CanBuild = [this, Top](const FQuayPoint& Place)
+		{
+			double H = 0.0, Shore = 0.0;
+			return !IsKeptFree(Place.X, Place.Y) && Ground.Read(Place.X, Place.Y, H, Shore) && H < Top + 60.0 && (Shore < 2600.0 || H > Top - 80.0);
+		};
+		for (const FDockPiece& Piece : FDockPlanner(Input.Walls.Shore, CanBuild, bLarge, static_cast<int>(Input.Seed % 100000)).Build(Plan.Walls))
+		{
+			const FFrame F = Frame(Piece.X, Piece.Y, Top, Piece.Yaw);
+			const std::string Name = Piece.Name;
+			Put(F, Name, 0.0, 0.0, 0.0);
+			const bool bHall = Name == "SM_LW_Warehouse";
+			if (bHall || Name == "SM_LW_Silo")
+			{
+				Remember(bHall ? "Warehouse" : "Tower", Plan.Parts.size() - 1, bHall ? F : Moved(F, -415.0, 325.0), bHall ? 1060.0 : 825.0, bHall ? 1840.0 : 1975.0, bHall ? 700.0 : 4300.0, bHall ? 1040.0 : 4300.0, 1);
+				Take(F.X, F.Y, F.Yaw, 1300.0, 2300.0);
+			}
+		}
+		double Nearest = 1e18;
+		FQuayPoint Middle{ StartX, StartY };
+		double Yaw = 0.0;
+		for (const FShoreLine& Line : Plan.Walls)
+		{
+			const int Count = static_cast<int>(ShoreLength(Line) / DockSlot);
+			for (int Index = 0; Index < Count; ++Index)
+			{
+				const FQuayPoint A = PlaceOnShore(Line, Index * DockSlot), B = PlaceOnShore(Line, (Index + 1) * DockSlot);
+				const FQuayPoint Here{ (A.X + B.X) * 0.5, (A.Y + B.Y) * 0.5 };
+				const double Out = std::atan2(A.X - B.X, B.Y - A.Y), C = std::cos(Out), S = std::sin(Out);
+				// Paving and containers
+				Take(Here.X - C * 1500.0, Here.Y - S * 1500.0, Out, 1700.0, 800.0);
+				if (Index % 3 == 1)
+				{
+					Plan.Boats.push_back({ Input.Style == 4 && Random() < 0.6 ? "SM_LW_Junk" : "SM_LW_FishingBoat", Here.X + C * 420.0, Here.Y + S * 420.0, Out + Pi * 0.5 });
+				}
+				const double Way = QuayWay(Here, { StartX, StartY });
+				if (Way < Nearest)
+				{
+					Nearest = Way;
+					Middle = Here;
+					Yaw = Out;
+				}
+			}
+		}
+		if (Nearest < 1e18)
+		{
+			const double C = std::cos(Yaw), S = std::sin(Yaw), DX = Middle.X - StartX, DY = Middle.Y - StartY;
+			DigHarbour(DY * C - DX * S, DX * C + DY * S, Reach, Yaw);
+		}
 	}
 
 	/** The water before the quay, and from there the shortest good way to the edge of the ground around the town. Asks only for the distance to the shore: the depth changes as soon as this is dug. */
@@ -1492,5 +1579,42 @@ inline bool FindBerth(const FTownPlan& Plan, double X, double Y, double Heading,
 		}
 	}
 	return false;
+}
+
+/** The straight stretches of a shore line, each as a plan with nothing but its wall: FindBerth looks for a place there. */
+inline std::vector<FTownPlan> DockBerths(const FShoreLine& Line)
+{
+	std::vector<FTownPlan> Out;
+	const int Count = static_cast<int>(ShoreLength(Line) / DockSlot);
+	FTownPlan Plan;
+	const auto Close = [&]()
+	{
+		if (Plan.Parts.size() >= 3)
+		{
+			Plan.Names = { "SM_LW_Quay" };
+			Out.push_back(Plan);
+		}
+		Plan = FTownPlan();
+	};
+	for (int Index = 0; Index < Count; ++Index)
+	{
+		const FQuayPoint A = PlaceOnShore(Line, Index * DockSlot), B = PlaceOnShore(Line, (Index + 1) * DockSlot);
+		FPart Part;
+		Part.X = (A.X + B.X) * 0.5;
+		Part.Y = (A.Y + B.Y) * 0.5;
+		Part.Yaw = std::atan2(A.X - B.X, B.Y - A.Y);
+		if (!Plan.Parts.empty())
+		{
+			const FPart& First = Plan.Parts.front();
+			const double Off = (Part.X - First.X) * std::cos(First.Yaw) + (Part.Y - First.Y) * std::sin(First.Yaw);
+			if (std::cos(Part.Yaw - First.Yaw) < 0.996 || std::fabs(Off) > 90.0)
+			{
+				Close();
+			}
+		}
+		Plan.Parts.push_back(Part);
+	}
+	Close();
+	return Out;
 }
 }
