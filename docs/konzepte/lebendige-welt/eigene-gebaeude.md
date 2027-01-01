@@ -108,6 +108,8 @@ Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
 | **Eigenes Material** | Farbe, Rauheit, Metall, Leuchten und Normal Map aus dem *Principled BSDF*, jeweils Zahl oder Textur. Kein Schnee und keine Nässe |
 | **Material aus dem Gebäude-Studio** | Drei Bilder aus Substance Painter, erst in der App zugewiesen: [Eigene Materialien](materialien.md) |
 
+Jedes Material ist in der App eine eigene Auswahl und heißt dort wie in Blender, auch bei gleicher Oberfläche. Tragen mehrere Module dasselbe Material, warnt das Panel *Modul*: Eine andere Oberfläche ändert sie alle. **Nur dieses Modul ändern** gibt dem gewählten eine eigene Kopie.
+
 ## Was ein Bausatz kostet
 
 **Prüfen** zeigt es für einen Hafenort mit 30.000 Einwohnern. Gezeichnet wird jedes Modul einmal für alle Häuser, darum zählt die Zahl der verschiedenen Module mehr als die der Häuser.

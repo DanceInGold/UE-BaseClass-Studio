@@ -10,6 +10,26 @@ SURFACES = {surface['id']: surface for surface in layout.RULES['surfaces']}
 ERROR, WARNING, HINT = 'ERROR', 'WARNING', 'HINT'
 
 
+PREFIX = 'BCS '
+
+
+def part_of(material):
+    """Name of the part a surface of the game stands for, '' for the surface itself. The app shows a choice of its own for every part.
+
+    Materials that the add-on made know their part. As soon as somebody renames or duplicates them, or gives them another surface, the
+    name in Blender counts.
+    """
+    if material.bcs_part_name == material.name and material.bcs_part_surface == material.bcs_surface:
+        return material.bcs_part
+    name = material.name[len(PREFIX):] if material.name.startswith(PREFIX) else material.name
+    label = SURFACES[material.bcs_surface]['label']
+    return '' if name in (label, label.split(',')[0]) else name.strip()
+
+
+def name_part(material, part):
+    material.bcs_part, material.bcs_part_name, material.bcs_part_surface = part, material.name, material.bcs_surface
+
+
 class Problem(object):
     """place: point in the space of the module, cm, axes of the game. size: cm. faces: indices of faces of the mesh."""
 

@@ -253,6 +253,7 @@ function Kit({ project, entry, taken, attempt, say, refresh, onOpen, materials, 
               </button>
             ))}
             {shelf === 'variants' && !entry.variants.length && <p className="empty">Stelle rechts {quay ? 'eine Mauer' : structure ? 'die Bauwerke' : 'ein Haus'} ein und drücke „Als Variante merken“.</p>}
+            {shelf === 'variants' && <p className="empty">Eine Variante merkt sich nur {plain ? 'Größe, Gebäudeart und Zufall' : 'Größe und Zufall'}. Materialien gelten für alle. Für andere Materialien leg unten rechts eine Kopie des Bausatzes an.</p>}
             {shelf === 'variants' && entry.variants.map((variant) => (
               <div key={variant.id} className="tile small">
                 <button className="cover" aria-label={`${variant.name} zeigen`} onClick={() => showVariant(variant)} />

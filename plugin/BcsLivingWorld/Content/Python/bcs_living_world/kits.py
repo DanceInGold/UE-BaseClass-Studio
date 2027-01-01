@@ -202,11 +202,13 @@ def _meshes(files, text, folder, problems, task):
     with tempfile.TemporaryDirectory() as scratch:
         if uses:
             materials.update(paint.materials(source(), uses, problems))
-            with open(path, 'rb') as file:
-                data = paint.apply(file.read(), uses)
+        with open(path, 'rb') as file:
+            data = file.read()
+        # Without any choice too: the named parts of a module become one section again
+        if uses or paint.has_parts(data):
             path = os.path.join(scratch, 'modules.bin')
             with open(path, 'wb') as file:
-                file.write(data)
+                file.write(paint.apply(data, uses))
         built = unreal.BcsLivingWorldEditorLibrary.build_kit_modules(path, folder + '/Modules', {key: value for key, value in materials.items() if value})
     meshes = {str(path).rsplit('.', 1)[-1]: _load(str(path).rsplit('.', 1)[0]) for path in built}
     problems += ['Modul {}'.format(module) for module in text['modules'] if not meshes.get(module)]

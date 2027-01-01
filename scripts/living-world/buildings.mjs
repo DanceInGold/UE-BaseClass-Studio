@@ -35,11 +35,11 @@ function wall(mesh, h, kind, hole, { base = 0, baseKind = KIND.base, recess = 18
         const a = y0 + ((y1 - y0) * i) / n, b = y0 + ((y1 - y0) * (i + 1)) / n;
         const za = z1 - q + Math.sqrt(Math.max(0, q * q - (a - mid) ** 2)), zb = z1 - q + Math.sqrt(Math.max(0, q * q - (b - mid) ** 2));
         mesh.quad([[0, a, za], [0, b, zb], [0, b, h], [0, a, h]], { kind, normal: [1, 0, 0], uv: [uvAt(a, za), uvAt(b, zb), uvAt(b, h), uvAt(a, h)] });
-        mesh.quad([[0, a, za], [0, b, zb], [-recess, b, zb], [-recess, a, za]], { kind: frameKind, normal: norm([0, (mid - (a + b) / 2) / q, -1]), shade: 0.7 });
+        mesh.as('Laibung', () => mesh.quad([[0, a, za], [0, b, zb], [-recess, b, zb], [-recess, a, za]], { kind: frameKind, normal: norm([0, (mid - (a + b) / 2) / q, -1]), shade: 0.7 }));
       }
     }
     // Laibung
-    const side = (p, n) => mesh.quad(p, { kind, normal: n, shade: 0.7 });
+    const side = (p, n) => mesh.as('Laibung', () => mesh.quad(p, { kind, normal: n, shade: 0.7 }));
     const zt = hole.arch ? z1 - (y1 - y0) / 2 : z1;
     side([[0, y0, z0], [-recess, y0, z0], [-recess, y0, zt], [0, y0, zt]], [0, 1, 0]);
     side([[0, y1, z0], [-recess, y1, z0], [-recess, y1, zt], [0, y1, zt]], [0, -1, 0]);
@@ -51,19 +51,19 @@ function wall(mesh, h, kind, hole, { base = 0, baseKind = KIND.base, recess = 18
 
 function glazing(mesh, [y0, y1, z0, z1], { x = -14, bars = [1, 1], frame = 6, kind = KIND.glass, frameKind = KIND.trim, bar = 3 } = {}) {
   mesh.quad([[x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1]], { kind, normal: [1, 0, 0], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
-  const f = (a, b, c, d, deep = 5) => mesh.box([x, a, c], [x + deep, b, d], { kind: frameKind, skip: '-x' });
+  const f = (a, b, c, d, deep = 5) => mesh.as('Fensterrahmen', () => mesh.box([x, a, c], [x + deep, b, d], { kind: frameKind, skip: '-x' }));
   f(y0, y0 + frame, z0, z1); f(y1 - frame, y1, z0, z1); f(y0, y1, z0, z0 + frame); f(y0, y1, z1 - frame, z1);
   for (let i = 1; i <= bars[0]; i++) { const y = lerp(y0, y1, i / (bars[0] + 1)); f(y - bar / 2, y + bar / 2, z0, z1, 4); }
   for (let i = 1; i <= bars[1]; i++) { const z = lerp(z0, z1, i / (bars[1] + 1)); f(y0, y1, z - bar / 2, z + bar / 2, 4); }
 }
 
-const surround = (mesh, [y0, y1, z0, z1], wide, deep, kind, { sill = true, head = true, sides = true } = {}) => {
+const surround = (mesh, [y0, y1, z0, z1], wide, deep, kind, { sill = true, head = true, sides = true, part = 'Fensterbank und Einfassung' } = {}) => mesh.as(part, () => {
   if (sides) { mesh.box([0, y0 - wide, z0], [deep, y0, z1], { kind, skip: '-x' }); mesh.box([0, y1, z0], [deep, y1 + wide, z1], { kind, skip: '-x' }); }
   if (head) mesh.box([0, y0 - wide, z1], [deep + 2, y1 + wide, z1 + wide * 1.4], { kind, skip: '-x' });
   if (sill) mesh.box([0, y0 - wide, z0 - 8], [deep + 8, y1 + wide, z0], { kind, skip: '-x' });
-};
+});
 
-function balcony(mesh, wide, z, { deep = 95, kind = KIND.concrete, rail = KIND.metal, solid = false } = {}) {
+const balcony = (mesh, wide, z, { deep = 95, kind = KIND.concrete, rail = KIND.metal, solid = false } = {}) => mesh.as('Balkon', () => {
   mesh.box([0, -wide / 2, z - 14], [deep, wide / 2, z], { kind, skip: '-x' });
   const post = (x, y) => mesh.box([x - 2, y - 2, z], [x + 2, y + 2, z + 98], { kind: rail });
   if (solid) {
@@ -71,17 +71,18 @@ function balcony(mesh, wide, z, { deep = 95, kind = KIND.concrete, rail = KIND.m
     mesh.box([0, -wide / 2, z], [deep, -wide / 2 + 8, z + 95], { kind }); mesh.box([0, wide / 2 - 8, z], [deep, wide / 2, z + 95], { kind });
     return;
   }
+  mesh.part = 'Balkongeländer';
   for (let y = -wide / 2 + 3; y <= wide / 2 - 2; y += 18) post(deep - 4, y);
   for (const y of [-wide / 2 + 3, wide / 2 - 3]) for (let x = 20; x < deep - 6; x += 20) post(x, y);
   mesh.box([deep - 8, -wide / 2, z + 98], [deep, wide / 2, z + 103], { kind: rail });
   mesh.box([0, -wide / 2, z + 98], [deep, -wide / 2 + 6, z + 103], { kind: rail }); mesh.box([0, wide / 2 - 6, z + 98], [deep, wide / 2, z + 103], { kind: rail });
-}
+});
 
-const shutters = (mesh, [y0, y1, z0, z1]) => {
+const shutters = (mesh, [y0, y1, z0, z1]) => mesh.as('Fensterläden', () => {
   const w = (y1 - y0) * 0.5;
   mesh.box([1, y0 - w - 3, z0], [6, y0 - 3, z1], { kind: KIND.shutter, skip: '-x' });
   mesh.box([1, y1 + 3, z0], [6, y1 + w + 3, z1], { kind: KIND.shutter, skip: '-x' });
-};
+});
 
 function door(mesh, h, s) {
   const hole = [-58, 58, 6, s.doorHeight ?? 232];
@@ -90,13 +91,13 @@ function door(mesh, h, s) {
   const top = s.arch ? z1 - (y1 - y0) / 2 : z1 - 38;
   mesh.quad([[-16, y0, z0], [-16, y1, z0], [-16, y1, top], [-16, y0, top]], { kind: KIND.door, normal: [1, 0, 0], uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
   mesh.quad([[-16, y0, top], [-16, y1, top], [-16, y1, z1], [-16, y0, z1]], { kind: KIND.glass, normal: [1, 0, 0], uv: [[0, 0], [1, 0], [1, 0.4], [0, 0.4]] });
-  mesh.box([-16, y0, top - 4], [-8, y1, top + 4], { kind: s.trim });
-  if (!s.arch) surround(mesh, hole, 12, 5, s.trim, { sill: false });
-  mesh.box([0, y0 - 25, -40], [62, y1 + 25, 6], { kind: KIND.stone, skip: '-x-z' });
-  if (s.porch) {
+  mesh.as('Türrahmen', () => mesh.box([-16, y0, top - 4], [-8, y1, top + 4], { kind: s.trim }));
+  if (!s.arch) surround(mesh, hole, 12, 5, s.trim, { sill: false, part: 'Türrahmen' });
+  mesh.as('Türstufe', () => mesh.box([0, y0 - 25, -40], [62, y1 + 25, 6], { kind: KIND.stone, skip: '-x-z' }));
+  if (s.porch) mesh.as('Vordach', () => {
     mesh.box([0, y0 - 40, z1 + 14], [110, y1 + 40, z1 + 24], { kind: s.trim, topKind: s.roofKind });
     for (const y of [y0 - 34, y1 + 26]) mesh.box([98, y, 6], [106, y + 8, z1 + 14], { kind: s.trim });
-  }
+  });
 }
 
 /** Querschnitt des Dachs: Höhe über der Traufe für t von 0 (First) bis 1 (Außenkante der Wand), darüber hinaus Überstand. */
@@ -277,7 +278,7 @@ function gatePanel(s) {
   wall(mesh, s.h, s.wall, { at: hole }, { recess: 24 });
   const [y0, y1, z0, z1] = hole;
   mesh.quad([[-20, y0, z0], [-20, y1, z0], [-20, y1, z1], [-20, y0, z1]], { kind: roller ? KIND.shutter : KIND.planks, normal: [1, 0, 0], uv: [[0, 0], [(y1 - y0) / 100, 0], [(y1 - y0) / 100, (z1 - z0) / 100], [0, (z1 - z0) / 100]] });
-  surround(mesh, hole, 12, 6, roller ? KIND.metal : s.trim, { sill: false });
+  surround(mesh, hole, 12, 6, roller ? KIND.metal : s.trim, { sill: false, part: 'Torrahmen' });
   if (roller) for (const y of [y0 - 14, y1 + 2]) mesh.box([6, y, 0], [22, y + 12, 95], { kind: KIND.redwhite });
   else for (const y of [-3, -112, 106]) mesh.box([-20, y, z0], [-15, y + 6, z1], { kind: KIND.beam, skip: '-x' });
   if (s.piers) piers(mesh, s);
@@ -300,7 +301,7 @@ function windowPanel(s, w) {
       const n = norm([p1[1] - p0[1], p0[0] - p1[0], 0]);
       const at = (p, z, o = 0) => [p[0] + n[0] * o, p[1] + n[1] * o, z];
       mesh.quad([at(p0, -20), at(p1, -20), at(p1, z0), at(p0, z0)], { kind: s.wall, normal: n });
-      mesh.quad([at(p0, z0), at(p1, z0), at(p1, z1), at(p0, z1)], { kind: KIND.trim, normal: n });
+      mesh.as('Fensterrahmen', () => mesh.quad([at(p0, z0), at(p1, z0), at(p1, z1), at(p0, z1)], { kind: KIND.trim, normal: n }));
       const m = (t, z) => [lerp(p0[0], p1[0], t) + n[0], lerp(p0[1], p1[1], t) + n[1], z];
       mesh.quad([m(0.1, z0 + 8), m(0.9, z0 + 8), m(0.9, 152), m(0.1, 152)], { kind: KIND.glass, normal: n, uv: [[0, 0], [1, 0], [1, 0.5], [0, 0.5]] });
       mesh.quad([m(0.1, 158), m(0.9, 158), m(0.9, z1 - 8), m(0.1, z1 - 8)], { kind: KIND.glass, normal: n, uv: [[0, 0.5], [1, 0.5], [1, 1], [0, 1]] });
@@ -333,10 +334,10 @@ function windowPanel(s, w) {
 }
 
 /** Fachwerk und Pfosten für asiatische Häuser. */
-function timber(mesh, s) {
+const timber = (mesh, s) => mesh.as('Fachwerk', () => {
   for (const y of [-HALF, HALF - 9]) mesh.box([0, y, 0], [5, y + 9, s.h], { kind: KIND.beam, skip: '-x' });
   for (const z of [0, s.h - 14, 244]) mesh.box([0, -HALF, z], [6, HALF, z + 12], { kind: KIND.beam, skip: '-x' });
-}
+});
 
 function shopPanel(s) {
   const mesh = new Mesh();
@@ -355,7 +356,7 @@ function shopPanel(s) {
   const hole = [-132, 132, 42, 236];
   wall(mesh, s.h, s.groundWall ?? s.wall, { at: hole }, { recess: 26 });
   glazing(mesh, hole, { x: -22, bars: [2, 0], frame: 8, frameKind: KIND.shutter });
-  mesh.box([0, -HALF + 4, 244], [10, HALF - 4, 282], { kind: KIND.shutter, skip: '-x' });
+  mesh.as('Ladenschild', () => mesh.box([0, -HALF + 4, 244], [10, HALF - 4, 282], { kind: KIND.shutter, skip: '-x' }));
   const slope = [[4, -138, 240], [4, 138, 240], [112, 138, 198], [112, -138, 198]];
   mesh.quad(slope, { kind: KIND.awning, normal: norm([0.36, 0, 1]), uv: [[0, 0], [2.7, 0], [2.7, 1], [0, 1]] });
   mesh.quad(slope, { kind: KIND.awning, normal: norm([-0.36, 0, -1]), uv: [[0, 0], [2.7, 0], [2.7, 1], [0, 1]], shade: 0.6 });

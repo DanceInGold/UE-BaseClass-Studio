@@ -59,7 +59,7 @@ Das Blender-Plugin bringt die App mit und richtet es beim ersten Öffnen selbst 
 | 5 | In Blender: **In die App übernehmen** | Taste **N**, Reiter **BCS**. Die App zeigt den neuen Stand nach ein bis zwei Sekunden |
 | 6 | **An Unreal übergeben** | Der offene Editor liest ihn ein, nach Play erst, wenn es beendet ist |
 
-**Eigene Materialien** aus Substance Painter legst du links unter *Materialien* an und wählst sie rechts je Oberfläche: [so geht es](materialien.md).
+**Eigene Materialien** aus Substance Painter legst du links unter *Materialien* an und wählst sie rechts je Teil: [so geht es](materialien.md). Varianten merken sich nur das Haus, Materialien gelten für den ganzen Bausatz.
 
 Eingebaute Teile bleiben, wie sie sind. Die erste Änderung legt einen eigenen Bausatz an.
 

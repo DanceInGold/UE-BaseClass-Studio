@@ -83,6 +83,32 @@ print('ok  all triangles point to their corners and outwards')
 expect([part['slot'] for part in meshes[wall.name if wall.name in meshes else 'Wall_A']['sections']] == ['BCS_Surface', 'M_Tuerkiser_Putz'], 'the wall has a section for each material')
 
 
+# Every material in Blender is a choice of its own in the app, also if two have the same surface
+def parts(file):
+    """{module: {(number of the surface, part)}} for the surfaces of the game."""
+    return {name: {(round(corners[face[0]][8]), part) for face, (slot, part) in zip(faces, slots) if slot == 'BCS_Surface'} for name, corners, faces, slots in library.read_file(file)}
+
+
+pane = next(o for o in collection.all_objects if o.bcs_module.slot == 'Window' and o.bcs_module.variant == 'A')
+shared = next(slot.material for slot in pane.material_slots if slot.material.bcs_surface == 'brick')
+expect(parts(os.path.join(folder, 'modules.bin'))['Window_A'] == {(1, ''), (2, ''), (5, ''), (22, '')}, 'the surfaces of the example have no parts')
+expect(len(bcs_building_kit._wearers(shared)) > 3, 'the shared material is told apart')
+bpy.context.view_layer.objects.active = pane
+pane.active_material_index = next(index for index, slot in enumerate(pane.material_slots) if slot.material == shared)
+expect(bpy.ops.bcs.own_surface() == {'FINISHED'} and bcs_building_kit._wearers(pane.active_material) == [pane] and pane not in bcs_building_kit._wearers(shared), 'one module gets its own copy')
+bpy.ops.bcs.hand_over(project=project)
+found = parts(os.path.join(folder, 'modules.bin'))
+expect(found['Window_A'] == {(1, 'Backstein ' + pane.name), (2, ''), (5, ''), (22, '')} and (1, '') in found['Door_A'], 'and a choice of its own')
+pane.active_material.bcs_surface = 'plaster'
+shared.name = 'Mauer'
+bpy.ops.bcs.hand_over(project=project)
+found = parts(os.path.join(folder, 'modules.bin'))
+expect(found['Window_A'] == {(0, 'Backstein ' + pane.name), (2, ''), (5, ''), (22, '')} and (1, 'Mauer') in found['Door_A'], 'another surface changes only this one, and a name of its own counts')
+pane.active_material = shared
+shared.name = 'BCS Backstein'
+bpy.ops.bcs.hand_over(project=project)
+
+
 # What a beginner does wrong
 def broken(text, change, undo, word):
     change()
@@ -149,7 +175,13 @@ expect((text['latitude'], text['yaw'], text['modules']) == (53.541234567, -90.0,
 data = open(os.path.join(folder, 'modules.bin'), 'rb').read()
 length = struct.unpack('<I', data[8:12])[0]
 mesh = json.loads(data[12:12 + length])['meshes'][0]
-expect([(part['slot'], part['triangles']) for part in mesh['sections']] == [('BCS_Surface', 14), ('M_Tuerkiser_Putz', 12)], 'one mesh with both materials')
+expect([(part['slot'], part['triangles']) for part in mesh['sections']] == [('BCS_Surface', 4), ('BCS_Surface', 10), ('M_Tuerkiser_Putz', 12)] and [part.get('part') for part in mesh['sections']] == ['Rohbau Dach', 'Rohbau Wand', None], 'one mesh with all materials')
+# What was chosen in the app for the plaster before its material had a name of its own stays on the wall
+text['paint'] = [{'module': '', 'slot': 'BCS_Surface:0', 'material': 'Fliese'}]
+with open(os.path.join(folder, 'house.json'), 'w', encoding='utf-8') as file:
+    json.dump(text, file)
+bpy.ops.bcs.hand_over_house(project=project)
+expect(json.load(open(os.path.join(folder, 'house.json'), encoding='utf-8'))['paint'] == [{'module': '', 'slot': 'BCS_Surface:0:Rohbau Wand', 'material': 'Fliese'}], 'choices of the app stay')
 # Turned back by yaw as the game does it, the corners lie where the game has written them
 found = set()
 for index in range(mesh['vertices']):

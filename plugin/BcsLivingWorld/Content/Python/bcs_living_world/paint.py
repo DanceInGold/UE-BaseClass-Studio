@@ -5,7 +5,8 @@ them for Unreal: BaseColor, Normal (DirectX) and OcclusionRoughnessMetallic. Her
 /Game/BuildingKits/Materials/<material>/. All kits share it.
 
 Which part wears which material stands in kit.json or house.json as "paint", a list of {module, slot, material}. slot is an own
-material of the module or BCS_Surface:<number of the surface>. An empty module means all modules, an empty material the look from
+material of the module, BCS_Surface:<number of the surface> or BCS_Surface:<number>:<part> for a part with a name of its own, for example
+a window frame. The parts stand in the sections of modules.bin. An empty module means all modules, an empty material the look from
 Blender. kit-app/src/paint.ts does the same for the preview.
 """
 import array
@@ -21,11 +22,13 @@ from . import assets, build
 
 FORMAT = 1
 # A new number builds all materials again
-VERSION = '1'
+VERSION = '2'
 FOLDER = 'Materials'
 TARGET = '/Game/BuildingKits/' + FOLDER
 SURFACE_SLOT = 'BCS_Surface'
 PREFIX = 'Paint_'
+# Pictures of all materials, each only once. No material can have this name
+PICTURES = TARGET + '/_Textures'
 STAMP = 'BcsHandover'
 # Surfaces that carry one picture from edge to edge: glass, door and paper window. All others count in metres
 FILL = (5, 12, 14)
@@ -70,12 +73,12 @@ def _module(mesh, corners, indices, uses):
     # The turns come from the old corners, the new ones of a quad are already half turned
     before, groups, done, at = corners[:], {}, set(), 0
     for section in mesh['sections']:
-        surface = section['slot'] == SURFACE_SLOT
+        surface, part = section['slot'] == SURFACE_SLOT, ':' + section['part'] if section.get('part') else ''
         for _ in range(section['triangles']):
             triangle = indices[at:at + 3]
             at += 3
             kind = int(round(before[triangle[0] * 12 + 8]))
-            material = chosen(uses, mesh['name'], '{}:{}'.format(SURFACE_SLOT, kind) if surface else section['slot'])
+            material = chosen(uses, mesh['name'], '{}:{}{}'.format(SURFACE_SLOT, kind, part) if surface else section['slot'])
             groups.setdefault(PREFIX + material if material else section['slot'], array.array('I')).extend(triangle)
             if material:
                 turn = _turned(before, *triangle) if surface else (False, False)
@@ -98,7 +101,7 @@ def _module(mesh, corners, indices, uses):
 
 
 def apply(data, uses):
-    """modules.bin with the slots that the chosen materials need."""
+    """modules.bin with the slots that the chosen materials need. Named parts with the same material become one section."""
     assert sys.byteorder == 'little' and array.array('I').itemsize == 4
     length = struct.unpack_from('<I', data, 8)[0]
     listed = json.loads(data[12:12 + length].decode('utf-8'))
@@ -115,6 +118,11 @@ def apply(data, uses):
         body[middle:end] = indices.tobytes()
     text = json.dumps(listed, ensure_ascii=False).encode('utf-8')
     return data[:8] + struct.pack('<I', len(text)) + text + bytes(body)
+
+
+def has_parts(data):
+    """Does any module have parts with a name of their own?"""
+    return any(section.get('part') for mesh in json.loads(data[12:12 + struct.unpack_from('<I', data, 8)[0]].decode('utf-8'))['meshes'] for section in mesh.get('sections', ()))
 
 
 # ---- the materials
@@ -140,6 +148,42 @@ def _stamp(files, text):
         with open(os.path.join(files, 'textures', os.path.basename(text['textures'][key])), 'rb') as file:
             result.update(key.encode('ascii') + file.read())
     return result.hexdigest()[:16]
+
+
+def _picture(path, name, end, srgb, compression, force):
+    """The texture for a file. Materials with the same picture share it, whatever the file is called."""
+    with open(path, 'rb') as file:
+        mark = '_{}_{}'.format(hashlib.sha256(file.read()).hexdigest()[:10], end)
+    library = unreal.EditorAssetLibrary
+    listed = library.list_assets(PICTURES, recursive=False) if library.does_directory_exist(PICTURES) else []
+    known = next((found for found in (str(path).rsplit('/', 1)[-1].split('.')[0] for path in listed) if found.endswith(mark)), None)
+    texture = assets.load('{}/{}'.format(PICTURES, known)) if known and not force else None
+    return texture or assets.import_texture(path, known or 'T_{}{}'.format(name, mark), PICTURES, srgb, compression)
+
+
+def _tidy():
+    """Takes away pictures that no material wears any more: those in PICTURES and those that older versions put beside the material."""
+    library, editing = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
+    ends = [end for _parameter, end, _srgb, _compression in MAPS.values()]
+    worn, pictures = set(), []
+    for path in library.list_assets(TARGET, recursive=True):
+        path = str(path).split('.')[0]
+        folder, name = path.rsplit('/', 1)
+        if name.startswith('MI_'):
+            made = assets.load(path)
+            for parameter, _end, _srgb, _compression in MAPS.values():
+                texture = editing.get_material_instance_texture_parameter_value(made, parameter + 'Map')
+                if texture:
+                    worn.add(str(texture.get_path_name()).split('.')[0])
+        elif folder == PICTURES or name in ['T_{}_{}'.format(folder.rsplit('/', 1)[-1], end) for end in ends]:
+            pictures.append(path)
+    for path in pictures:
+        if path in worn:
+            continue
+        # Somebody may use it in a material of their own. The materials here are known already, and the list of users may be a moment old
+        others = [str(user) for user in library.find_package_referencers_for_asset(path, False) if not str(user).startswith(TARGET + '/')]
+        if not others and library.delete_asset(path):
+            unreal.log('BCS building kits: no material wears {} any more'.format(path))
 
 
 def take_over(kits, name, force=False):
@@ -169,7 +213,7 @@ def take_over(kits, name, force=False):
         file = text['textures'].get(key)
         if not file:
             continue
-        texture = assets.import_texture(os.path.join(files, 'textures', os.path.basename(file)), 'T_{}_{}'.format(name, end), folder, srgb, compression)
+        texture = _picture(os.path.join(files, 'textures', os.path.basename(file)), name, end, srgb, compression, force)
         if not texture:
             problems.append('Textur {} von {}'.format(file, name))
             continue
@@ -182,7 +226,10 @@ def take_over(kits, name, force=False):
     if not problems:
         library.set_metadata_tag(made, STAMP, stamp)
         unreal.log('BCS building kits: material {} is ready'.format(name))
-    library.save_directory(folder, only_if_is_dirty=True, recursive=True)
+    for place in (PICTURES, folder):
+        library.save_directory(place, only_if_is_dirty=True, recursive=True)
+    if not problems:
+        _tidy()
     return problems
 
 
