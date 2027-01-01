@@ -56,18 +56,54 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 | Was entsteht | Ergebnis |
 |---|---|
 | *Ort* | Stadt ohne Hafen, so groß wie die Zone |
-| *Hafenstadt* | Stadt mit Kai, Kränen und tiefer Zufahrt. Steht am Ufer schon eine Kaimauer-Zone, nutzt der Hafen deren Mauer |
+| *Hafenstadt* | Stadt mit **mehreren Häfen** überall, wo das Ufer passt, mit Kränen und tiefer Zufahrt. Siehe [Hafenstadt](#hafenstadt) |
 | *Dock mit Kran* | Kai am **ganzen Ufer** der Zone, mit Kränen, Containern, Hallen, Lampen und tiefer Zufahrt. Siehe [Dock mit Kran](#dock-mit-kran) |
 | *Mole* | Anleger vom Ufer ins Meer, mit Lampen und tiefem Wasser auf beiden Seiten |
 | *Kaimauer* | Mauer genau auf der Linie zwischen Land und Wasser, überall in der Zone. Kein Strand und kein Steilufer mehr, dahinter gepflasterter Boden. Aus Modulen, siehe [Kaimauern](../../../konzepte/lebendige-welt/kaimauern.md) |
 | *Eigene Gebäude* | nichts von selbst. Freie Plätze liefert `FindBuildPlace` |
 
-- **Ort:** Hafen und Mole suchen das Ufer, das der Mitte der Zone am nächsten liegt. Dock und Kaimauer stehen an allem Ufer in der Zone, die Kaimauer auch an Kanälen und Seen. Zieh die Zone immer über Land **und** Wasser.
+- **Ort:** Die Mole sucht das Ufer, das der Mitte der Zone am nächsten liegt. Die Hafenstadt verteilt ihre Häfen über die Zone. Dock und Kaimauer stehen an allem Ufer in der Zone, die Kaimauer auch an Kanälen und Seen. Zieh die Zone immer über Land **und** Wasser.
 - **Tiefe:** mindestens `HarbourDepth`, bei großem Tiefgang des Schiffs mehr (Tiefgang + 2 m).
 - **Baustil:** passend zur Landschaft, zum Beispiel nordisch oder mediterran.
 - **Warnung in der App:** kein Ufer in der Zone, oder von dort führt kein Wasser ins offene Meer.
 
 > Mole, Kräne, Container und Hallen haben noch keine Kollision. Das Pflaster von Kaimauer und Dock trägt bis an die Kante.
+
+### Hafenstadt
+
+```mermaid
+flowchart LR
+    Z[Zone: Hafenstadt] --> U[ganzes Ufer<br/>in der Zone]
+    U --> P{gerade, freies Wasser<br/>davor, Land dahinter?}
+    P -- ja --> H[Hafen, mit Abstand<br/>zum nächsten]
+    P -- nein --> X[bleibt Ufer]
+    H --> E[erster Hafen nahe der Mitte:<br/>dazu die Häuser der Stadt]
+    H --> W[alle weiteren:<br/>nur Hafen]
+
+    classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    class Z,U,P,H,X,E,W s
+```
+
+| | So ist es |
+|---|---|
+| **Zahl der Häfen** | einer, dazu je 400 m Radius höchstens ein weiterer, zusammen nie mehr als 14. Bei 2 km Radius also bis zu 6 |
+| **Passendes Ufer** | mindestens 120 m fast gerade, 100 m freies Wasser davor, 50 m Land dahinter |
+| **Länge** | 120 bis 400 m, in kleinen Zonen höchstens 150 m |
+| **Kaimauer-Zone am Ufer** | der Hafen nutzt deren Mauer |
+| **Dock oder Mole in der Zone** | behält ihren Platz, dort kommt kein Hafen dazu |
+| **Ort aus der Ortsliste am selben Ufer** | behält seine Häuser, lässt aber den eigenen Hafen dort weg |
+| **Nirgends passendes Ufer** | ein kleiner Hafen am Ufer nahe der Mitte |
+| **Wiederfinden** | `bcs.LivingWorld.Harbours` nennt jeden Hafen mit dem Befehl, der das Schiff dorthin bringt |
+
+### Große Kräne
+
+Gilt für Dock, Hafenstadt und Hafenorte. Wo ein großer Kran nicht passt, steht ein kleiner.
+
+| Ein großer Kran braucht | Maß |
+|---|---|
+| **Gerade Kante** | 120 m am Stück, davon mindestens 43 m auf jeder Seite, höchstens 3,5 m Abweichung |
+| **Freies Wasser** | 100 m tief vor der Kante, fast so breit wie ein Containerschiff lang ist |
+| **Platz zum nächsten Kran** | Portal, Ausleger und Gegengewicht berühren keinen anderen Kran |
 
 ### Dock mit Kran
 
@@ -86,7 +122,7 @@ flowchart LR
 
 | | So ist es |
 |---|---|
-| **Kräne** | in ungleichen Abständen am ganzen Ufer, manche zu zweit, auf jedem geraden Stück mindestens einer. In großen Zonen (ab etwa 600 m Durchmesser) meist große Containerkräne |
+| **Kräne** | [große](#große-kräne) nur an geraden Kanten mit freiem Wasser. In ungleichen Abständen am ganzen Ufer, manche zu zweit, auf jedem geraden Stück mindestens einer. In großen Zonen (ab etwa 600 m Durchmesser) meist große Containerkräne |
 | **Container und Hallen** | Container in Blöcken mit Gassen, dahinter Hallen, Silos und in großen Zonen Tanks. Nur auf Land innerhalb der Zone, nichts steht ineinander. Hallen brauchen rund 55 m hinter der Kante, zieh die Zone also weit genug ins Land |
 | **Aussehen der Mauer** | wie die Kaimauer-Zone am selben Ufer, sonst ein passender [Bausatz](../../../konzepte/lebendige-welt/kaimauern.md) |
 | **Sichtweite** | wie Orte (`TownRange`, 9 km) |
@@ -109,7 +145,7 @@ flowchart LR
 | | So ist es |
 |---|---|
 | **Gleiche Nummer** | immer dieselbe Anordnung, auf jedem Rechner. Eine alte Nummer bringt die alte Anordnung zurück |
-| **Bleibt stehen** | Ufer, Kaimauer, Liegeplätze und alle Häuser der Hafenstadt |
+| **Bleibt stehen** | Ufer, Kaimauer, Liegeplätze, der Ort jedes Hafens und alle Häuser der Hafenstadt |
 | **Aus der App** | Zone wählen, *Neu würfeln*, im Projekt speichern, im Spiel `bcs.WorldSystem.Zone reload` |
 | **Nur im Spiel** | gilt bis zum Ende des Levels |
 | **Multiplayer** | `SetZoneArrangement` mit derselben Nummer auf jedem Rechner aufrufen. `ShuffleZone` würfelt nur für den eigenen |
@@ -132,6 +168,7 @@ flowchart LR
 | `ShuffleZone(Id)` | würfelt Hafen oder Dock neu und gibt die Nummer zurück, ohne Id alle rund um das Schiff |
 | `SetZoneArrangement(Id, Nummer)` | stellt eine bestimmte Anordnung ein, unter 0 wieder die aus der App |
 | `GetZoneArrangement(Id)` | Nummer, die gerade gilt |
+| `LogHarbours(Id)` | schreibt die Häfen einer Hafenstadt ins Log, ohne Id alle |
 
 ## Konsole
 
@@ -143,6 +180,7 @@ flowchart LR
 | `bcs.WorldSystem.QuayZone <Id> [Meter]` | nur das Gelände einer Kaimauer, ohne die Mauer |
 | `bcs.LivingWorld.Zones` | welches Wetter und welche Bauten gerade aus Zonen kommen, bei Kaimauern und Docks Bausatz, Zahl der Teile und Kräne |
 | `bcs.LivingWorld.Zones <0\|1\|rebuild>` | aus, an, neu bauen |
+| `bcs.LivingWorld.Harbours [Id\|all]` | alle Häfen der Hafenstadt-Zonen mit Länge, freiem Wasser, Entfernung und dem passenden `bcs.WorldSystem.Goto` |
 | `bcs.LivingWorld.Shuffle [Id\|all]` | würfelt Häfen und Docks neu und nennt die Nummer |
 | `bcs.LivingWorld.Shuffle <Id\|all> <Nummer\|app>` | eine bestimmte Anordnung, oder wieder die aus der App |
 
