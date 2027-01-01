@@ -248,6 +248,9 @@ static void CheckTowns()
 		}
 	}
 	Check(Different == 0, "beide Giebel eines Hauses sind gleich", Different);
+	// Ein Stockwerk höher reicht nur, wenn First und Treppengiebel des Nachbarn darunter bleiben
+	Check(IsRoofAbove(900.0, 220.0, 0.5, 600.0, 220.0, 0.5), "über ein gleich tiefes, niedrigeres Haus ragt das Dach");
+	Check(!IsRoofAbove(900.0, 220.0, 0.0, 600.0, 440.0, 1.0) && !IsRoofAbove(900.0, 220.0, 0.5, 900.0, 220.0, 0.5), "aber nicht in einen höheren First");
 
 	// Versetzte Reihen: immer in dieselbe Richtung, von rechts nach links und von links nach rechts dasselbe Bild
 	for (const double Step : { 0.0, 100.0, -100.0 })

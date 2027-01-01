@@ -193,6 +193,17 @@ export function pickModule(kit: KitRules, slot: string, pick: number): string | 
   return names.length ? names[Math.min(Math.trunc(pick * names.length), names.length - 1)]! : null;
 }
 
+/** Geht das Dach über das des Nachbarn hinweg? `ahead`: So viele cm steht dessen Mitte weiter vorn. Wie OpenGables in TownPlanner.h. */
+export function isAbove(house: House, other: House, ahead: number): boolean {
+  const roof = (one: House, x: number, steep: number) => one.floors * one.height + one.deep * one.width * 0.37 * steep * (1 - Math.abs(x) / (one.deep * one.width * 0.5));
+  return [-4, -3, -2, -1, 0, 1, 2, 3, 4].every((look) => {
+    const x = look * house.deep * house.width * 0.125;
+    if (Math.abs(x - ahead) > other.deep * other.width * 0.5) return true;
+    // Manche Dächer sind steiler, und ein Treppengiebel steht 85 cm darüber
+    return [1, 1.55].every((steep) => roof(house, x, steep) - roof(other, x - ahead, steep) > 120);
+  });
+}
+
 /** Was vom Überstand am Nachbarhaus bleibt. In der Reihe sind 30 cm Platz, so treffen sich zwei Dächer gerade eben. */
 const TIGHT_VERGE = 0.2;
 

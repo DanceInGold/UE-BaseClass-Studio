@@ -334,6 +334,14 @@ inline std::string PickModule(const FKitRules& Kit, ESlot Slot, double Pick)
 	return List.empty() ? std::string() : List[std::min(static_cast<size_t>(Pick * static_cast<double>(List.size())), List.size() - 1)];
 }
 
+/** Does a roof pass above the one next door? At one place of both: height of the eaves, height of the ridge above them, 0 to 1 from the eaves to the ridge. */
+inline bool IsRoofAbove(double Eaves, double Rise, double Up, double OtherEaves, double OtherRise, double OtherUp)
+{
+	// The roofs of some styles are this much steeper than the planner thinks. Stepped gables stand 85 cm above their roof
+	const auto Above = [&](double Steep) { return Eaves + Rise * Steep * Up - OtherEaves - OtherRise * Steep * OtherUp; };
+	return std::min(Above(1.0), Above(1.55)) > 120.0;
+}
+
 /** What is left of the overhang against a neighbour. Houses of a row stand 30 cm apart, so two of these roofs just meet. */
 constexpr double TightVerge = 0.2;
 

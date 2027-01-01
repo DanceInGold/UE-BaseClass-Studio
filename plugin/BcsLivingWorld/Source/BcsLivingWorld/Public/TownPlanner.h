@@ -602,10 +602,10 @@ private:
 			const FTownHouse& House = Plan.Built[Gable.House];
 			const double C = std::cos(House.Yaw), S = std::sin(House.Yaw);
 			ESide Side = ESide::Free;
-			for (int Look = 0; Look < 10; ++Look)
+			for (int Look = 0; Look < 18; ++Look)
 			{
 				// Twice the usual overhang, along the whole gable
-				const double LX = House.HalfX * (Look % 5 - 2) * 0.5, LY = Gable.Side * (House.HalfY + (Look < 5 ? 60.0 : 180.0));
+				const double Across = (Look % 9 - 4) * 0.25, LX = House.HalfX * Across, LY = Gable.Side * (House.HalfY + (Look < 9 ? 60.0 : 180.0));
 				const double X = House.X + LX * C - LY * S, Y = House.Y + LX * S + LY * C;
 				for (int Beside = 0; Beside < 9; ++Beside)
 				{
@@ -619,7 +619,8 @@ private:
 						const FTownHouse& Other = Plan.Built[Index];
 						if (Index != Gable.House && Other.Contains(X, Y))
 						{
-							if (Other.Z + Other.Eaves > House.Z + House.Eaves - 150.0)
+							const double OtherAcross = ((X - Other.X) * std::cos(Other.Yaw) + (Y - Other.Y) * std::sin(Other.Yaw)) / Other.HalfX;
+							if (!IsRoofAbove(House.Z + House.Eaves, House.Height - House.Eaves, 1.0 - std::fabs(Across), Other.Z + Other.Eaves, Other.Height - Other.Eaves, 1.0 - std::fabs(OtherAcross)))
 							{
 								return ESide::Joined;
 							}

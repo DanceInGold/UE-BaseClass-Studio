@@ -167,6 +167,20 @@ def pick_module(kit, slot, pick):
     return names[min(int(pick * len(names)), len(names) - 1)] if names else None
 
 
+def is_above(house, other, ahead):
+    """Does the roof pass above the one next door? ahead: how far the middle of that one stands further to the front. Like OpenGables in TownPlanner.h."""
+    def roof(one, x, steep):
+        deep = one.deep * one.width
+        return one.floors * one.height + deep * 0.37 * steep * (1.0 - abs(x) / (deep * 0.5))
+
+    for look in range(-4, 5):
+        x = look * house.deep * house.width * 0.125
+        # Some roofs are steeper, and stepped gables stand 85 cm above theirs
+        if abs(x - ahead) <= other.deep * other.width * 0.5 and min(roof(house, x, steep) - roof(other, x - ahead, steep) for steep in (1.0, 1.55)) <= 120.0:
+            return False
+    return True
+
+
 # What is left of the overhang against a neighbour. Houses of a row stand 30 cm apart, so two of these roofs just meet
 TIGHT_VERGE = 0.2
 

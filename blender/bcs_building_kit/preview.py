@@ -130,11 +130,12 @@ def build(context):
         half = house.wide * house.width * 0.5
         # Wall to wall with the one before: only the higher roof reaches beyond the wall
         house.free_left = not joined
+        x = start + 1200.0 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined)
         if joined:
             last.free_right = False
-            drop = last.floors * last.height - house.floors * house.height
-            last.low_right, house.low_left = drop >= 150.0, drop <= -150.0
-        row.append((kit, house, collection, (start + 1200.0 - house.deep * house.width * 0.5 + steps.next(kit.step, kit.step_houses, joined), along + half)))
+            ahead = x - row[-1][3][0]
+            last.low_right, house.low_left = layout.is_above(last, house, ahead), layout.is_above(house, last, -ahead)
+        row.append((kit, house, collection, (x, along + half)))
         joined, last = random[5] <= 0.6, house
         along += half * 2.0 + 30.0 + (0.0 if joined else random[5] * 600.0)
         houses += 1
