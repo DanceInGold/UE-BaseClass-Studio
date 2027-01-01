@@ -622,24 +622,6 @@ bool ABcsLivingWorldActor::IsInFoundField(FName Zone, const FVector& Location) c
 	return Known && (*Known)->IsNear((*Known)->ToLocal(Location), 0.0);
 }
 
-bool ABcsLivingWorldActor::HasFoundWall(FName Zone, const FVector& Corner, double Size) const
-{
-	const TSharedPtr<FBcsFoundShore>* Known = FoundZones.Find(Zone);
-	if (!Known)
-	{
-		return false;
-	}
-	// A short piece may end up on the next tile
-	constexpr double Least = 3000.0;
-	const BcsLiving::FQuayPoint Low = (*Known)->ToLocal(Corner - FVector(Size, 0.0, 0.0));
-	double Length = 0.0;
-	for (BcsLiving::FShorePiece Wall : (*Known)->Walls)
-	{
-		Length += BcsLiving::ClipToSquare(Wall, Low, Size) ? BcsLiving::QuayWay(Wall.A, Wall.B) : 0.0;
-	}
-	return Length > Least;
-}
-
 bool ABcsLivingWorldActor::SetFoundQuay(FName Zone, double Top) const
 {
 	const TSharedPtr<FBcsFoundShore>* Known = FoundZones.Find(Zone);

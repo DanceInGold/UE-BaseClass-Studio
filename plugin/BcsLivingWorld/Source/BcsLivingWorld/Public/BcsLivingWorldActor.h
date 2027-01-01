@@ -569,8 +569,6 @@ private:
 	/** Whether one of the found walls runs here, no matter of which field. */
 	bool IsPlaceOnFoundQuay(const FVector& Location) const;
 	bool IsInFoundField(FName Zone, const FVector& Location) const;
-	/** Whether a found wall runs through a map tile. Corner: its northwest one. */
-	bool HasFoundWall(FName Zone, const FVector& Corner, double Size) const;
 	/** The towns leave room for the walls, once all of them stand. */
 	void RenewFoundTowns();
 	bool SetFoundQuay(FName Zone, double Top) const;
@@ -578,8 +576,6 @@ private:
 
 	// Quay walls along the shore of a zone, LivingQuays.cpp
 	double NextQuays = 0.0;
-	/** The found quay that came last, the next step goes on after it. */
-	FName LastQuay;
 	void UpdateQuays();
 	void StartQuay(FName Zone, FBcsBuiltZone& Built);
 	void UpdateQuay(FName Zone, FBcsBuiltZone& Built);
