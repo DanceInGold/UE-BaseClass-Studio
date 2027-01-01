@@ -239,6 +239,12 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 		return Tile;
 	};
 
+	if (!Built.Material.IsValid())
+	{
+		// Only the parts hold it. While the ship was far away there were none, and the garbage collection took it
+		Built.Material = MakeMaterial(TEXT("M_LW_Building"));
+	}
+
 	// The nearest tiles first, only a few per step
 	TArray<TPair<double, FIntPoint>> Wanted;
 	const int32 Steps = FMath::CeilToInt(Range / Size) + 1;

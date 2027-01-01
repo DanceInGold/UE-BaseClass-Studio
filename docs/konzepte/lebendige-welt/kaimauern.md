@@ -75,8 +75,9 @@ Häfen in echten Städten bekommen ihre Kaimauer **ohne Zone**. Auf den geraden 
 ```mermaid
 flowchart LR
     U[Ufer der Karte] --> S{Stadt in<br/>Reichweite?}
-    S -- ja --> G{gerade Kanten,<br/>rechte Winkel, Becken?}
-    G -- ja --> H{Land dahinter<br/>unter 10 m?}
+    S -- ja --> B{Hafen: rechte Winkel,<br/>Becken, sehr lange Kante?}
+    B -- ja --> G[im Umkreis von 600 m<br/>jedes gerade Ufer<br/>und jede Mole]
+    G --> H{Land dahinter<br/>unter 10 m?}
     H -- ja --> Z{freie Stelle ohne<br/>Kaimauer, Dock, Mole?}
     Z -- ja --> K[Kaimauer] --> P[Häfen, wo Platz<br/>für Schiffe ist]
 
@@ -84,21 +85,25 @@ flowchart LR
     classDef s fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     classDef a fill:#dcfce7,stroke:#16a34a,color:#14532d
     class U e
-    class S,G,H,Z s
-    class K,P a
+    class S,B,H,Z s
+    class G,K,P a
 ```
 
 | | So ist es |
 |---|---|
 | **Städte** | 6.278 Orte am Wasser ab 5.000 Einwohnern. Je nach Größe zählt das Ufer bis 1,5 bis 20 km um die Mitte |
+| **Hafen erkannt** | gerade Kanten, die sich im rechten Winkel treffen, ein Becken, oder 1 km schnurgerades Ufer |
+| **Gerades Ufer daneben** | bis 600 m um den Hafen: ab 35 m Länge mit einer Ecke am Ende, ab 150 m auch ohne, wenn es an eine andere Mauer anschließt |
+| **Molen und schmale Becken** | ebenso, auch gebogen: bis 80 m Land oder 100 m Wasser, von beiden Seiten |
+| **Lücken** | bis 150 m zwischen zwei Mauern werden geschlossen, zum Beispiel runde Molenköpfe |
 | **Kein Kai** | Strand, Deich, Dünen, Buhnen und alles außerhalb von Städten |
 | **Kleine Molen an der Hafeneinfahrt** | die Mauer geht um sie herum, bis 25 m Breite und 250 m Länge |
 | **Deine Zonen gehen vor** | In *Kaimauer*, *Dock*, *Mole* und *Eigene Gebäude* wird nichts gefunden. In *Hafenstadt* und *Ort* kommt nur die Mauer dazu, die Häfen setzt die Zone |
 | **Stadt fehlt in der Ortsliste** | sie wird mit Häusern gebaut, zum Beispiel Cuxhaven |
-| **Häfen** | je 2,4 km Feld höchstens zwei |
+| **Häfen** | je 2,4 km Feld höchstens zwei, nur an Mauern, die auf der Karte 250 m gerade sind |
 | **Ausschalten** | *Kaimauern in Städten erkennen* (`bFindQuays`) am `BcsLivingWorldActor`, aus Blueprints `SetFindQuays` |
 
-Die Karte kennt nur die Form des Ufers, nicht das Material. Eine sehr gerade Uferpromenade kann darum auch zur Kaimauer werden.
+Die Karte kennt nur die Form des Ufers, nicht das Material. Ein gerader Strand oder Deich gleich neben einem Hafen kann darum auch zur Kaimauer werden.
 
 ## Testen
 
