@@ -321,11 +321,11 @@ private:
 		{
 			return false;
 		}
-		// Two cranes never cross each other, neither below nor high above
+		// Two cranes never cross each other, neither below nor high above. The jib gets some room to both sides, so none nearly touches another
 		const double Yaw = std::atan2(-Slot.TX, Slot.TY);
 		const auto BoxOf = [&Slot, Yaw](double Back, double Front, double Half) { return FBox{ Slot.Place.X + std::cos(Yaw) * (Back + Front) * 0.5, Slot.Place.Y + std::sin(Yaw) * (Back + Front) * 0.5, Yaw, (Front - Back) * 0.5, Half }; };
 		const FBox Gate = bBig ? BoxOf(-2050.0, 0.0, 1350.0) : BoxOf(-900.0, 0.0, 400.0);
-		const FBox Jib = bBig ? BoxOf(-3750.0, 5350.0, 600.0) : BoxOf(-850.0, 1600.0, 200.0);
+		const FBox Jib = bBig ? BoxOf(-3750.0, 5600.0, 1000.0) : BoxOf(-850.0, 1600.0, 200.0);
 		for (const std::vector<FBox>* Others : { &Gates, &Jibs })
 		{
 			for (const FBox& Other : *Others)
