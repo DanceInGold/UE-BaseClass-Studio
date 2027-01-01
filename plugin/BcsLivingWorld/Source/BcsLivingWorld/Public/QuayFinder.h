@@ -4,6 +4,7 @@
 
 #include "DockLayout.h"
 
+#include <algorithm>
 #include <array>
 
 namespace BcsLiving
@@ -202,6 +203,107 @@ inline std::vector<FShoreLine> FindQuays(const std::vector<FShorePiece>& Pieces,
 	return Out;
 }
 
+/**
+ * The shore itself along the quays of FindQuays, whose edges are straighter than it. Around a pier that was left out there
+ * the wall goes on, so it has no holes at both of its sides.
+ */
+inline std::vector<FShorePiece> ShoreAlong(const std::vector<FShoreLine>& Quays, const std::vector<FShorePiece>& Pieces, double Stretch, const FQuayFinderRules& Rules = {})
+{
+	constexpr double Step = 250.0;
+	constexpr double Tolerance = 50.0;
+	const double Near = (Rules.Tolerance + 100.0) * std::max(Stretch, 1.0) + 200.0;
+	std::vector<FShorePiece> Edges, Out;
+	AppendShore(Quays, Edges);
+	// Only edges whose boxes touch are measured, a large harbour has thousands of pieces
+	const auto Around = [&Edges, Near](const FQuayPoint& A, const FQuayPoint& B)
+	{
+		std::vector<FShorePiece> Some;
+		for (const FShorePiece& Edge : Edges)
+		{
+			if (std::max(A.X, B.X) > std::min(Edge.A.X, Edge.B.X) - Near && std::min(A.X, B.X) < std::max(Edge.A.X, Edge.B.X) + Near
+				&& std::max(A.Y, B.Y) > std::min(Edge.A.Y, Edge.B.Y) - Near && std::min(A.Y, B.Y) < std::max(Edge.A.Y, Edge.B.Y) + Near)
+			{
+				Some.push_back(Edge);
+			}
+		}
+		return Some;
+	};
+	for (const FShoreLine& Shore : ChainShore(Pieces, 0.0))
+	{
+		std::vector<FQuayPoint> Points;
+		std::vector<bool> Bits;
+		for (size_t Index = 0; Index + 1 < Shore.Points.size(); ++Index)
+		{
+			const FQuayPoint& A = Shore.Points[Index];
+			const FQuayPoint& B = Shore.Points[Index + 1];
+			const int Count = std::max(1, static_cast<int>(std::ceil(QuayWay(A, B) / Step)));
+			const std::vector<FShorePiece> Some = Around(A, B);
+			for (int Number = 0; Number < Count; ++Number)
+			{
+				Points.push_back({ A.X + (B.X - A.X) * Number / Count, A.Y + (B.Y - A.Y) * Number / Count });
+				Bits.push_back(!Some.empty() && WayToShore(Some, Points.back()) < Near);
+			}
+		}
+		if (!Shore.bClosed)
+		{
+			Points.push_back(Shore.Points.back());
+			Bits.push_back(WayToShore(Edges, Points.back()) < Near);
+		}
+		const size_t First = static_cast<size_t>(std::find(Bits.begin(), Bits.end(), true) - Bits.begin());
+		if (First == Bits.size())
+		{
+			continue;
+		}
+		if (Shore.bClosed)
+		{
+			// Around a ring it starts and ends on the same quay
+			std::rotate(Points.begin(), Points.begin() + static_cast<std::ptrdiff_t>(First), Points.end());
+			std::rotate(Bits.begin(), Bits.begin() + static_cast<std::ptrdiff_t>(First), Bits.end());
+			Points.push_back(Points.front());
+			Bits.push_back(true);
+		}
+		std::vector<FQuayPoint> Line;
+		const auto Close = [&Line, &Out]()
+		{
+			const std::vector<FQuayPoint> Wall = StraightenShore(Line, Tolerance);
+			for (size_t Index = 0; Index + 1 < Wall.size(); ++Index)
+			{
+				Out.push_back({ Wall[Index], Wall[Index + 1] });
+			}
+			Line.clear();
+		};
+		size_t Last = Points.size();
+		for (size_t Index = 0; Index < Points.size(); ++Index)
+		{
+			if (!Bits[Index])
+			{
+				continue;
+			}
+			if (Last < Points.size() && Index > Last + 1)
+			{
+				double Length = 0.0;
+				for (size_t Gap = Last; Gap < Index; ++Gap)
+				{
+					Length += QuayWay(Points[Gap], Points[Gap + 1]);
+				}
+				const bool bPier = QuayWay(Points[Last], Points[Index]) < (Rules.GroyneWidth + Rules.Gap) * Stretch && Length < (Rules.GroyneLength * 2.0 + Rules.GroyneWidth) * Stretch;
+				if (bPier || Length < 4000.0)
+				{
+					Line.insert(Line.end(), Points.begin() + static_cast<std::ptrdiff_t>(Last) + 1, Points.begin() + static_cast<std::ptrdiff_t>(Index));
+				}
+				else
+				{
+					Close();
+				}
+			}
+			Line.push_back(Points[Index]);
+			Last = Index;
+		}
+		Close();
+	}
+	return Out;
+}
+
 /** The part of an edge inside a square from Low to Low + Size in both directions, in cm. False: nothing of it. Neighboring squares share nothing. */
 inline bool ClipToSquare(FShorePiece& Edge, const FQuayPoint& Low, double Size)
 {
@@ -228,9 +330,33 @@ inline bool ClipToSquare(FShorePiece& Edge, const FQuayPoint& Low, double Size)
 	return QuayWay(Edge.A, Edge.B) > 1.0;
 }
 
+/** How far water or land reaches from a place on the shore, at most Most. Counts only where it really ends: the shore right at the place winds a little to both sides. */
+inline double ReachTo(const std::vector<FShorePiece>& Shore, const FQuayPoint& From, const FQuayPoint& Into, double Most, bool bWater)
+{
+	double Nearest = Most;
+	for (const FShorePiece& Piece : Shore)
+	{
+		const double WayX = Piece.B.X - Piece.A.X, WayY = Piece.B.Y - Piece.A.Y;
+		// Above 0 the way crosses from the land into the water, the land lies to the right of every piece
+		const double Cross = Into.X * WayY - Into.Y * WayX;
+		if (std::fabs(Cross) < 1e-9 || (Cross > 0.0) == bWater)
+		{
+			continue;
+		}
+		const double ToX = Piece.A.X - From.X, ToY = Piece.A.Y - From.Y;
+		const double Distance = (ToX * WayY - ToY * WayX) / Cross;
+		const double Part = (ToX * Into.Y - ToY * Into.X) / Cross;
+		if (Distance > 1.0 && Distance < Nearest && Part >= 0.0 && Part <= 1.0)
+		{
+			Nearest = Distance;
+		}
+	}
+	return Nearest;
+}
+
 /** The ground that belongs to one edge of a quay: a strip of water, and land as far as it goes without coming near another shore. Four corners in order.
- *  Where another wall of Walls goes on, the strip reaches around the corner, so no beach is left there. */
-inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::vector<FShorePiece>& Walls, const std::vector<FShorePiece>& Shore)
+ *  It reaches around corners and a little beyond the last wall, so no beach of the neighbor lies before it. */
+inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::vector<FShorePiece>& Shore)
 {
 	// Behind the paving the land of the map slowly begins again, farther away than this hardly anything of the level ground is left
 	constexpr double MostLand = 30000.0;
@@ -241,20 +367,13 @@ inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::
 	for (const double Part : { 0.05, 0.5, 0.95 })
 	{
 		const FQuayPoint Here{ Edge.A.X + (Edge.B.X - Edge.A.X) * Part, Edge.A.Y + (Edge.B.Y - Edge.A.Y) * Part };
-		Land = std::min(Land, LandBehind(Shore, Here, { -TY, TX }, MostLand * 2.0));
-		Water = std::min(Water, LandBehind(Shore, Here, { TY, -TX }, MostWater * 2.0));
+		Land = std::min(Land, ReachTo(Shore, Here, { -TY, TX }, MostLand * 2.0, false));
+		Water = std::min(Water, ReachTo(Shore, Here, { TY, -TX }, MostWater * 2.0, true));
 	}
 	// The other shore may be a beach, it keeps 30 m. On a pier each side takes its half
 	Land = std::min(MostLand, std::max(Land * 0.5, Land - 3000.0));
 	Water = std::min(MostWater, Water * 0.5);
-	bool bBefore = false, bAfter = false;
-	for (const FShorePiece& Wall : Walls)
-	{
-		bBefore = bBefore || QuayWay(Wall.B, Edge.A) < 1.0;
-		bAfter = bAfter || QuayWay(Edge.B, Wall.A) < 1.0;
-	}
-	const double Back = bBefore ? MostWater : 0.0, On = bAfter ? MostWater : 0.0;
-	const FQuayPoint A{ Edge.A.X - TX * Back, Edge.A.Y - TY * Back }, B{ Edge.B.X + TX * On, Edge.B.Y + TY * On };
+	const FQuayPoint A{ Edge.A.X - TX * MostWater, Edge.A.Y - TY * MostWater }, B{ Edge.B.X + TX * MostWater, Edge.B.Y + TY * MostWater };
 	return { { { A.X + TY * Water, A.Y - TX * Water }, { B.X + TY * Water, B.Y - TX * Water }, { B.X - TY * Land, B.Y + TX * Land }, { A.X - TY * Land, A.Y + TX * Land } } };
 }
 }

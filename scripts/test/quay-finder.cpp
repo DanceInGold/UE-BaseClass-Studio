@@ -79,9 +79,7 @@ std::vector<FShorePiece> Find(const FCoast& Coast, bool bAnywhere = false)
 		}
 		return bIn;
 	};
-	std::vector<FShorePiece> Out;
-	AppendShore(FindQuays(Coast.Shore, Coast.Stretch, Fits), Out);
-	return Out;
+	return ShoreAlong(FindQuays(Coast.Shore, Coast.Stretch, Fits), Coast.Shore, Coast.Stretch);
 }
 
 double Length(const std::vector<FShorePiece>& Pieces)
@@ -105,14 +103,37 @@ int main(int Count, char** Args)
 	int Places = 0, OnShore = 0;
 	for (const FShorePiece& Piece : Harbour)
 	{
-		// Die gerade Kante liegt am Ufer der Karte, nur über kurze Lücken geht sie hinweg
 		for (const double Part : { 0.1, 0.3, 0.5, 0.7, 0.9 })
 		{
 			++Places;
-			OnShore += WayToShore(Cuxhaven.Shore, { Piece.A.X + (Piece.B.X - Piece.A.X) * Part, Piece.A.Y + (Piece.B.Y - Piece.A.Y) * Part }) < 300.0 * Cuxhaven.Stretch ? 1 : 0;
+			OnShore += WayToShore(Cuxhaven.Shore, { Piece.A.X + (Piece.B.X - Piece.A.X) * Part, Piece.A.Y + (Piece.B.Y - Piece.A.Y) * Part }) < 60.0 ? 1 : 0;
 		}
 	}
-	Check(OnShore > Places * 0.95, "Cuxhaven: Anteil am Ufer", static_cast<double>(OnShore) / Places);
+	Check(OnShore == Places, "Cuxhaven: Mauer genau am Ufer der Karte", static_cast<double>(OnShore) / Places);
+
+	// Vor jeder Mauer ist Platz für tiefes Wasser. Lag die Kante ein wenig hinter dem Ufer der Karte, blieb dort Sand
+	double Narrow = 0.0;
+	for (const FShorePiece& Piece : Harbour)
+	{
+		const std::array<FQuayPoint, 4> Ground = QuayGround(Piece, Cuxhaven.Shore);
+		const double Long = QuayWay(Piece.A, Piece.B);
+		const double Way = ((Ground[0].X - Piece.A.X) * (Piece.B.Y - Piece.A.Y) - (Ground[0].Y - Piece.A.Y) * (Piece.B.X - Piece.A.X)) / Long;
+		Narrow += Way < 500.0 ? Long / 100000.0 : 0.0;
+	}
+	// In engen Durchfahrten nimmt jede Seite die Hälfte
+	Check(Narrow < Length(Harbour) * 0.02, "Cuxhaven: km Mauer ohne tiefes Wasser davor", Narrow);
+	// Um die kleinen Molen an den Einfahrten geht die Mauer herum, statt an ihrem Fuß zu enden
+	int Ends = 0;
+	for (const FShorePiece& Piece : Harbour)
+	{
+		bool bGoesOn = false;
+		for (const FShorePiece& Next : Harbour)
+		{
+			bGoesOn = bGoesOn || QuayWay(Piece.B, Next.A) < 1.0;
+		}
+		Ends += bGoesOn ? 0 : 1;
+	}
+	Check(Ends <= 6, "Cuxhaven: Enden von Mauern", Ends);
 
 	FCoast Nobody = Cuxhaven;
 	Nobody.Towns.clear();
@@ -137,7 +158,7 @@ int main(int Count, char** Args)
 	// Boden hinter der Kante und Wasser davor
 	for (const FShorePiece& Edge : { Basin[1], Basin[2], Basin[3] })
 	{
-		const std::array<FQuayPoint, 4> Ground = QuayGround(Edge, Basin, Basin);
+		const std::array<FQuayPoint, 4> Ground = QuayGround(Edge, Basin);
 		const double Long = QuayWay(Edge.A, Edge.B);
 		const FQuayPoint Into{ -(Edge.B.Y - Edge.A.Y) / Long, (Edge.B.X - Edge.A.X) / Long };
 		const auto Way = [&Edge, &Into](const FQuayPoint& Corner) { return (Corner.X - Edge.A.X) * Into.X + (Corner.Y - Edge.A.Y) * Into.Y; };
@@ -148,7 +169,7 @@ int main(int Count, char** Args)
 	}
 	// Mole von 60 m Breite: Jede Seite nimmt höchstens die Hälfte, damit das andere Ufer bleibt
 	const std::vector<FShorePiece> Pier = { { { 0.0, 0.0 }, { 50000.0, 0.0 } }, { { 50000.0, 6000.0 }, { 0.0, 6000.0 } } };
-	const double Half = QuayGround(Pier[0], Pier, Pier)[2].Y;
+	const double Half = QuayGround(Pier[0], Pier)[2].Y;
 	Check(Half > 2900.0 && Half < 3100.0, "halbe Mole", Half);
 
 	// Zuschnitt auf ein Feld: Nachbarn teilen eine Kante ohne Lücke und ohne Überlappung

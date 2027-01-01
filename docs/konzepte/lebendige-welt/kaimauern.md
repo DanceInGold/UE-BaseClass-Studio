@@ -92,6 +92,7 @@ flowchart LR
 |---|---|
 | **Städte** | 6.278 Orte am Wasser ab 5.000 Einwohnern. Je nach Größe zählt das Ufer bis 1,5 bis 20 km um die Mitte |
 | **Kein Kai** | Strand, Deich, Dünen, Buhnen und alles außerhalb von Städten |
+| **Kleine Molen an der Hafeneinfahrt** | die Mauer geht um sie herum, bis 25 m Breite und 250 m Länge |
 | **Deine Zonen gehen vor** | In *Kaimauer*, *Dock*, *Mole* und *Eigene Gebäude* wird nichts gefunden. In *Hafenstadt* und *Ort* kommt nur die Mauer dazu, die Häfen setzt die Zone |
 | **Stadt fehlt in der Ortsliste** | sie wird mit Häusern gebaut, zum Beispiel Cuxhaven |
 | **Häfen** | je 2,4 km Feld höchstens zwei |

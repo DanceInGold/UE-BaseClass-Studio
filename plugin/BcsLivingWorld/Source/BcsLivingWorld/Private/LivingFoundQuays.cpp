@@ -132,8 +132,8 @@ struct FBcsFoundShore
 	double Length = 0.0;
 	bool bDone = false;
 
-	/** How near the straight edges a place is part of the wall: the shore of the map winds a little around them. In cm. */
-	double OnEdge() const { return (BcsLiving::FQuayFinderRules().Tolerance + 100.0) * FMath::Max(Stretch, 1.0) + 200.0; }
+	/** So near the line of a wall a place is part of it, a little more than the bends that were left out. In cm. */
+	static constexpr double OnEdge = 120.0;
 	FVector Middle() const { return Corner + FVector(Size * 0.5, Size * 0.5, 0.0); }
 	BcsLiving::FQuayPoint ToLocal(const FVector& Place) const { return { Place.X - Corner.X, Place.Y - Corner.Y }; }
 	FVector ToWorld(const BcsLiving::FQuayPoint& Place) const { return FVector(Corner.X + Place.X, Corner.Y + Place.Y, Corner.Z); }
@@ -327,7 +327,7 @@ bool ABcsLivingWorldActor::StepFoundShore(FBcsFoundShore& Shore, double Until)
 		Shore.NextTry = Now + 1.0;
 		return false;
 	}
-	BcsLiving::AppendShore(Lines, Shore.Found);
+	Shore.Found = BcsLiving::ShoreAlong(Lines, Shore.Shore, Shore.Stretch);
 	std::erase_if(Shore.Found, [&Shore](BcsLiving::FShorePiece& Edge) { return !BcsLiving::ClipToSquare(Edge, { 0.0, 0.0 }, Shore.Size); });
 	if (!Shore.Found.empty())
 	{
@@ -400,7 +400,7 @@ void ABcsLivingWorldActor::CutFoundShore(FBcsFoundShore& Shore)
 	for (const BcsLiving::FShorePiece& Wall : Shore.Walls)
 	{
 		Shore.Length += BcsLiving::QuayWay(Wall.A, Wall.B);
-		for (const BcsLiving::FQuayPoint& Corner : BcsLiving::QuayGround(Wall, Shore.Walls, Shore.Shore))
+		for (const BcsLiving::FQuayPoint& Corner : BcsLiving::QuayGround(Wall, Shore.Shore))
 		{
 			Shore.Ground.Add(Shore.ToWorld(Corner));
 		}
@@ -585,7 +585,7 @@ TOptional<bool> ABcsLivingWorldActor::IsPlaceInFound(FName Zone, const FVector& 
 	const BcsLiving::FQuayPoint Place = Shore.ToLocal(Location);
 	if (Zone == Shore.Quay)
 	{
-		return Shore.IsNear(Place, Shore.OnEdge()) && BcsLiving::WayToShore(Shore.Walls, Place) < Shore.OnEdge();
+		return Shore.IsNear(Place, FBcsFoundShore::OnEdge) && BcsLiving::WayToShore(Shore.Walls, Place) < FBcsFoundShore::OnEdge;
 	}
 	if (!Shore.IsNear(Place, 0.0) || BcsLiving::WayToShore(Shore.Walls, Place) > PortReach)
 	{
@@ -608,7 +608,7 @@ bool ABcsLivingWorldActor::IsPlaceOnFoundQuay(const FVector& Location) const
 	{
 		const FBcsFoundShore& Shore = *Pair.Value;
 		const BcsLiving::FQuayPoint Place = Shore.ToLocal(Location);
-		if (Pair.Key == Shore.Quay && Shore.IsNear(Place, Shore.OnEdge()) && BcsLiving::WayToShore(Shore.Walls, Place) < Shore.OnEdge())
+		if (Pair.Key == Shore.Quay && Shore.IsNear(Place, FBcsFoundShore::OnEdge) && BcsLiving::WayToShore(Shore.Walls, Place) < FBcsFoundShore::OnEdge)
 		{
 			return true;
 		}
