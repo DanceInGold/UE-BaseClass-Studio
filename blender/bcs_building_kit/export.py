@@ -113,19 +113,22 @@ def surface_uvs(module, triangles, fill):
 
 def pack_module(module):
     """(entry for the list, bytes, own materials)."""
-    groups = {}
+    groups, names = {}, {}
     for corners, index, _face in module.triangles:
         if _face_normal(module.points, corners) is None:
             continue
         material = module.materials[index] if index < len(module.materials) else None
         own = material if material and material.bcs_surface == 'OWN' else None
         surface = checks.SURFACES[material.bcs_surface if material and not own else 'concrete']
-        groups.setdefault(own, {}).setdefault(None if own else surface['id'], []).append(corners)
+        if index not in names:
+            names[index] = checks.part_of(material) if material and not own else ''
+        # An own material has its own name, parts are only for the surfaces of the game
+        groups.setdefault((own, names[index]), {}).setdefault(None if own else surface['id'], []).append(corners)
     vertices, indices, sections, known = bytearray(), [], [], {}
     # The surfaces of the game come first
-    for own in sorted(groups, key=lambda material: (material is not None, material.name if material else '')):
+    for own, part in sorted(groups, key=lambda group: (group[0] is not None, group[0].name if group[0] else group[1])):
         before = len(indices)
-        for surface, triangles in groups[own].items():
+        for surface, triangles in groups[(own, part)].items():
             kind = 0 if own else checks.SURFACES[surface]['kind']
             uvs = None if own else surface_uvs(module, triangles, checks.SURFACES[surface].get('fill', False))
             for corners in triangles:
@@ -141,9 +144,9 @@ def pack_module(module):
                         known[(own, data)] = len(vertices) // 48
                         vertices += data
                     indices.append(known[(own, data)])
-        sections.append({'slot': material_name(own) if own else SURFACE_SLOT, 'triangles': (len(indices) - before) // 3})
+        sections.append({'slot': material_name(own) if own else SURFACE_SLOT, **({'part': part} if part else {}), 'triangles': (len(indices) - before) // 3})
     entry = {'name': module.name, 'material': 'Kit', 'nanite': True, 'vertices': len(vertices) // 48, 'triangles': len(indices) // 3, 'sections': sections}
-    return entry, bytes(vertices) + struct.pack('<{}I'.format(len(indices)), *indices), [own for own in groups if own]
+    return entry, bytes(vertices) + struct.pack('<{}I'.format(len(indices)), *indices), [own for own, _part in groups if own]
 
 
 def pack(modules):
@@ -240,11 +243,31 @@ def painted(marker):
         return []
 
 
+def _keep_choices(paint, modules):
+    """Choices for a surface that now only exists as parts with names of their own go to these parts."""
+    found = set()
+    for module in modules:
+        for index in {triangle[1] for triangle in module.triangles}:
+            material = module.materials[index] if index < len(module.materials) else None
+            if material and material.bcs_surface != 'OWN':
+                found.add(('{}:{}'.format(SURFACE_SLOT, checks.SURFACES[material.bcs_surface]['kind']), checks.part_of(material)))
+    whole = {slot for slot, part in found if not part}
+    kept = []
+    for use in paint:
+        parts = sorted(part for slot, part in found if slot == use['slot'] and part)
+        if use['slot'] in whole or not parts:
+            kept.append(use)
+            continue
+        slots = ['{}:{}'.format(use['slot'], part) for part in parts]
+        kept += [{**use, 'slot': slot} for slot in slots if not any(other['module'] == use['module'] and other['slot'] == slot for other in paint)]
+    return kept
+
+
 def write_folder(folder, marker, modules, text):
     """Writes modules.bin, the textures and, as the last file, marker: the editor waits for it. Returns notes for the user."""
     os.makedirs(folder, exist_ok=True)
     marker = os.path.join(folder, marker)
-    paint = text['paint'] if 'paint' in text else painted(marker)
+    paint = _keep_choices(text['paint'] if 'paint' in text else painted(marker), modules)
     text = {key: value for key, value in text.items() if key != 'paint'}
     if paint:
         text['paint'] = paint
