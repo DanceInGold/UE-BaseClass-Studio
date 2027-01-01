@@ -52,6 +52,8 @@ export const SURFACE_SLOT = 'BCS_Surface';
 
 export interface Section {
   slot: string;
+  /** Name des Teils, etwa Fensterrahmen. Nur an Oberflächen des Spiels, eigene Materialien heißen schon für sich. */
+  part?: string;
   triangles: number;
 }
 /** Ein Modul aus modules.bin. Je Ecke 12 Zahlen: Ort, Normale, UV, Art der Oberfläche, Gewicht, Zufall, Schattierung. */

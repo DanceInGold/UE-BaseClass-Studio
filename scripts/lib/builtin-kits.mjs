@@ -61,13 +61,24 @@ function files(folder, parts, settings) {
   ];
 }
 
-/** Wie export.py sie schreibt: alle Teile mit einem Abschnitt für die Oberflächen des Spiels. */
+/** Dreiecke nach Teil sortiert, innerhalb eines Teils in der alten Reihenfolge. */
+function sorted({ indices, parts }) {
+  const groups = new Map([['', []]]);
+  parts.forEach((part, index) => {
+    if (!groups.has(part)) groups.set(part, []);
+    groups.get(part).push(indices[index * 3], indices[index * 3 + 1], indices[index * 3 + 2]);
+  });
+  const used = [...groups].filter(([, list]) => list.length);
+  return { indices: used.flatMap(([, list]) => list), sections: used.map(([part, list]) => ({ slot: 'BCS_Surface', ...(part && { part }), triangles: list.length / 3 })) };
+}
+
+/** Wie export.py sie schreibt: alle Teile mit Abschnitten für die Oberflächen des Spiels, je benanntem Teil einer. */
 export function moduleFile(parts) {
-  const file = writeMeshes(parts);
+  const order = new Map(parts.map(({ name, mesh }) => [name, sorted(mesh)]));
+  const file = writeMeshes(parts.map((part) => ({ ...part, mesh: Object.assign(Object.create(part.mesh), { indices: order.get(part.name).indices }) })));
   const length = file.readUInt32LE(8);
   const list = JSON.parse(file.toString('utf8', 12, 12 + length));
-  // Eigene Bausätze lesen die Nähte aus der Liste der Abschnitte, hier gibt es je Teil nur einen
-  for (const mesh of list.meshes) Object.assign(mesh, { material: 'Kit', nanite: true, sections: [{ slot: 'BCS_Surface', triangles: mesh.triangles }] });
+  for (const mesh of list.meshes) Object.assign(mesh, { material: 'Kit', nanite: true, sections: order.get(mesh.name).sections });
   const text = Buffer.from(JSON.stringify(list), 'utf8');
   const size = Buffer.alloc(4);
   size.writeUInt32LE(text.length);

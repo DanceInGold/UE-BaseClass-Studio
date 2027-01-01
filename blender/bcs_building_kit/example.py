@@ -1,7 +1,7 @@
 """A small warehouse kit in brick. It is complete, so every module can be replaced by an own one step by step."""
 import bpy
 
-from . import layout
+from . import checks, layout
 
 W, H = 300.0, 340.0
 HALF = W / 2.0
@@ -149,14 +149,15 @@ def _others():
     return made
 
 
-def surface_material(surface):
-    """The material for a surface of the game, made once per file."""
-    known = next((found for found in bpy.data.materials if found.bcs_surface == surface), None)
+def surface_material(surface, part=''):
+    """The material for a surface of the game, made once per file, or once more for a part with a name of its own."""
+    known = next((found for found in bpy.data.materials if found.bcs_surface == surface and checks.part_of(found) == part), None)
     if known:
         return known
     entry = next(entry for entry in layout.RULES['surfaces'] if entry['id'] == surface)
-    material = bpy.data.materials.new('BCS ' + entry['label'].split(',')[0])
+    material = bpy.data.materials.new(checks.PREFIX + (part or entry['label'].split(',')[0]))
     material.bcs_surface = surface
+    checks.name_part(material, part)
     material.diffuse_color = (*entry['color'], 1.0)
     if bpy.app.version < (5, 0, 0):
         material.use_nodes = True

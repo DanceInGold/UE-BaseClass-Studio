@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { parseModules } from '../src/kitFile.ts';
-import { applyPaint, choose, chosen, groupFiles, readFileName, slotLabel, slotsOf } from '../src/paint.ts';
+import { applyPaint, choose, chosen, describeSlot, groupFiles, inMetres, readFileName, slotsOf } from '../src/paint.ts';
 import { RULES } from '../src/rules.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,12 +31,24 @@ test('das einzelne Modul zählt mehr als das ganze Gebäude', () => {
   expect([chosen(uses, 'Wall_A', 'a'), chosen(uses, 'Door_A', 'a'), chosen(uses, 'Door_A', 'b')]).toEqual(['', 'X', '']);
   expect(choose(uses, 'Wall_A', 'a', null)).toEqual([{ module: '', slot: 'a', material: 'X' }]);
   expect(choose(uses, '', 'a', 'Y').length).toBe(2);
-  expect([slotLabel('BCS_Surface:1'), slotLabel('M_Putz')]).toEqual(['Backstein', 'Putz']);
+});
+
+test('jedes Teil hat seinen Namen, auch mit derselben Oberfläche', () => {
+  expect(['BCS_Surface:1', 'M_Putz', 'BCS_Surface:22:Fensterrahmen'].map(describeSlot)).toEqual([{ label: 'Backstein', surface: '' }, { label: 'Putz', surface: '' }, { label: 'Fensterrahmen', surface: 'Weiß gestrichen' }]);
+  expect(['BCS_Surface:1:Laibung', 'BCS_Surface:5', 'M_Putz'].map(inMetres)).toEqual([true, false, false]);
+  const slots = (region) => read(join(root, 'kit-app', 'public', 'builtin', region, 'modules.bin')).flatMap(slotsOf);
+  expect(slots('Hall')).toEqual(expect.arrayContaining(['BCS_Surface:9', 'BCS_Surface:9:Fensterrahmen', 'BCS_Surface:9:Laibung']));
+  expect(slots('Modern')).toEqual(expect.arrayContaining(['BCS_Surface:10', 'BCS_Surface:10:Balkon']));
+  // Ohne eigene Materialien bleibt ein Abschnitt je Modul, mit einem trägt es nur der Rahmen
+  const window = read(join(root, 'kit-app', 'public', 'builtin', 'Hall', 'modules.bin')).find(({ name }) => name === 'Window_A');
+  expect(applyPaint([window], [])[0].sections).toEqual([{ slot: 'BCS_Surface', triangles: window.indices.length / 3 }]);
+  const frame = window.sections.find(({ part }) => part === 'Fensterrahmen');
+  expect(applyPaint([window], choose([], '', 'BCS_Surface:9:Fensterrahmen', 'Weiss'))[0].sections[1]).toEqual({ slot: 'Paint_Weiss', triangles: frame.triangles });
 });
 
 test.skipIf(!python)('Unreal bekommt dieselben Module wie die Vorschau, jedes Bild steht aufrecht und ungespiegelt', () => {
   const work = mkdtempSync(join(tmpdir(), 'bcs-paint-'));
-  for (const region of ['North', 'Modern', 'Quay']) {
+  for (const region of ['North', 'Modern', 'Hall', 'Quay']) {
     const file = join(root, 'kit-app', 'public', 'builtin', region, 'modules.bin');
     const meshes = read(file);
     const slots = [...new Set(meshes.flatMap(slotsOf))];

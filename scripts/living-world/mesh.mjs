@@ -62,9 +62,20 @@ export class Mesh {
     this.uv1 = [];
     this.uv2 = [];
     this.indices = [];
+    /** Je Dreieck der Name des Teils, leer für alles ohne eigenen Namen. Steht nur in Bausätzen, nicht in models.bin. */
+    this.parts = [];
+    this.part = '';
   }
   get vertexCount() { return this.positions.length / 3; }
   get triangleCount() { return this.indices.length / 3; }
+
+  /** Was `make` baut, bekommt im Gebäude-Studio ein eigenes Material und heißt dort `part`. Innen zählt mehr als außen. */
+  as(part, make) {
+    const before = this.part;
+    this.part = part;
+    make();
+    this.part = before;
+  }
 
   vertex(p, n, uv = [0, 0], kind = 0, weight = 0, rand = 0, shade = 1) {
     this.positions.push(p[0], p[1], p[2]);
@@ -85,6 +96,7 @@ export class Mesh {
     const facing = dot(face, add(add(N(a), N(b)), N(c)));
     if (facing > 0) this.indices.push(a, c, b);
     else this.indices.push(a, b, c);
+    this.parts.push(this.part);
   }
 
   /** Ebenes Viereck, Ecken reihum. uv: vier Paare oder leer (dann in Metern aus der Lage). */
@@ -190,7 +202,9 @@ export class Mesh {
       this.uv1.push(other.uv1[i * 2], other.uv1[i * 2 + 1] * weightScale);
       this.uv2.push(rand ?? other.uv2[i * 2], other.uv2[i * 2 + 1] * shadeScale);
     }
-    for (let i = 0; i < other.indices.length; i += 3) this.triangle(other.indices[i] + first, other.indices[i + 1] + first, other.indices[i + 2] + first);
+    for (let i = 0; i < other.indices.length; i += 3) {
+      this.as(other.parts[i / 3] || this.part, () => this.triangle(other.indices[i] + first, other.indices[i + 1] + first, other.indices[i + 2] + first));
+    }
     return this;
   }
 

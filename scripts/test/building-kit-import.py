@@ -6,7 +6,7 @@ import sys
 import types
 
 sys.dont_write_bytecode = True
-assets, log, dialogs, imported, built, clock = {}, [], [], [], [], {'playing': False}
+assets, log, dialogs, imported, built, clock, referencers = {}, [], [], [], [], {'playing': False}, {}
 
 
 class Asset(object):
@@ -18,6 +18,9 @@ class Asset(object):
 
     def get_editor_property(self, name):
         return self.values[name]
+
+    def get_path_name(self):
+        return '{0}.{1}'.format(self.path, self.path.rsplit('/', 1)[-1])
 
     def find_problems(self):
         return []
@@ -52,7 +55,9 @@ class Library(object):
     set_metadata_tag = staticmethod(lambda asset, name, value: asset.tags.update({name: value}))
     save_asset = staticmethod(lambda path, **_named: path in assets)
     save_directory = staticmethod(lambda *_args, **_named: True)
-    find_package_referencers_for_asset = staticmethod(lambda path, _hard: [])
+    does_directory_exist = staticmethod(lambda folder: any(path.startswith(folder + '/') for path in assets))
+    list_assets = staticmethod(lambda folder, recursive=True: ['{0}.{1}'.format(path, path.rsplit('/', 1)[-1]) for path in assets if path.startswith(folder + '/') and (recursive or '/' not in path[len(folder) + 1:])])
+    find_package_referencers_for_asset = staticmethod(lambda path, _hard: referencers.get(path, []))
     delete_asset = staticmethod(lambda path: assets.pop(path))
 
 
@@ -74,6 +79,7 @@ class Materials(object):
     set_material_instance_vector_parameter_value = staticmethod(lambda made, name, value: made.parameters.update({name: value.args}))
     set_material_instance_scalar_parameter_value = staticmethod(lambda made, name, value: made.parameters.update({name: value}))
     set_material_instance_texture_parameter_value = staticmethod(lambda made, name, value: made.parameters.update({name: value.path}))
+    get_material_instance_texture_parameter_value = staticmethod(lambda made, name: assets.get(made.parameters.get(name)))
     update_material_instance = staticmethod(lambda made: None)
 
 
@@ -174,14 +180,14 @@ assert own['house'].values['yaw'] == 73.5 and own['house'].values['center'] is F
 assert kits.take_over('Houses/HH_J0000PTK_160') is None
 
 # A material of the app, first only in its library, on a surface of the house
-def material(place, tint):
-    folder = os.path.join(sys.argv[2], place, 'Materials', 'Fliese')
+def material(place, tint, called='Fliese', picture=''):
+    folder = os.path.join(sys.argv[2], place, 'Materials', called)
     os.makedirs(os.path.join(folder, 'textures'), exist_ok=True)
     for name in ('color', 'normal', 'orm'):
         with open(os.path.join(folder, 'textures', name + '.png'), 'wb') as opened:
-            opened.write(name.encode())
+            opened.write((name + picture).encode())
     with open(os.path.join(folder, 'material.json'), 'w', encoding='utf-8') as opened:
-        json.dump({'format': 1, 'name': 'Fliese', 'tint': tint, 'brightness': 2, 'size': 1.5, 'textures': {name: name + '.png' for name in ('color', 'normal', 'orm')}}, opened)
+        json.dump({'format': 1, 'name': called, 'tint': tint, 'brightness': 2, 'size': 1.5, 'textures': {name: name + '.png' for name in ('color', 'normal', 'orm')}}, opened)
 
 
 def wear(name, stamp):
@@ -196,6 +202,10 @@ def wear(name, stamp):
 entries = json.dumps({'meshes': [{'name': 'SM_HH_J0000PTK_160', 'vertices': 0, 'triangles': 0, 'offset': 0, 'sections': []}]}).encode('utf-8')
 with open(os.path.join(house, 'modules.bin'), 'wb') as opened:
     opened.write(b'BCSLW001' + len(entries).to_bytes(4, 'little') + entries)
+# What an older version has left beside the material, and what somebody uses elsewhere
+for end in ('BC', 'N'):
+    assets['/Game/BuildingKits/Materials/Fliese/T_Fliese_' + end] = Asset('/Game/BuildingKits/Materials/Fliese/T_Fliese_' + end, 'Texture2D')
+referencers.update({'/Game/BuildingKits/Materials/Fliese/T_Fliese_N': ['/Game/Eigenes'], '/Game/BuildingKits/Materials/Fliese/T_Fliese_BC': ['/Game/BuildingKits/Materials/Fliese/MI_Fliese']})
 material('BuildingLibrary', '#ffffff')
 wear('Fliese', 2)
 imported.clear()
@@ -204,9 +214,11 @@ assert len(dialogs) == 1, dialogs
 made = assets['/Game/BuildingKits/Materials/Fliese/MI_Fliese']
 assert built[-1]['Paint_Fliese'] == made.path and len(imported) == 3, (built[-1], imported)
 assert made.parameters['parent'].endswith('/M_LW_Painted') and made.parameters['Tint'] == (2.0, 2.0, 2.0, 1.0) and made.parameters['Size'] == 1.5, made.parameters
-assert made.parameters['ColorMap'].endswith('/T_Fliese_BC') and made.parameters['OrmMap'].endswith('/T_Fliese_ORM') and made.parameters['NormalMap'].endswith('/T_Fliese_N'), made.parameters
+for key, end in (('ColorMap', '_BC'), ('OrmMap', '_ORM'), ('NormalMap', '_N')):
+    assert made.parameters[key].startswith('/Game/BuildingKits/Materials/_Textures/T_Fliese_') and made.parameters[key].endswith(end), made.parameters
+assert '/Game/BuildingKits/Materials/Fliese/T_Fliese_BC' not in assets and '/Game/BuildingKits/Materials/Fliese/T_Fliese_N' in assets
 assert made.parameters['UseColorMap'] == made.parameters['UseOrmMap'] == 1.0 and 'UseNormalMap' not in made.parameters, made.parameters
-color, normal, orm = (assets['/Game/BuildingKits/Materials/Fliese/T_Fliese_' + end].values for end in ('BC', 'N', 'ORM'))
+color, normal, orm = (assets[made.parameters[key]].values for key in ('ColorMap', 'NormalMap', 'OrmMap'))
 assert color['srgb'] is True and orm['srgb'] is False and normal['compression_settings'] == 'TC_NORMALMAP' and normal['flip_green_channel'] is False, (color, normal, orm)
 
 # Another color comes alone, the house stays as it is
@@ -215,6 +227,22 @@ material('BuildingKits', '#ff0000')
 watch.tick(10.0)
 assert made.parameters['Tint'] == (2.0, 0.0, 0.0, 1.0) and len(built) == count, made.parameters
 assert kits.take_over('Materials/Fliese') is None
+
+# A second material with the same pictures shares them in Unreal, with its own color
+imported.clear()
+material('BuildingKits', '#00ff00', 'Fliese_2')
+watch.tick(10.0)
+second = assets['/Game/BuildingKits/Materials/Fliese_2/MI_Fliese_2']
+maps = ('ColorMap', 'NormalMap', 'OrmMap')
+assert not imported and [second.parameters[key] for key in maps] == [made.parameters[key] for key in maps] and second.parameters['Tint'] != made.parameters['Tint'], (imported, second.parameters)
+# New pictures for the first one do not touch the second, and what nobody wears any more goes
+before = [second.parameters[key] for key in maps]
+material('BuildingKits', '#ff0000', picture='neu')
+watch.tick(10.0)
+assert len(imported) == 3 and [second.parameters[key] for key in maps] == before and all(path in assets for path in before), imported
+material('BuildingKits', '#00ff00', 'Fliese_2', 'neu')
+watch.tick(10.0)
+assert len(imported) == 3 and not any(path in assets for path in before), (imported, sorted(assets))
 
 # What is nowhere to be found is said
 wear('Weg', 3)

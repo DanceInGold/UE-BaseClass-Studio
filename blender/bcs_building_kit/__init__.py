@@ -614,6 +614,27 @@ class BCS_PT_where(_Panel, bpy.types.Panel):
         column.prop(settings, 'share')
 
 
+class BCS_OT_own_surface(bpy.types.Operator):
+    bl_idname = 'bcs.own_surface'
+    bl_label = 'Nur dieses Modul ändern'
+    bl_description = 'Gibt diesem Modul eine Kopie des Materials. Andere Module behalten ihres, und im Gebäude-Studio bekommt es eine eigene Auswahl'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.object is not None and context.object.type == 'MESH' and context.object.active_material is not None
+
+    def execute(self, context):
+        obj = context.object
+        # Modules may share the mesh, and the material belongs to the mesh. The preview shares it too and should
+        if any(other.data == obj.data for other in bpy.data.objects if other != obj and other.bcs_module.slot != 'NONE'):
+            obj.data = obj.data.copy()
+        material = obj.active_material.copy()
+        material.name = '{} {}'.format(obj.active_material.name, obj.name)
+        obj.active_material = material
+        return {'FINISHED'}
+
+
 class BCS_PT_module(_Panel, bpy.types.Panel):
     bl_label = 'Modul'
 
@@ -633,8 +654,7 @@ class BCS_PT_module(_Panel, bpy.types.Panel):
                 column.label(text=layout.SLOT[obj.bcs_module.slot]['text'])
                 column.prop(obj.bcs_module, 'variant')
             if obj.active_material:
-                column.label(text='Oberfläche von „{}“'.format(obj.active_material.name))
-                column.prop(obj.active_material, 'bcs_surface', text='')
+                _draw_surface(context, column, obj)
         else:
             column.label(text='Ein Mesh auswählen')
         kit = scene.read_kit(scene.active_collection(context))
@@ -718,8 +738,7 @@ class BCS_PT_house(_Panel, bpy.types.Panel):
             column.operator('bcs.start_house', icon='MESH_CUBE')
             column.prop(settings, 'others')
             if context.object and context.object.active_material and context.object.name in house.all_objects:
-                column.label(text='Oberfläche von „{}“'.format(context.object.active_material.name))
-                column.prop(context.object.active_material, 'bcs_surface', text='')
+                _draw_surface(context, column, context.object)
             column.operator('bcs.check_house', icon='VIEWZOOM')
             _draw_problems(context, column, house)
         known = _preferences(context)
@@ -727,6 +746,24 @@ class BCS_PT_house(_Panel, bpy.types.Panel):
             column.prop(known, 'project')
         if house:
             column.operator('bcs.hand_over_house', icon='EXPORT')
+
+
+def _wearers(material):
+    """Objects that wear a material and are not part of the preview."""
+    return [obj for obj in bpy.data.objects if obj.type == 'MESH' and obj.bcs_module.slot != 'NONE' and any(slot.material == material for slot in obj.material_slots)]
+
+
+def _draw_surface(context, column, obj):
+    material = obj.active_material
+    others = [other for other in _wearers(material) if other != obj]
+    if others:
+        box = column.box().column(align=True)
+        text = '„{}“ tragen auch {} andere Module. Eine andere Oberfläche ändert sie alle'.format(material.name, len(others)) if len(others) > 1 else '„{}“ trägt auch {}. Eine andere Oberfläche ändert beide'.format(material.name, others[0].name)
+        for number, line in enumerate(_lines(text, max(int(context.region.width / 8), 24))):
+            box.label(text=line, icon='ERROR' if number == 0 else 'BLANK1')
+        box.operator('bcs.own_surface', icon='DUPLICATE')
+    column.label(text='Oberfläche von „{}“'.format(material.name))
+    column.prop(material, 'bcs_surface', text='')
 
 
 def _draw_problems(context, column, collection):
@@ -762,9 +799,10 @@ def _lines(text, width):
     return lines + [line]
 
 
+PART_PROPERTIES = ('bcs_part', 'bcs_part_name', 'bcs_part_surface')
 CLASSES = (
     BcsKitSettings, BcsModuleSettings, BcsHouseSettings, BcsHouseChoice, BcsKitChoice, BcsPreviewSettings, BcsProblem, BcsResult, BcsPreferences,
-    BCS_OT_new_kit, BCS_OT_example, BCS_OT_open_kit, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_to_studio, BCS_OT_hand_over,
+    BCS_OT_new_kit, BCS_OT_example, BCS_OT_open_kit, BCS_OT_assign, BCS_OT_preview, BCS_OT_dice, BCS_OT_clear, BCS_OT_check, BCS_OT_show, BCS_OT_repair, BCS_OT_own_surface, BCS_OT_to_studio, BCS_OT_hand_over,
     BCS_OT_load_house, BCS_OT_start_house, BCS_OT_check_house, BCS_OT_hand_over_house,
     BCS_PT_kit, BCS_PT_where, BCS_PT_module, BCS_PT_preview, BCS_PT_check, BCS_PT_house,
 )
@@ -777,6 +815,9 @@ def register():
     bpy.types.Collection.bcs_house = PointerProperty(type=BcsHouseSettings)
     bpy.types.Object.bcs_module = PointerProperty(type=BcsModuleSettings)
     bpy.types.Material.bcs_surface = EnumProperty(name='Oberfläche', description='Eine Oberfläche des Spiels oder das eigene Material', items=SURFACE_ITEMS, default='OWN')
+    # Which part a material of the add-on stands for, and the name and surface it had then. See checks.part_of
+    for name in PART_PROPERTIES:
+        setattr(bpy.types.Material, name, StringProperty(options={'HIDDEN'}))
     bpy.types.Scene.bcs_preview = PointerProperty(type=BcsPreviewSettings)
     bpy.types.Scene.bcs_house_choice = PointerProperty(type=BcsHouseChoice)
     bpy.types.Scene.bcs_kit_choice = PointerProperty(type=BcsKitChoice)
@@ -787,7 +828,7 @@ def unregister():
     studio.stop()
     if bpy.app.timers.is_registered(_rebuild):
         bpy.app.timers.unregister(_rebuild)
-    for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Collection, 'bcs_house'), (bpy.types.Scene, 'bcs_house_choice'), (bpy.types.Scene, 'bcs_kit_choice'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
+    for owner, name in ((bpy.types.Collection, 'bcs_kit'), (bpy.types.Collection, 'bcs_house'), (bpy.types.Scene, 'bcs_house_choice'), (bpy.types.Scene, 'bcs_kit_choice'), (bpy.types.Object, 'bcs_module'), (bpy.types.Material, 'bcs_surface'), *((bpy.types.Material, name) for name in PART_PROPERTIES), (bpy.types.Scene, 'bcs_preview'), (bpy.types.Scene, 'bcs_result')):
         delattr(owner, name)
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

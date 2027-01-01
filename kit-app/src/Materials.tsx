@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { nameOf } from './App.js';
 import { backend, type Entry } from './backend.js';
-import { SURFACE_SLOT, type PaintUse } from './kitFile.js';
+import { cleanName, SURFACE_SLOT, type PaintUse } from './kitFile.js';
 import { loadEntry, onTextures, singlePart } from './kits.js';
 import { StateChip } from './Library.js';
-import { CHANNELS, choose, chosen, groupFiles, MATERIAL_ID, materialName, newMaterial, parseMaterial, slotLabel, usesOf, type Channel, type MaterialText } from './paint.js';
+import { CHANNELS, choose, chosen, describeSlot, groupFiles, inMetres, MATERIAL_ID, materialName, newMaterial, parseMaterial, usesOf, type Channel, type MaterialText } from './paint.js';
 import { recolor } from './painted.js';
 import { moduleLabel } from './rules.js';
 import type { Loaded } from './scene.js';
@@ -45,6 +45,24 @@ export async function addMaterials(project: string, files: File[]): Promise<stri
     ids.push(id);
   }
   return ids;
+}
+
+/** Dasselbe Material noch einmal, mit denselben Bildern. Unreal erkennt gleiche Bilder und legt sie nur einmal an (paint.py). Liefert die Kennung. */
+async function duplicateMaterial(project: string, id: string, text: MaterialText): Promise<string> {
+  const name = cleanName(`${text.name} Kopie`);
+  const made = MATERIAL_ID + (await backend.createMaterial(project, name, JSON.stringify({ ...text, name: `${text.name} Kopie`, textures: {} }, null, 1)));
+  try {
+    for (const file of Object.values(text.textures)) {
+      const url = await backend.texture(project, id, file);
+      const data = await (await fetch(url)).arrayBuffer().finally(() => URL.revokeObjectURL(url));
+      await backend.saveTexture(project, made, file, new Uint8Array(data));
+    }
+    await backend.saveMaterial(project, made, JSON.stringify({ ...text, name: `${text.name} Kopie` }, null, 1));
+  } catch (e) {
+    await backend.remove(project, made);
+    throw e;
+  }
+  return made;
 }
 
 /** Dateien, die auf ein offenes Material fallen, ersetzen seine Bilder. */
@@ -169,11 +187,13 @@ export function MaterialView({ project, entry, entries, attempt, say, refresh, o
           <label className="field"><span>Ein Bild deckt</span>
             <span className="row"><input type="range" min={0.25} max={12} step={0.25} value={text.size} onChange={(e) => { change({ size: Number(e.target.value) }); setShape('Wall'); }} /><output>{text.size.toLocaleString('de-DE')}<small> m</small></output></span>
           </label>
-          <p className="muted">Gilt auf Oberflächen des Spiels, etwa Backstein. Teile mit eigenen UVs aus Blender behalten ihre.</p>
+          <p className="muted">Wirkt auf Wänden, Dächern, Rahmen und allem, was das Spiel in Metern misst. Auf Fensterglas, Türen und Papierfenstern füllt ein Bild immer die ganze Fläche, und Teile mit eigenem Material aus Blender behalten ihre UVs.</p>
         </section>
         <section>
           <h3>Allgemein</h3>
           <label className="field"><span>Name</span><input value={text.name} onChange={(e) => change({ name: e.target.value })} /></label>
+          <button className="small" onClick={() => void attempt(async () => { await flush(); const made = await duplicateMaterial(project, entry.id, text); await refresh(); onOpen(made); say('Kopie angelegt. Farbe, Helligkeit und Größe gehören nur ihr, die Bilder liegen in Unreal trotzdem nur einmal.'); })}>Material duplizieren</button>
+          <p className="muted">Für andere Farben oder Größen mit denselben Bildern.</p>
           <p className="muted">{wearing.length ? 'Benutzt in: ' : used(0)}{wearing.map((one) => <button key={one.id} className="link" onClick={() => onOpen(one.id)}>{nameOf(one)}</button>)}</p>
           {asked ? (
             <div className="ask"><p>{nameOf(entry)} in den Papierkorb der Bibliothek legen?</p>
@@ -210,11 +230,13 @@ export function PaintPanel({ loaded, module, uses, materials, disabled, single =
         const worn = chosen(uses, at, slot);
         const others = !module && uses.some((use) => use.module && use.slot === slot);
         const general = chosen(uses, '', slot);
-        const original = slot.startsWith(SURFACE_SLOT) ? 'Oberfläche des Spiels' : 'Wie in Blender';
+        const original = slot.startsWith(SURFACE_SLOT) ? 'Standard (eingebaut)' : 'Wie in Blender';
+        const { label, surface } = describeSlot(slot);
+        const called = surface ? `${label}, ${surface}` : label;
         return (
-          <div key={slot} className="field"><span>{slotLabel(slot)}</span>
+          <div key={slot} className="field"><span>{label}{surface && <small className="muted surface">{surface}</small>}</span>
             <span className="row">
-              <select aria-label={`Material für ${slotLabel(slot)}`} value={own ? `=${own.material}` : ''} onChange={(e) => onChange(choose(uses, at, slot, e.target.value ? e.target.value.slice(1) : null))}>
+              <select aria-label={`Material für ${called}`} value={own ? `=${own.material}` : ''} onChange={(e) => onChange(choose(uses, at, slot, e.target.value ? e.target.value.slice(1) : null))}>
                 <option value="">{module ? `Wie das Gebäude (${general ? title(general) : original})` : original}</option>
                 {module && <option value="=">{original}</option>}
                 {own?.material && !materials.some((one) => one.id === MATERIAL_ID + own.material) && <option value={`=${own.material}`}>{title(own.material)}</option>}
@@ -222,10 +244,12 @@ export function PaintPanel({ loaded, module, uses, materials, disabled, single =
               </select>
               {worn && <button type="button" className="icon" aria-label={`${title(worn)} öffnen`} title="Material öffnen" onClick={() => onOpen(MATERIAL_ID + worn)}>›</button>}
             </span>
+            {worn && !inMetres(slot) && <small className="muted wide-note">{slot.startsWith(SURFACE_SLOT) ? 'Ein Bild füllt hier die ganze Fläche.' : 'Behält seine UVs aus Blender.'} „Ein Bild deckt“ wirkt hier nicht.</small>}
             {others && <small className="muted wide-note">Einzelne Module tragen etwas anderes.</small>}
           </div>
         );
       })}
+      {slots.some((slot) => slot.startsWith(SURFACE_SLOT)) && <p className="muted">„Standard (eingebaut)“ ist das Aussehen, das das Spiel selbst mitbringt. Seine Farbe wechselt von Haus zu Haus.</p>}
       <FileButton label="Neues Material aus Texturen" many onFiles={onFiles} />
       <p className="muted">{module ? 'Klick neben das Haus, um das ganze Gebäude einzustellen.' : single ? '' : 'Klick ein Modul an, um nur dieses einzustellen.'}</p>
     </fieldset>

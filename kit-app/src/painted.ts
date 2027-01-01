@@ -117,13 +117,33 @@ export function shelve(project: string, entries: Entry[]): void {
   }
 }
 
-/** Zeigt eine Farbe, noch bevor sie gespeichert ist. */
+/** Die Wand in der Ansicht eines Materials, nach seinem Namen. */
+const walls = new Map<string, { geometry: THREE.BufferGeometry; size: number }>();
+
+/** Zeigt Farbe und Größe, noch bevor sie gespeichert sind. */
 export function recolor(name: string, text: MaterialText): void {
   const known = made.get(name);
   if (!known) return;
   const before = known.material.color.clone();
   colorUp(known.material, text);
-  if (!before.equals(known.material.color)) tell();
+  const wall = walls.get(name);
+  const resized = wall !== undefined && wall.size !== text.size;
+  if (resized) {
+    wall.size = text.size;
+    inMetres(wall.geometry, text.size);
+  }
+  if (resized || !before.equals(known.material.color)) tell();
+}
+
+/** Ein Bild deckt `size` Meter. */
+function inMetres(wall: THREE.BufferGeometry, size: number) {
+  const [flat, place, normal] = [wall.getAttribute('uv'), wall.getAttribute('position'), wall.getAttribute('normal')];
+  for (let i = 0; i < flat.count; i++) {
+    const side = Math.abs(normal.getX(i)) > 0.5;
+    const top = Math.abs(normal.getY(i)) > 0.5;
+    flat.setXY(i, (side ? place.getZ(i) : place.getX(i)) / size, (top ? place.getZ(i) : -place.getY(i)) / size);
+  }
+  flat.needsUpdate = true;
 }
 
 /** Was ein Gebäude trägt. Materialien, die es nicht mehr gibt, zählen nicht. */
@@ -152,13 +172,8 @@ export function materialStage(entry: Entry): Loaded {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, 1 - uv.getY(i));
   const wall = new THREE.BoxGeometry(6, 3, 0.2);
   wall.translate(0, 1.5, 0);
-  const flat = wall.getAttribute('uv');
-  const [place, normal] = [wall.getAttribute('position'), wall.getAttribute('normal')];
-  for (let i = 0; i < flat.count; i++) {
-    const side = Math.abs(normal.getX(i)) > 0.5;
-    const top = Math.abs(normal.getY(i)) > 0.5;
-    flat.setXY(i, (side ? place.getZ(i) : place.getX(i)) / size, (top ? place.getZ(i) : -place.getY(i)) / size);
-  }
+  inMetres(wall, size);
+  walls.set(name, { geometry: wall, size });
   const modules: Loaded['modules'] = new Map();
   for (const [id, geometry] of [['Ball', ball], ['Wall', wall]] as const) {
     geometry.clearGroups();
