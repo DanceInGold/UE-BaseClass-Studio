@@ -67,10 +67,11 @@ def folder_of(project, key):
 def apply_settings(collection, text):
     """Settings of a kit.json into the panel. What is changed here afterwards can be told apart."""
     kit = collection.bcs_kit
-    # Older kits are all houses
-    kit.type = text.get('type', 'house')
+    text = export.settings_of(text)
+    kit.type = text['type']
     kit.width, kit.height, kit.flat, kit.share = text['width'] / 100.0, text['height'] / 100.0, text['flat'], text['share']
     kit.regions, kit.kinds, kit.towns = set(text['regions']), set(text['kinds']), ', '.join(text['towns'])
+    kit.verge, kit.step, kit.step_houses = text['verge'], text['step'] / 100.0, text['step_houses']
     for name in ('wide', 'deep', 'floors'):
         setattr(kit, name + '_min', text[name][0])
         setattr(kit, name + '_max', text[name][1])
@@ -208,6 +209,45 @@ def _own_material(entry, folder):
     return material
 
 
+def _add_modules(context, collection, folder, text, wanted=None):
+    """Puts modules of a folder into the collection, one behind the other. wanted: only these."""
+    own = {entry['name']: _own_material(entry, folder) for entry in text['materials']}
+    order = {slot['id']: number for number, slot in enumerate(layout.RULES['slots'])}
+    here = scene.module_objects(collection)
+    along = max([0.0] + [obj.matrix_world.translation.y + max([abs(corner[1]) for corner in obj.bound_box]) + 0.8 for obj in here])
+    # Beside the kits that are already there
+    behind = here[0].matrix_world.translation.x if here else min([0.0] + [obj.matrix_world.translation.x - 15.0 for known in scene.collections(context.scene) if known != collection for obj in scene.module_objects(known)])
+    for name, corners, triangles, slots in sorted(read_file(os.path.join(folder, 'modules.bin')), key=lambda module: (order.get(module[0].split('_')[0], 99), module[0])):
+        slot, _, variant = name.partition('_')
+        if slot not in order or wanted is not None and name not in wanted:
+            continue
+        obj = bpy.data.objects.new(name, _mesh(name, corners, triangles, slots, own))
+        obj.bcs_module.slot, obj.bcs_module.variant = slot, variant or 'A'
+        collection.objects.link(obj)
+        half = max(max(abs(point.co.y) for point in obj.data.vertices), 0.5)
+        along += half
+        obj.location = (behind, along, 0.0)
+        along += half + 0.8
+    context.view_layer.update()
+
+
+def remember_modules(collection, names):
+    """Which modules the app and this file had in common the last time they met."""
+    collection['bcs_modules'] = json.dumps(sorted(names))
+
+
+def follow_modules(context, collection, folder, text):
+    """Modules that were added or deleted in the app since the last time. What was changed here stays."""
+    there, here = set(text['modules']), scene.objects_by_name(collection)
+    before = set(json.loads(collection.get('bcs_modules', 'null')) or there)
+    for obj in [obj for name, obj in here.items() if name in before - there]:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    new = there - before - set(here)
+    if new:
+        _add_modules(context, collection, folder, text, new)
+    remember_modules(collection, there)
+
+
 def open_kit(context, project, key):
     """Puts a kit into the file. Returns its collection, or the one that is already open."""
     folder = folder_of(project, key)
@@ -224,8 +264,6 @@ def open_kit(context, project, key):
     for known in scene.collections(context.scene):
         if scene.clean_name(known.name) == text['name']:
             return known, False
-    modules = read_file(os.path.join(folder, 'modules.bin'))
-    own = {entry['name']: _own_material(entry, folder) for entry in text['materials']}
     # A collection that is no longer in the scene must not take the name away
     old = bpy.data.collections.get(text['name'])
     if old and not old.users:
@@ -234,20 +272,6 @@ def open_kit(context, project, key):
     context.scene.collection.children.link(collection)
     collection.bcs_kit.is_kit = True
     apply_settings(collection, text)
-    order = {slot['id']: number for number, slot in enumerate(layout.RULES['slots'])}
-    along = 0.0
-    # Beside the kits that are already there
-    behind = min([0.0] + [obj.matrix_world.translation.x - 15.0 for known in scene.collections(context.scene) if known != collection for obj in scene.module_objects(known)])
-    for name, corners, triangles, slots in sorted(modules, key=lambda module: (order.get(module[0].split('_')[0], 99), module[0])):
-        slot, _, variant = name.partition('_')
-        if slot not in order:
-            continue
-        obj = bpy.data.objects.new(name, _mesh(name, corners, triangles, slots, own))
-        obj.bcs_module.slot, obj.bcs_module.variant = slot, variant or 'A'
-        collection.objects.link(obj)
-        half = max(max(abs(point.co.y) for point in obj.data.vertices), 0.5)
-        along += half
-        obj.location = (behind, along, 0.0)
-        along += half + 0.8
-    context.view_layer.update()
+    _add_modules(context, collection, folder, text)
+    remember_modules(collection, text['modules'])
     return collection, True

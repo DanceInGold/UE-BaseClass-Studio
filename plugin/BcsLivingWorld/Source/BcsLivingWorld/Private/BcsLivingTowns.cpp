@@ -83,6 +83,7 @@ void UBcsLivingTowns::StartTowns()
 	}
 	LookAround();
 	SeenValues = FVector(TownSize, HamletAmount, HarbourDepth);
+	SeenRows = FVector2D(RowStep, RowStepShare);
 	BuildingMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_Building"));
 	CityMaterial = GetLivingWorld()->MakeMaterial(TEXT("M_LW_City"));
 	SeenRealHeight = RealHouseHeight;
@@ -661,9 +662,11 @@ void UBcsLivingTowns::UpdateTowns()
 	const double Now = GetWorld()->GetTimeSeconds();
 	// A slider that still moves must not build a new town for every step
 	const FVector Wanted(TownSize, HamletAmount, HarbourDepth);
-	if (Wanted != SeenValues)
+	const FVector2D Rows(RowStep, RowStepShare);
+	if (Wanted != SeenValues || Rows != SeenRows)
 	{
 		SeenValues = Wanted;
+		SeenRows = Rows;
 		RebuildAt = Now + 0.7;
 	}
 	if (GetCitySwitches() != SeenCities)
@@ -1063,6 +1066,8 @@ void UBcsLivingTowns::StepTown(FBcsTown& Town)
 			}
 		}
 		Input.Extras = FindHarbourExtras(Input.Style, Town.Name);
+		Input.RowStep = FMath::Clamp(RowStep, -3.0, 3.0) * 100.0;
+		Input.RowStepShare = RowStepShare;
 		Town.Work = Async(EAsyncExecution::ThreadPool, [Ground, Input]() -> TSharedPtr<BcsLiving::FTownPlan>
 		{
 			BcsLiving::FTownPlanner Planner(Input, *Ground);

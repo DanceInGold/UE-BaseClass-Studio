@@ -33,6 +33,12 @@ export interface KitRules {
   regions: string[];
   kinds: string[];
   modules: string[];
+  /** Dachüberstand an freien Seiten, 1: wie gebaut. */
+  verge: number;
+  /** Versatz in der geschlossenen Reihe: So viele cm steht jedes Haus weiter vorn als das links daneben. */
+  step: number;
+  /** Danach fängt der Versatz von vorn an. */
+  step_houses: number;
 }
 export interface House {
   width: number;
@@ -43,6 +49,9 @@ export interface House {
   floors: number;
   shop: boolean;
   seed: number;
+  /** Kein Nachbar bei +Y und bei −Y: Dort darf das Dach über die Wand ragen. Fehlt: frei. */
+  freeRight?: boolean;
+  freeLeft?: boolean;
 }
 export interface Piece {
   slot: string;
@@ -60,7 +69,7 @@ export interface Part {
   z: number;
   /** Grad um die Hochachse. */
   yaw: number;
-  /** Gestreckt an der Wand entlang und in die Tiefe, nur bei Kaimauern. */
+  /** Gestreckt an der Wand entlang und in die Tiefe, bei Kaimauern und beim Dachüberstand. */
   along?: number;
   depth?: number;
 }
@@ -113,6 +122,12 @@ export function pickKit(kits: KitRules[], region: string, kind: string, random: 
 const COS = [1, 0, -1, 0];
 const SIN = [0, 1, 0, -1];
 
+/** Der Platz in diesem Geschoss. Ein Haus mit nur einem Stockwerk hat ein Erdgeschoss und kein oberstes. */
+function floorSlot(slot: string, floor: number, floors: number): string {
+  if (!['Wall', 'Window', 'WindowB', 'Corner'].includes(slot) || (floor > 0 && floor < floors - 1)) return slot;
+  return (floor === 0 ? 'Ground' : 'Top') + slot;
+}
+
 export function layoutHouse(house: House): Piece[] {
   const out: Piece[] = [];
   const [w, d] = [house.wide * house.width, house.deep * house.width];
@@ -132,13 +147,13 @@ export function layoutHouse(house: House): Piece[] {
         else {
           const r = hash01(index * 5 + side, floor + house.seed, 5);
           slot = across ? (r < 0.45 ? 'Wall' : 'Window') : r < 0.28 ? 'WindowB' : 'Window';
-          if (floor === 0 && slot !== 'WindowB') slot = slot === 'Wall' ? 'GroundWall' : 'GroundWindow';
+          slot = floorSlot(slot, floor, house.floors);
         }
         put(slot, x, y, z, side);
         if (floor === 0) put('Foot', x, y, 0, side);
         if (house.flat && floor === house.floors - 1) put('Edge', x, y, z + house.height, side);
       }
-      put('Corner', (side === 0 || side === 3 ? 0.5 : -0.5) * d, (side < 2 ? 0.5 : -0.5) * w, z, side);
+      put(floorSlot('Corner', floor, house.floors), (side === 0 || side === 3 ? 0.5 : -0.5) * d, (side < 2 ? 0.5 : -0.5) * w, z, side);
     }
   }
   const top = house.floors * house.height;
@@ -148,8 +163,8 @@ export function layoutHouse(house: House): Piece[] {
   }
   const size = clamp(house.deep, 2, 4);
   for (let i = 0; i < house.wide; i++) put(`Roof${size}`, 0, (i - (house.wide - 1) * 0.5) * house.width, top, 0);
-  put(`RoofEnd${size}`, 0, w * 0.5, top, 0);
-  put(`RoofEnd${size}`, 0, -w * 0.5, top, 2);
+  put(`${house.freeRight === false ? 'RoofEnd' : 'RoofEndOpen'}${size}`, 0, w * 0.5, top, 0);
+  put(`${house.freeLeft === false ? 'RoofEnd' : 'RoofEndOpen'}${size}`, 0, -w * 0.5, top, 2);
   return out;
 }
 
@@ -161,11 +176,30 @@ export function layoutTop(house: House): Piece | null {
 
 export function pickModule(kit: KitRules, slot: string, pick: number): string | null {
   let names = of(kit, slot);
-  while (!names.length && SLOT.get(slot)?.stand_in) {
-    slot = SLOT.get(slot)!.stand_in!;
-    names = of(kit, slot);
+  for (const other of SLOT.get(slot)?.stand_in ?? []) {
+    if (names.length) break;
+    names = of(kit, other);
   }
   return names.length ? names[Math.min(Math.trunc(pick * names.length), names.length - 1)]! : null;
+}
+
+/** Der Überstand an der freien Seite ist einstellbar, die Wand darunter bleibt, wo sie ist. */
+export const stretchOf = (kit: KitRules, slot: string) => (slot.startsWith('RoofEndOpen') && has(kit, slot) ? clamp(kit.verge, 0.25, 4) : 1);
+
+/** Häuser einer geschlossenen Reihe stehen wie Treppenstufen: jedes weiter vorn als das davor, nie vor und zurück. */
+export class RowSteps {
+  private count = 0;
+  private shift = 0;
+  /** So viele cm rückt das nächste Haus nach vorn. `joined`: Es steht Wand an Wand mit dem davor. */
+  next(step: number, houses: number, joined: boolean): number {
+    const stairs = clamp(houses, 2, 40);
+    if (!joined || !this.count || this.count >= stairs) {
+      this.count = 0;
+      this.shift = -step * (stairs - 1) * 0.5;
+    } else this.shift += step;
+    this.count++;
+    return (this.shift = clamp(this.shift, -600, 600));
+  }
 }
 
 /** Alle Teile eines Hauses mit dem Namen ihres Moduls. */
@@ -175,7 +209,8 @@ export function buildHouse(kit: KitRules, house: House): Part[] {
   if (top) pieces.push(top);
   return pieces.flatMap(({ slot, x, y, z, turn, pick }) => {
     const module = pickModule(kit, slot, pick);
-    return module ? [{ module, x, y, z, yaw: turn * 90 }] : [];
+    const along = stretchOf(kit, slot);
+    return module ? [{ module, x, y, z, yaw: turn * 90, ...(along !== 1 && { along }) }] : [];
   });
 }
 

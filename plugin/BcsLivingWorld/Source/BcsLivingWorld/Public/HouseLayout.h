@@ -21,6 +21,12 @@ enum class ESlot : int
 	Shop,
 	GroundWall,
 	GroundWindow,
+	GroundWindowB,
+	GroundCorner,
+	TopWall,
+	TopWindow,
+	TopWindowB,
+	TopCorner,
 	Corner,
 	Foot,
 	Roof2,
@@ -29,6 +35,10 @@ enum class ESlot : int
 	RoofEnd2,
 	RoofEnd3,
 	RoofEnd4,
+	// The same for a side without a neighbour, its roof reaches beyond the wall
+	RoofEndOpen2,
+	RoofEndOpen3,
+	RoofEndOpen4,
 	Flat,
 	Edge,
 	Top,
@@ -74,7 +84,7 @@ constexpr int SlotCount = static_cast<int>(ESlot::Count);
 
 inline const char* SlotName(ESlot Slot)
 {
-	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "Flat", "Edge", "Top", "QuayWall", "QuayWallB", "QuayCorner", "QuayDeck", "QuayTop",
+	static const char* const Names[] = { "Wall", "Window", "WindowB", "Door", "Shop", "GroundWall", "GroundWindow", "GroundWindowB", "GroundCorner", "TopWall", "TopWindow", "TopWindowB", "TopCorner", "Corner", "Foot", "Roof2", "Roof3", "Roof4", "RoofEnd2", "RoofEnd3", "RoofEnd4", "RoofEndOpen2", "RoofEndOpen3", "RoofEndOpen4", "Flat", "Edge", "Top", "QuayWall", "QuayWallB", "QuayCorner", "QuayDeck", "QuayTop",
 		"Quay", "Pier", "CraneBig", "CraneSmall", "Containers", "Warehouse", "Tank", "Silo", "Lamp", "LandmarkNorth", "LandmarkBritish", "LandmarkMed", "LandmarkNordic", "LandmarkAsia", "LandmarkOrient", "LandmarkTropic", "LandmarkAmerica", "TowerGlass", "TowerGlassTop", "TowerOffice", "TowerOfficeTop", "TowerFlats", "TowerFlatsTop", "FishingBoat", "Yacht", "Junk", "Buoy", "HarbourExtra" };
 	return Names[std::clamp(static_cast<int>(Slot), 0, SlotCount - 1)];
 }
@@ -112,22 +122,73 @@ struct FKitRules
 	int MinWide = 2, MaxWide = 5;
 	int MinDeep = 2, MaxDeep = 4;
 	int MinFloors = 1, MaxFloors = 4;
+	/** Times the overhang that the modules RoofEndOpen have. */
+	double Verge = 1.0;
+	/** In a closed row every house stands this much further ahead than the one on its left as seen from the house, in cm. 0: in one line. */
+	double RowStep = 0.0;
+	/** After so many houses the row begins again. */
+	int RowStepHouses = 5;
 	/** The names of the modules for every slot, e.g. Window_A and Window_B. */
 	std::array<std::vector<std::string>, SlotCount> Modules;
 
 	bool Has(ESlot Slot) const { return !Modules[static_cast<size_t>(Slot)].empty(); }
 };
 
-/** The module that stands in when a kit has none for a slot. Itself: nothing is put there. */
-inline ESlot StandIn(ESlot Slot)
+/** The slots that stand in when a kit has no module for one, the best first. Empty: nothing is put there. */
+inline const std::vector<ESlot>& StandIns(ESlot Slot)
+{
+	using enum ESlot;
+	static const std::vector<ESlot> None, ForShop{ GroundWindow, Window }, ForWindow{ Window }, ForWall{ Wall }, ForCorner{ Corner }, ForGroundB{ GroundWindow, WindowB, Window }, ForTopB{ TopWindow, WindowB, Window }, ForQuay{ QuayWall }, ForEnd2{ RoofEnd2 }, ForEnd3{ RoofEnd3 }, ForEnd4{ RoofEnd4 };
+	switch (Slot)
+	{
+	case Shop: return ForShop;
+	case WindowB:
+	case GroundWindow:
+	case TopWindow: return ForWindow;
+	case GroundWall:
+	case TopWall: return ForWall;
+	case GroundWindowB: return ForGroundB;
+	case TopWindowB: return ForTopB;
+	case GroundCorner:
+	case TopCorner: return ForCorner;
+	case RoofEndOpen2: return ForEnd2;
+	case RoofEndOpen3: return ForEnd3;
+	case RoofEndOpen4: return ForEnd4;
+	case QuayWallB: return ForQuay;
+	default: return None;
+	}
+}
+
+/** The built-in parts have no floors of their own, everything else. */
+inline ESlot BuiltInSlot(ESlot Slot)
 {
 	switch (Slot)
 	{
-	case ESlot::Shop: return ESlot::GroundWindow;
-	case ESlot::GroundWindow: return ESlot::Window;
-	case ESlot::WindowB: return ESlot::Window;
-	case ESlot::GroundWall: return ESlot::Wall;
-	case ESlot::QuayWallB: return ESlot::QuayWall;
+	case ESlot::GroundWall:
+	case ESlot::TopWall: return ESlot::Wall;
+	case ESlot::GroundWindow:
+	case ESlot::TopWindow: return ESlot::Window;
+	case ESlot::GroundWindowB:
+	case ESlot::TopWindowB: return ESlot::WindowB;
+	case ESlot::GroundCorner:
+	case ESlot::TopCorner: return ESlot::Corner;
+	default: return Slot;
+	}
+}
+
+/** The module for a floor. A house with only one floor has a ground floor and no top floor. */
+inline ESlot FloorSlot(ESlot Slot, int Floor, int Floors)
+{
+	if (Floor > 0 && Floor < Floors - 1)
+	{
+		return Slot;
+	}
+	switch (Slot)
+	{
+	case ESlot::Wall: return Floor == 0 ? ESlot::GroundWall : ESlot::TopWall;
+	case ESlot::Window: return Floor == 0 ? ESlot::GroundWindow : ESlot::TopWindow;
+	case ESlot::WindowB: return Floor == 0 ? ESlot::GroundWindowB : ESlot::TopWindowB;
+	case ESlot::Corner: return Floor == 0 ? ESlot::GroundCorner : ESlot::TopCorner;
 	default: return Slot;
 	}
 }
@@ -155,6 +216,9 @@ struct FHouseSpec
 	bool bShop = false;
 	/** Same number, same house. */
 	int Seed = 0;
+	/** No neighbour at the side +Y and at -Y: the roof may reach beyond the wall there. */
+	bool bFreeRight = true;
+	bool bFreeLeft = true;
 };
 
 /** A part in the space of the house: its front looks to +X, the middle of its ground is 0. Yaw in quarter turns. */
@@ -199,11 +263,7 @@ inline std::vector<FHousePiece> LayoutHouse(const FHouseSpec& In)
 				else
 				{
 					const double R = Hash01(Index * 5 + Side, Floor + In.Seed, 5);
-					Slot = Side % 2 ? (R < 0.45 ? ESlot::Wall : ESlot::Window) : (R < 0.28 ? ESlot::WindowB : ESlot::Window);
-					if (Floor == 0 && Slot != ESlot::WindowB)
-					{
-						Slot = Slot == ESlot::Wall ? ESlot::GroundWall : ESlot::GroundWindow;
-					}
+					Slot = FloorSlot(Side % 2 ? (R < 0.45 ? ESlot::Wall : ESlot::Window) : (R < 0.28 ? ESlot::WindowB : ESlot::Window), Floor, In.Floors);
 				}
 				Put(Slot, X, Y, Z, Side);
 				if (Floor == 0)
@@ -215,7 +275,7 @@ inline std::vector<FHousePiece> LayoutHouse(const FHouseSpec& In)
 					Put(ESlot::Edge, X, Y, Z + In.Height, Side);
 				}
 			}
-			Put(ESlot::Corner, (Side == 0 || Side == 3 ? 0.5 : -0.5) * D, (Side < 2 ? 0.5 : -0.5) * W, Z, Side);
+			Put(FloorSlot(ESlot::Corner, Floor, In.Floors), (Side == 0 || Side == 3 ? 0.5 : -0.5) * D, (Side < 2 ? 0.5 : -0.5) * W, Z, Side);
 		}
 	}
 	const double Top = In.Floors * In.Height;
@@ -234,8 +294,8 @@ inline std::vector<FHousePiece> LayoutHouse(const FHouseSpec& In)
 	{
 		Put(RoofSlot(ESlot::Roof2, In.Deep), 0.0, (I - (In.Wide - 1) * 0.5) * In.Width, Top, 0);
 	}
-	Put(RoofSlot(ESlot::RoofEnd2, In.Deep), 0.0, W * 0.5, Top, 0);
-	Put(RoofSlot(ESlot::RoofEnd2, In.Deep), 0.0, -W * 0.5, Top, 2);
+	Put(RoofSlot(In.bFreeRight ? ESlot::RoofEndOpen2 : ESlot::RoofEnd2, In.Deep), 0.0, W * 0.5, Top, 0);
+	Put(RoofSlot(In.bFreeLeft ? ESlot::RoofEndOpen2 : ESlot::RoofEnd2, In.Deep), 0.0, -W * 0.5, Top, 2);
 	return Out;
 }
 
@@ -250,13 +310,52 @@ inline bool LayoutTop(const FHouseSpec& In, FHousePiece& Out)
 /** The name of the module for a part, empty if the kit puts nothing there. */
 inline std::string PickModule(const FKitRules& Kit, ESlot Slot, double Pick)
 {
-	while (!Kit.Has(Slot) && StandIn(Slot) != Slot)
+	if (!Kit.Has(Slot))
 	{
-		Slot = StandIn(Slot);
+		for (const ESlot Other : StandIns(Slot))
+		{
+			if (Kit.Has(Other))
+			{
+				Slot = Other;
+				break;
+			}
+		}
 	}
 	const std::vector<std::string>& List = Kit.Modules[static_cast<size_t>(Slot)];
 	return List.empty() ? std::string() : List[std::min(static_cast<size_t>(Pick * static_cast<double>(List.size())), List.size() - 1)];
 }
+
+/** How far a module is stretched along the wall: the overhang at a free gable can be set, its wall stays where it is. */
+inline double StretchOf(const FKitRules& Kit, ESlot Slot)
+{
+	return Slot >= ESlot::RoofEndOpen2 && Slot <= ESlot::RoofEndOpen4 && Kit.Has(Slot) ? Limit(Kit.Verge, 0.25, 4.0) : 1.0;
+}
+
+/** Houses of a closed row that stand like stairs: each one further ahead than the one before, never back and forth. */
+struct FRowSteps
+{
+	int Count = 0;
+	double Shift = 0.0;
+
+	/** How far the next house moves ahead, in cm. bJoined: it stands wall to wall with the one before. */
+	double Next(double Step, int Houses, bool bJoined)
+	{
+		constexpr double Most = 600.0;
+		const int Stairs = std::clamp(Houses, 2, 40);
+		if (!bJoined || Count == 0 || Count >= Stairs)
+		{
+			Count = 0;
+			Shift = -Step * (Stairs - 1) * 0.5;
+		}
+		else
+		{
+			Shift += Step;
+		}
+		++Count;
+		Shift = std::clamp(Shift, -Most, Most);
+		return Shift;
+	}
+};
 
 inline bool IsStructure(ESlot Slot)
 {

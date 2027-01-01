@@ -94,6 +94,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Size", meta=(DisplayName="Stockwerke"))
 	FIntPoint Floors = FIntPoint(1, 4);
 
+	/** Times the overhang that the modules RoofEndOpen have. They stand at gables without a neighbour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Roof", meta=(DisplayName="Dachüberstand am Giebel", ClampMin="0.25", ClampMax="4"))
+	double Verge = 1.0;
+
+	/** In cm. In a closed row every house stands this much further ahead than the one on its left. 0: in one line, below 0 the other way round. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Rows", meta=(DisplayName="Versatz je Haus", ClampMin="-300", ClampMax="300"))
+	double RowStep = 0.0;
+
+	/** After so many houses the row begins again. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Rows", meta=(DisplayName="Häuser je Treppe", ClampMin="2", ClampMax="40"))
+	int32 RowStepHouses = 5;
+
 	/** Lies on the roofs of real houses, which have shapes that no module fits. Empty: the material of the roof modules, if it is an own one. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Kit|Roof", meta=(DisplayName="Material für echte Dächer"))
 	TObjectPtr<UMaterialInterface> RoofMaterial;

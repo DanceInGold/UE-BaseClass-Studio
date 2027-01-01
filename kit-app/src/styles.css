@@ -103,6 +103,8 @@ button.chip[aria-pressed='true'] { background: var(--accent-weak); border-color:
 .field output small { color: var(--muted); }
 .pair { display: grid; gap: 9px; }
 .pair output { min-width: 0; }
+.floor { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+.floor h4 { margin: 0; }
 .check { display: flex; gap: 8px; align-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chips p { flex-basis: 100%; }

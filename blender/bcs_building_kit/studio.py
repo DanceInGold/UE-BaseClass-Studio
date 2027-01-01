@@ -33,6 +33,9 @@ def hand_over(collection, project):
         before = json.loads(collection.get('bcs_synced', '{}'))
     except (OSError, ValueError):
         there, before = {}, {}
+    if there.get('modules'):
+        # Deleted in the app: it must not come back from here
+        library.follow_modules(bpy.context, collection, folder, there)
     for key in text:
         if key != 'name' and key in there and key in before and text[key] == before[key]:
             text[key] = there[key]
@@ -49,6 +52,7 @@ def hand_over(collection, project):
     os.replace(os.path.join(draft, 'modules.bin'), os.path.join(folder, 'modules.bin'))
     shutil.rmtree(draft, ignore_errors=True)
     library.apply_settings(collection, text)
+    library.remember_modules(collection, scene.objects_by_name(collection))
     return folder, notes
 
 
@@ -118,8 +122,10 @@ def open_task(context, task):
     if not new:
         with open(os.path.join(library_folder(task['project'], task['kit']), 'kit.json'), 'r', encoding='utf-8') as file:
             there = json.load(file)
+        library.follow_modules(context, collection, library_folder(task['project'], task['kit']), there)
         here, before = export.settings(scene.read_kit(collection)), json.loads(collection.get('bcs_synced', '{}'))
-        library.apply_settings(collection, {key: there.get(key, here[key]) if here[key] == before.get(key) else here[key] for key in here})
+        known = export.settings_of(there)
+        library.apply_settings(collection, {key: known.get(key, here[key]) if here[key] == before.get(key) else here[key] for key in here})
         collection['bcs_synced'] = json.dumps(export.settings_of(there))
     select = task.get('select', [])
     if task.get('add'):

@@ -4,9 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { cleanName, freeName, parseKit, parseModules } from '../src/kitFile.ts';
+import { addOverhangs, cleanName, freeName, ownFloor, parseKit, parseModules, removeModules } from '../src/kitFile.ts';
 import { sampleHouse, streetParts } from '../src/kits.ts';
-import { buildHouse, findMissing, hash01, pickKit, sizeHouse } from '../src/layout.ts';
+import { buildHouse, findMissing, hash01, pickKit, RowSteps, sizeHouse } from '../src/layout.ts';
 import { buildQuay, layoutQuay, sampleShore } from '../src/quay.ts';
 import { pickModule } from '../src/layout.ts';
 import { buildStructures } from '../src/structure.ts';
@@ -17,7 +17,7 @@ const python = ['python3', 'python'].find((command) => spawnSync(command, ['--ve
 
 function kit(flat) {
   const slots = ['Wall', 'Window', 'Door', 'Corner', 'Foot', 'Top', ...(flat ? ['Shop', 'Flat', 'Edge'] : ['Roof2', 'Roof3', 'Roof4', 'RoofEnd2', 'RoofEnd4'])];
-  return { width: flat ? 400 : 300, height: flat ? 360 : 340, flat, share: 1, wide: [2, 5], deep: [2, flat ? 6 : 4], floors: [2, 5], type: 'house', regions: [], kinds: [], modules: ['Window_B', ...slots.map((slot) => `${slot}_A`)] };
+  return { width: flat ? 400 : 300, height: flat ? 360 : 340, flat, share: 1, wide: [2, 5], deep: [2, flat ? 6 : 4], floors: [2, 5], type: 'house', regions: [], kinds: [], modules: ['Window_B', ...slots.map((slot) => `${slot}_A`)], verge: 1, step: 0, step_houses: 5 };
 }
 
 test.skipIf(!python)('baut dieselben Häuser wie Blender', () => {
@@ -26,13 +26,18 @@ test.skipIf(!python)('baut dieselben Häuser wie Blender', () => {
   const wanted = stdout.trim().split(/\r?\n/).filter((line) => !line.startsWith('slot '));
   const plain = (line) => line.replace(/-0\.000/g, '0.000');
   const lines = [];
-  for (const [name, one] of [['Giebel', kit(false)], ['Flach', kit(true)]]) {
+  // Eigenes Erdgeschoss, eigenes oberstes Geschoss und ein weiter Überstand
+  const floors = { ...kit(false), verge: 1.5 };
+  floors.modules = [...floors.modules, ...['WindowB', 'GroundWindow', 'GroundCorner', 'TopWall', 'TopWindowB', 'RoofEndOpen2', 'RoofEndOpen4'].map((slot) => `${slot}_A`)];
+  for (const [name, one] of [['Giebel', kit(false)], ['Flach', kit(true)], ['Geschosse', floors]]) {
     for (let seed = 0; seed < 40; seed++) {
-      const house = sizeHouse(one, hash01(seed, 0, 7), hash01(seed, 1, 7), 1 + (seed % 7), seed % 3 === 0, seed * 37);
+      const house = { ...sizeHouse(one, hash01(seed, 0, 7), hash01(seed, 1, 7), 1 + (seed % 7), seed % 3 === 0, seed * 37), freeRight: seed % 2 === 0, freeLeft: seed % 3 === 0 };
       lines.push(`house ${name} ${house.wide} ${house.deep} ${house.floors}`);
-      for (const part of buildHouse(one, house)) lines.push(`${part.module} ${part.x.toFixed(3)} ${part.y.toFixed(3)} ${part.z.toFixed(3)} ${part.yaw / 90}`);
+      for (const part of buildHouse(one, house)) lines.push(`${part.module} ${part.x.toFixed(3)} ${part.y.toFixed(3)} ${part.z.toFixed(3)} ${part.yaw / 90} ${(part.along ?? 1).toFixed(2)}`);
     }
   }
+  const steps = new RowSteps();
+  for (let index = 0; index < 40; index++) lines.push(`step ${steps.next(index < 20 ? 120 : -250, 4, index % 11 !== 7).toFixed(1)}`);
   const choice = [{ ...kit(false), share: 0.3, kinds: ['Warehouse'] }, { ...kit(true), share: 0.9, regions: ['Modern', 'North'] }];
   RULES.regions.forEach((region, style) => RULES.kinds.forEach((kind, number) => {
     for (let index = 0; index < 20; index++) lines.push(`pick ${style} ${number} ${index} ${pickKit(choice, region.id, kind.id, index / 20)}`);
@@ -103,6 +108,64 @@ test('alle eingebauten Bausätze lassen sich lesen und ergeben etwas zum Ansehen
     expect(buildHouse(text, sampleHouse(text)).length, name).toBeGreaterThan(20);
     expect(streetParts(text, text.regions[0] ?? 'North', text.kinds[0] ?? 'Home', 5, 1).houses, name).toBe(5);
   }
+});
+
+const readBuiltin = (name) => {
+  const folder = join(root, 'kit-app', 'public', 'builtin', name);
+  const file = readFileSync(join(folder, 'modules.bin'));
+  return { text: parseKit(readFileSync(join(folder, 'kit.json'), 'utf8')), modules: file.buffer.slice(file.byteOffset, file.byteOffset + file.length) };
+};
+
+test('Module löschen und Geschosse eigens gestalten, ohne die anderen anzufassen', () => {
+  const kit = readBuiltin('North');
+  kit.text.paint = [{ module: 'Wall_A', slot: 'BCS_Surface:0', material: 'Putz' }, { module: '', slot: 'BCS_Surface:5', material: 'Glas' }];
+  const before = parseModules(kit.modules);
+  const less = removeModules(kit, ['Corner_A', 'Wall_A']);
+  expect(less.text.modules).toEqual(kit.text.modules.filter((name) => name !== 'Corner_A' && name !== 'Wall_A'));
+  expect(less.text.paint).toEqual([kit.text.paint[1]]);
+  expect(parseModules(less.modules)).toEqual(before.filter((mesh) => less.text.modules.includes(mesh.name)));
+  // Ohne Hausecke steht dort nichts, ohne Wand baut das Spiel nichts
+  expect(buildHouse(removeModules(kit, ['Corner_A']).text, sampleHouse(kit.text)).some((part) => part.module.includes('Corner'))).toBe(false);
+  expect(findMissing(less.text)).toEqual(['Wand']);
+
+  const top = ownFloor(kit, 'top');
+  const added = top.text.modules.slice(kit.text.modules.length);
+  expect(added.sort()).toEqual(['TopCorner_A', 'TopWall_A', 'TopWindowB_A', 'TopWindow_A']);
+  expect(top.text.paint).toContainEqual({ module: 'TopWall_A', slot: 'BCS_Surface:0', material: 'Putz' });
+  const meshes = new Map(parseModules(top.modules).map((mesh) => [mesh.name, mesh]));
+  expect({ ...meshes.get('TopWall_A'), name: 'Wall_A' }).toEqual(before.find((mesh) => mesh.name === 'Wall_A'));
+  expect(ownFloor(top, 'top').text.modules).toEqual(top.text.modules);
+  const house = { ...sampleHouse(kit.text), floors: 3 };
+  const at = (floor) => new Set(buildHouse(top.text, house).filter((part) => part.z === floor * kit.text.height && /Wall|Window/.test(part.module)).map((part) => part.module.startsWith('Top')));
+  expect([at(0), at(1), at(2)]).toEqual([new Set([false]), new Set([false]), new Set([true])]);
+});
+
+test('Giebel mit Überstand: eingebaute bekommen ihr Gegenstück, andere werden verlängert', () => {
+  const full = readBuiltin('Nordic');
+  const open = full.text.modules.filter((name) => name.startsWith('RoofEndOpen'));
+  const old = removeModules(full, open);
+  const again = addOverhangs(old, [readBuiltin('North').modules, full.modules]);
+  expect(again.short).toEqual([]);
+  expect([...again.text.modules].sort()).toEqual([...full.text.modules].sort());
+  const reach = (files, name) => Math.max(...parseModules(files.modules).find((mesh) => mesh.name === name).corners.filter((_, index) => index % 12 === 1));
+  expect(reach(again, 'RoofEndOpen2_A')).toBeCloseTo(reach(full, 'RoofEndOpen2_A'), 3);
+  const longer = addOverhangs(old, []);
+  expect(reach(old, 'RoofEnd2_A')).toBeLessThan(45);
+  expect(reach(longer, 'RoofEndOpen2_A')).toBeCloseTo(50, 2);
+  expect(reach(longer, 'RoofEnd2_A')).toBe(reach(old, 'RoofEnd2_A'));
+});
+
+test('Straße: Überstand nur an freien Seiten, versetzte Häuser immer in dieselbe Richtung', () => {
+  const { text } = readBuiltin('Nordic');
+  const at = (step) => streetParts({ ...text, step, step_houses: 40 }, 'Nordic', 'Home', 24, 3).parts.filter((part) => part.module.startsWith('Door')).map((part) => part.x);
+  const line = at(0);
+  expect(new Set(line.map((x) => x.toFixed(2))).size).toBe(1);
+  const moves = at(30).slice(1).map((x, index) => x - at(30)[index]);
+  const ends = streetParts(text, 'Nordic', 'Home', 24, 3).parts.filter((part) => part.module.startsWith('RoofEnd'));
+  const joined = ends.filter((part) => !part.module.startsWith('RoofEndOpen')).length / 2;
+  expect(joined).toBeGreaterThan(8);
+  expect(moves.filter((move) => Math.abs(move - 30) < 0.01).length).toBe(joined);
+  expect(ends.length - joined * 2).toBe((24 - joined) * 2);
 });
 
 test('Namen wie in Blender, und keiner doppelt', () => {

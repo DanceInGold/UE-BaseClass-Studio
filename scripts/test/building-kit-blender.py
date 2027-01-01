@@ -302,6 +302,28 @@ collection.bcs_kit.flat = False
 bpy.ops.bcs.hand_over(project=project)
 expect(open(os.path.join(shelf, 'modules.bin'), 'rb').read() == open(os.path.join(kit_folder, 'modules.bin'), 'rb').read(), 'handed over directly, the app has the same state')
 expect(export.painted(os.path.join(kit_folder, 'kit.json')) == paint, 'and Unreal gets them as well')
+# The app deletes one module and adds a copy of another: Blender follows, and nothing deleted comes back
+known = sorted(in_library()['modules'])
+spare = os.path.join(project, 'spare')
+shutil.copytree(shelf, spare)
+solid = {module.name: module for module in export.solid_modules(collection)}
+solid['Window_A'].name = 'TopWindow_A'
+with open(os.path.join(shelf, 'modules.bin'), 'wb') as file:
+    file.write(export.pack([module for name, module in solid.items() if name != 'Corner_A'])[0])
+in_library(modules=[module.name for name, module in solid.items() if name != 'Corner_A'], verge=1.5, step=80, step_houses=3)
+there = sorted(in_library()['modules'])
+ask(select=[])
+expect(sorted(studio.scene.objects_by_name(collection)) == there and 'Corner_A' not in there and 'TopWindow_A' in there, 'modules deleted and added in the app')
+expect(abs(collection.bcs_kit.step - 0.8) < 1e-6 and (round(collection.bcs_kit.verge, 3), collection.bcs_kit.step_houses) == (1.5, 3), 'overhang and steps come from the app')
+bpy.data.objects.remove(studio.scene.objects_by_name(collection)['TopWindow_A'], do_unlink=True)
+expect(bpy.ops.bcs.to_studio(project=project) == {'FINISHED'} and sorted(in_library()['modules']) == [name for name in there if name != 'TopWindow_A'], 'what was deleted here stays deleted')
+shutil.rmtree(shelf)
+shutil.move(spare, shelf)
+ask(select=[])
+expect(sorted(studio.scene.objects_by_name(collection)) == known, 'and everything is back')
+wish.mode, wish.region, wish.kind, wish.houses = 'STREET', 'North', 'Warehouse', 12
+collection.bcs_kit.share = 1.0
+expect(studio.preview.build(bpy.context)[0] == 12, 'a street with steps')
 in_library(paint=[])
 bpy.ops.bcs.hand_over(project=project)
 expect('paint' not in json.load(open(os.path.join(kit_folder, 'kit.json'), encoding='utf-8')), 'what was taken away in the app is gone in Unreal')

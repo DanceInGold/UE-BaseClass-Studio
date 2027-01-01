@@ -79,7 +79,9 @@ Die eingebauten Teile bleiben erhalten: Mit *Anteil* 0 oder ohne das Asset unter
 | Flachdach | statt Dach und Giebel | Eine Platte je Feld, dazu wahlweise der Dachrand |
 | Sockel | empfohlen | Unter dem Erdgeschoss bis 9 m tief, gleicht Hänge aus |
 | Hausecke | nein | Auf jeder Ecke und jedem Stockwerk |
-| Zweites Fenster, Laden, eigenes Erdgeschoss | nein | Fehlen sie, steht dort das normale Fenster oder die normale Wand |
+| Zweites Fenster, Laden | nein | Fehlen sie, steht dort das normale Fenster |
+| Wand, Fenster, Ecke im Erdgeschoss oder im obersten Geschoss | nein | Nur dort. Fehlen sie, stehen dort die normalen Module |
+| Giebel mit Überstand, 2, 3 oder 4 tief | nein | An Hausseiten ohne Nachbarn. Fehlt er, steht dort der normale Giebel |
 | Dachaufbau | nein | Schornstein, auf 7 von 10 Häusern |
 
 Mehrere Varianten je Platz sind erlaubt, das Spiel wechselt sie ab.
@@ -126,6 +128,8 @@ Gemessen in Hamburg mit 1.364 Häusern aus dem Bausatz, vor den großen Städten
 | Nur in diesen Orten | Zum Beispiel `Hamburg`. Mehrere mit Komma |
 | Anteil | Wie viele der passenden Häuser daraus gebaut werden. 0 schaltet den Bausatz ab |
 | Module breit und tief, Stockwerke | Kleinste und größte Häuser |
+| Dachüberstand | Streckt den *Giebel mit Überstand*, 1 ist wie gebaut |
+| Versatz, Häuser je Treppe | In geschlossenen Reihen steht jedes Haus so weit vor dem links daneben, immer in dieselbe Richtung |
 
 Das Beispiel steht als Wohnhaus und Speicher nur in Hamburg. Ohne Bausatz sehen alle Orte aus wie bisher.
 
@@ -167,6 +171,8 @@ Hamburg ist das Testgebiet: eine erfundene [große Stadt](orte-und-haefen.md#gro
 | Modul breit und Stockwerk hoch | Werden etwas gestreckt oder gestaucht, damit die Wand aufgeht |
 | Module breit und tief | Zählen nicht, der Grundriss kommt vom Stadtplan. Stockwerke, Region, Art, Ort und Anteil gelten |
 | Weiter weg als 350 m | Wände und Dächer zeigen die Oberfläche, die in deinem Bausatz am meisten vorkommt |
+| Erdgeschoss, oberstes Geschoss, Überstand | Gelten auch hier, nah an der Kamera |
+| Versatz | Gilt nur in Orten mit Häuserreihen am Ufer |
 | Dach und Giebel | Nur auf einfachen Satteldächern. Alle anderen Dächer behalten ihre Form und bekommen das Material deines Dachs |
 
 Satellitenbilder und Google 3D Tiles sind kein Ersatz: Ihre Bedingungen erlauben das Übernehmen in ein Spiel meist nicht.
@@ -175,7 +181,7 @@ Satellitenbilder und Google 3D Tiles sind kein Ersatz: Ihre Bedingungen erlauben
 
 | Frage | So ist es jetzt | Ändern |
 |---|---|---|
-| Woher kennen Blender und Unreal dieselben Regeln? | `rules.json` und `layout.py` in Blender, `HouseLayout.h` im Spiel. `pnpm test` vergleicht 80 Häuser Teil für Teil | Beide zusammen ändern |
+| Woher kennen Blender und Unreal dieselben Regeln? | `rules.json` und `layout.py` in Blender, `HouseLayout.h` im Spiel. `pnpm test` vergleicht 120 Häuser Teil für Teil | Beide zusammen ändern |
 | Eigener Weg statt FBX? | Ja. Maße, Achsen und Oberflächen kommen so ohne Einstellungen an | `export.py` und `kits.py` |
 | Wer behält recht, Blender oder Unreal? | Blender, bis auf Materialien am Mesh | `kits.py` |
 | Wie groß ist ein Modul? | Frei je Bausatz, 0,5 bis 20 m | Im Panel |

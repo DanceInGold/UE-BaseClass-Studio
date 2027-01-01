@@ -21,6 +21,9 @@ BcsLiving::FKitRules UBcsBuildingKit::MakeRules() const
 	Rules.MaxDeep = FMath::Clamp(Deep.Y, Rules.MinDeep, 40);
 	Rules.MinFloors = FMath::Clamp(Floors.X, 1, 40);
 	Rules.MaxFloors = FMath::Clamp(Floors.Y, Rules.MinFloors, 40);
+	Rules.Verge = FMath::Clamp(Verge, 0.25, 4.0);
+	Rules.RowStep = FMath::Clamp(RowStep, -300.0, 300.0);
+	Rules.RowStepHouses = FMath::Clamp(RowStepHouses, 2, 40);
 	if (Regions.Num() > 0)
 	{
 		Rules.Styles = 0;
@@ -122,7 +125,20 @@ void UBcsBuildingKit::LogKit() const
 	}
 	else
 	{
+		const auto HasAny = [&Rules](BcsLiving::ESlot First, BcsLiving::ESlot Last)
+		{
+			bool bFound = false;
+			for (int32 Slot = static_cast<int32>(First); Slot <= static_cast<int32>(Last); ++Slot)
+			{
+				bFound = bFound || Rules.Has(static_cast<BcsLiving::ESlot>(Slot));
+			}
+			return bFound;
+		};
+		const bool bGround = HasAny(BcsLiving::ESlot::GroundWall, BcsLiving::ESlot::GroundCorner);
+		const bool bTop = HasAny(BcsLiving::ESlot::TopWall, BcsLiving::ESlot::TopCorner);
+		const bool bOpen = HasAny(BcsLiving::ESlot::RoofEndOpen2, BcsLiving::ESlot::RoofEndOpen4);
 		UE_LOG(LogBcsLivingWorld, Display, TEXT("%s: %d modules of %.0f x %.0f cm, houses %d-%d wide, %d-%d deep, %d-%d floors, share %.2f, from far away walls of surface %d and roofs of %d"), *GetName(), Modules.Num(), Rules.Width, Rules.Height, Rules.MinWide, Rules.MaxWide, Rules.MinDeep, Rules.MaxDeep, Rules.MinFloors, Rules.MaxFloors, Rules.Share, WallSurface, RoofSurface);
+		UE_LOG(LogBcsLivingWorld, Display, TEXT("  own ground floor: %s, own top floor: %s, free gables with a roof of their own: %s (overhang x %.2f), rows: %.0f cm per house, new after %d"), bGround ? TEXT("yes") : TEXT("no"), bTop ? TEXT("yes") : TEXT("no"), bOpen ? TEXT("yes") : TEXT("no"), Rules.Verge, Rules.RowStep, Rules.RowStepHouses);
 	}
 	for (int32 Index = 0; Index < BcsLiving::SlotCount; ++Index)
 	{

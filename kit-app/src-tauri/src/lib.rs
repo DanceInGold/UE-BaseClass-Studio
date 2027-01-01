@@ -50,6 +50,7 @@ pub fn run() {
             library::library_modules,
             library::library_texture,
             library::library_save_kit,
+            library::library_save_modules,
             library::library_save_variants,
             library::library_copy,
             library::library_create,

@@ -241,6 +241,45 @@
       ]
     },
     {
+      "id": "RowStep",
+      "label": "Versatz der Reihenhäuser",
+      "group": "details",
+      "type": "number",
+      "default": 1,
+      "min": -3,
+      "max": 3,
+      "step": 0.25,
+      "unit": "m",
+      "text": "So weit steht in einer versetzten Reihe jedes Haus vor dem links daneben, immer in dieselbe Richtung wie bei einer Treppe. Nach fünf Häusern beginnt die Reihe neu. Unter 0 geht es andersherum, 0 stellt alle in eine Linie. Eigene Bausätze bringen ihren Versatz selbst mit.",
+      "changes": [
+        "Lage der Häuser in geschlossenen Reihen"
+      ],
+      "same": [
+        "Freistehende Häuser",
+        "Straßenblöcke großer Städte"
+      ],
+      "unseen": "Zu sehen in der Altstadt von Orten ab 4.000 Einwohnern in Nordeuropa, England und am Mittelmeer."
+    },
+    {
+      "id": "RowStepShare",
+      "label": "Anteil versetzter Reihen",
+      "group": "details",
+      "type": "number",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "text": "Wie viele der geschlossenen Reihen versetzt stehen. Die anderen stehen in einer Linie.",
+      "changes": [
+        "Zahl der versetzten Reihen"
+      ],
+      "same": [
+        "Wie weit ein Haus vorsteht",
+        "Eigene Bausätze"
+      ],
+      "unseen": "Zu sehen in der Altstadt von Orten ab 4.000 Einwohnern in Nordeuropa, England und am Mittelmeer."
+    },
+    {
       "id": "bCityBlocks",
       "label": "Große Städte mit Straßen",
       "group": "details",

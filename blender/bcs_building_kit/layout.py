@@ -18,6 +18,7 @@ KINDS = [kind['id'] for kind in RULES['kinds']]
 # A kit without kinds is for all but these: a house in the style of its region is no factory
 CHOSEN = {kind['id'] for kind in RULES['kinds'] if kind.get('chosen')}
 TYPES = [kind['id'] for kind in RULES['types']]
+# The slots that stand in when a kit has no module for one, the best first
 STAND_IN = {slot['id']: slot['stand_in'] for slot in RULES['slots'] if 'stand_in' in slot}
 
 _MASK = (1 << 64) - 1
@@ -40,11 +41,12 @@ def hash01(x, y, seed):
 class Kit(object):
     """Modules that belong together. modules: {slot: [names]}."""
 
-    def __init__(self, name, modules, width=300.0, height=300.0, flat=False, share=1.0, regions=(), kinds=(), towns=(), wide=(2, 5), deep=(2, 4), floors=(1, 4), type='house'):
+    def __init__(self, name, modules, width=300.0, height=300.0, flat=False, share=1.0, regions=(), kinds=(), towns=(), wide=(2, 5), deep=(2, 4), floors=(1, 4), type='house', verge=1.0, step=0.0, step_houses=5):
         self.name, self.type = name, type
         self.modules = {slot: sorted(modules.get(slot, ())) for slot in SLOTS}
         self.width, self.height, self.flat, self.share = width, height, flat, share
         self.regions, self.kinds, self.towns = list(regions), list(kinds), list(towns)
+        self.verge, self.step, self.step_houses = verge, step, step_houses
         self.wide, self.deep, self.floors = [(low, max(low, high)) for low, high in (wide, deep, floors)]
 
     def has(self, slot):
@@ -61,8 +63,10 @@ class Kit(object):
 
 
 class House(object):
-    def __init__(self, width=300.0, height=300.0, flat=False, wide=3, deep=2, floors=2, shop=False, seed=0):
+    def __init__(self, width=300.0, height=300.0, flat=False, wide=3, deep=2, floors=2, shop=False, seed=0, free_right=True, free_left=True):
         self.width, self.height, self.flat, self.wide, self.deep, self.floors, self.shop, self.seed = width, height, flat, wide, deep, floors, shop, seed
+        # No neighbour at +Y and at -Y: the roof may reach beyond the wall there
+        self.free_right, self.free_left = free_right, free_left
 
 
 def _between(low, high, random):
@@ -93,6 +97,13 @@ _COS = (1, 0, -1, 0)
 _SIN = (0, 1, 0, -1)
 
 
+def floor_slot(slot, floor, floors):
+    """The module for a floor. A house with only one floor has a ground floor and no top floor."""
+    if slot not in ('Wall', 'Window', 'WindowB', 'Corner') or 0 < floor < floors - 1:
+        return slot
+    return ('Ground' if floor == 0 else 'Top') + slot
+
+
 def layout_house(house):
     """[(slot, x, y, z, quarter turns, pick)] without the part on the roof."""
     out = []
@@ -114,14 +125,13 @@ def layout_house(house):
                 else:
                     r = hash01(index * 5 + side, floor + house.seed, 5)
                     slot = ('Wall' if r < 0.45 else 'Window') if side % 2 else ('WindowB' if r < 0.28 else 'Window')
-                    if floor == 0 and slot != 'WindowB':
-                        slot = 'GroundWall' if slot == 'Wall' else 'GroundWindow'
+                    slot = floor_slot(slot, floor, house.floors)
                 put(slot, x, y, z, side)
                 if floor == 0:
                     put('Foot', x, y, 0.0, side)
                 if house.flat and floor == house.floors - 1:
                     put('Edge', x, y, z + house.height, side)
-            put('Corner', (0.5 if side in (0, 3) else -0.5) * d, (0.5 if side < 2 else -0.5) * w, z, side)
+            put(floor_slot('Corner', floor, house.floors), (0.5 if side in (0, 3) else -0.5) * d, (0.5 if side < 2 else -0.5) * w, z, side)
     top = house.floors * house.height
     if house.flat:
         for i in range(house.wide):
@@ -131,8 +141,8 @@ def layout_house(house):
     size = min(max(house.deep, 2), 4)
     for i in range(house.wide):
         put('Roof%d' % size, 0.0, (i - (house.wide - 1) * 0.5) * house.width, top, 0)
-    put('RoofEnd%d' % size, 0.0, w * 0.5, top, 0)
-    put('RoofEnd%d' % size, 0.0, -w * 0.5, top, 2)
+    put(('RoofEndOpen%d' if house.free_right else 'RoofEnd%d') % size, 0.0, w * 0.5, top, 0)
+    put(('RoofEndOpen%d' if house.free_left else 'RoofEnd%d') % size, 0.0, -w * 0.5, top, 2)
     return out
 
 
@@ -146,19 +156,42 @@ def layout_top(house):
 
 def pick_module(kit, slot, pick):
     """The name of the module for a part, None: the kit puts nothing there."""
-    while not kit.has(slot) and slot in STAND_IN:
-        slot = STAND_IN[slot]
+    if not kit.has(slot):
+        slot = next((other for other in STAND_IN.get(slot, ()) if kit.has(other)), slot)
     names = kit.modules[slot]
     return names[min(int(pick * len(names)), len(names) - 1)] if names else None
 
 
+def stretch_of(kit, slot):
+    """How far a module is stretched along the wall: the overhang at a free gable can be set, its wall stays where it is."""
+    return min(max(kit.verge, 0.25), 4.0) if slot.startswith('RoofEndOpen') and kit.has(slot) else 1.0
+
+
+class RowSteps(object):
+    """Houses of a closed row that stand like stairs: each one further ahead than the one before, never back and forth."""
+
+    def __init__(self):
+        self.count, self.shift = 0, 0.0
+
+    def next(self, step, houses, joined):
+        """How far the next house moves ahead, in cm. joined: it stands wall to wall with the one before."""
+        stairs = min(max(houses, 2), 40)
+        if not joined or self.count == 0 or self.count >= stairs:
+            self.count, self.shift = 0, -step * (stairs - 1) * 0.5
+        else:
+            self.shift += step
+        self.count += 1
+        self.shift = min(max(self.shift, -600.0), 600.0)
+        return self.shift
+
+
 def build(kit, house):
-    """[(module, x, y, z, quarter turns)] of a whole house."""
+    """[(module, x, y, z, quarter turns, stretched along the wall)] of a whole house."""
     pieces = layout_house(house)
     top = layout_top(house)
     if top:
         pieces.append(top)
-    found = [(pick_module(kit, slot, pick), x, y, z, turn) for slot, x, y, z, turn, pick in pieces]
+    found = [(pick_module(kit, slot, pick), x, y, z, turn, stretch_of(kit, slot)) for slot, x, y, z, turn, pick in pieces]
     return [piece for piece in found if piece[0]]
 
 

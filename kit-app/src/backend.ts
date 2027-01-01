@@ -2,7 +2,7 @@
  * Zugriff auf Bausätze. In der Desktop-Hülle liegt die Bibliothek im Unreal-Projekt (src-tauri/src/library.rs), im Browser nur im
  * Speicher: zum Ausprobieren und für Tests, ohne Blender und Unreal.
  */
-import { freeName, parseKit, type KitText, type Variant } from './kitFile.js';
+import { freeName, parseKit, type KitFiles, type KitText, type Variant } from './kitFile.js';
 
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -47,6 +47,8 @@ export interface Backend {
   /** Adresse eines Bildes. */
   texture(project: string, id: string, name: string): Promise<string>;
   saveKit(project: string, id: string, text: string): Promise<void>;
+  /** Tauscht Einstellungen und Module zusammen aus. Der alte Stand kommt in den Papierkorb der Bibliothek. */
+  saveModules(project: string, id: string, files: KitFiles): Promise<void>;
   saveVariants(project: string, id: string, variants: Variant[]): Promise<void>;
   /** Kopiert einen Bausatz mit allem. Liefert den neuen Namen. */
   copy(project: string, id: string, name: string): Promise<string>;
@@ -96,6 +98,14 @@ const desktop: Backend = {
   modules: (project, id) => (id.startsWith('BUILTIN:') ? builtinModules(id) : call('library_modules', { project, id })),
   texture: async (project, id, name) => URL.createObjectURL(new Blob([await call<ArrayBuffer>('library_texture', { project, id, name })], { type: 'image/png' })),
   saveKit: (project, id, text) => call('library_save_kit', { project, id, text }),
+  saveModules(project, id, { text, modules }) {
+    const head = new TextEncoder().encode(JSON.stringify(text, null, 1));
+    const body = new Uint8Array(4 + head.length + modules.byteLength);
+    new DataView(body.buffer).setUint32(0, head.length, true);
+    body.set(head, 4);
+    body.set(new Uint8Array(modules), 4 + head.length);
+    return call('library_save_modules', body, { 'bcs-project': encodeURIComponent(project), 'bcs-id': encodeURIComponent(id) });
+  },
   saveVariants: (project, id, variants) => call('library_save_variants', { project, id, variants }),
   async copy(project, id, name) {
     if (!id.startsWith('BUILTIN:')) return call('library_copy', { project, id, name });
@@ -143,6 +153,9 @@ export function memoryBackend(): Backend {
     },
     async saveKit(_project, id, text) {
       Object.assign(get(id), { text, changed: Date.now() });
+    },
+    async saveModules(_project, id, { text, modules }) {
+      Object.assign(get(id), { text: JSON.stringify(text), data: modules, stamp: `m${Date.now()}`, changed: Date.now() });
     },
     async saveVariants(_project, id, variants) {
       get(id).variants = variants;
