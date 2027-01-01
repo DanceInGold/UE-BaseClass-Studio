@@ -439,6 +439,37 @@ void UBcsLivingTowns::RenewTowns(const FVector& Location, double Radius)
 	}
 }
 
+void UBcsLivingTowns::RenewTownsAt(const FVector& Location, double Radius)
+{
+	for (const TSharedPtr<FBcsTown>& Town : Towns)
+	{
+		const bool bHouses = !Town->Building.IsValid() && !Town->Input.bOnlyWater && !Town->Input.bOnlyHarbour;
+		// Before that nothing is planned yet
+		const bool bPlaced = Town->Stage != FBcsTown::EStage::FindShore && Town->Stage != FBcsTown::EStage::Failed;
+		if (bHouses && bPlaced && FVector::Dist2D(FVector(Town->Input.X, Town->Input.Y, 0.0), Location) < Radius + BcsLiving::TownExtent(Town->Input.Population))
+		{
+			Town->bRenew = true;
+		}
+	}
+}
+
+double UBcsLivingTowns::FindSettlement(double Latitude, double Longitude, int32& OutStyle) const
+{
+	double Nearest = 1.0e18;
+	for (const FBcsSettlement& Place : Settlements)
+	{
+		const double North = Place.Latitude - Latitude;
+		const double East = std::remainder(Place.Longitude - Longitude, 360.0) * FMath::Cos(FMath::DegreesToRadians(Latitude));
+		const double Way = FMath::Sqrt(North * North + East * East) * 111.2;
+		if (Way < Nearest)
+		{
+			Nearest = Way;
+			OutStyle = Place.Style;
+		}
+	}
+	return Nearest;
+}
+
 void UBcsLivingTowns::RenewAround(const FVector& Location, double Radius)
 {
 	ABcsLivingWorldActor* Living = GetLivingWorld();

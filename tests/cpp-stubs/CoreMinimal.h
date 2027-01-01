@@ -363,6 +363,7 @@ struct TOptional
 	TOptional() = default;
 	TOptional(const T&) {}
 	bool IsSet() const { return false; }
+	const T& GetValue() const { static T Value{}; return Value; }
 };
 
 struct FLinearColor
@@ -457,6 +458,7 @@ struct FMath
 	static int32 CeilToInt(float A) { return static_cast<int32>(std::ceil(A)); }
 	static int32 CeilToInt32(double A) { return static_cast<int32>(std::ceil(A)); }
 	static int32 RoundToInt32(double A) { return static_cast<int32>(std::lround(A)); }
+	static int64 RoundToInt64(double A) { return std::llround(A); }
 	static int32 RoundToInt(float A) { return static_cast<int32>(std::lround(A)); }
 	static float FindDeltaAngleDegrees(float A1, float A2) { return A2 - A1; }
 	template <typename T> static T InterpEaseInOut(T A, T B, float Alpha, float Exp) { return B; }
@@ -562,6 +564,10 @@ struct TPair
 	V Value;
 };
 
+inline uint32 HashCombine(uint32 A, uint32 C) { return A ^ (C + 0x9e3779b9 + (A << 6) + (A >> 2)); }
+inline uint32 GetTypeHash(const FName&) { return 0; }
+inline uint32 GetTypeHash(int64 Value) { return static_cast<uint32>(Value); }
+
 template <typename K, typename V>
 class TMap
 {
@@ -573,6 +579,7 @@ public:
 	V& FindOrAdd(const K&) { return *Pairs()->ValuePtr(); }
 	V* Find(const K&) { return nullptr; }
 	V& FindChecked(const K&) { return *Pairs()->ValuePtr(); }
+	V FindRef(const K&) const { return V(); }
 	const V* Find(const K&) const { return nullptr; }
 	bool Contains(const K&) const { return false; }
 	V& operator[](const K&) { return *Pairs()->ValuePtr(); }

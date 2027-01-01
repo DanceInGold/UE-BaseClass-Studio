@@ -453,6 +453,12 @@ public:
 	/** Plans the towns around once more, e.g. because a quay came or went. They stay until the new plan is ready. */
 	void RenewTowns(const FVector& Location, double Radius);
 
+	/** The same only for towns with houses whose harbour lies in this circle. */
+	void RenewTownsAt(const FVector& Location, double Radius);
+
+	/** The nearest place of the list of settlements: how far it is in km on the ground, and how people build there. */
+	double FindSettlement(double Latitude, double Longitude, int32& OutStyle) const;
+
 	/** The own mesh that stands in for a part, none: the built-in one. */
 	UStaticMesh* OwnPart(const FString& Name) const;
 

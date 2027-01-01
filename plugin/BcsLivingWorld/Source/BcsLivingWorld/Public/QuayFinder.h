@@ -4,6 +4,8 @@
 
 #include "DockLayout.h"
 
+#include <array>
+
 namespace BcsLiving
 {
 /** What counts as a quay. Lengths in cm on the ground, the map stretches them towards the poles. */
@@ -198,5 +200,51 @@ inline std::vector<FShoreLine> FindQuays(const std::vector<FShorePiece>& Pieces,
 		Close();
 	}
 	return Out;
+}
+
+/** The part of an edge inside a square from Low to Low + Size in both directions, in cm. False: nothing of it. Neighboring squares share nothing. */
+inline bool ClipToSquare(FShorePiece& Edge, const FQuayPoint& Low, double Size)
+{
+	const double WayX = Edge.B.X - Edge.A.X, WayY = Edge.B.Y - Edge.A.Y;
+	double From = 0.0, To = 1.0;
+	const auto Cut = [&From, &To](double Way, double Room)
+	{
+		// Room is how far the start lies inside of this side, Way how much the edge moves towards it
+		if (std::fabs(Way) < 1e-9)
+		{
+			return Room > 0.0;
+		}
+		const double At = Room / Way;
+		(Way > 0.0 ? To : From) = Way > 0.0 ? std::min(To, At) : std::max(From, At);
+		return From < To;
+	};
+	if (!Cut(-WayX, Edge.A.X - Low.X) || !Cut(WayX, Low.X + Size - Edge.A.X) || !Cut(-WayY, Edge.A.Y - Low.Y) || !Cut(WayY, Low.Y + Size - Edge.A.Y))
+	{
+		return false;
+	}
+	const FQuayPoint Start = Edge.A;
+	Edge = { { Start.X + WayX * From, Start.Y + WayY * From }, { Start.X + WayX * To, Start.Y + WayY * To } };
+	return QuayWay(Edge.A, Edge.B) > 1.0;
+}
+
+/** The ground that belongs to one edge of a quay: a strip of water, and land as far as it goes without coming near another shore. Four corners in order. */
+inline std::array<FQuayPoint, 4> QuayGround(const FShorePiece& Edge, const std::vector<FShorePiece>& Shore)
+{
+	// Behind the paving the land of the map slowly begins again, farther away than this hardly anything of the level ground is left
+	constexpr double MostLand = 30000.0;
+	constexpr double MostWater = 3000.0;
+	const double Long = std::max(QuayWay(Edge.A, Edge.B), 1.0);
+	const double TX = (Edge.B.X - Edge.A.X) / Long, TY = (Edge.B.Y - Edge.A.Y) / Long;
+	double Land = MostLand * 2.0, Water = MostWater * 2.0;
+	for (const double Part : { 0.05, 0.5, 0.95 })
+	{
+		const FQuayPoint Here{ Edge.A.X + (Edge.B.X - Edge.A.X) * Part, Edge.A.Y + (Edge.B.Y - Edge.A.Y) * Part };
+		Land = std::min(Land, LandBehind(Shore, Here, { -TY, TX }, MostLand * 2.0));
+		Water = std::min(Water, LandBehind(Shore, Here, { TY, -TX }, MostWater * 2.0));
+	}
+	// The other shore may be a beach, it keeps 30 m. On a pier each side takes its half
+	Land = std::min(MostLand, std::max(Land * 0.5, Land - 3000.0));
+	Water = std::min(MostWater, Water * 0.5);
+	return { { { Edge.A.X + TY * Water, Edge.A.Y - TX * Water }, { Edge.B.X + TY * Water, Edge.B.Y - TX * Water }, { Edge.B.X - TY * Land, Edge.B.Y + TX * Land }, { Edge.A.X - TY * Land, Edge.A.Y + TX * Land } } };
 }
 }
