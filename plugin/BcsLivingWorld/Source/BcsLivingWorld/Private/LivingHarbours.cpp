@@ -311,8 +311,9 @@ void ABcsLivingWorldActor::LogHarbours(FName Zone) const
 		for (size_t Index = 0; Index < Built.Harbours->Sites.size(); ++Index)
 		{
 			const BcsLiving::FHarbourSite& Site = Built.Harbours->Sites[Index];
-			// The ship goes into the water before it
-			const FVector Place = Built.Center + FVector(Site.X + FMath::Cos(Site.Yaw) * 6000.0, Site.Y + FMath::Sin(Site.Yaw) * 6000.0, 0.0);
+			// The ship goes into the middle of the water before it, so that its bow does not touch the quay
+			const double Out = FMath::Clamp(Site.Water * 0.5, 6000.0, 15000.0);
+			const FVector Place = Built.Center + FVector(Site.X + FMath::Cos(Site.Yaw) * Out, Site.Y + FMath::Sin(Site.Yaw) * Out, 0.0);
 			double Latitude = 0.0;
 			double Longitude = 0.0;
 			ToLatLon(Place, Latitude, Longitude);
