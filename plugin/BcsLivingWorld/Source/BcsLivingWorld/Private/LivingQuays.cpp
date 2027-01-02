@@ -315,7 +315,7 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 		FQuayTile& Tile = Quay.Tiles[Key];
 		TArray<FTransform> Boxes;
 		int32 Number = 0;
-		const auto AddMeshes = [&](const TMap<FString, TArray<FTransform>>& Parts, const TFunctionRef<bool(const FString&, UStaticMesh*&)>& FindOwn, float Color)
+		const auto AddMeshes = [&](const TMap<FString, TArray<FTransform>>& Parts, const TFunctionRef<bool(const FString&, UStaticMesh*&)>& FindOwn, float Color, bool bSolid)
 		{
 			for (const TPair<FString, TArray<FTransform>>& Part : Parts)
 			{
@@ -331,6 +331,10 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 				}
 				if (UInstancedStaticMeshComponent* Mesh = AddInstances(Part.Key, Built.Material.Get(), FVector(TileCorner.X, TileCorner.Y, SeaLevel), Part.Value, &Data, 3, nullptr, Own))
 				{
+					if (bSolid)
+					{
+						Mesh->ComponentTags.Add(SolidTag);
+					}
 					Mesh->RegisterComponent();
 					Tile.Meshes.Add(Mesh);
 					Tile.Pieces += Part.Value.Num();
@@ -365,7 +369,7 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 				const TObjectPtr<UStaticMesh>* Known = Kit ? Kit->Modules.Find(FName(*Name)) : nullptr;
 				Own = Known ? Known->Get() : nullptr;
 				return !Kit || Own;
-			}, 0.35f);
+			}, 0.35f, false);
 		};
 
 		if (!bDock)
@@ -453,7 +457,7 @@ void ABcsLivingWorldActor::UpdateQuay(FName Zone, FBcsBuiltZone& Built)
 					{
 						Own = Group.Key;
 						return true;
-					}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)));
+					}, static_cast<float>(BcsLiving::Hash01(Key.X, Key.Y, 61)), true);
 				}
 			}
 

@@ -1837,6 +1837,20 @@ describe('Schiffs-Testprojekt (Schiffsbewegung, Terminal-Platz, Drohne, Spielfig
     for (const f of r.files) await expect(f.content).toMatchFileSnapshot(join(SNAPSHOTS, 'example-shiptest', f.path));
   });
 
+  it('lässt die Spielfigur nur mit markierten Meshes, der Landschaft und dem Gelände kollidieren', () => {
+    const cpp = file(r.files, 'Generated/CrewCharacterBase.cpp');
+    expect(cpp).toContain('CollisionTags.Add(TEXT("CrewCollision"));');
+    expect(cpp).toContain('/Script/Landscape.LandscapeProxy');
+    // Nur die Kapsel ignoriert etwas, an den Meshes ändert sich nichts
+    expect(cpp).toContain('Capsule->IgnoreComponentWhenMoving(');
+    expect(cpp).not.toMatch(/Part->SetCollision/);
+    // Alles, was von selbst fest ist, trägt denselben Tag
+    const world = generateProject(catalog, project(createClass(catalog, 'world', 'WorldSystemActor')));
+    expect(file(world.files, 'Generated/WorldSystemActorBase.cpp').match(/ComponentTags\.AddUnique\(TEXT\("CrewCollision"\)\)/g)).toHaveLength(2);
+    const plugin = join(__dirname, '..', '..', '..', 'plugin', 'BcsLivingWorld', 'Source', 'BcsLivingWorld', 'Private');
+    for (const part of ['BcsQuayGround.cpp', 'LivingSolids.cpp']) expect(readFileSync(join(plugin, part), 'utf8')).toContain('TEXT("CrewCollision")');
+  });
+
   it('hat keine fest eingebauten Tasten in der Spiellogik, nur als Standard der Input-Assets', () => {
     for (const f of r.files.filter((x) => x.path.endsWith('.cpp'))) {
       // Klicks auf Reiter im Terminal sind Bedienung der Oberfläche, keine Spieltaste

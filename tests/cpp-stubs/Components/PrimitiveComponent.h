@@ -35,6 +35,7 @@ public:
 	ECollisionResponse GetCollisionResponseToChannel(ECollisionChannel Channel) const { return ECR_Block; }
 	const FCollisionResponseContainer& GetCollisionResponseToChannels() const { static FCollisionResponseContainer C; return C; }
 	void SetGenerateOverlapEvents(bool) {}
+	void IgnoreComponentWhenMoving(UPrimitiveComponent* Component, bool bShouldIgnore) {}
 	void SetCollisionProfileName(FName InCollisionProfileName, bool bUpdateOverlaps = true) {}
 	void SetCollisionResponseToAllChannels(ECollisionResponse NewResponse) {}
 	void SetPhysicsAngularVelocityInDegrees(const FVector& NewAngVel, bool bAddToCurrent = false, FName BoneName = NAME_None) {}

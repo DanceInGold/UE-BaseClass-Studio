@@ -145,6 +145,8 @@ BP_Ship                       Actor-Tag "Ship" (Class Defaults › Actor › Tag
      └─ Funnel     Static Mesh
 ```
 
+Meshes, auf denen die Spielfigur läuft oder an die sie stößt, brauchen den *Component Tag* `CrewCollision`: [Kollision](../crew_character/details/kollision.md).
+
 - **Hull** zur Wurzel machen: auf die *DefaultSceneRoot* ziehen.
 - Alle Meshes *Movable*, Collision *BlockAll*.
 - Für einen echten Test des Aussteigens die Brücke als Raum bauen: vier dünne Wände, Tür-Lücke, Dach.

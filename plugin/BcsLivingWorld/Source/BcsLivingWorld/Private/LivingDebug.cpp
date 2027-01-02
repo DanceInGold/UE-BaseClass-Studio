@@ -396,6 +396,19 @@ static FAutoConsoleCommandWithWorldAndArgs LivingWorldRegionCommand(TEXT("bcs.Li
 		});
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs LivingWorldSolidsCommand(TEXT("bcs.LivingWorld.Solids"), TEXT("Buildings stop the character of the player, without a number only the state: [0|1] [ActorFilter]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ForEachLivingWorld(Args, 1, World, [&Args](ABcsLivingWorldActor& Actor)
+		{
+			if (Args.Num() > 0)
+			{
+				Actor.SetSolidBuildings(Args[0] != TEXT("0"));
+			}
+			Actor.LogSolids();
+		});
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs LivingWorldBirdsCommand(TEXT("bcs.LivingWorld.Birds"), TEXT("Birds come to the ship. [ActorFilter]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{

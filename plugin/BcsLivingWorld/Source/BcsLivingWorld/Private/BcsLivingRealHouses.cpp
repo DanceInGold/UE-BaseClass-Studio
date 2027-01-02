@@ -745,6 +745,7 @@ TArray<TWeakObjectPtr<UProceduralMeshComponent>> UBcsLivingTowns::AddShells(cons
 	Component->SetCanEverAffectNavigation(false);
 	Component->bReceivesDecals = false;
 	Component->SetVisibility(bVisible);
+	Component->ComponentTags.Add(ABcsLivingWorldActor::SolidTag);
 	Component->RegisterComponent();
 	const TArray<FProcMeshTangent> NoTangents;
 	for (int32 Index = 0; Index < Plan.Shells.Num(); ++Index)
@@ -787,6 +788,7 @@ void UBcsLivingTowns::ShowCityTile(FBcsCityTile& Tile)
 		const TArray<float> Data = { static_cast<float>(BcsLiving::Hash01(Placed.Index, Tile.Index, 61)), 0.5f, BcsLiving::PackRegion(Tile.City->Area.Style, 0.4f) };
 		if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(FString(), BuildingMaterial, Tile.Corner, Where, &Data, 3, nullptr, Own->Mesh))
 		{
+			Mesh->ComponentTags.Add(ABcsLivingWorldActor::SolidTag);
 			Mesh->RegisterComponent();
 			Tile.Models.Add(Mesh);
 			Tile.PlacedModels.Add(FBcsPlacedModel{ FName(*BcsLivingCityParts::FromUtf8(Id)), Bounds.GetBox().TransformBy(Where[0]).ShiftBy(Tile.Corner) });
@@ -845,6 +847,7 @@ void UBcsLivingTowns::StepCityDetail(FBcsCityTile& Tile, bool bWanted)
 			if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(Name, BuildingMaterial, Tile.Corner, Plan.Transforms[Tile.Cursor], &Plan.Data[Tile.Cursor], 3, nullptr, Own))
 			{
 				Mesh->SetVisibility(false);
+				Mesh->ComponentTags.Add(ABcsLivingWorldActor::SolidTag);
 				Mesh->RegisterComponent();
 				Tile.Modules.Add(Mesh);
 				Tile.ModuleCount += Plan.Transforms[Tile.Cursor].Num();

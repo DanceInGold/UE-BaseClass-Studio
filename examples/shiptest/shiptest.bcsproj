@@ -44,6 +44,7 @@
       "features": {
         "fp_core": {},
         "fp_platform": {},
+        "fp_collision": {},
         "fp_interact": {},
         "fp_debug": {}
       }

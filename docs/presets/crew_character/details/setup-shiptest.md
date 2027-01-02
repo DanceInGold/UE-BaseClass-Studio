@@ -11,7 +11,8 @@
 | 1 | *Blueprint Class* mit Elternklasse **CrewCharacter** | Name `BP_CrewCharacter`, nichts ändern |
 | 2 | *Blueprint Class* **Game Mode Base** | Name `BP_ShipGameMode`, *Default Pawn Class* = `BP_CrewCharacter` |
 | 3 | **World Settings** des Levels | *GameMode Override* = `BP_ShipGameMode` |
-| 4 | **Player Start** | auf das Deck, etwa 1 m über dem Boden |
+| 4 | `BP_Ship`, begehbare Meshes | *Component Tags* `CrewCollision`, siehe [Kollision](kollision.md) |
+| 5 | **Player Start** | auf das Deck, etwa 1 m über dem Boden |
 
 ## 2. Tasten
 
@@ -40,6 +41,7 @@
 | Problem | Ursache und Abhilfe |
 |---|---|
 | Figur läuft nicht, `bcs.Crew.Input` zeigt keine Gruppe | GameMode nicht gesetzt, oder Enhanced Input nicht Standard (Project Settings › Input) |
+| Figur fällt durch das Deck | Dem Mesh fehlt der Tag `CrewCollision`, oder es blockt keine Pawns. `bcs.Crew.Collision` zeigt es |
 | Figur rutscht über das Deck | Deck zu schräg oder nicht Teil von `BP_Ship`. `bcs.Crew.Debug 1` zeigt den Untergrund |
 | Figur schubst das Schiff weg | `bPushPhysicsObjects` ist an. Aus lassen |
 | Schiff verliert nach einem Ruckler die Fahrt | Kapsel der Figur steht in der Physik. `bcs.Crew.List` muss *queries only* zeigen, sonst `bPushPhysicsObjects` aus |
