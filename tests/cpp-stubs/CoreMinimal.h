@@ -303,6 +303,7 @@ struct FBox
 	FVector GetCenter() const { return FVector(); }
 	FVector GetExtent() const { return FVector(); }
 	bool IsInsideOrOn(const FVector& In) const { return false; }
+	double ComputeSquaredDistanceToPoint(const FVector& Point) const { return 0.0; }
 };
 
 struct FRotationMatrix
@@ -349,6 +350,14 @@ struct FVector4
 };
 
 /** Wie in Unreal: Vektor mit float, nur explizit aus FVector2D. */
+struct FVector3f
+{
+	float X = 0.f;
+	float Y = 0.f;
+	float Z = 0.f;
+	explicit operator FVector() const { return FVector(X, Y, Z); }
+};
+
 struct FVector2f
 {
 	float X = 0.f, Y = 0.f;
@@ -548,7 +557,7 @@ class TSet
 {
 public:
 	bool Contains(const T&) const { return false; }
-	void Add(const T&) {}
+	void Add(const T&, bool* bIsAlreadyInSetPtr = nullptr) {}
 	void Remove(const T&) {}
 	void Reset() {}
 	int32 Num() const { return 0; }
@@ -691,6 +700,7 @@ public:
 	T& operator*() const { return *Get(); }
 	T* operator->() const { return Ptr; }
 	bool operator==(const TWeakObjectPtr& Other) const { return Ptr == Other.Ptr; }
+	void Reset() { Ptr = nullptr; }
 private:
 	T* Ptr = nullptr;
 };
@@ -783,6 +793,15 @@ struct FSoftObjectPath
 	explicit FSoftObjectPath(const TCHAR*) {}
 	FString GetLongPackageName() const { return FString(); }
 	FString GetAssetName() const { return FString(); }
+};
+
+template <typename T>
+class TSoftClassPtr
+{
+public:
+	TSoftClassPtr() = default;
+	explicit TSoftClassPtr(const FSoftObjectPath&) {}
+	UClass* Get() const { return nullptr; }
 };
 
 template <typename T>

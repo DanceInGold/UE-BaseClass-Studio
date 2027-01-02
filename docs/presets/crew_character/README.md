@@ -12,6 +12,7 @@
 
 - **Ego-Perspektive:** Kamera auf Augenhöhe, Gehen, Sprinten, Springen.
 - **Fahrendes Deck:** fährt und dreht mit dem Schiff, Kamera neigt sich auf Wunsch mit, schubst den Rumpf nicht weg und bremst ihn nicht.
+- **Kollision nach Tag:** stößt nur an Meshes mit dem Tag `CrewCollision`, an die Landschaft und an Gebäude der Welt. Alle anderen Meshes haben nur für die Figur keine Kollision.
 - **Interagieren:** Blickstrahl und E benutzen alles mit `IBcsInteractable`, z. B. einen [Terminal-Platz](../terminal_station/README.md).
 - **Eingaben ruhen**, solange ein Platz oder die Drohne aktiv ist.
 
@@ -60,6 +61,7 @@ flowchart LR
 |---|:-:|---|
 | **Ego-Perspektive** `fp_core` | ✓ | Kamera, Laufen, Umsehen, Springen, Sprinten. Gruppe *Character* (Priorität 0) |
 | **Laufen auf fahrendem Schiff** `fp_platform` | ✓ | mitfahren und mitdrehen, Kamera neigt sich mit, schubst keine Physik-Objekte und hält sie nicht auf |
+| **Kollision nur mit markierten Meshes** `fp_collision` | ✓ | Tag `CrewCollision`, Liste von Klassen, `IsSolidForCharacter`. [Anleitung](details/kollision.md) |
 | **Interagieren** `fp_interact` | ✓ | Blickstrahl, E, Hinweis auf dem Bildschirm, Event `OnInteractFocusChanged` |
 | **Debug und Konsolenbefehle** `fp_debug` | ✓ | Blickstrahl, Untergrund, Eingaben. `LogCrew` |
 
@@ -72,6 +74,8 @@ flowchart LR
 | Sprunghöhe, Augenhöhe, FOV | Parameter in der App | App |
 | Kamera kippt nicht mit dem Deck | `bCameraFollowsDeckTilt` aus oder `DeckTiltFactor` kleiner | *Character › Ship* |
 | Figur und Physik-Objekte schubsen sich (kann das Schiff nach einem Ruckler stoppen) | `bPushPhysicsObjects` an, im Spiel `SetPushPhysicsObjects` | *Character › Ship* |
+| festlegen, woran die Figur stößt | `CollisionTags` (`CrewCollision`), `CollisionClasses` (Landschaft) | *Character › Collision* |
+| an alles stoßen, was Pawns blockt | `bCollideOnlyWithTagged` aus, im Spiel `SetCollideOnlyWithTagged` | *Character › Collision* |
 | weiter weg interagieren | `InteractDistance` (300 cm) | *Character › Interact* |
 | kein Hinweis auf dem Bildschirm | `bShowInteractHint` aus | *Character › Interact* |
 
@@ -82,15 +86,18 @@ flowchart LR
 | `bcs.Crew.List` | Untergrund, Blick, Eingaben ins Output Log |
 | `bcs.Crew.Interact` | E per Konsole |
 | `bcs.Crew.PushPhysics <0\|1>` | Schubsen im Spiel umschalten, zum Vergleich |
+| `bcs.Crew.Collision` | Meshes rund um die Figur: *solid* oder *passable* |
+| `bcs.Crew.OnlyTagged <0\|1>` | Filter im Spiel umschalten, zum Vergleich |
 | `bcs.Crew.Input` / `.CreateInput` | aktive Gruppen / Assets anlegen |
-| `bcs.Crew.Debug 1` | Blickstrahl, Untergrund und dessen Geschwindigkeit, Zustand der Eingaben |
+| `bcs.Crew.Debug 1` | Feste Meshes in der Nähe (grün), Blickstrahl, Untergrund und dessen Geschwindigkeit, Zustand der Eingaben |
 
-Pro Instanz `bDrawDebug`, aus Blueprints `LogCrew()`. Nicht in Shipping-Builds.
+Pro Instanz `bDrawDebug`, aus Blueprints `LogCrew()` und `LogCollision()`. Nicht in Shipping-Builds.
 
 ## Mehr dazu
 
 | Seite | Inhalt |
 |---|---|
+| [Kollision](details/kollision.md) | Tag setzen, Kollisionsmesh fürs Schiff, was von selbst fest ist |
 | [Setup im ShipTest](details/setup-shiptest.md) | Blueprint, GameMode, Player Start, erster Rundgang |
 
 <details>

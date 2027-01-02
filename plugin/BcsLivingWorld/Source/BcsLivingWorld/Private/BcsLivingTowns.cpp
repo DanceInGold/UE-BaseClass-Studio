@@ -1174,6 +1174,7 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 		{
 			if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(Name, BuildingMaterial, Corner, Transforms, &Data, 3, nullptr, OwnMesh))
 			{
+				Mesh->ComponentTags.Add(ABcsLivingWorldActor::SolidTag);
 				Mesh->RegisterComponent();
 				Town.Meshes.Add(Mesh);
 			}
@@ -1222,6 +1223,7 @@ void UBcsLivingTowns::SpawnTown(FBcsTown& Town)
 			const TArray<float> Data = { static_cast<float>(BcsLiving::Hash01(static_cast<int64>(Known.X), static_cast<int64>(Known.Y), 61)), 0.5f, BcsLiving::PackRegion(Town.Input.Style, 0.4f) };
 			if (UInstancedStaticMeshComponent* Mesh = GetLivingWorld()->AddInstances(FString(), BuildingMaterial, Corner, Where, &Data, 3, nullptr, Model.House.Mesh))
 			{
+				Mesh->ComponentTags.Add(ABcsLivingWorldActor::SolidTag);
 				Mesh->RegisterComponent();
 				Town.Meshes.Add(Mesh);
 				Town.Models.Add(FBcsPlacedModel{ Model.Building, Bounds.GetBox().TransformBy(Where[0]).ShiftBy(Corner) });

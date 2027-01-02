@@ -416,6 +416,7 @@ void ABcsLivingWorldActor::BuildMole(FName Zone, FBcsBuiltZone& Built, const FVe
 			Data.Init(0.5f, Some.Num() * 3);
 			if (UInstancedStaticMeshComponent* Mesh = AddInstances(Name, Material, Corner, Some, &Data, 3, nullptr, Group.Key))
 			{
+				Mesh->ComponentTags.Add(SolidTag);
 				Mesh->RegisterComponent();
 				Built.Meshes.Add(Mesh);
 			}

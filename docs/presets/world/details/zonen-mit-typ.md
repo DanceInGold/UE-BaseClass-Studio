@@ -67,7 +67,7 @@ Was die Schwierigkeit ändert, steht beim [Spawner](../../spawner/details/einric
 - **Baustil:** passend zur Landschaft, zum Beispiel nordisch oder mediterran.
 - **Warnung in der App:** kein Ufer in der Zone, oder von dort führt kein Wasser ins offene Meer.
 
-> Mole, Kräne, Container und Hallen haben noch keine Kollision. Das Pflaster von Kaimauer und Dock trägt bis an die Kante.
+> Mole, Kräne, Container und Hallen halten nur die [Spielfigur](../../crew_character/details/kollision.md) auf, Schiffe fahren hindurch. Das Pflaster von Kaimauer und Dock trägt bis an die Kante.
 
 ### Hafenstadt
 

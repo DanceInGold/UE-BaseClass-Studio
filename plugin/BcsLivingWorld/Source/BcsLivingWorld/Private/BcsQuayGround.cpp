@@ -26,6 +26,8 @@ void UBcsQuayGround::SetBoxes(const TArray<FTransform>& Boxes)
 	SetCastShadow(false);
 	// Tells the world system that nobody who stands here is on a ship
 	ComponentTags.AddUnique(TEXT("BcsGround"));
+	// The crew character only collides with meshes that have this tag
+	ComponentTags.AddUnique(TEXT("CrewCollision"));
 }
 
 UBodySetup* UBcsQuayGround::GetBodySetup()

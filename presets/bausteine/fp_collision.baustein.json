@@ -1,0 +1,76 @@
+{
+  "$schema": "../schema/baustein.schema.json",
+  "schemaVersion": 1,
+  "version": 1,
+  "id": "fp_collision",
+  "label": "Kollision nur mit markierten Meshes",
+  "beschreibung": "Die Figur stößt nur an Meshes mit dem Tag CrewCollision (an der Komponente oder am Actor) und an Klassen aus einer Liste, zum Beispiel die Landschaft. Alle anderen Meshes haben nur für die Figur keine Kollision, für Schiffe, Geschosse und Blickstrahlen bleibt alles wie eingestellt. Gelände, Kaimauern und Gebäude des Weltsystems und der lebendigen Welt tragen das Tag von selbst.",
+  "gruppe": "thema",
+  "grundtypen": [
+    "Character"
+  ],
+  "benoetigt": [
+    "fp_core"
+  ],
+  "schliesstAus": [],
+  "multiplayer": {
+    "status": "ja",
+    "hinweis": "Server und Clients filtern gleich, weil beide dieselben Tags sehen."
+  },
+  "parameter": [
+    {
+      "key": "onlyTagged",
+      "label": "Nur mit markierten Meshes kollidieren",
+      "typ": "bool",
+      "standard": true
+    },
+    {
+      "key": "tag",
+      "label": "Tag",
+      "typ": "string",
+      "standard": "CrewCollision"
+    }
+  ],
+  "ausgaben": [],
+  "slots": {
+    "includesCpp": [
+      "CollisionQueryParams.h",
+      "CollisionShape.h",
+      "Components/CapsuleComponent.h",
+      "Components/PrimitiveComponent.h",
+      "Engine/OverlapResult.h",
+      "Engine/World.h"
+    ],
+    "publicProperties": [
+      "/** On: the character only collides with meshes that have one of the Collision Tags and with the Collision Classes. All other meshes have no collision, but only for this character. Off: it collides with everything that blocks pawns. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Collision\")\nbool bCollideOnlyWithTagged = {{param.onlyTagged}};",
+      "/** Tags of the meshes the character collides with: a component tag, or an actor tag for all meshes of the actor. The mesh still has to block pawns. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Collision\", meta=(EditCondition=\"bCollideOnlyWithTagged\"))\nTArray<FName> CollisionTags;",
+      "/** Actors of these classes always count as tagged, e.g. the landscape. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, Category=\"Character|Collision\", meta=(EditCondition=\"bCollideOnlyWithTagged\"))\nTArray<TSoftClassPtr<AActor>> CollisionClasses;",
+      "/** Meshes are sorted into solid and passable when they are this near. Larger only for a character that moves very fast. */\nUPROPERTY(EditAnywhere, BlueprintReadWrite, AdvancedDisplay, Category=\"Character|Collision\", meta=(ClampMin=\"300\", Units=\"cm\"))\nfloat CollisionScanRadius = 1000.f;"
+    ],
+    "publicFunctions": [
+      "/** True if the character collides with this mesh: it has one of the Collision Tags or belongs to one of the Collision Classes. */\nUFUNCTION(BlueprintPure, Category=\"Character|Collision\")\nbool IsSolidForCharacter(const UPrimitiveComponent* Component) const;",
+      "/** Switches the filter while playing. Off: the character collides with everything that blocks pawns. */\nUFUNCTION(BlueprintCallable, Category=\"Character|Collision\")\nvoid SetCollideOnlyWithTagged(bool bOnlyTagged);",
+      "/** Looks at the meshes around the character again. Happens by itself ten times a second. */\nUFUNCTION(BlueprintCallable, Category=\"Character|Collision\")\nvoid UpdateCollisionFilter();"
+    ],
+    "protectedProperties": [
+      "/** Meshes near the character that it passes through at the moment. */\nTSet<TWeakObjectPtr<UPrimitiveComponent>> PassableMeshes;",
+      "/** Meshes near the character that it collides with, for the log and the debug drawing. */\nTArray<TWeakObjectPtr<UPrimitiveComponent>> SolidMeshes;",
+      "FVector CollisionScanLocation = FVector::ZeroVector;",
+      "double NextCollisionScan = 0.0;"
+    ],
+    "ctor": [
+      "CollisionTags.Add(TEXT(\"{{param.tag}}\"));\nCollisionClasses.Add(TSoftClassPtr<AActor>(FSoftObjectPath(TEXT(\"/Script/Landscape.LandscapeProxy\"))));\n// Meshes the character passes through must not keep it from appearing\nSpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;"
+    ],
+    "beginPlay": [
+      "UpdateCollisionFilter();"
+    ],
+    "tick": [
+      "if (GetWorld()->GetTimeSeconds() >= NextCollisionScan || FVector::DistSquared(GetActorLocation(), CollisionScanLocation) > FMath::Square(static_cast<double>(CollisionScanRadius) * 0.25))\n{\n\tUpdateCollisionFilter();\n}"
+    ],
+    "definitions": [
+      "bool {{Class}}::IsSolidForCharacter(const UPrimitiveComponent* Component) const\n{\n\tconst AActor* MeshOwner = Component ? Component->GetOwner() : nullptr;\n\tif (!Component)\n\t{\n\t\treturn false;\n\t}\n\tfor (const FName& Tag : CollisionTags)\n\t{\n\t\tif (!Tag.IsNone() && (Component->ComponentHasTag(Tag) || (MeshOwner && MeshOwner->ActorHasTag(Tag))))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\tfor (const TSoftClassPtr<AActor>& SolidClass : CollisionClasses)\n\t{\n\t\t// A class that is not loaded has no actors in the level\n\t\tconst UClass* Loaded = SolidClass.Get();\n\t\tif (Loaded && MeshOwner && MeshOwner->IsA(Loaded))\n\t\t{\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}",
+      "void {{Class}}::SetCollideOnlyWithTagged(bool bOnlyTagged)\n{\n\tbCollideOnlyWithTagged = bOnlyTagged;\n\tUpdateCollisionFilter();\n}",
+      "void {{Class}}::UpdateCollisionFilter()\n{\n\tUWorld* World = GetWorld();\n\tUCapsuleComponent* Capsule = GetCapsuleComponent();\n\tif (!World || !Capsule)\n\t{\n\t\treturn;\n\t}\n\tNextCollisionScan = World->GetTimeSeconds() + 0.1;\n\tCollisionScanLocation = GetActorLocation();\n\tSolidMeshes.Reset();\n\tTSet<TWeakObjectPtr<UPrimitiveComponent>> Passable;\n\tif (bCollideOnlyWithTagged)\n\t{\n\t\tTArray<FOverlapResult> Found;\n\t\tFCollisionQueryParams Query(SCENE_QUERY_STAT(BcsCrewCollision), false, this);\n\t\tWorld->OverlapMultiByObjectType(Found, CollisionScanLocation, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(CollisionScanRadius), Query);\n\t\tTSet<UPrimitiveComponent*> Seen;\n\t\tfor (const FOverlapResult& Overlap : Found)\n\t\t{\n\t\t\tUPrimitiveComponent* Part = Overlap.GetComponent();\n\t\t\tbool bKnown = false;\n\t\t\tSeen.Add(Part, &bKnown);\n\t\t\t// Trigger volumes do not block and keep their overlap events\n\t\t\tif (!Part || bKnown || Part->GetCollisionResponseToChannel(Capsule->GetCollisionObjectType()) != ECR_Block)\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tif (IsSolidForCharacter(Part))\n\t\t\t{\n\t\t\t\tSolidMeshes.Add(Part);\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tPassable.Add(Part);\n\t\t\t}\n\t\t}\n\t}\n\t// Only the capsule ignores them. Nothing changes at the meshes, so ships, shots and view traces still hit them\n\tfor (const TWeakObjectPtr<UPrimitiveComponent>& Part : PassableMeshes)\n\t{\n\t\tif (Part.IsValid() && !Passable.Contains(Part))\n\t\t{\n\t\t\tCapsule->IgnoreComponentWhenMoving(Part.Get(), false);\n\t\t}\n\t}\n\tfor (const TWeakObjectPtr<UPrimitiveComponent>& Part : Passable)\n\t{\n\t\tif (!PassableMeshes.Contains(Part))\n\t\t{\n\t\t\tCapsule->IgnoreComponentWhenMoving(Part.Get(), true);\n\t\t}\n\t}\n\tPassableMeshes = MoveTemp(Passable);\n}"
+    ]
+  }
+}

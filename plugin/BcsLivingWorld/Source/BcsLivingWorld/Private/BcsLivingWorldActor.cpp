@@ -399,6 +399,7 @@ void ABcsLivingWorldActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	AirSystem->StopAir();
 	Sea->StopSea();
 	ClearZones();
+	ClearSolids();
 	TownSystem->ClearTowns();
 	ForestSystem->ClearForests();
 	AnimalSystem->ClearAnimals();
@@ -477,6 +478,7 @@ void ABcsLivingWorldActor::Tick(float DeltaSeconds)
 	Part(TEXT("Towns"), [&]() { if (bTowns) { TownSystem->UpdateTowns(); TownSystem->UpdateLights(); } });
 	Part(TEXT("Boats"), [&]() { if (bTowns) { TownSystem->UpdateBoats(DeltaSeconds); } });
 	Part(TEXT("Animals"), [&]() { if (bAnimals) { AnimalSystem->UpdateAnimals(DeltaSeconds); } });
+	Part(TEXT("Solids"), [&]() { UpdateSolids(); });
 	DrawLivingDebug();
 	SkySystem->DrawSkyDebug();
 	WeatherSystem->DrawWeatherDebug();

@@ -1,22 +1,24 @@
 {
   "$schema": "../schema/preset.schema.json",
   "schemaVersion": 1,
-  "version": 2,
+  "version": 3,
   "id": "crew_character",
   "label": "Spielfigur (Ego-Perspektive)",
-  "beschreibung": "First-Person-Character, der auf einem fahrenden Schiff läuft, sich mit ihm dreht und Terminal-Plätze per Interaktionstaste possesst. Alle Eingaben als generierte Input Actions.",
+  "beschreibung": "First-Person-Character, der auf einem fahrenden Schiff läuft, sich mit ihm dreht und Terminal-Plätze per Interaktionstaste possesst. Alle Eingaben als generierte Input Actions. Stößt nur an Meshes mit dem Tag CrewCollision und an die Landschaft.",
   "standardGrundtyp": "Character",
   "beispielName": "CrewCharacter",
   "klassenGruppe": "Character",
   "funktionen": [
     "fp_core",
     "fp_platform",
+    "fp_collision",
     "fp_interact",
     "fp_debug"
   ],
   "standardAktiv": [
     "fp_core",
     "fp_platform",
+    "fp_collision",
     "fp_interact",
     "fp_debug"
   ],

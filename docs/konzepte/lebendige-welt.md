@@ -157,6 +157,7 @@ Jeder Befehl nimmt als letztes einen `[ActorFilter]`. `LogLivingWorld()` schreib
 | `bcs.BowWave.…` | Alles zur Bugwelle, z. B. `bcs.BowWave.Impact 1`: [Befehle](lebendige-welt/bugwelle.md#selbst-ansehen) |
 | `bcs.Towns.…`, `bcs.Forests.…`, `bcs.Animals.…` | Alles zu [Orten](lebendige-welt/orte-und-haefen.md#selbst-ansehen), [Wäldern](lebendige-welt/waelder.md#selbst-ansehen), [Tieren](lebendige-welt/tiere.md#selbst-ansehen), z. B. `bcs.Towns.Set TownSize 2` |
 | `bcs.LivingWorld.Shots <Ordner> [turn] [quit]` | Bilder bei zwölf Lichtstimmungen und zwei Runden um das Schiff speichern, zum Vergleichen vor und nach einer Änderung |
+| `bcs.LivingWorld.Solids [0\|1]` | Gebäude halten die Spielfigur auf oder nicht, ohne Zahl nur der Zustand |
 | `bcs.LivingWorld.Rebuild` | Wälder und Orte neu bauen |
 | `bcs.LivingWorld.Enable <0\|1>` | Alles aus oder an |
 | `bcs.LivingWorld.List` | Zustand ins Log |
@@ -191,6 +192,7 @@ Das [Hauptmenü](../presets/main_menu/README.md) speichert und lädt die lebendi
 - **Stand der Tests:** In Unreal 5.8 unter Windows gebaut und angesehen. Unter macOS geprüft sind Rechnung, C++ gegen Stubs und Installation, nicht das Bild.
 - **Wasser im Rumpf:** Das eigene Meer kennt keine Aussparung für offene Schiffsrümpfe.
 - **Fertiges Spiel:** `Content/Generated` entsteht im Editor und muss für ein verpacktes Spiel in den Einstellungen stehen, siehe [Als Testbuild packen](#als-testbuild-packen).
-- **Häuser und Bäume** haben keine Kollision, sie sind für den Blick vom Schiff gemacht.
+- **Kollision:** Häuser, Hallen, Kräne, Container und Molen halten nur die [Spielfigur](../presets/crew_character/details/kollision.md) auf, im Umkreis von 35 m um sie. Schiffe und Geschosse gehen hindurch, Bäume und Boote sind für alle durchlässig.
+- **Kollision im fertigen Spiel:** Modelle ohne *Allow CPU Access* zählen dort als Kasten, unter einem Kran kommt man dann nicht durch.
 - **Effekte:** Regen, Blitz und Gischt sind [Blueprint-Actors](../presets/_gemeinsam/effekte.md) und lassen sich austauschen. Bug- und Heckwellen gehören zum Wasser und sind keine Effekte.
 - **Ton** gibt es keinen.

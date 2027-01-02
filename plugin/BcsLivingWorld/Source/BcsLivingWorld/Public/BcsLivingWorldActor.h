@@ -22,6 +22,7 @@ class UBcsLivingTowns;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 struct FStreamableHandle;
@@ -262,6 +263,22 @@ public:
 	/** For bcs.LivingWorld.Shuffle. Number: empty rolls, app takes the one from the app. */
 	void ShuffleFromConsole(FName Zone, const FString& Number);
 #endif
+
+	// Solid buildings, LivingSolids.cpp
+
+	/** Houses, sheds, cranes, containers and moles stop the character of the player. Ships, shots and view traces pass through them as before. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Living World|Zones", meta=(DisplayName="Gebäude halten die Spielfigur auf", ToolTip="Häuser, Hallen, Kräne, Container und Molen sind für die Spielfigur fest. Die Kollision entsteht nur rund um sie. Schiffe und Geschosse gehen wie bisher hindurch."))
+	bool bSolidBuildings = true;
+
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void SetSolidBuildings(bool bSolid);
+
+	/** Writes how much collision stands around the character to the log. */
+	UFUNCTION(BlueprintCallable, Category="Living World|Zones")
+	void LogSolids() const;
+
+	/** Component tag of the models that are solid for the character. */
+	static const FName SolidTag;
 
 	// Animals
 
@@ -590,6 +607,26 @@ private:
 	/** Might two zones touch? Long and narrow ones reach farther than a circle of the same size. */
 	static bool AreZonesNear(const FBcsBuiltZone& A, const FBcsBuiltZone& B);
 	bool FindDockBerth(const FVector& Near, double Heading, double Range, double HalfLength, double HalfWidth, FVector& OutLocation, double& OutYaw) const;
+
+	// Solid buildings, LivingSolids.cpp
+	/** The triangles of one model, empty if the game cannot read them. Then its bounding box takes their place. */
+	struct FSolidShape
+	{
+		TArray<FVector> Points;
+		TArray<int32> Triangles;
+	};
+	TMap<TWeakObjectPtr<UStaticMesh>, TSharedPtr<FSolidShape>> SolidShapes;
+	/** The collision around the character and the one before, which stays until the new one has been prepared in the background. */
+	TWeakObjectPtr<UProceduralMeshComponent> Solid;
+	TWeakObjectPtr<UProceduralMeshComponent> OldSolid;
+	FVector SolidCenter = FVector::ZeroVector;
+	uint32 SolidState = 0;
+	double NextSolids = 0.0;
+	int32 SolidTriangles = 0;
+	int32 SolidBoxes = 0;
+	void UpdateSolids();
+	void ClearSolids();
+	const FSolidShape& FindSolidShape(UStaticMesh& Mesh);
 
 	// Test panel, LivingDebug.cpp
 	/** What one part of the tick has cost since the last bcs.LivingWorld.Cost. */
